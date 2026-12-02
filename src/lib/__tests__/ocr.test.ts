@@ -621,6 +621,22 @@ test('finales escaneados: "Z" por "2" en el plan, plan elegido y filas sueltas a
   assert.equal(p18.filas.find((f) => f.fecha === '2026-11-23' && f.hora === '10:00')?.materia, null);
 });
 
+test('finales escaneados: con el plan 2018 elegido, una fila suelta de la mesa del 2026 no se cuela', () => {
+  const fichas = [
+    { nombre: 'Química General', plan: 2018, orden: 1, nivel: 1 },
+    { nombre: 'Química General', plan: 2026, orden: 1, nivel: 1 },
+    { nombre: 'Física I', plan: 2018, orden: 2, nivel: 1 },
+  ];
+  const texto = [
+    'ANTEPROYECTO DE EXÁMENES FINALES SEGUNDO SEMESTRE 2026',
+    'TA-01   Química General   CTA2026   1   CTA   Q   25-nov   15:00   AMAPOLA MONICA CABRERA',
+    'TA002   Física I   CTA2018   1   CTA   CE   23-nov   09:00   LIZ MARIANA FERREIRA',
+    'Q   25-nov   15:00   AMAPOLA CABRERA',
+  ].join('\n');
+  const r = leerHorarioFinales(texto, ['Química General', 'Física I'], new Date(2026, 6, 1), { fichas, escaneo: true, plan: 2018 });
+  assert.deepEqual(r.filas.map((f) => f.materia), ['Física I']);
+});
+
 test('finales de texto con encabezado de un plan: el código de tres cifras no cambia el plan', () => {
   const fichas = [{ nombre: 'Química General', plan: 2018, orden: 10, nivel: 1 }, { nombre: 'Química General', plan: 2008, orden: null, nivel: null }];
   const texto = 'FINALES PLAN 2008\nIQ010   Química General   1er llamado   01/12/2026   08:00';

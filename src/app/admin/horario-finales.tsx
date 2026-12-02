@@ -263,7 +263,7 @@ export default function HorarioFinalesAdmin() {
   const accion = async (tipo: 'guardar' | 'publicar' | 'ocultar') => {
     setError(null);
     setAviso(null);
-    if (tipo === 'publicar' && !filas.some((f) => f.materia)) return setError('No hay fechas con materia para publicar.');
+    if (tipo === 'publicar' && !filas.some((f) => f.materia && !f.deducida)) return setError('No hay fechas con materia confirmada para publicar.');
     setGuardando(tipo);
     try {
       if (tipo === 'ocultar') {

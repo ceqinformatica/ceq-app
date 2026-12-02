@@ -263,7 +263,8 @@ function planDeFila(crudo: string): number | null {
 function planPorForma(crudo: string): number | null {
   // Letras en mayúscula pegadas (o con guion) a las cifras, con al menos una cifra de verdad y el nombre después.
   const m = /^\W*([A-Z]{1,2}?)[-.]?([0-9][0-9oO]{1,2})(?![0-9A-Za-z])[\s_]+[\["“]?\p{L}{3,}/u.exec(crudo);
-  if (!m || /^(CE|CB|EC|Q|CTF|CFF|NO|HS)$/.test(m[1])) return null;
+  // Una letra sola puede ser una sala o una sección: hace falta la sigla de la carrera (dos letras) o la F/B/N de una sola letra con tres cifras.
+  if (!m || /^(CE|CB|EC|Q|CTF|CFF|NO|HS)$/.test(m[1]) || (m[1].length === 1 && !/^[FBN]$/.test(m[1]))) return null;
   return m[2].length === 3 ? 2018 : 2026;
 }
 
@@ -527,7 +528,8 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
   const quiero = opciones.planes?.length ? opciones.planes : opciones.plan != null ? [opciones.plan] : null;
   // Con las materias de la malla a mano (planillas escaneadas), se completan las filas sin nombre antes de elegir el plan.
   const todas = opciones.escaneo && opciones.fichas?.length ? completarHuerfanas(filas) : filas;
-  let elegidas = quiero == null ? todas : todas.filter((f) => f.plan == null || quiero.includes(f.plan));
+  // Una fila sin plan propio (por ejemplo una deducida) se filtra por los planes de su mesa.
+  let elegidas = quiero == null ? todas : todas.filter((f) => (f.plan != null ? quiero.includes(f.plan) : !f.planes?.length || f.planes.some((p) => quiero.includes(p))));
   // Sin "1er llamado" en el documento (una fila por mesa): el llamado sale del orden de las fechas de cada materia.
   if (!vioLlamados && !columnas) elegidas = numerarLlamados(elegidas);
   // Sin duplicados (misma materia, llamado y fecha): si viene de dos planes, queda una fila con los dos.
@@ -639,7 +641,7 @@ function completarHuerfanas(filas: FilaFinal[]): FilaFinal[] {
     if (!elegida) return f;
     // Los planes de las filas leídas de esa materia en esa fecha (la mesa que compartieron).
     const planes = [...new Set(conocidas.filter((c) => c.materia === elegida && c.fecha === f.fecha).flatMap((c) => c.planes ?? []))].sort((a, b) => a - b);
-    return { ...f, materia: elegida, deducida: true, planes: planes.length ? planes : f.planes };
+    return { ...f, materia: elegida, deducida: true, planes: f.plan != null ? f.planes : planes.length ? planes : f.planes };
   });
 }
 
