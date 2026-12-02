@@ -32,6 +32,8 @@ export interface FilaFinal {
   opuesto?: boolean;
   /** Renglón del PDF de donde salió (para revisar). */
   origen: string;
+  /** La materia no se leyó: se dedujo por la fecha, la hora y los docentes de la mesa. */
+  deducida?: boolean;
 }
 
 /** Materia con su plan, su número de orden (el del código "IQ010") y su nivel. */
@@ -49,6 +51,8 @@ export interface OpcionesLectura {
   plan?: number | null;
   /** Varios planes a la vez (por ejemplo 2018 y 2026): solo sus filas (y las que no lo dicen). Gana sobre `plan`. */
   planes?: number[];
+  /** Planilla escaneada con OCR: permite deducir el plan por la forma del código y completar filas partidas. */
+  escaneo?: boolean;
 }
 
 export interface LecturaHorario {
@@ -245,8 +249,23 @@ function referenciaDelDocumento(texto: string): Date | null {
  * diciembre de 2025", "2025-12-18") no es un plan.
  */
 function planDeFila(crudo: string): number | null {
+  // El OCR lee la "2" del año como "Z" ("CTAZ018").
+  crudo = crudo.replace(/([a-z|])z(0(?:08|10|18|26))(?!\d)/gi, '$12$2');
   const m = /\bplan\s*:?\s*(20(?:0[5-9]|[1-3]\d))(?!\d)/i.exec(crudo) ?? /(?:^|\s)[a-z|][a-z0-9|]{0,2}(20(?:0[5-9]|[1-3]\d))(?=\s|-\d{1,2}(?:\s|$)|$)|(?:^|\s)\d[a-z0-9|]?(20(?:0[5-9]|[1-3]\d))(?=\s|-\d{1,2}(?:\s|$)|$)/i.exec(crudo);
   return m ? Number(m[1] ?? m[2]) : null;
+}
+
+/**
+ * Plan que dice la forma del código cuando el año no se leyó: en estas planillas el plan 2018
+ * lleva tres cifras ("TA001", "FO03" = "F003") y el 2026 dos ("TA-01", "F03"). Solo si el
+ * código va seguido del nombre de la materia (y no de una fecha: "CE 14-dic").
+ */
+function planPorForma(crudo: string): number | null {
+  // Letras en mayúscula pegadas (o con guion) a las cifras, con al menos una cifra de verdad y el nombre después.
+  const m = /^\W*([A-Z]{1,2}?)[-.]?([0-9][0-9oO]{1,2})(?![0-9A-Za-z])[\s_]+[\["“]?\p{L}{3,}/u.exec(crudo);
+  // Una letra sola puede ser una sala o una sección: hace falta la sigla de la carrera (dos letras) o la F/B/N de una sola letra con tres cifras.
+  if (!m || /^(CE|CB|EC|Q|CTF|CFF|NO|HS)$/.test(m[1]) || (m[1].length === 1 && !/^[FBN]$/.test(m[1]))) return null;
+  return m[2].length === 3 ? 2018 : 2026;
 }
 
 /** Número del código de la materia al principio de la fila: "IQ010", "IQ-07" (OCR: "10010", "10-07", "1Q009"). */
@@ -357,6 +376,7 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
   const cortas = fechasCortasEn(normalizar(texto), referencia).length >= 3;
   const fechasDe = (n: string) => (cortas ? fechasCortasEn(n, referencia) : fechasEn(n, referencia));
   let vioLlamados = false;
+  const planUnico = detectarPlan(texto);
   const filas: FilaFinal[] = [];
   const sinUsar: string[] = [];
   let columnas = 0; // tabla con una columna por llamado
@@ -446,7 +466,7 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
     }
     const unido = previo ? `${previo} ${k}` : '';
     const kr = clave(romanosOcr(crudo));
-    const plan = planDeFila(crudo);
+    const plan = planDeFila(crudo) ?? (opciones.escaneo && planUnico == null ? planPorForma(crudo) : null);
     // Planilla con código y plan por fila: primero se busca solo en el nombre (los docentes de la misma fila confunden).
     const soloNombre = plan != null ? nombreEntreCodigoYPlan(crudo) : null;
     const kn = soloNombre ? clave(romanosOcr(soloNombre)) : '';
@@ -506,7 +526,10 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
     }
   }
   const quiero = opciones.planes?.length ? opciones.planes : opciones.plan != null ? [opciones.plan] : null;
-  let elegidas = quiero == null ? filas : filas.filter((f) => f.plan == null || quiero.includes(f.plan));
+  // Con las materias de la malla a mano (planillas escaneadas), se completan las filas sin nombre antes de elegir el plan.
+  const todas = opciones.escaneo && opciones.fichas?.length ? completarHuerfanas(filas) : filas;
+  // Una fila sin plan propio (por ejemplo una deducida) se filtra por los planes de su mesa.
+  let elegidas = quiero == null ? todas : todas.filter((f) => (f.plan != null ? quiero.includes(f.plan) : !f.planes?.length || f.planes.some((p) => quiero.includes(p))));
   // Sin "1er llamado" en el documento (una fila por mesa): el llamado sale del orden de las fechas de cada materia.
   if (!vioLlamados && !columnas) elegidas = numerarLlamados(elegidas);
   // Sin duplicados (misma materia, llamado y fecha): si viene de dos planes, queda una fila con los dos.
@@ -515,6 +538,8 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
     const k = `${f.materia ?? f.origen}|${f.llamado}|${f.fecha}`;
     const previa = vistas.get(k);
     if (previa) {
+      // Una fila leída absorbe a la deducida; una deducida que coincide con una leída no se pierde la marca de la leída.
+      if (previa.deducida && !f.deducida) previa.deducida = false;
       previa.planes = [...new Set([...(previa.planes ?? []), ...(f.planes ?? [])])].sort((a, b) => a - b);
       previa.opuesto = Boolean(previa.opuesto || f.opuesto);
       previa.hora = previa.hora ?? f.hora;
@@ -548,6 +573,76 @@ export function unirSueltas(lineas: string[], clasificar: (r: string) => { fecha
     salida.push(lineas[i]);
   }
   return salida;
+}
+
+const PALABRAS_COMUNES = new Set(['semestre', 'opuesto', 'plan', 'optativa', 'optativas', 'ayn', 'llamado']);
+
+/** Palabras en mayúsculas del renglón (los docentes de la mesa), sin acentos: "CÁCERES ROMERO" → ["caceres", "romero"]. */
+function docentesDe(origen: string): string[] {
+  return [...new Set((origen.match(/[A-ZÁÉÍÓÚÑ]{5,}/g) ?? []).map((w) => normalizar(w)).filter((w) => !PALABRAS_COMUNES.has(w)))];
+}
+
+/**
+ * Filas cuya materia el OCR no leyó (el renglón perdió el nombre y el código) pero sí
+ * trae fecha y hora, y a veces parte de los docentes. Los docentes y la hora de una mesa
+ * son los mismos en sus tres llamados, y los planes 2018 y 2026 comparten fecha: con eso
+ * se busca la materia, y solo se asigna si hay una única candidata clara.
+ */
+function completarHuerfanas(filas: FilaFinal[]): FilaFinal[] {
+  const conocidas = filas.filter((f) => f.materia);
+  if (!conocidas.length || conocidas.length === filas.length) return filas;
+  const porFecha = new Map<string, Set<string>>();
+  const docentes = new Map<string, Map<string, number>>(); // palabra → materia → veces
+  for (const f of conocidas) {
+    for (const k of [`${f.fecha}|${f.hora ?? ''}`, `${f.fecha}|`]) porFecha.set(k, (porFecha.get(k) ?? new Set()).add(f.materia!));
+    for (const w of docentesDe(f.origen)) {
+      const m = docentes.get(w) ?? new Map<string, number>();
+      m.set(f.materia!, (m.get(f.materia!) ?? 0) + 1);
+      docentes.set(w, m);
+    }
+  }
+  // Palabra → solo las materias con esa palabra (un apellido que aparece en muchas no sirve para elegir).
+  const puntaje = (origen: string, candidatas: Iterable<string>) => {
+    const ws = docentesDe(origen);
+    const res = new Map<string, number>();
+    for (const c of candidatas) {
+      let n = 0;
+      for (const w of ws) {
+        const m = docentes.get(w);
+        if (m?.has(c)) n += 1 / m.size;
+      }
+      res.set(c, n);
+    }
+    return res;
+  };
+  const mejor = (res: Map<string, number>, minimo: number) => {
+    const orden = [...res.entries()].sort((a, b) => b[1] - a[1]);
+    if (!orden.length || orden[0][1] < minimo) return null;
+    if (orden.length > 1 && orden[1][1] >= orden[0][1] * 0.75) return null;
+    return orden[0][0];
+  };
+  // Un renglón con una palabra de nombre entera ("Metodología", "Geometría") es una materia que no está
+  // en la malla (por ejemplo del plan 2008), no un fragmento: no se le busca otra materia.
+  const conNombre = (origen: string) => /\p{Ll}{5,}/u.test(origen);
+  // Tampoco las filas de un plan sin materias reconocidas (el 2008 no tiene malla cargada).
+  const planesConocidos = new Set(conocidas.map((c) => c.plan).filter((p): p is number => p != null));
+  return filas.map((f) => {
+    if (f.materia || conNombre(f.origen) || (f.plan != null && !planesConocidos.has(f.plan))) return f;
+    const mismas = f.hora ? porFecha.get(`${f.fecha}|${f.hora}`) : porFecha.get(`${f.fecha}|`);
+    let elegida: string | null = null;
+    if (mismas?.size === 1) {
+      // Una sola candidata por fecha y hora: si el renglón trae docentes, alguno tiene que ser de esa materia.
+      const unica = [...mismas][0];
+      const ws = docentesDe(f.origen);
+      if (!ws.length || (puntaje(f.origen, [unica]).get(unica) ?? 0) >= 0.5) elegida = unica;
+    }
+    if (!elegida && mismas && mismas.size > 1) elegida = mejor(puntaje(f.origen, mismas), 0.5);
+    if (!elegida && !mismas) elegida = mejor(puntaje(f.origen, new Set(conocidas.map((c) => c.materia!))), 1.5);
+    if (!elegida) return f;
+    // Los planes de las filas leídas de esa materia en esa fecha (la mesa que compartieron).
+    const planes = [...new Set(conocidas.filter((c) => c.materia === elegida && c.fecha === f.fecha).flatMap((c) => c.planes ?? []))].sort((a, b) => a - b);
+    return { ...f, materia: elegida, deducida: true, planes: f.plan != null ? f.planes : planes.length ? planes : f.planes };
+  });
 }
 
 function nombreEntreCodigoYPlan(crudo: string): string | null {

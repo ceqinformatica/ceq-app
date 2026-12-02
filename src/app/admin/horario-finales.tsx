@@ -28,7 +28,7 @@ import { colores, espacio, fondos } from '../../tema';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/horarios-finales'));
 
 /** Fila en edición: la materia puede faltar hasta que el admin la elija. */
-type Fila = Omit<FechaEditable, 'materia'> & { clave: string; materia: string | null; origen?: string; zona?: Zona | null; planes?: number[]; opuesto?: boolean };
+type Fila = Omit<FechaEditable, 'materia'> & { clave: string; materia: string | null; origen?: string; zona?: Zona | null; planes?: number[]; opuesto?: boolean; deducida?: boolean };
 
 /** "Plan 2018", "Planes 2018 y 2026". */
 const textoPlanes = (p: number[]) => (p.length === 1 ? `Plan ${p[0]}` : `Planes ${p.slice(0, -1).join(', ')} y ${p[p.length - 1]}`);
@@ -129,8 +129,8 @@ export default function HorarioFinalesAdmin() {
     if (texto == null || !materias.length) return;
     // Con planes elegidos quedan solo sus filas (en planillas con "IQ2018" / "IQ2026" por fila);
     // la misma mesa en los dos planes queda una sola fila con ambos.
-    const r = leerHorarioFinales(texto, materias, new Date(), { fichas, planes: planesElegidos });
-    setFilas(r.filas.map((f) => ({ clave: nuevaClave(), materia: f.materia, llamado: f.llamado, fecha: f.fecha, hora: f.hora, aula: f.aula, origen: f.origen, zona: escaneo ? ubicar(escaneo.filas, f.origen) : null, planes: f.planes, opuesto: f.opuesto })));
+    const r = leerHorarioFinales(texto, materias, new Date(), { fichas, planes: planesElegidos, escaneo: escaneo != null });
+    setFilas(r.filas.map((f) => ({ clave: nuevaClave(), materia: f.materia, llamado: f.llamado, fecha: f.fecha, hora: f.hora, aula: f.aula, origen: f.origen, zona: escaneo ? ubicar(escaneo.filas, f.origen) : null, planes: f.planes, opuesto: f.opuesto, deducida: f.deducida })));
   }, [texto, materias, fichas, planesElegidos, escaneo]);
 
   const elegirPdf = async () => {
@@ -199,6 +199,7 @@ export default function HorarioFinalesAdmin() {
     for (const f of filas) {
       if (!f.materia) l.push({ fila: f, motivo: 'No reconocimos la materia. Elegila (o borrá la fecha).' });
       else if (materias.length && !enMalla.has(f.materia)) l.push({ fila: f, motivo: `"${f.materia}" no está en la malla. Elegí la materia correcta.` });
+      else if (f.deducida) l.push({ fila: f, motivo: `${f.materia}: no se leyó el nombre en el PDF; la deducimos por la fecha, la hora y los docentes. Tocala y guardala para confirmarla (hasta entonces no se publica).` });
       else if (!f.hora) l.push({ fila: f, motivo: `${f.materia}: no leímos la hora.` });
     }
     const pag = (x: { fila: Fila }) => x.fila.zona?.pagina ?? 999;
@@ -223,7 +224,9 @@ export default function HorarioFinalesAdmin() {
     setFilas((l) => {
       const existe = l.some((x) => x.clave === original.clave);
       if (!f) return l.filter((x) => x.clave !== original.clave);
-      return existe ? l.map((x) => (x.clave === original.clave ? f : x)) : [...l, f];
+      // Corregida a mano: ya no es una deducción.
+      const g = { ...f, deducida: false };
+      return existe ? l.map((x) => (x.clave === original.clave ? g : x)) : [...l, g];
     });
     setCambios(true);
   };
@@ -241,18 +244,18 @@ export default function HorarioFinalesAdmin() {
       setError(e);
       return null;
     }
-    const listas = filas.filter((f): f is Fila & { materia: string } => Boolean(f.materia)).map(({ materia, llamado, fecha, hora, aula, planes, opuesto }) => ({ materia, llamado, fecha, hora, aula, planes: planes ?? [], semestre_opuesto: Boolean(opuesto) }));
+    const listas = filas.filter((f): f is Fila & { materia: string } => Boolean(f.materia) && !f.deducida).map(({ materia, llamado, fecha, hora, aula, planes, opuesto }) => ({ materia, llamado, fecha, hora, aula, planes: planes ?? [], semestre_opuesto: Boolean(opuesto) }));
     if (horario) {
       if (titulo.trim() !== horario.titulo) await renombrarHorario(horario.id, titulo);
       await guardarFechas(horario.id, listas);
-      setFilas((l) => l.filter((f) => f.materia));
+      setFilas((l) => l.filter((f) => f.materia || f.deducida));
       setCambios(false);
       return horario.id;
     }
     const nuevo = await crearHorario(carreraId!, titulo, pdf?.bytes ?? null, listas);
     const r = await cargarHorario(nuevo);
     if (r) setHorario(r.horario);
-    setFilas((l) => l.filter((f) => f.materia));
+    setFilas((l) => l.filter((f) => f.materia || f.deducida));
     setCambios(false);
     return nuevo;
   };
@@ -260,7 +263,7 @@ export default function HorarioFinalesAdmin() {
   const accion = async (tipo: 'guardar' | 'publicar' | 'ocultar') => {
     setError(null);
     setAviso(null);
-    if (tipo === 'publicar' && !filas.some((f) => f.materia)) return setError('No hay fechas con materia para publicar.');
+    if (tipo === 'publicar' && !filas.some((f) => f.materia && !f.deducida)) return setError('No hay fechas con materia confirmada para publicar.');
     setGuardando(tipo);
     try {
       if (tipo === 'ocultar') {
@@ -414,6 +417,7 @@ export default function HorarioFinalesAdmin() {
         <Boton texto="Ocultar a los estudiantes" icono="eye-off-outline" variante="fantasma" onPress={() => accion('ocultar')} cargando={guardando === 'ocultar'} deshabilitado={Boolean(guardando)} />
       )}
       {sinMateria.length > 0 && <Mensaje tipo="info" texto={`Las ${sinMateria.length} fechas sin materia no se guardan: elegí la materia o borralas.`} />}
+      {filas.some((f) => f.deducida) && <Mensaje tipo="info" texto={`${filas.filter((f) => f.deducida).length} fechas con la materia deducida (no se leyó el nombre) no se guardan hasta que las confirmes: tocalas en "Para revisar" y guardá.`} />}
       {horario && (
         <>
           {confirmarBorrar && <Mensaje texto="¿Seguro? Se borra el horario y sus fechas para todos. Tocá de nuevo para borrarlo." />}
