@@ -585,12 +585,45 @@ test('finales escaneados: el plan sale de la forma del código y la materia perd
     'CE   30-nov   13:00   MORA ROJAS',
     'CE   07-dic   13:00   CELSO OBDULIO MORA',
   ].join('\n');
-  const r = leerHorarioFinales(texto, ['Física I', 'Biología General', 'Química General'], new Date(2026, 6, 1), { fichas });
+  const r = leerHorarioFinales(texto, ['Física I', 'Biología General', 'Química General'], new Date(2026, 6, 1), { fichas, escaneo: true });
   assert.equal(r.filas.find((f) => f.fecha === '2026-11-23')?.materia, 'Física I');
   assert.equal(r.filas.filter((f) => f.fecha === '2026-11-23').length, 1, 'el fragmento no duplica la fila');
   assert.equal(r.filas.find((f) => f.fecha === '2026-12-07')?.materia, 'Biología General');
   assert.equal(r.filas.find((f) => f.fecha === '2026-12-07')?.deducida, true);
-  // Sin las materias de la malla no se deduce nada.
-  const sin = leerHorarioFinales(texto, ['Física I', 'Biología General', 'Química General'], new Date(2026, 6, 1));
+  // Sin escaneo (PDF de texto) no se deduce nada.
+  const sin = leerHorarioFinales(texto, ['Física I', 'Biología General', 'Química General'], new Date(2026, 6, 1), { fichas });
   assert.equal(sin.filas.find((f) => f.fecha === '2026-12-07')?.materia, null);
+});
+
+test('finales escaneados: "Z" por "2" en el plan, plan elegido y filas sueltas a otra hora', () => {
+  const fichas = [
+    { nombre: 'Física I', plan: 2018, orden: 2, nivel: 1 },
+    { nombre: 'Física I', plan: 2026, orden: 2, nivel: 1 },
+    { nombre: 'Química General', plan: 2018, orden: 1, nivel: 1 },
+    { nombre: 'Química General', plan: 2026, orden: 1, nivel: 1 },
+  ];
+  const materias = ['Física I', 'Química General'];
+  const texto = [
+    'ANTEPROYECTO DE EXÁMENES FINALES SEGUNDO SEMESTRE 2026',
+    // "CTAZ018" con código de dos cifras: manda el año leído (2018), no la forma del código.
+    'TA-02   Física I   CTAZ018   1   CTA   CE   23-nov   09:00   LIZ MARIANA FERREIRA',
+    'TA-01   Química General   CTA2026   1   CTA   Q   23-nov   09:00   AMAPOLA MONICA CABRERA',
+    // Suelta, a otra hora que las demás del día: no se le busca materia solo por la fecha.
+    'CE   23-nov   10:00   OTRA PERSONA',
+    'CE   25-nov   15:00   FERREIRA',
+  ].join('\n');
+  const r = leerHorarioFinales(texto, materias, new Date(2026, 6, 1), { fichas, escaneo: true });
+  assert.equal(r.filas.find((f) => f.materia === 'Física I')?.plan, 2018);
+  assert.equal(r.filas.find((f) => f.fecha === '2026-11-23' && f.hora === '10:00')?.materia, null);
+  // Con el plan 2018 elegido, la deducción usa también las filas del 2026 (se completa antes de filtrar).
+  const p18 = leerHorarioFinales(texto, materias, new Date(2026, 6, 1), { fichas, escaneo: true, plan: 2018 });
+  assert.equal(p18.filas.find((f) => f.materia === 'Química General'), undefined);
+  assert.equal(p18.filas.find((f) => f.fecha === '2026-11-23' && f.hora === '10:00')?.materia, null);
+});
+
+test('finales de texto con encabezado de un plan: el código de tres cifras no cambia el plan', () => {
+  const fichas = [{ nombre: 'Química General', plan: 2018, orden: 10, nivel: 1 }, { nombre: 'Química General', plan: 2008, orden: null, nivel: null }];
+  const texto = 'FINALES PLAN 2008\nIQ010   Química General   1er llamado   01/12/2026   08:00';
+  const r = leerHorarioFinales(texto, ['Química General'], new Date(2026, 6, 1), { fichas, planes: [2008] });
+  assert.equal(r.filas.length, 1);
 });
