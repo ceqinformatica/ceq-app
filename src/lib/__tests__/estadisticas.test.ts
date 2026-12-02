@@ -47,8 +47,8 @@ test('notas aprobadas: mejor final, o la nota cargada; sin seminarios', () => {
 
 test('estadísticas generales', () => {
   const e = calcularEstadisticas(materias, grupos, estados, intentos);
-  assert.equal(e.promedio, 3.67); // (4 + 2 + 5) / 3
-  assert.equal(e.promedioConAplazos, 2.6); // (4 + 1 + 2 + 5 + 1) / 5
+  // Un solo promedio: los aplazos (1) cuentan como una nota más.
+  assert.equal(e.promedio, 2.6); // (4 + 1 + 2 + 5 + 1) / 5
   assert.equal(e.aplazos, 2);
   assert.equal(e.promedioPonderado, null);
   assert.equal(e.promedioFirma, 70.5);
@@ -59,6 +59,7 @@ test('estadísticas generales', () => {
   assert.equal(e.faltan, 3); // d, e y una optativa
   assert.deepEqual(e.nivelesPendientes, [2, 3]);
   assert.deepEqual(e.distribucion, [
+    { nota: 1, cantidad: 2 },
     { nota: 2, cantidad: 1 },
     { nota: 3, cantidad: 0 },
     { nota: 4, cantidad: 1 },
@@ -81,8 +82,8 @@ test('notas por nivel', () => {
 test('evolución por semestre con promedio acumulado', () => {
   const e = calcularEstadisticas(materias, grupos, estados, intentos);
   assert.deepEqual(e.porPeriodo, [
-    { periodo: '2025-1', etiqueta: '1.er sem. 2025', aprobados: 1, aplazos: 1, promedio: 4, acumulado: 4 },
-    { periodo: '2025-2', etiqueta: '2.º sem. 2025', aprobados: 2, aplazos: 1, promedio: 3.5, acumulado: 3.67 },
+    { periodo: '2025-1', etiqueta: '1.er sem. 2025', aprobados: 1, aplazos: 1, promedio: 2.5, acumulado: 2.5 },
+    { periodo: '2025-2', etiqueta: '2.º sem. 2025', aprobados: 2, aplazos: 1, promedio: 2.67, acumulado: 2.6 },
   ]);
 });
 
@@ -136,7 +137,6 @@ test('una materia devuelta a firmada no cuenta su aprobado en ningún dato', () 
   ];
   const r = calcularEstadisticas(ms, [], es, is, 'creditos');
   assert.equal(r.promedio, 4);
-  assert.equal(r.promedioConAplazos, 4);
   assert.equal(r.promedioPonderado, 4);
   assert.deepEqual(r.distribucion.find((d) => d.nota === 5)?.cantidad, 0);
   assert.equal(r.porNivel[0].promedio, 4);
@@ -154,9 +154,8 @@ test('finales que esperan la nota: cuentan como rendidos, no en el porcentaje de
   assert.equal(e.efectividad, 60); // 3 aprobados de 5 con nota
 });
 
-test('solo aplazos: hay promedio con aplazos aunque no haya aprobadas', () => {
+test('solo aplazos: el promedio general ya los cuenta aunque no haya aprobadas', () => {
   const e = calcularEstadisticas(materias, grupos, est({ d: { estado: 'firmada' } }), [{ materiaId: 'd', nota: 1, periodo: '2026-1', llamado: 1 }]);
-  assert.equal(e.promedio, null);
-  assert.equal(e.promedioConAplazos, 1);
+  assert.equal(e.promedio, 1);
   assert.equal(e.aplazos, 1);
 });

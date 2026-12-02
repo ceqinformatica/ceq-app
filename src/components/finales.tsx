@@ -56,7 +56,7 @@ const esParcialEnFinales = (f: Pick<ExamenFinalDb, 'tipo'>) => f.tipo === 'recup
 const ordenHistorial = (a: ExamenFinalDb, b: ExamenFinalDb) =>
   (b.periodo ?? '').localeCompare(a.periodo ?? '') || (b.llamado ?? 0) - (a.llamado ?? 0) || b.created_at.localeCompare(a.created_at);
 
-type QuePaso = 'nota' | 'espera' | 'ausente';
+type QuePaso = 'nota' | 'aplazo' | 'espera' | 'ausente';
 /** Hoja de resultado: null cerrada; `fila` null para uno nuevo. */
 type HojaAbierta = { fila: ExamenFinalDb | null } | null;
 
@@ -138,7 +138,7 @@ export function TarjetaFinales({ materiaId, firma: firmaGuardadaEnMateria, aprob
         <Fila
           icono="document-text-outline"
           simple
-          titulo="Aplazos registrados"
+          titulo="Aplazos"
           detalle={
             todos != null && !aprobada && !recursar
               ? restantes == null
@@ -199,7 +199,7 @@ export function TarjetaFinales({ materiaId, firma: firmaGuardadaEnMateria, aprob
         ))}
         {anteriores.length > 0 && (
           <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>
-            Notas de la cursada anterior: {anteriores.map((f) => f.nota).join(', ')}. Cuentan para el promedio con aplazos.
+            Notas de la cursada anterior: {anteriores.map((f) => f.nota).join(', ')}. Cuentan para tu promedio.
           </Text>
         )}
       </Tarjeta>
@@ -326,7 +326,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, pe
     setPeriodo(p);
     const libre = ([1, 2, 3] as const).find((n) => !finales.some((x) => x.periodo === p && x.llamado === n)) ?? 1;
     setLlamado(f?.llamado === 1 || f?.llamado === 2 || f?.llamado === 3 ? f.llamado : libre);
-    setQuePaso(f?.tipo === 'ausente' ? 'ausente' : 'nota');
+    setQuePaso(f?.tipo === 'ausente' ? 'ausente' : f && (f.tipo ?? 'final') === 'final' && f.nota === 1 ? 'aplazo' : 'nota');
     const usaPct = firma != null && f?.porcentaje != null;
     setConNota(f != null && (f.tipo ?? 'final') === 'final' && !usaPct);
     setValor(f && (f.tipo ?? 'final') === 'final' ? String(usaPct ? Number(f.porcentaje) : f.nota) : '');
@@ -359,7 +359,9 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, pe
     // cambiar de semestre se conserva; uno nuevo lo toma de la materia.
     const opuestoGuardado = fila && fila.periodo === periodo ? !!fila.semestre_opuesto : !!semestreOpuesto && periodo === periodoDe();
     const base = { periodo, llamado, fecha: fecha.trim() || null, semestre_opuesto: opuestoGuardado };
-    const cargado: DatosResultado = quePaso === 'nota'
+    const cargado: DatosResultado = quePaso === 'aplazo'
+      ? { ...base, tipo: 'final', nota: 1, porcentaje: fila?.nota === 1 && fila.porcentaje != null ? Number(fila.porcentaje) : null }
+      : quePaso === 'nota'
       ? { ...base, tipo: 'final', nota: nota!, porcentaje: conPorcentaje ? v : null }
       : { ...base, tipo: quePaso === 'espera' ? 'pendiente' : 'ausente', nota: null, porcentaje: null };
     try {
@@ -367,6 +369,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, pe
       onGuardado(
         quePaso === 'nota' && nota != null && nota >= 2
           ? `Guardado. Aprobaste con ${nota} (${CONCEPTO[nota as Nota]}).`
+          : quePaso === 'aplazo' ? 'Guardado: el aplazo cuenta como 1 en tu promedio.'
           : quePaso === 'espera' ? 'Guardado. Cuando salga la nota, tocá "Completar nota".' : 'Guardado.',
       );
     } catch (e) {
@@ -448,6 +451,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, pe
 
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>¿Qué pasó en esa mesa?</Text>
       <Opcion texto="Rendí y tengo la nota" elegida={quePaso === 'nota'} onPress={() => setQuePaso('nota')} />
+      <Opcion texto="Me aplazaron" detalle="Queda como nota 1 y cuenta en tu promedio." elegida={quePaso === 'aplazo'} onPress={() => setQuePaso('aplazo')} />
       <Opcion texto="Rendí y espero la nota" elegida={quePaso === 'espera'} onPress={() => setQuePaso('espera')} />
       <Opcion texto="No rendí" detalle="No es aplazo ni gasta uno de tus 3 finales." elegida={quePaso === 'ausente'} onPress={() => setQuePaso('ausente')} />
 
@@ -563,7 +567,7 @@ function ConfirmarRecursada({ materiaId, onCancelar, onHecho }: { materiaId: str
   return (
     <View>
       <Text style={[s.cuerpo, { marginBottom: espacio.l }]}>
-        Empezás una nueva cursada de teoría: se borran tus parciales, tu asistencia de teoría y tu firma. Tu laboratorio se conserva (Art. 45). Tus finales anteriores quedan en el historial y los aplazos siguen contando en tu promedio con aplazos. Si te equivocás, lo podés deshacer desde la materia.
+        Empezás una nueva cursada de teoría: se borran tus parciales, tu asistencia de teoría y tu firma. Tu laboratorio se conserva (Art. 45). Tus finales anteriores quedan en el historial y los aplazos siguen contando en tu promedio. Si te equivocás, lo podés deshacer desde la materia.
       </Text>
       <Mensaje texto={error} />
       <Boton

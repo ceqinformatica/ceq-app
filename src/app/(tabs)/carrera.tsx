@@ -10,7 +10,7 @@ import { useSesion } from '../../context/SesionProvider';
 import { cargarMalla, guardarEstadosEnBloque, type CambioEstado } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { promedios } from '../../lib/finales';
-import { calcularProgreso, promedioGeneral, requisitosFaltantes } from '../../lib/progreso';
+import { calcularProgreso, requisitosFaltantes } from '../../lib/progreso';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
@@ -157,9 +157,9 @@ export default function Carrera() {
   const vista = useMemo(() => {
     if (!malla) return null;
     const progreso = calcularProgreso(malla.materias, malla.grupos, malla.estados, malla.unidad);
-    // Promedio sin aplazos (nota con la que aprobó) y con aplazos (todos los finales).
+    // Un solo promedio general: todas las notas de final, con los aplazos (1) incluidos.
     const prom = promedios(malla.materias, malla.estados, malla.intentos);
-    const promedio = malla.intentos.length ? prom.sinAplazos : promedioGeneral(malla.materias, malla.estados);
+    const promedio = prom.conAplazos;
     const cursando = malla.materias.filter((m) => malla.estados.get(m.id)?.estado === 'cursando').length;
     const estadoDe = (id: string): { estado: EstadoVisual; faltan: number } => {
       const e = malla.estados.get(id)?.estado ?? 'pendiente';
@@ -212,7 +212,7 @@ export default function Carrera() {
               <View style={{ flex: 1, gap: espacio.m }}>
                 <View style={{ flexDirection: 'row' }}>
                   <Dato valor={`${vista.progreso.obligatoriasAprobadas}/${vista.progreso.obligatoriasTotales}`} etiqueta="Obligatorias" />
-                  <Dato valor={nota(vista.promedio)} etiqueta={vista.prom.aplazos ? `Promedio · ${nota(vista.prom.conAplazos)} con aplazos` : 'Promedio'} />
+                  <Dato valor={nota(vista.promedio)} etiqueta="Promedio" />
                 </View>
                 <View style={{ flexDirection: 'row' }}>
                   <Dato valor={String(vista.cursando)} etiqueta="Cursando" color={colores.amarillo} />

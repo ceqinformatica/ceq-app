@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { ZONA_HORIZONTAL } from '../../lib/deslizar-pestanas';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { pct, semaforoVisible } from '../../components/academico';
@@ -125,7 +126,7 @@ export default function Inicio() {
       {cargando && !datos ? (
         <Esqueleto alto={84} estilo={{ borderRadius: radio.l }} />
       ) : datos?.clasesHoy.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espacio.s, paddingBottom: espacio.s, paddingRight: espacio.l }} style={{ marginHorizontal: -espacio.l, paddingLeft: espacio.l }}>
+        <ScrollView horizontal {...ZONA_HORIZONTAL} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espacio.s, paddingBottom: espacio.s, paddingRight: espacio.l }} style={{ marginHorizontal: -espacio.l, paddingLeft: espacio.l }}>
           {datos.clasesHoy.map((h, i) => (
             <Aparecer key={h.id} retraso={250 + i * 90} distancia={10} estilo={est.clase}>
               <Text style={est.claseHora}>{hora(h.hora_inicio)} – {hora(h.hora_fin)}{((t) => (t ? ` · ${t.texto}` : ''))(infoTipoClase(h.tipo_clase))}</Text>

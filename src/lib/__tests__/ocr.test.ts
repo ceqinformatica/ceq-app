@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { celdasDeRenglon, filasDeOcr, inclinacion, renglones, textoDeOcr, ubicar, type PaginaOcr, type PalabraOcr, type RenglonOcr } from '../ocr/documento.ts';
 const textoDeRenglon = (r: RenglonOcr) => celdasDeRenglon(r).map((c) => c.texto).join('   ');
 import { categoriaDe, leerCalendarioPdf } from '../calendario-pdf.ts';
-import { clave, detectarPlan, esDeTuPlan, fechasCortasEn, leerHorarioFinales, planesDelTexto, romanosOcr } from '../horario-finales.ts';
+import { clave, detectarPlan, esDeTuPlan, fechasCortasEn, horasEn, leerHorarioFinales, planesDelTexto, romanosOcr } from '../horario-finales.ts';
 import { HTML_OCR, URLS_OCR } from '../ocr/pagina-ocr.ts';
 import { diaDe, leerHorarioClases, limpiarNombre, nivelEn, planesDeHojas, planesEn, rangoEn, seccionEn, tipoEn } from '../horario-clases.ts';
 import type { FilaDoc } from '../ocr/documento.ts';
@@ -534,4 +534,35 @@ test('horario de clases FCQ: "8:00 - 10:00" en una celda es la clase entera', ()
     : i === de + 1 ? { ...f, celdas: f.celdas.filter((c) => c.texto.trim() !== '11:00') } : f);
   const { clases } = leerHorarioClases(cambiadas, MATERIAS_IQ, 2018, FICHAS_IQ);
   assert.ok(clases.some((c) => c.materia === 'Física I' && c.dia === 5 && c.inicio === '08:00' && c.fin === '11:00'), clases.map((c) => `${c.dia} ${c.inicio}-${c.fin} ${c.materia}`).join('\n'));
+});
+
+test('finales: la fecha que el OCR dejó en un renglón suelto arriba vuelve a su materia', () => {
+  const texto = [
+    'ANTEPROYECTO DE EXÁMENES FINALES SEGUNDO SEMESTRE 2026',
+    'CE | 1 | 30-nov | 13:00 | VERA',
+    'TA-01   Biología General   CTA2026   1   CTA   SEMESTRE OPUESTO   CELSO OBDULIO MORA ROJAS',
+    'TA02   Física I   CTA2026   1   CTA   CE   23-nov   09:00   LIZ MARIANA FERREIRA',
+    'CE   15-dic   14:   MAGNO',
+    'TA-03   Geometría Analítica y Cálculo   CTA2026   CTA   JONNY ADISTIDES',
+  ].join('\n');
+  const r = leerHorarioFinales(texto, ['Biología General', 'Física I', 'Geometría Analítica y Cálculo'], new Date(2026, 6, 1));
+  const de = (m: string) => r.filas.filter((f) => f.materia === m).map((f) => `${f.fecha} ${f.hora}`);
+  assert.deepEqual(de('Biología General'), ['2026-11-30 13:00']);
+  assert.deepEqual(de('Física I'), ['2026-11-23 09:00']);
+  // Hora cortada por el OCR ("14:"): se completa con :00.
+  assert.deepEqual(de('Geometría Analítica y Cálculo'), ['2026-12-15 14:00']);
+  assert.equal(r.filas.filter((f) => !f.materia).length, 0);
+});
+
+test('finales: horas con espacio no pierden los minutos y la fecha no salta a otra materia', () => {
+  assert.deepEqual(horasEn('Química General 24-nov 14: 30').map((h) => h.hora), ['14:30']);
+  assert.deepEqual(horasEn('x 14:').map((h) => h.hora), ['14:00']);
+  assert.deepEqual(horasEn('14:30 9:05').map((h) => h.hora), ['14:30', '09:05']);
+  const mat = ['Química General', 'Geometría Analítica y Cálculo'];
+  // Materia desconocida con la fecha abajo: la fecha es de la desconocida, no de la siguiente.
+  const a = leerHorarioFinales('SEGUNDO SEMESTRE 2026\nAstronomía Avanzada\n11/12/2026 14:00\nQuímica General\n12/12/2026 08:00', mat, new Date(2026, 6, 1));
+  assert.deepEqual(a.filas.filter((f) => f.materia === 'Química General').map((f) => f.fecha), ['2026-12-12']);
+  // Nombre partido en dos renglones.
+  const b = leerHorarioFinales('SEGUNDO SEMESTRE 2026\nGeometría Analítica y\nCálculo 15/12/2026 14:00\nQuímica General SEMESTRE OPUESTO', mat, new Date(2026, 6, 1));
+  assert.deepEqual(b.filas.filter((f) => f.materia === 'Química General').map((f) => f.fecha), []);
 });

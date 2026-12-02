@@ -1,10 +1,20 @@
+import { router, usePathname } from 'expo-router';
 import TopTabs from 'expo-router/js-top-tabs';
+import { useMemo, useRef } from 'react';
+import { PanResponder, View } from 'react-native';
 import { ANCHO_BARRA_LATERAL, BarraPestanas } from '../../components/BarraPestanas';
 import { useDisposicion } from '../../components/disposicion';
 import { movimientoReducido } from '../../components/movimiento';
 import { VentanasDelCeq } from '../../components/Ventana';
 import { useTema } from '../../context/TemaProvider';
+import { esDeslizamientoHorizontal, pestanaAlSoltar, pestanaVecina, zonaHorizontal } from '../../lib/deslizar-pestanas';
 import { fondos } from '../../tema';
+
+const RUTAS = ['/', '/carrera', '/firma', '/agenda', '/ceq'] as const;
+const indiceDe = (ruta: string) => {
+  const i = RUTAS.findIndex((r) => (r === '/' ? ruta === '/' || ruta === '/index' : ruta === r));
+  return i < 0 ? 0 : i;
+};
 
 /**
  * Pestañas como páginas una al lado de la otra: se pasa de Inicio a Mi
@@ -17,8 +27,31 @@ export default function TabsLayout() {
   // Tablet en horizontal: las pestañas van en una barra a la izquierda.
   const { barraLateral } = useDisposicion();
   const quieto = movimientoReducido();
+  // El deslizador nativo cambiaba con el mínimo roce y le ganaba a las listas
+  // de costado (como "Hoy"): el gesto es propio, con umbrales más exigentes.
+  const pathname = usePathname();
+  const actual = useRef(0);
+  actual.current = indiceDe(pathname);
+  const gesto = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => !zonaHorizontal.activa && esDeslizamientoHorizontal(g.dx, g.dy),
+        onPanResponderTerminationRequest: () => false,
+        onPanResponderRelease: (_e, g) => {
+          const paso = pestanaAlSoltar(g.dx, g.dy, g.vx);
+          const destino = pestanaVecina(actual.current, paso, RUTAS.length);
+          if (paso !== 0 && destino !== actual.current) router.navigate(RUTAS[destino]);
+        },
+      }),
+    [],
+  );
   return (
-    <>
+    <View
+      style={{ flex: 1 }}
+      {...gesto.panHandlers}
+      onTouchEndCapture={() => { zonaHorizontal.activa = false; }}
+      onTouchCancelCapture={() => { zonaHorizontal.activa = false; }}
+    >
       <TopTabs
         tabBarPosition="bottom"
         tabBar={(props) => <BarraPestanas {...props} lateral={barraLateral} />}
@@ -27,7 +60,7 @@ export default function TabsLayout() {
         style={[{ backgroundColor: fondos.fondo }, barraLateral && { marginLeft: ANCHO_BARRA_LATERAL, overflow: 'visible' }]}
         keyboardDismissMode="on-drag"
         screenOptions={{
-          swipeEnabled: true,
+          swipeEnabled: false,
           animationEnabled: !quieto,
           sceneStyle: { backgroundColor: fondos.fondo },
         }}
@@ -40,6 +73,6 @@ export default function TabsLayout() {
       </TopTabs>
       {/* Carteles que arma el CEQ desde el panel. */}
       <VentanasDelCeq />
-    </>
+    </View>
   );
 }
