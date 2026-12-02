@@ -566,3 +566,31 @@ test('finales: horas con espacio no pierden los minutos y la fecha no salta a ot
   const b = leerHorarioFinales('SEGUNDO SEMESTRE 2026\nGeometría Analítica y\nCálculo 15/12/2026 14:00\nQuímica General SEMESTRE OPUESTO', mat, new Date(2026, 6, 1));
   assert.deepEqual(b.filas.filter((f) => f.materia === 'Química General').map((f) => f.fecha), []);
 });
+
+test('finales escaneados: el plan sale de la forma del código y la materia perdida se deduce de la mesa', () => {
+  const fichas = [
+    { nombre: 'Física I', plan: 2018, orden: 2, nivel: 1 },
+    { nombre: 'Física I', plan: 2026, orden: 2, nivel: 1 },
+    { nombre: 'Biología General', plan: 2018, orden: 3, nivel: 1 },
+    { nombre: 'Química General', plan: 2018, orden: 1, nivel: 1 },
+  ];
+  const texto = [
+    'ANTEPROYECTO DE EXÁMENES FINALES SEGUNDO SEMESTRE 2026',
+    // Plan ilegible ("CTAZ018"), pero el código de tres cifras es del 2018 y "Física" es el nombre.
+    'TA002   Física   CTAZ018   1   CTA   SEMESTRE OPUESTO   CE   23-nov   09:00   LIZ MARIANA FERREIRA VAZQUEZ',
+    'TA003   Biología General   CTA2018   1   CTA   CE   30-nov   13:00   CELSO OBDULIO MORA ROJAS   MARIA ROSSANA ARENAS',
+    'TA001   Química General   CTA2018   1   CTA   Q   25-nov   14:00   AMAPOLA MONICA CABRERA',
+    // Fragmentos sin nombre: misma fecha y hora que una sola materia, o docentes que solo tiene una.
+    'CE   23-nov   09:00   FERREIRA VAZQUEZ',
+    'CE   30-nov   13:00   MORA ROJAS',
+    'CE   07-dic   13:00   CELSO OBDULIO MORA',
+  ].join('\n');
+  const r = leerHorarioFinales(texto, ['Física I', 'Biología General', 'Química General'], new Date(2026, 6, 1), { fichas });
+  assert.equal(r.filas.find((f) => f.fecha === '2026-11-23')?.materia, 'Física I');
+  assert.equal(r.filas.filter((f) => f.fecha === '2026-11-23').length, 1, 'el fragmento no duplica la fila');
+  assert.equal(r.filas.find((f) => f.fecha === '2026-12-07')?.materia, 'Biología General');
+  assert.equal(r.filas.find((f) => f.fecha === '2026-12-07')?.deducida, true);
+  // Sin las materias de la malla no se deduce nada.
+  const sin = leerHorarioFinales(texto, ['Física I', 'Biología General', 'Química General'], new Date(2026, 6, 1));
+  assert.equal(sin.filas.find((f) => f.fecha === '2026-12-07')?.materia, null);
+});

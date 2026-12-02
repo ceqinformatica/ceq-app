@@ -28,7 +28,7 @@ import { colores, espacio, fondos } from '../../tema';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/horarios-finales'));
 
 /** Fila en edición: la materia puede faltar hasta que el admin la elija. */
-type Fila = Omit<FechaEditable, 'materia'> & { clave: string; materia: string | null; origen?: string; zona?: Zona | null; planes?: number[]; opuesto?: boolean };
+type Fila = Omit<FechaEditable, 'materia'> & { clave: string; materia: string | null; origen?: string; zona?: Zona | null; planes?: number[]; opuesto?: boolean; deducida?: boolean };
 
 /** "Plan 2018", "Planes 2018 y 2026". */
 const textoPlanes = (p: number[]) => (p.length === 1 ? `Plan ${p[0]}` : `Planes ${p.slice(0, -1).join(', ')} y ${p[p.length - 1]}`);
@@ -130,7 +130,7 @@ export default function HorarioFinalesAdmin() {
     // Con planes elegidos quedan solo sus filas (en planillas con "IQ2018" / "IQ2026" por fila);
     // la misma mesa en los dos planes queda una sola fila con ambos.
     const r = leerHorarioFinales(texto, materias, new Date(), { fichas, planes: planesElegidos });
-    setFilas(r.filas.map((f) => ({ clave: nuevaClave(), materia: f.materia, llamado: f.llamado, fecha: f.fecha, hora: f.hora, aula: f.aula, origen: f.origen, zona: escaneo ? ubicar(escaneo.filas, f.origen) : null, planes: f.planes, opuesto: f.opuesto })));
+    setFilas(r.filas.map((f) => ({ clave: nuevaClave(), materia: f.materia, llamado: f.llamado, fecha: f.fecha, hora: f.hora, aula: f.aula, origen: f.origen, zona: escaneo ? ubicar(escaneo.filas, f.origen) : null, planes: f.planes, opuesto: f.opuesto, deducida: f.deducida })));
   }, [texto, materias, fichas, planesElegidos, escaneo]);
 
   const elegirPdf = async () => {
@@ -199,6 +199,7 @@ export default function HorarioFinalesAdmin() {
     for (const f of filas) {
       if (!f.materia) l.push({ fila: f, motivo: 'No reconocimos la materia. Elegila (o borrá la fecha).' });
       else if (materias.length && !enMalla.has(f.materia)) l.push({ fila: f, motivo: `"${f.materia}" no está en la malla. Elegí la materia correcta.` });
+      else if (f.deducida) l.push({ fila: f, motivo: `${f.materia}: no se leyó el nombre en el PDF; la deducimos por la fecha, la hora y los docentes. Confirmala.` });
       else if (!f.hora) l.push({ fila: f, motivo: `${f.materia}: no leímos la hora.` });
     }
     const pag = (x: { fila: Fila }) => x.fila.zona?.pagina ?? 999;
@@ -223,7 +224,9 @@ export default function HorarioFinalesAdmin() {
     setFilas((l) => {
       const existe = l.some((x) => x.clave === original.clave);
       if (!f) return l.filter((x) => x.clave !== original.clave);
-      return existe ? l.map((x) => (x.clave === original.clave ? f : x)) : [...l, f];
+      // Corregida a mano: ya no es una deducción.
+      const g = { ...f, deducida: false };
+      return existe ? l.map((x) => (x.clave === original.clave ? g : x)) : [...l, g];
     });
     setCambios(true);
   };
