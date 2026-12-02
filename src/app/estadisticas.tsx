@@ -87,11 +87,9 @@ export default function Estadisticas() {
           <Text style={est.promedio} accessibilityLabel={`Promedio general ${prom2(e.promedio)}`}>{prom2(e.promedio)}</Text>
           <Text style={[s.filaDetalle, { color: colores.celeste }]}>
             {e.promedio == null
-              ? e.promedioConAplazos != null
-                ? `Todavía sin materias aprobadas · ${prom2(e.promedioConAplazos)} con aplazos (${e.aplazos})`
-                : 'Todavía no cargaste notas de materias aprobadas.'
+              ? 'Todavía no cargaste notas.'
               : [
-                  e.aplazos ? `${prom2(e.promedioConAplazos)} con aplazos (${e.aplazos})` : 'Sin aplazos',
+                  e.aplazos ? `Incluye ${e.aplazos} ${e.aplazos === 1 ? 'aplazo' : 'aplazos'}` : 'Sin aplazos',
                   e.promedioPonderado != null ? `${prom2(e.promedioPonderado)} ponderado por ${unidad}` : null,
                 ].filter(Boolean).join(' · ')}
           </Text>
@@ -229,8 +227,8 @@ export default function Estadisticas() {
       </Tarjeta>
 
       <Text style={[s.filaDetalle, { marginTop: espacio.s, marginBottom: espacio.l }]}>
-        El promedio usa la nota con la que aprobaste cada materia (escala 1 a 5); los seminarios no llevan nota y no entran.
-        &quot;Con aplazos&quot; suma también los finales reprobados. La evolución por semestre solo cuenta los finales cargados con su
+        El promedio general suma todas tus notas de final (escala 1 a 5): las de aprobación y también los aplazos, que valen 1. Los
+        seminarios no llevan nota y no entran. La evolución por semestre solo cuenta los finales cargados con su
         semestre, así que el acumulado puede no coincidir con el promedio general.
       </Text>
       <Boton texto="Ver mi malla" variante="fantasma" icono="grid-outline" onPress={volver} />

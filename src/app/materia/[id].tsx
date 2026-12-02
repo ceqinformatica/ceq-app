@@ -48,7 +48,7 @@ export default function DetalleMateria() {
   // En Finales: aprobada sin cargar los finales, solo con la nota.
   const [soloNota, setSoloNota] = useState(false);
   // Firma sin promedio guardado: la que lleva según sus parciales.
-  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean } | null>(null);
+  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean } | null>(null);
 
   const seminario = materia ? esSeminario(materia.nombre) : false;
   const sinFinalesCargados = !(malla?.intentos ?? []).some((i) => i.materiaId === id);
@@ -132,7 +132,8 @@ export default function DetalleMateria() {
           : debajo.length
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
-        setFirmaEstimada({ id, valor: promedioFirma(r, { recuperado: f.recuperado }) ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso });
+        const prom = promedioFirma(r, { recuperado: f.recuperado });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -151,6 +152,31 @@ export default function DetalleMateria() {
     : [];
   const cambio = estado !== (actual?.estado ?? 'pendiente') || (estado === 'aprobada' && notaNum !== (actual?.notaFinal ?? null));
 
+  // Guarda la firma (desde el botón de Parciales o desde la tabla de nota necesaria).
+  const guardarFirmaAhora = async (f: number) => {
+    const yaFirmada = actual?.estado === 'firmada';
+    await guardarFirma(id!, f);
+    recargar();
+    // Recién firmada: si tiene clases en la agenda, preguntar si ya terminaron.
+    if (!yaFirmada && actual?.estado !== 'aprobada') {
+      setTrasQuitar('');
+      setClasesEnAgenda(await clasesEnAgendaDe(id!));
+    }
+  };
+  const [guardandoFirmaDirecta, setGuardandoFirmaDirecta] = useState(false);
+  const [msgFirmaDirecta, setMsgFirmaDirecta] = useState<string | null>(null);
+  const guardarFirmaDirecta = async (f: number) => {
+    setGuardandoFirmaDirecta(true);
+    setMsgFirmaDirecta(null);
+    try {
+      await guardarFirmaAhora(f);
+      vibrar('exito');
+    } catch (e) {
+      setMsgFirmaDirecta(textoError(e, 'No se pudo guardar la firma.'));
+    } finally {
+      setGuardandoFirmaDirecta(false);
+    }
+  };
   const guardar = async () => {
     if (!malla || !id) return;
     setGuardando(true);
@@ -362,6 +388,20 @@ export default function DetalleMateria() {
               })
             )}
           </Tarjeta>
+          {firmaGuardada == null && firmaEstimada?.id === materia.id && firmaEstimada.valor != null && !firmaEstimada.error && (
+            firmaEstimada.puede ? (
+              <Boton
+                texto={`Guardar firma (${pct(firmaEstimada.valor)})`}
+                icono="ribbon-outline"
+                onPress={() => guardarFirmaDirecta(firmaEstimada.valor!)}
+                cargando={guardandoFirmaDirecta}
+                estilo={{ marginTop: espacio.m }}
+              />
+            ) : (
+              <Mensaje tipo="info" texto="Para guardar la firma falta marcar que cumpliste la asistencia mínima (o te falta llegar al porcentaje). Tocá “Ver detalle y asistencia”." />
+            )
+          )}
+          {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
           <Pressable accessibilityRole="link" onPress={() => router.push(`/firma/${materia.id}`)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.xs }}>
             <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>Ver detalle y asistencia</Text>
           </Pressable>
@@ -402,16 +442,7 @@ export default function DetalleMateria() {
             aviso={firmaGuardada == null && firmaEstimada?.id === materia.id ? firmaEstimada.aviso : undefined}
             sinDatos={firmaEstimada?.id !== materia.id ? 'Calculando…' : 'No pudimos calcularlo ahora. Revisá tu conexión y volvé a entrar.'}
             // Sin firma guardada ni parciales cargados: deja escribir con cuánto firmó.
-            onGuardarFirma={firmaGuardada == null && (firmaEstimada?.id !== materia.id || firmaEstimada.error) ? undefined : async (f) => {
-              const yaFirmada = actual?.estado === 'firmada';
-              await guardarFirma(materia.id, f);
-              recargar();
-              // Recién firmada: si tiene clases en la agenda, preguntar si ya terminaron.
-              if (!yaFirmada && actual?.estado !== 'aprobada') {
-                setTrasQuitar('');
-                setClasesEnAgenda(await clasesEnAgendaDe(materia.id));
-              }
-            }}
+            onGuardarFirma={firmaGuardada == null && (firmaEstimada?.id !== materia.id || firmaEstimada.error) ? undefined : guardarFirmaAhora}
           />
         </>
       )}

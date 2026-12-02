@@ -21,16 +21,15 @@ export interface DatosPeriodo {
   /** Finales aprobados en ese periodo. */
   aprobados: number;
   aplazos: number;
-  /** Promedio de los finales aprobados en ese periodo. */
+  /** Promedio de los finales de ese periodo (los aplazos cuentan como 1). */
   promedio: number | null;
-  /** Promedio general acumulado hasta ese periodo (solo finales aprobados). */
+  /** Promedio acumulado hasta ese periodo (con aplazos). */
   acumulado: number | null;
 }
 
 export interface Estadisticas {
   progreso: Progreso;
   promedio: number | null;
-  promedioConAplazos: number | null;
   aplazos: number;
   /** Promedio ponderado por créditos u horas, si el plan mide así el avance. */
   promedioPonderado: number | null;
@@ -45,7 +44,7 @@ export interface Estadisticas {
   faltan: number;
   /** Niveles de la malla con alguna obligatoria sin aprobar. */
   nivelesPendientes: number[];
-  /** Cuántas materias de cada nota (2 a 5) aprobó. */
+  /** Notas de 1 a 5: el 1 son los finales aplazados; de 2 a 5, las materias por la nota con que las aprobó. */
   distribucion: { nota: number; cantidad: number }[];
   porNivel: DatosNivel[];
   /** Optativas: las que exige el plan, cuántas aprobó y su promedio. null si el plan no tiene. */
@@ -134,9 +133,10 @@ export function calcularEstadisticas(
     ...new Set(obligatorias.filter((m) => estado(m.id) !== 'aprobada').map((m) => m.semestre)),
   ].sort((a, b) => a - b);
 
-  const distribucion = [2, 3, 4, 5].map((nota) => ({
+  // De 2 a 5: materias por la nota con que las aprobó. El 1 son los finales aplazados.
+  const distribucion = [1, 2, 3, 4, 5].map((nota) => ({
     nota,
-    cantidad: [...notas.values()].filter((n) => Math.round(n) === nota).length,
+    cantidad: nota === 1 ? prom.aplazos : [...notas.values()].filter((n) => Math.round(n) === nota).length,
   }));
 
   const niveles = new Map<number, Materia[]>();
@@ -173,14 +173,16 @@ export function calcularEstadisticas(
   const porPeriodo: DatosPeriodo[] = [...periodos.entries()]
     .sort((a, b) => a[0].localeCompare(b[0]))
     .map(([periodo, is]) => {
-      const ok = is.filter((i) => i.nota >= 2).map((i) => i.nota);
-      acumuladas.push(...ok);
+      // Los aplazos (1) cuentan como nota, igual que en el promedio general.
+      const todas = is.map((i) => i.nota);
+      const ok = todas.filter((n) => n >= 2);
+      acumuladas.push(...todas);
       return {
         periodo,
         etiqueta: etiquetaPeriodo(periodo),
         aprobados: ok.length,
-        aplazos: is.length - ok.length,
-        promedio: promedio(ok),
+        aplazos: todas.length - ok.length,
+        promedio: promedio(todas),
         acumulado: promedio(acumuladas),
       };
     });
@@ -190,8 +192,8 @@ export function calcularEstadisticas(
 
   return {
     progreso,
-    promedio: prom.sinAplazos,
-    promedioConAplazos: prom.conAplazos,
+    // Un solo promedio general: el aplazo (1) es una nota más y cuenta.
+    promedio: prom.conAplazos,
     aplazos: prom.aplazos,
     promedioPonderado,
     promedioFirma: firmas.length ? Math.round((firmas.reduce((s, x) => s + x, 0) / firmas.length) * 10) / 10 : null,

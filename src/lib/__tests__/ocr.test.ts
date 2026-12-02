@@ -535,3 +535,21 @@ test('horario de clases FCQ: "8:00 - 10:00" en una celda es la clase entera', ()
   const { clases } = leerHorarioClases(cambiadas, MATERIAS_IQ, 2018, FICHAS_IQ);
   assert.ok(clases.some((c) => c.materia === 'Física I' && c.dia === 5 && c.inicio === '08:00' && c.fin === '11:00'), clases.map((c) => `${c.dia} ${c.inicio}-${c.fin} ${c.materia}`).join('\n'));
 });
+
+test('finales: la fecha que el OCR dejó en un renglón suelto arriba vuelve a su materia', () => {
+  const texto = [
+    'ANTEPROYECTO DE EXÁMENES FINALES SEGUNDO SEMESTRE 2026',
+    'CE | 1 | 30-nov | 13:00 | VERA',
+    'TA-01   Biología General   CTA2026   1   CTA   SEMESTRE OPUESTO   CELSO OBDULIO MORA ROJAS',
+    'TA02   Física I   CTA2026   1   CTA   CE   23-nov   09:00   LIZ MARIANA FERREIRA',
+    'CE   15-dic   14:   MAGNO',
+    'TA-03   Geometría Analítica y Cálculo   CTA2026   CTA   JONNY ADISTIDES',
+  ].join('\n');
+  const r = leerHorarioFinales(texto, ['Biología General', 'Física I', 'Geometría Analítica y Cálculo'], new Date(2026, 6, 1));
+  const de = (m: string) => r.filas.filter((f) => f.materia === m).map((f) => `${f.fecha} ${f.hora}`);
+  assert.deepEqual(de('Biología General'), ['2026-11-30 13:00']);
+  assert.deepEqual(de('Física I'), ['2026-11-23 09:00']);
+  // Hora cortada por el OCR ("14:"): se completa con :00.
+  assert.deepEqual(de('Geometría Analítica y Cálculo'), ['2026-12-15 14:00']);
+  assert.equal(r.filas.filter((f) => !f.materia).length, 0);
+});
