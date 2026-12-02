@@ -360,7 +360,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, pe
     const opuestoGuardado = fila && fila.periodo === periodo ? !!fila.semestre_opuesto : !!semestreOpuesto && periodo === periodoDe();
     const base = { periodo, llamado, fecha: fecha.trim() || null, semestre_opuesto: opuestoGuardado };
     const cargado: DatosResultado = quePaso === 'aplazo'
-      ? { ...base, tipo: 'final', nota: 1, porcentaje: null }
+      ? { ...base, tipo: 'final', nota: 1, porcentaje: fila?.nota === 1 && fila.porcentaje != null ? Number(fila.porcentaje) : null }
       : quePaso === 'nota'
       ? { ...base, tipo: 'final', nota: nota!, porcentaje: conPorcentaje ? v : null }
       : { ...base, tipo: quePaso === 'espera' ? 'pendiente' : 'ausente', nota: null, porcentaje: null };

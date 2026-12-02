@@ -139,7 +139,7 @@ export default function Estadisticas() {
               <Text style={s.filaDetalle}>Cuando cargues notas de materias aprobadas vas a ver cuántas tenés de cada una.</Text>
             ) : (
               [...e.distribucion].reverse().map((d) => (
-                <View key={d.nota} style={est.filaBarra} accessibilityLabel={`${d.cantidad} materias con ${d.nota}`}>
+                <View key={d.nota} style={est.filaBarra} accessibilityLabel={d.nota === 1 ? `${d.cantidad} aplazos` : `${d.cantidad} materias con ${d.nota}`}>
                   <View style={[est.notaChip, { backgroundColor: fondoNota(d.nota) }]}><Text style={est.notaChipTexto}>{d.nota}</Text></View>
                   <View style={{ flex: 1 }}>
                     <BarraProgreso valor={(d.cantidad / maxDist) * 100} color={colorNota(d.nota)} alto={10} />

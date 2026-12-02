@@ -1,3 +1,4 @@
+import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
@@ -664,6 +665,8 @@ export function Hoja({ visible, titulo, onCerrar, children }: { visible: boolean
       navigationBarTranslucent
       supportedOrientations={['portrait', 'portrait-upside-down', 'landscape', 'landscape-left', 'landscape-right']}
     >
+      {/* Los toques de adentro no cuentan para el gesto de pestañas de atrás. */}
+      <View style={{ flex: 1 }} {...ZONA_HORIZONTAL}>
       <EvitaTeclado estilo={centrada ? { justifyContent: 'center', paddingTop: insets.top, paddingBottom: insets.bottom } : { justifyContent: 'flex-end' }}>
         {/* El velo cubre toda la pantalla, también los costados de la hoja. */}
         <Animated.View style={[StyleSheet.absoluteFill, s.veloFondo, { opacity: opacidad }]}>
@@ -683,6 +686,7 @@ export function Hoja({ visible, titulo, onCerrar, children }: { visible: boolean
           </ScrollView>
         </Animated.View>
       </EvitaTeclado>
+      </View>
     </Modal>
   );
 }

@@ -48,7 +48,7 @@ export default function DetalleMateria() {
   // En Finales: aprobada sin cargar los finales, solo con la nota.
   const [soloNota, setSoloNota] = useState(false);
   // Firma sin promedio guardado: la que lleva según sus parciales.
-  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean } | null>(null);
+  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean } | null>(null);
 
   const seminario = materia ? esSeminario(materia.nombre) : false;
   const sinFinalesCargados = !(malla?.intentos ?? []).some((i) => i.materiaId === id);
@@ -133,7 +133,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -160,7 +160,8 @@ export default function DetalleMateria() {
     // Recién firmada: si tiene clases en la agenda, preguntar si ya terminaron.
     if (!yaFirmada && actual?.estado !== 'aprobada') {
       setTrasQuitar('');
-      setClasesEnAgenda(await clasesEnAgendaDe(id!));
+      // Si esta consulta falla, la firma ya quedó guardada: no mostrar error.
+      setClasesEnAgenda(await clasesEnAgendaDe(id!).catch(() => 0));
     }
   };
   const [guardandoFirmaDirecta, setGuardandoFirmaDirecta] = useState(false);
@@ -397,9 +398,9 @@ export default function DetalleMateria() {
                 cargando={guardandoFirmaDirecta}
                 estilo={{ marginTop: espacio.m }}
               />
-            ) : (
+            ) : firmaEstimada.faltaAsistencia ? (
               <Mensaje tipo="info" texto="Para guardar la firma falta marcar que cumpliste la asistencia mínima (o te falta llegar al porcentaje). Tocá “Ver detalle y asistencia”." />
-            )
+            ) : null
           )}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
           <Pressable accessibilityRole="link" onPress={() => router.push(`/firma/${materia.id}`)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.xs }}>

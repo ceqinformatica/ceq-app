@@ -314,7 +314,7 @@ export function horasEn(texto: string): { hora: string; pos: number }[] {
   const out: { hora: string; pos: number }[] = [];
   // El OCR a veces deja la hora a medias: "14:", "14:0" o "13: :00". Se completa con minutos 00.
   // (Mismo largo que el original salvo en los casos arreglados: las posiciones solo ordenan.)
-  texto = texto.replace(/(\d{1,2})\s*:\s*:(\d\d)/g, '$1:$2').replace(/(\d{1,2}):\s?0?(?![\d])/g, '$1:00');
+  texto = texto.replace(/(\d{1,2})\s*:\s*:(\d\d)/g, '$1:$2').replace(/(\d{1,2}):0?(?!\s*\d)/g, '$1:00');
   const re = /(?:^|[^\d/.:-])([01]?\d|2[0-3])(?:\s*[:.h]\s*([0-5]\d))?(\s*(?:hs?|hrs?|horas)\b\.?)?(?![\d/])/g;
   for (const m of texto.matchAll(re)) {
     // Sin minutos hace falta "hs" ("14 hs"); con ":" o "h" alcanza.
@@ -384,7 +384,7 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
   for (const renglon of unirSueltas(texto.split('\n'), (r) => {
     const n = normalizar(r);
     const k = clave(r);
-    return { fechas: fechasDe(n).length > 0, llamados: llamadosEn(n).length > 0, materia: materiasEn(k, lista).length > 0 || (planDeFila(r) != null && codigoCrudo(r) != null) };
+    return { fechas: fechasDe(n).length > 0, llamados: llamadosEn(n).length > 0, materia: materiasEn(k, lista).length > 0 || (planDeFila(r) != null && codigoCrudo(r) != null), codigo: planDeFila(r) != null && codigoCrudo(r) != null };
   })) {
     const crudo = renglon.trim();
     if (!crudo) continue;
@@ -533,13 +533,14 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
  * del que trae la materia y los docentes. Los junta (materia + fecha) cuando
  * el renglón suelto no pertenece a la fila anterior, que ya espera su fecha.
  */
-export function unirSueltas(lineas: string[], clasificar: (r: string) => { fechas: boolean; llamados: boolean; materia: boolean }): string[] {
+export function unirSueltas(lineas: string[], clasificar: (r: string) => { fechas: boolean; llamados: boolean; materia: boolean; codigo: boolean }): string[] {
   const info = lineas.map((l) => (l.trim() ? clasificar(l) : null));
   const sinFecha = (i: number) => i >= 0 && info[i] != null && !info[i]!.fechas && !info[i]!.llamados && info[i]!.materia;
   const suelto = (i: number) => i >= 0 && info[i] != null && info[i]!.fechas && !info[i]!.materia;
   const salida: string[] = [];
   for (let i = 0; i < lineas.length; i++) {
-    if (suelto(i) && sinFecha(i + 1) && !sinFecha(i - 1)) {
+    // Solo filas de planilla con código y plan: sin eso no se sabe de qué materia es la fecha de arriba.
+    if (suelto(i) && sinFecha(i + 1) && info[i + 1]!.codigo && !sinFecha(i - 1)) {
       salida.push(`${lineas[i + 1].trim()}   ${lineas[i].trim()}`);
       i++;
       continue;
