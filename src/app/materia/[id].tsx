@@ -466,7 +466,9 @@ export default function DetalleMateria() {
               </View>
             ) : (
               (['teoria', 'laboratorio'] as const).map((comp) => {
-                const lista = evaluaciones.lista!.filter((e) => e.componente === comp);
+                const lista = evaluaciones.lista!.filter((e) => e.componente === comp)
+                  // La Regu y el Recu van después de los parciales.
+                  .sort((a, b) => Number(esRegularizacion(a) || esRecuperatorio(a)) - Number(esRegularizacion(b) || esRecuperatorio(b)));
                 if (!lista.length) return null;
                 return (
                   <View key={comp} style={{ paddingTop: espacio.s }}>
