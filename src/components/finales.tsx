@@ -22,7 +22,7 @@ import { borrarResultadoFinal, cargarFinales, guardarFirma, guardarResultadoFina
 import { sinOpuestoEnPlan, VolverACursar } from './volver-a-cursar';
 import {
   APLAZOS_PARA_RECURSAR, aplazosDeLaCursada, finalesSinUbicar, LLAMADOS_POR_MATERIA, llamadosRestantes, llamadosUsados, nombreLlamado, nombreSemestre, notaDelLlamado, periodoDe,
-  esFinalRendido, esSemestreOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
+  esFinalRendido, esSemestreOpuesto, periodoDelOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
 } from '../lib/finales';
 import { ajustes } from '../lib/ajustes-reglamento';
 import { calificacionFinal, CONCEPTO, finalesNecesarios, finalNecesario, type Nota } from '../lib/reglamento-fcq';
@@ -104,7 +104,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
 
   // Solo los de la cursada actual se editan; los de antes de recursar quedan como dato.
   const finales = useMemo(() => todos?.filter((f) => !f.cursada_anterior) ?? [], [todos]);
-  const anteriores = useMemo(() => todos?.filter((f) => f.cursada_anterior && f.nota != null) ?? [], [todos]);
+  const anteriores = useMemo(() => [...(todos?.filter((f) => f.cursada_anterior) ?? [])].sort(ordenHistorial), [todos]);
   const historial = useMemo(() => [...finales].sort(ordenHistorial), [finales]);
   const cursada = aplazosDeLaCursada(finales);
   // Art. 49 y 62: la firma vence tras dos periodos en que se OFRECE la
@@ -119,9 +119,11 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   const necesario = firma != null ? finalNecesario(firma) : null;
   const usados = llamadosUsados(finales);
   // Los 3 llamados de este semestre ya tienen algo cargado (aplazo, nota, ausente, pendiente, Recu o Regu).
+  // En la recursada del semestre opuesto los finales nuevos cuentan en el semestre opuesto, no en el de antes.
+  const periodoNuevo = semestreOpuesto ? periodoDelOpuesto(nivel, periodoDe()) : periodoDe();
   const delSemestre = useMemo(
-    () => Array.from({ length: LLAMADOS_POR_MATERIA }, (_, i) => finales.find((f) => f.periodo === periodoDe() && f.llamado === i + 1)).filter((f): f is ExamenFinalDb => !!f),
-    [finales],
+    () => Array.from({ length: LLAMADOS_POR_MATERIA }, (_, i) => finales.find((f) => f.periodo === periodoNuevo && f.llamado === i + 1)).filter((f): f is ExamenFinalDb => !!f),
+    [finales, periodoNuevo],
   );
   const semestreLleno = delSemestre.length === LLAMADOS_POR_MATERIA;
   const grupos = useMemo(() => agruparPorSemestre(historial, nivel), [historial, nivel]);
@@ -237,7 +239,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
 
       <Seccion icono="time-outline">Historial</Seccion>
       {todos == null && <Tarjeta><Text style={s.filaDetalle}>Cargando…</Text></Tarjeta>}
-      {todos != null && historial.length === 0 && <Tarjeta><Text style={s.filaDetalle}>Todavía no registraste ningún final.</Text></Tarjeta>}
+      {todos != null && historial.length === 0 && <Tarjeta><Text style={s.filaDetalle}>{anteriores.length > 0 ? 'Todavía no cargaste finales de esta cursada.' : 'Todavía no registraste ningún final.'}</Text></Tarjeta>}
       {grupos.map((g) => (
         <View key={g.periodo ?? 'sin'}>
           <View style={{ marginTop: espacio.m, marginBottom: espacio.xs, marginLeft: 4 }}>
@@ -259,9 +261,17 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         </View>
       ))}
       {anteriores.length > 0 && (
-        <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>
-          Notas de la cursada anterior: {anteriores.map((f) => f.nota).join(', ')}. Cuentan para tu promedio.
-        </Text>
+        <View>
+          <View style={{ marginTop: espacio.m, marginBottom: espacio.xs, marginLeft: 4 }}>
+            <Text style={{ fontFamily: fuentes.bold, fontSize: 16, color: colores.texto }} accessibilityRole="header">Cuando cursaste antes</Text>
+            <Text style={s.filaDetalle}>Quedan en tu historial y siguen en tu promedio. No gastan los llamados de ahora.</Text>
+          </View>
+          <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+            {anteriores.map((f, i) => (
+              <FilaResultado key={f.id} f={f} ultima={i === anteriores.length - 1} conLinea={i < anteriores.length - 1} soloLectura />
+            ))}
+          </Tarjeta>
+        </View>
       )}
 
       {/* Con algún aplazo se puede elegir volver a cursar antes, por ejemplo en el semestre opuesto. */}
@@ -271,7 +281,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
 
       <Hoja visible={hojaLlena} titulo="Ya cargaste este semestre" onCerrar={() => setHojaLlena(false)}>
         <Text style={[s.cuerpo, { marginBottom: espacio.m }]}>
-          Ya tenés cargados los {LLAMADOS_POR_MATERIA} llamados del {nombreSemestre(periodoDe()).toLowerCase()}. ¿Querés modificar alguno?
+          Ya tenés cargados los {LLAMADOS_POR_MATERIA} llamados del {nombreSemestre(periodoNuevo).toLowerCase()}. ¿Querés modificar alguno?
         </Text>
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {delSemestre.map((f, i) => (
@@ -384,7 +394,7 @@ function BarrasLlamados({ finales }: { finales: ExamenFinalDb[] }) {
   );
 }
 
-function FilaResultado({ f, ultima, conLinea, onPress }: { f: ExamenFinalDb; ultima: boolean; conLinea: boolean; onPress: () => void }) {
+function FilaResultado({ f, ultima, conLinea, onPress, soloLectura }: { f: ExamenFinalDb; ultima: boolean; conLinea: boolean; onPress?: () => void; soloLectura?: boolean }) {
   const aplazo = (f.tipo ?? 'final') === 'final' && (f.nota ?? 1) < 2;
   const hueco = f.tipo === 'pendiente' || f.tipo === 'ausente';
   const partes = [
@@ -395,8 +405,9 @@ function FilaResultado({ f, ultima, conLinea, onPress }: { f: ExamenFinalDb; ult
   const titulo = tituloResultado(f);
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={soloLectura ? undefined : 'button'}
       accessibilityLabel={`${titulo}. ${partes.join(', ')}${f.tipo === 'pendiente' ? '. Completar nota' : ''}`}
+      disabled={soloLectura}
       onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: 'row', alignItems: 'flex-start', gap: espacio.m, paddingVertical: espacio.m,
@@ -412,7 +423,7 @@ function FilaResultado({ f, ultima, conLinea, onPress }: { f: ExamenFinalDb; ult
         <Text style={[s.filaDetalle, { marginTop: 2 }]}>{partes.join(' · ')}</Text>
         {f.tipo === 'pendiente' && <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino, marginTop: 2 }}>Completar nota</Text>}
       </View>
-      <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} style={{ marginTop: 5 }} />
+      {!soloLectura && <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} style={{ marginTop: 5 }} />}
     </Pressable>
   );
 }
@@ -430,7 +441,9 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   onGuardado: (mensaje: string) => void;
 }) {
   const fila = abierta?.fila ?? null;
-  const [periodo, setPeriodo] = useState(periodoDe());
+  // Con la recursada en el opuesto, el semestre "de ahora" es el opuesto.
+  const periodoNuevo = semestreOpuesto ? periodoDelOpuesto(nivel, periodoDe()) : periodoDe();
+  const [periodo, setPeriodo] = useState(periodoNuevo);
   const [llamado, setLlamado] = useState<1 | 2 | 3>(1);
   const [quePaso, setQuePaso] = useState<QuePaso>('nota');
   const [valor, setValor] = useState('');
@@ -448,7 +461,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     if (!abierta) return;
     const f = abierta.fila;
     // Un importado sin ubicar arranca en el semestre de su fecha.
-    const p = f?.periodo ?? (f?.fecha && fechaValida(f.fecha) ? periodoDe(new Date(`${f.fecha}T12:00:00`)) : periodoDe());
+    const p = f?.periodo ?? (f?.fecha && fechaValida(f.fecha) ? periodoDe(new Date(`${f.fecha}T12:00:00`)) : periodoNuevo);
     setPeriodo(p);
     const libre = ([1, 2, 3] as const).find((n) => !finales.some((x) => x.periodo === p && x.llamado === n)) ?? 1;
     setLlamado(f?.llamado === 1 || f?.llamado === 2 || f?.llamado === 3 ? f.llamado : libre);
@@ -466,7 +479,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abierta]);
 
-  const periodos = [...new Set([periodo, ...periodosParaFinales(periodoFirma, periodoDe(), finales.map((f) => f.periodo).filter((p): p is string => !!p))])].sort().reverse();
+  const periodos = [...new Set([periodo, ...periodosParaFinales(periodoFirma, periodoDe(), [periodoNuevo, ...finales.map((f) => f.periodo).filter((p): p is string => !!p)])])].sort().reverse();
   // Solo una nota rendida puede quedar sin ubicar, y solo si es nueva o ya estaba sin ubicar.
   const puedeNoRecordar = (quePaso === 'nota' || quePaso === 'aplazo') && (fila == null || fila.llamado == null);
   const sinUbicar = noRecuerdo && puedeNoRecordar;
@@ -490,7 +503,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setError(null);
     // El semestre opuesto queda guardado en el intento: si se corrige sin
     // cambiar de semestre se conserva; uno nuevo lo toma de la materia.
-    const opuestoGuardado = sinUbicar ? false : esSemestreOpuesto(nivel, periodo) ?? (fila && fila.periodo === periodo ? !!fila.semestre_opuesto : !!semestreOpuesto && periodo === periodoDe());
+    const opuestoGuardado = sinUbicar ? false : esSemestreOpuesto(nivel, periodo) ?? (fila && fila.periodo === periodo ? !!fila.semestre_opuesto : !!semestreOpuesto && periodo === periodoNuevo);
     const base = { periodo: sinUbicar ? null : periodo, llamado: sinUbicar ? null : llamado, fecha: fecha.trim() || null, semestre_opuesto: opuestoGuardado };
     const cargado: DatosResultado = conNotaFinal
       ? { ...base, tipo: 'final', nota: nota!, porcentaje: quePaso === 'nota' && conPorcentaje ? v : null }
@@ -548,7 +561,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     >
       {!sinUbicar && (
         <>
-        <Text style={s.filaDetalle}>{periodo === periodoDe() ? 'Este semestre' : 'Semestre'}</Text>
+        <Text style={s.filaDetalle}>{periodo === periodoNuevo ? 'Este semestre' : 'Semestre'}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: espacio.s, flexWrap: 'wrap' }}>
           <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{nombreSemestre(periodo)}</Text>
           {periodos.length > 1 && (
@@ -558,7 +571,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           )}
         </View>
         {(() => {
-          const op = esSemestreOpuesto(nivel, periodo) ?? (semestreOpuesto && periodo === periodoDe() ? true : null);
+          const op = esSemestreOpuesto(nivel, periodo) ?? (semestreOpuesto && periodo === periodoNuevo ? true : null);
           return op == null ? null : <Text style={s.filaDetalle}>{op ? 'Semestre opuesto para esta materia' : 'Semestre normal para esta materia'}</Text>;
         })()}
         {eligiendoSemestre && (
@@ -567,7 +580,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
               <Opcion
                 key={p}
                 texto={nombreSemestre(p)}
-                detalle={p === periodoDe() ? 'Este semestre' : undefined}
+                detalle={p === periodoNuevo ? 'Este semestre' : undefined}
                 elegida={p === periodo}
                 onPress={() => {
                   setPeriodo(p);

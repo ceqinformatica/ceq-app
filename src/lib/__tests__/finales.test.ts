@@ -118,3 +118,14 @@ test('títulos de semestre explícitos', () => {
   assert.equal(numeroSemestre('2026-1'), '1.er semestre');
   assert.equal(numeroSemestre('2026-2'), '2.º semestre');
 });
+
+test('periodoDelOpuesto: el primer semestre distinto al de la materia', async () => {
+  const { periodoDelOpuesto } = await import('../finales.ts');
+  // Materia del 2.º semestre (nivel par): estando en el 2.º, el opuesto es el 1.º del año siguiente.
+  assert.equal(periodoDelOpuesto(4, '2026-2'), '2027-1');
+  assert.equal(periodoDelOpuesto(4, '2026-1'), '2026-1');
+  // Materia del 1.er semestre (nivel impar).
+  assert.equal(periodoDelOpuesto(3, '2026-1'), '2026-2');
+  assert.equal(periodoDelOpuesto(3, '2026-2'), '2026-2');
+  assert.equal(periodoDelOpuesto(null, '2026-2'), '2026-2');
+});

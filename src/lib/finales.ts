@@ -354,6 +354,16 @@ export function tituloSemestre(periodo: string, opuesto: boolean | null): string
   return `Semestre ${opuesto == null ? '' : opuesto ? 'opuesto ' : 'normal '}${anio}`;
 }
 
+/**
+ * Semestre en que se rinden los finales de la recursada en el opuesto: el
+ * primero, desde `actual`, que no es el de la materia. Sin nivel, el actual.
+ */
+export function periodoDelOpuesto(nivel: number | null | undefined, actual: string): string {
+  const deLaMateria = semestreDeLaMateria(nivel);
+  if (deLaMateria == null) return actual;
+  return Number(actual.split('-')[1]) === deLaMateria ? periodoSiguiente(actual) : actual;
+}
+
 /** "1.er semestre" / "2.º semestre": cuál fue, para acompañar al título de un grupo. */
 export function numeroSemestre(periodo: string): string {
   return periodo.split('-')[1] === '1' ? '1.er semestre' : '2.º semestre';
