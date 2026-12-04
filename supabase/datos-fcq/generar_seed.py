@@ -102,7 +102,7 @@ def main():
             orden += 1
             mid = uid("materia", sigla, plan, nombre)
             ids[nombre] = (mid, nivel, False)
-            filas.append((mid, nombre, nivel, horas, cred, p > 0, None, orden))
+            filas.append((mid, nombre, nivel, horas, cred, p > 0, None, orden, (t + rp, 0, p) if d.get('columnas', [None] * 4)[2] == 'T+RP' else (t, rp, p)))
 
         grupos = d.get("optativas", {}).get("grupos", [])
         grupo_por_materia = {}
@@ -128,14 +128,14 @@ def main():
             if ids[nombre][0] != mid:
                 # Mismo nombre que una obligatoria (ej. Inglés Técnico): se distingue.
                 ids["optativa:" + nombre] = (mid, nivel, True)
-            filas.append((mid, nombre, nivel, (t + rp + p) * 15, cred, p > 0, g["_id"], orden))
+            filas.append((mid, nombre, nivel, (t + rp + p) * 15, cred, p > 0, g["_id"], orden, (t + rp, 0, p) if d.get('columnas', [None] * 4)[2] == 'T+RP' else (t, rp, p)))
 
-        for mid, nombre, nivel, horas, cred, lab, gid, ordn in filas:
+        for mid, nombre, nivel, horas, cred, lab, gid, ordn, (hT, hRP, hL) in filas:
             out.append(
-                "insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden) values "
-                f"({q(mid)}, {q(pid)}, {q(nombre)}, {nivel}, {horas}, {num(cred)}, {str(lab).lower()}, {q(gid)}, {ordn})"
+                "insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values "
+                f"({q(mid)}, {q(pid)}, {q(nombre)}, {nivel}, {horas}, {num(cred)}, {str(lab).lower()}, {q(gid)}, {ordn}, {hT}, {hRP}, {hL})"
                 " on conflict (id) do update set nombre = excluded.nombre, semestre = excluded.semestre, horas = excluded.horas,"
-                " creditos = excluded.creditos, tiene_laboratorio = excluded.tiene_laboratorio, grupo_optativa_id = excluded.grupo_optativa_id, orden = excluded.orden;"
+                " creditos = excluded.creditos, grupo_optativa_id = excluded.grupo_optativa_id, orden = excluded.orden;"  # no pisa tiene_laboratorio ni horas_*: se editan desde el panel
             )
 
         obligatorias = [(n, v) for n, v in ids.items() if not v[2] and not n.startswith("optativa:")]

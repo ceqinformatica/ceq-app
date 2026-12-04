@@ -4,7 +4,7 @@
 
 1. **"Laboratorio" de más en el plan 2018.** La malla 2018 solo tiene las columnas `T+RP` y `Lab.`; ahí `Lab.` incluye prácticas que no son de laboratorio (resolución de problemas). El plan 2026 separa T, RP y P. Cuando una materia está en los dos planes con la misma carga total y en el 2026 no tiene P, se quitó el laboratorio en el 2018 (ejemplo: Termodinámica II, 3 h T + 2 h RP).
 2. **Firma mínima 0 %.** Cuando el estudiante tiene aplicado el recuperatorio (Art. 46), el cálculo ponía el mínimo teórico en 0 y la pantalla lo mostraba como "Mínimo 0 %". Ahora se muestra el mínimo del reglamento y se explica la regla de PG ≥ 50 % (corregido en el código).
-3. **Todo era fijo.** Mínimos de recuperación, PG, nota mínima del final, peso 40/60 y máximo de materias estaban en el código; ahora salen de la tabla `reglamento_ajustes` y se editan desde el panel.
+3. **Todo era fijo.** Mínimos de recuperación, PG, nota mínima del final y peso 40/60 estaban en el código; ahora salen de la tabla `reglamento_ajustes` y se editan desde el panel.
 
 ## Materias del plan 2018 corregidas (11)
 

@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { usarDatos } from '../../datos/usarDatos';
 import { Switch, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { borrarCarrera, cargarCarrerasAdmin, guardarCarrera } from '../../datos/catalogo-admin';
@@ -17,7 +18,9 @@ export default function EditarCarrera() {
   const editando = Boolean(id);
   const [cargando, setCargando] = useState(editando);
   const [f, setF] = useState<FormularioCarrera>({ nombre: '', sigla: '', semestres: '10', activa: true });
-  const [planes, setPlanes] = useState<Plan[]>([]);
+  // Los planes se vuelven a leer al volver a esta pantalla (por ejemplo, tras crear uno).
+  const { datos: todo } = usarDatos(cargarCarrerasAdmin, []);
+  const planes: Plan[] = (todo?.planes ?? []).filter((p) => p.carrera_id === id);
   const [guardando, setGuardando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,11 +28,10 @@ export default function EditarCarrera() {
   useEffect(() => {
     if (!id) return;
     cargarCarrerasAdmin()
-      .then(({ carreras, planes: todos }) => {
+      .then(({ carreras }) => {
         const c = carreras.find((x) => x.id === id);
         if (!c) return setError('Esta carrera ya no existe.');
         setF({ nombre: c.nombre, sigla: c.sigla ?? '', semestres: String(c.semestres), activa: c.activa });
-        setPlanes(todos.filter((p) => p.carrera_id === id));
       })
       .catch((e) => setError(textoError(e, 'No se pudo cargar la carrera.')))
       .finally(() => setCargando(false));
@@ -113,7 +115,7 @@ export default function EditarCarrera() {
       <Boton texto={editando ? 'Guardar cambios' : 'Agregar carrera'} icono="checkmark" onPress={guardar} cargando={guardando} />
       {editando && (
         <>
-          {confirmar && <Mensaje texto="¿Seguro? Solo se borra si no tiene planes. Si solo querés esconderla, apagá Visible. Tocá de nuevo para borrarla." />}
+          {confirmar && <Mensaje texto="¿Seguro? Solo se borra si no tiene planes (también se pierden sus horarios publicados). Si solo querés esconderla, apagá Visible. Tocá de nuevo para borrarla." />}
           <Boton texto={confirmar ? 'Sí, borrar' : 'Borrar carrera'} variante="peligro" icono="trash-outline" onPress={borrar} deshabilitado={guardando} estilo={{ marginTop: espacio.m }} />
         </>
       )}

@@ -58,7 +58,7 @@ export function formularioDeMateria(m: MateriaDb | null, plan: { semestre?: numb
   return {
     nombre: m.nombre, codigo: m.codigo ?? '', semestre: String(m.semestre), creditos: texto(m.creditos),
     horasT: texto(m.horas_teoria), horasRP: texto(m.horas_rp), horasLab: texto(m.horas_lab),
-    horasExtra: extra ? String(extra) : '', tieneLab: m.tiene_laboratorio, grupoId: m.grupo_optativa_id, orden: String(m.orden), notas: m.notas ?? '',
+    horasExtra: extra ? String(extra) : (!conTipos && m.horas != null ? String(m.horas) : ''), tieneLab: m.tiene_laboratorio, grupoId: m.grupo_optativa_id, orden: String(m.orden), notas: m.notas ?? '',
   };
 }
 
@@ -101,7 +101,7 @@ export function validarMateria(f: FormularioMateria, planId: string): { materia:
   const horas: (number | null)[] = [];
   for (const [t, n] of [[f.horasT, 'Horas de teoría'], [f.horasRP, 'Horas de resolución de problemas'], [f.horasLab, 'Horas de laboratorio'], [f.horasExtra, 'Horas extra']] as const) {
     const v = aNumero(t);
-    if (t.trim() && (v == null || !entero(v) || v < 0 || v > 1000)) return { error: `${n}: escribí un número entero (o dejalo vacío).` };
+    if (t.trim() && (v == null || !entero(v) || v < 0 || v > (n === 'Horas extra' ? 5000 : 100))) return { error: `${n}: escribí un número entero (o dejalo vacío).` };
     horas.push(v);
   }
   const [hT, hRP, hLab, extra] = horas;

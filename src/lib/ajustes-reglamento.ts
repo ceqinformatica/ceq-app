@@ -78,6 +78,5 @@ export function validarAjustes(f: FormularioAjustes): { ajustes: AjustesReglamen
     out[k] = n;
   }
   if (Math.abs(out.pesoFirma + out.pesoFinal - 100) > 1e-6) return { error: 'El peso de la firma y el del final tienen que sumar 100.' };
-  if (out.recuperacionDesde > out.recuperacionMinimo + 100) return { error: 'Revisá los valores de recuperación.' };
   return { ajustes: out };
 }

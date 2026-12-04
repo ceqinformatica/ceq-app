@@ -38,8 +38,8 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
   useEffect(() => {
     if (!plan) return;
     setF({ nombre: plan.nombre, anio: plan.anio == null ? '' : String(plan.anio), vigente: plan.vigente, unidad: plan.unidad_avance });
-    setFr(formularioDeRegla(reglaPlan, null));
-  }, [plan, reglaPlan]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan?.id]);
 
   const niveles = useMemo(() => {
     const por = new Map<number, NonNullable<typeof datos>['materias']>();
@@ -150,7 +150,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
         {plan && datos && (
           <>
             <Seccion>Regla de firma del plan</Seccion>
-            <Tarjeta onPress={() => { setConLabRegla(true); setHojaRegla(true); }} etiqueta="Editar la regla de firma del plan">
+            <Tarjeta onPress={() => { setFr(formularioDeRegla(reglaPlan, null)); setConLabRegla(true); setHojaRegla(true); }} etiqueta="Editar la regla de firma del plan">
               <Text style={s.filaTitulo}>
                 {reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} % · Lab ${reglaPlan.minimo_laboratorio ?? '—'} % · Asistencia ${reglaPlan.minimo_asistencia} %` : 'Sin regla propia: se usa la del reglamento'}
               </Text>

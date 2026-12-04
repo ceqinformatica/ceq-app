@@ -37,11 +37,15 @@ alter table public.reglamento_ajustes enable row level security;
 drop policy if exists "leer reglamento_ajustes" on public.reglamento_ajustes;
 create policy "leer reglamento_ajustes" on public.reglamento_ajustes for select to authenticated using (true);
 drop policy if exists "admin edita reglamento_ajustes" on public.reglamento_ajustes;
-create policy "admin edita reglamento_ajustes" on public.reglamento_ajustes for all to authenticated
-  using (public.es_admin()) with check (public.es_admin());
+drop policy if exists "admin inserta reglamento_ajustes" on public.reglamento_ajustes;
+drop policy if exists "admin modifica reglamento_ajustes" on public.reglamento_ajustes;
+create policy "admin inserta reglamento_ajustes" on public.reglamento_ajustes for insert to authenticated
+  with check ((select public.es_admin()));
+create policy "admin modifica reglamento_ajustes" on public.reglamento_ajustes for update to authenticated
+  using ((select public.es_admin())) with check ((select public.es_admin()));
 
 create or replace function public.reglamento_ajustes_actualizado()
-returns trigger language plpgsql as $$
+returns trigger language plpgsql set search_path = public as $$
 begin
   new.actualizado_en = now();
   return new;
@@ -63,6 +67,8 @@ begin
       select usuario_id as u from public.materias_estudiante where materia_id = p_materia
       union select usuario_id from public.evaluaciones where materia_id = p_materia
       union select usuario_id from public.horario where materia_id = p_materia
+      union select usuario_id from public.asistencias where materia_id = p_materia
+      union select usuario_id from public.examenes_finales where materia_id = p_materia
     ) x
   );
 end;

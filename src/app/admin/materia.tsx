@@ -167,7 +167,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
         </Tarjeta>
         {propia && <FormRegla f={fr} onCambio={setFr} conLab={f.tieneLab} />}
 
-        <Campo etiqueta="Notas internas (opcional)" value={f.notas} onChangeText={cambiar('notas')} multiline placeholder="Solo las ven las cuentas de administración." />
+        <Campo etiqueta="Nota (opcional)" value={f.notas} onChangeText={cambiar('notas')} multiline placeholder="Por ejemplo: la cátedra cuenta distinto." ayuda="La puede ver cualquier estudiante: no escribas datos privados." />
         <Mensaje texto={msg} />
         <Boton texto="Guardar materia" icono="checkmark" onPress={guardar} cargando={guardando} />
         {materia && (
