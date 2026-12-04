@@ -98,7 +98,7 @@ export default function Parciales() {
   const promedio = combinado ? null : promedioFirma(resultado, { recuperado: datos.recuperado });
   // La asistencia sin marcar se da por cumplida al guardar la firma.
   const sinMarcarTeoria = asistenciaSinMarcar(aAsistencia(datos.asistencia));
-  const sinMarcarLab = conLab && asistenciaSinMarcar(aAsistencia(datos.asistenciaLab));
+  const sinMarcarLab = conLab && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(datos.asistenciaLab));
   const firmaConAsistencia = sinMarcarTeoria || sinMarcarLab
     ? evaluarFirma({
         regla: datos.regla,
