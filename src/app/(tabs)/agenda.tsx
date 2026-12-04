@@ -307,8 +307,14 @@ function Detalle({ filas, onBorrar, textoBorrar, nota, accion }: {
 }) {
   const [borrando, setBorrando] = useState(false);
   const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
+  // Borrar pide confirmar: un toque de más no puede perder una fecha o una clase.
+  const [confirmando, setConfirmando] = useState(false);
   const borrar = async () => {
     if (!onBorrar) return;
+    if (!confirmando && !errorBorrar) {
+      setConfirmando(true);
+      return;
+    }
     setBorrando(true);
     setErrorBorrar(null);
     try {
@@ -331,7 +337,9 @@ function Detalle({ filas, onBorrar, textoBorrar, nota, accion }: {
       {nota && <Mensaje tipo="info" texto={nota} />}
       {accion && <Boton texto={accion.texto} icono={accion.icono} variante="secundario" onPress={accion.onPress} estilo={{ marginBottom: espacio.s }} />}
       <Mensaje texto={errorBorrar} />
-      {onBorrar && <Boton texto={errorBorrar ? 'Reintentar' : textoBorrar} variante="peligro" icono="trash-outline" cargando={borrando} onPress={borrar} />}
+      {onBorrar && confirmando && !errorBorrar && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>¿Seguro? Esto no se puede deshacer.</Text>}
+      {onBorrar && <Boton texto={errorBorrar ? 'Reintentar' : confirmando ? (/quitar/i.test(textoBorrar) ? 'Sí, quitar' : 'Sí, borrar') : textoBorrar} variante="peligro" icono="trash-outline" cargando={borrando} onPress={borrar} />}
+      {onBorrar && confirmando && !borrando && <Boton texto="No, conservar" variante="fantasma" onPress={() => { setConfirmando(false); setErrorBorrar(null); }} estilo={{ marginTop: espacio.s }} />}
       <View style={{ height: espacio.l }} />
     </View>
   );
@@ -765,6 +773,7 @@ function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: Prop
         <CampoFechaHora etiqueta="Hora (opcional)" modo="time" valor={horaTxt} onCambio={setHoraTxt} placeholder="08:00" opcional estilo={{ flex: 1 }} />
       </View>
       <Mensaje texto={error} />
+      {!valido && Boolean(titulo.trim() || fechaIso) && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Falta {[!titulo.trim() && 'escribir qué es', !fechaIso && 'elegir la fecha'].filter(Boolean).join(' y ')}.</Text>}
       <Boton texto="Guardar fecha" icono="add" onPress={guardar} cargando={guardando} deshabilitado={!valido} />
       <View style={{ height: espacio.l }} />
       </>
