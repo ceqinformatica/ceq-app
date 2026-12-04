@@ -144,7 +144,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -410,7 +410,7 @@ export default function DetalleMateria() {
             const hayRegu = lista.some(esRegularizacion);
             const hayRecu = lista.some(esRecuperatorio);
             const regu = !hayRegu && pendientes.length === 1 && teoricos.length > 1;
-            const recu = !regu && !hayRecu && !pendientes.length && !actual?.semestreOpuesto && firmaEstimada?.id === materia.id && !!firmaEstimada.puedeRecu;
+            const recu = !regu && !hayRecu && !hayRegu && !pendientes.length && !actual?.semestreOpuesto && firmaEstimada?.id === materia.id && !!firmaEstimada.puedeRecu;
             if (!regu && !recu) return null;
             return (
               <Tarjeta estilo={{ marginTop: espacio.m }}>
@@ -451,6 +451,7 @@ export default function DetalleMateria() {
             materiaId={materia.id}
             onCerrar={() => setEditando(null)}
             tipoNuevo={tipoNuevo}
+            permiteFalte
             onGuardado={(op) => {
               vibrar('exito');
               setIntentoEvaluaciones((n) => n + 1);
