@@ -9,7 +9,7 @@ import { Glosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
-import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, aEvaluacion, cargarFirmas, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
 import { evaluarFirma, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
@@ -52,7 +52,6 @@ export default function DetalleMateria() {
   // Muestra las opciones Pendiente/Cursando bajo la línea de estado.
   const [cambiandoEstado, setCambiandoEstado] = useState(false);
   const [confirmarFirmaManual, setConfirmarFirmaManual] = useState(false);
-  const [notaHoja, setNotaHoja] = useState('');
   const [borrador, setBorrador] = useState<EstadoMateria>('pendiente');
   // Firma sin promedio guardado: la que lleva según sus parciales.
   const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[]; puedeRecu?: boolean; completa?: boolean } | null>(null);
@@ -202,8 +201,6 @@ export default function DetalleMateria() {
       setGuardandoFirmaDirecta(false);
     }
   };
-  const notaHojaNum = notaHoja.trim() === '' ? null : Number(notaHoja.replace(',', '.'));
-  const notaHojaValida = notaHojaNum == null || (Number.isFinite(notaHojaNum) && notaHojaNum >= 1 && notaHojaNum <= 5);
   const estadoElegido = estado;
   const notaElegida = notaNum;
   const guardar = async (over?: { estado: EstadoMateria; nota: number | null }): Promise<boolean> => {
@@ -299,37 +296,49 @@ export default function DetalleMateria() {
           <Tarjeta>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={s.cuerpo}>Estado: <Text style={{ fontFamily: fuentes.semibold }}>{nombreEstadoMateria(claveEstado, c.nombre)}</Text></Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Cambiar estado de la materia" onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setNotaHoja(actual?.notaFinal != null ? String(actual.notaFinal) : ''); setMsg(null); setCambiandoEstado(true); }} hitSlop={14}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Cambiar estado de la materia" onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} hitSlop={14}>
                 <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.azul }}>Cambiar</Text>
               </Pressable>
             </View>
           </Tarjeta>
           <SelectorEstado valor={vista} onCambio={cambiarVista} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
           {/* Ventana desde abajo: el estado solo cambia al tocar "Listo" (cerrar sin Listo lo descarta). */}
-          <Hoja visible={cambiandoEstado} titulo="Estado de la materia" onCerrar={() => setCambiandoEstado(false)}>
+          <Hoja
+            visible={cambiandoEstado}
+            titulo="Estado de la materia"
+            onCerrar={() => setCambiandoEstado(false)}
+            pie={(
+              <Boton
+                texto="Listo"
+                icono="checkmark"
+                cargando={guardando}
+                deshabilitado={borrador === (actual?.estado ?? 'pendiente')}
+                onPress={async () => {
+                  // Solo se cierra si se guardó: si falla, queda la elección y el error.
+                  if (await guardar({ estado: borrador, nota: borrador === 'aprobada' ? actual?.notaFinal ?? null : null })) setCambiandoEstado(false);
+                }}
+              />
+            )}
+          >
             <SelectorEstado valor={borrador} onCambio={(v) => { if (v !== 'finales') setBorrador(v); }} opciones={['pendiente', 'cursando', 'firmada', 'aprobada']} nombreFirma="Firma" bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
             {borrador === 'aprobada' && (
               <>
-                <Campo etiqueta="Nota final (1 a 5, opcional)" value={notaHoja} onChangeText={setNotaHoja} keyboardType="decimal-pad" maxLength={4} placeholder="Ej. 4" estilo={{ marginTop: espacio.m }} />
-                {!notaHojaValida && <Mensaje texto="La nota va de 1 a 5." />}
-                <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Marcala aprobada si solo querés cargar la nota, sin el detalle de los finales.</Text>
+                {/* La nota se carga en un solo lugar: Finales. Acá solo se marca el estado. */}
+                <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>Para que tu nota cuente en el promedio, cargala en Finales.</Text>
+                <Enlace
+                  texto="Cargar mi nota en Finales"
+                  onPress={() => {
+                    setCambiandoEstado(false);
+                    // Abrir lo siguiente cuando la ventana ya se cerró (en iOS dos Modal juntos fallan).
+                    setTimeout(() => cambiarVista('finales'), 350);
+                  }}
+                />
               </>
             )}
             {actual?.estado === 'aprobada' && borrador !== 'aprobada' && (malla?.intentos ?? []).some((i) => i.materiaId === id && i.nota >= 2) && (
               <Mensaje tipo="info" texto="Al guardar se borran los finales aprobados que cargaste y dejan de contar en tu promedio. Los aplazos se conservan." />
             )}
             {msg?.tipo === 'error' && <Mensaje texto={msg.texto} tipo="error" />}
-            <Boton
-              texto="Listo"
-              icono="checkmark"
-              estilo={{ marginTop: espacio.m }}
-              cargando={guardando}
-              deshabilitado={(borrador === 'aprobada' && !notaHojaValida) || (borrador === (actual?.estado ?? 'pendiente') && (borrador !== 'aprobada' || notaHojaNum === (actual?.notaFinal ?? null)))}
-              onPress={async () => {
-                // Solo se cierra si se guardó: si falla, queda la elección y el error.
-                if (await guardar({ estado: borrador, nota: borrador === 'aprobada' ? notaHojaNum : null })) setCambiandoEstado(false);
-              }}
-            />
           </Hoja>
         </>
       )}
@@ -368,7 +377,7 @@ export default function DetalleMateria() {
           />
           {!notaValida && <Mensaje texto="La nota va de 1 a 5." />}
           <Boton texto="Guardar" icono="checkmark" onPress={() => guardar()} cargando={guardando} deshabilitado={!cambio || !notaValida} />
-          <Boton texto="Cargar los finales" variante="fantasma" compacto icono="create-outline" onPress={() => elegirSoloNota(false)} />
+          <Boton texto="Prefiero registrar cada final" variante="fantasma" compacto icono="create-outline" onPress={() => elegirSoloNota(false)} />
         </>
       )}
 
@@ -431,6 +440,13 @@ export default function DetalleMateria() {
       {verParciales && (
         <>
           <Seccion icono="document-text-outline" accion={evaluaciones?.id === materia.id && evaluaciones.lista ? { texto: '+ Agregar', onPress: () => agregar() } : undefined}>Evaluaciones</Seccion>
+          {/* Resumen en una línea: qué está cargado y si la firma ya está. */}
+          {evaluaciones?.id === materia.id && evaluaciones.lista != null && evaluaciones.lista.length > 0 && (() => {
+            const parciales = evaluaciones.lista!.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
+            const cargados = parciales.filter((e) => e.rendida && porcentajeEvaluacion(aEvaluacion(e)) != null).length;
+            const firma = firmaGuardada != null ? `firmada con ${pct(firmaGuardada)}` : 'todavía no guardada';
+            return <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Parciales: {cargados} de {parciales.length} cargados. Firma: {firma}.</Text>;
+          })()}
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {evaluaciones?.id !== materia.id ? (
               <Text style={[s.filaDetalle, { paddingVertical: espacio.m }]}>Cargando…</Text>
@@ -544,6 +560,7 @@ export default function DetalleMateria() {
             visible={editando != null}
             evaluacion={editando === 'nueva' ? null : editando}
             materiaId={materia.id}
+            nivel={materia.semestre}
             onCerrar={() => setEditando(null)}
             tipoNuevo={tipoNuevo}
             permiteFalte

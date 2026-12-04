@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { cargarFinales, guardarParcial, borrarParcial, nuevoId, tipoEvaluacion, type NuevaEvaluacion, type TipoEvaluacion } from '../datos/academico';
 import { textoError } from '../lib/errores';
-import { nombreSemestre, periodoAnterior, periodoDe, periodoSiguiente } from '../lib/finales';
+import { esSemestreOpuesto, nombreSemestre, periodoAnterior, periodoDe, periodoSiguiente } from '../lib/finales';
 import { esPredefinida } from '../lib/firma-carga';
 import { esRecuperatorio, esRegularizacion } from '../lib/reglamento-fcq';
 import type { EvaluacionDb } from '../lib/tipos-db';
@@ -33,7 +33,9 @@ const TIPOS: { valor: TipoEvaluacion; texto: string; nombre: string }[] = [
   { valor: 'regularizacion', texto: 'Regularización (Regu)', nombre: 'Regularización' },
 ];
 
-export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGuardado, sinRecuperatorio, otrasRecuRegu, cursaOpuesto, tipoNuevo, permiteFalte }: {
+export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGuardado, sinRecuperatorio, otrasRecuRegu, cursaOpuesto, tipoNuevo, permiteFalte, nivel }: {
+  /** Nivel de la materia: con él, normal u opuesto sale del semestre elegido. */
+  nivel?: number | null;
   visible: boolean; evaluacion: EvaluacionDb | null; materiaId: string; onCerrar: () => void;
   /** `falto`: marcó que faltó a un parcial (el que sigue es cargar la Regu). */
   onGuardado: (opciones?: { falto?: boolean }) => void;
@@ -67,7 +69,9 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
   const usaLlamado = tipo === 'recuperatorio' || tipo === 'regularizacion';
   // El Recu solo se rinde en el 1.er llamado y en semestre normal.
   const llamadoUsado: 1 | 2 = tipo === 'recuperatorio' ? 1 : llamado;
-  const opuestoUsado = tipo === 'recuperatorio' ? false : opuesto;
+  // Si se conoce el nivel, normal u opuesto lo define el semestre elegido (no se pregunta dos veces).
+  const opuestoDelPeriodo = esSemestreOpuesto(nivel, periodo);
+  const opuestoUsado = tipo === 'recuperatorio' ? false : opuestoDelPeriodo ?? opuesto;
   const masViejo = periodoAnterior(periodoAnterior(periodoDe()));
   // ID estable mientras el formulario está abierto: si se corta la red y se
   // reintenta, se actualiza la misma evaluación en vez de crear otra.
@@ -178,7 +182,12 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
   };
 
   return (
-    <Hoja visible={visible} titulo={evaluacion && !esPredefinida(evaluacion) ? 'Editar evaluación' : evaluacion ? evaluacion.nombre : 'Nueva evaluación'} onCerrar={onCerrar}>
+    <Hoja
+      visible={visible}
+      titulo={evaluacion && !esPredefinida(evaluacion) ? 'Editar evaluación' : evaluacion ? evaluacion.nombre : 'Nueva evaluación'}
+      onCerrar={onCerrar}
+      pie={<Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} deshabilitado={!valido || (usaLlamado && !finalesLeidos)} />}
+    >
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Tipo</Text>
       <View style={{ marginBottom: espacio.s }}>
         {TIPOS.filter((t) => !sinRecuperatorio || t.valor !== 'recuperatorio' || tipo === 'recuperatorio').map((t) => (
@@ -199,7 +208,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
         <View style={{ marginBottom: espacio.s }}>
           <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Semestre del llamado</Text>
           {/* El Recu no se rinde en semestre opuesto (Josie, 2026-11-26): solo la Regu elige. */}
-          {tipo === 'regularizacion' && (
+          {tipo === 'regularizacion' && opuestoDelPeriodo == null && (
             <Segmentado
               opciones={[{ valor: 'normal', texto: 'Normal' }, { valor: 'opuesto', texto: 'Opuesto' }]}
               valor={opuestoUsado ? 'opuesto' : 'normal'}
@@ -207,11 +216,11 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
               estilo={{ marginBottom: espacio.xs }}
             />
           )}
-          {tipo === 'regularizacion' && (
+          {tipo === 'regularizacion' && opuestoDelPeriodo == null && (
             <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Normal: el semestre en que se dicta la materia. Opuesto: el otro semestre del año.</Text>
           )}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.m, flexWrap: 'wrap' }}>
-            <Text style={s.filaDetalle}>{nombreSemestre(periodo)}</Text>
+            <Text style={s.filaDetalle}>{nombreSemestre(periodo)}{tipo === 'regularizacion' && opuestoDelPeriodo != null ? ` · ${opuestoDelPeriodo ? 'semestre opuesto' : 'semestre normal'} para esta materia` : ''}</Text>
             <Enlace texto={eligiendoSemestre ? 'Listo' : 'Cambiar'} onPress={() => setEligiendoSemestre(!eligiendoSemestre)} />
           </View>
           {eligiendoSemestre && (
@@ -269,7 +278,6 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
         </>
       )}
       <Mensaje texto={error} />
-      <Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} deshabilitado={!valido || (usaLlamado && !finalesLeidos)} />
       {evaluacion && !esPredefinida(evaluacion) && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={borrar} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
       <View style={{ height: espacio.l }} />
     </Hoja>
