@@ -28,12 +28,20 @@ export type GrupoOptativasDb = { id: string; plan_id: string; nombre: string; ca
 export type MateriaDb = {
   id: string; plan_id: string; codigo: string | null; nombre: string; semestre: number; horas: number | null;
   creditos: number | null; tiene_laboratorio: boolean; grupo_optativa_id: string | null; orden: number;
+  /** Horas semanales por tipo (opcionales: filas anteriores a la migración del catálogo editable). */
+  horas_teoria?: number | null; horas_rp?: number | null; horas_lab?: number | null; notas?: string | null;
 }
 export type PrerrequisitoDb = { materia_id: string; requiere_id: string; tipo: 'firmada' | 'aprobada' }
 export type ReglaFirmaDb = {
   id: string; plan_id: string; materia_id: string | null; minimo_teoria: number; minimo_laboratorio: number | null;
   minimo_asistencia: number; minimo_asistencia_lab: number | null; modo_laboratorio: 'separado' | 'combinado';
   peso_laboratorio: number | null; notas: string | null;
+  /** Peso del laboratorio en el promedio de firma (null = 50, o sea (teoría + lab) / 2). */
+  peso_lab_promedio?: number | null;
+}
+export type ReglamentoAjustesDb = {
+  id: boolean; recuperacion_desde: number; recuperacion_minimo: number; pg_minimo_recuperado: number;
+  final_minimo: number; peso_firma: number; peso_final: number; actualizado_en: string;
 }
 export type Perfil = {
   id: string; nombre: string | null; ci: string | null; carrera_id: string | null; plan_id: string | null;
@@ -182,6 +190,7 @@ export type Database = {
       grupos_optativas: Tabla<GrupoOptativasDb, 'id' | 'cantidad_exigida'>;
       materias: Tabla<MateriaDb, 'id' | 'codigo' | 'horas' | 'creditos' | 'tiene_laboratorio' | 'grupo_optativa_id' | 'orden'>;
       prerrequisitos: Tabla<PrerrequisitoDb, 'tipo'>;
+      reglamento_ajustes: Tabla<ReglamentoAjustesDb, 'actualizado_en'>;
       reglas_firma: Tabla<ReglaFirmaDb, 'id' | 'materia_id' | 'minimo_teoria' | 'minimo_laboratorio' | 'minimo_asistencia' | 'minimo_asistencia_lab' | 'modo_laboratorio' | 'peso_laboratorio' | 'notas'>;
       perfiles: Tabla<Perfil, 'nombre' | 'ci' | 'carrera_id' | 'plan_id' | 'anio_ingreso' | 'rol' | 'avatar_url' | 'created_at' | 'updated_at'>;
       materias_estudiante: Tabla<MateriaEstudianteDb, 'usuario_id' | 'estado' | 'nota_final' | 'fecha' | 'periodo' | 'updated_at' | 'nota_desde_final' | 'promedio_firma' | 'respaldo_recursada' | 'semestre_opuesto'>;
@@ -219,6 +228,8 @@ export type Database = {
       guardar_parcial: { Args: { p_materia: string; p_eval_id: string; p_eval: Record<string, unknown>; p_uso: Record<string, unknown> | null; p_liberar?: boolean }; Returns: string };
       borrar_parcial: { Args: { p_eval_id: string; p_liberar?: boolean }; Returns: undefined };
       deshacer_recursada: { Args: { p_materia: string }; Returns: undefined };
+      guardar_materia_admin: { Args: { p_id: string | null; p_materia: Record<string, unknown>; p_pre: unknown[] | null; p_regla: Record<string, unknown> | null }; Returns: string };
+      materia_en_uso: { Args: { p_materia: string }; Returns: number };
       es_admin: { Args: Record<string, never>; Returns: boolean };
       registrar_dispositivo: { Args: { p_token: string; p_plataforma?: string | null }; Returns: undefined };
       alcance_notificacion: { Args: { p_carrera?: string | null }; Returns: number };

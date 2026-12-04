@@ -24,7 +24,8 @@ import {
   APLAZOS_PARA_RECURSAR, aplazosDeLaCursada, finalesSinUbicar, LLAMADOS_POR_MATERIA, llamadosRestantes, llamadosUsados, nombreLlamado, nombreSemestre, notaDelLlamado, periodoDe,
   esFinalRendido, esSemestreOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
 } from '../lib/finales';
-import { calificacionFinal, CONCEPTO, FINAL_MINIMO, finalesNecesarios, finalNecesario, type Nota } from '../lib/reglamento-fcq';
+import { ajustes } from '../lib/ajustes-reglamento';
+import { calificacionFinal, CONCEPTO, finalesNecesarios, finalNecesario, type Nota } from '../lib/reglamento-fcq';
 import type { ExamenFinalDb } from '../lib/tipos-db';
 import { colores, espacio, fondos, fuentes, radio } from '../tema';
 import { pct } from './academico';
@@ -802,7 +803,7 @@ export function TarjetaNotaNecesaria({ firma, estimada, aviso, sinDatos, onGuard
             <FilaNota key={nota} nota={nota} texto={necesario == null ? 'No alcanza' : `${pct2(necesario)} o más`} apagada={necesario == null} />
           ))}
           <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
-            El final tiene que llegar al {FINAL_MINIMO} % para contar; con menos es aplazo.
+            El final tiene que llegar al {ajustes().finalMinimo} % para contar; con menos es aplazo.
           </Text>
         </>
       )}

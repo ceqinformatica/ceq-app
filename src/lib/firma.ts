@@ -5,6 +5,8 @@
  * probarlas con `npm test`. Todos los porcentajes van de 0 a 100.
  */
 
+import { ajustes } from './ajustes-reglamento.ts';
+
 export type Componente = 'teoria' | 'laboratorio';
 
 export interface Evaluacion {
@@ -35,6 +37,8 @@ export interface ReglaFirma {
   /** 'separado': cada componente con su mínimo. 'combinado': una sola nota con el lab pesando pesoLaboratorio %. */
   modoLaboratorio: 'separado' | 'combinado';
   pesoLaboratorio?: number | null;
+  /** Peso del laboratorio en el promedio de firma, en % (null = 50: (teoría + lab) / 2). */
+  pesoLabPromedio?: number | null;
 }
 
 export type Semaforo = 'verde' | 'amarillo' | 'rojo' | 'sin_datos';
@@ -43,6 +47,12 @@ export interface ResultadoComponente {
   /** Promedio ponderado de lo rendido, o null si no hay nada rendido. */
   actual: number | null;
   minimo: number;
+  /**
+   * Mínimo del reglamento que se le muestra a la persona. Distinto de `minimo`
+   * solo tras el recuperatorio (Art. 46): ahí el cálculo no exige el mínimo
+   * teórico (`minimo` = 0) sino PG ≥ 50 %, pero mostrar "Mínimo 0 %" confunde.
+   */
+  minimoReglamento?: number;
   /** Promedio que necesita en lo que falta rendir para llegar al mínimo. null si no queda nada por rendir. */
   necesario: number | null;
   /** Ya alcanzó el mínimo pase lo que pase en lo que falta. */
@@ -242,13 +252,15 @@ export function evaluarFirma(params: {
   if (recuperado) {
     const t = teoria.actual;
     const l = laboratorio?.actual ?? null;
-    const pg = t == null ? null : laboratorio ? (l == null ? null : (t + l) / 2) : t;
-    if (pg == null || pg < PG_MINIMO_RECUPERADO) {
+    const wl = pesoLab(params.regla.pesoLabPromedio);
+    const pg = t == null ? null : laboratorio ? (l == null ? null : t * (1 - wl) + l * wl) : t;
+    if (pg == null || pg < ajustes().pgMinimoRecuperado) {
       firma = false;
       sem = pg == null ? peor(sem, 'amarillo') : 'rojo';
     }
   }
 
+  if (recuperado) teoria = { ...teoria, minimoReglamento: params.regla.minimoTeoria };
   return { teoria, laboratorio, asistencia, asistenciaLab, semaforo: sem, firma };
 }
 
@@ -266,16 +278,20 @@ export function pesosIguales(evals: Evaluacion[]): Evaluacion[] {
  * llegan a su mínimo, el promedio de los dos (o solo teoría si no hay laboratorio). null mientras
  * no se cumpla.
  */
-export function promedioFirma(r: Pick<ResultadoFirma, 'teoria' | 'laboratorio'>, opciones: { recuperado?: boolean } = {}): number | null {
+/** Peso (0 a 1) del laboratorio en el promedio de firma; null = 50 % (Art. 44). */
+export const pesoLab = (pct: number | null | undefined): number => (pct == null || !Number.isFinite(pct) ? 0.5 : Math.min(100, Math.max(0, pct)) / 100);
+
+export function promedioFirma(r: Pick<ResultadoFirma, 'teoria' | 'laboratorio'>, opciones: { recuperado?: boolean; pesoLabPromedio?: number | null } = {}): number | null {
   // Solo con todas las notas cargadas: si queda algo pendiente, el promedio
   // todavía puede cambiar (aunque la firma ya esté asegurada).
   const llega = (c: ResultadoComponente | null) => c == null || (c.actual != null && c.actual >= c.minimo && c.necesario == null);
   if (!llega(r.teoria) || !llega(r.laboratorio) || r.teoria.actual == null) return null;
   const lab = r.laboratorio?.actual ?? null;
-  const crudo = lab == null ? r.teoria.actual : (r.teoria.actual + lab) / 2;
+  const wl = pesoLab(opciones.pesoLabPromedio);
+  const crudo = lab == null ? r.teoria.actual : r.teoria.actual * (1 - wl) + lab * wl;
   // Tras el examen de recuperación (Art. 46) se exige PG ≥ 50 %, sin redondear
   // (igual que evaluarFirma).
-  if (opciones.recuperado && crudo < PG_MINIMO_RECUPERADO) return null;
+  if (opciones.recuperado && crudo < ajustes().pgMinimoRecuperado) return null;
   // La firma se redondea a un número entero desde 0,5 hacia arriba
   // (90,5 → 91). El 1e-9 cubre lo que pierde el punto flotante.
   return Math.round(crudo + 1e-9);
