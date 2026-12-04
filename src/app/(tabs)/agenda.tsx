@@ -338,7 +338,7 @@ function Detalle({ filas, onBorrar, textoBorrar, nota, accion }: {
       {accion && <Boton texto={accion.texto} icono={accion.icono} variante="secundario" onPress={accion.onPress} estilo={{ marginBottom: espacio.s }} />}
       <Mensaje texto={errorBorrar} />
       {onBorrar && confirmando && !errorBorrar && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>¿Seguro? Esto no se puede deshacer.</Text>}
-      {onBorrar && <Boton texto={errorBorrar ? 'Reintentar' : confirmando ? 'Sí, borrar' : textoBorrar} variante="peligro" icono="trash-outline" cargando={borrando} onPress={borrar} />}
+      {onBorrar && <Boton texto={errorBorrar ? 'Reintentar' : confirmando ? (/quitar/i.test(textoBorrar) ? 'Sí, quitar' : 'Sí, borrar') : textoBorrar} variante="peligro" icono="trash-outline" cargando={borrando} onPress={borrar} />}
       {onBorrar && confirmando && !borrando && <Boton texto="No, conservar" variante="fantasma" onPress={() => { setConfirmando(false); setErrorBorrar(null); }} estilo={{ marginTop: espacio.s }} />}
       <View style={{ height: espacio.l }} />
     </View>
@@ -773,7 +773,7 @@ function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: Prop
         <CampoFechaHora etiqueta="Hora (opcional)" modo="time" valor={horaTxt} onCambio={setHoraTxt} placeholder="08:00" opcional estilo={{ flex: 1 }} />
       </View>
       <Mensaje texto={error} />
-      {!valido && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Falta {[!titulo.trim() && 'escribir qué es', !fechaIso && 'elegir la fecha'].filter(Boolean).join(' y ')}.</Text>}
+      {!valido && Boolean(titulo.trim() || fechaIso) && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Falta {[!titulo.trim() && 'escribir qué es', !fechaIso && 'elegir la fecha'].filter(Boolean).join(' y ')}.</Text>}
       <Boton texto="Guardar fecha" icono="add" onPress={guardar} cargando={guardando} deshabilitado={!valido} />
       <View style={{ height: espacio.l }} />
       </>

@@ -455,7 +455,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setQuePaso(f?.tipo === 'ausente' ? 'ausente' : 'nota');
     const usaPct = firma != null && f?.porcentaje != null;
     // Nota primero: quien sabe que sacó 4 no tiene que descubrir el enlace del porcentaje.
-    setConNota(f == null || ((f.tipo ?? 'final') === 'final' && !usaPct));
+    setConNota(!usaPct);
     setValor(f && (f.tipo ?? 'final') === 'final' ? String(usaPct ? Number(f.porcentaje) : f.nota) : '');
     setFecha(f?.fecha ?? '');
     setEligiendoSemestre(false);
@@ -517,7 +517,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setError(null);
     try {
       await guardarResultadoFinal(materiaId, fila, { cursadaAnterior: true });
-      onGuardado('Listo: queda como de una cursada anterior y no gasta un final de esta.');
+      onGuardado('Listo: queda como de cuando cursaste antes y no gasta un final de esta.');
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
     } finally {
@@ -605,8 +605,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       )}
 
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>¿Qué pasó en esa mesa?</Text>
-      <Opcion texto="Aplacé" detalle="Se guarda un 1 y usa uno de tus 3 finales." elegida={quePaso === 'aplazo'} onPress={() => setQuePaso('aplazo')} />
-      <Opcion texto="Rendí y tengo la nota" detalle="Cargá la nota que sacaste o tu porcentaje." elegida={quePaso === 'nota'} onPress={() => setQuePaso('nota')} />
+      <Opcion texto="Aplacé" detalle="Se guarda un 1 en tu historial." elegida={quePaso === 'aplazo'} onPress={() => setQuePaso('aplazo')} />
+      <Opcion texto="Rendí y tengo la nota" detalle={firma != null ? 'Cargá la nota que sacaste o tu porcentaje.' : 'Cargá la nota que sacaste.'} elegida={quePaso === 'nota'} onPress={() => setQuePaso('nota')} />
       <Opcion texto="Rendí y espero la nota" elegida={quePaso === 'espera'} onPress={() => setQuePaso('espera')} />
       <Opcion texto="No rendí" detalle="No es aplazo ni gasta uno de tus 3 finales." elegida={quePaso === 'ausente'} onPress={() => setQuePaso('ausente')} />
 
