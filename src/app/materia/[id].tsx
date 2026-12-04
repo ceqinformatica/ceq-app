@@ -358,6 +358,7 @@ export default function DetalleMateria() {
             anioPlan={malla?.plan?.anio}
             firma={firmaGuardada}
             aprobada={actual?.estado === 'aprobada'}
+            firmada={actual?.estado === 'firmada'}
             onGuardado={() => recargar()}
             onSoloNota={sinFinalesCargados ? () => elegirSoloNota(true) : undefined}
           />
@@ -397,9 +398,11 @@ export default function DetalleMateria() {
       {vista === 'cursando' && !seminario && (
         <Boton texto="Ver parciales" variante="secundario" icono="calculator-outline" onPress={() => router.push(`/firma/${materia.id}`)} />
       )}
-      {actual?.puedeDeshacerRecursada && vista === 'cursando' && (
+      {actual?.puedeDeshacerRecursada && (vista === 'cursando' || (vista === 'firmada' && actual.estado === 'firmada')) && (
         <Tarjeta estilo={{ marginTop: espacio.m }}>
-          <Text style={s.cuerpo}>Marcaste que volvés a cursar esta materia{actual.semestreOpuesto ? ' en el semestre opuesto' : ''}.</Text>
+          <Text style={s.cuerpo}>{actual.estado === 'firmada'
+              ? 'Quedaste en el semestre opuesto con tu firma conservada: no rendís parciales, vas directo a los finales.'
+              : `Marcaste que volvés a cursar esta materia${actual.semestreOpuesto ? ' en el semestre opuesto' : ''}.`}</Text>
           <Text style={[s.filaDetalle, { marginTop: 4 }]}>
             {confirmarDeshacer
               ? '¿Seguro? La materia vuelve a como estaba antes, con tu firma, tus parciales y tus finales.'
@@ -443,7 +446,7 @@ export default function DetalleMateria() {
           {evaluaciones?.id === materia.id && evaluaciones.lista != null && evaluaciones.lista.length > 0 && (() => {
             const parciales = evaluaciones.lista!.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
             const cargados = parciales.filter((e) => e.rendida && porcentajeEvaluacion(aEvaluacion(e)) != null).length;
-            const firma = firmaGuardada != null ? `firmada con ${pct(firmaGuardada)}` : 'todavía no guardada';
+            const firma = firmaGuardada != null ? `firmada con ${pct(firmaGuardada)}` : actual?.estado === 'firmada' ? 'ya firmada' : 'todavía no guardada';
             return <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Parciales: {cargados} de {parciales.length} cargados. Firma: {firma}.</Text>;
           })()}
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>

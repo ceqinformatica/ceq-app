@@ -7,7 +7,7 @@ export const GLOSARIO: { termino: string; texto: string }[] = [
   { termino: 'Finales disponibles', texto: 'Tenés 3 finales para rendir cada materia. El Regu y el Recu son parciales: aunque se rindan en una fecha de llamado, no te descuentan un final. Estar ausente tampoco. Con 3 aplazos tenés que volver a cursarla.' },
   { termino: 'Llamado', texto: 'Cada fecha de examen final de un periodo.' },
   { termino: 'Semestre normal', texto: 'El semestre en el que se dicta la materia según su nivel (nivel impar: 1.er semestre, nivel par: 2.º semestre).' },
-  { termino: 'Semestre opuesto', texto: 'El otro semestre del año, cuando la materia no se dicta. Podés rendir finales o cursarla ahí.' },
+  { termino: 'Semestre opuesto', texto: 'El otro semestre del año, cuando la materia no se dicta. Si ya tenés la firma, la conservás y no rendís parciales. Si no la conseguiste (ni con Regu o Recu), tus parciales se anulan y los rendís de nuevo ahí.' },
   { termino: 'Aplazo', texto: 'Final rendido con nota 1. Cuenta como un llamado usado y baja tu promedio.' },
   { termino: 'Recursar', texto: 'Volver a cursar la materia desde cero. Si aprobaste el laboratorio, se te conserva.' },
 ];

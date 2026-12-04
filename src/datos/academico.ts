@@ -99,7 +99,8 @@ export async function cargarMalla(planId: string, carreraId?: string | null): Pr
       estado: e.estado,
       notaFinal: e.nota_final,
       promedioFirma: e.promedio_firma == null ? null : Number(e.promedio_firma),
-      puedeDeshacerRecursada: e.estado === 'cursando' && e.respaldo_recursada != null,
+      // Con la firma conservada en el semestre opuesto la materia sigue firmada: también se puede deshacer.
+      puedeDeshacerRecursada: e.respaldo_recursada != null && (e.estado === 'cursando' || (e.estado === 'firmada' && (e.respaldo_recursada as { conserva_firma?: boolean }).conserva_firma === true)),
       periodo: e.periodo ?? null,
       semestreOpuesto: e.semestre_opuesto ?? false,
     }])),
@@ -498,9 +499,11 @@ export async function recursarMateria(materiaId: string) {
 }
 
 /**
- * Volver a cursar en el semestre opuesto (Art. 7 c y 23): solo se borran
- * los parciales teóricos; el laboratorio, la asistencia y los finales de la
- * cursada se conservan (los tres llamados se comparten). Sin recuperatorio.
+ * Volver a cursar en el semestre opuesto (Art. 7 c y 23). Con la firma ya
+ * registrada se conserva (y sus parciales: no se rinden de nuevo); sin firma,
+ * ni con Regu o Recu, se anulan los parciales teóricos. El laboratorio, la
+ * asistencia y los finales de la cursada se conservan (los tres llamados se
+ * comparten). Sin recuperatorio.
  * Se puede deshacer con deshacerRecursada.
  */
 export async function cursarSemestreOpuesto(materiaId: string) {
@@ -508,22 +511,29 @@ export async function cursarSemestreOpuesto(materiaId: string) {
     await esperar(200);
     const e = db.estados.find((x) => x.materia_id === materiaId);
     if (e?.estado === 'aprobada') throw new Error('Ya aprobaste esta materia');
-    if (e?.estado === 'cursando' && e.respaldo_recursada) throw new Error('Ya marcaste que volvés a cursar esta materia');
+    if (e?.respaldo_recursada && (e.estado === 'cursando' || e.semestre_opuesto)) throw new Error('Ya marcaste que volvés a cursar esta materia');
     // Igual que la base: el Recu y la Regu no gastan un final.
     const actuales = db.finales.filter((f) => f.materia_id === materiaId && !f.cursada_anterior);
-    if (finalesSinUbicar(actuales).length) throw new Error('Tenés finales importados del extracto sin ubicar en esta materia. Indicá el semestre y el llamado de cada uno para saber cuántos te quedan.');
+    if (finalesSinUbicar(actuales).length) throw new Error('Tenés finales sin ubicar en esta materia. Indicá el semestre y el llamado de cada uno para saber cuántos te quedan.');
     if (llamadosUsados(actuales) >= 3) throw new Error('Ya rendiste los tres finales: tenés que volver a cursar en el semestre normal (Art. 62)');
+    // Con la firma ya registrada se conserva (y sus parciales); sin firma se anulan los parciales.
+    const conserva = e?.estado === 'firmada';
     const respaldo = {
       modo: 'opuesto',
+      conserva_firma: conserva,
       estado: e?.estado ?? 'pendiente',
       nota_final: e?.nota_final ?? null,
       nota_desde_final: e?.nota_desde_final ?? false,
       promedio_firma: e?.promedio_firma ?? null,
       semestre_opuesto: e?.semestre_opuesto ?? false,
-      evaluaciones: db.evaluaciones.filter((x) => x.materia_id === materiaId && x.componente === 'teoria'),
+      evaluaciones: conserva ? [] : db.evaluaciones.filter((x) => x.materia_id === materiaId && x.componente === 'teoria'),
       asistencia: null,
       finales: db.finales.filter((f) => f.materia_id === materiaId && !f.cursada_anterior).map((f) => f.id),
     };
+    if (conserva) {
+      Object.assign(e!, { respaldo_recursada: respaldo, semestre_opuesto: true });
+      return;
+    }
     db.evaluaciones = db.evaluaciones.filter((x) => !(x.materia_id === materiaId && x.componente === 'teoria'));
     const cambios = { estado: 'cursando' as const, nota_final: null, promedio_firma: null, nota_desde_final: false, respaldo_recursada: respaldo, semestre_opuesto: true };
     if (e) Object.assign(e, cambios);
@@ -543,11 +553,11 @@ export async function deshacerRecursada(materiaId: string) {
     if (!e || !r) throw new Error('No hay nada para deshacer en esta materia');
     const opuesto = r.modo === 'opuesto';
     if (
-      db.evaluaciones.some((x) => x.materia_id === materiaId && x.componente === 'teoria') ||
+      (!r.conserva_firma && db.evaluaciones.some((x) => x.materia_id === materiaId && x.componente === 'teoria')) ||
       (!opuesto && db.asistencias.some((x) => x.materia_id === materiaId && x.componente === 'teoria')) ||
       db.finales.some((f) => f.materia_id === materiaId && !f.cursada_anterior && !r.finales.includes(f.id))
     ) throw new Error('Ya cargaste parciales, asistencia o finales de la nueva cursada: no se puede deshacer');
-    db.evaluaciones = db.evaluaciones.filter((x) => !(x.materia_id === materiaId && x.componente === 'teoria')).concat(r.evaluaciones);
+    if (!r.conserva_firma) db.evaluaciones = db.evaluaciones.filter((x) => !(x.materia_id === materiaId && x.componente === 'teoria')).concat(r.evaluaciones);
     if (!opuesto) db.asistencias = db.asistencias.filter((a) => !(a.materia_id === materiaId && a.componente === 'teoria')).concat(r.asistencia ? [r.asistencia] : []);
     for (const f of db.finales) if (r.finales.includes(f.id)) f.cursada_anterior = false;
     Object.assign(e, { estado: r.estado, nota_final: r.nota_final, nota_desde_final: r.nota_desde_final, promedio_firma: r.promedio_firma, semestre_opuesto: r.semestre_opuesto ?? false, respaldo_recursada: null });
@@ -558,7 +568,7 @@ export async function deshacerRecursada(materiaId: string) {
 }
 
 type RespaldoDemo = {
-  modo?: 'opuesto'; semestre_opuesto?: boolean;
+  modo?: 'opuesto'; conserva_firma?: boolean; semestre_opuesto?: boolean;
   estado: EstadoMateria; nota_final: number | null; nota_desde_final: boolean; promedio_firma: number | null;
   evaluaciones: EvaluacionDb[]; asistencia: AsistenciaDb | null; finales: string[];
 };

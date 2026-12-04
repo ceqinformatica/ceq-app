@@ -60,7 +60,7 @@ type QuePaso = 'nota' | 'espera' | 'ausente';
 /** Hoja de resultado: null cerrada; `fila` null para uno nuevo. */
 type HojaAbierta = { fila: ExamenFinalDb | null } | null;
 
-export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria, aprobada, onGuardado, onSoloNota, semestreOpuesto, anioPlan, periodoFirma }: {
+export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria, aprobada, firmada, onGuardado, onSoloNota, semestreOpuesto, anioPlan, periodoFirma }: {
   materiaId: string;
   /** Nivel de la materia: define si un semestre es el normal (el suyo) o el opuesto. */
   nivel?: number | null;
@@ -73,6 +73,8 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   firma: number | null;
   /** Ya aprobada: no se ofrece volver a cursar. */
   aprobada?: boolean;
+  /** La materia está firmada: en el semestre opuesto conserva la firma y sus parciales. */
+  firmada?: boolean;
   /** Después de guardar: recargar la materia (estado y nota). */
   onGuardado: (firma: number | null) => void;
   /** Aprobada sin los finales: cargar solo la nota (fila al final). */
@@ -326,6 +328,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         <VolverACursar
           materiaId={materiaId}
           anioPlan={anioPlan}
+          conFirma={firmada}
           onHecho={() => {
             setHojaRecursar(null);
             setFirmaNueva(null);

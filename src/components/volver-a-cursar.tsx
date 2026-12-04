@@ -4,7 +4,8 @@
  *
  * - Semestre normal: se cursa la teoría de nuevo (parciales y asistencia);
  *   el laboratorio se conserva (Art. 45) y los finales quedan en el historial.
- * - Semestre opuesto: solo parciales y finales, sin recuperatorio (Art. 23).
+ * - Semestre opuesto: sin recuperatorio (Art. 23). Con la firma ya registrada se
+ *   conserva y no se rinden parciales; sin firma se anulan los parciales y se rinden de nuevo.
  *   El laboratorio y la asistencia siguen valiendo y los llamados que queden
  *   se comparten (son 3 por materia). Con 3 aplazos o la firma vencida no hay
  *   opuesto (Art. 62). El Recu y la Regu son parciales: no gastan un final.
@@ -30,8 +31,10 @@ export const sinOpuestoEnPlan = (_anioPlan: number | null | undefined) => false;
 
 type Modo = 'normal' | 'opuesto';
 
-export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, onHecho }: {
+export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma, onHecho }: {
   materiaId: string;
+  /** La materia ya tiene la firma registrada: en el semestre opuesto se conserva. */
+  conFirma?: boolean;
   aprobada?: boolean;
   anioPlan?: number | null;
   /** Por qué se ofrece volver a cursar (aparece arriba). */
@@ -90,7 +93,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, onHecho }
       <Opcion
         titulo="Semestre opuesto"
         texto={opuesto.puede
-          ? `Solo rendís los parciales y los finales, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo. ${opuesto.llamadosRestantes === 1 ? 'Te queda 1 final' : `Te quedan ${opuesto.llamadosRestantes} finales`} de los 3.`
+          ? `${conFirma ? 'Conservás tu firma y no rendís parciales: vas directo a los finales, sin recuperatorio.' : 'Como no tenés la firma, rendís los parciales de nuevo y después los finales, sin recuperatorio.'} Tu laboratorio y tu asistencia siguen valiendo. ${opuesto.llamadosRestantes === 1 ? 'Te queda 1 final' : `Te quedan ${opuesto.llamadosRestantes} finales`} de los 3.`
           : finales == null ? 'Revisando tus finales…' : TEXTO_SIN_OPUESTO[opuesto.motivo!]}
         elegida={modo === 'opuesto'}
         deshabilitada={!opuesto.puede}
@@ -107,7 +110,9 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, onHecho }
       {confirmar && (
         <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
           {modo === 'opuesto'
-            ? 'Se borran tus parciales de teoría y tu firma; el laboratorio, la asistencia y los finales se conservan.'
+            ? conFirma
+              ? 'No se borra nada: conservás tu firma y tus parciales, y quedás en el semestre opuesto para rendir los finales.'
+              : 'Se anulan tus parciales de teoría y tu firma (no la conseguiste, ni con Regu o Recu); el laboratorio, la asistencia y los finales se conservan.'
             : 'Se borran tus parciales, tu asistencia de teoría y tu firma; el laboratorio se conserva y tus finales quedan en el historial.'}
           {' '}Si te equivocás, lo podés deshacer desde la materia mientras no cargues nada nuevo.
         </Text>
