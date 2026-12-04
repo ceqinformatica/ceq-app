@@ -149,9 +149,9 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
       {(aprobada || recursar || porConfirmar || pendiente || (cursada.aplazos > 0 && opuesto.puede)) && <Seccion icono="school-outline">{titulo}</Seccion>}
       <Tarjeta>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>Llamados usados</Text>
-          <Text style={{ fontFamily: fuentes.bold, fontSize: 30, color: colores.texto }} accessibilityLabel={todos == null ? 'Cargando llamados usados' : `${usados} de ${LLAMADOS_POR_MATERIA} llamados usados`}>
-            {todos == null ? '…' : usados}
+          <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>Finales disponibles</Text>
+          <Text style={{ fontFamily: fuentes.bold, fontSize: 30, color: colores.texto }} accessibilityLabel={todos == null ? 'Cargando finales disponibles' : `${Math.max(0, LLAMADOS_POR_MATERIA - usados)} de ${LLAMADOS_POR_MATERIA} finales disponibles`}>
+            {todos == null ? '…' : Math.max(0, LLAMADOS_POR_MATERIA - usados)}
             <Text style={{ fontFamily: fuentes.regular, fontSize: 15, color: colores.textoSuave }}> de {LLAMADOS_POR_MATERIA}</Text>
           </Text>
         </View>
@@ -162,7 +162,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
               ? aprobada ? 'Materia aprobada.' : `Con ${APLAZOS_PARA_RECURSAR} aplazos hay que recursar.`
               : restantes == null
                 ? 'Sin calcular hasta ubicar los importados.'
-                : restantes === 0 ? 'No te quedan llamados.' : `Te ${restantes === 1 ? 'queda 1 llamado' : `quedan ${restantes} llamados`}.`}
+                : restantes === 0 ? 'No te quedan finales disponibles.' : `Te ${restantes === 1 ? 'queda 1 final disponible' : `quedan ${restantes} finales disponibles`}.`}
           </Text>
           {pendiente && !aprobada && !recursar && <Insignia texto="Esperás una nota" />}
         </View>

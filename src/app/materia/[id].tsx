@@ -55,7 +55,7 @@ export default function DetalleMateria() {
   const [notaHoja, setNotaHoja] = useState('');
   const [borrador, setBorrador] = useState<EstadoMateria>('pendiente');
   // Firma sin promedio guardado: la que lleva según sus parciales.
-  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[]; puedeRecu?: boolean } | null>(null);
+  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[]; puedeRecu?: boolean; completa?: boolean } | null>(null);
 
   const seminario = materia ? esSeminario(materia.nombre) : false;
   const sinFinalesCargados = !(malla?.intentos ?? []).some((i) => i.materiaId === id);
@@ -95,7 +95,8 @@ export default function DetalleMateria() {
 
   const firmaGuardada = actual?.promedioFirma ?? null;
   const verParciales = vista === 'firmada' && !seminario;
-  const estimar = verParciales && firmaGuardada == null;
+  // Se calcula siempre en Parciales: con firma guardada sirve para avisar si dejó de coincidir.
+  const estimar = verParciales;
   // Las evaluaciones cargadas, para la lista de la pestaña Parciales.
   // Estados explícitos: cargando (null o de otra materia), lista, o error con reintento.
   const [evaluaciones, setEvaluaciones] = useState<{ id: string; lista: EvaluacionDb[] | null; error?: string } | null>(null);
@@ -104,10 +105,7 @@ export default function DetalleMateria() {
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
   // Con qué tipo arranca la evaluación nueva (Regu o Recu directos).
   const [tipoNuevo, setTipoNuevo] = useState<'regularizacion' | 'recuperatorio' | undefined>(undefined);
-  // Marcó "Falté" en un parcial en esta sesión (no se guarda): muestra la Regu aunque queden varios pendientes.
-  const [faltoSesion, setFaltoSesion] = useState(false);
   useEffect(() => {
-    setFaltoSesion(false);
     setConfirmarFirmaManual(false);
     setCambiandoEstado(false);
   }, [id]);
@@ -158,7 +156,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -464,7 +462,7 @@ export default function DetalleMateria() {
                           derecha={
                             e.rendida && p != null
                               ? <Text style={{ fontFamily: fuentes.semibold, fontSize: 15, color: colores.texto }}>{pct(Math.round(p * 10) / 10)}</Text>
-                              : <Insignia texto="Pendiente" color={colores.gris} fondo={fondos.grisFondo} />
+                              : <Insignia texto={e.falto ? 'Faltaste' : 'Pendiente'} color={colores.gris} fondo={fondos.grisFondo} />
                           }
                           onPress={() => setEditando(e)}
                           ultima={i === lista.length - 1}
@@ -483,7 +481,8 @@ export default function DetalleMateria() {
             const pendientes = teoricos.filter((e) => !e.rendida);
             const hayRegu = lista.some(esRegularizacion);
             const hayRecu = lista.some(esRecuperatorio);
-            const regu = !hayRegu && ((pendientes.length === 1 && teoricos.length > 1) || (faltoSesion && pendientes.length > 0));
+            // Faltó a un parcial (guardado), o queda uno solo sin rendir.
+            const regu = !hayRegu && (teoricos.some((e) => e.falto && !e.rendida) || (pendientes.length === 1 && teoricos.length > 1));
             const recu = !regu && !hayRecu && !hayRegu && !pendientes.length && !actual?.semestreOpuesto && firmaEstimada?.id === materia.id && !!firmaEstimada.puedeRecu;
             if (!regu && !recu) return null;
             return (
@@ -516,6 +515,28 @@ export default function DetalleMateria() {
             ) : null
           )}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
+          {/* Con firma ya guardada: si los parciales cambiaron, se avisa en vez de dejar un número viejo. */}
+          {firmaGuardada != null && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
+            const f = firmaEstimada;
+            // Solo se compara con todos los parciales cargados: con alguno pendiente el promedio es parcial.
+            const distinta = !!f.completa && f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
+            if (distinta && f.puede) {
+              return (
+                <Tarjeta estilo={{ marginTop: espacio.m }}>
+                  <Text style={s.cuerpo}>Tu firma guardada ya no coincide</Text>
+                  <Text style={[s.filaDetalle, { marginTop: 4 }]}>Con tus parciales de hoy la firma da {pct(f.valor!)}, pero tenés guardada {pct(firmaGuardada)}.</Text>
+                  <Boton texto={`Actualizar a ${pct(f.valor!)}`} icono="refresh" compacto cargando={guardandoFirmaDirecta} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} onPress={() => guardarFirmaDirecta(f.valor!, f.sinMarcar)} />
+                </Tarjeta>
+              );
+            }
+            if (distinta) {
+              return <Mensaje tipo="info" texto={`Con tus parciales de hoy no llegás a la firma, pero tenés guardada ${pct(firmaGuardada)}. Si cambiaste una nota por error, corregila.`} />;
+            }
+            if (evaluaciones.lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !evaluaciones.lista.some(esRegularizacion)) {
+              return <Mensaje tipo="info" texto={`Marcaste que faltaste a un parcial: tu firma guardada (${pct(firmaGuardada)}) puede no ser la actual. Cargá tu Regu para actualizarla.`} />;
+            }
+            return null;
+          })()}
           <Pressable accessibilityRole="link" onPress={() => router.push(`/firma/${materia.id}`)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.xs }}>
             <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>Ver detalle y asistencia</Text>
           </Pressable>
@@ -530,7 +551,6 @@ export default function DetalleMateria() {
               vibrar('exito');
               setIntentoEvaluaciones((n) => n + 1);
               // Faltó a un parcial: se cierra y debajo aparece el botón de la Regu (sin abrir otro formulario).
-              setFaltoSesion(Boolean(op?.falto));
               setEditando(null);
             }}
             sinRecuperatorio={actual?.semestreOpuesto}
