@@ -173,7 +173,11 @@ export default function Parciales() {
       </View>
 
       {datos.semestreOpuesto && (
-        <Mensaje tipo="info" texto="Cursás esta materia en el semestre opuesto: solo parciales y finales, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo." />
+        <Mensaje tipo="info" texto={datos.estadoMateria === 'firmada' && datos.recienRecursada
+          ? 'Cursás esta materia en el semestre opuesto con tu firma conservada: no rendís parciales, vas directo a los finales. Tu laboratorio y tu asistencia siguen valiendo.'
+          : datos.estadoMateria === 'firmada'
+            ? 'Cursás esta materia en el semestre opuesto, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo.'
+            : 'Cursás esta materia en el semestre opuesto: rendís los parciales de nuevo y los finales, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo.'} />
       )}
       <Seccion accion={{ texto: '+ Agregar', onPress: () => setEditando('nueva') }}>Evaluaciones</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
