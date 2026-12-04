@@ -574,6 +574,7 @@ export function reglaDe(reglas: ReglaFirmaDb[], materiaId: string): ReglaFirma |
     minimoAsistenciaLab: r.minimo_asistencia_lab,
     modoLaboratorio: r.modo_laboratorio,
     pesoLaboratorio: r.peso_laboratorio,
+    pesoLabPromedio: r.peso_lab_promedio == null ? null : Number(r.peso_lab_promedio),
   };
 }
 

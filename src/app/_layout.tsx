@@ -15,6 +15,7 @@ import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
 import { configurarNotificaciones, registrarEsteCelular, rutaDeNotificacion } from '../lib/notificaciones';
 import { fondos } from '../tema';
+import { useAjustesReglamento } from '../datos/reglamento';
 import { RecorridoProvider } from '../context/RecorridoProvider';
 import { TemaProvider, useCargarPreferenciaTema, useTema } from '../context/TemaProvider';
 import { useOrientacionPorDispositivo } from '../components/disposicion';
@@ -98,6 +99,7 @@ function Navegacion() {
     return () => clearTimeout(t);
   }, []);
   // Recién con las pantallas montadas (después del arranque) se puede abrir la de una notificación.
+  useAjustesReglamento(sesion?.user.id ?? null);
   useNotificaciones(sesion?.user.id ?? null, !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id));
 
   // La animación de arranque se ve al menos un momento, aunque la sesión cargue al toque.

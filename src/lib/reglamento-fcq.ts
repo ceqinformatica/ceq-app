@@ -5,6 +5,7 @@
  * Funciones puras. Se usan junto con firma.ts: REGLA_FCQ es la regla de
  * firma por defecto cuando el plan o la materia no tienen una propia.
  */
+import { ajustes } from './ajustes-reglamento.ts';
 import { porcentajeEvaluacion, type Evaluacion, type ReglaFirma, type ResultadoComponente } from './firma.ts';
 
 /**
@@ -21,6 +22,7 @@ export const REGLA_FCQ: ReglaFirma = {
 };
 
 /** Recuperación (Art. 46): teórico entre 30 % y 49,99 %. */
+/** Valores por defecto: lo vigente sale de ajustes() (editable desde el panel). */
 export const RECUPERACION_DESDE = 30;
 /** Nota mínima en la recuperación para que cuente. */
 export const RECUPERACION_MINIMO = 60;
@@ -36,7 +38,7 @@ export const MAX_MATERIAS_SEMESTRE = 7;
 /** ¿Puede rendir recuperación con este promedio teórico? */
 export function puedeRecuperar(teoria: Pick<ResultadoComponente, 'actual' | 'minimo'> | null | undefined): boolean {
   const t = teoria?.actual;
-  return t != null && t >= RECUPERACION_DESDE && t < (teoria?.minimo ?? REGLA_FCQ.minimoTeoria);
+  return t != null && t >= ajustes().recuperacionDesde && t < (teoria?.minimo ?? REGLA_FCQ.minimoTeoria);
 }
 
 /**
@@ -51,7 +53,7 @@ export function teoriaTrasRecuperar(
   const validos = parciales.filter((p) => p.ponderacion > 0);
   if (!validos.length) return null;
   const lista = validos.map((p) => ({ ...p }));
-  if (recuperacion >= RECUPERACION_MINIMO) {
+  if (recuperacion >= ajustes().recuperacionMinimo) {
     let iMin = 0;
     lista.forEach((p, i) => {
       if (p.porcentaje < lista[iMin].porcentaje) iMin = i;
@@ -81,9 +83,9 @@ export function aplicarRecuperatorio<E extends Evaluacion>(evals: E[], minimoTeo
   const teoricas = resto.filter((e) => e.componente === 'teoria');
   const notas = teoricas.map((e) => (e.rendida ? porcentajeEvaluacion(e) : null));
   const rec = Math.max(...recs.map((e) => (e.rendida ? porcentajeEvaluacion(e) ?? -1 : -1)));
-  if (!teoricas.length || notas.some((n) => n == null) || rec < RECUPERACION_MINIMO) return { evaluaciones: resto, recuperado: false };
+  if (!teoricas.length || notas.some((n) => n == null) || rec < ajustes().recuperacionMinimo) return { evaluaciones: resto, recuperado: false };
   const prom = (notas as number[]).reduce((a, b) => a + b, 0) / notas.length;
-  if (prom < RECUPERACION_DESDE || prom >= minimoTeoria) return { evaluaciones: resto, recuperado: false };
+  if (prom < ajustes().recuperacionDesde || prom >= minimoTeoria) return { evaluaciones: resto, recuperado: false };
   let iMin = 0;
   notas.forEach((n, i) => { if ((n as number) < (notas[iMin] as number)) iMin = i; });
   const bajo = teoricas[iMin];
@@ -123,10 +125,12 @@ export function aplicarRegularizacion<E extends Evaluacion>(evals: E[]): {
 }
 
 /** Promedio General (Art. 44): (teórico + práctico) / 2; sin prácticos, solo el teórico. */
-export function promedioGeneralFcq(teoria: number | null, practico: number | null): number | null {
+export function promedioGeneralFcq(teoria: number | null, practico: number | null, pesoPractico: number | null = null): number | null {
   if (teoria == null) return null;
   if (practico == null) return teoria;
-  return redondear((teoria + practico) / 2);
+  // Art. 44: (teoría + práctica) / 2, salvo excepción de la materia (peso de la práctica en %).
+  const w = pesoPractico == null ? 0.5 : Math.min(100, Math.max(0, pesoPractico)) / 100;
+  return redondear(teoria * (1 - w) + practico * w);
 }
 
 export type Nota = 1 | 2 | 3 | 4 | 5;
@@ -164,8 +168,9 @@ export interface CalificacionFinal {
  * 59,495 en 59,5 y lo aprobaba.
  */
 export function calificacionFinal(pg: number, examenFinal: number): CalificacionFinal {
-  if (examenFinal < FINAL_MINIMO) return { rendimiento: null, nota: 1, aprobado: false };
-  const exacto = 0.4 * pg + 0.6 * examenFinal;
+  if (examenFinal < ajustes().finalMinimo) return { rendimiento: null, nota: 1, aprobado: false };
+  const { pesoFirma, pesoFinal } = ajustes();
+  const exacto = (pesoFirma * pg + pesoFinal * examenFinal) / 100;
   const nota = notaDesdeRendimiento(exacto);
   // Se muestra truncado a dos decimales: un 59,498 se ve 59,49 y no 59,5, que confundiría con la nota.
   return { rendimiento: Math.floor(exacto * 100 + 1e-9) / 100, nota, aprobado: nota >= 2 };
@@ -174,7 +179,9 @@ export function calificacionFinal(pg: number, examenFinal: number): Calificacion
 /** Nota mínima que necesita en el final para aprobar con nota `objetivo` (2 por defecto). null si no alcanza. */
 export function finalNecesario(pg: number, objetivo: Nota = 2): number | null {
   const umbral = { 1: 0, 2: 59.5, 3: 70.5, 4: 80.5, 5: 90.5 }[objetivo];
-  const ef = Math.max(FINAL_MINIMO, (umbral - 0.4 * pg) / 0.6);
+  const { pesoFirma, pesoFinal, finalMinimo } = ajustes();
+  // Con peso de final 0 no hay examen que rendir: solo cuenta la firma.
+  const ef = pesoFinal <= 0 ? finalMinimo : Math.max(finalMinimo, (umbral - (pesoFirma / 100) * pg) / (pesoFinal / 100));
   // El 1e-9 evita que el ruido del punto flotante suba un centésimo (69,5000001 → 69,51).
   return ef > 100 + 1e-9 ? null : Math.ceil(ef * 100 - 1e-9) / 100;
 }

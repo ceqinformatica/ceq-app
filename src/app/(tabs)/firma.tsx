@@ -108,7 +108,7 @@ export default function Parciales() {
                 </View>
                 {cargadas > 0 || !firmada ? (
                   <View style={{ flexDirection: 'row', gap: espacio.l, marginTop: espacio.m }}>
-                    <Medidor titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} />
+                    <Medidor titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} marca={resultado.teoria.minimoReglamento} />
                     {resultado.laboratorio && <Medidor titulo="Lab." valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
                     <Medidor titulo="Asistencia" valor={resultado.asistencia.porcentaje} minimo={resultado.asistencia.minimo} />
                   </View>
@@ -162,7 +162,7 @@ export default function Parciales() {
   );
 }
 
-function Medidor({ titulo, valor, minimo }: { titulo: string; valor: number | null; minimo: number }) {
+function Medidor({ titulo, valor, minimo, marca }: { titulo: string; valor: number | null; minimo: number; marca?: number }) {
   const ok = valor != null && valor >= minimo;
   return (
     <View style={{ flex: 1, gap: 2 }}>
@@ -170,7 +170,7 @@ function Medidor({ titulo, valor, minimo }: { titulo: string; valor: number | nu
         <Text style={{ fontFamily: fuentes.medium, fontSize: 11.5, color: colores.textoSuave }}>{titulo}</Text>
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 11.5, color: valor == null ? colores.textoSuave : ok ? colores.verde : colores.amarillo }}>{pct(valor)}</Text>
       </View>
-      <BarraProgreso valor={valor} marca={minimo} color={valor == null ? colores.linea : ok ? colores.verde : colores.amarillo} fondo={fondos.lineaSuave} alto={6} />
+      <BarraProgreso valor={valor} marca={marca ?? minimo} color={valor == null ? colores.linea : ok ? colores.verde : colores.amarillo} fondo={fondos.lineaSuave} alto={6} />
     </View>
   );
 }

@@ -28,6 +28,7 @@ const plan: Plan = { id: 'plan-1', carrera_id: 'car-1', nombre: 'Plan de ejemplo
 let orden = 0;
 const m = (id: string, nombre: string, semestre: number, lab = false, grupo: string | null = null, horas = 64): MateriaDb => ({
   id, plan_id: 'plan-1', codigo: id.toUpperCase(), nombre, semestre, horas, creditos: horas / 16, tiene_laboratorio: lab, grupo_optativa_id: grupo, orden: orden++,
+  horas_teoria: 3, horas_rp: lab ? 0 : 2, horas_lab: lab ? 2 : 0, notas: null,
 });
 
 const materias: MateriaDb[] = [

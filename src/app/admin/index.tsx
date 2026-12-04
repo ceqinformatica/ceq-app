@@ -55,6 +55,8 @@ export default function PanelAdmin() {
         <Fila icono="school-outline" titulo="Horarios de finales" detalle={datos?.pendientes?.horarios_borrador ? `${datos.pendientes.horarios_borrador} en borrador` : 'Subir el PDF de cada carrera y repartir las fechas'} onPress={() => router.push('/admin/horarios-finales')} />
         <Fila icono="albums-outline" titulo="Ventanas flotantes" detalle={datos?.pendientes?.ventanas_activas ? `${datos.pendientes.ventanas_activas} visibles ahora` : 'Carteles que aparecen al abrir la app, a tu gusto'} onPress={() => router.push('/admin/ventanas')} />
         <Fila icono="time-outline" titulo="Horarios de clases" detalle={datos?.pendientes?.clases_borrador ? `${datos.pendientes.clases_borrador} en borrador` : 'Subir el PDF de cada carrera para que carguen sus clases'} onPress={() => router.push('/admin/horarios-clases')} />
+        <Fila icono="library-outline" titulo="Carreras y planes" detalle="Materias, horas, laboratorio, correlativas, optativas y reglas de firma" onPress={() => router.push('/admin/carreras')} />
+        <Fila icono="reader-outline" titulo="Reglamento" detalle="Recuperatorio, nota mínima del final y pesos de la calificación" onPress={() => router.push('/admin/reglamento')} />
         <Fila icono="calendar-outline" titulo="Calendario académico" detalle="Fechas de inscripción, finales, aranceles y feriados" onPress={() => router.push('/admin/calendario')} />
         <Fila icono="document-text-outline" titulo="Guía de trámites" detalle="Editar pasos, requisitos, plazos y costos" onPress={() => router.push('/admin/tramites')} />
         <Fila

@@ -15,7 +15,8 @@ import {
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
 import { evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
-import { esRecuperatorio, esRegularizacion, puedeRecuperar, RECUPERACION_DESDE, RECUPERACION_MINIMO } from '../../lib/reglamento-fcq';
+import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
+import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
 import { colores, coloresSemaforo, espacio, fondos, fuentes, radio, texto } from '../../tema';
 import { vibrar } from '../../components/movimiento';
@@ -95,7 +96,7 @@ export default function Parciales() {
   const regularizado = datos.regularizacion.regularizado;
   const pendientesTeoria = !regularizado && datos.evaluacionesDb.some((e) => esParcialTeorico(e) && !e.rendida);
   const cantLab = datos.evaluacionesDb.filter((e) => e.componente === 'laboratorio').length;
-  const promedio = combinado ? null : promedioFirma(resultado, { recuperado: datos.recuperado });
+  const promedio = combinado ? null : promedioFirma(resultado, { recuperado: datos.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
   // La asistencia sin marcar se da por cumplida al guardar la firma.
   const sinMarcarTeoria = asistenciaSinMarcar(aAsistencia(datos.asistencia));
   const sinMarcarLab = conLab && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(datos.asistenciaLab));
@@ -187,7 +188,7 @@ export default function Parciales() {
           datos.evaluacionesDb.map((e, i) => {
             const p = porcentajeEvaluacion(aEvaluacion(e));
             const reemplazado = regularizado && esParcialTeorico(e) && (!e.rendida || p == null);
-            const ok = p != null && p >= (esRecuperatorio(e) ? RECUPERACION_MINIMO : e.componente === 'laboratorio' ? regla.minimoLaboratorio ?? regla.minimoTeoria : regla.minimoTeoria);
+            const ok = p != null && p >= (esRecuperatorio(e) ? ajustes().recuperacionMinimo : e.componente === 'laboratorio' ? regla.minimoLaboratorio ?? regla.minimoTeoria : regla.minimoTeoria);
             return (
               <Fila
                 key={e.id}
@@ -250,7 +251,7 @@ export default function Parciales() {
 
       {/* Art. 46 a): para optar al recuperatorio hay que haber cumplido la asistencia. */}
       {!combinado && !datos.semestreOpuesto && !datos.recuperado && !tieneRecuperatorio && !pendientesTeoria && puedeRecuperar(resultado.teoria) && sinFaltaDeAsistencia && (
-        <Mensaje tipo="info" texto={`Tu promedio teórico está entre ${RECUPERACION_DESDE} y ${regla.minimoTeoria} %: podés rendir el recuperatorio en el 1.er llamado de finales. Se registra en el historial del primer llamado y conservás tus finales. Si sacás ${RECUPERACION_MINIMO} % o más, reemplaza tu parcial más bajo. Cargalo como "Recuperatorio".`} />
+        <Mensaje tipo="info" texto={`Tu promedio teórico está entre ${ajustes().recuperacionDesde} y ${regla.minimoTeoria} %: podés rendir el recuperatorio en el 1.er llamado de finales. Se registra en el historial del primer llamado y conservás tus finales. Si sacás ${ajustes().recuperacionMinimo} % o más, reemplaza tu parcial más bajo. Cargalo como "Recuperatorio".`} />
       )}
       {regularizado && (
         <Mensaje tipo="exito" texto="Regularización aplicada: ocupa el lugar del parcial que faltaste. Se registra en el historial del llamado en que la rendiste y conservás tus finales." />
@@ -321,9 +322,9 @@ function BloqueComponente({ titulo, r }: { titulo: string; r: ResultadoComponent
         <Text style={s.filaTitulo}>{titulo}</Text>
         <Text style={{ fontFamily: fuentes.bold, fontSize: 22, color: r.actual == null ? colores.textoSuave : color }}>{pct(r.actual)}</Text>
       </View>
-      <BarraProgreso valor={r.actual} marca={r.minimo} color={r.actual == null ? colores.linea : color} fondo={fondos.lineaSuave} alto={10} />
+      <BarraProgreso valor={r.actual} marca={r.minimoReglamento ?? r.minimo} color={r.actual == null ? colores.linea : color} fondo={fondos.lineaSuave} alto={10} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
-        <Text style={s.filaDetalle}>Mínimo {pct(r.minimo)}</Text>
+        <Text style={s.filaDetalle}>Mínimo {pct(r.minimoReglamento ?? r.minimo)}{r.minimoReglamento != null ? ` · con recuperatorio alcanza PG ${ajustes().pgMinimoRecuperado} %` : ''}</Text>
         <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color }]}>
           {r.asegurado ? 'Asegurado' : r.imposible ? 'Ya no alcanza' : r.necesario != null ? `Necesitás ${pct(r.necesario)} en lo que falta` : ''}
         </Text>
