@@ -264,7 +264,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         <View>
           <View style={{ marginTop: espacio.m, marginBottom: espacio.xs, marginLeft: 4 }}>
             <Text style={{ fontFamily: fuentes.bold, fontSize: 16, color: colores.texto }} accessibilityRole="header">Cuando cursaste antes</Text>
-            <Text style={s.filaDetalle}>Quedan en tu historial y siguen en tu promedio. No gastan los llamados de ahora.</Text>
+            <Text style={s.filaDetalle}>Las notas siguen en tu promedio. No gastan los llamados de ahora.</Text>
           </View>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {anteriores.map((f, i) => (
