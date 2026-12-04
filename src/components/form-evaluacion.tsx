@@ -140,7 +140,8 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
       puntaje_obtenido: rendida === 'si' && modo === 'puntaje' ? num(obtenido) : null,
       puntaje_total: modo === 'puntaje' ? num(total) : null,
       rendida: rendida === 'si',
-      falto: rendida === 'falte',
+      // Desde pantallas sin la opción "Falté" se conserva lo que ya tenía.
+      falto: rendida === 'falte' || (!permiteFalte && rendida === 'no' && !!evaluacion?.falto),
       fecha: evaluacion?.fecha ?? null,
     };
     try {

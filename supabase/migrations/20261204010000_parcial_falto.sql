@@ -6,6 +6,17 @@
 
 alter table public.evaluaciones add column if not exists falto boolean not null default false;
 
+-- Los respaldos de "volver a cursar" guardados antes no traen la clave falto:
+-- deshacer_recursada usa jsonb_populate_recordset y mandaría NULL a una columna
+-- not null. Se completan con false (re-ejecutable: no pisa los que ya la tienen).
+update public.materias_estudiante
+   set respaldo_recursada = jsonb_set(
+         respaldo_recursada, '{evaluaciones}',
+         coalesce((select jsonb_agg(e || jsonb_build_object('falto', coalesce(e->'falto', 'false'::jsonb)))
+                     from jsonb_array_elements(respaldo_recursada->'evaluaciones') e), '[]'::jsonb))
+ where respaldo_recursada is not null
+   and jsonb_typeof(respaldo_recursada->'evaluaciones') = 'array';
+
 create or replace function public.guardar_parcial(
   p_materia uuid, p_eval_id uuid, p_eval jsonb, p_uso jsonb, p_liberar boolean default false)
 returns uuid language plpgsql security invoker set search_path = public as $$

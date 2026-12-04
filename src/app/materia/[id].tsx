@@ -55,7 +55,7 @@ export default function DetalleMateria() {
   const [notaHoja, setNotaHoja] = useState('');
   const [borrador, setBorrador] = useState<EstadoMateria>('pendiente');
   // Firma sin promedio guardado: la que lleva según sus parciales.
-  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[]; puedeRecu?: boolean } | null>(null);
+  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[]; puedeRecu?: boolean; completa?: boolean } | null>(null);
 
   const seminario = materia ? esSeminario(materia.nombre) : false;
   const sinFinalesCargados = !(malla?.intentos ?? []).some((i) => i.materiaId === id);
@@ -156,7 +156,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -518,7 +518,8 @@ export default function DetalleMateria() {
           {/* Con firma ya guardada: si los parciales cambiaron, se avisa en vez de dejar un número viejo. */}
           {firmaGuardada != null && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
             const f = firmaEstimada;
-            const distinta = f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
+            // Solo se compara con todos los parciales cargados: con alguno pendiente el promedio es parcial.
+            const distinta = !!f.completa && f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
             if (distinta && f.puede) {
               return (
                 <Tarjeta estilo={{ marginTop: espacio.m }}>
