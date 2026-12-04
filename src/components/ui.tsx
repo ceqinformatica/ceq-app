@@ -633,7 +633,7 @@ export function Proximamente({ titulo, items }: { titulo: string; items: string[
 }
 
 /** Hoja inferior modal, para formularios cortos. */
-export function Hoja({ visible, titulo, onCerrar, children }: { visible: boolean; titulo: string; onCerrar: () => void; children: ReactNode }) {
+export function Hoja({ visible, titulo, onCerrar, children, pie }: { visible: boolean; titulo: string; onCerrar: () => void; children: ReactNode; /** Botón principal fijo abajo: no se corta ni se desplaza con el formulario. */ pie?: ReactNode }) {
   const insets = useSafeAreaInsets();
   // En tablet (sobre todo en horizontal) la hoja es una ventana centrada:
   // pegada abajo y de 600 de ancho dejaba los costados sin oscurecer y,
@@ -647,9 +647,9 @@ export function Hoja({ visible, titulo, onCerrar, children }: { visible: boolean
   // El velo se funde y la hoja sube sola (con animationType="slide" subía también el velo oscuro, como una cortina).
   const { montado, progreso } = useEntradaFlotante(visible);
   // Mientras baja, se sigue viendo lo último que tenía (quien la usa suele vaciar su estado al cerrar).
-  const ultimo = useRef({ titulo, children });
-  if (visible) ultimo.current = { titulo, children };
-  const mostrado = visible ? { titulo, children } : ultimo.current;
+  const ultimo = useRef({ titulo, children, pie });
+  if (visible) ultimo.current = { titulo, children, pie };
+  const mostrado = visible ? { titulo, children, pie } : ultimo.current;
   const opacidad = progreso.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const movimiento = centrada
     ? { opacity: opacidad, transform: [{ scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }
@@ -684,6 +684,7 @@ export function Hoja({ visible, titulo, onCerrar, children }: { visible: boolean
           <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false} style={{ flexShrink: 1 }}>
             {mostrado.children}
           </ScrollView>
+          {mostrado.pie != null && <View style={{ paddingTop: espacio.m }}>{mostrado.pie}</View>}
         </Animated.View>
       </EvitaTeclado>
       </View>
@@ -819,3 +820,12 @@ export const s = crearEstilos(() => ({
   hojaAsa: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: fondos.linea, marginBottom: espacio.m },
   hojaCerrar: { width: 30, height: 30, borderRadius: 15, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
 }));
+
+/** Enlace de texto subrayado, para una alternativa discreta. */
+export function Enlace({ texto, onPress }: { texto: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={{ paddingVertical: 6, marginTop: 4 }}>
+      <Text style={[s.filaDetalle, { color: colores.marino, textDecorationLine: 'underline' }]}>{texto}</Text>
+    </Pressable>
+  );
+}

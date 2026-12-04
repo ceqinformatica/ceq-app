@@ -200,7 +200,7 @@ export default function Parciales() {
                   ) : e.rendida && p != null ? (
                     <Text style={{ fontFamily: fuentes.bold, fontSize: 16, color: ok ? colores.verde : colores.amarillo }}>{pct(p)}</Text>
                   ) : (
-                    <Insignia texto="Pendiente" color={colores.gris} fondo={fondos.grisFondo} />
+                    <Insignia texto={e.falto && !e.rendida ? 'Faltaste' : 'Pendiente'} color={colores.gris} fondo={fondos.grisFondo} />
                   )
                 }
                 onPress={() => setEditando(e)}
@@ -296,6 +296,8 @@ export default function Parciales() {
         materiaId={materia.id}
         sinRecuperatorio={datos.semestreOpuesto}
         cursaOpuesto={datos.semestreOpuesto}
+        nivel={materia.semestre}
+        permiteFalte
         otrasRecuRegu={datos.evaluacionesDb.filter((e) => (esRecuperatorio(e) || esRegularizacion(e)) && e.rendida && (editando === 'nueva' || e.id !== editando?.id)).length}
       />
 

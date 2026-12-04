@@ -391,8 +391,9 @@ async function transaccionDemo(materiaId: string, cambio: () => void) {
 }
 
 export interface DatosResultado {
-  periodo: string;
-  llamado: 1 | 2 | 3;
+  /** Null con llamado null: final con nota sin ubicar ("No recuerdo el llamado"). */
+  periodo: string | null;
+  llamado: 1 | 2 | 3 | null;
   tipo: 'final' | 'pendiente' | 'ausente';
   nota: number | null;
   porcentaje: number | null;
@@ -425,7 +426,7 @@ export async function guardarResultadoFinal(
         Object.assign(actual, { cursada_anterior: true, version: (actual.version ?? 1) + 1 });
         return;
       }
-      const ocupante = db.finales.find((f) => f.materia_id === materiaId && !f.cursada_anterior && f.periodo === datos.periodo && f.llamado === datos.llamado && f.id !== fila?.id);
+      const ocupante = datos.llamado == null ? undefined : db.finales.find((f) => f.materia_id === materiaId && !f.cursada_anterior && f.periodo === datos.periodo && f.llamado === datos.llamado && f.id !== fila?.id);
       if (ocupante) {
         if (ocupante.tipo === 'recuperatorio' || ocupante.tipo === 'regularizacion') throw new Error('Ese llamado lo usaste para el Recu o la Regu. Elegí otro, o cambialo desde Parciales.');
         if (ocupante.id !== reemplaza?.id || (ocupante.version ?? 1) !== (reemplaza.version ?? 1)) throw new Error(ERROR_DESACTUALIZADO);
