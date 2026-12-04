@@ -10,9 +10,10 @@ import { esRecuperatorio, esRegularizacion } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, aEvaluacion, cargarFirmas, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
+import { aAsistencia, aEvaluacion, cargarFirmas, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
 import { evaluarFirma, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
 import type { EvaluacionDb } from '../../lib/tipos-db';
+import { ASISTENCIA_CUMPLIDA, asistenciaSinMarcar, conAsistenciaSupuesta } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
@@ -48,7 +49,7 @@ export default function DetalleMateria() {
   // En Finales: aprobada sin cargar los finales, solo con la nota.
   const [soloNota, setSoloNota] = useState(false);
   // Firma sin promedio guardado: la que lleva según sus parciales.
-  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean } | null>(null);
+  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[] } | null>(null);
 
   const seminario = materia ? esSeminario(materia.nombre) : false;
   const sinFinalesCargados = !(malla?.intentos ?? []).some((i) => i.materiaId === id);
@@ -116,9 +117,13 @@ export default function DetalleMateria() {
           recuperado: f.recuperado,
           tieneLaboratorio: tieneLab(f.evaluacionesDb),
           evaluaciones: f.evaluaciones,
-          asistencia: aAsistencia(f.asistencia),
-          asistenciaLab: aAsistencia(f.asistenciaLab),
+          // La asistencia sin marcar se da por cumplida: se anota al guardar la firma.
+          asistencia: conAsistenciaSupuesta(aAsistencia(f.asistencia)),
+          asistenciaLab: conAsistenciaSupuesta(aAsistencia(f.asistenciaLab)),
         });
+        const sinMarcar: ('teoria' | 'laboratorio')[] = [];
+        if (asistenciaSinMarcar(aAsistencia(f.asistencia))) sinMarcar.push('teoria');
+        if (tieneLab(f.evaluacionesDb) && asistenciaSinMarcar(aAsistencia(f.asistenciaLab))) sinMarcar.push('laboratorio');
         // Laboratorio combinado con la teoría: la calculadora tampoco saca un promedio de firma.
         if (tieneLab(f.evaluacionesDb) && regla.modoLaboratorio === 'combinado') {
           setFirmaEstimada({ id, valor: null });
@@ -133,7 +138,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -166,10 +171,11 @@ export default function DetalleMateria() {
   };
   const [guardandoFirmaDirecta, setGuardandoFirmaDirecta] = useState(false);
   const [msgFirmaDirecta, setMsgFirmaDirecta] = useState<string | null>(null);
-  const guardarFirmaDirecta = async (f: number) => {
+  const guardarFirmaDirecta = async (f: number, sinMarcar: ('teoria' | 'laboratorio')[] = []) => {
     setGuardandoFirmaDirecta(true);
     setMsgFirmaDirecta(null);
     try {
+      for (const comp of sinMarcar) await guardarAsistencia(id!, comp, { ...ASISTENCIA_CUMPLIDA });
       await guardarFirmaAhora(f);
       vibrar('exito');
     } catch (e) {
@@ -392,15 +398,20 @@ export default function DetalleMateria() {
           </Tarjeta>
           {firmaGuardada == null && firmaEstimada?.id === materia.id && firmaEstimada.valor != null && !firmaEstimada.error && (
             firmaEstimada.puede ? (
-              <Boton
-                texto={`Guardar firma (${pct(firmaEstimada.valor)})`}
-                icono="ribbon-outline"
-                onPress={() => guardarFirmaDirecta(firmaEstimada.valor!)}
-                cargando={guardandoFirmaDirecta}
-                estilo={{ marginTop: espacio.m }}
-              />
+              <>
+                <Boton
+                  texto={`Guardar firma (${pct(firmaEstimada.valor)})`}
+                  icono="ribbon-outline"
+                  onPress={() => guardarFirmaDirecta(firmaEstimada.valor!, firmaEstimada.sinMarcar)}
+                  cargando={guardandoFirmaDirecta}
+                  estilo={{ marginTop: espacio.m }}
+                />
+                {!!firmaEstimada.sinMarcar?.length && (
+                  <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Damos por cumplida la asistencia mínima.</Text>
+                )}
+              </>
             ) : firmaEstimada.faltaAsistencia ? (
-              <Mensaje tipo="info" texto="Para guardar la firma falta marcar que cumpliste la asistencia mínima (o te falta llegar al porcentaje). Tocá “Ver detalle y asistencia”." />
+              <Mensaje tipo="info" texto="Con la asistencia que contaste no llegás al mínimo para guardar la firma. Podés revisarla en “Ver detalle y asistencia”." />
             ) : null
           )}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}

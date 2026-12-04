@@ -98,3 +98,13 @@ test('semestre opuesto: solo si quedan llamados y no llegó al Art. 62', async (
   // Plan sin opuesto.
   assert.equal(semestreOpuesto({ finales: [], sinOpuestoEnPlan: true }).motivo, 'plan');
 });
+
+test('la asistencia sin marcar se da por cumplida, la contada se respeta', async () => {
+  const { asistenciaSinMarcar, conAsistenciaSupuesta } = await import('../firma-carga.ts');
+  assert.equal(asistenciaSinMarcar(null), true);
+  assert.equal(asistenciaSinMarcar({ clasesDictadas: 0, clasesAsistidas: 0, clasesTotales: null }), true);
+  assert.equal(evaluarAsistencia(conAsistenciaSupuesta(null), 75).porcentaje, 100);
+  const contada = { clasesDictadas: 10, clasesAsistidas: 5, clasesTotales: null };
+  assert.equal(asistenciaSinMarcar(contada), false);
+  assert.deepEqual(conAsistenciaSupuesta(contada), contada);
+});
