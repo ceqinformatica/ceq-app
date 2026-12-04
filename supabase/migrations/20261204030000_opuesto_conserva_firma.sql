@@ -35,7 +35,7 @@ begin
   end if;
 
   -- Con la firma ya registrada se conserva (y sus parciales); sin firma se anulan los parciales.
-  conserva := me.estado = 'firmada';
+  conserva := coalesce(me.estado = 'firmada', false);
   respaldo := jsonb_build_object(
     'modo', 'opuesto',
     'conserva_firma', conserva,
@@ -74,14 +74,18 @@ declare
   r jsonb;
   opuesto boolean;
   conserva boolean;
+  est public.estado_materia;
 begin
   if u is null then
     raise exception 'Necesitás iniciar sesión';
   end if;
-  select respaldo_recursada into r from public.materias_estudiante
+  select respaldo_recursada, estado into r, est from public.materias_estudiante
    where usuario_id = u and materia_id = p_materia for update;
   if r is null then
     raise exception 'No hay nada para deshacer en esta materia';
+  end if;
+  if est = 'aprobada' then
+    raise exception 'La materia ya está aprobada: no se puede deshacer';
   end if;
   opuesto := coalesce(r->>'modo', '') = 'opuesto';
   conserva := coalesce(r->>'conserva_firma', '') = 'true';

@@ -398,7 +398,7 @@ export default function DetalleMateria() {
       {vista === 'cursando' && !seminario && (
         <Boton texto="Ver parciales" variante="secundario" icono="calculator-outline" onPress={() => router.push(`/firma/${materia.id}`)} />
       )}
-      {actual?.puedeDeshacerRecursada && (vista === 'cursando' || (vista === 'firmada' && actual.estado === 'firmada')) && (
+      {actual?.puedeDeshacerRecursada && (vista === 'cursando' || (actual.estado === 'firmada' && (vista === 'firmada' || vista === 'finales'))) && (
         <Tarjeta estilo={{ marginTop: espacio.m }}>
           <Text style={s.cuerpo}>{actual.estado === 'firmada'
               ? 'Quedaste en el semestre opuesto con tu firma conservada: no rendís parciales, vas directo a los finales.'
@@ -406,7 +406,9 @@ export default function DetalleMateria() {
           <Text style={[s.filaDetalle, { marginTop: 4 }]}>
             {confirmarDeshacer
               ? '¿Seguro? La materia vuelve a como estaba antes, con tu firma, tus parciales y tus finales.'
-              : '¿Fue un error? Lo podés deshacer mientras no cargues parciales, asistencia ni finales nuevos.'}
+              : actual.estado === 'firmada'
+                ? '¿Fue un error? Lo podés deshacer mientras no cargues finales nuevos.'
+                : '¿Fue un error? Lo podés deshacer mientras no cargues parciales, asistencia ni finales nuevos.'}
           </Text>
           <Boton
             texto={confirmarDeshacer ? 'Sí, deshacer' : 'Deshacer'}

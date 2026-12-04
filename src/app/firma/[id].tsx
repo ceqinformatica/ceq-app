@@ -172,9 +172,11 @@ export default function Parciales() {
       </View>
 
       {datos.semestreOpuesto && (
-        <Mensaje tipo="info" texto={datos.estadoMateria === 'firmada'
+        <Mensaje tipo="info" texto={datos.estadoMateria === 'firmada' && datos.recienRecursada
           ? 'Cursás esta materia en el semestre opuesto con tu firma conservada: no rendís parciales, vas directo a los finales. Tu laboratorio y tu asistencia siguen valiendo.'
-          : 'Cursás esta materia en el semestre opuesto: rendís los parciales de nuevo y los finales, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo.'} />
+          : datos.estadoMateria === 'firmada'
+            ? 'Cursás esta materia en el semestre opuesto, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo.'
+            : 'Cursás esta materia en el semestre opuesto: rendís los parciales de nuevo y los finales, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo.'} />
       )}
       <Seccion accion={{ texto: '+ Agregar', onPress: () => setEditando('nueva') }}>Evaluaciones</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
@@ -268,7 +270,7 @@ export default function Parciales() {
         <>
           <Seccion>Volver a cursar</Seccion>
           <Tarjeta>
-            <VolverACursar materiaId={materia.id} anioPlan={datos.anioPlan} conFirma={datos.estadoMateria === 'firmada'} motivo="Con estas notas ya no llegás a la firma." onHecho={recargar} />
+            <VolverACursar materiaId={materia.id} anioPlan={datos.anioPlan} motivo="Con estas notas ya no llegás a la firma." onHecho={recargar} />
           </Tarjeta>
         </>
       )}

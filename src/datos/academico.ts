@@ -551,6 +551,7 @@ export async function deshacerRecursada(materiaId: string) {
     const e = db.estados.find((x) => x.materia_id === materiaId);
     const r = e?.respaldo_recursada as RespaldoDemo | null | undefined;
     if (!e || !r) throw new Error('No hay nada para deshacer en esta materia');
+    if (e.estado === 'aprobada') throw new Error('La materia ya está aprobada: no se puede deshacer');
     const opuesto = r.modo === 'opuesto';
     if (
       (!r.conserva_firma && db.evaluaciones.some((x) => x.materia_id === materiaId && x.componente === 'teoria')) ||
