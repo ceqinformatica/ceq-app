@@ -56,7 +56,7 @@ const esParcialEnFinales = (f: Pick<ExamenFinalDb, 'tipo'>) => f.tipo === 'recup
 const ordenHistorial = (a: ExamenFinalDb, b: ExamenFinalDb) =>
   (b.periodo ?? '').localeCompare(a.periodo ?? '') || (b.llamado ?? 0) - (a.llamado ?? 0) || b.created_at.localeCompare(a.created_at);
 
-type QuePaso = 'nota' | 'aplazo' | 'espera' | 'ausente';
+type QuePaso = 'nota' | 'espera' | 'ausente';
 /** Hoja de resultado: null cerrada; `fila` null para uno nuevo. */
 type HojaAbierta = { fila: ExamenFinalDb | null } | null;
 
@@ -87,6 +87,8 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   const [hojaFirma, setHojaFirma] = useState(false);
   const [hojaRecursar, setHojaRecursar] = useState<'obligatoria' | 'elegir' | null>(null);
   const [verNecesito, setVerNecesito] = useState(false);
+  // Aviso cuando los 3 llamados de este semestre ya están cargados.
+  const [hojaLlena, setHojaLlena] = useState(false);
 
   const recargar = useCallback(
     () => cargarFinales(materiaId).then(setTodos).catch((e) => setMsg({ tipo: 'error', texto: textoError(e, 'No se pudieron cargar los finales.') })),
@@ -112,6 +114,12 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   const opuesto = calcularOpuesto({ finales, aprobada, sinOpuestoEnPlan: sinOpuestoEnPlan(anioPlan) });
   const necesario = firma != null ? finalNecesario(firma) : null;
   const usados = llamadosUsados(finales);
+  // Los 3 llamados de este semestre ya tienen algo cargado (aplazo, nota, ausente, pendiente, Recu o Regu).
+  const delSemestre = useMemo(
+    () => Array.from({ length: LLAMADOS_POR_MATERIA }, (_, i) => finales.find((f) => f.periodo === periodoDe() && f.llamado === i + 1)).filter((f): f is ExamenFinalDb => !!f),
+    [finales],
+  );
+  const semestreLleno = delSemestre.length === LLAMADOS_POR_MATERIA;
   const grupos = useMemo(() => agruparPorSemestre(historial, nivel), [historial, nivel]);
 
   const titulo = aprobada
@@ -207,7 +215,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
       {msg && <Mensaje texto={msg.texto} tipo={msg.tipo} />}
 
       {!aprobada && !recursar && pendiente && <Boton texto="Completar nota" icono="create-outline" onPress={() => setHoja({ fila: pendiente })} estilo={{ marginTop: espacio.m }} />}
-      {puedeRegistrar && <Boton texto="Registrar resultado" icono="add" onPress={() => setHoja({ fila: null })} estilo={{ marginTop: espacio.m }} />}
+      {puedeRegistrar && <Boton texto="Registrar resultado" icono="add" onPress={() => (semestreLleno ? setHojaLlena(true) : setHoja({ fila: null }))} estilo={{ marginTop: espacio.m }} />}
 
       <Seccion icono="time-outline">Historial</Seccion>
       {todos == null && <Tarjeta><Text style={s.filaDetalle}>Cargando…</Text></Tarjeta>}
@@ -248,6 +256,36 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
       {!aprobada && !recursar && !porConfirmar && cursada.aplazos > 0 && (
         <Enlace texto="¿Preferís volver a cursarla (semestre normal u opuesto)?" onPress={() => setHojaRecursar('elegir')} />
       )}
+
+      <Hoja visible={hojaLlena} titulo="Ya cargaste este semestre" onCerrar={() => setHojaLlena(false)}>
+        <Text style={[s.cuerpo, { marginBottom: espacio.m }]}>
+          Ya tenés cargados los {LLAMADOS_POR_MATERIA} llamados del {nombreSemestre(periodoDe()).toLowerCase()}. ¿Querés modificar alguno?
+        </Text>
+        <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+          {delSemestre.map((f, i) => (
+            <FilaResultado
+              key={f.id}
+              f={f}
+              ultima={i === delSemestre.length - 1}
+              conLinea={false}
+              onPress={() => {
+                setHojaLlena(false);
+                // Abrir lo siguiente cuando esta ventana ya se cerró (en iOS dos Modal juntos fallan).
+                setTimeout(() => (esParcialEnFinales(f) ? router.push(`/firma/${materiaId}`) : setHoja({ fila: f })), 350);
+              }}
+            />
+          ))}
+        </Tarjeta>
+        <Enlace
+          texto="Cargar un resultado en otro semestre"
+          onPress={() => {
+            setHojaLlena(false);
+            setTimeout(() => setHoja({ fila: null }), 350);
+          }}
+        />
+        <Boton texto="Listo" variante="fantasma" onPress={() => setHojaLlena(false)} estilo={{ marginTop: espacio.s }} />
+        <View style={{ height: espacio.l }} />
+      </Hoja>
 
       <HojaResultado
         abierta={hoja}
@@ -399,7 +437,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setPeriodo(p);
     const libre = ([1, 2, 3] as const).find((n) => !finales.some((x) => x.periodo === p && x.llamado === n)) ?? 1;
     setLlamado(f?.llamado === 1 || f?.llamado === 2 || f?.llamado === 3 ? f.llamado : libre);
-    setQuePaso(f?.tipo === 'ausente' ? 'ausente' : f && (f.tipo ?? 'final') === 'final' && f.nota === 1 ? 'aplazo' : 'nota');
+    setQuePaso(f?.tipo === 'ausente' ? 'ausente' : 'nota');
     const usaPct = firma != null && f?.porcentaje != null;
     setConNota(f != null && (f.tipo ?? 'final') === 'final' && !usaPct);
     setValor(f && (f.tipo ?? 'final') === 'final' ? String(usaPct ? Number(f.porcentaje) : f.nota) : '');
@@ -432,9 +470,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     // cambiar de semestre se conserva; uno nuevo lo toma de la materia.
     const opuestoGuardado = esSemestreOpuesto(nivel, periodo) ?? (fila && fila.periodo === periodo ? !!fila.semestre_opuesto : !!semestreOpuesto && periodo === periodoDe());
     const base = { periodo, llamado, fecha: fecha.trim() || null, semestre_opuesto: opuestoGuardado };
-    const cargado: DatosResultado = quePaso === 'aplazo'
-      ? { ...base, tipo: 'final', nota: 1, porcentaje: fila?.nota === 1 && fila.porcentaje != null ? Number(fila.porcentaje) : null }
-      : quePaso === 'nota'
+    const cargado: DatosResultado = quePaso === 'nota'
       ? { ...base, tipo: 'final', nota: nota!, porcentaje: conPorcentaje ? v : null }
       : { ...base, tipo: quePaso === 'espera' ? 'pendiente' : 'ausente', nota: null, porcentaje: null };
     try {
@@ -442,7 +478,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       onGuardado(
         quePaso === 'nota' && nota != null && nota >= 2
           ? `Guardado. Aprobaste con ${nota} (${CONCEPTO[nota as Nota]}).`
-          : quePaso === 'aplazo' ? 'Guardado: el aplazo cuenta como 1 en tu promedio.'
+          : quePaso === 'nota' ? 'Guardado: la nota 1 cuenta en tu promedio y gasta un llamado.'
           : quePaso === 'espera' ? 'Guardado. Cuando salga la nota, tocá "Completar nota".' : 'Guardado.',
       );
     } catch (e) {
@@ -526,8 +562,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       )}
 
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>¿Qué pasó en esa mesa?</Text>
-      <Opcion texto="Rendí y tengo la nota" elegida={quePaso === 'nota'} onPress={() => setQuePaso('nota')} />
-      <Opcion texto="Me aplazaron" detalle="Queda como nota 1 y cuenta en tu promedio." elegida={quePaso === 'aplazo'} onPress={() => setQuePaso('aplazo')} />
+      <Opcion texto="Rendí y tengo la nota" detalle="Si no aprobaste, cargá 1 o tu porcentaje." elegida={quePaso === 'nota'} onPress={() => setQuePaso('nota')} />
       <Opcion texto="Rendí y espero la nota" elegida={quePaso === 'espera'} onPress={() => setQuePaso('espera')} />
       <Opcion texto="No rendí" detalle="No es aplazo ni gasta uno de tus 3 finales." elegida={quePaso === 'ausente'} onPress={() => setQuePaso('ausente')} />
 
