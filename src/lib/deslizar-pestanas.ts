@@ -6,15 +6,17 @@
  */
 export const GESTO_PESTANAS = {
   /** Desde cuántos puntos de recorrido horizontal se toma el gesto. */
-  inicio: 24,
-  /** Cuánto más horizontal que vertical tiene que ser. */
-  razon: 2.2,
+  inicio: 14,
+  /** Cuánto más horizontal que vertical tiene que ser para tomar el gesto (tolera diagonales suaves). */
+  razon: 1.4,
+  /** Al soltar alcanza con que sea un poco más horizontal que vertical. */
+  razonAlSoltar: 1,
   /** Recorrido que alcanza al soltar. */
-  distancia: 96,
+  distancia: 56,
   /** Si es rápido (puntos por ms), alcanza con menos recorrido… */
-  rapidez: 0.9,
+  rapidez: 0.35,
   /** …pero no menos que esto. */
-  distanciaRapida: 56,
+  distanciaRapida: 24,
 };
 
 /** ¿El movimiento ya parece un deslizamiento horizontal (y no un scroll o un toque)? */
@@ -25,7 +27,7 @@ export function esDeslizamientoHorizontal(dx: number, dy: number): boolean {
 /** Al soltar: 1 = pasar a la pestaña siguiente (dedo hacia la izquierda), -1 = a la anterior, 0 = quedarse. */
 export function pestanaAlSoltar(dx: number, dy: number, vx: number): -1 | 0 | 1 {
   const largo = Math.abs(dx);
-  if (largo <= Math.abs(dy) * GESTO_PESTANAS.razon) return 0;
+  if (largo <= Math.abs(dy) * GESTO_PESTANAS.razonAlSoltar) return 0;
   const alcanza = largo >= GESTO_PESTANAS.distancia || (Math.abs(vx) >= GESTO_PESTANAS.rapidez && largo >= GESTO_PESTANAS.distanciaRapida);
   if (!alcanza) return 0;
   return dx < 0 ? 1 : -1;
