@@ -42,7 +42,9 @@ export type ReglaFirmaDb = {
 export type ReglamentoAjustesDb = {
   id: boolean; recuperacion_desde: number; recuperacion_minimo: number; pg_minimo_recuperado: number;
   final_minimo: number; peso_firma: number; peso_final: number; actualizado_en: string;
+  nota_2_desde?: number; nota_3_desde?: number; nota_4_desde?: number; nota_5_desde?: number;
 }
+export type TextoAppDb = { clave: string; valor: unknown; actualizado_en: string }
 export type Perfil = {
   id: string; nombre: string | null; ci: string | null; carrera_id: string | null; plan_id: string | null;
   anio_ingreso: number | null; rol: RolUsuario; avatar_url: string | null; created_at: string; updated_at: string;
@@ -190,6 +192,7 @@ export type Database = {
       grupos_optativas: Tabla<GrupoOptativasDb, 'id' | 'cantidad_exigida'>;
       materias: Tabla<MateriaDb, 'id' | 'codigo' | 'horas' | 'creditos' | 'tiene_laboratorio' | 'grupo_optativa_id' | 'orden'>;
       prerrequisitos: Tabla<PrerrequisitoDb, 'tipo'>;
+      textos_app: Tabla<TextoAppDb, 'actualizado_en'>;
       reglamento_ajustes: Tabla<ReglamentoAjustesDb, 'actualizado_en'>;
       reglas_firma: Tabla<ReglaFirmaDb, 'id' | 'materia_id' | 'minimo_teoria' | 'minimo_laboratorio' | 'minimo_asistencia' | 'minimo_asistencia_lab' | 'modo_laboratorio' | 'peso_laboratorio' | 'notas'>;
       perfiles: Tabla<Perfil, 'nombre' | 'ci' | 'carrera_id' | 'plan_id' | 'anio_ingreso' | 'rol' | 'avatar_url' | 'created_at' | 'updated_at'>;

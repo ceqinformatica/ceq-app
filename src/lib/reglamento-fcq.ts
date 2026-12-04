@@ -139,10 +139,11 @@ export type Nota = 1 | 2 | 3 | 4 | 5;
 export function notaDesdeRendimiento(rendimiento: number): Nota {
   // El margen evita que un 59,5 calculado como 59,4999… baje de nota.
   const r = Math.round(rendimiento + 1e-9);
-  if (r >= 91) return 5;
-  if (r >= 81) return 4;
-  if (r >= 71) return 3;
-  if (r >= 60) return 2;
+  const e = ajustes();
+  if (r >= e.notaCinco) return 5;
+  if (r >= e.notaCuatro) return 4;
+  if (r >= e.notaTres) return 3;
+  if (r >= e.notaDos) return 2;
   return 1;
 }
 
@@ -178,7 +179,9 @@ export function calificacionFinal(pg: number, examenFinal: number): Calificacion
 
 /** Nota mínima que necesita en el final para aprobar con nota `objetivo` (2 por defecto). null si no alcanza. */
 export function finalNecesario(pg: number, objetivo: Nota = 2): number | null {
-  const umbral = { 1: 0, 2: 59.5, 3: 70.5, 4: 80.5, 5: 90.5 }[objetivo];
+  const e = ajustes();
+  // La nota se redondea desde 0,5: se llega con medio punto menos que el porcentaje de la escala.
+  const umbral = { 1: 0, 2: e.notaDos - 0.5, 3: e.notaTres - 0.5, 4: e.notaCuatro - 0.5, 5: e.notaCinco - 0.5 }[objetivo];
   const { pesoFirma, pesoFinal, finalMinimo } = ajustes();
   // Con peso de final 0 no hay examen que rendir: solo cuenta la firma.
   const ef = pesoFinal <= 0 ? finalMinimo : Math.max(finalMinimo, (umbral - (pesoFirma / 100) * pg) / (pesoFinal / 100));

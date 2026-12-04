@@ -1,0 +1,62 @@
+/**
+ * Textos de la app que el CEQ puede cambiar desde el panel: glosario y
+ * recorrido de bienvenida. Sin dependencias de React ni de Supabase.
+ * Si no hay nada guardado, se usan los de la app (glosario.ts, recorrido.ts).
+ */
+import { GLOSARIO } from './glosario.ts';
+import { PASOS_RECORRIDO, type PasoRecorrido } from './recorrido.ts';
+
+export type TerminoGlosario = { termino: string; texto: string };
+export type TextoPaso = { titulo: string; texto: string };
+
+let glosarioGuardado: TerminoGlosario[] | null = null;
+let pasosGuardados: Record<string, TextoPaso> = {};
+
+const cadena = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null);
+
+/** Lo que llegó de la base: lo roto se ignora. */
+export function fijarTextos(filas: { clave: string; valor: unknown }[] | null | undefined) {
+  glosarioGuardado = null;
+  pasosGuardados = {};
+  for (const f of filas ?? []) {
+    if (f.clave === 'glosario' && Array.isArray(f.valor)) {
+      const items = f.valor
+        .map((x) => ({ termino: cadena((x as TerminoGlosario)?.termino, 80), texto: cadena((x as TerminoGlosario)?.texto, 600) }))
+        .filter((x): x is TerminoGlosario => x.termino != null && x.texto != null);
+      if (items.length) glosarioGuardado = items;
+    }
+    if (f.clave === 'recorrido' && f.valor && typeof f.valor === 'object' && !Array.isArray(f.valor)) {
+      for (const [id, v] of Object.entries(f.valor as Record<string, unknown>)) {
+        const titulo = cadena((v as TextoPaso)?.titulo, 80);
+        const texto = cadena((v as TextoPaso)?.texto, 500);
+        if (titulo && texto) pasosGuardados[id] = { titulo, texto };
+      }
+    }
+  }
+}
+
+export const glosario = (): readonly TerminoGlosario[] => glosarioGuardado ?? GLOSARIO;
+
+/** Los pasos del recorrido con los textos que cambió el CEQ (el orden, íconos y pestañas son fijos). */
+export const pasosRecorrido = (): readonly PasoRecorrido[] =>
+  PASOS_RECORRIDO.map((p) => (pasosGuardados[p.id] ? { ...p, ...pasosGuardados[p.id] } : p));
+
+export const hayGlosarioPropio = () => glosarioGuardado != null;
+export const hayTextoDePaso = (id: string) => pasosGuardados[id] != null;
+
+/** Valida lo escrito en el panel. */
+export function validarTermino(t: TerminoGlosario): { termino: TerminoGlosario } | { error: string } {
+  const termino = cadena(t.termino, 80);
+  const texto = cadena(t.texto, 600);
+  if (!termino) return { error: 'Escribí el término (hasta 80 letras).' };
+  if (!texto) return { error: 'Escribí la explicación (hasta 600 letras).' };
+  return { termino: { termino, texto } };
+}
+
+export function validarPaso(t: TextoPaso): { paso: TextoPaso } | { error: string } {
+  const titulo = cadena(t.titulo, 80);
+  const texto = cadena(t.texto, 500);
+  if (!titulo) return { error: 'Escribí el título (hasta 80 letras).' };
+  if (!texto) return { error: 'Escribí el texto (hasta 500 letras).' };
+  return { paso: { titulo, texto } };
+}

@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { GLOSARIO } from '../lib/glosario';
+import { glosario } from '../lib/textos-app';
 import { colores, espacio, fuentes } from '../tema';
 import { Hoja, s } from './ui';
 
@@ -25,8 +25,8 @@ export function Glosario() {
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: '#FFFFFF' }}>Glosario</Text>
       </Pressable>
       <Hoja visible={abierto} titulo="Glosario de términos" onCerrar={() => setAbierto(false)}>
-        {GLOSARIO.map((g) => (
-          <View key={g.termino} style={{ marginBottom: espacio.m }}>
+        {glosario().map((g, i) => (
+          <View key={`${i}-${g.termino}`} style={{ marginBottom: espacio.m }}>
             <Text style={[s.cuerpo, { fontFamily: fuentes.semibold }]}>{g.termino}</Text>
             <Text style={[s.filaDetalle, { marginTop: 2 }]}>{g.texto}</Text>
           </View>
