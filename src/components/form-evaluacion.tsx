@@ -33,8 +33,14 @@ const TIPOS: { valor: TipoEvaluacion; texto: string; nombre: string }[] = [
   { valor: 'regularizacion', texto: 'Regularización (Regu)', nombre: 'Regularización' },
 ];
 
-export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGuardado, sinRecuperatorio, otrasRecuRegu, cursaOpuesto }: {
-  visible: boolean; evaluacion: EvaluacionDb | null; materiaId: string; onCerrar: () => void; onGuardado: () => void;
+export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGuardado, sinRecuperatorio, otrasRecuRegu, cursaOpuesto, tipoNuevo, permiteFalte }: {
+  visible: boolean; evaluacion: EvaluacionDb | null; materiaId: string; onCerrar: () => void;
+  /** `falto`: marcó que faltó a un parcial (el que sigue es cargar la Regu). */
+  onGuardado: (opciones?: { falto?: boolean }) => void;
+  /** Tipo con el que arranca una evaluación nueva (por ejemplo, la Regu o el Recu directos). */
+  tipoNuevo?: TipoEvaluacion;
+  /** Ofrece "Falté" (solo donde quien abre la hoja sigue con la Regu). */
+  permiteFalte?: boolean;
   /** Otras evaluaciones de Recu o Regu ya rendidas: se usa uno solo por cursada. */
   otrasRecuRegu: number;
   /** Semestre opuesto: no hay examen de recuperación (Art. 23). */
@@ -48,7 +54,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
   const [porcentaje, setPorcentaje] = useState('');
   const [obtenido, setObtenido] = useState('');
   const [total, setTotal] = useState('');
-  const [rendida, setRendida] = useState<'si' | 'no'>('si');
+  const [rendida, setRendida] = useState<'si' | 'no' | 'falte'>('si');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Recu y Regu usan un llamado de finales: en qué semestre, si es normal u opuesto, y cuál.
@@ -71,8 +77,8 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
     if (!visible) return;
     const e = evaluacion;
     idEstable.current = e && !esPredefinida(e) ? e.id : nuevoId();
-    setNombre(e?.nombre ?? '');
-    setTipo(e ? (tipoEvaluacion(e) === 'tp' ? 'parcial' : tipoEvaluacion(e)) : 'parcial');
+    setNombre(e?.nombre ?? TIPOS.find((x) => x.valor === tipoNuevo)?.nombre ?? '');
+    setTipo(e ? (tipoEvaluacion(e) === 'tp' ? 'parcial' : tipoEvaluacion(e)) : tipoNuevo ?? 'parcial');
     setModo(e && e.porcentaje == null && e.puntaje_total != null ? 'puntaje' : 'porcentaje');
     setPorcentaje(e?.porcentaje != null ? String(Number(e.porcentaje)) : '');
     setObtenido(e?.puntaje_obtenido != null ? String(Number(e.puntaje_obtenido)) : '');
@@ -100,12 +106,12 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
     return () => {
       vivo = false;
     };
-  }, [visible, evaluacion, materiaId, cursaOpuesto]);
+  }, [visible, evaluacion, materiaId, cursaOpuesto, tipoNuevo]);
 
   const num = (t: string) => (t.trim() === '' ? null : Number(t.replace(',', '.')));
   const valido =
     nombre.trim().length > 0 &&
-    (rendida === 'no' ||
+    (rendida !== 'si' ||
       (modo === 'porcentaje' ? num(porcentaje) != null && num(porcentaje)! >= 0 && num(porcentaje)! <= 100 : num(obtenido) != null && num(total) != null && num(total)! > 0 && num(obtenido)! <= num(total)!));
 
   const vistaPrevia = modo === 'puntaje' && num(obtenido) != null && num(total) ? (num(obtenido)! / num(total)!) * 100 : null;
@@ -147,7 +153,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
         // Si dejó de ser un Recu o Regu rendido, el llamado se libera.
         !registraLlamado && eraRecuORegu && otrasRecuRegu === 0,
       );
-      onGuardado();
+      onGuardado(permiteFalte && tipo === 'parcial' && rendida === 'falte' ? { falto: true } : undefined);
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar. Probá de nuevo: no se duplica nada.'));
     } finally {
@@ -226,7 +232,16 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
       )}
       <Campo etiqueta="Nombre" value={nombre} onChangeText={setNombre} placeholder={tipo === 'laboratorio' ? 'Laboratorio' : tipo === 'recuperatorio' ? 'Recuperatorio' : 'Ej. Primer parcial'} />
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>¿Ya la rendiste?</Text>
-      <Segmentado opciones={[{ valor: 'si', texto: 'Sí, tengo la nota' }, { valor: 'no', texto: 'Todavía no o falté' }]} valor={rendida} onCambio={setRendida} />
+      <Segmentado
+        opciones={permiteFalte && tipo === 'parcial'
+          ? [{ valor: 'si', texto: 'Sí, tengo la nota' }, { valor: 'no', texto: 'Todavía no' }, { valor: 'falte', texto: 'Falté' }]
+          : [{ valor: 'si', texto: 'Sí, tengo la nota' }, { valor: 'no', texto: 'Todavía no' }]}
+        valor={permiteFalte && tipo === 'parcial' ? rendida : rendida === 'falte' ? 'no' : rendida}
+        onCambio={setRendida}
+      />
+      {permiteFalte && rendida === 'falte' && tipo === 'parcial' && (
+        <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Al guardar te mostramos la Regu (regularización) para que la cargues.</Text>
+      )}
       {rendida === 'si' && (
         <>
           {modo === 'porcentaje' ? (

@@ -20,6 +20,18 @@ export function esAsistenciaCumplida(a: { clases_dictadas: number; clases_asisti
   return !!a && a.clases_dictadas === 1 && a.clases_asistidas === 1 && a.clases_totales === 0;
 }
 
+type AsistenciaNum = { clasesDictadas: number; clasesAsistidas: number; clasesTotales?: number | null };
+
+/** Todavía no marcó ni contó la asistencia. */
+export const asistenciaSinMarcar = (a: AsistenciaNum | null | undefined): boolean => !a || a.clasesDictadas <= 0;
+
+/**
+ * Al guardar la firma, la asistencia que no se marcó se da por cumplida
+ * (si el estudiante la contó y no llega al mínimo, sigue valiendo lo contado).
+ */
+export const conAsistenciaSupuesta = (a: AsistenciaNum | null | undefined): AsistenciaNum | null =>
+  asistenciaSinMarcar(a) ? { clasesDictadas: 1, clasesAsistidas: 1, clasesTotales: 0 } : (a ?? null);
+
 /** Asistencia contada a mano (clases dictadas y asistidas), no con la casilla. */
 export function esAsistenciaContada(a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null } | null | undefined): boolean {
   return !!a && a.clases_dictadas > 0 && !esAsistenciaCumplida(a);

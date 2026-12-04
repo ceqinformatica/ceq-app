@@ -23,7 +23,7 @@ import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, esAsistenciaContada, esAsistenciaCumplida, esPredefinida } from '../../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, asistenciaSinMarcar, conAsistenciaSupuesta, esAsistenciaContada, esAsistenciaCumplida, esPredefinida } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -96,7 +96,20 @@ export default function Parciales() {
   const pendientesTeoria = !regularizado && datos.evaluacionesDb.some((e) => esParcialTeorico(e) && !e.rendida);
   const cantLab = datos.evaluacionesDb.filter((e) => e.componente === 'laboratorio').length;
   const promedio = combinado ? null : promedioFirma(resultado, { recuperado: datos.recuperado });
-  const puedeGuardar = resultado.firma && promedio != null;
+  // La asistencia sin marcar se da por cumplida al guardar la firma.
+  const sinMarcarTeoria = asistenciaSinMarcar(aAsistencia(datos.asistencia));
+  const sinMarcarLab = conLab && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(datos.asistenciaLab));
+  const firmaConAsistencia = sinMarcarTeoria || sinMarcarLab
+    ? evaluarFirma({
+        regla: datos.regla,
+        recuperado: datos.recuperado,
+        tieneLaboratorio: conLab,
+        evaluaciones: datos.evaluaciones,
+        asistencia: conAsistenciaSupuesta(aAsistencia(datos.asistencia)),
+        asistenciaLab: conAsistenciaSupuesta(aAsistencia(datos.asistenciaLab)),
+      }).firma
+    : resultado.firma;
+  const puedeGuardar = firmaConAsistencia && promedio != null;
   // Asistencia cumplida o todavía sin cargar (no se descarta lo que no se sabe).
   const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(
     (a) => a == null || a.porcentaje == null || a.porcentaje >= a.minimo,
@@ -114,8 +127,15 @@ export default function Parciales() {
     setGuardandoFirma(true);
     setMsgFirma(null);
     try {
+      if (sinMarcarTeoria) await guardarAsistencia(materia.id, 'teoria', { ...ASISTENCIA_CUMPLIDA });
+      if (sinMarcarLab) await guardarAsistencia(materia.id, 'laboratorio', { ...ASISTENCIA_CUMPLIDA });
       await guardarFirma(materia.id, promedio);
-      setDatos({ ...datos, firmaGuardada: promedio });
+      setDatos({
+        ...datos,
+        firmaGuardada: promedio,
+        asistencia: sinMarcarTeoria ? { usuario_id: datos.asistencia?.usuario_id ?? '', materia_id: materia.id, componente: 'teoria', ...ASISTENCIA_CUMPLIDA } : datos.asistencia,
+        asistenciaLab: sinMarcarLab ? { usuario_id: datos.asistenciaLab?.usuario_id ?? '', materia_id: materia.id, componente: 'laboratorio', ...ASISTENCIA_CUMPLIDA } : datos.asistenciaLab,
+      });
       vibrar('exito');
       setMsgFirma({ tipo: 'exito', texto: `Listo. Tu firma en ${materia.nombre} es ${pct(promedio)}.` });
       // Si la materia tiene clases en la agenda, preguntar si ya terminaron.
@@ -220,15 +240,11 @@ export default function Parciales() {
           deshabilitado={!puedeGuardar || datos.firmaGuardada === promedio}
         />
       )}
-      {!combinado && !resultado.firma && promedio != null && (
-        <Mensaje
-          tipo="info"
-          texto={
-            resultado.asistencia.porcentaje == null || (resultado.asistenciaLab != null && resultado.asistenciaLab.porcentaje == null)
-              ? 'Marcá abajo que cumpliste la asistencia mínima para poder guardar la firma.'
-              : 'Te falta la asistencia mínima para poder guardar la firma.'
-          }
-        />
+      {!combinado && !firmaConAsistencia && promedio != null && (
+        <Mensaje tipo="info" texto="Con la asistencia que contaste no llegás al mínimo para guardar la firma." />
+      )}
+      {!combinado && puedeGuardar && (sinMarcarTeoria || sinMarcarLab) && datos.firmaGuardada !== promedio && (
+        <Text style={[s.filaDetalle, { marginTop: -espacio.s }]}>Damos por cumplida la asistencia mínima.</Text>
       )}
       {msgFirma && <Mensaje texto={msgFirma.texto} tipo={msgFirma.tipo} />}
 

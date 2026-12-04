@@ -6,13 +6,14 @@ import { nombreEstadoMateria, nombreNivel, pct, SelectorEstado, type VistaMateri
 import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { esRecuperatorio, esRegularizacion } from '../../lib/reglamento-fcq';
+import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, aEvaluacion, cargarFirmas, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
+import { aAsistencia, aEvaluacion, cargarFirmas, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
 import { evaluarFirma, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
 import type { EvaluacionDb } from '../../lib/tipos-db';
+import { ASISTENCIA_CUMPLIDA, asistenciaSinMarcar, conAsistenciaSupuesta } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
@@ -48,7 +49,7 @@ export default function DetalleMateria() {
   // En Finales: aprobada sin cargar los finales, solo con la nota.
   const [soloNota, setSoloNota] = useState(false);
   // Firma sin promedio guardado: la que lleva según sus parciales.
-  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean } | null>(null);
+  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[]; puedeRecu?: boolean } | null>(null);
 
   const seminario = materia ? esSeminario(materia.nombre) : false;
   const sinFinalesCargados = !(malla?.intentos ?? []).some((i) => i.materiaId === id);
@@ -95,6 +96,12 @@ export default function DetalleMateria() {
   const [intentoEvaluaciones, setIntentoEvaluaciones] = useState(0);
   // Hoja de evaluación abierta: una para editar o 'nueva'.
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
+  // Con qué tipo arranca la evaluación nueva (Regu o Recu directos).
+  const [tipoNuevo, setTipoNuevo] = useState<'regularizacion' | 'recuperatorio' | undefined>(undefined);
+  const agregar = (tipo?: 'regularizacion' | 'recuperatorio') => {
+    setTipoNuevo(tipo);
+    setEditando('nueva');
+  };
 
   useEffect(() => {
     if (!verParciales || !malla || !id) return;
@@ -116,9 +123,13 @@ export default function DetalleMateria() {
           recuperado: f.recuperado,
           tieneLaboratorio: tieneLab(f.evaluacionesDb),
           evaluaciones: f.evaluaciones,
-          asistencia: aAsistencia(f.asistencia),
-          asistenciaLab: aAsistencia(f.asistenciaLab),
+          // La asistencia sin marcar se da por cumplida: se anota al guardar la firma.
+          asistencia: conAsistenciaSupuesta(aAsistencia(f.asistencia)),
+          asistenciaLab: conAsistenciaSupuesta(aAsistencia(f.asistenciaLab)),
         });
+        const sinMarcar: ('teoria' | 'laboratorio')[] = [];
+        if (asistenciaSinMarcar(aAsistencia(f.asistencia))) sinMarcar.push('teoria');
+        if (tieneLab(f.evaluacionesDb) && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(f.asistenciaLab))) sinMarcar.push('laboratorio');
         // Laboratorio combinado con la teoría: la calculadora tampoco saca un promedio de firma.
         if (tieneLab(f.evaluacionesDb) && regla.modoLaboratorio === 'combinado') {
           setFirmaEstimada({ id, valor: null });
@@ -133,7 +144,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -166,10 +177,11 @@ export default function DetalleMateria() {
   };
   const [guardandoFirmaDirecta, setGuardandoFirmaDirecta] = useState(false);
   const [msgFirmaDirecta, setMsgFirmaDirecta] = useState<string | null>(null);
-  const guardarFirmaDirecta = async (f: number) => {
+  const guardarFirmaDirecta = async (f: number, sinMarcar: ('teoria' | 'laboratorio')[] = []) => {
     setGuardandoFirmaDirecta(true);
     setMsgFirmaDirecta(null);
     try {
+      for (const comp of sinMarcar) await guardarAsistencia(id!, comp, { ...ASISTENCIA_CUMPLIDA });
       await guardarFirmaAhora(f);
       vibrar('exito');
     } catch (e) {
@@ -346,7 +358,7 @@ export default function DetalleMateria() {
       {/* Parciales: las evaluaciones, registrar la firma y cuánto necesita en el final. */}
       {verParciales && (
         <>
-          <Seccion icono="document-text-outline" accion={evaluaciones?.id === materia.id && evaluaciones.lista ? { texto: '+ Agregar', onPress: () => setEditando('nueva') } : undefined}>Evaluaciones</Seccion>
+          <Seccion icono="document-text-outline" accion={evaluaciones?.id === materia.id && evaluaciones.lista ? { texto: '+ Agregar', onPress: () => agregar() } : undefined}>Evaluaciones</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {evaluaciones?.id !== materia.id ? (
               <Text style={[s.filaDetalle, { paddingVertical: espacio.m }]}>Cargando…</Text>
@@ -358,7 +370,7 @@ export default function DetalleMateria() {
             ) : evaluaciones.lista.length === 0 ? (
               <View style={{ paddingVertical: espacio.m }}>
                 <Text style={s.filaDetalle}>Todavía no cargaste parciales{materia.tiene_laboratorio ? ' ni el laboratorio' : ''}.</Text>
-                <Boton texto="Agregar evaluación" variante="fantasma" compacto icono="add" onPress={() => setEditando('nueva')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+                <Boton texto="Agregar evaluación" variante="fantasma" compacto icono="add" onPress={() => agregar()} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
               </View>
             ) : (
               (['teoria', 'laboratorio'] as const).map((comp) => {
@@ -390,17 +402,43 @@ export default function DetalleMateria() {
               })
             )}
           </Tarjeta>
+          {/* Regu y Recu directos: sin pasar por Agregar y elegir el tipo. */}
+          {evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
+            const lista = evaluaciones.lista!;
+            const teoricos = lista.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
+            const pendientes = teoricos.filter((e) => !e.rendida);
+            const hayRegu = lista.some(esRegularizacion);
+            const hayRecu = lista.some(esRecuperatorio);
+            const regu = !hayRegu && pendientes.length === 1 && teoricos.length > 1;
+            const recu = !regu && !hayRecu && !hayRegu && !pendientes.length && !actual?.semestreOpuesto && firmaEstimada?.id === materia.id && !!firmaEstimada.puedeRecu;
+            if (!regu && !recu) return null;
+            return (
+              <Tarjeta estilo={{ marginTop: espacio.m }}>
+                <Text style={s.filaDetalle}>
+                  {regu
+                    ? 'Si faltaste a un parcial no cuenta como cero: podés rendir la Regu (regularización) en el 1.º o 2.º llamado de finales.'
+                    : 'Con tus parciales no llegás a la firma, pero podés rendir el Recu (recuperatorio) en el 1.er llamado de finales.'}
+                </Text>
+                <Boton texto={regu ? 'Cargar mi Regu' : 'Cargar mi Recu'} variante="fantasma" compacto icono="add" onPress={() => agregar(regu ? 'regularizacion' : 'recuperatorio')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+              </Tarjeta>
+            );
+          })()}
           {firmaGuardada == null && firmaEstimada?.id === materia.id && firmaEstimada.valor != null && !firmaEstimada.error && (
             firmaEstimada.puede ? (
-              <Boton
-                texto={`Guardar firma (${pct(firmaEstimada.valor)})`}
-                icono="ribbon-outline"
-                onPress={() => guardarFirmaDirecta(firmaEstimada.valor!)}
-                cargando={guardandoFirmaDirecta}
-                estilo={{ marginTop: espacio.m }}
-              />
+              <>
+                <Boton
+                  texto={`Guardar firma (${pct(firmaEstimada.valor)})`}
+                  icono="ribbon-outline"
+                  onPress={() => guardarFirmaDirecta(firmaEstimada.valor!, firmaEstimada.sinMarcar)}
+                  cargando={guardandoFirmaDirecta}
+                  estilo={{ marginTop: espacio.m }}
+                />
+                {!!firmaEstimada.sinMarcar?.length && (
+                  <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Damos por cumplida la asistencia mínima.</Text>
+                )}
+              </>
             ) : firmaEstimada.faltaAsistencia ? (
-              <Mensaje tipo="info" texto="Para guardar la firma falta marcar que cumpliste la asistencia mínima (o te falta llegar al porcentaje). Tocá “Ver detalle y asistencia”." />
+              <Mensaje tipo="info" texto="Con la asistencia que contaste no llegás al mínimo para guardar la firma. Podés revisarla en “Ver detalle y asistencia”." />
             ) : null
           )}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
@@ -412,10 +450,14 @@ export default function DetalleMateria() {
             evaluacion={editando === 'nueva' ? null : editando}
             materiaId={materia.id}
             onCerrar={() => setEditando(null)}
-            onGuardado={() => {
-              setEditando(null);
+            tipoNuevo={tipoNuevo}
+            permiteFalte
+            onGuardado={(op) => {
               vibrar('exito');
               setIntentoEvaluaciones((n) => n + 1);
+              // Faltó a un parcial: sigue la Regu, sin pasar por Agregar.
+              if (op?.falto && !(evaluaciones?.lista ?? []).some(esRegularizacion)) agregar('regularizacion');
+              else setEditando(null);
             }}
             sinRecuperatorio={actual?.semestreOpuesto}
             cursaOpuesto={actual?.semestreOpuesto}
