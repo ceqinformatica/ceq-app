@@ -294,7 +294,7 @@ export default function DetalleMateria() {
           <Tarjeta>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={s.cuerpo}>Estado: <Text style={{ fontFamily: fuentes.semibold }}>{nombreEstadoMateria(claveEstado, c.nombre)}</Text></Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Cambiar estado de la materia" onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setNotaHoja(actual?.notaFinal != null ? String(actual.notaFinal) : ''); setCambiandoEstado(true); }} hitSlop={14}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Cambiar estado de la materia" onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setNotaHoja(actual?.notaFinal != null ? String(actual.notaFinal) : ''); setMsg(null); setCambiandoEstado(true); }} hitSlop={14}>
                 <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.azul }}>Cambiar</Text>
               </Pressable>
             </View>
@@ -302,7 +302,7 @@ export default function DetalleMateria() {
           <SelectorEstado valor={vista} onCambio={cambiarVista} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
           {/* Ventana desde abajo: el estado solo cambia al tocar "Listo" (cerrar sin Listo lo descarta). */}
           <Hoja visible={cambiandoEstado} titulo="Estado de la materia" onCerrar={() => setCambiandoEstado(false)}>
-            <SelectorEstado valor={borrador} onCambio={(v) => { if (v !== 'finales') setBorrador(v); }} opciones={['pendiente', 'cursando', 'aprobada']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
+            <SelectorEstado valor={borrador} onCambio={(v) => { if (v !== 'finales') setBorrador(v); }} opciones={['pendiente', 'cursando', 'firmada', 'aprobada']} nombreFirma="Firma" bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
             {borrador === 'aprobada' && (
               <>
                 <Campo etiqueta="Nota final (1 a 5, opcional)" value={notaHoja} onChangeText={setNotaHoja} keyboardType="decimal-pad" maxLength={4} placeholder="Ej. 4" estilo={{ marginTop: espacio.m }} />
@@ -310,17 +310,17 @@ export default function DetalleMateria() {
                 <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Marcala aprobada si solo querés cargar la nota, sin el detalle de los finales.</Text>
               </>
             )}
-            {actual?.estado === 'aprobada' && borrador !== 'aprobada' && borrador !== 'firmada' && (malla?.intentos ?? []).some((i) => i.materiaId === id && i.nota >= 2) && (
+            {actual?.estado === 'aprobada' && borrador !== 'aprobada' && (malla?.intentos ?? []).some((i) => i.materiaId === id && i.nota >= 2) && (
               <Mensaje tipo="info" texto="Al guardar se borran los finales aprobados que cargaste y dejan de contar en tu promedio. Los aplazos se conservan." />
             )}
+            {msg?.tipo === 'error' && <Mensaje texto={msg.texto} tipo="error" />}
             <Boton
               texto="Listo"
               icono="checkmark"
               estilo={{ marginTop: espacio.m }}
               cargando={guardando}
-              deshabilitado={borrador === 'firmada' || (borrador === 'aprobada' && !notaHojaValida) || (borrador === (actual?.estado ?? 'pendiente') && (borrador !== 'aprobada' || notaHojaNum === (actual?.notaFinal ?? null)))}
+              deshabilitado={(borrador === 'aprobada' && !notaHojaValida) || (borrador === (actual?.estado ?? 'pendiente') && (borrador !== 'aprobada' || notaHojaNum === (actual?.notaFinal ?? null)))}
               onPress={async () => {
-                if (borrador === 'firmada') return;
                 // Solo se cierra si se guardó: si falla, queda la elección y el error.
                 if (await guardar({ estado: borrador, nota: borrador === 'aprobada' ? notaHojaNum : null })) setCambiandoEstado(false);
               }}
