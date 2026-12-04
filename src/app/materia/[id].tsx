@@ -260,6 +260,7 @@ export default function DetalleMateria() {
           <TarjetaFinales
             key={versionFinales}
             materiaId={materia.id}
+            nivel={materia.semestre}
             periodoFirma={actual?.periodo}
             semestreOpuesto={actual?.semestreOpuesto}
             anioPlan={malla?.plan?.anio}

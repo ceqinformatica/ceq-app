@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { intentosDe, llamadosUsados, nombreLlamado, nombreSemestre, notaAprobada, notaDelLlamado, periodoDe, promedios, recuReguDespuesDeFinal, tituloResultado, type IntentoFinal } from '../finales.ts';
+import { esSemestreOpuesto, numeroSemestre, semestreDeLaMateria, tituloSemestre, intentosDe, llamadosUsados, nombreLlamado, nombreSemestre, notaAprobada, notaDelLlamado, periodoDe, promedios, recuReguDespuesDeFinal, tituloResultado, type IntentoFinal } from '../finales.ts';
 import { calificacionFinal } from '../reglamento-fcq.ts';
 import type { EstadoEstudiante } from '../progreso.ts';
 
@@ -93,4 +93,28 @@ test('nombres de semestre, llamado y resultado', () => {
   assert.equal(tituloResultado({ tipo: 'final', nota: 4 }), 'Aprobada · 4');
   assert.equal(tituloResultado({ tipo: 'pendiente', nota: null }), 'Resultado pendiente');
   assert.equal(tituloResultado({ tipo: 'regularizacion', nota: null }), 'Regu · Regularización');
+});
+
+test('semestre normal u opuesto según el nivel de la materia', () => {
+  assert.equal(semestreDeLaMateria(1), 1);
+  assert.equal(semestreDeLaMateria(2), 2);
+  assert.equal(semestreDeLaMateria(9), 1);
+  assert.equal(semestreDeLaMateria(0), null);
+  assert.equal(semestreDeLaMateria(null), null);
+  // Materia de nivel 1: el 1.er semestre es el normal y el 2.º el opuesto.
+  assert.equal(esSemestreOpuesto(1, '2026-1'), false);
+  assert.equal(esSemestreOpuesto(1, '2026-2'), true);
+  // Materia de nivel 2: al revés.
+  assert.equal(esSemestreOpuesto(2, '2026-2'), false);
+  assert.equal(esSemestreOpuesto(2, '2026-1'), true);
+  assert.equal(esSemestreOpuesto(undefined, '2026-1'), null);
+  assert.equal(esSemestreOpuesto(2, null), null);
+});
+
+test('títulos de semestre explícitos', () => {
+  assert.equal(tituloSemestre('2026-2', false), 'Semestre normal 2026');
+  assert.equal(tituloSemestre('2026-1', true), 'Semestre opuesto 2026');
+  assert.equal(tituloSemestre('2026-1', null), 'Semestre 2026');
+  assert.equal(numeroSemestre('2026-1'), '1.er semestre');
+  assert.equal(numeroSemestre('2026-2'), '2.º semestre');
 });

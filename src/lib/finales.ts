@@ -325,3 +325,36 @@ export function tituloResultado(f: { tipo?: string | null; nota: number | null }
     default: return f.nota != null && f.nota >= 2 ? `Aprobada · ${f.nota}` : `Aplazo · ${f.nota ?? 1}`;
   }
 }
+
+/**
+ * Semestre en que se dicta una materia según su nivel: los niveles impares
+ * son del 1.er semestre y los pares del 2.º (1.º, 3.º, 5.º… → 1.er semestre).
+ * null si el nivel no es un entero positivo (por ejemplo, optativas sin nivel).
+ */
+export function semestreDeLaMateria(nivel: number | null | undefined): 1 | 2 | null {
+  if (nivel == null || !Number.isInteger(nivel) || nivel < 1) return null;
+  return nivel % 2 === 1 ? 1 : 2;
+}
+
+/**
+ * ¿El semestre `periodo` ("2026-1") es el opuesto al de la materia? Es
+ * "normal" cuando coincide con el semestre de su nivel y "opuesto" cuando
+ * no. null si no se puede saber (sin nivel o sin periodo).
+ */
+export function esSemestreOpuesto(nivel: number | null | undefined, periodo: string | null | undefined): boolean | null {
+  const deLaMateria = semestreDeLaMateria(nivel);
+  const n = periodo ? Number(periodo.split('-')[1]) : NaN;
+  if (deLaMateria == null || (n !== 1 && n !== 2)) return null;
+  return deLaMateria !== n;
+}
+
+/** "Semestre normal 2026" o "Semestre opuesto 2026" (sin saber cuál: "Semestre 2026"). */
+export function tituloSemestre(periodo: string, opuesto: boolean | null): string {
+  const anio = periodo.split('-')[0];
+  return `Semestre ${opuesto == null ? '' : opuesto ? 'opuesto ' : 'normal '}${anio}`;
+}
+
+/** "1.er semestre" / "2.º semestre": cuál fue, para acompañar al título de un grupo. */
+export function numeroSemestre(periodo: string): string {
+  return periodo.split('-')[1] === '1' ? '1.er semestre' : '2.º semestre';
+}
