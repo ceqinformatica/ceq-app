@@ -114,14 +114,16 @@ export type VistaMateria = EstadoMateria | 'finales';
 
 const FINALES_VISTA = { get fondo() { return coloresEstado.aprobada.fondo; }, get texto() { return coloresEstado.aprobada.texto; }, nombre: 'Finales', icono: 'school' };
 
-export function SelectorEstado({ valor, onCambio, bloqueada, sinFirma }: {
+export function SelectorEstado({ valor, onCambio, bloqueada, sinFirma, opciones: opcionesPropias }: {
   valor: VistaMateria;
+  /** Muestra solo estas opciones (por ejemplo, Parciales y Finales por un lado y Pendiente/Cursando por otro). */
+  opciones?: VistaMateria[];
   onCambio: (e: VistaMateria) => void;
   bloqueada?: boolean;
   /** Seminarios: no tienen firma ni final, solo cursando o aprobado. */
   sinFirma?: boolean;
 }) {
-  const opciones: VistaMateria[] = sinFirma && valor !== 'firmada' ? ['pendiente', 'cursando', 'aprobada'] : ['pendiente', 'cursando', 'firmada', 'finales'];
+  const opciones: VistaMateria[] = opcionesPropias ?? (sinFirma && valor !== 'firmada' ? ['pendiente', 'cursando', 'aprobada'] : ['pendiente', 'cursando', 'firmada', 'finales']);
   return (
     <View style={est.selector}>
       {opciones.map((o) => {

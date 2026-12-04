@@ -173,6 +173,9 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
               <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>Firma</Text>
               <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.marino }}>{firma == null ? 'Cargar' : pct(firma)}</Text>
             </Pressable>
+            <Text style={[s.filaDetalle, { marginTop: 2 }]}>
+              {firma == null ? 'Con qué porcentaje firmaste la materia. Con ese dato calculamos qué nota necesitás en el final.' : 'Tu porcentaje de firma. Tocá para cambiarlo.'}
+            </Text>
             {firma != null && (
               <>
                 <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginVertical: espacio.m }} />

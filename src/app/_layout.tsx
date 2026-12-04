@@ -38,7 +38,8 @@ function useNotificaciones(uid: string | null, lista: boolean) {
     if (!uid || !lista || registrado.current === uid) return;
     let activo = true;
     const intentar = () =>
-      registrarEsteCelular()
+      // Sin cartel de permiso al entrar: se pide al terminar el recorrido de bienvenida.
+      registrarEsteCelular({ pedirPermiso: false })
         .catch(() => 'error' as const)
         .then((r) => {
           // Solo se da por registrado si el servidor lo confirmó (o si no hay

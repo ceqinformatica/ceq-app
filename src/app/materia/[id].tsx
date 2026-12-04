@@ -5,10 +5,11 @@ import { Pressable, Text, View } from 'react-native';
 import { nombreEstadoMateria, nombreNivel, pct, SelectorEstado, type VistaMateria } from '../../components/academico';
 import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
+import { Glosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
-import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, aEvaluacion, cargarFirmas, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
 import { evaluarFirma, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
@@ -48,6 +49,11 @@ export default function DetalleMateria() {
   const [vista, setVista] = useState<VistaMateria>('pendiente');
   // En Finales: aprobada sin cargar los finales, solo con la nota.
   const [soloNota, setSoloNota] = useState(false);
+  // Muestra las opciones Pendiente/Cursando bajo la línea de estado.
+  const [cambiandoEstado, setCambiandoEstado] = useState(false);
+  const [confirmarFirmaManual, setConfirmarFirmaManual] = useState(false);
+  const [notaHoja, setNotaHoja] = useState('');
+  const [borrador, setBorrador] = useState<EstadoMateria>('pendiente');
   // Firma sin promedio guardado: la que lleva según sus parciales.
   const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[]; puedeRecu?: boolean } | null>(null);
 
@@ -98,6 +104,14 @@ export default function DetalleMateria() {
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
   // Con qué tipo arranca la evaluación nueva (Regu o Recu directos).
   const [tipoNuevo, setTipoNuevo] = useState<'regularizacion' | 'recuperatorio' | undefined>(undefined);
+  // Marcó "Falté" en un parcial en esta sesión (no se guarda): muestra la Regu aunque queden varios pendientes.
+  const [faltoSesion, setFaltoSesion] = useState(false);
+  useEffect(() => {
+    setFaltoSesion(false);
+    setConfirmarFirmaManual(false);
+    setCambiandoEstado(false);
+  }, [id]);
+  useEffect(() => setConfirmarFirmaManual(false), [vista]);
   const agregar = (tipo?: 'regularizacion' | 'recuperatorio') => {
     setTipoNuevo(tipo);
     setEditando('nueva');
@@ -190,8 +204,14 @@ export default function DetalleMateria() {
       setGuardandoFirmaDirecta(false);
     }
   };
-  const guardar = async () => {
-    if (!malla || !id) return;
+  const notaHojaNum = notaHoja.trim() === '' ? null : Number(notaHoja.replace(',', '.'));
+  const notaHojaValida = notaHojaNum == null || (Number.isFinite(notaHojaNum) && notaHojaNum >= 1 && notaHojaNum <= 5);
+  const estadoElegido = estado;
+  const notaElegida = notaNum;
+  const guardar = async (over?: { estado: EstadoMateria; nota: number | null }): Promise<boolean> => {
+    const estado = over?.estado ?? estadoElegido;
+    const notaNum = over ? over.nota : notaElegida;
+    if (!malla || !id) return false;
     setGuardando(true);
     setMsg(null);
     try {
@@ -202,7 +222,8 @@ export default function DetalleMateria() {
       else estados.set(id, { estado, notaFinal: estado === 'aprobada' ? notaNum : null, promedioFirma: actual?.promedioFirma ?? null, periodo: actual?.periodo ?? null, semestreOpuesto: actual?.semestreOpuesto });
       setDatos({ ...malla, estados });
       // Se borraron finales aprobados: recarga para que el promedio quede al día.
-      if (finalesAprobados.length) {
+      const borraFinales = actual?.estado === 'aprobada' && estado !== 'aprobada' && (malla.intentos ?? []).some((i) => i.materiaId === id && i.nota >= 2);
+      if (borraFinales) {
         recargar();
         setVersionFinales((v) => v + 1);
       }
@@ -220,8 +241,10 @@ export default function DetalleMateria() {
         setTrasQuitar(desbloqueadas);
         setClasesEnAgenda(await clasesEnAgendaDe(id));
       }
+      return true;
     } catch (e) {
       setMsg({ tipo: 'error', texto: textoError(e, 'No se pudo guardar.') });
+      return false;
     } finally {
       setGuardando(false);
     }
@@ -243,6 +266,7 @@ export default function DetalleMateria() {
   const c = coloresEstado[claveEstado];
 
   return (
+    <>
     <Pantalla>
       <BarraSuperior titulo={nombreNivel(materia.semestre)} onVolver={volver} />
       <AvisoSinConexion texto={sinConexion && malla ? error : null} />
@@ -259,8 +283,51 @@ export default function DetalleMateria() {
         </Text>
       </Tarjeta>
 
-      <Seccion>¿Cómo vas con esta materia?</Seccion>
-      <SelectorEstado valor={vista} onCambio={cambiarVista} sinFirma={seminario} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
+      {seminario ? (
+        <>
+          <Seccion>¿Cómo vas con esta materia?</Seccion>
+          <SelectorEstado valor={vista} onCambio={cambiarVista} sinFirma bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
+        </>
+      ) : (
+        <>
+          {/* El estado va aparte de las secciones: Parciales y Finales son pantallas, Pendiente y Cursando son el estado. */}
+          <Tarjeta>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={s.cuerpo}>Estado: <Text style={{ fontFamily: fuentes.semibold }}>{nombreEstadoMateria(claveEstado, c.nombre)}</Text></Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Cambiar estado de la materia" onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setNotaHoja(actual?.notaFinal != null ? String(actual.notaFinal) : ''); setCambiandoEstado(true); }} hitSlop={14}>
+                <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.azul }}>Cambiar</Text>
+              </Pressable>
+            </View>
+          </Tarjeta>
+          <SelectorEstado valor={vista} onCambio={cambiarVista} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
+          {/* Ventana desde abajo: el estado solo cambia al tocar "Listo" (cerrar sin Listo lo descarta). */}
+          <Hoja visible={cambiandoEstado} titulo="Estado de la materia" onCerrar={() => setCambiandoEstado(false)}>
+            <SelectorEstado valor={borrador} onCambio={(v) => { if (v !== 'finales') setBorrador(v); }} opciones={['pendiente', 'cursando', 'aprobada']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
+            {borrador === 'aprobada' && (
+              <>
+                <Campo etiqueta="Nota final (1 a 5, opcional)" value={notaHoja} onChangeText={setNotaHoja} keyboardType="decimal-pad" maxLength={4} placeholder="Ej. 4" estilo={{ marginTop: espacio.m }} />
+                {!notaHojaValida && <Mensaje texto="La nota va de 1 a 5." />}
+                <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Marcala aprobada si solo querés cargar la nota, sin el detalle de los finales.</Text>
+              </>
+            )}
+            {actual?.estado === 'aprobada' && borrador !== 'aprobada' && borrador !== 'firmada' && (malla?.intentos ?? []).some((i) => i.materiaId === id && i.nota >= 2) && (
+              <Mensaje tipo="info" texto="Al guardar se borran los finales aprobados que cargaste y dejan de contar en tu promedio. Los aplazos se conservan." />
+            )}
+            <Boton
+              texto="Listo"
+              icono="checkmark"
+              estilo={{ marginTop: espacio.m }}
+              cargando={guardando}
+              deshabilitado={borrador === 'firmada' || (borrador === 'aprobada' && !notaHojaValida) || (borrador === (actual?.estado ?? 'pendiente') && (borrador !== 'aprobada' || notaHojaNum === (actual?.notaFinal ?? null)))}
+              onPress={async () => {
+                if (borrador === 'firmada') return;
+                // Solo se cierra si se guardó: si falla, queda la elección y el error.
+                if (await guardar({ estado: borrador, nota: borrador === 'aprobada' ? notaHojaNum : null })) setCambiandoEstado(false);
+              }}
+            />
+          </Hoja>
+        </>
+      )}
       {seminario && <Mensaje tipo="info" texto="Los seminarios no llevan nota: se aprueban o no. No tienen firma ni final y no cuentan para tu promedio." />}
       {info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente' && (
         <Mensaje tipo="info" texto={`Te ${info.faltan === 1 ? 'falta 1 requisito' : `faltan ${info.faltan} requisitos`} para cursarla.`} />
@@ -295,7 +362,7 @@ export default function DetalleMateria() {
             estilo={{ marginTop: espacio.m }}
           />
           {!notaValida && <Mensaje texto="La nota va de 1 a 5." />}
-          <Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} deshabilitado={!cambio || !notaValida} />
+          <Boton texto="Guardar" icono="checkmark" onPress={() => guardar()} cargando={guardando} deshabilitado={!cambio || !notaValida} />
           <Boton texto="Cargar los finales" variante="fantasma" compacto icono="create-outline" onPress={() => elegirSoloNota(false)} />
         </>
       )}
@@ -308,7 +375,7 @@ export default function DetalleMateria() {
               texto={`Al guardar se borra ${finalesAprobados.length === 1 ? `el final aprobado que cargaste (nota ${finalesAprobados[0].nota})` : 'los finales aprobados que cargaste'} y deja de contar en tu promedio. Los aplazos se conservan.`}
             />
           )}
-          {cambio && <Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} estilo={{ marginTop: espacio.m }} />}
+          {cambio && <Boton texto="Guardar" icono="checkmark" onPress={() => guardar()} cargando={guardando} estilo={{ marginTop: espacio.m }} />}
         </>
       )}
       {msg && <Mensaje texto={msg.texto} tipo={msg.tipo} />}
@@ -409,7 +476,7 @@ export default function DetalleMateria() {
             const pendientes = teoricos.filter((e) => !e.rendida);
             const hayRegu = lista.some(esRegularizacion);
             const hayRecu = lista.some(esRecuperatorio);
-            const regu = !hayRegu && pendientes.length === 1 && teoricos.length > 1;
+            const regu = !hayRegu && ((pendientes.length === 1 && teoricos.length > 1) || (faltoSesion && pendientes.length > 0));
             const recu = !regu && !hayRecu && !hayRegu && !pendientes.length && !actual?.semestreOpuesto && firmaEstimada?.id === materia.id && !!firmaEstimada.puedeRecu;
             if (!regu && !recu) return null;
             return (
@@ -419,7 +486,7 @@ export default function DetalleMateria() {
                     ? 'Si faltaste a un parcial no cuenta como cero: podés rendir la Regu (regularización) en el 1.º o 2.º llamado de finales.'
                     : 'Con tus parciales no llegás a la firma, pero podés rendir el Recu (recuperatorio) en el 1.er llamado de finales.'}
                 </Text>
-                <Boton texto={regu ? 'Cargar mi Regu' : 'Cargar mi Recu'} variante="fantasma" compacto icono="add" onPress={() => agregar(regu ? 'regularizacion' : 'recuperatorio')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+                <Boton texto={regu ? 'Agregar mi Regu' : 'Agregar mi Recu'} variante="secundario" compacto icono="add" onPress={() => agregar(regu ? 'regularizacion' : 'recuperatorio')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
               </Tarjeta>
             );
           })()}
@@ -455,23 +522,30 @@ export default function DetalleMateria() {
             onGuardado={(op) => {
               vibrar('exito');
               setIntentoEvaluaciones((n) => n + 1);
-              // Faltó a un parcial: sigue la Regu, sin pasar por Agregar.
-              if (op?.falto && !(evaluaciones?.lista ?? []).some(esRegularizacion)) agregar('regularizacion');
-              else setEditando(null);
+              // Faltó a un parcial: se cierra y debajo aparece el botón de la Regu (sin abrir otro formulario).
+              setFaltoSesion(Boolean(op?.falto));
+              setEditando(null);
             }}
             sinRecuperatorio={actual?.semestreOpuesto}
             cursaOpuesto={actual?.semestreOpuesto}
             otrasRecuRegu={(evaluaciones?.lista ?? []).filter((e) => (esRecuperatorio(e) || esRegularizacion(e)) && e.rendida && (editando === 'nueva' || e.id !== editando?.id)).length}
           />
-          {guardado !== 'firmada' && (
-            <Boton
-              texto="Registrar firma obtenida"
-              icono="checkmark"
-              onPress={guardar}
-              cargando={guardando}
-              deshabilitado={!cambio}
-              estilo={{ marginTop: espacio.m }}
-            />
+          {/* Un solo botón de firma: "Guardar firma" (arriba). Esto es solo para quien ya firmó y no cargó parciales. */}
+          {guardado !== 'firmada' && guardado !== 'aprobada' && firmaEstimada?.id === materia.id && !(firmaGuardada == null && firmaEstimada?.id === materia.id && firmaEstimada.valor != null && !firmaEstimada.error && firmaEstimada.puede) && (
+            confirmarFirmaManual ? (
+              <Tarjeta estilo={{ marginTop: espacio.s }}>
+                <Text style={s.cuerpo}>¿Ya firmaste esta materia?</Text>
+                <Text style={[s.filaDetalle, { marginTop: 4 }]}>Se marca como firmada sin porcentaje. Después podés cargar con cuánto firmaste en Finales.</Text>
+                <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
+                  <Boton texto="Cancelar" variante="secundario" compacto estilo={{ flex: 1 }} onPress={() => setConfirmarFirmaManual(false)} />
+                  <Boton texto="Sí, ya firmé" icono="checkmark" compacto estilo={{ flex: 1 }} cargando={guardando} deshabilitado={!cambio} onPress={() => { setConfirmarFirmaManual(false); guardar(); }} />
+                </View>
+              </Tarjeta>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => setConfirmarFirmaManual(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.xs }}>
+                <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>Ya tengo la firma (sin cargar parciales)</Text>
+              </Pressable>
+            )
           )}
           {guardado !== 'firmada' && finalesAprobados.length > 0 && (
             <Mensaje
@@ -547,6 +621,10 @@ export default function DetalleMateria() {
         <Ionicons name="information-circle-outline" size={15} color={colores.textoSuave} />
         <Text style={[s.filaDetalle, { flex: 1, fontFamily: fuentes.regular }]}>Lo que marcás acá es solo tuyo y no reemplaza tu historial oficial.</Text>
       </View>
+      {/* Espacio para que el botón Glosario no tape el final. */}
+      <View style={{ height: 64 }} />
     </Pantalla>
+    <Glosario />
+    </>
   );
 }
