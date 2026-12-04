@@ -312,7 +312,7 @@ export default function DetalleMateria() {
                 texto="Listo"
                 icono="checkmark"
                 cargando={guardando}
-                deshabilitado={borrador === (actual?.estado ?? 'pendiente')}
+                deshabilitado={borrador === (actual?.estado ?? 'pendiente') || borrador === 'aprobada'}
                 onPress={async () => {
                   // Solo se cierra si se guardó: si falla, queda la elección y el error.
                   if (await guardar({ estado: borrador, nota: borrador === 'aprobada' ? actual?.notaFinal ?? null : null })) setCambiandoEstado(false);
@@ -324,13 +324,12 @@ export default function DetalleMateria() {
             {borrador === 'aprobada' && (
               <>
                 {/* La nota se carga en un solo lugar: Finales. Acá solo se marca el estado. */}
-                <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>Para que tu nota cuente en el promedio, cargala en Finales.</Text>
+                <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>Una materia queda aprobada al cargar tu nota en Finales: así cuenta en el promedio.</Text>
                 <Enlace
                   texto="Cargar mi nota en Finales"
                   onPress={() => {
                     setCambiandoEstado(false);
-                    // Abrir lo siguiente cuando la ventana ya se cerró (en iOS dos Modal juntos fallan).
-                    setTimeout(() => cambiarVista('finales'), 350);
+                    cambiarVista('finales');
                   }}
                 />
               </>

@@ -60,6 +60,13 @@ begin
     if not sin_ubicar and (v_periodo is null or v_llamado is null) then
       raise exception 'Elegí el semestre y el llamado.';
     end if;
+    -- El tope de 3 también rige para un final sin ubicar (el disparador solo mira los ubicados).
+    if sin_ubicar and (select count(*) from public.examenes_finales
+                        where usuario_id = u and materia_id = p_materia and not cursada_anterior
+                          and tipo in ('final', 'pendiente') and id is distinct from p_id) >= 3 then
+      raise exception 'Ya registraste los 3 finales de esta materia en esta cursada (Art. 62).'
+        using errcode = 'P0001', hint = 'tope_finales';
+    end if;
     if not sin_ubicar then
       select * into ocupante from public.examenes_finales
        where usuario_id = u and materia_id = p_materia and not cursada_anterior

@@ -161,7 +161,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
             {todos == null ? ' ' : aprobada || recursar
               ? aprobada ? 'Materia aprobada.' : `Con ${APLAZOS_PARA_RECURSAR} aplazos hay que recursar.`
               : restantes == null
-                ? 'Falta ubicar este final: sin su semestre y llamado no calculamos cuántos te quedan.'
+                ? `${sinUbicar.length === 1 ? 'Falta ubicar este final' : 'Faltan ubicar estos finales'}: sin semestre y llamado no calculamos cuántos te quedan.`
                 : restantes === 0 ? 'No te quedan finales disponibles.' : `Te ${restantes === 1 ? 'queda 1 final disponible' : `quedan ${restantes} finales disponibles`}.`}
           </Text>
           {pendiente && !aprobada && !recursar && <Insignia texto="Esperás una nota" />}
@@ -220,7 +220,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
       {!aprobada && !recursar && pendiente && <Boton texto="Completar nota" icono="create-outline" onPress={() => setHoja({ fila: pendiente })} estilo={{ marginTop: espacio.m }} />}
       {puedeRegistrar && <Boton texto="Registrar resultado" icono="add" onPress={() => (semestreLleno ? setHojaLlena(true) : setHoja({ fila: null }))} estilo={{ marginTop: espacio.m }} />}
       {/* Única alternativa a "Registrar resultado": quien solo sabe su nota final. */}
-      {puedeRegistrar && onSoloNota && <Enlace texto="Solo sé mi nota final" onPress={onSoloNota} />}
+      {todos != null && !aprobada && !recursar && onSoloNota && <Enlace texto="Solo sé mi nota final" onPress={onSoloNota} />}
 
       <Seccion icono="time-outline">Historial</Seccion>
       {todos == null && <Tarjeta><Text style={s.filaDetalle}>Cargando…</Text></Tarjeta>}
@@ -444,7 +444,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setValor(f && (f.tipo ?? 'final') === 'final' ? String(usaPct ? Number(f.porcentaje) : f.nota) : '');
     setFecha(f?.fecha ?? '');
     setEligiendoSemestre(false);
-    setNoRecuerdo(false);
+    // Un final cargado a mano sin ubicar se edita sin inventarle semestre ni llamado; los importados arrancan para ubicarse.
+    setNoRecuerdo(!!f && f.llamado == null && f.periodo == null && (f.tipo ?? 'final') === 'final' && f.origen !== 'extracto');
     setError(null);
     // Solo al abrir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
