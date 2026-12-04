@@ -1,7 +1,7 @@
 /**
  * Cuándo un deslizamiento de dedo cambia de pestaña. El deslizador nativo
  * cambiaba con el mínimo roce; acá hace falta un gesto claramente horizontal
- * y de cierta distancia (o rápido y de media distancia), y las listas que se
+ * y de poca distancia (o un golpe rápido, que alcanza con muy poco recorrido), y las listas que se
  * desplazan a los costados (como "Hoy" en Inicio) tienen prioridad.
  */
 export const GESTO_PESTANAS = {
