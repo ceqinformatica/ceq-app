@@ -6,13 +6,15 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { ajustes, deFila, fijarAjustes, type AjustesReglamento } from '../lib/ajustes-reglamento';
+import { fijarTextos } from '../lib/textos-app';
 import { lanzar } from '../lib/errores';
 import { supabase } from '../lib/supabase';
-import type { ReglamentoAjustesDb } from '../lib/tipos-db';
+import type { ReglamentoAjustesDb, TextoAppDb } from '../lib/tipos-db';
 import { guardarCache, leerCache } from './cache';
 import { esperar, MODO_DEMO } from './demo';
 
 const CLAVE = 'reglamento-ajustes';
+const CLAVE_TEXTOS = 'textos-app';
 
 /** Lee de Supabase (y guarda). Si falla, queda lo que ya había (guardado o el del reglamento). */
 export async function actualizarAjustes(): Promise<AjustesReglamento> {
@@ -27,6 +29,16 @@ export async function actualizarAjustes(): Promise<AjustesReglamento> {
   } catch {
     // Sin internet o migración sin aplicar: se sigue con lo que hay.
   }
+  try {
+    const { data, error } = await supabase.from('textos_app').select('clave, valor');
+    lanzar(error);
+    if (data) {
+      guardarCache(CLAVE_TEXTOS, data);
+      fijarTextos(data);
+    }
+  } catch {
+    // Igual: se siguen usando los textos que ya había.
+  }
   return ajustes();
 }
 
@@ -38,6 +50,8 @@ export function useAjustesReglamento(uid: string | null) {
     (async () => {
       const guardado = await leerCache<ReglamentoAjustesDb>(CLAVE);
       if (vivo && guardado) deFila(guardado.valor);
+      const textos = await leerCache<Pick<TextoAppDb, 'clave' | 'valor'>[]>(CLAVE_TEXTOS);
+      if (vivo && textos) fijarTextos(textos.valor);
       if (vivo) await actualizarAjustes();
     })();
     const sub = AppState.addEventListener('change', (e) => {
@@ -70,7 +84,40 @@ export async function guardarAjustesAdmin(a: AjustesReglamento): Promise<void> {
   const { error } = await supabase.from('reglamento_ajustes').upsert({
     id: true, recuperacion_desde: a.recuperacionDesde, recuperacion_minimo: a.recuperacionMinimo, pg_minimo_recuperado: a.pgMinimoRecuperado,
     final_minimo: a.finalMinimo, peso_firma: a.pesoFirma, peso_final: a.pesoFinal,
+    nota_2_desde: a.notaDos, nota_3_desde: a.notaTres, nota_4_desde: a.notaCuatro, nota_5_desde: a.notaCinco,
   });
   lanzar(error);
   fijarAjustes(a);
+}
+
+/* ---------------- Textos (glosario y recorrido) ---------------- */
+
+/** Demo: se guardan en memoria. */
+const textosDemo = new Map<string, unknown>();
+
+export async function cargarTextosAdmin(): Promise<{ clave: string; valor: unknown }[]> {
+  if (MODO_DEMO) {
+    await esperar(100);
+    return [...textosDemo].map(([clave, valor]) => ({ clave, valor }));
+  }
+  const { data, error } = await supabase.from('textos_app').select('clave, valor');
+  lanzar(error);
+  return data ?? [];
+}
+
+/** Guarda un texto (valor null = volver al original de la app) y lo aplica ya en este celular. */
+export async function guardarTextoApp(clave: 'glosario' | 'recorrido', valor: unknown | null): Promise<void> {
+  if (MODO_DEMO) {
+    await esperar(120);
+    if (valor == null) textosDemo.delete(clave);
+    else textosDemo.set(clave, valor);
+    fijarTextos([...textosDemo].map(([c, v]) => ({ clave: c, valor: v })));
+    return;
+  }
+  const { error } = valor == null
+    ? await supabase.from('textos_app').delete().eq('clave', clave)
+    : await supabase.from('textos_app').upsert({ clave, valor: valor as never });
+  lanzar(error);
+  const { data } = await supabase.from('textos_app').select('clave, valor');
+  fijarTextos(data ?? []);
 }

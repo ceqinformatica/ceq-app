@@ -5,7 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useRecorrido } from '../context/RecorridoProvider';
 import { useTema } from '../context/TemaProvider';
-import { PASOS_RECORRIDO, posicionVentana, zonaPestana, type Rect } from '../lib/recorrido';
+import { pasosRecorrido } from '../lib/textos-app';
+import { posicionVentana, zonaPestana, type Rect } from '../lib/recorrido';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 import { useDisposicion } from './disposicion';
 
@@ -31,8 +32,9 @@ export function Recorrido() {
   const [altoVentana, setAltoVentana] = useState(240);
   const [aparicion] = useState(() => new Animated.Value(0));
 
-  const p = PASOS_RECORRIDO[paso] ?? PASOS_RECORRIDO[0];
-  const ultimo = paso === PASOS_RECORRIDO.length - 1;
+  const PASOS = pasosRecorrido();
+  const p = PASOS[paso] ?? PASOS[0];
+  const ultimo = paso === PASOS.length - 1;
   // Igual que en src/app/(tabs)/_layout.tsx.
   const abajo = Math.max(insets.bottom, Platform.OS === 'web' ? 8 : 6);
   const zona = p.pestana == null ? null : zonaPestana(p.pestana, width, height, { barraLateral, abajo, arriba: insets.top });
@@ -97,8 +99,8 @@ export function Recorrido() {
             <View style={est.icono}>
               <Ionicons name={p.icono} size={20} color={colores.marino} />
             </View>
-            <Text style={est.contador} accessibilityLabel={`Paso ${paso + 1} de ${PASOS_RECORRIDO.length}`}>
-              {paso + 1} / {PASOS_RECORRIDO.length}
+            <Text style={est.contador} accessibilityLabel={`Paso ${paso + 1} de ${PASOS.length}`}>
+              {paso + 1} / {PASOS.length}
             </Text>
             <Pressable onPress={terminar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Saltar el recorrido" style={{ marginLeft: 'auto' }}>
               <Text style={est.saltar}>Saltar</Text>
@@ -110,7 +112,7 @@ export function Recorrido() {
 
           <View style={est.pie}>
             <View style={est.puntos} importantForAccessibility="no-hide-descendants">
-              {PASOS_RECORRIDO.map((_, i) => (
+              {PASOS.map((_, i) => (
                 <View key={i} style={[est.punto, i === paso && est.puntoActivo]} />
               ))}
             </View>

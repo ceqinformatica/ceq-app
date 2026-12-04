@@ -57,6 +57,12 @@ export default function ReglamentoAdmin() {
       {campo('finalMinimo', 'Nota mínima del final', 'Con menos el final es aplazo.')}
       {campo('pesoFirma', 'Peso de la firma', 'Calificación = peso de la firma × PG + peso del final × final.')}
       {campo('pesoFinal', 'Peso del final', 'Los dos pesos tienen que sumar 100.')}
+      <Seccion>Escala de notas (Art. 58)</Seccion>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Rendimiento desde el cual se obtiene cada nota. Por debajo de la nota 2 es 1 (aplazo).</Text>
+      {campo('notaDos', 'Nota 2 desde', 'Aceptable.')}
+      {campo('notaTres', 'Nota 3 desde', 'Bueno.')}
+      {campo('notaCuatro', 'Nota 4 desde', 'Distinguido.')}
+      {campo('notaCinco', 'Nota 5 desde', 'Sobresaliente.')}
       <Mensaje texto={error} />
       {ok && <Mensaje tipo="exito" texto="Guardado. La app lo toma al abrirse o al volver a primer plano." />}
       <Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} />
