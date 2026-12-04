@@ -532,7 +532,7 @@ export default function DetalleMateria() {
             if (distinta) {
               return <Mensaje tipo="info" texto={`Con tus parciales de hoy no llegás a la firma, pero tenés guardada ${pct(firmaGuardada)}. Si cambiaste una nota por error, corregila.`} />;
             }
-            if (evaluaciones.lista.some((e) => e.falto && !e.rendida) && !evaluaciones.lista.some(esRegularizacion)) {
+            if (evaluaciones.lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !evaluaciones.lista.some(esRegularizacion)) {
               return <Mensaje tipo="info" texto={`Marcaste que faltaste a un parcial: tu firma guardada (${pct(firmaGuardada)}) puede no ser la actual. Cargá tu Regu para actualizarla.`} />;
             }
             return null;
