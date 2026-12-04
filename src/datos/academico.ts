@@ -643,7 +643,7 @@ export async function cargarFirmas(materiaIds: string[]): Promise<Map<string, Da
   return mapa;
 }
 
-export type NuevaEvaluacion = Pick<EvaluacionDb, 'nombre' | 'componente' | 'ponderacion' | 'porcentaje' | 'puntaje_obtenido' | 'puntaje_total' | 'rendida' | 'fecha'>;
+export type NuevaEvaluacion = Pick<EvaluacionDb, 'nombre' | 'componente' | 'ponderacion' | 'porcentaje' | 'puntaje_obtenido' | 'puntaje_total' | 'rendida' | 'falto' | 'fecha'>;
 
 export async function guardarEvaluacion(materiaId: string, datos: NuevaEvaluacion, id?: string) {
   if (MODO_DEMO) {

@@ -83,7 +83,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
     setPorcentaje(e?.porcentaje != null ? String(Number(e.porcentaje)) : '');
     setObtenido(e?.puntaje_obtenido != null ? String(Number(e.puntaje_obtenido)) : '');
     setTotal(e?.puntaje_total != null ? String(Number(e.puntaje_total)) : '');
-    setRendida(e && !e.rendida ? 'no' : 'si');
+    setRendida(e && !e.rendida ? (e.falto && permiteFalte ? 'falte' : 'no') : 'si');
     setError(null);
     setPeriodo(periodoDe());
     setOpuesto(!!cursaOpuesto);
@@ -140,6 +140,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
       puntaje_obtenido: rendida === 'si' && modo === 'puntaje' ? num(obtenido) : null,
       puntaje_total: modo === 'puntaje' ? num(total) : null,
       rendida: rendida === 'si',
+      falto: rendida === 'falte',
       fecha: evaluacion?.fecha ?? null,
     };
     try {
