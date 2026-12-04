@@ -239,7 +239,14 @@ export default function DetalleMateria() {
       // Recién firmada: si tiene clases en la agenda, preguntar si ya terminaron.
       if (firmo) {
         setTrasQuitar(desbloqueadas);
-        setClasesEnAgenda(await clasesEnAgendaDe(id));
+        // Si esta consulta falla, el estado ya quedó guardado: no mostrar error.
+        const clases = await clasesEnAgendaDe(id).catch(() => 0);
+        // Desde la ventana de estado: se cierra primero (en iOS dos ventanas juntas fallan).
+        if (over) {
+          setCambiandoEstado(false);
+          await new Promise((r) => setTimeout(r, 350));
+        }
+        setClasesEnAgenda(clases);
       }
       return true;
     } catch (e) {
