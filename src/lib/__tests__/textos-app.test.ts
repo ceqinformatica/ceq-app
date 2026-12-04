@@ -46,4 +46,5 @@ test('la escala de notas es editable y tiene que crecer', () => {
   const f = formularioDeAjustes(AJUSTES_POR_DEFECTO);
   assert.ok('error' in validarAjustes({ ...f, notaTres: '55' }));
   assert.ok('ajustes' in validarAjustes({ ...f, notaTres: '72' }));
+  assert.ok('error' in validarAjustes({ ...f, notaTres: '70,5' }));
 });

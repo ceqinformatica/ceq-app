@@ -42,7 +42,8 @@ const num = (v: unknown, def: number) => {
 function escalaValida(f: Partial<Record<keyof AjustesReglamento, unknown>> | null | undefined) {
   const d = AJUSTES_POR_DEFECTO;
   const e = { notaDos: num(f?.notaDos, d.notaDos), notaTres: num(f?.notaTres, d.notaTres), notaCuatro: num(f?.notaCuatro, d.notaCuatro), notaCinco: num(f?.notaCinco, d.notaCinco) };
-  return e.notaDos < e.notaTres && e.notaTres < e.notaCuatro && e.notaCuatro < e.notaCinco && e.notaDos > 0 ? e : { notaDos: d.notaDos, notaTres: d.notaTres, notaCuatro: d.notaCuatro, notaCinco: d.notaCinco };
+  const enteros = [e.notaDos, e.notaTres, e.notaCuatro, e.notaCinco].every((n) => Number.isInteger(n) && n >= 1);
+  return enteros && e.notaDos < e.notaTres && e.notaTres < e.notaCuatro && e.notaCuatro < e.notaCinco && e.notaDos > 0 ? e : { notaDos: d.notaDos, notaTres: d.notaTres, notaCuatro: d.notaCuatro, notaCinco: d.notaCinco };
 }
 
 /** Reemplaza lo vigente con lo que llegó de la base (cualquier valor roto vuelve al del reglamento). */
@@ -96,6 +97,7 @@ export function validarAjustes(f: FormularioAjustes): { ajustes: AjustesReglamen
     out[k] = n;
   }
   if (Math.abs(out.pesoFirma + out.pesoFinal - 100) > 1e-6) return { error: 'El peso de la firma y el del final tienen que sumar 100.' };
+  if (![out.notaDos, out.notaTres, out.notaCuatro, out.notaCinco].every((n) => Number.isInteger(n) && n >= 1)) return { error: 'La escala va en números enteros (por ejemplo, 60, 71, 81, 91).' };
   if (!(out.notaDos > 0 && out.notaDos < out.notaTres && out.notaTres < out.notaCuatro && out.notaCuatro < out.notaCinco)) return { error: 'La escala tiene que ir creciendo: la nota 2 desde un porcentaje menor que la 3, y así hasta la 5.' };
   return { ajustes: out };
 }

@@ -25,8 +25,8 @@ export function Glosario() {
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: '#FFFFFF' }}>Glosario</Text>
       </Pressable>
       <Hoja visible={abierto} titulo="Glosario de términos" onCerrar={() => setAbierto(false)}>
-        {glosario().map((g) => (
-          <View key={g.termino} style={{ marginBottom: espacio.m }}>
+        {glosario().map((g, i) => (
+          <View key={`${i}-${g.termino}`} style={{ marginBottom: espacio.m }}>
             <Text style={[s.cuerpo, { fontFamily: fuentes.semibold }]}>{g.termino}</Text>
             <Text style={[s.filaDetalle, { marginTop: 2 }]}>{g.texto}</Text>
           </View>

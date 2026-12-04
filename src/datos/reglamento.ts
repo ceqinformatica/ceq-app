@@ -24,7 +24,7 @@ export async function actualizarAjustes(): Promise<AjustesReglamento> {
     lanzar(error);
     if (data) {
       guardarCache(CLAVE, data);
-      return deFila(data as ReglamentoAjustesDb);
+      deFila(data as ReglamentoAjustesDb);
     }
   } catch {
     // Sin internet o migración sin aplicar: se sigue con lo que hay.
