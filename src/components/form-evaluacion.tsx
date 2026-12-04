@@ -205,6 +205,9 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
               estilo={{ marginBottom: espacio.xs }}
             />
           )}
+          {tipo === 'regularizacion' && (
+            <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Normal: el semestre en que se dicta la materia. Opuesto: el otro semestre del año.</Text>
+          )}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.m, flexWrap: 'wrap' }}>
             <Text style={s.filaDetalle}>{nombreSemestre(periodo)}</Text>
             <Enlace texto={eligiendoSemestre ? 'Listo' : 'Cambiar'} onPress={() => setEligiendoSemestre(!eligiendoSemestre)} />
@@ -216,6 +219,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
             </View>
           )}
           <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Llamado utilizado</Text>
+          <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Un llamado es cada fecha de examen final del periodo.</Text>
           <Segmentado
             opciones={[{ valor: '1', texto: 'Primer llamado' }, { valor: '2', texto: 'Segundo llamado' }]}
             valor={String(llamadoUsado) as '1' | '2'}
@@ -240,7 +244,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
         onCambio={setRendida}
       />
       {permiteFalte && rendida === 'falte' && tipo === 'parcial' && (
-        <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Al guardar te mostramos la Regu (regularización) para que la cargues.</Text>
+        <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Al guardar, debajo de tus parciales te aparece el botón para agregar tu Regu (regularización).</Text>
       )}
       {rendida === 'si' && (
         <>

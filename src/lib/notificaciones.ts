@@ -13,6 +13,7 @@ import { rutaSegura } from './programacion';
 import { supabase } from './supabase';
 
 const CLAVE_TOKEN = 'ceq.push.token';
+const CLAVE_PERMISO_PEDIDO = 'ceq.push.permiso-pedido';
 
 /** 'sin_servicios': celular sin servicios de Google (p. ej. Huawei nuevos), no puede recibir push. */
 export type EstadoRegistro = 'activo' | 'sin_permiso' | 'no_disponible' | 'sin_servicios' | 'error';
@@ -76,6 +77,19 @@ export async function registrarEsteCelular({ pedirPermiso = true } = {}): Promis
     if ((await tieneServiciosDeGoogle()) === false) return 'sin_servicios';
     return 'error';
   }
+}
+
+/**
+ * Pide el permiso de notificaciones una sola vez por celular (con la app ya explicada).
+ * Si falla por red no se da por pedido y se reintenta la próxima vez.
+ */
+export async function pedirPermisoUnaVez(): Promise<EstadoRegistro | null> {
+  if (MODO_DEMO || Platform.OS === 'web') return null;
+  const ya = await AsyncStorage.getItem(CLAVE_PERMISO_PEDIDO).catch(() => null);
+  if (ya) return null;
+  const r = await registrarEsteCelular();
+  if (r !== 'error') await AsyncStorage.setItem(CLAVE_PERMISO_PEDIDO, '1').catch(() => {});
+  return r;
 }
 
 /**

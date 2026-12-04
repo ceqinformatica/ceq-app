@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MODO_DEMO } from '../datos/demo';
 import { CAMPO_CUENTA, claveRecorrido, PASOS_RECORRIDO, VERSION_RECORRIDO, yaVioRecorrido } from '../lib/recorrido';
+import { pedirPermisoUnaVez } from '../lib/notificaciones';
 import { supabase } from '../lib/supabase';
 import { useSesion } from './SesionProvider';
 
@@ -65,6 +66,8 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
         if (yaVioRecorrido(local, datosCuenta.current)) {
           // Lo vio en otro celular: se anota acá para no consultarlo de nuevo.
           if (!local) AsyncStorage.setItem(claveRecorrido(uid), String(VERSION_RECORRIDO)).catch(() => {});
+          // Ya conoce la app (otro celular o cuenta anterior): se pide el permiso si en este celular no se pidió.
+          pedirPermisoUnaVez().catch(() => {});
           return;
         }
         espera = setTimeout(() => {
@@ -115,6 +118,8 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
     if (!MODO_DEMO) {
       supabase.auth.updateUser({ data: { [CAMPO_CUENTA]: VERSION_RECORRIDO } }).catch(() => {});
     }
+    // Recién ahora, con la app ya explicada, se pide el permiso de notificaciones.
+    pedirPermisoUnaVez().catch(() => {});
   }, [uid]);
 
   const siguiente = useCallback(() => {

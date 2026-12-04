@@ -114,20 +114,24 @@ export type VistaMateria = EstadoMateria | 'finales';
 
 const FINALES_VISTA = { get fondo() { return coloresEstado.aprobada.fondo; }, get texto() { return coloresEstado.aprobada.texto; }, nombre: 'Finales', icono: 'school' };
 
-export function SelectorEstado({ valor, onCambio, bloqueada, sinFirma }: {
+export function SelectorEstado({ valor, onCambio, bloqueada, sinFirma, opciones: opcionesPropias, nombreFirma = 'Parciales' }: {
   valor: VistaMateria;
+  /** Muestra solo estas opciones (por ejemplo, Parciales y Finales por un lado y Pendiente/Cursando por otro). */
+  opciones?: VistaMateria[];
+  /** Cómo se llama la opción de firma (en la ventana de estado: "Firma"). */
+  nombreFirma?: string;
   onCambio: (e: VistaMateria) => void;
   bloqueada?: boolean;
   /** Seminarios: no tienen firma ni final, solo cursando o aprobado. */
   sinFirma?: boolean;
 }) {
-  const opciones: VistaMateria[] = sinFirma && valor !== 'firmada' ? ['pendiente', 'cursando', 'aprobada'] : ['pendiente', 'cursando', 'firmada', 'finales'];
+  const opciones: VistaMateria[] = opcionesPropias ?? (sinFirma && valor !== 'firmada' ? ['pendiente', 'cursando', 'aprobada'] : ['pendiente', 'cursando', 'firmada', 'finales']);
   return (
     <View style={est.selector}>
       {opciones.map((o) => {
         const c = o === 'finales' ? FINALES_VISTA : coloresEstado[o];
         // La firma se consigue con los parciales: la pestaña se llama "Parciales".
-        const nombre = o === 'finales' ? 'Finales' : o === 'firmada' ? 'Parciales' : nombreEstadoMateria(o, c.nombre);
+        const nombre = o === 'finales' ? 'Finales' : o === 'firmada' ? nombreFirma : nombreEstadoMateria(o, c.nombre);
         const activo = o === valor;
         const deshabilitado = bloqueada && o !== 'pendiente' && !activo;
         return (
