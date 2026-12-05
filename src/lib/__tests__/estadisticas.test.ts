@@ -73,9 +73,9 @@ test('estadísticas generales', () => {
 test('notas por nivel', () => {
   const e = calcularEstadisticas(materias, grupos, estados, intentos);
   assert.deepEqual(e.porNivel, [
-    { nivel: 1, total: 2, aprobadas: 2, promedio: 3 },
-    { nivel: 2, total: 3, aprobadas: 2, promedio: 5 },
-    { nivel: 3, total: 1, aprobadas: 0, promedio: null },
+    { nivel: 1, total: 2, aprobadas: 2, promedio: 3, promedioConAplazos: 2.33 },
+    { nivel: 2, total: 3, aprobadas: 2, promedio: 5, promedioConAplazos: 3 },
+    { nivel: 3, total: 1, aprobadas: 0, promedio: null, promedioConAplazos: null },
   ]);
 });
 
@@ -89,8 +89,11 @@ test('evolución por semestre con promedio acumulado', () => {
 
 test('promedio ponderado por créditos', () => {
   const e = calcularEstadisticas(materias, grupos, estados, intentos, 'creditos');
-  // (4·6 + 2·4 + 5·6) / 16 = 62 / 16
-  assert.equal(e.promedioPonderado, 3.88);
+  // Sin aplazos: (4·6 + 2·4 + 5·6) / 16 = 62 / 16
+  assert.equal(e.promedioPonderadoSinAplazos, 3.88);
+  // Con aplazos: dos 1 de 4 créditos cada uno → (62 + 8) / (16 + 8)
+  assert.equal(e.promedioPonderado, 2.92);
+  assert.equal(e.promedioSinAplazos, 3.67);
 });
 
 test('sin nada cargado', () => {
@@ -118,10 +121,10 @@ test('una nota de aprobación fuera de 2 a 5 no entra en ningún promedio', () =
 
 test('optativas debajo de los niveles', () => {
   const sinOpt = calcularEstadisticas(materias, grupos, estados, intentos);
-  assert.deepEqual(sinOpt.optativas, { aprobadas: 0, total: 1, promedio: null });
+  assert.deepEqual(sinOpt.optativas, { aprobadas: 0, total: 1, promedio: null, promedioConAplazos: null });
   const conOpt = calcularEstadisticas(materias, grupos, new Map([...estados, ['o1', { estado: 'aprobada', notaFinal: 4 }], ['o2', { estado: 'aprobada', notaFinal: 5 }]]), intentos);
   // Exige 1: cuenta 1 de 1, pero el promedio usa las dos aprobadas.
-  assert.deepEqual(conOpt.optativas, { aprobadas: 1, total: 1, promedio: 4.5 });
+  assert.deepEqual(conOpt.optativas, { aprobadas: 1, total: 1, promedio: 4.5, promedioConAplazos: 4.5 });
   assert.equal(calcularEstadisticas(materias.filter((m) => !m.grupoOptativaId), [], estados, intentos).optativas, null);
 });
 

@@ -149,6 +149,7 @@ function Navegacion() {
         <Stack.Screen name="calendario" />
         <Stack.Screen name="tramite/[id]" />
         <Stack.Screen name="finales-fechas" />
+        <Stack.Screen name="finales-restantes" />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && esAdmin} redirectTo={inicio}>
         <Stack.Screen name="admin" />

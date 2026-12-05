@@ -4,6 +4,7 @@
  * El cálculo vive en src/lib/progreso.ts y src/lib/firma.ts.
  */
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
+import type { FinalBruto } from '../lib/resumen-finales';
 import { conParcialesMinimos, idPredefinido } from '../lib/firma-carga';
 import { pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import type { EstadoEstudiante, EstadoMateria, GrupoOptativas, Materia, Prerrequisito, UnidadAvance } from '../lib/progreso';
@@ -29,6 +30,8 @@ export interface Malla {
   intentos: IntentoFinal[];
   /** Una materia por cada final rendido que espera la nota (cursada actual). */
   finalesPendientes: string[];
+  /** Finales con lo mínimo para contar cuántos llamados quedan (puede faltar en datos guardados de antes). */
+  finalesBrutos?: FinalBruto[];
 }
 
 const aMateria = (m: MateriaDb): Materia => ({ id: m.id, nombre: m.nombre, semestre: m.semestre, horas: m.horas, creditos: m.creditos, grupoOptativaId: m.grupo_optativa_id });
@@ -110,6 +113,8 @@ export async function cargarMalla(planId: string, carreraId?: string | null): Pr
     intentos: finalesDb
       .filter((f) => (f.tipo ?? 'final') === 'final' && f.nota != null)
       .map((f) => ({ materiaId: f.materia_id, nota: Number(f.nota), llamado: f.llamado, periodo: f.periodo, fecha: f.fecha })),
+    // Para la vista general de finales que le quedan por materia.
+    finalesBrutos: finalesDb.map((f) => ({ materia_id: f.materia_id, nota: f.nota == null ? null : Number(f.nota), llamado: f.llamado, tipo: f.tipo ?? null, cursada_anterior: f.cursada_anterior ?? null })),
     // Rendidos que esperan la nota (una materia por cada uno): cuentan como
     // rendidos, no como calificados.
     finalesPendientes: finalesDb.filter((f) => f.tipo === 'pendiente' && !f.cursada_anterior).map((f) => f.materia_id),

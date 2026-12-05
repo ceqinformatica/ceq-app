@@ -3,15 +3,17 @@
  * nivel y evolución por semestre. Funciones puras, sobre los mismos datos
  * que ya carga "Mi carrera" (malla, estados e intentos de final).
  */
-import { intentosQueCuentan, notaAprobada, promedios, type IntentoFinal } from './finales.ts';
+import { esFinal, intentosQueCuentan, notaAprobada, promedios, type IntentoFinal } from './finales.ts';
 import { calcularProgreso, esSeminario, type EstadoEstudiante, type GrupoOptativas, type Materia, type Progreso, type UnidadAvance } from './progreso.ts';
 
 export interface DatosNivel {
   nivel: number;
   aprobadas: number;
   total: number;
-  /** Promedio de las aprobadas con nota en ese nivel. */
+  /** Promedio de las aprobadas con nota en ese nivel (sin aplazos). */
   promedio: number | null;
+  /** Lo mismo, pero cada final aplazado de las materias del nivel cuenta como un 1. */
+  promedioConAplazos: number | null;
 }
 
 export interface DatosPeriodo {
@@ -29,10 +31,15 @@ export interface DatosPeriodo {
 
 export interface Estadisticas {
   progreso: Progreso;
+  /** Promedio general CON aplazos (cada aplazo cuenta como un 1). */
   promedio: number | null;
+  /** Promedio general SIN aplazos: solo las notas con que aprobó. */
+  promedioSinAplazos: number | null;
   aplazos: number;
-  /** Promedio ponderado por créditos u horas, si el plan mide así el avance. */
+  /** Promedio ponderado por créditos u horas CON aplazos (cada aplazo pesa lo que la materia), si el plan mide así el avance. */
   promedioPonderado: number | null;
+  /** Ponderado SIN aplazos. */
+  promedioPonderadoSinAplazos: number | null;
   /** Promedio de firma (0 a 100) de las materias con firma guardada. */
   promedioFirma: number | null;
   aprobadas: number;
@@ -48,7 +55,7 @@ export interface Estadisticas {
   distribucion: { nota: number; cantidad: number }[];
   porNivel: DatosNivel[];
   /** Optativas: las que exige el plan, cuántas aprobó y su promedio. null si el plan no tiene. */
-  optativas: { aprobadas: number; total: number; promedio: number | null } | null;
+  optativas: { aprobadas: number; total: number; promedio: number | null; promedioConAplazos: number | null } | null;
   porPeriodo: DatosPeriodo[];
   /** Finales rendidos: calificados + los que esperan la nota. */
   finalesRendidos: number;
@@ -104,19 +111,46 @@ export function calcularEstadisticas(
   const notas = notasAprobadas(materias, estados, intentos);
   const estado = (id: string) => estados.get(id)?.estado ?? 'pendiente';
 
+  // Finales aplazados (nota 1) por materia: entran al promedio "con aplazos".
+  const aplazosDe = new Map<string, number>();
+  for (const i of intentos) {
+    if (esFinal(i) && i.nota < 2) aplazosDe.set(i.materiaId, (aplazosDe.get(i.materiaId) ?? 0) + 1);
+  }
+  const conAplazos = (ms: Materia[]) => {
+    const xs: number[] = [];
+    for (const m of ms) {
+      if (esSeminario(m.nombre)) continue;
+      const n = notas.get(m.id);
+      if (n != null) xs.push(n);
+      for (let k = 0; k < (aplazosDe.get(m.id) ?? 0); k++) xs.push(1);
+    }
+    return promedio(xs);
+  };
+
   // Promedio ponderado por créditos u horas (solo si el plan mide así).
+  // Con aplazos: cada aplazo es un 1 que pesa lo mismo que su materia.
   let promedioPonderado: number | null = null;
+  let promedioPonderadoSinAplazos: number | null = null;
   if (unidad !== 'materias') {
     let suma = 0;
     let pesos = 0;
+    let sumaAp = 0;
+    let pesosAp = 0;
     for (const m of materias) {
-      const n = notas.get(m.id);
+      if (esSeminario(m.nombre)) continue;
       const w = (unidad === 'creditos' ? m.creditos : m.horas) ?? 0;
-      if (n == null || w <= 0) continue;
-      suma += n * w;
-      pesos += w;
+      if (w <= 0) continue;
+      const n = notas.get(m.id);
+      if (n != null) {
+        suma += n * w;
+        pesos += w;
+      }
+      const ap = aplazosDe.get(m.id) ?? 0;
+      sumaAp += ap * w;
+      pesosAp += ap * w;
     }
-    promedioPonderado = pesos > 0 ? redondear(suma / pesos) : null;
+    promedioPonderadoSinAplazos = pesos > 0 ? redondear(suma / pesos) : null;
+    promedioPonderado = pesos + pesosAp > 0 ? redondear((suma + sumaAp) / (pesos + pesosAp)) : null;
   }
 
   const firmas = materias
@@ -148,6 +182,7 @@ export function calcularEstadisticas(
       total: ms.length,
       aprobadas: ms.filter((m) => estado(m.id) === 'aprobada').length,
       promedio: promedio(ms.map((m) => notas.get(m.id)).filter((n): n is number => n != null)),
+      promedioConAplazos: conAplazos(ms),
     }));
 
   // Las optativas van aparte, debajo de los niveles: cuenta las que exige el
@@ -158,6 +193,7 @@ export function calcularEstadisticas(
       aprobadas: optAprobadas,
       total: optExigidas,
       promedio: promedio(deOptativas.map((m) => notas.get(m.id)).filter((n): n is number => n != null)),
+      promedioConAplazos: conAplazos(deOptativas),
     }
     : null;
 
@@ -192,10 +228,12 @@ export function calcularEstadisticas(
 
   return {
     progreso,
-    // Un solo promedio general: el aplazo (1) es una nota más y cuenta.
+    // Hay dos versiones de cada promedio: con aplazos (el 1 es una nota más) y sin ellos.
     promedio: prom.conAplazos,
+    promedioSinAplazos: prom.sinAplazos,
     aplazos: prom.aplazos,
     promedioPonderado,
+    promedioPonderadoSinAplazos,
     promedioFirma: firmas.length ? Math.round((firmas.reduce((s, x) => s + x, 0) / firmas.length) * 10) / 10 : null,
     aprobadas: materias.filter((m) => estado(m.id) === 'aprobada').length,
     firmadas: materias.filter((m) => estado(m.id) === 'firmada').length,

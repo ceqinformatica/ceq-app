@@ -56,6 +56,7 @@ export default function Parciales() {
   const { perfil } = useSesion();
   const { datos, cargando, error, recargar, setDatos, sinConexion } = usarDatos(() => cargar(perfil?.plan_id ?? '', id ?? ''), [perfil?.plan_id, id], { cache: `firma:${perfil?.plan_id}:${id}` });
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
+  const [tipoNuevo, setTipoNuevo] = useState<'laboratorio' | undefined>(undefined);
   const [guardandoFirma, setGuardandoFirma] = useState(false);
   const [msgFirma, setMsgFirma] = useState<{ texto: string; tipo: 'error' | 'exito' } | null>(null);
   // Después de guardar la firma: cuántas clases de la materia quedan en la agenda (para preguntar si quitarlas).
@@ -179,14 +180,20 @@ export default function Parciales() {
             ? 'Cursás esta materia en el semestre opuesto, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo.'
             : 'Cursás esta materia en el semestre opuesto: rendís los parciales de nuevo y los finales, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo.'} />
       )}
-      <Seccion accion={{ texto: '+ Agregar', onPress: () => setEditando('nueva') }}>Evaluaciones</Seccion>
+      <Seccion accion={{ texto: '+ Agregar', onPress: () => { setTipoNuevo(undefined); setEditando('nueva'); } }}>Evaluaciones</Seccion>
+      {materia.tiene_laboratorio && !conLab && datos.evaluacionesDb.length > 0 && (
+        <Tarjeta estilo={{ marginBottom: espacio.m }}>
+          <Text style={s.filaDetalle}>Esta materia tiene laboratorio. Cargá tu nota para que cuente en la firma.</Text>
+          <Boton texto="Agregar mi laboratorio" variante="secundario" compacto icono="flask-outline" onPress={() => { setTipoNuevo('laboratorio'); setEditando('nueva'); }} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+        </Tarjeta>
+      )}
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         {datos.evaluacionesDb.length === 0 ? (
           <EstadoVacio
             icono="document-text-outline"
             titulo="Sin evaluaciones"
             texto={`Agregá tus parciales${materia.tiene_laboratorio ? ' y el laboratorio' : ' y, si tiene, el laboratorio'}. Todos pesan lo mismo: con tres parciales, cada uno vale un tercio.`}
-            accion={{ texto: 'Agregar evaluación', onPress: () => setEditando('nueva') }}
+            accion={{ texto: 'Agregar evaluación', onPress: () => { setTipoNuevo(undefined); setEditando('nueva'); } }}
           />
         ) : (
           datos.evaluacionesDb.map((e, i) => {
@@ -293,6 +300,7 @@ export default function Parciales() {
       <FormEvaluacion
         visible={editando != null}
         evaluacion={editando === 'nueva' ? null : editando}
+        tipoNuevo={tipoNuevo}
         onCerrar={() => setEditando(null)}
         onGuardado={() => {
           setEditando(null);
