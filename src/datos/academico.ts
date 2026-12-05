@@ -476,7 +476,7 @@ export async function recursarMateria(materiaId: string) {
     await esperar(200);
     const e = db.estados.find((x) => x.materia_id === materiaId);
     if (e?.estado === 'aprobada') throw new Error('Ya aprobaste esta materia');
-    if (e?.estado === 'cursando' && e.respaldo_recursada) throw new Error('Ya marcaste que volvés a cursar esta materia');
+    if (e?.estado === 'cursando' && e.respaldo_recursada && !e.semestre_opuesto) throw new Error('Ya marcaste que volvés a cursar esta materia');
     const respaldo = {
       estado: e?.estado ?? 'pendiente',
       nota_final: e?.nota_final ?? null,

@@ -31,10 +31,12 @@ export const sinOpuestoEnPlan = (_anioPlan: number | null | undefined) => false;
 
 type Modo = 'normal' | 'opuesto';
 
-export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma, onHecho }: {
+export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma, enOpuesto, onHecho }: {
   materiaId: string;
   /** La materia ya tiene la firma registrada: en el semestre opuesto se conserva. */
   conFirma?: boolean;
+  /** Ya tomó el semestre opuesto: solo queda volver a cursar en el semestre normal. */
+  enOpuesto?: boolean;
   aprobada?: boolean;
   anioPlan?: number | null;
   /** Por qué se ofrece volver a cursar (aparece arriba). */
@@ -53,7 +55,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
 
   const calculado = semestreOpuesto({ finales: finales ?? [], aprobada, sinOpuestoEnPlan: sinOpuestoEnPlan(anioPlan) });
   // Hasta saber cuántos finales rindió (o si no se pudieron cargar), el opuesto no se puede elegir.
-  const opuesto = finales == null ? { ...calculado, puede: false } : calculado;
+  const opuesto = finales == null || enOpuesto ? { ...calculado, puede: false } : calculado;
 
   const elegir = (m: Modo) => {
     vibrar();
@@ -94,7 +96,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
         titulo="Semestre opuesto"
         texto={opuesto.puede
           ? `${conFirma ? 'Conservás tu firma y no rendís parciales: vas directo a los finales, sin recuperatorio.' : 'Como no tenés la firma, rendís los parciales de nuevo y después los finales, sin recuperatorio.'} Tu laboratorio y tu asistencia siguen valiendo. ${opuesto.llamadosRestantes === 1 ? 'Te queda 1 final' : `Te quedan ${opuesto.llamadosRestantes} finales`} de los 3.`
-          : finales == null ? 'Revisando tus finales…' : TEXTO_SIN_OPUESTO[opuesto.motivo!]}
+          : enOpuesto ? 'Ya estás cursando en el semestre opuesto. Si no aprobás, volvé a cursar en el semestre normal.' : finales == null ? 'Revisando tus finales…' : TEXTO_SIN_OPUESTO[opuesto.motivo!]}
         elegida={modo === 'opuesto'}
         deshabilitada={!opuesto.puede}
         onPress={() => elegir('opuesto')}
