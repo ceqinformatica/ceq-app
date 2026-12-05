@@ -611,7 +611,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
         )}
 
         <Text style={[s.etiqueta, { marginTop: espacio.s }]}>Llamado (la fecha de examen dentro del semestre)</Text>
-        <EnlaceGlosario texto="¿Qué es un llamado?" />
+        <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Cada fecha de examen final del semestre. Tenés hasta 3 finales por materia.</Text>
         <Segmentado
           opciones={([1, 2, 3] as const).map((n) => ({ valor: String(n) as '1' | '2' | '3', texto: nombreLlamado(n) }))}
           valor={String(llamado) as '1' | '2' | '3'}
@@ -710,7 +710,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       {fila && !confirmandoBorrar && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => setConfirmandoBorrar(true)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
       {fila && confirmandoBorrar && (
         <View style={{ marginTop: espacio.s }}>
-          <Mensaje tipo="info" texto={`¿Eliminar "${tituloResultado(fila)}" del historial? ${fila.tipo === 'pendiente' || fila.tipo === 'ausente' ? '' : 'Dejará de contar en tu promedio y en tus finales usados. '}No se puede deshacer.`} />
+          <Mensaje tipo="info" texto={`¿Eliminar "${tituloResultado(fila)}" del historial? ${fila.cursada_anterior ? 'Dejará de contar en tu promedio. ' : fila.tipo === 'ausente' ? '' : fila.tipo === 'pendiente' ? 'Se libera el final que usaba. ' : 'Dejará de contar en tu promedio y en tus finales usados. '}No se puede deshacer.`} />
           <Boton texto="Sí, eliminar" variante="peligro" icono="trash-outline" onPress={borrar} cargando={guardando} />
           <Boton texto="No, conservarlo" variante="fantasma" onPress={() => setConfirmandoBorrar(false)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />
         </View>

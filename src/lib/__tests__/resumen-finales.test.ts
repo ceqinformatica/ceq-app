@@ -60,3 +60,8 @@ test('los finales de la cursada anterior no gastan los de ahora', () => {
   assert.equal(r.materias[0].restantes, 3);
   assert.equal(r.materias[0].debeRecursar, false);
 });
+
+test('cursando solo con Recu, Regu o ausente: todavía no hay finales por contar', () => {
+  const r = resumenFinales(materias, est({ a: 'cursando', b: 'cursando', c: 'cursando' }), [f('a', null, 1, 'recuperatorio'), f('b', null, 2, 'regularizacion'), f('c', null, 1, 'ausente')]);
+  assert.deepEqual(r.materias, []);
+});

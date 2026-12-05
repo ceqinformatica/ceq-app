@@ -2,7 +2,7 @@
  * Vista general de finales: por cada materia que todavía no aprobó, cuántos de
  * los 3 finales le quedan. Funciones puras, sobre los mismos datos de la malla.
  */
-import { aplazosDeLaCursada, llamadosRestantes, llamadosUsados } from './finales.ts';
+import { aplazosDeLaCursada, esFinalRendido, llamadosRestantes, llamadosUsados } from './finales.ts';
 import { esSeminario, type EstadoEstudiante, type Materia } from './progreso.ts';
 
 /** Una fila de `examenes_finales` con lo mínimo para contar llamados. */
@@ -50,7 +50,7 @@ export function resumenFinales(
     if (estado === 'aprobada') continue;
     const propios = finales.filter((f) => f.materia_id === m.id);
     // Sin firma ni finales cargados todavía no hay nada que contar.
-    if (estado !== 'firmada' && !propios.some((f) => !f.cursada_anterior)) continue;
+    if (estado !== 'firmada' && !propios.some((f) => !f.cursada_anterior && esFinalRendido(f.tipo))) continue;
     const { aplazos, debeRecursar } = aplazosDeLaCursada(propios);
     filas.push({
       materiaId: m.id,

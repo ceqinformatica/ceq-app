@@ -31,6 +31,10 @@ export default function FinalesRestantes() {
   const r = useMemo(() => (malla ? resumenFinales(malla.materias, malla.estados, malla.finalesBrutos ?? []) : null), [malla]);
 
   if (cargando && !malla) return <Pantalla><BarraSuperior titulo="Finales que me quedan" onVolver={volver} /><Cargando texto="Contando tus finales…" /></Pantalla>;
+  // Datos guardados de antes de esta versión no traen los finales: se esperan los nuevos en vez de mostrar "3 de 3" falso.
+  if (malla && malla.finalesBrutos === undefined) {
+    return <Pantalla><BarraSuperior titulo="Finales que me quedan" onVolver={volver} /><AvisoSinConexion texto={sinConexion ? error : null} /><Cargando texto="Actualizando tus datos…" /></Pantalla>;
+  }
   if (!malla || !r) {
     return (
       <Pantalla>
@@ -53,7 +57,7 @@ export default function FinalesRestantes() {
             <Text style={{ fontFamily: fuentes.bold, fontSize: 44, lineHeight: 52, color: colores.blanco }} accessibilityLabel={`${r.materias.length} materias por rendir`}>{r.materias.length}</Text>
             <Text style={[s.filaDetalle, { color: colores.celeste }]}>
               {r.porRecursar > 0
-                ? `${r.porRecursar} ${r.porRecursar === 1 ? 'tenés que volver a cursarla' : 'tenés que volver a cursarlas'}.`
+                ? `Tenés que volver a cursar ${r.porRecursar} ${r.porRecursar === 1 ? 'materia' : 'materias'}.`
                 : `Te quedan ${r.totalRestantes} ${r.totalRestantes === 1 ? 'final disponible' : 'finales disponibles'} en total.`}
             </Text>
           </Tarjeta>

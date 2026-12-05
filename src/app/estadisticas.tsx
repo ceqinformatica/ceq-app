@@ -91,12 +91,12 @@ export default function Estadisticas() {
         </Tarjeta>
         <Tarjeta variante="marino" estilo={est.celda}>
           <Text style={[s.etiqueta, { color: colores.celesteVivo }]}>Promedio general</Text>
-          <Text style={est.promedio} accessibilityLabel={`Promedio general ${verConAplazos ? 'con' : 'sin'} aplazos ${prom2(general)}`}>{prom2(general)}</Text>
+          <Text style={est.promedio} accessibilityLabel={`Promedio general ${!hayAplazos ? '' : verConAplazos ? 'con aplazos ' : 'sin aplazos '}${prom2(general)}`}>{prom2(general)}</Text>
           <Text style={[s.filaDetalle, { color: colores.celeste }]}>
             {general == null
               ? 'Todavía no cargaste notas.'
               : [
-                  verConAplazos ? (e.aplazos ? `Incluye ${e.aplazos} ${e.aplazos === 1 ? 'aplazo' : 'aplazos'}` : 'Sin aplazos') : 'No cuenta los aplazos',
+                  !hayAplazos ? 'Sin aplazos' : verConAplazos ? `Incluye ${e.aplazos} ${e.aplazos === 1 ? 'aplazo' : 'aplazos'}` : 'No cuenta los aplazos',
                   ponderado != null ? `${prom2(ponderado)} ponderado por ${unidad}` : null,
                 ].filter(Boolean).join(' · ')}
           </Text>
