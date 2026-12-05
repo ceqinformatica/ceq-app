@@ -29,6 +29,7 @@ import { calificacionFinal, CONCEPTO, finalesNecesarios, finalNecesario, type No
 import type { ExamenFinalDb } from '../lib/tipos-db';
 import { colores, espacio, fondos, fuentes, radio } from '../tema';
 import { pct } from './academico';
+import { EnlaceGlosario } from './Glosario';
 import { Boton, Campo, Enlace, Hoja, Insignia, Mensaje, Opcion, s, Seccion, Segmentado, Tarjeta } from './ui';
 import { vibrar } from './movimiento';
 import { CampoFechaHora, leerTextoFecha, textoFecha } from './fecha';
@@ -171,22 +172,23 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
           <>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
           <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>Finales disponibles</Text>
-          <Text style={{ fontFamily: fuentes.bold, fontSize: 30, color: colores.texto }} accessibilityLabel={todos == null ? 'Cargando finales disponibles' : restantes == null && !aprobada && !recursar ? 'Finales disponibles sin calcular: falta ubicar un final' : `${Math.max(0, LLAMADOS_POR_MATERIA - usados)} de ${LLAMADOS_POR_MATERIA} finales disponibles`}>
-            {todos == null ? '…' : restantes == null && !aprobada && !recursar ? '?' : Math.max(0, LLAMADOS_POR_MATERIA - usados)}
+          <Text style={{ fontFamily: fuentes.bold, fontSize: 30, color: colores.texto }} accessibilityLabel={todos == null ? 'Cargando finales disponibles' : restantes == null && !recursar ? 'Finales disponibles sin calcular: falta ubicar un final' : `${Math.max(0, LLAMADOS_POR_MATERIA - usados)} de ${LLAMADOS_POR_MATERIA} finales disponibles`}>
+            {todos == null ? '…' : restantes == null && !recursar ? '?' : Math.max(0, LLAMADOS_POR_MATERIA - usados)}
             <Text style={{ fontFamily: fuentes.regular, fontSize: 15, color: colores.textoSuave }}> de {LLAMADOS_POR_MATERIA}</Text>
           </Text>
         </View>
         <BarrasLlamados finales={finales} />
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.s, marginTop: espacio.s }}>
           <Text style={[s.filaDetalle, { flex: 1 }]}>
-            {todos == null ? ' ' : aprobada || recursar
-              ? aprobada ? 'Materia aprobada.' : `Con ${APLAZOS_PARA_RECURSAR} aplazos hay que recursar.`
+            {todos == null ? ' ' : recursar
+              ? `Con ${APLAZOS_PARA_RECURSAR} aplazos hay que recursar.`
               : restantes == null
                 ? `${sinUbicar.length === 1 ? 'Falta ubicar este final' : 'Faltan ubicar estos finales'}: sin semestre y llamado no calculamos cuántos te quedan.`
                 : restantes === 0 ? 'No te quedan finales disponibles.' : `${usados > 0 ? `Usaste ${usados}. ` : ''}Te ${restantes === 1 ? 'queda 1 final disponible' : `quedan ${restantes} finales disponibles`}.`}
           </Text>
-          {pendiente && !aprobada && !recursar && <Insignia texto="Esperás una nota" />}
+          {pendiente && !recursar && <Insignia texto="Esperás una nota" />}
         </View>
+        <EnlaceGlosario texto="¿Qué son los finales disponibles?" />
           </>
         )}
         {!aprobada && !recursar && (
@@ -469,6 +471,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   const [noRecuerdo, setNoRecuerdo] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // "Eliminar" pide una segunda confirmación: borra el final del historial.
+  const [confirmandoBorrar, setConfirmandoBorrar] = useState(false);
 
   // Al abrir: lo de la fila que se corrige, o el primer llamado libre de este semestre.
   useEffect(() => {
@@ -488,6 +492,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setEligiendoSemestre(false);
     // Un final cargado a mano sin ubicar se edita sin inventarle semestre ni llamado; los importados arrancan para ubicarse.
     setNoRecuerdo(!!f && f.llamado == null && f.periodo == null && (f.tipo ?? 'final') === 'final' && f.origen !== 'extracto');
+    setConfirmandoBorrar(false);
     setError(null);
     // Solo al abrir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -605,7 +610,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           </View>
         )}
 
-        <Text style={[s.etiqueta, { marginTop: espacio.s, marginBottom: espacio.s }]}>Llamado</Text>
+        <Text style={[s.etiqueta, { marginTop: espacio.s }]}>Llamado (la fecha de examen dentro del semestre)</Text>
+        <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Cada fecha de examen final del semestre. Tenés hasta 3 finales por materia.</Text>
         <Segmentado
           opciones={([1, 2, 3] as const).map((n) => ({ valor: String(n) as '1' | '2' | '3', texto: nombreLlamado(n) }))}
           valor={String(llamado) as '1' | '2' | '3'}
@@ -614,7 +620,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           deshabilitadas={(['1', '2', '3'] as const).filter((n) => finales.some((f) => f.periodo === periodo && f.llamado === Number(n) && f.id !== fila?.id && esParcialEnFinales(f)))}
         />
         {ocupado && esParcialEnFinales(ocupado) && (
-          <Mensaje texto={`Ese llamado lo usaste para ${ocupado.tipo === 'recuperatorio' ? 'el Recu' : 'la Regu'}. Elegí otro, o cambialo desde Parciales.`} />
+          <Mensaje texto={`Ese llamado lo usaste para ${ocupado.tipo === 'recuperatorio' ? 'el recuperatorio (Recu)' : 'la regularización (Regu)'}. Elegí otro, o cambialo desde Parciales.`} />
         )}
         {ocupado && !esParcialEnFinales(ocupado) && (
           <Mensaje tipo="info" texto={`En ese llamado ya tenés "${tituloResultado(ocupado)}". Al guardar se reemplaza.`} />
@@ -631,8 +637,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
         </>
       )}
 
-      <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>¿Qué pasó en esa mesa?</Text>
-      <Opcion texto="Aplacé" detalle="Se guarda un 1 en tu historial." elegida={quePaso === 'aplazo'} onPress={() => setQuePaso('aplazo')} />
+      <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>¿Qué pasó en ese examen?</Text>
+      <Opcion texto="Aplacé (saqué 1)" detalle="Se guarda un 1: gasta un final y baja tu promedio." elegida={quePaso === 'aplazo'} onPress={() => setQuePaso('aplazo')} />
       <Opcion texto="Rendí y tengo la nota" detalle={firma != null ? 'Cargá la nota que sacaste o tu porcentaje.' : 'Cargá la nota que sacaste.'} elegida={quePaso === 'nota'} onPress={() => setQuePaso('nota')} />
       <Opcion texto="Rendí y espero la nota" elegida={quePaso === 'espera'} onPress={() => setQuePaso('espera')} />
       <Opcion texto="No rendí" detalle="No es aplazo ni gasta uno de tus 3 finales." elegida={quePaso === 'ausente'} onPress={() => setQuePaso('ausente')} />
@@ -695,13 +701,20 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
         opcional
         estilo={{ marginTop: espacio.m }}
       />
-      {pasaDeLlamados && <Mensaje texto={`Ya registraste los ${LLAMADOS_POR_MATERIA} finales de esta cursada (en semestre normal u opuesto son los mismos). Si uno está mal, corregilo o borralo.`} />}
+      {pasaDeLlamados && <Mensaje texto={`Ya registraste los ${LLAMADOS_POR_MATERIA} finales de esta cursada (en semestre normal u opuesto son los mismos). Si uno está mal, corregilo o eliminalo.`} />}
       {yaAprobo && quePaso !== 'ausente' && <Mensaje tipo="info" texto="Ya tenés un final aprobado en esta materia. ¿Seguro que rendiste este?" />}
       <Mensaje texto={error} />
       {importado && fila?.llamado == null && (
         <Boton texto="Es de cuando cursé la materia antes" variante="fantasma" icono="time-outline" onPress={deCursadaAnterior} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />
       )}
-      {fila && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={borrar} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
+      {fila && !confirmandoBorrar && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => setConfirmandoBorrar(true)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
+      {fila && confirmandoBorrar && (
+        <View style={{ marginTop: espacio.s }}>
+          <Mensaje tipo="info" texto={`¿Eliminar "${tituloResultado(fila)}" del historial? ${fila.cursada_anterior ? 'Dejará de contar en tu promedio. ' : fila.tipo === 'ausente' ? '' : fila.tipo === 'pendiente' ? 'Se libera el final que usaba. ' : 'Dejará de contar en tu promedio y en tus finales usados. '}No se puede deshacer.`} />
+          <Boton texto="Sí, eliminar" variante="peligro" icono="trash-outline" onPress={borrar} cargando={guardando} />
+          <Boton texto="No, conservarlo" variante="fantasma" onPress={() => setConfirmandoBorrar(false)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />
+        </View>
+      )}
       <View style={{ height: espacio.l }} />
     </Hoja>
   );

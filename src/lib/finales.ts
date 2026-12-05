@@ -17,7 +17,7 @@ export interface IntentoFinal {
 }
 
 /** Solo los exámenes finales cuentan para aprobar y para los promedios. */
-const esFinal = (i: Pick<IntentoFinal, 'tipo'>) => (i.tipo ?? 'final') === 'final';
+export const esFinal = (i: Pick<IntentoFinal, 'tipo'>) => (i.tipo ?? 'final') === 'final';
 
 export { esSeminario };
 

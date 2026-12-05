@@ -9,7 +9,7 @@ import { CampoFechaHora, hoy } from '../../components/fecha';
 import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
-  actualizarClase, borrarClase, borrarEvento, cargarAgenda, crearClases, crearEvento, cuentaRegresiva, DIAS, DIAS_CORTOS, diaSemanaHoy, diasHasta, hora, horaDe,
+  actualizarClase, borrarClase, borrarEvento, cargarAgenda, crearClases, crearEvento, cuentaRegresiva, DIAS, DIAS_CORTOS, diaSemanaHoy, diasHasta, hora, HORA_SIN_ESPECIFICAR, horaDe,
   partesFecha, type Agenda as DatosAgenda, type MateriaAgenda,
 } from '../../datos/agenda';
 import { guardarEstadosEnBloque } from '../../datos/academico';
@@ -250,7 +250,7 @@ export default function Agenda() {
           <Detalle
             key={eventoElegido.id}
             filas={[
-              ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()} · ${horaDe(eventoElegido.fecha)}`],
+              ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()}${horaDe(eventoElegido.fecha) ? ` · ${horaDe(eventoElegido.fecha)}` : ''}`],
               ...(eventoElegido.materia_id && datos?.nombres.get(eventoElegido.materia_id) ? [['book-outline', datos.nombres.get(eventoElegido.materia_id)!] as [string, string]] : []),
               ['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)],
             ]}
@@ -731,10 +731,11 @@ function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: Prop
     const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(fecha.trim());
     if (!m) return null;
     const anio = m[3] ? Number(m[3]) : new Date().getFullYear();
-    const h = horaTxt ? normalizarHora(horaTxt) : '08:00:00';
-    if (!h) return null;
-    const [hh, mm] = h.split(':').map(Number);
-    const f = new Date(anio, Number(m[2]) - 1, Number(m[1]), hh, mm);
+    // Sin hora no se inventa una: se guarda al mediodía con 1 segundo y no se muestra hora.
+    const h = horaTxt ? normalizarHora(horaTxt) : null;
+    if (horaTxt && !h) return null;
+    const [hh, mm] = h ? h.split(':').map(Number) : [HORA_SIN_ESPECIFICAR.horas, HORA_SIN_ESPECIFICAR.minutos];
+    const f = new Date(anio, Number(m[2]) - 1, Number(m[1]), hh, mm, h ? 0 : HORA_SIN_ESPECIFICAR.segundos);
     if (f.getMonth() !== Number(m[2]) - 1) return null;
     return f.toISOString();
   })();
@@ -770,7 +771,7 @@ function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: Prop
       {(datos?.materias.length ?? 0) > 0 && <SelectorMateria materias={mias} valor={materia} onCambio={setMateria} onOtra={eleccion.abrir} />}
       <View style={{ flexDirection: 'row', gap: espacio.m }}>
         <CampoFechaHora etiqueta="Fecha" modo="date" valor={fecha} onCambio={setFecha} minimo={hoy()} estilo={{ flex: 1.4 }} />
-        <CampoFechaHora etiqueta="Hora (opcional)" modo="time" valor={horaTxt} onCambio={setHoraTxt} placeholder="08:00" opcional estilo={{ flex: 1 }} />
+        <CampoFechaHora etiqueta="Hora (opcional)" modo="time" valor={horaTxt} onCambio={setHoraTxt} placeholder="Sin hora" opcional estilo={{ flex: 1 }} />
       </View>
       <Mensaje texto={error} />
       {!valido && Boolean(titulo.trim() || fechaIso) && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Falta {[!titulo.trim() && 'escribir qué es', !fechaIso && 'elegir la fecha'].filter(Boolean).join(' y ')}.</Text>}

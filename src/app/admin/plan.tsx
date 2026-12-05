@@ -28,6 +28,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
   const [f, setF] = useState<FormularioPlan>({ nombre: '', anio: '', vigente: true, unidad: 'materias' });
   const [guardando, setGuardando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const [confirmarGrupo, setConfirmarGrupo] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hojaRegla, setHojaRegla] = useState(false);
   const [grupo, setGrupo] = useState<{ id: string | null; nombre: string; cantidad: string } | null>(null);
@@ -101,9 +102,11 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
   };
 
   const borrarElGrupo = async (g: GrupoOptativasDb) => {
+    if (!confirmarGrupo) return setConfirmarGrupo(true);
     setGuardando(true);
     try {
       await borrarGrupo(g.id);
+      setConfirmarGrupo(false);
       setGrupo(null);
       recargar();
     } catch (e) {
@@ -210,7 +213,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
       <Hoja
         visible={grupo != null}
         titulo={grupo?.id ? 'Editar grupo' : 'Nuevo grupo de optativas'}
-        onCerrar={() => setGrupo(null)}
+        onCerrar={() => { setConfirmarGrupo(false); setGrupo(null); }}
         pie={<Boton texto="Guardar grupo" icono="checkmark" onPress={guardarElGrupo} cargando={guardando} />}
       >
         {grupo && (
@@ -218,8 +221,9 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
             <Campo etiqueta="Nombre" value={grupo.nombre} onChangeText={(nombre) => setGrupo({ ...grupo, nombre })} placeholder="Optativas de 5.º nivel" />
             <Campo etiqueta="Cuántas hay que aprobar" value={grupo.cantidad} onChangeText={(cantidad) => setGrupo({ ...grupo, cantidad })} keyboardType="number-pad" />
             <Mensaje texto={error} />
+            {grupo.id && datos && confirmarGrupo && <Mensaje texto="¿Seguro? Las materias del grupo dejan de ser optativas. Tocá de nuevo para borrarlo." />}
             {grupo.id && datos && (
-              <Boton texto="Borrar grupo (las materias dejan de ser optativas)" variante="peligro" icono="trash-outline" onPress={() => borrarElGrupo(datos.grupos.find((g) => g.id === grupo.id) as GrupoOptativasDb)} deshabilitado={guardando} />
+              <Boton texto={confirmarGrupo ? 'Sí, borrar el grupo' : 'Borrar grupo (las materias dejan de ser optativas)'} variante="peligro" icono="trash-outline" onPress={() => borrarElGrupo(datos.grupos.find((g) => g.id === grupo.id) as GrupoOptativasDb)} deshabilitado={guardando} />
             )}
           </>
         )}

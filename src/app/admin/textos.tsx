@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
@@ -22,6 +22,10 @@ export default function TextosAdmin() {
   }, []);
   const [edicion, setEdicion] = useState<Edicion | null>(null);
   const [guardando, setGuardando] = useState(false);
+  // "Quitar este término" pide confirmación: lo ven todos los estudiantes.
+  const [confirmarQuitar, setConfirmarQuitar] = useState(false);
+  const claveEdicion = edicion?.tipo === 'termino' ? edicion.indice : null;
+  useEffect(() => setConfirmarQuitar(false), [edicion?.tipo, claveEdicion]);
   const [error, setError] = useState<string | null>(null);
 
   const guardarGlosario = async (lista: readonly TerminoGlosario[] | null) => {
@@ -93,6 +97,7 @@ export default function TextosAdmin() {
 
   const quitarTermino = () => {
     if (edicion?.tipo !== 'termino' || edicion.indice == null) return;
+    if (!confirmarQuitar) return setConfirmarQuitar(true);
     const lista = glosario().filter((_, i) => i !== edicion.indice);
     if (!lista.length) return setError('El glosario no puede quedar vacío. Para volver al original usá "Volver al glosario original".');
     guardarGlosario(lista);
@@ -160,7 +165,8 @@ export default function TextosAdmin() {
           <>
             <Campo etiqueta="Término" value={edicion.t.termino} onChangeText={(termino) => setEdicion({ ...edicion, t: { ...edicion.t, termino } })} maxLength={80} />
             <Campo etiqueta="Explicación" value={edicion.t.texto} onChangeText={(texto) => setEdicion({ ...edicion, t: { ...edicion.t, texto } })} multiline maxLength={600} />
-            {edicion.indice != null && <Boton texto="Quitar este término" variante="peligro" icono="trash-outline" onPress={quitarTermino} deshabilitado={guardando} />}
+            {edicion.indice != null && confirmarQuitar && <Mensaje texto="¿Seguro? El término desaparece del glosario de todos. Tocá de nuevo para quitarlo." />}
+            {edicion.indice != null && <Boton texto={confirmarQuitar ? 'Sí, quitar' : 'Quitar este término'} variante="peligro" icono="trash-outline" onPress={quitarTermino} deshabilitado={guardando} />}
           </>
         )}
         {edicion?.tipo === 'paso' && (
