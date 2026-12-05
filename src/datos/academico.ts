@@ -67,7 +67,7 @@ export async function cargarMalla(planId: string, carreraId?: string | null): Pr
       supabase.from('grupos_optativas').select('*').eq('plan_id', planId),
       supabase.from('reglas_firma').select('*').eq('plan_id', planId),
     ]);
-    lanzar(rPlan.error); lanzar(rMat.error); lanzar(rGr.error); lanzar(rReg.error);
+    lanzar(rPlan.error); lanzar(rCarrera.error); lanzar(rMat.error); lanzar(rGr.error); lanzar(rReg.error);
     plan = rPlan.data;
     carrera = (rCarrera.data as { nombre: string } | null)?.nombre ?? null;
     materiasDb = rMat.data ?? [];

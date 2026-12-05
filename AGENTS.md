@@ -1,3 +1,19 @@
+# Portal CEQ (ceq-app)
+
+App del Centro de Estudiantes de la FCQ. Ver `README.md` para la puesta en marcha.
+
+## Convenciones del proyecto
+
+- Idioma: textos de la app y comentarios en español rioplatense.
+- Código: `src/app/` solo rutas; componentes en `src/components/`, datos de Supabase en `src/datos/`, lógica pura (con pruebas) en `src/lib/`.
+- Estilos: colores y fondos desde `src/tema.ts`; en pantallas nuevas usar `crearEstilos` y `useTema` para que funcione el modo oscuro.
+- Base de datos: cada cambio es una migración nueva e idempotente en `supabase/migrations/`, y cada tabla nueva lleva seguridad por fila con su prueba en `supabase/tests/politicas.sql`.
+- Modo demo sin Supabase: `EXPO_PUBLIC_DEMO=1` (ver `.env.example`).
+- Antes de dar algo por terminado: `npm run typecheck`, `npm run lint` y `npm test`.
+- Hay un solo proyecto de Supabase (producción): no probar cambios destructivos contra él.
+
+## Plantilla de Expo
+
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
 ## Expo has changed — do not trust your training data

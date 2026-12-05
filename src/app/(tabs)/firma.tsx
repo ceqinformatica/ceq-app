@@ -16,6 +16,7 @@ import { useTema } from '../../context/TemaProvider';
 import { Grilla } from '../../components/disposicion';
 
 async function cargar(planId: string, carreraId?: string | null) {
+  if (!planId) return { actuales: [], anteriores: [] };
   const malla = await cargarMalla(planId, carreraId);
   // Las mismas materias que Mi carrera muestra "Cursando" o "Firma": las que cursa
   // y las firmadas que todavía no aprobó. Las de este semestre (o sin semestre
@@ -33,8 +34,9 @@ async function cargar(planId: string, carreraId?: string | null) {
     .map((m) => ({ materia: m, promedioFirma: malla.estados.get(m.id)?.promedioFirma ?? null, periodo: malla.estados.get(m.id)?.periodo ?? null }))
     .sort((a, b) => (b.periodo ?? '').localeCompare(a.periodo ?? '') || a.materia.nombre.localeCompare(b.materia.nombre));
   const firmas = await cargarFirmas(materias.map((m) => m.id));
-  const actuales = materias.map((m) => {
-    const f = firmas.get(m.id)!;
+  const actuales = materias.flatMap((m) => {
+    const f = firmas.get(m.id);
+    if (!f) return [];
     const regla = reglaDe(malla.reglas, m.id);
     const resultado = evaluarFirma({
       regla: regla ?? REGLA_POR_DEFECTO,
@@ -45,7 +47,7 @@ async function cargar(planId: string, carreraId?: string | null) {
       asistenciaLab: aAsistencia(f.asistenciaLab),
     });
     const firmada = estadoDe(m.id) === 'firmada';
-    return { materia: m, resultado, semaforo: semaforoVisible(resultado), cargadas: f.evaluaciones.length, firmada, promedioFirma: malla.estados.get(m.id)?.promedioFirma ?? null };
+    return [{ materia: m, resultado, semaforo: semaforoVisible(resultado), cargadas: f.evaluaciones.length, firmada, promedioFirma: malla.estados.get(m.id)?.promedioFirma ?? null }];
   });
   return { actuales, anteriores };
 }

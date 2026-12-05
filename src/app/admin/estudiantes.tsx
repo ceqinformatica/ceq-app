@@ -114,7 +114,7 @@ export default function EstudiantesAdmin() {
               {lista.slice(0, cuantos).map((e, i, arr) => (
                 <Fila
                   key={e.id}
-                  icono={e.rol === 'admin' ? 'shield-checkmark-outline' : 'person-outline'}
+                  icono={e.rol === 'admin' ? 'shield-checkmark-outline' : e.rol === 'validador' ? 'qr-code-outline' : 'person-outline'}
                   titulo={nombreDe(e)}
                   detalle={[e.carrera ?? 'Sin carrera elegida', `desde el ${fecha(e.registrado_en)}`].join(' · ')}
                   derecha={e.socio_vigente ? <Insignia texto="Socio" color={colores.verde} fondo={fondos.verdeFondo} /> : undefined}
