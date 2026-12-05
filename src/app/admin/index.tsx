@@ -1,11 +1,56 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
-import { Boton, CabeceraMarca, Dato, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { View } from 'react-native';
+import { Boton, CabeceraMarca, Dato, Fila, Mensaje, Pantalla, Seccion, Tarjeta } from '../../components/ui';
+import type { ComponentProps } from 'react';
 import { cargarPendientes, cargarResumen } from '../../datos/admin';
 import { usarDatos } from '../../datos/usarDatos';
 import { colores, espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+
+type Icono = ComponentProps<typeof Fila>['icono'];
+type Datos = { usuarios?: number; sugerencias_nuevas?: number; pendientes?: { carnets_pendientes?: number; ventanas_activas?: number; horarios_borrador?: number; clases_borrador?: number } | null } | null;
+interface Entrada { icono: Icono; titulo: string; ruta: string; detalle: (d: Datos) => string }
+
+/** Todo lo que se puede hacer desde el panel, agrupado por para qué sirve. */
+const GRUPOS: { titulo: string; filas: Entrada[] }[] = [
+  {
+    titulo: 'Comunicar',
+    filas: [
+      { icono: 'megaphone-outline', titulo: 'Avisos', ruta: '/admin/avisos', detalle: () => 'Publicar, programar y editar comunicados' },
+      { icono: 'notifications-outline', titulo: 'Notificaciones', ruta: '/admin/notificaciones', detalle: () => 'Mensajes al celular, ahora o programados' },
+      { icono: 'albums-outline', titulo: 'Ventanas flotantes', ruta: '/admin/ventanas', detalle: (d) => (d?.pendientes?.ventanas_activas ? `${d.pendientes.ventanas_activas} visibles ahora` : 'Carteles que aparecen al abrir la app') },
+      { icono: 'stats-chart-outline', titulo: 'Encuestas', ruta: '/admin/encuestas', detalle: () => 'Anónimas, con resultados visibles o privados' },
+      { icono: 'chatbubbles-outline', titulo: 'Sugerencias', ruta: '/admin/sugerencias', detalle: (d) => (d?.sugerencias_nuevas ? `${d.sugerencias_nuevas} sin leer` : 'Leer y responder lo que mandan los estudiantes') },
+    ],
+  },
+  {
+    titulo: 'Estudiantes y socios',
+    filas: [
+      { icono: 'people-outline', titulo: 'Estudiantes registrados', ruta: '/admin/estudiantes', detalle: (d) => (d?.usuarios != null ? `${d.usuarios} ${d.usuarios === 1 ? 'cuenta' : 'cuentas'}: buscar y ver sus datos` : 'Ver quién se registró en la app') },
+      { icono: 'card-outline', titulo: 'Socios y carnets', ruta: '/admin/socios', detalle: () => 'Dar de alta a quien pagó, renovar o dar de baja' },
+      { icono: 'camera-outline', titulo: 'Validar carnets', ruta: '/admin/solicitudes-carnet', detalle: (d) => (d?.pendientes?.carnets_pendientes ? `${d.pendientes.carnets_pendientes} por revisar` : 'Fotos de carnets físicos que mandaron') },
+      { icono: 'qr-code-outline', titulo: 'Verificar carnet', ruta: '/verificar', detalle: () => 'Escanear el QR de un socio' },
+    ],
+  },
+  {
+    titulo: 'Académico',
+    filas: [
+      { icono: 'library-outline', titulo: 'Carreras y planes', ruta: '/admin/carreras', detalle: () => 'Materias, horas, laboratorio, correlativas y optativas' },
+      { icono: 'reader-outline', titulo: 'Reglamento', ruta: '/admin/reglamento', detalle: () => 'Recuperatorio, nota mínima, pesos, escala y finales' },
+      { icono: 'alert-circle-outline', titulo: 'Materias por revisar', ruta: '/admin/revision', detalle: () => 'Laboratorio dudoso en el plan 2018 (24 materias)' },
+      { icono: 'time-outline', titulo: 'Horarios de clases', ruta: '/admin/horarios-clases', detalle: (d) => (d?.pendientes?.clases_borrador ? `${d.pendientes.clases_borrador} en borrador` : 'Subir el PDF de cada carrera') },
+      { icono: 'school-outline', titulo: 'Horarios de finales', ruta: '/admin/horarios-finales', detalle: (d) => (d?.pendientes?.horarios_borrador ? `${d.pendientes.horarios_borrador} en borrador` : 'Subir el PDF y repartir las fechas') },
+      { icono: 'calendar-outline', titulo: 'Calendario académico', ruta: '/admin/calendario', detalle: () => 'Inscripciones, finales, aranceles y feriados' },
+    ],
+  },
+  {
+    titulo: 'Contenido de la app',
+    filas: [
+      { icono: 'chatbox-ellipses-outline', titulo: 'Textos de la app', ruta: '/admin/textos', detalle: () => 'Glosario, recorrido de bienvenida y carnet' },
+      { icono: 'document-text-outline', titulo: 'Guía de trámites', ruta: '/admin/tramites', detalle: () => 'Pasos, requisitos, plazos y costos' },
+    ],
+  },
+];
 
 export default function PanelAdmin() {
   useTema();
@@ -13,7 +58,12 @@ export default function PanelAdmin() {
     const [resumen, pendientes] = await Promise.all([cargarResumen(), cargarPendientes()]);
     return { ...resumen, pendientes };
   }, []);
-  const carnets = datos?.pendientes?.carnets_pendientes ?? 0;
+  const p = datos?.pendientes;
+  const pendientesLista: { icono: Icono; titulo: string; detalle: string; ruta: string }[] = [];
+  if (p?.carnets_pendientes) pendientesLista.push({ icono: 'camera-outline', titulo: p.carnets_pendientes === 1 ? '1 carnet para validar' : `${p.carnets_pendientes} carnets para validar`, detalle: 'Te llega una notificación cada vez que alguien manda uno', ruta: '/admin/solicitudes-carnet' });
+  if (datos?.sugerencias_nuevas) pendientesLista.push({ icono: 'chatbubbles-outline', titulo: datos.sugerencias_nuevas === 1 ? '1 sugerencia sin leer' : `${datos.sugerencias_nuevas} sugerencias sin leer`, detalle: 'Los estudiantes esperan una respuesta', ruta: '/admin/sugerencias' });
+  if (p?.horarios_borrador) pendientesLista.push({ icono: 'school-outline', titulo: `${p.horarios_borrador} ${p.horarios_borrador === 1 ? 'horario de finales' : 'horarios de finales'} sin publicar`, detalle: 'Revisá las fechas y publicalos para avisar a la carrera', ruta: '/admin/horarios-finales' });
+  if (p?.clases_borrador) pendientesLista.push({ icono: 'time-outline', titulo: `${p.clases_borrador} ${p.clases_borrador === 1 ? 'horario de clases' : 'horarios de clases'} sin publicar`, detalle: 'Revisalos y publicalos para que los estudiantes los carguen', ruta: '/admin/horarios-clases' });
   const n = (v: number | undefined) => (v == null ? '…' : String(v));
   return (
     <Pantalla cabecera={<CabeceraMarca titulo="Panel del CEQ" sub="Solo lo ven las cuentas de administración" compacta />} refrescando={refrescando} onRefrescar={recargar}>
@@ -25,49 +75,32 @@ export default function PanelAdmin() {
         </View>
       </Tarjeta>
       <Mensaje texto={error} />
-      {carnets > 0 && (
-        <Tarjeta variante="celeste" onPress={() => router.push('/admin/solicitudes-carnet')} etiqueta="Revisar carnets por validar">
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
-            <Ionicons name="camera" size={22} color={colores.marino} />
-            <View style={{ flex: 1 }}>
-              <Text style={s.filaTitulo}>{carnets === 1 ? '1 carnet para validar' : `${carnets} carnets para validar`}</Text>
-              <Text style={s.filaDetalle}>Te llega una notificación cada vez que alguien manda uno.</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} />
-          </View>
-        </Tarjeta>
-      )}
-
       <View style={{ flexDirection: 'row', gap: espacio.m, marginBottom: espacio.l }}>
         <Boton texto="Nuevo aviso" icono="megaphone" onPress={() => router.push('/admin/aviso')} estilo={{ flex: 1 }} compacto />
         <Boton texto="Notificar" icono="notifications" variante="secundario" onPress={() => router.push('/admin/notificaciones?nueva=1')} estilo={{ flex: 1 }} compacto />
       </View>
 
-      <Seccion>Gestionar</Seccion>
-      <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-        <Fila icono="people-outline" titulo="Estudiantes registrados" detalle={datos?.usuarios != null ? `${datos.usuarios} ${datos.usuarios === 1 ? 'cuenta' : 'cuentas'} en la app: buscar y ver sus datos` : 'Ver quién se registró en la app'} onPress={() => router.push('/admin/estudiantes')} />
-        <Fila icono="camera-outline" titulo="Validar carnets" detalle={carnets ? `${carnets} por revisar` : 'Revisar las fotos de carnets físicos que mandaron los estudiantes'} onPress={() => router.push('/admin/solicitudes-carnet')} />
-        <Fila icono="card-outline" titulo="Socios y carnets" detalle="Dar de alta a quien pagó, renovar o dar de baja" onPress={() => router.push('/admin/socios')} />
-        <Fila icono="qr-code-outline" titulo="Verificar carnet" detalle="Escanear el QR de un socio en la puerta o en un comercio" onPress={() => router.push('/verificar')} />
-        <Fila icono="megaphone-outline" titulo="Avisos" detalle="Publicar, programar y editar comunicados" onPress={() => router.push('/admin/avisos')} />
-        <Fila icono="notifications-outline" titulo="Notificaciones" detalle="Recordatorios y mensajes al celular, ahora o programados" onPress={() => router.push('/admin/notificaciones')} />
-        <Fila icono="stats-chart-outline" titulo="Encuestas" detalle="Crear encuestas anónimas, con resultados visibles o privados" onPress={() => router.push('/admin/encuestas')} />
-        <Fila icono="school-outline" titulo="Horarios de finales" detalle={datos?.pendientes?.horarios_borrador ? `${datos.pendientes.horarios_borrador} en borrador` : 'Subir el PDF de cada carrera y repartir las fechas'} onPress={() => router.push('/admin/horarios-finales')} />
-        <Fila icono="albums-outline" titulo="Ventanas flotantes" detalle={datos?.pendientes?.ventanas_activas ? `${datos.pendientes.ventanas_activas} visibles ahora` : 'Carteles que aparecen al abrir la app, a tu gusto'} onPress={() => router.push('/admin/ventanas')} />
-        <Fila icono="time-outline" titulo="Horarios de clases" detalle={datos?.pendientes?.clases_borrador ? `${datos.pendientes.clases_borrador} en borrador` : 'Subir el PDF de cada carrera para que carguen sus clases'} onPress={() => router.push('/admin/horarios-clases')} />
-        <Fila icono="library-outline" titulo="Carreras y planes" detalle="Materias, horas, laboratorio, correlativas, optativas y reglas de firma" onPress={() => router.push('/admin/carreras')} />
-        <Fila icono="reader-outline" titulo="Reglamento" detalle="Recuperatorio, nota mínima, pesos y escala de notas" onPress={() => router.push('/admin/reglamento')} />
-        <Fila icono="chatbox-ellipses-outline" titulo="Textos de la app" detalle="Glosario y recorrido de bienvenida" onPress={() => router.push('/admin/textos')} />
-        <Fila icono="calendar-outline" titulo="Calendario académico" detalle="Fechas de inscripción, finales, aranceles y feriados" onPress={() => router.push('/admin/calendario')} />
-        <Fila icono="document-text-outline" titulo="Guía de trámites" detalle="Editar pasos, requisitos, plazos y costos" onPress={() => router.push('/admin/tramites')} />
-        <Fila
-          icono="chatbubbles-outline"
-          titulo="Sugerencias"
-          detalle={datos?.sugerencias_nuevas ? `${datos.sugerencias_nuevas} sin leer` : 'Leer y responder lo que mandan los estudiantes'}
-          onPress={() => router.push('/admin/sugerencias')}
-          ultima
-        />
-      </Tarjeta>
+      {pendientesLista.length > 0 && (
+        <>
+          <Seccion>Para atender</Seccion>
+          <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+            {pendientesLista.map((p, i) => (
+              <Fila key={p.titulo} icono={p.icono} titulo={p.titulo} detalle={p.detalle} onPress={() => router.push(p.ruta)} ultima={i === pendientesLista.length - 1} />
+            ))}
+          </Tarjeta>
+        </>
+      )}
+
+      {GRUPOS.map((g) => (
+        <View key={g.titulo}>
+          <Seccion>{g.titulo}</Seccion>
+          <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+            {g.filas.map((f, i) => (
+              <Fila key={f.ruta} icono={f.icono} titulo={f.titulo} detalle={f.detalle(datos)} onPress={() => router.push(f.ruta)} ultima={i === g.filas.length - 1} />
+            ))}
+          </Tarjeta>
+        </View>
+      ))}
 
       <Mensaje
         tipo="info"

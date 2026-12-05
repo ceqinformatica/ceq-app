@@ -10,7 +10,8 @@ import { cargarSocio } from '../datos/ceq';
 import { db, MODO_DEMO } from '../datos/demo';
 import { cargarMiSolicitud, renovarCodigo, subirFoto, urlFoto } from '../datos/socios';
 import { usarDatos } from '../datos/usarDatos';
-import { AVISO_CARNET_PAGO, estadoCarnet } from '../lib/carnet';
+import { estadoCarnet } from '../lib/carnet';
+import { avisoCarnet } from '../lib/textos-app';
 import { supabase } from '../lib/supabase';
 import { colores, espacio, fondos } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -180,7 +181,7 @@ export function SinCarnet({ uid }: { uid: string }) {
 
   return (
     <>
-      <EstadoVacio icono="card-outline" titulo="Todavía no tenés carnet digital" texto={AVISO_CARNET_PAGO} />
+      <EstadoVacio icono="card-outline" titulo="Todavía no tenés carnet digital" texto={avisoCarnet()} />
       {sol?.estado === 'rechazada' && (
         <Mensaje texto={`El CEQ no pudo validar tu carnet${sol.motivo ? `: ${sol.motivo}` : '.'} Podés enviarlo de nuevo.`} />
       )}

@@ -240,6 +240,7 @@ export type Database = {
       verificar_carnet: { Args: { p_texto: string }; Returns: VerificacionCarnet };
       renovar_codigo_carnet: { Args: { p_socio: string }; Returns: string };
       poner_foto_carnet: { Args: { p_socio: string; p_path: string | null }; Returns: undefined };
+      cambiar_rol: { Args: { p_usuario: string; p_rol: string }; Returns: undefined };
       listar_estudiantes: { Args: Record<string, never>; Returns: EstudianteRegistrado[] };
       buscar_estudiantes: { Args: { p_texto: string }; Returns: EstudianteEncontrado[] };
       solicitar_carnet: { Args: { p_nombre: string; p_ci: string; p_numero: string | null; p_vence: string; p_foto: string }; Returns: string };

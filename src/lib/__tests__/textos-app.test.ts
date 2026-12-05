@@ -48,3 +48,16 @@ test('la escala de notas es editable y tiene que crecer', () => {
   assert.ok('ajustes' in validarAjustes({ ...f, notaTres: '72' }));
   assert.ok('error' in validarAjustes({ ...f, notaTres: '70,5' }));
 });
+
+test('el texto del carnet guardado reemplaza al original y lo roto se ignora', async () => {
+  const { avisoCarnet, validarAvisoCarnet } = await import('../textos-app.ts');
+  const { AVISO_CARNET_PAGO } = await import('../carnet.ts');
+  assert.equal(avisoCarnet(), AVISO_CARNET_PAGO);
+  fijarTextos([{ clave: 'carnet', valor: { aviso: '  Cuesta 50.000 Gs.  ' } }]);
+  assert.equal(avisoCarnet(), 'Cuesta 50.000 Gs.');
+  fijarTextos([{ clave: 'carnet', valor: { aviso: 5 } }]);
+  assert.equal(avisoCarnet(), AVISO_CARNET_PAGO);
+  assert.ok('error' in validarAvisoCarnet('   '));
+  assert.ok('error' in validarAvisoCarnet('x'.repeat(401)));
+  assert.deepEqual(validarAvisoCarnet(' hola '), { aviso: 'hola' });
+});

@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
-import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
-import { cargarEstudiantes } from '../../datos/admin';
+import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
+import { cambiarRol, cargarEstudiantes } from '../../datos/admin';
+import { textoError } from '../../lib/errores';
+import { useSesion } from '../../context/SesionProvider';
 import { usarDatos } from '../../datos/usarDatos';
 import { formatearCi, normalizarCi } from '../../lib/carnet';
 import { describirCuando } from '../../lib/programacion';
@@ -12,7 +14,7 @@ import { useTema } from '../../context/TemaProvider';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 
-type Filtro = 'todos' | 'nuevos' | 'sin_carrera' | 'socios';
+type Filtro = 'todos' | 'nuevos' | 'sin_carrera' | 'socios' | 'equipo';
 
 /** De a cuántos se muestran, para que la lista no se trabe con cientos de cuentas. */
 const PAGINA = 60;
@@ -47,6 +49,7 @@ export default function EstudiantesAdmin() {
       if (filtro === 'nuevos' && !esNuevo(e)) return false;
       if (filtro === 'sin_carrera' && e.carrera) return false;
       if (filtro === 'socios' && !e.socio_vigente) return false;
+      if (filtro === 'equipo' && e.rol === 'estudiante') return false;
       if (!t) return true;
       return [e.nombre, e.correo, e.carrera].some((v) => (v ?? '').toLowerCase().includes(t)) || (!!ci && (e.ci ?? '').includes(ci));
     });
@@ -84,6 +87,7 @@ export default function EstudiantesAdmin() {
             { valor: 'nuevos', texto: 'Nuevos' },
             { valor: 'sin_carrera', texto: 'Sin carrera' },
             { valor: 'socios', texto: 'Socios' },
+            { valor: 'equipo', texto: 'Equipo' },
           ]}
           valor={filtro}
           onCambio={cambiarFiltro}
@@ -126,14 +130,39 @@ export default function EstudiantesAdmin() {
         )}
         <View style={{ height: espacio.xl }} />
       </Pantalla>
-      <Detalle e={elegido} onCerrar={() => setElegido(null)} />
+      <Detalle e={elegido} onCerrar={() => setElegido(null)} onRolCambiado={() => { setElegido(null); recargar(); }} />
     </View>
   );
 }
 
 const ROLES: Record<EstudianteRegistrado['rol'], string> = { estudiante: 'Estudiante', validador: 'Valida carnets', admin: 'Administración' };
 
-function Detalle({ e, onCerrar }: { e: EstudianteRegistrado | null; onCerrar: () => void }) {
+function Detalle({ e, onCerrar, onRolCambiado }: { e: EstudianteRegistrado | null; onCerrar: () => void; onRolCambiado: () => void }) {
+  const { sesion } = useSesion();
+  const [rol, setRol] = useState<EstudianteRegistrado['rol']>('estudiante');
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const idVisto = e?.id;
+  const [ultimo, setUltimo] = useState<string | undefined>(undefined);
+  if (idVisto !== ultimo) {
+    setUltimo(idVisto);
+    setRol(e?.rol ?? 'estudiante');
+    setError(null);
+  }
+  const esYo = !!e && e.id === sesion?.user.id;
+  const guardarRol = async () => {
+    if (!e) return;
+    setGuardando(true);
+    setError(null);
+    try {
+      await cambiarRol(e.id, rol);
+      onRolCambiado();
+    } catch (x) {
+      setError(textoError(x, 'No se pudo cambiar el rol.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
   const filas: [string, string][] = e
     ? [
         ['Correo', e.correo ?? '—'],
@@ -157,6 +186,23 @@ function Detalle({ e, onCerrar }: { e: EstudianteRegistrado | null; onCerrar: ()
           </View>
         ))}
       </Tarjeta>
+      <Seccion>Rol en la app</Seccion>
+      {esYo ? (
+        <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Es tu cuenta: tu propio rol no se puede cambiar, para que el panel nunca se quede sin administración.</Text>
+      ) : (
+        <>
+          <Segmentado<EstudianteRegistrado['rol']>
+            opciones={[{ valor: 'estudiante', texto: 'Estudiante' }, { valor: 'validador', texto: 'Valida' }, { valor: 'admin', texto: 'Admin' }]}
+            valor={rol}
+            onCambio={setRol}
+          />
+          <Text style={[s.filaDetalle, { marginVertical: espacio.s }]}>
+            {rol === 'admin' ? 'Ve y cambia todo el panel: avisos, socios, carreras, reglamento y también los roles.' : rol === 'validador' ? 'Solo revisa carnets y verifica QR de socios.' : 'Usa la app como estudiante, sin acceso al panel.'}
+          </Text>
+          <Mensaje texto={error} />
+          {rol !== e?.rol && <Boton texto="Guardar rol" icono="checkmark" onPress={guardarRol} cargando={guardando} />}
+        </>
+      )}
       <Boton texto="Cerrar" variante="secundario" onPress={onCerrar} />
     </Hoja>
   );

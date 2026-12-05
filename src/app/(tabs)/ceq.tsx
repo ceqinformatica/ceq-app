@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Carnet } from '../../components/Carnet';
-import { AVISO_CARNET_PAGO } from '../../lib/carnet';
+import { avisoCarnet } from '../../lib/textos-app';
 import { BarraProgreso } from '../../components/graficos';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
@@ -68,7 +68,7 @@ export default function Ceq() {
               <View style={est.iconoGrande}><Ionicons name="card-outline" size={26} color={colores.marino} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={s.filaTitulo}>Todavía no tenés carnet</Text>
-                <Text style={s.filaDetalle}>{AVISO_CARNET_PAGO}</Text>
+                <Text style={s.filaDetalle}>{avisoCarnet()}</Text>
               </View>
             </View>
           </Tarjeta>

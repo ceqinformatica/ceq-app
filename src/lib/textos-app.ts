@@ -3,6 +3,7 @@
  * recorrido de bienvenida. Sin dependencias de React ni de Supabase.
  * Si no hay nada guardado, se usan los de la app (glosario.ts, recorrido.ts).
  */
+import { AVISO_CARNET_PAGO } from './carnet.ts';
 import { GLOSARIO } from './glosario.ts';
 import { PASOS_RECORRIDO, type PasoRecorrido } from './recorrido.ts';
 
@@ -11,6 +12,7 @@ export type TextoPaso = { titulo: string; texto: string };
 
 let glosarioGuardado: TerminoGlosario[] | null = null;
 let pasosGuardados: Record<string, TextoPaso> = {};
+let carnetGuardado: string | null = null;
 
 const cadena = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null);
 
@@ -18,6 +20,7 @@ const cadena = (v: unknown, max: number): string | null => (typeof v === 'string
 export function fijarTextos(filas: { clave: string; valor: unknown }[] | null | undefined) {
   glosarioGuardado = null;
   pasosGuardados = {};
+  carnetGuardado = null;
   for (const f of filas ?? []) {
     if (f.clave === 'glosario' && Array.isArray(f.valor)) {
       const items = f.valor
@@ -25,6 +28,7 @@ export function fijarTextos(filas: { clave: string; valor: unknown }[] | null | 
         .filter((x): x is TerminoGlosario => x.termino != null && x.texto != null);
       if (items.length) glosarioGuardado = items;
     }
+    if (f.clave === 'carnet') carnetGuardado = cadena((f.valor as { aviso?: unknown } | null)?.aviso, 400);
     if (f.clave === 'recorrido' && f.valor && typeof f.valor === 'object' && !Array.isArray(f.valor)) {
       for (const [id, v] of Object.entries(f.valor as Record<string, unknown>)) {
         const titulo = cadena((v as TextoPaso)?.titulo, 80);
@@ -40,6 +44,15 @@ export const glosario = (): readonly TerminoGlosario[] => glosarioGuardado ?? GL
 /** Los pasos del recorrido con los textos que cambió el CEQ (el orden, íconos y pestañas son fijos). */
 export const pasosRecorrido = (): readonly PasoRecorrido[] =>
   PASOS_RECORRIDO.map((p) => (pasosGuardados[p.id] ? { ...p, ...pasosGuardados[p.id] } : p));
+
+/** Explicación del costo y la validación del carnet (la que cambió el CEQ, o la original). */
+export const avisoCarnet = (): string => carnetGuardado ?? AVISO_CARNET_PAGO;
+export const hayAvisoCarnetPropio = () => carnetGuardado != null;
+
+export function validarAvisoCarnet(texto: string): { aviso: string } | { error: string } {
+  const aviso = cadena(texto, 400);
+  return aviso ? { aviso } : { error: 'Escribí la explicación (hasta 400 letras).' };
+}
 
 export const hayGlosarioPropio = () => glosarioGuardado != null;
 export const hayTextoDePaso = (id: string) => pasosGuardados[id] != null;
