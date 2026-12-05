@@ -186,6 +186,7 @@ export interface FinalGuardado {
   origen?: 'manual' | 'extracto';
   nota_extracto?: number | null;
   tipo?: string;
+  version?: number;
 }
 
 /** Cómo figura una materia en la app (para detectar notas aprobadas cargadas a mano). */
@@ -193,6 +194,8 @@ export interface EstadoGuardado {
   materia_id: string;
   estado: string;
   nota_final: number | null;
+  /** true si la nota salió de un final cargado (no es una nota suelta). */
+  nota_desde_final?: boolean;
 }
 
 /** Lo cargado a mano que no coincide con lo que dice el EALU de una materia. */
@@ -200,7 +203,7 @@ export interface Conflicto {
   materiaId: string;
   fila: FilaExtracto;
   /** Finales aprobados cargados a mano que difieren del EALU (se borran si gana el EALU). */
-  propios: { id: string; nota: number; fecha: string | null }[];
+  propios: { id: string; version: number; nota: number; fecha: string | null }[];
   /** Nota con la que la materia figura aprobada a mano, si no viene de ningún final. */
   notaSuelta: number | null;
   /** Aplazos cargados: no chocan con el EALU y siempre se conservan. */
@@ -209,9 +212,8 @@ export interface Conflicto {
 
 export type Eleccion = 'ealu' | 'mio';
 
-const mismaFecha = (a: string | null, b: string | null) => a == null || b == null || a === b;
-/** ¿Lo cargado a mano es lo mismo que dice el EALU? (la fecha vacía no discrepa) */
-const coincide = (f: { nota: number | null; fecha: string | null }, fila: FilaExtracto) => f.nota === fila.nota && mismaFecha(f.fecha, fila.fecha);
+/** ¿Lo cargado a mano es lo mismo que dice el EALU? Cuenta la nota; la fecha puede variar o faltar. */
+const coincide = (f: { nota: number | null }, fila: FilaExtracto) => f.nota === fila.nota;
 
 /**
  * Busca, entre las materias que se van a importar, las que ya tienen una
@@ -235,12 +237,13 @@ export function detectarConflictos(
     // Aprobada a mano con nota suelta (sin ningún final que la respalde).
     const est = estados.find((e) => e.materia_id === materia.id);
     const sueltaDistinta = est?.estado === 'aprobada' && est.nota_final != null && aprobados.length === 0 && est.nota_final !== fila.nota
-      && !finales.some((f) => f.materia_id === materia.id && f.origen === 'extracto' && f.nota === fila.nota);
+      && !est.nota_desde_final
+      && !finales.some((f) => f.materia_id === materia.id && f.origen === 'extracto' && (f.nota_extracto ?? f.nota) === fila.nota);
     if (!distintos.length && !sueltaDistinta) continue;
     out.push({
       materiaId: materia.id,
       fila,
-      propios: distintos.map((f) => ({ id: f.id, nota: f.nota as number, fecha: f.fecha })),
+      propios: distintos.map((f) => ({ id: f.id, version: f.version ?? 1, nota: f.nota as number, fecha: f.fecha })),
       notaSuelta: sueltaDistinta ? est!.nota_final : null,
       aplazos,
     });
@@ -255,8 +258,8 @@ export interface PlanImportacion {
   aprobadasSinNota: string[];
   /** Filas que ya estaban cargadas y se saltan (reimportar no duplica). */
   repetidas: number;
-  /** Finales cargados a mano que se reemplazan por lo del EALU (ids a borrar). */
-  borrar: string[];
+  /** Finales cargados a mano que se reemplazan por lo del EALU (con su versión, para no pisar cambios de otro dispositivo). */
+  borrar: { id: string; version: number }[];
   /** Materias donde el estudiante eligió conservar lo suyo: no se toca nada. */
   conservadas: number;
 }
@@ -275,7 +278,7 @@ export function planDeImportacion(
   conflictos: Conflicto[] = [],
   elecciones: Record<string, Eleccion> = {},
 ): PlanImportacion {
-  // Lo ya cargado (mismo nota y fecha, o sin fecha de un lado) no se repite.
+  // Lo ya cargado con la misma nota no se repite (la fecha puede faltar o variar).
   const ya: { materia_id: string; fecha: string | null; nota: number }[] = [...existentes];
   const plan: PlanImportacion = { intentos: [], aprobadasSinNota: [], repetidas: 0, borrar: [], conservadas: 0 };
   const choque = new Map(conflictos.map((c) => [c.materiaId, c]));
@@ -287,10 +290,10 @@ export function planDeImportacion(
         plan.conservadas++;
         continue;
       }
-      plan.borrar.push(...c.propios.map((p) => p.id));
+      plan.borrar.push(...c.propios.map((p) => ({ id: p.id, version: p.version })));
     }
     if (fila.nota != null) {
-      const repetida = ya.some((e) => e.materia_id === materia.id && e.nota === fila.nota && mismaFecha(e.fecha, fila.fecha));
+      const repetida = ya.some((e) => e.materia_id === materia.id && e.nota === fila.nota);
       if (repetida) plan.repetidas++;
       else {
         ya.push({ materia_id: materia.id, fecha: fila.fecha, nota: fila.nota });

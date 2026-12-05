@@ -198,18 +198,18 @@ export async function cargarParaImportar(): Promise<{ existentes: IntentoAImport
   if (MODO_DEMO) {
     await esperar(100);
     const finales = db.finales.map((f): FinalGuardado & { nota_extracto: number | null } => ({
-      id: f.id, materia_id: f.materia_id, fecha: f.fecha, nota: f.nota, origen: f.origen, tipo: f.tipo, nota_extracto: f.nota_extracto ?? null,
+      id: f.id, materia_id: f.materia_id, fecha: f.fecha, nota: f.nota, origen: f.origen, tipo: f.tipo, nota_extracto: f.nota_extracto ?? null, version: f.version ?? 1,
     }));
     return {
       existentes: comoExistentes(finales),
       aprobadas: new Set(db.estados.filter((e) => e.estado === 'aprobada').map((e) => e.materia_id)),
       finales,
-      estados: db.estados.map((e) => ({ materia_id: e.materia_id, estado: e.estado, nota_final: e.nota_final ?? null })),
+      estados: db.estados.map((e) => ({ materia_id: e.materia_id, estado: e.estado, nota_final: e.nota_final ?? null, nota_desde_final: e.nota_desde_final })),
     };
   }
   const [intentos, estados] = await Promise.all([
-    supabase.from('examenes_finales').select('id, materia_id, fecha, nota, nota_extracto, origen, tipo'),
-    supabase.from('materias_estudiante').select('materia_id, estado, nota_final'),
+    supabase.from('examenes_finales').select('id, materia_id, fecha, nota, nota_extracto, origen, tipo, version'),
+    supabase.from('materias_estudiante').select('materia_id, estado, nota_final, nota_desde_final'),
   ]);
   lanzar(intentos.error);
   lanzar(estados.error);
@@ -256,8 +256,15 @@ export async function importarExtracto(plan: PlanImportacion) {
       db.estados.push({ usuario_id: UID_DEMO, materia_id, estado: 'aprobada', nota_final: nota, fecha, periodo, updated_at: hoy });
     };
     // Lo cargado a mano que se reemplaza por el EALU.
-    const sacados = new Set(plan.borrar);
+    const sacados = new Set(plan.borrar.map((b) => b.id));
+    const afectadas = new Set(db.finales.filter((f) => sacados.has(f.id)).map((f) => f.materia_id));
     db.finales = db.finales.filter((f) => !sacados.has(f.id));
+    // Como recalcular_final: la materia queda con la mejor nota aprobada que queda.
+    afectadas.forEach((m) => {
+      const mejor = Math.max(0, ...db.finales.filter((f) => f.materia_id === m && (f.nota ?? 0) >= 2).map((f) => f.nota as number));
+      const e = db.estados.find((x) => x.materia_id === m);
+      if (e && mejor) e.nota_final = mejor;
+    });
     // Como el trigger de la base: aprueba con la mejor nota aprobada (≥ 2).
     const mejor = new Map<string, IntentoAImportar>();
     for (const i of plan.intentos) {
@@ -278,8 +285,11 @@ export async function importarExtracto(plan: PlanImportacion) {
   if (plan.borrar.length) {
     // Primero se carga lo del EALU y después se saca lo cargado a mano que lo contradecía:
     // si algo falla, la nota del EALU ya quedó y no se pierde nada.
-    const { error } = await supabase.from('examenes_finales').delete().in('id', plan.borrar);
-    if (error) throw new Error(`Lo del EALU se guardó, pero no pudimos sacar lo que habías cargado a mano (${textoError(error)}). Tocá Importar de nuevo.`);
+    // Con el control de versión: si otro dispositivo lo cambió, no se pisa.
+    for (const b of plan.borrar) {
+      const { error } = await supabase.rpc('borrar_final', { p_id: b.id, p_version: b.version });
+      if (error) throw new Error(`Lo del EALU se guardó, pero no pudimos sacar una nota que habías cargado a mano (${textoError(error)}). Volvé a la lista y tocá Importar de nuevo.`);
+    }
   }
   if (plan.aprobadasSinNota.length) {
     const { error } = await supabase

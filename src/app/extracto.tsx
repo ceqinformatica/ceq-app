@@ -62,6 +62,7 @@ async function bytesDelPdf(asset: DocumentPicker.DocumentPickerAsset): Promise<U
 export default function ImportarExtracto() {
   useTema();
   const { perfil } = useSesion();
+  const insets = useSafeAreaInsets();
   const planId = perfil?.plan_id ?? '';
   const { datos: malla, cargando, error: errorMalla } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId], { cache: `malla:${planId}` });
   const [paso, setPaso] = useState<Paso>({ tipo: 'inicio' });
@@ -74,7 +75,6 @@ export default function ImportarExtracto() {
   const [conflictos, setConflictos] = useState<Conflicto[]>([]);
   const [elecciones, setElecciones] = useState<Record<string, Eleccion>>({});
   const extractoRef = useRef<Extracto | null>(null);
-  const datosPrevios = useRef<{ existentes: Awaited<ReturnType<typeof cargarParaImportar>>['existentes']; aprobadas: Set<string> } | null>(null);
 
   const materias = malla?.materiasDb ?? SIN_MATERIAS;
   const porId = useMemo(() => new Map(materias.map((m) => [m.id, m])), [materias]);
@@ -147,7 +147,6 @@ export default function ImportarExtracto() {
       const confirmadas = confirmadasAhora();
       const hallados = detectarConflictos(confirmadas, finales, estados);
       if (hallados.length) {
-        datosPrevios.current = { existentes, aprobadas };
         setConflictos(hallados);
         // Manda el EALU, pero el estudiante lo ve y lo puede cambiar.
         setElecciones(Object.fromEntries(hallados.map((c) => [c.materiaId, 'ealu' as Eleccion])));
@@ -166,12 +165,13 @@ export default function ImportarExtracto() {
 
   /** Después de elegir en cada diferencia. */
   const aplicarElecciones = async () => {
-    if (enCurso.current || !datosPrevios.current) return;
+    if (enCurso.current) return;
     enCurso.current = true;
     setImportando(true);
     setError(null);
     try {
-      const { existentes, aprobadas } = datosPrevios.current;
+      // Se vuelve a leer lo guardado: si un intento anterior quedó a medias, no se repite.
+      const { existentes, aprobadas } = await cargarParaImportar();
       await guardar(planDeImportacion(confirmadasAhora(), existentes, aprobadas, conflictos, elecciones));
     } catch (e) {
       setError(e instanceof ImportacionParcial ? e.message : textoError(e, 'No se pudo importar.'));
@@ -221,7 +221,7 @@ export default function ImportarExtracto() {
           />
         )}
         {paso.tipo === 'listo' && <Listo {...paso} />}
-        {(paso.tipo === 'revision' || paso.tipo === 'conflictos') && <View style={{ height: 120 }} />}
+        {(paso.tipo === 'revision' || paso.tipo === 'conflictos') && <View style={{ height: 150 + insets.bottom }} />}
       </Pantalla>
 
       {paso.tipo === 'revision' && (
