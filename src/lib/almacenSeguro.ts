@@ -71,11 +71,11 @@ export const almacenSeguro = {
         for (let i = 0; i < cantidad; i++) {
           await SecureStore.setItemAsync(claveTrozo(k, gen, i), value.slice(i * TROZO, (i + 1) * TROZO));
         }
+        await SecureStore.setItemAsync(`${k}__n`, `g${gen}:${cantidad}`);
       } catch (e) {
         await borrarGeneracion(k, `g${gen}:${cantidad}`).catch(() => undefined);
         throw e;
       }
-      await SecureStore.setItemAsync(`${k}__n`, `g${gen}:${cantidad}`);
       await borrarGeneracion(k, anterior).catch(() => undefined);
     });
   },

@@ -22,7 +22,7 @@ notificaciones push, socios y carnets, estudiantes y roles, carreras, planes,
 materias, reglamento, calendario, horarios y trámites.
 
 Notas de diseño:
-- La pestaña inferior **Firma** muestra "Mi carrera" a propósito; los parciales de cada materia están en su ficha.
+- Las pestañas son Inicio, Mi carrera, Firma, Agenda y CEQ. **Firma** lista las materias en curso con sus parciales y el avance de la firma.
 - Hay tres roles: `estudiante`, `validador` (solo verifica carnets) y `admin`.
 - La app es solo móvil (Android). La versión web de Expo sirve únicamente para
   desarrollo: allí la sesión queda en `localStorage` sin cifrar, así que no
@@ -34,7 +34,7 @@ Notas de diseño:
 
 ```
 src/app/          pantallas (Expo Router)
-  (tabs)/         Inicio, Mi carrera (Firma), Agenda, CEQ
+  (tabs)/         Inicio, Mi carrera, Firma, Agenda, CEQ
   admin/          panel de administración (solo rol admin)
   materia/        ficha de cada materia (estado, parciales, finales)
   login.tsx       entrar con Google o correo
