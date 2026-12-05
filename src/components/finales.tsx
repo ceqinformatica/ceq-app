@@ -314,8 +314,8 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
           }}
         />
         <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
-          {!aprobada && !recursar && (
-            <Boton texto={ofreceOpuesto ? 'Semestre opuesto' : 'Volver a cursar'} variante="secundario" onPress={abrirOtraCursada} estilo={{ flex: 2 }} />
+          {!aprobada && !recursar && !porConfirmar && cursada.aplazos > 0 && (
+            <Boton texto={ofreceOpuesto ? 'Tomar opuesto' : 'Volver a cursar'} variante="secundario" onPress={abrirOtraCursada} estilo={{ flex: 2 }} />
           )}
           <Boton texto="Listo" variante="fantasma" onPress={() => setHojaLlena(false)} estilo={{ flex: 1 }} />
         </View>
@@ -363,6 +363,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
           materiaId={materiaId}
           anioPlan={anioPlan}
           conFirma={firmada}
+          enOpuesto={!!semestreOpuesto}
           onHecho={() => {
             setHojaRecursar(null);
             setFirmaNueva(null);
