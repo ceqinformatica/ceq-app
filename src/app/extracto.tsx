@@ -2,13 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { nombreNivel, nota as fmtNota } from '../components/academico';
-import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
+import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { cargarMalla, cargarParaImportar, ImportacionParcial, importarExtracto } from '../datos/academico';
 import { usarDatos } from '../datos/usarDatos';
-import { emparejar, leerExtracto, normalizar, planDeImportacion, UMBRAL_SEGURO, type Extracto, type FilaExtracto } from '../lib/extracto-ealu';
+import { detectarConflictos, emparejar, leerExtracto, normalizar, planDeImportacion, UMBRAL_SEGURO, type Conflicto, type Eleccion, type Extracto, type FilaExtracto, type PlanImportacion } from '../lib/extracto-ealu';
 import { textoDePdf } from '../lib/texto-pdf';
 import type { MateriaDb } from '../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
@@ -16,6 +17,8 @@ import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
 
 const SIN_MATERIAS: MateriaDb[] = [];
+
+const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') : null);
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
 
@@ -31,7 +34,8 @@ type Paso =
   | { tipo: 'inicio' }
   | { tipo: 'leyendo' }
   | { tipo: 'revision'; extracto: Extracto }
-  | { tipo: 'listo'; finales: number; aprobadas: number; repetidas: number };
+  | { tipo: 'conflictos' }
+  | { tipo: 'listo'; finales: number; aprobadas: number; repetidas: number; reemplazados: number; conservadas: number };
 
 /**
  * Lee el PDF elegido y lo descarta. Nada sale del teléfono y la copia
@@ -66,6 +70,11 @@ export default function ImportarExtracto() {
   const [importando, setImportando] = useState(false);
   const enCurso = useRef(false);
   const [eligiendoPara, setEligiendoPara] = useState<number | null>(null);
+  // Diferencias entre lo cargado a mano y el EALU: el estudiante elige qué queda.
+  const [conflictos, setConflictos] = useState<Conflicto[]>([]);
+  const [elecciones, setElecciones] = useState<Record<string, Eleccion>>({});
+  const extractoRef = useRef<Extracto | null>(null);
+  const datosPrevios = useRef<{ existentes: Awaited<ReturnType<typeof cargarParaImportar>>['existentes']; aprobadas: Set<string> } | null>(null);
 
   const materias = malla?.materiasDb ?? SIN_MATERIAS;
   const porId = useMemo(() => new Map(materias.map((m) => [m.id, m])), [materias]);
@@ -95,6 +104,7 @@ export default function ImportarExtracto() {
           incluir: c.materia != null && c.confianza >= UMBRAL_SEGURO,
         })),
       );
+      extractoRef.current = extracto;
       setPaso({ tipo: 'revision', extracto });
     } catch (e) {
       setPaso({ tipo: 'inicio' });
@@ -106,23 +116,64 @@ export default function ImportarExtracto() {
 
   const cambiar = (i: number, cambio: Partial<Renglon>) => setRenglones((rs) => rs.map((r, k) => (k === i ? { ...r, ...cambio } : r)));
 
+  const confirmadasAhora = () => {
+    // Una materia por fila: si por algo quedó repetida, vale la primera.
+    const vistas = new Set<string>();
+    return renglones
+      .filter((r) => r.incluir && r.materiaId && !vistas.has(r.materiaId) && vistas.add(r.materiaId))
+      .map((r) => ({ fila: r.fila, materia: { id: r.materiaId! } }));
+  };
+
+  const guardar = async (plan: PlanImportacion) => {
+    await importarExtracto(plan);
+    setPaso({
+      tipo: 'listo',
+      finales: plan.intentos.length,
+      aprobadas: plan.aprobadasSinNota.length,
+      repetidas: plan.repetidas,
+      reemplazados: plan.borrar.length,
+      conservadas: plan.conservadas,
+    });
+  };
+
+  /** Primer toque: si lo cargado a mano discrepa del EALU, se pregunta antes de guardar nada. */
   const importar = async () => {
     if (enCurso.current) return; // evita el doble toque
     enCurso.current = true;
     setImportando(true);
     setError(null);
     try {
-      const { existentes, aprobadas } = await cargarParaImportar();
-      // Una materia por fila: si por algo quedó repetida, vale la primera.
-      const vistas = new Set<string>();
-      const confirmadas = renglones
-        .filter((r) => r.incluir && r.materiaId && !vistas.has(r.materiaId) && vistas.add(r.materiaId))
-        .map((r) => ({ fila: r.fila, materia: { id: r.materiaId! } }));
-      const plan = planDeImportacion(confirmadas, existentes, aprobadas);
-      await importarExtracto(plan);
-      setPaso({ tipo: 'listo', finales: plan.intentos.length, aprobadas: plan.aprobadasSinNota.length, repetidas: plan.repetidas });
+      const { existentes, aprobadas, finales, estados } = await cargarParaImportar();
+      const confirmadas = confirmadasAhora();
+      const hallados = detectarConflictos(confirmadas, finales, estados);
+      if (hallados.length) {
+        datosPrevios.current = { existentes, aprobadas };
+        setConflictos(hallados);
+        // Manda el EALU, pero el estudiante lo ve y lo puede cambiar.
+        setElecciones(Object.fromEntries(hallados.map((c) => [c.materiaId, 'ealu' as Eleccion])));
+        setPaso({ tipo: 'conflictos' });
+        return;
+      }
+      await guardar(planDeImportacion(confirmadas, existentes, aprobadas));
     } catch (e) {
       // A medias: se dice exactamente qué quedó guardado.
+      setError(e instanceof ImportacionParcial ? e.message : textoError(e, 'No se pudo importar.'));
+    } finally {
+      enCurso.current = false;
+      setImportando(false);
+    }
+  };
+
+  /** Después de elegir en cada diferencia. */
+  const aplicarElecciones = async () => {
+    if (enCurso.current || !datosPrevios.current) return;
+    enCurso.current = true;
+    setImportando(true);
+    setError(null);
+    try {
+      const { existentes, aprobadas } = datosPrevios.current;
+      await guardar(planDeImportacion(confirmadasAhora(), existentes, aprobadas, conflictos, elecciones));
+    } catch (e) {
       setError(e instanceof ImportacionParcial ? e.message : textoError(e, 'No se pudo importar.'));
     } finally {
       enCurso.current = false;
@@ -159,25 +210,41 @@ export default function ImportarExtracto() {
             error={error}
           />
         )}
+        {paso.tipo === 'conflictos' && (
+          <Diferencias
+            conflictos={conflictos}
+            elecciones={elecciones}
+            porId={porId}
+            onElegir={(id, e) => setElecciones((x) => ({ ...x, [id]: e }))}
+            onTodas={(e) => setElecciones(Object.fromEntries(conflictos.map((c) => [c.materiaId, e])))}
+            error={error}
+          />
+        )}
         {paso.tipo === 'listo' && <Listo {...paso} />}
-        {paso.tipo === 'revision' && <View style={{ height: 96 }} />}
+        {(paso.tipo === 'revision' || paso.tipo === 'conflictos') && <View style={{ height: 120 }} />}
       </Pantalla>
 
       {paso.tipo === 'revision' && (
-        <View style={est.barra}>
-          <Boton
-            texto={(() => {
-              const n = renglones.filter((r) => r.incluir && r.materiaId).length;
-              return n ? `Importar ${n} ${n === 1 ? 'materia' : 'materias'}` : 'Elegí qué importar';
-            })()}
-            variante="claro"
-            icono="cloud-download-outline"
-            cargando={importando}
-            deshabilitado={importando || !renglones.some((r) => r.incluir && r.materiaId)}
-            onPress={importar}
-            estilo={{ flex: 1 }}
-          />
-        </View>
+        <BarraAccion
+          texto={(() => {
+            const n = renglones.filter((r) => r.incluir && r.materiaId).length;
+            return n ? `Importar ${n} ${n === 1 ? 'materia' : 'materias'}` : 'Elegí qué importar';
+          })()}
+          icono="cloud-download-outline"
+          cargando={importando}
+          deshabilitado={importando || !renglones.some((r) => r.incluir && r.materiaId)}
+          onPress={importar}
+        />
+      )}
+      {paso.tipo === 'conflictos' && (
+        <BarraAccion
+          texto="Importar con mis elecciones"
+          icono="checkmark"
+          cargando={importando}
+          deshabilitado={importando}
+          onPress={aplicarElecciones}
+          secundario={{ texto: 'Volver a la lista', onPress: () => { setError(null); setPaso({ tipo: 'revision', extracto: extractoRef.current! }); } }}
+        />
       )}
 
       <ElegirMateria
@@ -197,6 +264,72 @@ export default function ImportarExtracto() {
         }}
       />
     </View>
+  );
+}
+
+/** Botón principal fijo abajo, a lo iOS: franja del color del fondo, línea finita y botón cápsula. */
+function BarraAccion({ texto, icono, cargando, deshabilitado, onPress, secundario }: {
+  texto: string; icono: React.ComponentProps<typeof Boton>['icono']; cargando: boolean; deshabilitado: boolean; onPress: () => void;
+  secundario?: { texto: string; onPress: () => void };
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[est.barra, { paddingBottom: Math.max(insets.bottom, espacio.m) }]}>
+      <Boton texto={texto} icono={icono} cargando={cargando} deshabilitado={deshabilitado} onPress={onPress} />
+      {secundario && <Boton texto={secundario.texto} variante="fantasma" compacto deshabilitado={cargando} onPress={secundario.onPress} />}
+    </View>
+  );
+}
+
+function Diferencias({ conflictos, elecciones, porId, onElegir, onTodas, error }: {
+  conflictos: Conflicto[]; elecciones: Record<string, Eleccion>; porId: Map<string, MateriaDb>;
+  onElegir: (materiaId: string, e: Eleccion) => void; onTodas: (e: Eleccion) => void; error: string | null;
+}) {
+  return (
+    <>
+      <Mensaje
+        tipo="info"
+        titulo="Encontramos diferencias"
+        texto={`${conflictos.length === 1 ? 'Una materia ya tenía' : `${conflictos.length} materias ya tenían`} notas cargadas por vos que no coinciden con tu extracto del EALU. El EALU es lo oficial, pero elegí qué queda en cada una.`}
+      />
+      <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.m }}>
+        <Boton texto="EALU en todas" variante="secundario" compacto onPress={() => onTodas('ealu')} estilo={{ flex: 1 }} />
+        <Boton texto="Lo mío en todas" variante="secundario" compacto onPress={() => onTodas('mio')} estilo={{ flex: 1 }} />
+      </View>
+      <Seccion>Elegí en cada materia</Seccion>
+      {conflictos.map((c) => {
+        const propio = [
+          ...c.propios.map((p) => `Nota ${p.nota}${p.fecha ? ` · ${fechaCorta(p.fecha)}` : ''}`),
+          ...(c.notaSuelta != null ? [`Aprobada con nota ${c.notaSuelta}`] : []),
+        ].join('  |  ');
+        const ealu = `Nota ${c.fila.nota}${c.fila.fecha ? ` · ${fechaCorta(c.fila.fecha)}` : ''}`;
+        return (
+          <Tarjeta key={c.materiaId}>
+            <Text style={s.filaTitulo} numberOfLines={2}>{porId.get(c.materiaId)?.nombre ?? c.fila.nombre}</Text>
+            <View style={est.comparacion}>
+              <Text style={est.comparaEtiqueta}>Cargaste vos</Text>
+              <Text style={est.comparaValor}>{propio}</Text>
+            </View>
+            <View style={est.comparacion}>
+              <Text style={[est.comparaEtiqueta, { color: colores.marino }]}>Dice el EALU</Text>
+              <Text style={[est.comparaValor, { color: colores.marino }]}>{ealu}</Text>
+            </View>
+            <Segmentado
+              valor={elecciones[c.materiaId] ?? 'ealu'}
+              onCambio={(v) => onElegir(c.materiaId, v)}
+              opciones={[{ valor: 'ealu', texto: 'Usar el EALU' }, { valor: 'mio', texto: 'Conservar lo mío' }]}
+              estilo={{ marginTop: espacio.m }}
+            />
+            {c.aplazos > 0 && (
+              <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
+                Tus {c.aplazos} {c.aplazos === 1 ? 'aplazo' : 'aplazos'} de esta materia se conservan igual.
+              </Text>
+            )}
+          </Tarjeta>
+        );
+      })}
+      <Mensaje texto={error} />
+    </>
   );
 }
 
@@ -308,7 +441,7 @@ function FilaRenglon({ r, materia, dudosa, onAlternar, onCambiarMateria }: {
   ].filter(Boolean).join(' · ');
   const marcada = r.incluir && materia != null;
   return (
-    <View style={[est.renglon, marcada && { borderColor: colores.marino }]}>
+    <View style={est.renglon}>
       {onAlternar && materia ? (
         <Pressable
           onPress={onAlternar}
@@ -374,17 +507,19 @@ function ElegirMateria({ visible, nombreExtracto, materias, ocupadas, onCerrar, 
   );
 }
 
-function Listo({ finales, aprobadas, repetidas }: { finales: number; aprobadas: number; repetidas: number }) {
+function Listo({ finales, aprobadas, repetidas, reemplazados, conservadas }: { finales: number; aprobadas: number; repetidas: number; reemplazados: number; conservadas: number }) {
   const total = finales + aprobadas;
   return (
     <>
       <Tarjeta>
         <EstadoVacio
           icono="checkmark-circle"
-          titulo={total ? '¡Listo, ya está en tu carrera!' : 'No había nada nuevo'}
+          titulo={total || conservadas ? '¡Listo, ya está en tu carrera!' : 'No había nada nuevo'}
           texto={[
             finales ? `${finales} ${finales === 1 ? 'final cargado' : 'finales cargados'} con su nota.` : null,
             aprobadas ? `${aprobadas} ${aprobadas === 1 ? 'materia marcada' : 'materias marcadas'} como aprobada${aprobadas === 1 ? '' : 's'}.` : null,
+            reemplazados ? `${reemplazados} ${reemplazados === 1 ? 'nota tuya se reemplazó' : 'notas tuyas se reemplazaron'} por la del EALU.` : null,
+            conservadas ? `${conservadas} ${conservadas === 1 ? 'materia quedó' : 'materias quedaron'} como las cargaste vos.` : null,
             repetidas ? `${repetidas} ya ${repetidas === 1 ? 'estaba cargada' : 'estaban cargadas'}, así que no las repetimos.` : null,
           ].filter(Boolean).join(' ')}
         />
@@ -400,9 +535,15 @@ const est = crearEstilos(() => ({
   numeroTexto: { fontFamily: fuentes.bold, fontSize: 13, color: colores.blanco },
   renglon: {
     flexDirection: 'row', alignItems: 'center', gap: espacio.m, backgroundColor: fondos.superficieBlanca, borderRadius: radio.m,
-    borderWidth: 1.5, borderColor: colores.lineaSuave, padding: espacio.m, marginBottom: espacio.s,
+    padding: espacio.m, marginBottom: espacio.s,
   },
   casilla: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colores.linea, alignItems: 'center', justifyContent: 'center' },
   opcion: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.m, paddingHorizontal: espacio.s, borderBottomWidth: 1, borderBottomColor: colores.lineaSuave },
-  barra: { position: 'absolute', left: espacio.l, right: espacio.l, bottom: espacio.l, backgroundColor: fondos.marino, borderRadius: radio.l, padding: espacio.s },
+  barra: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, gap: espacio.xs, backgroundColor: fondos.fondo,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colores.linea, paddingHorizontal: espacio.l, paddingTop: espacio.m,
+  },
+  comparacion: { flexDirection: 'row', gap: espacio.m, marginTop: espacio.s },
+  comparaEtiqueta: { width: 96, fontFamily: fuentes.semibold, fontSize: 14, color: colores.textoSuave },
+  comparaValor: { flex: 1, fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto },
 }));

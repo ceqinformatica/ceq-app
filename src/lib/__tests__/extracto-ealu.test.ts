@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { emparejar, leerExtracto, parecido, planDeImportacion } from '../extracto-ealu.ts';
+import { detectarConflictos, emparejar, leerExtracto, parecido, planDeImportacion } from '../extracto-ealu.ts';
 
 const texto = readFileSync(new URL('./fixtures/extracto-ealu.txt', import.meta.url), 'utf8');
 
@@ -71,4 +71,49 @@ test('plan de importación: intentos, aprobadas sin nota y repetidas', () => {
   assert.equal(plan.repetidas, 1);
   // Ya aprobada a mano: no se vuelve a marcar.
   assert.deepEqual(planDeImportacion(r, [], new Set(['s1'])).aprobadasSinNota, []);
+});
+
+const fila = (nota: number | null, fecha: string | null = '2024-06-24') => ({ numero: 1, nombre: 'X', fecha, acta: null, puntaje: null, nota, bloque: null, optativa: false });
+
+test('el EALU choca con una nota aprobada cargada a mano y conserva los aplazos', () => {
+  const confirmadas = [{ fila: fila(5), materia: { id: 'm1' } }];
+  const finales = [
+    { id: 'a', materia_id: 'm1', fecha: null, nota: 1, origen: 'manual' as const, tipo: 'final' },
+    { id: 'b', materia_id: 'm1', fecha: null, nota: 4, origen: 'manual' as const, tipo: 'final' },
+  ];
+  const cs = detectarConflictos(confirmadas, finales, []);
+  assert.equal(cs.length, 1);
+  assert.deepEqual(cs[0].propios.map((p) => p.id), ['b']);
+  assert.equal(cs[0].aplazos, 1);
+  // Gana el EALU: se borra solo el aprobado distinto y se carga el del EALU.
+  const ealu = planDeImportacion(confirmadas, finales.map((f) => ({ materia_id: f.materia_id, fecha: f.fecha, nota: f.nota })), new Set(['m1']), cs, { m1: 'ealu' });
+  assert.deepEqual(ealu.borrar, ['b']);
+  assert.equal(ealu.intentos.length, 1);
+  // Por defecto (sin elección) también manda el EALU.
+  assert.deepEqual(planDeImportacion(confirmadas, [], new Set(), cs).borrar, ['b']);
+  // Gana lo mío: no se toca nada.
+  const mio = planDeImportacion(confirmadas, [], new Set(), cs, { m1: 'mio' });
+  assert.deepEqual([mio.borrar, mio.intentos, mio.conservadas], [[], [], 1]);
+});
+
+test('lo cargado a mano que coincide con el EALU no es conflicto ni se duplica', () => {
+  const confirmadas = [{ fila: fila(4, '2024-06-24'), materia: { id: 'm1' } }];
+  // Misma nota, sin fecha: es lo mismo.
+  const finales = [{ id: 'a', materia_id: 'm1', fecha: null, nota: 4, origen: 'manual' as const, tipo: 'final' }];
+  assert.deepEqual(detectarConflictos(confirmadas, finales, []), []);
+  const plan = planDeImportacion(confirmadas, [{ materia_id: 'm1', fecha: null, nota: 4 }], new Set(['m1']));
+  assert.deepEqual([plan.intentos.length, plan.repetidas], [0, 1]);
+  // Los importados antes, o los aplazos solos, tampoco chocan.
+  assert.deepEqual(detectarConflictos(confirmadas, [{ id: 'x', materia_id: 'm1', fecha: '2024-06-24', nota: 3, origen: 'extracto' as const, tipo: 'final' }], []), []);
+  assert.deepEqual(detectarConflictos(confirmadas, [{ id: 'y', materia_id: 'm1', fecha: null, nota: 1, origen: 'manual' as const, tipo: 'final' }], []), []);
+  // Una fila APR (sin nota) no discrepa con nada.
+  assert.deepEqual(detectarConflictos([{ fila: fila(null), materia: { id: 'm1' } }], [{ id: 'z', materia_id: 'm1', fecha: null, nota: 3, origen: 'manual' as const, tipo: 'final' }], []), []);
+});
+
+test('una materia aprobada a mano con otra nota (sin finales) choca con el EALU', () => {
+  const confirmadas = [{ fila: fila(5), materia: { id: 'm1' } }];
+  const cs = detectarConflictos(confirmadas, [], [{ materia_id: 'm1', estado: 'aprobada', nota_final: 3 }]);
+  assert.equal(cs.length, 1);
+  assert.equal(cs[0].notaSuelta, 3);
+  assert.deepEqual(detectarConflictos(confirmadas, [], [{ materia_id: 'm1', estado: 'cursando', nota_final: null }]), []);
 });

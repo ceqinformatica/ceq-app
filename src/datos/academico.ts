@@ -7,7 +7,7 @@ import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuRegu
 import { conParcialesMinimos, idPredefinido } from '../lib/firma-carga';
 import { pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import type { EstadoEstudiante, EstadoMateria, GrupoOptativas, Materia, Prerrequisito, UnidadAvance } from '../lib/progreso';
-import type { IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
+import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
 import type { IntentoFinal } from '../lib/finales';
 import { aplicarRecuperatorio, aplicarRegularizacion, esRecuperatorio, esRegularizacion, REGLA_FCQ } from '../lib/reglamento-fcq';
 import { supabase } from '../lib/supabase';
@@ -189,28 +189,37 @@ export async function guardarFirma(materiaId: string, promedio: number) {
   lanzar(r.error);
 }
 
-/** Intentos de final ya cargados y materias aprobadas, para no duplicar al importar. */
-export async function cargarParaImportar(): Promise<{ existentes: IntentoAImportar[]; aprobadas: Set<string> }> {
+/** Lo ya cargado: para no duplicar al importar y para detectar choques con el EALU. */
+export async function cargarParaImportar(): Promise<{ existentes: IntentoAImportar[]; aprobadas: Set<string>; finales: FinalGuardado[]; estados: EstadoGuardado[] }> {
+  const comoExistentes = (fs: FinalGuardado[]) => fs
+    // Un importado corregido se reconoce por la nota original del extracto.
+    .filter((f) => (f.nota_extracto ?? f.nota) != null)
+    .map((f) => ({ materia_id: f.materia_id, fecha: f.fecha, nota: (f.nota_extracto ?? f.nota) as number }));
   if (MODO_DEMO) {
     await esperar(100);
+    const finales = db.finales.map((f): FinalGuardado & { nota_extracto: number | null } => ({
+      id: f.id, materia_id: f.materia_id, fecha: f.fecha, nota: f.nota, origen: f.origen, tipo: f.tipo, nota_extracto: f.nota_extracto ?? null,
+    }));
     return {
-      // Igual que la base: los finales ya cargados (para no duplicarlos al reimportar).
-      existentes: db.finales.filter((f) => (f.nota_extracto ?? f.nota) != null).map((f) => ({ materia_id: f.materia_id, fecha: f.fecha, nota: (f.nota_extracto ?? f.nota)! })),
+      existentes: comoExistentes(finales),
       aprobadas: new Set(db.estados.filter((e) => e.estado === 'aprobada').map((e) => e.materia_id)),
+      finales,
+      estados: db.estados.map((e) => ({ materia_id: e.materia_id, estado: e.estado, nota_final: e.nota_final ?? null })),
     };
   }
   const [intentos, estados] = await Promise.all([
-    supabase.from('examenes_finales').select('materia_id, fecha, nota, nota_extracto'),
-    supabase.from('materias_estudiante').select('materia_id').eq('estado', 'aprobada'),
+    supabase.from('examenes_finales').select('id, materia_id, fecha, nota, nota_extracto, origen, tipo'),
+    supabase.from('materias_estudiante').select('materia_id, estado, nota_final'),
   ]);
   lanzar(intentos.error);
   lanzar(estados.error);
+  const finales = (intentos.data ?? []) as (FinalGuardado & { nota_extracto: number | null })[];
+  const est = (estados.data ?? []) as EstadoGuardado[];
   return {
-    // Un importado corregido se reconoce por la nota original del extracto.
-    existentes: ((intentos.data ?? []) as { materia_id: string; fecha: string | null; nota: number | null; nota_extracto: number | null }[])
-      .filter((f) => (f.nota_extracto ?? f.nota) != null)
-      .map((f) => ({ materia_id: f.materia_id, fecha: f.fecha, nota: (f.nota_extracto ?? f.nota) as number })),
-    aprobadas: new Set((estados.data ?? []).map((e: { materia_id: string }) => e.materia_id)),
+    existentes: comoExistentes(finales),
+    aprobadas: new Set(est.filter((e) => e.estado === 'aprobada').map((e) => e.materia_id)),
+    finales,
+    estados: est,
   };
 }
 
@@ -246,6 +255,9 @@ export async function importarExtracto(plan: PlanImportacion) {
       db.estados = db.estados.filter((e) => e.materia_id !== materia_id);
       db.estados.push({ usuario_id: UID_DEMO, materia_id, estado: 'aprobada', nota_final: nota, fecha, periodo, updated_at: hoy });
     };
+    // Lo cargado a mano que se reemplaza por el EALU.
+    const sacados = new Set(plan.borrar);
+    db.finales = db.finales.filter((f) => !sacados.has(f.id));
     // Como el trigger de la base: aprueba con la mejor nota aprobada (≥ 2).
     const mejor = new Map<string, IntentoAImportar>();
     for (const i of plan.intentos) {
@@ -262,6 +274,12 @@ export async function importarExtracto(plan: PlanImportacion) {
     // nota, reimportar no los vuelve a cargar.
     const { error } = await supabase.from('examenes_finales').insert(plan.intentos.map((i) => ({ ...i, origen: 'extracto' as const, nota_extracto: i.nota })));
     lanzar(error);
+  }
+  if (plan.borrar.length) {
+    // Primero se carga lo del EALU y después se saca lo cargado a mano que lo contradecía:
+    // si algo falla, la nota del EALU ya quedó y no se pierde nada.
+    const { error } = await supabase.from('examenes_finales').delete().in('id', plan.borrar);
+    if (error) throw new Error(`Lo del EALU se guardó, pero no pudimos sacar lo que habías cargado a mano (${textoError(error)}). Tocá Importar de nuevo.`);
   }
   if (plan.aprobadasSinNota.length) {
     const { error } = await supabase

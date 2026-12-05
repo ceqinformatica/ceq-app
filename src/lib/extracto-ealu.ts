@@ -176,6 +176,78 @@ export interface IntentoAImportar {
   nota: number;
 }
 
+/** Un final ya guardado en la app, con lo necesario para compararlo con el EALU. */
+export interface FinalGuardado {
+  id: string;
+  materia_id: string;
+  fecha: string | null;
+  nota: number | null;
+  /** 'extracto' si ya vino de una importación (esos nunca chocan con el EALU). */
+  origen?: 'manual' | 'extracto';
+  nota_extracto?: number | null;
+  tipo?: string;
+}
+
+/** Cómo figura una materia en la app (para detectar notas aprobadas cargadas a mano). */
+export interface EstadoGuardado {
+  materia_id: string;
+  estado: string;
+  nota_final: number | null;
+}
+
+/** Lo cargado a mano que no coincide con lo que dice el EALU de una materia. */
+export interface Conflicto {
+  materiaId: string;
+  fila: FilaExtracto;
+  /** Finales aprobados cargados a mano que difieren del EALU (se borran si gana el EALU). */
+  propios: { id: string; nota: number; fecha: string | null }[];
+  /** Nota con la que la materia figura aprobada a mano, si no viene de ningún final. */
+  notaSuelta: number | null;
+  /** Aplazos cargados: no chocan con el EALU y siempre se conservan. */
+  aplazos: number;
+}
+
+export type Eleccion = 'ealu' | 'mio';
+
+const mismaFecha = (a: string | null, b: string | null) => a == null || b == null || a === b;
+/** ¿Lo cargado a mano es lo mismo que dice el EALU? (la fecha vacía no discrepa) */
+const coincide = (f: { nota: number | null; fecha: string | null }, fila: FilaExtracto) => f.nota === fila.nota && mismaFecha(f.fecha, fila.fecha);
+
+/**
+ * Busca, entre las materias que se van a importar, las que ya tienen una
+ * nota aprobada cargada a mano distinta de la del EALU. Una fila del EALU
+ * sin nota (APR / completo) no discrepa con nada. Los aplazos cargados no
+ * son conflicto: el EALU solo lista aprobadas, así que no los puede
+ * contradecir, y se conservan (reglas de aplazos).
+ */
+export function detectarConflictos(
+  confirmadas: { fila: FilaExtracto; materia: { id: string } | null }[],
+  finales: FinalGuardado[],
+  estados: EstadoGuardado[],
+): Conflicto[] {
+  const out: Conflicto[] = [];
+  for (const { fila, materia } of confirmadas) {
+    if (!materia || fila.nota == null) continue;
+    const mios = finales.filter((f) => f.materia_id === materia.id && f.origen !== 'extracto' && (f.tipo == null || f.tipo === 'final') && f.nota != null);
+    const aprobados = mios.filter((f) => (f.nota as number) >= 2);
+    const distintos = aprobados.filter((f) => !coincide(f, fila));
+    const aplazos = mios.length - aprobados.length;
+    // Aprobada a mano con nota suelta (sin ningún final que la respalde).
+    const est = estados.find((e) => e.materia_id === materia.id);
+    const sueltaDistinta = est?.estado === 'aprobada' && est.nota_final != null && aprobados.length === 0 && est.nota_final !== fila.nota
+      && !finales.some((f) => f.materia_id === materia.id && f.origen === 'extracto' && f.nota === fila.nota);
+    if (!distintos.length && !sueltaDistinta) continue;
+    out.push({
+      materiaId: materia.id,
+      fila,
+      propios: distintos.map((f) => ({ id: f.id, nota: f.nota as number, fecha: f.fecha })),
+      notaSuelta: sueltaDistinta ? est!.nota_final : null,
+      aplazos,
+    });
+  }
+  return out;
+}
+
 export interface PlanImportacion {
   /** Finales a cargar: el trigger de la base aprueba la materia con su nota. */
   intentos: IntentoAImportar[];
@@ -183,28 +255,45 @@ export interface PlanImportacion {
   aprobadasSinNota: string[];
   /** Filas que ya estaban cargadas y se saltan (reimportar no duplica). */
   repetidas: number;
+  /** Finales cargados a mano que se reemplazan por lo del EALU (ids a borrar). */
+  borrar: string[];
+  /** Materias donde el estudiante eligió conservar lo suyo: no se toca nada. */
+  conservadas: number;
 }
 
 /**
  * Qué cargar a partir de las coincidencias que el estudiante confirmó.
  * `existentes` son sus intentos de final ya guardados y `aprobadas` las
- * materias que ya figuran aprobadas.
+ * materias que ya figuran aprobadas. `conflictos` y `elecciones` dicen qué
+ * hacer donde lo cargado a mano discrepa del EALU: por defecto manda el
+ * EALU; con 'mio' esa materia queda como está.
  */
 export function planDeImportacion(
   confirmadas: { fila: FilaExtracto; materia: { id: string } | null }[],
   existentes: { materia_id: string; fecha: string | null; nota: number }[],
   aprobadas: Set<string>,
+  conflictos: Conflicto[] = [],
+  elecciones: Record<string, Eleccion> = {},
 ): PlanImportacion {
-  const clave = (m: string, f: string | null, n: number) => `${m}|${f ?? ''}|${n}`;
-  const ya = new Set(existentes.map((e) => clave(e.materia_id, e.fecha, e.nota)));
-  const plan: PlanImportacion = { intentos: [], aprobadasSinNota: [], repetidas: 0 };
+  // Lo ya cargado (mismo nota y fecha, o sin fecha de un lado) no se repite.
+  const ya: { materia_id: string; fecha: string | null; nota: number }[] = [...existentes];
+  const plan: PlanImportacion = { intentos: [], aprobadasSinNota: [], repetidas: 0, borrar: [], conservadas: 0 };
+  const choque = new Map(conflictos.map((c) => [c.materiaId, c]));
   for (const { fila, materia } of confirmadas) {
     if (!materia) continue;
+    const c = choque.get(materia.id);
+    if (c) {
+      if ((elecciones[materia.id] ?? 'ealu') === 'mio') {
+        plan.conservadas++;
+        continue;
+      }
+      plan.borrar.push(...c.propios.map((p) => p.id));
+    }
     if (fila.nota != null) {
-      const k = clave(materia.id, fila.fecha, fila.nota);
-      if (ya.has(k)) plan.repetidas++;
+      const repetida = ya.some((e) => e.materia_id === materia.id && e.nota === fila.nota && mismaFecha(e.fecha, fila.fecha));
+      if (repetida) plan.repetidas++;
       else {
-        ya.add(k);
+        ya.push({ materia_id: materia.id, fecha: fila.fecha, nota: fila.nota });
         plan.intentos.push({ materia_id: materia.id, fecha: fila.fecha, nota: fila.nota });
       }
     } else if (aprobadas.has(materia.id) || plan.aprobadasSinNota.includes(materia.id)) {
