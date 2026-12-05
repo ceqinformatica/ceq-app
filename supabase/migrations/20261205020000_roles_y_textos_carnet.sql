@@ -11,6 +11,9 @@ begin
   if not public.es_admin() then raise exception 'Solo admin'; end if;
   if p_rol not in ('estudiante', 'validador', 'admin') then raise exception 'Rol inválido'; end if;
   if p_usuario = auth.uid() then raise exception 'No podés cambiar tu propio rol'; end if;
+  -- Serializa los cambios de rol: dos admins que se degradan a la vez no pueden dejar el panel sin admin.
+  perform 1 from public.perfiles where rol = 'admin' for update;
+  if not public.es_admin() then raise exception 'Solo admin'; end if;
   update public.perfiles set rol = p_rol::public.rol_usuario where id = p_usuario;
   if not found then raise exception 'No existe esa cuenta'; end if;
 end $$;

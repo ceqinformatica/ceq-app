@@ -262,7 +262,7 @@ export async function cargarEstudiantes(): Promise<EstudianteRegistrado[]> {
 export async function cambiarRol(usuarioId: string, rol: 'estudiante' | 'validador' | 'admin'): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
-    return;
+    return; // En la demo no se guarda: no hay base.
   }
   const { error } = await supabase.rpc('cambiar_rol', { p_usuario: usuarioId, p_rol: rol });
   lanzar(error);

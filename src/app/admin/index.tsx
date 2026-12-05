@@ -84,8 +84,8 @@ export default function PanelAdmin() {
         <>
           <Seccion>Para atender</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            {pendientesLista.map((p, i) => (
-              <Fila key={p.titulo} icono={p.icono} titulo={p.titulo} detalle={p.detalle} onPress={() => router.push(p.ruta)} ultima={i === pendientesLista.length - 1} />
+            {pendientesLista.map((x, i) => (
+              <Fila key={x.titulo} icono={x.icono} titulo={x.titulo} detalle={x.detalle} onPress={() => router.push(x.ruta)} ultima={i === pendientesLista.length - 1} />
             ))}
           </Tarjeta>
         </>

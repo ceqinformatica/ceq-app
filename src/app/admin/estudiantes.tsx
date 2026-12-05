@@ -197,7 +197,7 @@ function Detalle({ e, onCerrar, onRolCambiado }: { e: EstudianteRegistrado | nul
             onCambio={setRol}
           />
           <Text style={[s.filaDetalle, { marginVertical: espacio.s }]}>
-            {rol === 'admin' ? 'Ve y cambia todo el panel: avisos, socios, carreras, reglamento y también los roles.' : rol === 'validador' ? 'Solo revisa carnets y verifica QR de socios.' : 'Usa la app como estudiante, sin acceso al panel.'}
+            {rol === 'admin' ? 'Ve y cambia todo el panel: avisos, socios, carreras, reglamento y también los roles.' : rol === 'validador' ? 'Solo puede verificar el QR de los socios; no entra al panel.' : 'Usa la app como estudiante, sin acceso al panel.'}
           </Text>
           <Mensaje texto={error} />
           {rol !== e?.rol && <Boton texto="Guardar rol" icono="checkmark" onPress={guardarRol} cargando={guardando} />}

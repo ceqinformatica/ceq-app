@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Text } from 'react-native';
 import { BarraSuperior, Cargando, EstadoVacio, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -34,18 +34,19 @@ export default function RevisionMaterias() {
     return items;
   }, []);
   const [hechas, setHechas] = useState<Set<string>>(new Set());
+  const hechasRef = useRef(hechas);
+  hechasRef.current = hechas;
   useEffect(() => {
     AsyncStorage.getItem(CLAVE).then((v) => {
-      try { setHechas(new Set(v ? (JSON.parse(v) as string[]) : [])); } catch { /* sin marcas */ }
+      try { const g = new Set<string>(v ? (JSON.parse(v) as string[]) : []); setHechas((prev) => new Set([...g, ...prev])); } catch { /* sin marcas */ }
     }).catch(() => undefined);
   }, []);
   const alternar = useCallback((id: string) => {
-    setHechas((prev) => {
-      const n = new Set(prev);
-      if (n.has(id)) n.delete(id); else n.add(id);
-      AsyncStorage.setItem(CLAVE, JSON.stringify([...n])).catch(() => undefined);
-      return n;
-    });
+    const n = new Set(hechasRef.current);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    hechasRef.current = n;
+    setHechas(n);
+    AsyncStorage.setItem(CLAVE, JSON.stringify([...n])).catch(() => undefined);
   }, []);
 
   if (cargando && !datos) return <Pantalla><BarraSuperior titulo="Materias por revisar" onVolver={volver} /><Cargando /></Pantalla>;
@@ -57,14 +58,14 @@ export default function RevisionMaterias() {
     <Pantalla>
       <BarraSuperior titulo="Materias por revisar" onVolver={volver} />
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-        En estas materias del plan 2018 el laboratorio no coincide con el plan 2026. Confirmá con la Secretaría o la cátedra si tienen práctica de laboratorio y corregí las horas. Tocá la materia para editarla y la casilla de la derecha para marcarla como revisada.
+        En estas materias del plan 2018 el laboratorio no coincide con el plan 2026. Confirmá con la Secretaría o la cátedra si tienen práctica de laboratorio y corregí las horas. Tocá la materia para editarla y la casilla de la derecha para marcarla como revisada (la marca queda solo en este celular).
       </Text>
       <Mensaje texto={error} />
       {items.length === 0 ? (
         <EstadoVacio icono="checkmark-circle-outline" titulo="No encontramos estas materias en el plan 2018" texto={`La lista tiene ${MATERIAS_A_REVISAR.length} materias. Si cambiaste los nombres en el panel, ya no se reconocen.`} />
       ) : (
         <>
-          <Mensaje tipo={faltan ? 'info' : 'exito'} texto={faltan ? `Faltan revisar ${faltan} de ${items.length}.` : 'Revisaste todas.'} />
+          <Mensaje tipo={faltan ? 'info' : 'exito'} texto={(faltan ? `Faltan revisar ${faltan} de ${items.length}.` : 'Revisaste todas.') + (items.length < MATERIAS_A_REVISAR.length ? ` Hay ${MATERIAS_A_REVISAR.length - items.length} de la lista que no se encontraron (¿cambiaste el nombre?).` : '')} />
           {porCarrera.map((c) => (
             <Tarjeta key={c} estilo={{ paddingVertical: espacio.xs, marginTop: espacio.s }}>
               <Seccion>{c}</Seccion>
@@ -74,7 +75,7 @@ export default function RevisionMaterias() {
                   icono={hechas.has(i.materiaId) ? 'checkmark-circle' : 'help-circle-outline'}
                   fondoIcono={hechas.has(i.materiaId) ? colores.verde : fondos.marino}
                   titulo={i.nombre}
-                  detalle={`${i.revisar.plan2018}\n${i.revisar.plan2026}`}
+                  detalle={`Plan 2018: ${i.revisar.plan2018.replace(/^2018: /, '')}\nPlan 2026: ${i.revisar.plan2026.replace(/^2026: /, '')}`}
                   derecha={
                     <Pressable onPress={() => alternar(i.materiaId)} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: hechas.has(i.materiaId) }} accessibilityLabel={`Marcar ${i.nombre} como revisada`}>
                       <Ionicons name={hechas.has(i.materiaId) ? 'checkbox' : 'square-outline'} size={26} color={hechas.has(i.materiaId) ? colores.verde : colores.textoSuave} />
