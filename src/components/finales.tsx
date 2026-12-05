@@ -126,6 +126,14 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
     [finales, periodoNuevo],
   );
   const semestreLleno = delSemestre.length === LLAMADOS_POR_MATERIA;
+  // Si todavía puede, el botón dice "Tomar semestre opuesto"; en el opuesto (o sin finales para él), "Volver a cursar la materia".
+  const ofreceOpuesto = opuesto.puede && !semestreOpuesto;
+  const textoOtraCursada = ofreceOpuesto ? 'Tomar semestre opuesto' : 'Volver a cursar la materia';
+  const abrirOtraCursada = () => {
+    setHojaLlena(false);
+    // Abrir lo siguiente cuando esta ventana ya se cerró (en iOS dos Modal juntos fallan).
+    setTimeout(() => setHojaRecursar('elegir'), 350);
+  };
   const grupos = useMemo(() => agruparPorSemestre(historial, nivel), [historial, nivel]);
 
   const titulo = aprobada
@@ -276,7 +284,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
 
       {/* Con algún aplazo se puede elegir volver a cursar antes, por ejemplo en el semestre opuesto. */}
       {!aprobada && !recursar && !porConfirmar && cursada.aplazos > 0 && (
-        <Enlace texto="¿Preferís volver a cursarla (semestre normal u opuesto)?" onPress={() => setHojaRecursar('elegir')} />
+        <Boton texto={textoOtraCursada} icono="refresh-outline" variante="secundario" onPress={() => setHojaRecursar('elegir')} estilo={{ marginTop: espacio.m }} />
       )}
 
       <Hoja visible={hojaLlena} titulo="Ya cargaste este semestre" onCerrar={() => setHojaLlena(false)}>
@@ -305,7 +313,12 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
             setTimeout(() => setHoja({ fila: null }), 350);
           }}
         />
-        <Boton texto="Listo" variante="fantasma" onPress={() => setHojaLlena(false)} estilo={{ marginTop: espacio.s }} />
+        <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
+          {!aprobada && !recursar && (
+            <Boton texto={ofreceOpuesto ? 'Semestre opuesto' : 'Volver a cursar'} variante="secundario" onPress={abrirOtraCursada} estilo={{ flex: 2 }} />
+          )}
+          <Boton texto="Listo" variante="fantasma" onPress={() => setHojaLlena(false)} estilo={{ flex: 1 }} />
+        </View>
         <View style={{ height: espacio.l }} />
       </Hoja>
 
