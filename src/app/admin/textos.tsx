@@ -5,13 +5,13 @@ import { BarraSuperior, Boton, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, P
 import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
 import { usarDatos } from '../../datos/usarDatos';
 import { textoError } from '../../lib/errores';
-import { glosario, hayGlosarioPropio, hayTextoDePaso, fijarTextos, pasosRecorrido, validarPaso, validarTermino, type TerminoGlosario, type TextoPaso } from '../../lib/textos-app';
+import { avisoCarnet, glosario, hayAvisoCarnetPropio, hayGlosarioPropio, validarAvisoCarnet, hayTextoDePaso, fijarTextos, pasosRecorrido, validarPaso, validarTermino, type TerminoGlosario, type TextoPaso } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 
-type Edicion = { tipo: 'termino'; indice: number | null; t: TerminoGlosario } | { tipo: 'paso'; id: string; t: TextoPaso };
+type Edicion = { tipo: 'carnet'; texto: string } | { tipo: 'termino'; indice: number | null; t: TerminoGlosario } | { tipo: 'paso'; id: string; t: TextoPaso };
 
 export default function TextosAdmin() {
   useTema();
@@ -60,8 +60,27 @@ export default function TextosAdmin() {
     }
   };
 
+  const guardarCarnet = async (texto: string | null) => {
+    setGuardando(true);
+    setError(null);
+    try {
+      await guardarTextoApp('carnet', texto == null ? null : { aviso: texto });
+      setEdicion(null);
+      recargar();
+    } catch (e) {
+      setError(textoError(e, 'No se pudo guardar.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   const guardar = () => {
     if (!edicion) return;
+    if (edicion.tipo === 'carnet') {
+      const r = validarAvisoCarnet(edicion.texto);
+      if ('error' in r) return setError(r.error);
+      return void guardarCarnet(r.aviso);
+    }
     if (edicion.tipo === 'termino') {
       const r = validarTermino(edicion.t);
       if ('error' in r) return setError(r.error);
@@ -91,7 +110,7 @@ export default function TextosAdmin() {
     <Pantalla>
       <BarraSuperior titulo="Textos de la app" onVolver={volver} />
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-        Cambiá el glosario y el recorrido de bienvenida. Lo ven todos los estudiantes al abrir la app, sin versión nueva. Si algo queda mal, podés volver al texto original.
+        Cambiá el glosario, el recorrido de bienvenida y el texto del carnet. Lo ven todos los estudiantes al abrir la app, sin versión nueva. Si algo queda mal, podés volver al texto original.
       </Text>
       <Mensaje texto={errorCarga} />
 
@@ -118,12 +137,30 @@ export default function TextosAdmin() {
         ))}
       </Tarjeta>
 
+      <Seccion>Carnet de socio</Seccion>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Lo que ve quien todavía no tiene carnet digital: el costo y cómo se habilita.</Text>
+      <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+        <Fila
+          titulo="Explicación del carnet"
+          detalle={avisoCarnet()}
+          derecha={hayAvisoCarnetPropio() ? <Insignia texto="Editado" color={colores.azul} fondo={fondos.tarjeta} /> : undefined}
+          onPress={() => { setError(null); setEdicion({ tipo: 'carnet', texto: avisoCarnet() }); }}
+          ultima
+        />
+      </Tarjeta>
+
       <Hoja
         visible={edicion != null}
-        titulo={edicion?.tipo === 'paso' ? 'Editar paso' : edicion?.tipo === 'termino' && edicion.indice == null ? 'Nuevo término' : 'Editar término'}
+        titulo={edicion?.tipo === 'carnet' ? 'Texto del carnet' : edicion?.tipo === 'paso' ? 'Editar paso' : edicion?.tipo === 'termino' && edicion.indice == null ? 'Nuevo término' : 'Editar término'}
         onCerrar={() => setEdicion(null)}
         pie={<Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} />}
       >
+        {edicion?.tipo === 'carnet' && (
+          <>
+            <Campo etiqueta="Explicación" value={edicion.texto} onChangeText={(texto) => setEdicion({ tipo: 'carnet', texto })} multiline maxLength={400} />
+            {hayAvisoCarnetPropio() && <Boton texto="Volver al texto original" variante="fantasma" icono="refresh" onPress={() => guardarCarnet(null)} deshabilitado={guardando} />}
+          </>
+        )}
         {edicion?.tipo === 'termino' && (
           <>
             <Campo etiqueta="Término" value={edicion.t.termino} onChangeText={(termino) => setEdicion({ ...edicion, t: { ...edicion.t, termino } })} maxLength={80} />

@@ -257,3 +257,13 @@ export async function cargarEstudiantes(): Promise<EstudianteRegistrado[]> {
   lanzar(error);
   return (data as EstudianteRegistrado[] | null) ?? [];
 }
+
+/** Da o quita el rol de administración o de validación de carnets. Solo admin; no sirve para el rol propio. */
+export async function cambiarRol(usuarioId: string, rol: 'estudiante' | 'validador' | 'admin'): Promise<void> {
+  if (MODO_DEMO) {
+    await esperar(150);
+    return; // En la demo no se guarda: no hay base.
+  }
+  const { error } = await supabase.rpc('cambiar_rol', { p_usuario: usuarioId, p_rol: rol });
+  lanzar(error);
+}

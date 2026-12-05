@@ -106,7 +106,7 @@ export async function cargarTextosAdmin(): Promise<{ clave: string; valor: unkno
 }
 
 /** Guarda un texto (valor null = volver al original de la app) y lo aplica ya en este celular. */
-export async function guardarTextoApp(clave: 'glosario' | 'recorrido', valor: unknown | null): Promise<void> {
+export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'carnet', valor: unknown | null): Promise<void> {
   if (MODO_DEMO) {
     await esperar(120);
     if (valor == null) textosDemo.delete(clave);
