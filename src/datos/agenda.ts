@@ -180,7 +180,19 @@ export function fechaCorta(iso: string) {
   return `${DIAS_CORTOS[(f.getDay() + 6) % 7]} ${f.getDate()} ${MESES[f.getMonth()]}`;
 }
 
+/**
+ * Una fecha sin hora se guarda al mediodía con 1 segundo (12:00:01): un examen
+ * cargado con hora siempre tiene 0 segundos, así que no se confunden.
+ */
+export const HORA_SIN_ESPECIFICAR = { horas: 12, minutos: 0, segundos: 1 };
+export function sinHora(iso: string) {
+  const f = new Date(iso);
+  return f.getHours() === HORA_SIN_ESPECIFICAR.horas && f.getMinutes() === HORA_SIN_ESPECIFICAR.minutos && f.getSeconds() === HORA_SIN_ESPECIFICAR.segundos;
+}
+
+/** "08:00", o "" si la fecha se cargó sin hora. */
 export function horaDe(iso: string) {
+  if (sinHora(iso)) return '';
   const f = new Date(iso);
   return `${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;
 }

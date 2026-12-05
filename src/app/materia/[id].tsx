@@ -103,13 +103,13 @@ export default function DetalleMateria() {
   // Hoja de evaluación abierta: una para editar o 'nueva'.
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
   // Con qué tipo arranca la evaluación nueva (Regu o Recu directos).
-  const [tipoNuevo, setTipoNuevo] = useState<'regularizacion' | 'recuperatorio' | undefined>(undefined);
+  const [tipoNuevo, setTipoNuevo] = useState<'regularizacion' | 'recuperatorio' | 'laboratorio' | undefined>(undefined);
   useEffect(() => {
     setConfirmarFirmaManual(false);
     setCambiandoEstado(false);
   }, [id]);
   useEffect(() => setConfirmarFirmaManual(false), [vista]);
-  const agregar = (tipo?: 'regularizacion' | 'recuperatorio') => {
+  const agregar = (tipo?: 'regularizacion' | 'recuperatorio' | 'laboratorio') => {
     setTipoNuevo(tipo);
     setEditando('nueva');
   };
@@ -496,6 +496,13 @@ export default function DetalleMateria() {
               })
             )}
           </Tarjeta>
+          {/* Laboratorio directo: si la materia lo tiene y todavía no cargó ninguna nota de lab. */}
+          {materia.tiene_laboratorio && evaluaciones?.id === materia.id && evaluaciones.lista && !evaluaciones.lista.some((e) => e.componente === 'laboratorio') && (
+            <Tarjeta estilo={{ marginTop: espacio.m }}>
+              <Text style={s.filaDetalle}>Esta materia tiene laboratorio. Cargá tu nota para que cuente en la firma.</Text>
+              <Boton texto="Agregar mi laboratorio" variante="secundario" compacto icono="flask-outline" onPress={() => agregar('laboratorio')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+            </Tarjeta>
+          )}
           {/* Regu y Recu directos: sin pasar por Agregar y elegir el tipo. */}
           {evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
             const lista = evaluaciones.lista!;

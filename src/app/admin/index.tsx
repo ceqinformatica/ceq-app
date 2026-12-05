@@ -38,6 +38,19 @@ export default function PanelAdmin() {
         </Tarjeta>
       )}
 
+      {(datos?.sugerencias_nuevas ?? 0) > 0 && (
+        <Tarjeta variante="celeste" onPress={() => router.push('/admin/sugerencias')} etiqueta="Leer las sugerencias sin leer">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
+            <Ionicons name="chatbubbles" size={22} color={colores.marino} />
+            <View style={{ flex: 1 }}>
+              <Text style={s.filaTitulo}>{datos!.sugerencias_nuevas === 1 ? '1 sugerencia sin leer' : `${datos!.sugerencias_nuevas} sugerencias sin leer`}</Text>
+              <Text style={s.filaDetalle}>Tocá para leerlas y responder.</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} />
+          </View>
+        </Tarjeta>
+      )}
+
       <View style={{ flexDirection: 'row', gap: espacio.m, marginBottom: espacio.l }}>
         <Boton texto="Nuevo aviso" icono="megaphone" onPress={() => router.push('/admin/aviso')} estilo={{ flex: 1 }} compacto />
         <Boton texto="Notificar" icono="notifications" variante="secundario" onPress={() => router.push('/admin/notificaciones?nueva=1')} estilo={{ flex: 1 }} compacto />

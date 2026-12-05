@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { nombreNivel } from '../components/academico';
 import { AnilloProgreso, BarraProgreso } from '../components/graficos';
-import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Dato, EstadoVacio, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
+import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Dato, EstadoVacio, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { cargarMalla } from '../datos/academico';
 import { usarDatos } from '../datos/usarDatos';
@@ -33,6 +33,8 @@ export default function Estadisticas() {
   const { datos: malla, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
 
   const columnas = useRef<ScrollViewInstance>(null);
+  // Los promedios se muestran con o sin los aplazos (que valen 1).
+  const [conAplazos, setConAplazos] = useState(true);
   const e = useMemo(
     () => (malla ? calcularEstadisticas(malla.materias, malla.grupos, malla.estados, malla.intentos, malla.unidad, malla.finalesPendientes) : null),
     [malla],
@@ -59,9 +61,14 @@ export default function Estadisticas() {
   }
 
   const unidad = UNIDAD[e.progreso.unidad];
+  const hayAplazos = e.aplazos > 0;
+  const verConAplazos = conAplazos && hayAplazos;
+  const general = verConAplazos || !hayAplazos ? e.promedio : e.promedioSinAplazos;
+  const ponderado = verConAplazos || !hayAplazos ? e.promedioPonderado : e.promedioPonderadoSinAplazos;
   const maxDist = Math.max(1, ...e.distribucion.map((d) => d.cantidad));
   const optFaltan = e.progreso.optativas.reduce((a, o) => a + Math.max(0, o.exigidas - o.aprobadas), 0);
   const oblFaltan = e.faltan - optFaltan;
+  const optProm = e.optativas ? (verConAplazos ? e.optativas.promedioConAplazos : e.optativas.promedio) : null;
 
   return (
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
@@ -84,15 +91,24 @@ export default function Estadisticas() {
         </Tarjeta>
         <Tarjeta variante="marino" estilo={est.celda}>
           <Text style={[s.etiqueta, { color: colores.celesteVivo }]}>Promedio general</Text>
-          <Text style={est.promedio} accessibilityLabel={`Promedio general ${prom2(e.promedio)}`}>{prom2(e.promedio)}</Text>
+          <Text style={est.promedio} accessibilityLabel={`Promedio general ${verConAplazos ? 'con' : 'sin'} aplazos ${prom2(general)}`}>{prom2(general)}</Text>
           <Text style={[s.filaDetalle, { color: colores.celeste }]}>
-            {e.promedio == null
+            {general == null
               ? 'Todavía no cargaste notas.'
               : [
-                  e.aplazos ? `Incluye ${e.aplazos} ${e.aplazos === 1 ? 'aplazo' : 'aplazos'}` : 'Sin aplazos',
-                  e.promedioPonderado != null ? `${prom2(e.promedioPonderado)} ponderado por ${unidad}` : null,
+                  verConAplazos ? (e.aplazos ? `Incluye ${e.aplazos} ${e.aplazos === 1 ? 'aplazo' : 'aplazos'}` : 'Sin aplazos') : 'No cuenta los aplazos',
+                  ponderado != null ? `${prom2(ponderado)} ponderado por ${unidad}` : null,
                 ].filter(Boolean).join(' · ')}
           </Text>
+          {e.aplazos > 0 && (
+            <View style={{ marginTop: espacio.m }}>
+              <Segmentado
+                opciones={[{ valor: 'con', texto: 'Con aplazos' }, { valor: 'sin', texto: 'Sin aplazos' }]}
+                valor={conAplazos ? 'con' : 'sin'}
+                onCambio={(v) => setConAplazos(v === 'con')}
+              />
+            </View>
+          )}
         </Tarjeta>
       </View>
 
@@ -115,6 +131,8 @@ export default function Estadisticas() {
             : `${e.finalesCalificados} ${e.finalesCalificados === 1 ? 'final calificado' : 'finales calificados'}. El porcentaje de aprobados es sobre esos.`}
         </Text>
       </Tarjeta>
+
+      <Boton texto="Ver cuántos finales me quedan por materia" variante="secundario" icono="school-outline" onPress={() => router.push('/finales-restantes')} estilo={{ marginTop: espacio.m }} />
 
       <Seccion>Cuánto te falta</Seccion>
       <Tarjeta variante="celeste">
@@ -201,8 +219,8 @@ export default function Estadisticas() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <Text style={[s.filaTitulo, { color: colores.marino }]}>{nombreNivel(n.nivel)}</Text>
               <Text style={s.filaDetalle}>
-                {n.aprobadas}/{n.total} aprobadas{n.promedio != null ? ' · promedio ' : ''}
-                {n.promedio != null && <Text style={{ fontFamily: fuentes.semibold, color: colorNota(n.promedio) }}>{prom2(n.promedio)}</Text>}
+                {n.aprobadas}/{n.total} aprobadas{(verConAplazos ? n.promedioConAplazos : n.promedio) != null ? ' · promedio ' : ''}
+                {(verConAplazos ? n.promedioConAplazos : n.promedio) != null && <Text style={{ fontFamily: fuentes.semibold, color: colorNota(verConAplazos ? n.promedioConAplazos : n.promedio) }}>{prom2(verConAplazos ? n.promedioConAplazos : n.promedio)}</Text>}
               </Text>
             </View>
             <BarraProgreso valor={(n.aprobadas / Math.max(1, n.total)) * 100} color={n.aprobadas === n.total ? colores.verde : colores.marino} />
@@ -214,8 +232,8 @@ export default function Estadisticas() {
               <Text style={[s.filaTitulo, { color: colores.marino }]}>Optativas</Text>
               <Text style={s.filaDetalle}>
                 {e.optativas.total > 0 ? `${e.optativas.aprobadas}/${e.optativas.total} aprobadas` : 'Sin mínimo en tu plan'}
-                {e.optativas.promedio != null ? ' · promedio ' : ''}
-                {e.optativas.promedio != null && <Text style={{ fontFamily: fuentes.semibold, color: colorNota(e.optativas.promedio) }}>{prom2(e.optativas.promedio)}</Text>}
+                {optProm != null ? ' · promedio ' : ''}
+                {optProm != null && <Text style={{ fontFamily: fuentes.semibold, color: colorNota(optProm) }}>{prom2(optProm)}</Text>}
               </Text>
             </View>
             {e.optativas.total > 0 && <BarraProgreso
@@ -227,7 +245,8 @@ export default function Estadisticas() {
       </Tarjeta>
 
       <Text style={[s.filaDetalle, { marginTop: espacio.s, marginBottom: espacio.l }]}>
-        El promedio general suma todas tus notas de final (escala 1 a 5): las de aprobación y también los aplazos, que valen 1. Los
+        Con aplazos, el promedio suma todas tus notas de final (escala 1 a 5), también los aplazos, que valen 1; sin aplazos, solo
+        las notas con que aprobaste. Lo mismo vale para el ponderado, los niveles y las optativas. Los
         seminarios no llevan nota y no entran. La evolución por semestre solo cuenta los finales cargados con su
         semestre, así que el acumulado puede no coincidir con el promedio general.
       </Text>
