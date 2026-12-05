@@ -11,16 +11,32 @@ ni de guardias.
 
 ## Estado
 
-Etapa 1 (base): login con Google o correo, desbloqueo con huella o rostro,
-perfil con carrera y plan, esquema completo de la base con seguridad por fila, y
-el cálculo de firma y de progreso con pruebas. Las pestañas Mi carrera, Firma,
-Agenda y CEQ muestran lo que viene en las próximas etapas.
+App en uso con estudiantes. Incluye: login con Google o correo, PIN y huella o
+rostro, malla con prerrequisitos y progreso, **Firma** (parciales, recuperatorio
+y regularización, con su promedio), **Finales** (llamados, historial, fechas
+oficiales), importación del extracto EALU, agenda y horario (con imagen para
+compartir), calendario académico, guía de trámites, carnet de socio con QR,
+avisos, encuestas, modo claro y oscuro, uso sin internet con caché, y recorrido
+de bienvenida. El panel de **administración** (`src/app/admin/`) maneja avisos y
+notificaciones push, socios y carnets, estudiantes y roles, carreras, planes,
+materias, reglamento, calendario, horarios y trámites.
+
+Notas de diseño:
+- La pestaña inferior **Firma** muestra "Mi carrera" a propósito; los parciales de cada materia están en su ficha.
+- Hay tres roles: `estudiante`, `validador` (solo verifica carnets) y `admin`.
+- La app es solo móvil (Android). La versión web de Expo sirve únicamente para
+  desarrollo: allí la sesión queda en `localStorage` sin cifrar, así que no
+  conviene publicarla tal cual.
+- Todos los perfiles de EAS (`eas.json`) apuntan al mismo proyecto de Supabase;
+  no hay un entorno de pruebas separado.
 
 ## Estructura
 
 ```
 src/app/          pantallas (Expo Router)
-  (tabs)/         Inicio, Mi carrera, Firma, Agenda, CEQ
+  (tabs)/         Inicio, Mi carrera (Firma), Agenda, CEQ
+  admin/          panel de administración (solo rol admin)
+  materia/        ficha de cada materia (estado, parciales, finales)
   login.tsx       entrar con Google o correo
   onboarding.tsx  elegir carrera y plan la primera vez
   perfil.tsx      datos, cambiar carrera, huella, cerrar sesión
