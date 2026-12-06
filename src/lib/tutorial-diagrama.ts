@@ -1,0 +1,49 @@
+/**
+ * Tutorial del diagrama de correlativas. Sale la primera vez que se abre el
+ * diagrama después de cada inicio de sesión (o al abrir la app). Acá solo hay
+ * datos y el recordatorio en memoria, sin React, para poder probarlos.
+ */
+
+export type IconoTutorial = 'git-network-outline' | 'color-filter-outline' | 'hand-left-outline' | 'resize-outline';
+
+export interface PasoTutorial {
+  id: string;
+  icono: IconoTutorial;
+  titulo: string;
+  texto: string;
+}
+
+export const PASOS_TUTORIAL: readonly PasoTutorial[] = [
+  {
+    id: 'lienzo',
+    icono: 'git-network-outline',
+    titulo: 'Tu carrera en un solo lienzo',
+    texto: 'Cada caja es una materia. Van por nivel, de arriba hacia abajo (un nivel puede ocupar más de una fila). Cada flecha va desde la correlativa hacia la materia que la pide.',
+  },
+  {
+    id: 'estados',
+    icono: 'color-filter-outline',
+    titulo: 'Cómo leer los colores',
+    texto: 'Azul lleno con tilde: aprobada. Borde azul: firmada o cursando. Borde punteado: ya podés cursarla. Gris con candado: todavía te falta algo.',
+  },
+  {
+    id: 'tocar',
+    icono: 'hand-left-outline',
+    titulo: 'Tocá una materia',
+    texto: 'Se marcan en azul todas las líneas de lo que necesitás desde el inicio y de lo que te habilita. Abajo te lo explicamos en palabras y podés abrir la materia.',
+  },
+  {
+    id: 'mover',
+    icono: 'resize-outline',
+    titulo: 'Moverte y acercar',
+    texto: 'Arrastrá con un dedo para moverte y pellizcá con dos para acercar o alejar. También tenés los botones + y − y el botón de la esquina para ver toda la carrera.',
+  },
+];
+
+let visto = false;
+
+/** ¿Ya se mostró en esta sesión? */
+export const tutorialVisto = () => visto;
+export const marcarTutorialVisto = () => { visto = true; };
+/** Al cerrar sesión o entrar con otra cuenta, vuelve a salir la próxima vez. */
+export const reiniciarTutorial = () => { visto = false; };

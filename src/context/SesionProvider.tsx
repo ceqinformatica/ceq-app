@@ -7,6 +7,7 @@ import { esErrorDeRed, textoError } from '../lib/errores';
 import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
 import { almacenSeguro } from '../lib/almacenSeguro';
 import { borrarPin, comprobarPin, fijarCuentaPin, guardarPin, pinActivo, reiniciarIntentosPin, type ResultadoPin } from '../lib/pinGuardado';
+import { reiniciarTutorial } from '../lib/tutorial-diagrama';
 import { supabase } from '../lib/supabase';
 import type { Perfil } from '../lib/tipos-db';
 
@@ -113,6 +114,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       if (evento === 'INITIAL_SESSION' && !nueva && sinConexionAlEmpezar.current) return;
       if (evento === 'SIGNED_OUT') {
         sinConexionAlEmpezar.current = false;
+        reiniciarTutorial();
         borrarCache();
         // El PIN NO se borra: es de esa cuenta en este celular y se vuelve a
         // pedir cuando entre de nuevo (ver pinGuardado).
@@ -122,6 +124,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       // huella en este celular, se bloquea ANTES de mostrar nada. Así cerrar
       // sesión y volver a entrar con Google no saltea el PIN.
       const entro = uid != null && uid !== uidSesion.current;
+      if (entro) reiniciarTutorial();
       uidSesion.current = uid;
       fijarCuentaPin(uid);
       const aplicar = (bloquear: boolean) => {

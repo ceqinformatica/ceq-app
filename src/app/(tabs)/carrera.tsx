@@ -6,7 +6,10 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'reac
 import { FichaMateria, nombreNivel, nota, type EstadoVisual } from '../../components/academico';
 import { useDisposicion } from '../../components/disposicion';
 import { AnilloProgreso, BarraProgreso } from '../../components/graficos';
-import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, Dato, EstadoVacio, Fila, Mensaje, Pantalla, s, Tarjeta } from '../../components/ui';
+import { Diagrama } from '../../components/Diagrama';
+import { TutorialDiagrama } from '../../components/TutorialDiagrama';
+import { marcarTutorialVisto, tutorialVisto } from '../../lib/tutorial-diagrama';
+import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, Dato, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { cargarMalla, guardarEstadosEnBloque, type CambioEstado } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
@@ -37,6 +40,18 @@ export default function Carrera() {
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
   const { datos: malla, cargando, error, refrescando, recargar, setDatos, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
+  /** 'materias' = la lista de siempre; 'diagrama' = lienzo con las correlativas. */
+  const [modo, setModoBase] = useState<'materias' | 'diagrama'>('materias');
+  const [tutorial, setTutorial] = useState(false);
+  /** Cambia entre la lista y el diagrama; la primera vez de cada sesión que se abre el diagrama sale el tutorial. */
+  const setModo = (m: 'materias' | 'diagrama') => {
+    setModoBase(m);
+    if (m === 'diagrama') setSeleccion(null);
+    if (m === 'diagrama' && !tutorialVisto()) {
+      marcarTutorialVisto();
+      setTutorial(true);
+    }
+  };
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [busqueda, setBusqueda] = useState('');
   /** null = modo normal; un Set = modo "Marcar varias" con las materias elegidas. */
@@ -61,6 +76,7 @@ export default function Carrera() {
   const hayMalla = malla != null;
   useEffect(() => {
     if (ver !== 'materias' || !hayMalla) return;
+    setModoBase('materias');
     const t = setTimeout(() => {
       try {
         const interno = refScroll.current?.getInnerViewRef();
@@ -224,7 +240,7 @@ export default function Carrera() {
 
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
-    <Pantalla refScroll={refScroll} cabecera={<CabeceraMarca titulo="Mi carrera" sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => router.push('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
+    <Pantalla refScroll={refScroll} scroll={modo !== 'diagrama'} estilo={modo === 'diagrama' ? { flex: 1 } : undefined} cabecera={<CabeceraMarca titulo="Mi carrera" sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => router.push('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
       {cargando && !malla ? (
         <Tarjeta estilo={{ marginTop: -espacio.xxl }}><Cargando texto="Cargando tu malla…" /></Tarjeta>
       ) : error && !malla ? (
@@ -235,9 +251,25 @@ export default function Carrera() {
         <Tarjeta estilo={{ marginTop: -espacio.xxl }}>
           <EstadoVacio icono="construct-outline" titulo="Malla en preparación" texto="El CEQ todavía está cargando las materias de tu plan. Volvé a mirar pronto." />
         </Tarjeta>
+      ) : malla && vista && modo === 'diagrama' ? (
+        <>
+          <Segmentado
+            estilo={{ marginTop: -espacio.xxl, marginBottom: espacio.m }}
+            opciones={[{ valor: 'materias', texto: 'Materias' }, { valor: 'diagrama', texto: 'Diagrama' }]}
+            valor={modo}
+            onCambio={setModo}
+          />
+          <Diagrama malla={malla} onAbrir={(id) => router.push(`/materia/${id}`)} onAyuda={() => setTutorial(true)} />
+        </>
       ) : malla && vista ? (
         <>
-          <Tarjeta estilo={{ marginTop: -espacio.xxl }} onPress={() => router.push('/estadisticas')} etiqueta="Ver promedio y estadísticas">
+          <Segmentado
+            estilo={{ marginTop: -espacio.xxl }}
+            opciones={[{ valor: 'materias', texto: 'Materias' }, { valor: 'diagrama', texto: 'Diagrama' }]}
+            valor={modo}
+            onCambio={setModo}
+          />
+          <Tarjeta onPress={() => router.push('/estadisticas')} etiqueta="Ver promedio y estadísticas">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.l }}>
               <AnilloProgreso porcentaje={vista.progreso.porcentaje} tamano={112} etiqueta="de la carrera" />
               <View style={{ flex: 1, gap: espacio.m }}>
@@ -391,6 +423,8 @@ export default function Carrera() {
         </>
       ) : null}
     </Pantalla>
+
+      <TutorialDiagrama visible={tutorial} onCerrar={() => setTutorial(false)} />
 
       {seleccion && (
         <View style={est.barra}>
