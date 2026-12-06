@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { FichaMateria, nombreNivel, nota, type EstadoVisual } from '../../components/academico';
 import { useDisposicion } from '../../components/disposicion';
 import { AnilloProgreso, BarraProgreso } from '../../components/graficos';
@@ -40,6 +40,18 @@ export default function Carrera() {
   const [busqueda, setBusqueda] = useState('');
   /** null = modo normal; un Set = modo "Marcar varias" con las materias elegidas. */
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null);
+  // El botón Atrás del celular cancela "Marcar varias" en vez de cambiar de pestaña.
+  const eligiendo = seleccion != null;
+  useFocusEffect(
+    useCallback(() => {
+      if (!eligiendo) return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        setSeleccion(null);
+        return true;
+      });
+      return () => sub.remove();
+    }, [eligiendo]),
+  );
   const [guardando, setGuardando] = useState(false);
   const [aviso, setAviso] = useState<{ texto: string; deshacer?: CambioEstado[]; error?: boolean } | null>(null);
 

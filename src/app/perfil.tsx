@@ -122,7 +122,7 @@ export default function Perfil() {
           simple
           icono="moon-outline"
           titulo="Modo oscuro"
-          detalle={preferencia === 'sistema' ? 'Sigue el modo de tu celular.' : undefined}
+          detalle={preferencia === 'sistema' ? 'Ahora sigue el modo de tu celular.' : 'Elegido por vos. Tocá "Usar el modo del celular" para volver.'}
           derecha={<Interruptor valor={oscuro} onCambio={(v) => cambiarTema(v ? 'oscuro' : 'claro')} etiqueta="Modo oscuro" />}
         />
         {preferencia !== 'sistema' && (
@@ -137,7 +137,8 @@ export default function Perfil() {
             // Se vuelve a las pestañas y ahí se abre el recorrido.
             if (router.canGoBack()) router.back();
             else router.replace('/');
-            recorrido.iniciar();
+            // Un momento después, cuando el perfil ya se cerró: así la ventana no se pierde en la transición.
+            setTimeout(() => recorrido.iniciar(), 350);
           }}
         />
         <Fila simple icono="log-out-outline" titulo="Cerrar sesión" onPress={async () => setErrorSalir(await salir())} ultima />

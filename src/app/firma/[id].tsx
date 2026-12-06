@@ -87,9 +87,15 @@ export default function Parciales() {
   }
 
   const { materia, regla } = datos;
-  const sem = semaforoVisible(resultado);
+  // Si la materia ya figura con firma (guardada o importada), manda eso: el estado no se contradice
+  // con el cálculo en vivo aunque falten parciales o el laboratorio por cargar.
+  const yaFirmada = datos.estadoMateria === 'firmada';
+  const sem = yaFirmada ? 'verde' : semaforoVisible(resultado);
   const c = coloresSemaforo[sem];
-  const tituloEstado = resultado.firma ? '¡Llegás a la firma!' : c.nombre;
+  const tituloEstado = yaFirmada ? 'Ya firmaste' : resultado.firma ? '¡Llegás a la firma!' : c.nombre;
+  const resumenEstado = yaFirmada
+    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || datos.evaluacionesDb.length === 0 ? '' : 'Los parciales que cargaste acá no cambian tu firma. '}Falta el final.`
+    : resumenFirma(resultado);
   const conLab = tieneLab(datos.evaluacionesDb);
   const combinado = conLab && regla.modoLaboratorio === 'combinado';
   const cantTeoria = datos.evaluacionesDb.filter(esParcialTeorico).length;
@@ -164,7 +170,7 @@ export default function Parciales() {
           <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: sem === 'verde' ? '#8FD0F3' : sem === 'amarillo' ? '#E3EAF1' : sem === 'rojo' ? '#FF8F86' : fondos.celeste }} />
           <Text style={{ ...texto.display, color: colores.blanco, fontSize: 28 }}>{tituloEstado}</Text>
         </View>
-        <Text style={{ ...texto.cuerpo, color: colores.cielo, marginTop: espacio.xs }}>{resumenFirma(resultado)}</Text>
+        <Text style={{ ...texto.cuerpo, color: colores.cielo, marginTop: espacio.xs }}>{resumenEstado}</Text>
         {!datos.reglaOficial && (
           <View style={{ flexDirection: 'row', gap: 6, marginTop: espacio.m, alignItems: 'center' }}>
             <Ionicons name="information-circle-outline" size={15} color={colores.celeste} />
@@ -181,7 +187,7 @@ export default function Parciales() {
             : 'Cursás esta materia en el semestre opuesto: rendís los parciales de nuevo y los finales, sin recuperatorio. Tu laboratorio y tu asistencia siguen valiendo.'} />
       )}
       <Seccion accion={{ texto: '+ Agregar', onPress: () => { setTipoNuevo(undefined); setEditando('nueva'); } }}>Evaluaciones</Seccion>
-      {materia.tiene_laboratorio && !conLab && datos.evaluacionesDb.length > 0 && (
+      {!yaFirmada && materia.tiene_laboratorio && !conLab && datos.evaluacionesDb.length > 0 && (
         <Tarjeta estilo={{ marginBottom: espacio.m }}>
           <Text style={s.filaDetalle}>Esta materia tiene laboratorio. Cargá tu nota para que cuente en la firma.</Text>
           <Boton texto="Agregar mi laboratorio" variante="secundario" compacto icono="flask-outline" onPress={() => { setTipoNuevo('laboratorio'); setEditando('nueva'); }} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />

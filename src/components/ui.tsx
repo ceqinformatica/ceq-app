@@ -243,7 +243,7 @@ export function Seccion({ children, accion, estilo, icono }: { children: ReactNo
       {accion && (
         <Pressable onPress={accion.onPress} hitSlop={10} accessibilityRole="link" style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2 }}>
           <Text style={s.enlace}>{accion.texto}</Text>
-          {!accion.texto.startsWith('+') && <Ionicons name="chevron-forward" size={14} color={colores.azul} />}
+          {!accion.texto.startsWith('+') && <Ionicons name="chevron-forward" size={14} color={colores.azul} accessible={false} importantForAccessibility="no" />}
         </Pressable>
       )}
     </Aparecer>
@@ -639,6 +639,7 @@ export function Hoja({ visible, titulo, onCerrar, children, pie }: { visible: bo
   // pegada abajo y de 600 de ancho dejaba los costados sin oscurecer y,
   // con poca altura, el botón de enviar quedaba fuera de la pantalla.
   const { tablet } = useDisposicion();
+  const { oscuro } = useTema();
   const { height } = useWindowDimensions();
   const centrada = tablet;
   const estiloHoja: ViewStyle = centrada
@@ -681,7 +682,7 @@ export function Hoja({ visible, titulo, onCerrar, children, pie }: { visible: bo
               <Ionicons name="close" size={18} color={colores.textoSuave} />
             </Pressable>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false} style={{ flexShrink: 1 }}>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={centrada} indicatorStyle={oscuro ? 'white' : 'default'} style={{ flexShrink: 1 }}>
             {mostrado.children}
           </ScrollView>
           {mostrado.pie != null && <View style={{ paddingTop: espacio.m }}>{mostrado.pie}</View>}

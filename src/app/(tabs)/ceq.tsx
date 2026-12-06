@@ -108,7 +108,7 @@ export default function Ceq() {
         />
       </Tarjeta>
 
-      <Seccion icono="newspaper-outline" accion={{ texto: 'Ver todas', onPress: () => router.push('/avisos') }}>Noticias</Seccion>
+      <Seccion icono="newspaper-outline" accion={{ texto: 'Ver todos', onPress: () => router.push('/avisos') }}>Avisos del CEQ</Seccion>
       {cargando && !datos ? (
         <Tarjeta><Esqueleto alto={14} ancho="70%" /><Esqueleto alto={12} estilo={{ marginTop: 10 }} /></Tarjeta>
       ) : datos?.avisos.length ? (
