@@ -18,7 +18,7 @@ export const PASOS_TUTORIAL: readonly PasoTutorial[] = [
     id: 'lienzo',
     icono: 'git-network-outline',
     titulo: 'Tu carrera en un solo lienzo',
-    texto: 'Cada caja es una materia y cada fila es un nivel, de arriba hacia abajo. Las flechas van desde la materia que pide hacia la que la necesita.',
+    texto: 'Cada caja es una materia. Van por nivel, de arriba hacia abajo (un nivel puede ocupar más de una fila). Cada flecha va desde la correlativa hacia la materia que la pide.',
   },
   {
     id: 'estados',

@@ -146,7 +146,7 @@ test('la cadena de una materia separa lo que necesita de lo que abre', () => {
 /** Arma las materias y correlativas igual que el seed de producción (generar_seed.py). */
 function planComoEnProduccion(plan: any) {
   type Fila = { id: string; nombre: string; nivel: number; pre: string[]; optativa: boolean; grupo: string | null };
-  const filas: Fila[] = (plan.materias as unknown[][]).map((r, i) => ({ id: `m${i}`, nombre: String(r[1]), nivel: Number(r[0]), pre: (r[r.length - 1] as string[]) ?? [], optativa: false, grupo: null }));
+  const filas: Fila[] = (plan.materias as unknown[][]).map((r, i) => ({ id: `m${i}`, nombre: String(r[1]), nivel: Number(r[0]), pre: (r[6] as string[]) ?? [], optativa: false, grupo: null }));
   const grupos: any[] = plan.optativas?.grupos ?? [];
   const porMateria = new Map<string, any>();
   for (const g of grupos) for (const n of g.materias ?? []) porMateria.set(n, g);

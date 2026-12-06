@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, Text, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
@@ -210,7 +210,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
           style={[est.lienzo, { width: diagrama.ancho, height: diagrama.alto, opacity: lista ? 1 : 0, transform: [{ translateX: tx }, { translateY: ty }, { scale: esc }] }]}
         >
           {lineasOrdenadas.map(({ l, on }, i) => (
-            <Linea key={`${l.desde}-${l.hacia}-${i}`} l={l} color={on ? tinta : gris} grosor={on ? 3 : 1.4} opacidad={cadena && !on ? 0.6 : 1} />
+            <Linea key={`${l.desde}>${l.hacia}`} l={l} color={on ? tinta : gris} grosor={on ? 3 : 1.4} opacidad={cadena && !on ? 0.6 : 1} />
           ))}
           {diagrama.niveles.map((n) => (
             <View key={n.nivel} style={[est.nivel, { top: n.y + 13 }]} pointerEvents="none">
@@ -242,6 +242,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                   foco && { borderWidth: 4, borderStyle: 'solid', borderColor: colores.marino, backgroundColor: fondos.superficieBlanca },
                 ]}
               >
+                {c.optativa && <Text style={est.etiquetaOpt} pointerEvents="none">Optativa</Text>}
                 <Ionicons name={ICONOS[estado]} size={17} color={aprobada && !foco ? colores.blanco : estado === 'bloqueada' && !foco ? colores.textoTenue : colores.marino} style={{ marginRight: 6 }} />
                 <Text style={[est.cajaTexto, foco ? { color: colores.texto } : texto, estado === 'bloqueada' && !foco && { color: colores.textoTenue }]} numberOfLines={3}>
                   {nombreDe.get(c.id)}
@@ -269,12 +270,15 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
 
       <View style={est.panel}>
         {elegida && info ? (
-          <ScrollView style={{ maxHeight: 190 }} showsVerticalScrollIndicator={false} nestedScrollEnabled {...ZONA_HORIZONTAL}>
+          <ScrollView key={elegida} style={{ maxHeight: 190 }} showsVerticalScrollIndicator={false} nestedScrollEnabled {...ZONA_HORIZONTAL}>
             <Text style={est.panelTitulo} numberOfLines={2}>{nombreDe.get(elegida)}</Text>
             <Text style={est.panelSub}>{cajaDe.get(elegida)?.nivel}º nivel · {NOMBRES[estadoDe(elegida)]}</Text>
 
             <Text style={est.seccion}>Para cursarla necesitás</Text>
             {diagrama.sinLineas.has(elegida) && <Text style={est.panelSub}>Pide muchas materias, por eso en el diagrama no se dibujan sus líneas.</Text>}
+            {(diagrama.noDibujadas.get(elegida) ?? 0) > 0 && (
+              <Text style={est.panelSub}>{diagrama.noDibujadas.get(elegida)} {diagrama.noDibujadas.get(elegida) === 1 ? 'correlativa no se dibuja' : 'correlativas no se dibujan'} porque {diagrama.noDibujadas.get(elegida) === 1 ? 'está' : 'están'} más abajo en el diagrama. Están en la lista de abajo.</Text>
+            )}
             {info.total === 0 ? (
               <Text style={est.panelTexto}>Nada: no tiene correlativas de otras materias.</Text>
             ) : (
@@ -316,7 +320,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
 }
 
 /** Una línea del diagrama hecha con vistas finitas (sin dibujar un bitmap enorme): tramos, saltitos y punta de flecha. */
-function Linea({ l, color, grosor, opacidad }: { l: LineaDiagrama; color: string; grosor: number; opacidad: number }) {
+const Linea = React.memo(function Linea({ l, color, grosor, opacidad }: { l: LineaDiagrama; color: string; grosor: number; opacidad: number }) {
   const [px, py] = l.punta;
   return (
     <>
@@ -350,7 +354,7 @@ function Linea({ l, color, grosor, opacidad }: { l: LineaDiagrama; color: string
       />
     </>
   );
-}
+});
 
 const est = crearEstilos(() => ({
   marco: { flex: 1, minHeight: 200, backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, overflow: 'hidden' },
@@ -369,6 +373,7 @@ const est = crearEstilos(() => ({
   panelSub: { fontFamily: fuentes.medium, fontSize: 13, color: colores.textoSuave, marginBottom: 4 },
   panelTexto: { fontFamily: fuentes.regular, fontSize: 14, lineHeight: 20, color: colores.texto },
   seccion: { fontFamily: fuentes.bold, fontSize: 13, color: colores.textoSuave, marginTop: espacio.m, marginBottom: 2, textTransform: 'uppercase' },
+  etiquetaOpt: { position: 'absolute', top: -15, left: 8, fontSize: 11, fontWeight: '600', color: colores.textoTenue },
   requisito: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingVertical: 2 },
   requisitoEstado: { fontFamily: fuentes.medium, fontSize: 12, color: colores.textoSuave },
 }));

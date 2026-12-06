@@ -22,8 +22,8 @@ const ARRIBA = 40;
 const CARRIL = 10;
 export const RADIO_SALTO = 6;
 /** Separación entre puntos de salida (abajo de una caja) y de llegada (arriba de otra). */
-const SALIDA = 16;
-const LLEGADA_BASE = 9;
+const SALIDA = 20;
+const LLEGADA_BASE = 13;
 const LLEGADA_PASO = 18;
 export const ALTO_PUNTA = 10;
 const PASILLO_MINIMO = 52;
@@ -38,6 +38,7 @@ export interface CajaDiagrama {
   y: number; // arriba
   w: number;
   h: number;
+  optativa: boolean;
 }
 
 /** Un pedazo recto de línea: desde (x, y) hacia la derecha (horizontal) o hacia abajo (vertical). */
@@ -69,6 +70,8 @@ export interface Diagrama {
   niveles: { nivel: number; y: number }[];
   /** Materias que piden demasiadas correlativas y no dibujan líneas. */
   sinLineas: Set<string>;
+  /** Correlativas que no se dibujan porque la materia que las pide quedó en una fila más arriba (optativas). */
+  noDibujadas: Map<string, number>;
   ancho: number;
   alto: number;
 }
@@ -123,10 +126,13 @@ export function armarDiagrama(materias: Materia[], prerrequisitos: Prerrequisito
       .sort((p, q) => calcular(p.m.id, new Set()) - calcular(q.m.id, new Set()) || Number(!!p.m.grupoOptativaId) - Number(!!q.m.grupoOptativaId) || p.i - q.i)
       .map(({ m }) => m.id);
     // Una materia que pide otra del mismo nivel va en una fila de más abajo.
+    // Las optativas van en filas propias, separadas de las obligatorias.
+    const esOpt = (id: string) => !!info.get(id)?.grupoOptativaId;
     let actual: string[] = [];
     for (const id of ids) {
       const pideDeLaFila = requisitosDelNivel(id).some((r) => actual.includes(r));
-      if (actual.length >= COLUMNAS_MAXIMAS || pideDeLaFila) {
+      const cambiaTipo = actual.length > 0 && esOpt(id) !== esOpt(actual[actual.length - 1]);
+      if (actual.length >= COLUMNAS_MAXIMAS || pideDeLaFila || cambiaTipo) {
         filas.push({ nivel: n, ids: actual });
         actual = [];
       }
@@ -143,6 +149,10 @@ export function armarDiagrama(materias: Materia[], prerrequisitos: Prerrequisito
   const cuantas = new Map<string, number>();
   for (const p of dibujables) cuantas.set(p.materiaId, (cuantas.get(p.materiaId) ?? 0) + 1);
   const sinLineas = new Set([...cuantas].filter(([, n]) => n > MAXIMO_LINEAS_POR_MATERIA).map(([id]) => id));
+  const noDibujadas = new Map<string, number>();
+  for (const p of validas) {
+    if ((filaDe.get(p.requiereId) as number) >= (filaDe.get(p.materiaId) as number)) noDibujadas.set(p.materiaId, (noDibujadas.get(p.materiaId) ?? 0) + 1);
+  }
   const aristasBase = dibujables.filter((p) => !sinLineas.has(p.materiaId));
 
   const columnas = Math.min(COLUMNAS_MAXIMAS, Math.max(4, ...filas.map((f) => f.ids.length)));
@@ -327,14 +337,14 @@ export function armarDiagrama(materias: Materia[], prerrequisitos: Prerrequisito
 
   const cajas: CajaDiagrama[] = materias.map((m) => ({
     id: m.id, nivel: m.semestre, columna: columna.get(m.id) as number,
-    x: colX(columna.get(m.id) as number), y: filaY[filaDe.get(m.id) as number], w: ANCHO_CAJA, h: ALTO_CAJA,
+    x: colX(columna.get(m.id) as number), y: filaY[filaDe.get(m.id) as number], w: ANCHO_CAJA, h: ALTO_CAJA, optativa: !!m.grupoOptativaId,
   }));
   const lineas: LineaDiagrama[] = aristas.map((e, i) => ({
     desde: e.a, hacia: e.b, tipo: e.tipo, puntos: e.puntos, ...cortar(e, i), punta: [e.puntos[e.puntos.length - 1][0], filaY[e.f2]],
   }));
   const marcas: { nivel: number; y: number }[] = [];
   filas.forEach((f, i) => { if (!marcas.length || marcas[marcas.length - 1].nivel !== f.nivel) marcas.push({ nivel: f.nivel, y: filaY[i] }); });
-  return { cajas, lineas, niveles: marcas, sinLineas, ancho, alto };
+  return { cajas, lineas, niveles: marcas, sinLineas, noDibujadas, ancho, alto };
 }
 
 export interface Cadena {
