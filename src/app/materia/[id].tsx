@@ -7,6 +7,7 @@ import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { Glosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
+import { avisoFirmaSinRespaldo } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -207,6 +208,11 @@ export default function DetalleMateria() {
     const estado = over?.estado ?? estadoElegido;
     const notaNum = over ? over.nota : notaElegida;
     if (!malla || !id) return false;
+    // Aprobada pide la nota: sin ella la materia quedaría aprobada sin contar en el promedio.
+    if (estado === 'aprobada' && notaNum == null && !seminario) {
+      setMsg({ tipo: 'error', texto: 'Falta tu nota final (de 1 a 5). Escribila para guardar la materia como aprobada.' });
+      return false;
+    }
     setGuardando(true);
     setMsg(null);
     try {
@@ -376,7 +382,8 @@ export default function DetalleMateria() {
             estilo={{ marginTop: espacio.m }}
           />
           {!notaValida && <Mensaje texto="La nota va de 1 a 5." />}
-          <Boton texto="Guardar" icono="checkmark" onPress={() => guardar()} cargando={guardando} deshabilitado={!cambio || !notaValida} />
+          {notaNum == null && <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Escribí tu nota final (de 1 a 5) para poder guardar.</Text>}
+          <Boton texto="Guardar" icono="checkmark" onPress={() => guardar()} cargando={guardando} deshabilitado={!cambio || !notaValida || notaNum == null} />
           <Boton texto="Prefiero registrar cada final" variante="fantasma" compacto icono="create-outline" onPress={() => elegirSoloNota(false)} />
         </>
       )}
@@ -545,11 +552,18 @@ export default function DetalleMateria() {
           )}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
           {/* Con firma ya guardada: si los parciales cambiaron, se avisa en vez de dejar un número viejo. */}
-          {firmaGuardada != null && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
+          {(firmaGuardada != null || actual?.estado === 'firmada') && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
             const f = firmaEstimada;
+            // Firmada pero con parciales o laboratorio sin cargar: la firma no tiene respaldo en las notas.
+            // (Si faltó a un parcial, manda el mensaje de la Regu de más abajo.)
+            const lista = evaluaciones.lista!;
+            if (!f.puede && !(lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !lista.some(esRegularizacion))) {
+              const aviso = avisoFirmaSinRespaldo(lista, materia.tiene_laboratorio, (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
+              if (aviso) return <Mensaje tipo="info" texto={aviso} />;
+            }
             // Solo se compara con todos los parciales cargados: con alguno pendiente el promedio es parcial.
-            const distinta = !!f.completa && f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
-            if (distinta && f.puede) {
+            const distinta = firmaGuardada != null && !!f.completa && f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
+            if (distinta && f.puede && firmaGuardada != null) {
               return (
                 <Tarjeta estilo={{ marginTop: espacio.m }}>
                   <Text style={s.cuerpo}>Tu firma guardada ya no coincide</Text>
@@ -558,11 +572,11 @@ export default function DetalleMateria() {
                 </Tarjeta>
               );
             }
-            if (distinta) {
+            if (distinta && firmaGuardada != null) {
               return <Mensaje tipo="info" texto={`Con tus parciales de hoy no llegás a la firma, pero tenés guardada ${pct(firmaGuardada)}. Si cambiaste una nota por error, corregila.`} />;
             }
             if (evaluaciones.lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !evaluaciones.lista.some(esRegularizacion)) {
-              return <Mensaje tipo="info" texto={`Marcaste que faltaste a un parcial: tu firma guardada (${pct(firmaGuardada)}) puede no ser la actual. Cargá tu Regu para actualizarla.`} />;
+              return <Mensaje tipo="info" texto={`Marcaste que faltaste a un parcial: tu firma guardada${firmaGuardada != null ? ` (${pct(firmaGuardada)})` : ''} puede no ser la actual. Cargá tu Regu para actualizarla.`} />;
             }
             return null;
           })()}

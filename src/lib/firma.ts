@@ -296,3 +296,28 @@ export function promedioFirma(r: Pick<ResultadoFirma, 'teoria' | 'laboratorio'>,
   // (90,5 → 91). El 1e-9 cubre lo que pierde el punto flotante.
   return Math.round(crudo + 1e-9);
 }
+
+/**
+ * Aviso cuando la materia figura como firmada pero las notas cargadas no la
+ * respaldan todavía (falta un parcial o el laboratorio). null si no falta nada.
+ */
+export function avisoFirmaSinRespaldo<E extends { componente: string; rendida: boolean; falto?: boolean | null }>(
+  evals: E[],
+  tieneLaboratorio: boolean,
+  esParcial: (e: E) => boolean,
+): string | null {
+  // Firma manual sin ninguna nota cargada: no hay nada con qué contrastarla.
+  if (!evals.some((e) => e.rendida)) return null;
+  return textoFirmaSinRespaldo(
+    evals.filter((e) => esParcial(e) && !e.rendida && !e.falto).length,
+    tieneLaboratorio && !evals.some((e) => e.componente === 'laboratorio' && e.rendida),
+  );
+}
+
+export function textoFirmaSinRespaldo(parcialesPendientes: number, faltaLaboratorio: boolean): string | null {
+  const partes: string[] = [];
+  if (parcialesPendientes > 0) partes.push(parcialesPendientes === 1 ? 'un parcial' : `${parcialesPendientes} parciales`);
+  if (faltaLaboratorio) partes.push('la nota del laboratorio');
+  if (!partes.length) return null;
+  return `Esta materia figura como firmada, pero tus notas todavía no lo muestran: falta cargar ${partes.join(' y ')}. Completalas para comprobar que tu firma coincide.`;
+}

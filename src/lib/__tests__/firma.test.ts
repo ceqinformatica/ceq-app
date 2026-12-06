@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluarAsistencia, evaluarComponente, evaluarFirma, pesosIguales, porcentajeEvaluacion, promedioFirma, promedioPonderado, type Evaluacion, type ReglaFirma } from '../firma.ts';
+import { avisoFirmaSinRespaldo, textoFirmaSinRespaldo, evaluarAsistencia, evaluarComponente, evaluarFirma, pesosIguales, porcentajeEvaluacion, promedioFirma, promedioPonderado, type Evaluacion, type ReglaFirma } from '../firma.ts';
 
 const ev = (o: Partial<Evaluacion>): Evaluacion => ({ nombre: 'x', componente: 'teoria', ponderacion: 0, rendida: true, ...o });
 
@@ -156,4 +156,21 @@ test('promedio de firma: (teoría + laboratorio) / 2 si los dos habilitan', () =
   assert.equal(promedioFirma(firma([e('teoria', 100), e('teoria', 100), e('teoria', 0, false)], false)), null);
   // Con un parcial pendiente que todavía puede bajarla, no se da por cerrada.
   assert.equal(promedioFirma(firma([e('teoria', 55), e('teoria', 0, false), e('laboratorio', 80)])), null);
+});
+
+test('textoFirmaSinRespaldo: avisa qué falta y calla si no falta nada', () => {
+  assert.equal(textoFirmaSinRespaldo(0, false), null);
+  assert.match(textoFirmaSinRespaldo(1, true)!, /un parcial y la nota del laboratorio/);
+  assert.match(textoFirmaSinRespaldo(2, false)!, /2 parciales/);
+});
+
+test('avisoFirmaSinRespaldo: cuenta parciales y laboratorio sin nota', () => {
+  const parcial = (rendida: boolean, falto = false) => ({ componente: 'teoria', rendida, falto });
+  const lab = (rendida: boolean) => ({ componente: 'laboratorio', rendida, falto: false });
+  const esParcial = (e: { componente: string }) => e.componente === 'teoria';
+  assert.equal(avisoFirmaSinRespaldo([parcial(false), parcial(false)], false, esParcial), null);
+  assert.match(avisoFirmaSinRespaldo([parcial(true), parcial(false)], false, esParcial)!, /un parcial/);
+  assert.match(avisoFirmaSinRespaldo([parcial(true), parcial(true), lab(false)], true, esParcial)!, /laboratorio/);
+  assert.equal(avisoFirmaSinRespaldo([parcial(true), parcial(true), lab(true)], true, esParcial), null);
+  assert.equal(avisoFirmaSinRespaldo([parcial(true), parcial(false, true)], false, esParcial), null);
 });
