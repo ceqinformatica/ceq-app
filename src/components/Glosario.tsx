@@ -39,18 +39,20 @@ export function Glosario() {
   const insets = useSafeAreaInsets();
   return (
     <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Glosario de términos"
-        onPress={() => setAbierto(true)}
-        style={({ pressed }) => ({
-          position: 'absolute', right: espacio.l, bottom: espacio.l + insets.bottom, flexDirection: 'row', alignItems: 'center', gap: 6,
-          backgroundColor: colores.azul, borderRadius: 999, paddingVertical: 10, paddingHorizontal: 14, opacity: pressed ? 0.8 : 1,
-        })}
-      >
-        <Ionicons name="book-outline" size={18} color="#FFFFFF" />
-        <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: '#FFFFFF' }}>Glosario</Text>
-      </Pressable>
+      {/* Redondo y chico para tapar lo menos posible; mientras la hoja está abierta se oculta. */}
+      {!abierto && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Glosario de términos"
+          onPress={() => setAbierto(true)}
+          style={({ pressed }) => ({
+            position: 'absolute', right: espacio.m, bottom: espacio.m + insets.bottom, width: 44, height: 44, alignItems: 'center', justifyContent: 'center',
+            backgroundColor: colores.azul, borderRadius: 22, opacity: pressed ? 0.8 : 0.92,
+          })}
+        >
+          <Ionicons name="book-outline" size={20} color="#FFFFFF" />
+        </Pressable>
+      )}
       <HojaGlosario visible={abierto} onCerrar={() => setAbierto(false)} />
     </>
   );

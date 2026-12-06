@@ -123,7 +123,7 @@ export default function Estadisticas() {
           <Dato valor={String(e.finalesRendidos)} etiqueta="Finales rendidos" estilo={est.dato} />
           <Dato valor={e.efectividad == null ? '—' : `${e.efectividad}%`} etiqueta="Aprobados (con nota)" estilo={est.dato} />
           <Dato valor={String(e.aplazos)} etiqueta="Aplazos" color={e.aplazos ? colores.rojo : colores.marino} estilo={est.dato} />
-          <Dato valor={e.promedioFirma == null ? '—' : `${numero(e.promedioFirma)}%`} etiqueta="Promedio de firma" estilo={est.dato} />
+          <Dato valor={e.promedioFirma == null ? '—' : `${numero(e.promedioFirma)}%`} etiqueta="Promedio de tus firmas guardadas" estilo={est.dato} />
         </View>
         <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>
           {e.finalesPendientes
