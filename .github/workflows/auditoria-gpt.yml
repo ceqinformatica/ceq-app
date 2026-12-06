@@ -1,0 +1,84 @@
+# Auditoría automática con GPT (GitHub Models, gratis, sin claves de API):
+# manda el diff de cada PR a un modelo GPT y publica la revisión como comentario.
+# Usa solo el GITHUB_TOKEN con el permiso `models: read`.
+name: Auditoría GPT
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+  models: read
+
+concurrency:
+  group: auditoria-gpt-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  auditar:
+    name: Revisión con GPT
+    # Los PR de forks no reciben token con permisos de escritura.
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR: ${{ github.event.pull_request.number }}
+      MODELO: openai/gpt-4.1
+      # El nivel gratis limita los tokens de entrada: se recorta el diff.
+      MAX_CHARS: "24000"
+    steps:
+      - name: Auditar el PR
+        run: |
+          set -euo pipefail
+          gh api -H "Accept: application/vnd.github.v3.diff" \
+            "repos/${{ github.repository }}/pulls/$PR" > diff.txt
+          # Sin ruido: lockfiles, capturas, generados.
+          python3 - <<'PY'
+          import re, os
+          txt = open('diff.txt', encoding='utf-8', errors='replace').read()
+          partes = re.split(r'(?m)^(?=diff --git )', txt)
+          ignorar = re.compile(r'package-lock\.json|\.(png|jpg|jpeg|gif|webp|apk|bundle|lock)\b|^diff --git a/(shots|assets)/', re.M)
+          keep = [p for p in partes if p and not ignorar.search(p.split('\n', 1)[0])]
+          out = ''.join(keep)
+          maxc = int(os.environ['MAX_CHARS'])
+          recortado = len(out) > maxc
+          if recortado:
+              out = out[:maxc] + '\n[... diff recortado ...]'
+          open('diff_recortado.txt', 'w').write(out)
+          open('recortado.flag', 'w').write('1' if recortado else '0')
+          PY
+          if [ ! -s diff_recortado.txt ]; then echo "Sin cambios revisables."; exit 0; fi
+          jq -n --rawfile diff diff_recortado.txt --arg modelo "$MODELO" '{
+            model: $modelo, temperature: 0.2, max_tokens: 1500,
+            messages: [
+              {role: "system", content: "Eres un auditor de código senior. Revisas un PR de una app Expo/React Native con Supabase (app del centro de estudiantes CEQ). Responde SIEMPRE en español, breve y concreto. Busca solo problemas reales: bugs, errores de lógica, fallos de seguridad (RLS, secretos, validación, inyección), manejo de errores y casos borde. No comentes estilo ni nimiedades ni inventes problemas. Formato: una línea de veredicto (✅ sin problemas graves / ⚠️ hay observaciones), luego una lista de hallazgos con archivo y gravedad (alta/media/baja). Si no hay nada, dilo en una línea."},
+              {role: "user", content: ("Diff del PR:\n\n" + $diff)}
+            ]}' > req.json
+          code=$(curl -sS -o resp.json -w '%{http_code}' \
+            https://models.github.ai/inference/chat/completions \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: application/json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            --data @req.json || true)
+          if [ "$code" != "200" ]; then
+            echo "GitHub Models respondió $code (límite gratis o servicio caído):"; head -c 500 resp.json
+            body="### 🤖 Auditoría GPT"$'\n\n'"No se pudo completar la revisión automática (HTTP $code). No bloquea el PR."
+          else
+            review=$(jq -r '.choices[0].message.content // "Sin respuesta del modelo."' resp.json)
+            nota=""
+            if [ "$(cat recortado.flag)" = "1" ]; then nota=$'\n\n'"_El diff era grande y se recortó; la revisión es parcial._"; fi
+            body="### 🤖 Auditoría GPT ($MODELO)"$'\n\n'"$review$nota"$'\n\n'"<sub>Revisión automática gratuita sobre el último commit; no reemplaza la auditoría Opus.</sub>"
+          fi
+          marca='<!-- auditoria-gpt -->'
+          body="$marca"$'\n'"$body"
+          # Actualiza el comentario anterior en vez de apilar uno nuevo.
+          id=$(gh api "repos/${{ github.repository }}/issues/$PR/comments?per_page=100" \
+            --jq "[.[] | select(.body | startswith(\"$marca\"))][0].id // empty")
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${{ github.repository }}/issues/comments/$id" -f body="$body" >/dev/null
+          else
+            gh api -X POST "repos/${{ github.repository }}/issues/$PR/comments" -f body="$body" >/dev/null
+          fi
