@@ -67,7 +67,10 @@ jobs:
             echo "GitHub Models respondió $code (límite gratis o servicio caído):"; head -c 500 resp.json
             body="### 🤖 Auditoría GPT"$'\n\n'"No se pudo completar la revisión automática (HTTP $code). No bloquea el PR."
           else
-            review=$(jq -r '.choices[0].message.content // "Sin respuesta del modelo."' resp.json)
+            if ! review=$(jq -r '.choices[0].message.content // "Sin respuesta del modelo."' resp.json); then
+              echo "Respuesta no válida:"; head -c 500 resp.json
+              review="No se pudo leer la respuesta del modelo."
+            fi
             nota=""
             if [ "$(cat recortado.flag)" = "1" ]; then nota=$'\n\n'"_El diff era grande y se recortó; la revisión es parcial._"; fi
             body="### 🤖 Auditoría GPT ($MODELO)"$'\n\n'"$review$nota"$'\n\n'"<sub>Revisión automática gratuita sobre el último commit; no reemplaza la auditoría Opus.</sub>"
