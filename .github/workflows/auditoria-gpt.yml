@@ -60,7 +60,7 @@ jobs:
           code=$(curl -sS -o resp.json -w '%{http_code}' \
             https://models.github.ai/inference/chat/completions \
             -H "Authorization: Bearer $GH_TOKEN" \
-            -H "Content-Type: application/json" \
+            -H "Content-Type: application/json" -H "Accept: application/vnd.github+json" \
             -H "X-GitHub-Api-Version: 2022-11-28" \
             --data @req.json || true)
           if [ "$code" != "200" ]; then
@@ -68,7 +68,7 @@ jobs:
             body="### 🤖 Auditoría GPT"$'\n\n'"No se pudo completar la revisión automática (HTTP $code). No bloquea el PR."
           else
             if ! review=$(jq -r '.choices[0].message.content // "Sin respuesta del modelo."' resp.json); then
-              echo "Respuesta no válida:"; head -c 500 resp.json
+              echo "Respuesta no válida (HTTP $code):"; head -c 500 resp.json; echo; wc -c req.json
               review="No se pudo leer la respuesta del modelo."
             fi
             nota=""
