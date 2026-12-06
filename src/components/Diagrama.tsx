@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Animated, PanResponder, Pressable, ScrollView, Text, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
+import { Animated, PanResponder, Pressable, ScrollView, Text, useWindowDimensions, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
 import { ALTO_PUNTA, armarDiagrama, cadenaDe, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
@@ -11,6 +11,8 @@ import type { EstadoVisual } from './academico';
 import { Boton, type NombreIcono } from './ui';
 
 const MIN_ESCALA = 0.18;
+/** Solo para "ver toda la carrera" (las cajas se ven chicas, pero entra todo). */
+const MIN_ESCALA_TODO = 0.08;
 const MAX_ESCALA = 1.6;
 const MARGEN = 12;
 
@@ -89,6 +91,11 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   /** Escala en que entra todo el ancho de la carrera. */
   const escalaAjustada = () => limitar((vista.current.w - 2 * MARGEN) / medidas.current.ancho, MIN_ESCALA, MAX_ESCALA);
   const ajustar = () => poner(MARGEN, MARGEN, escalaAjustada());
+  /** Escala en que entra la carrera completa (ancho y alto): para ver todo de un vistazo. */
+  const ajustarTodo = () => {
+    const s = limitar(Math.min((vista.current.w - 2 * MARGEN) / medidas.current.ancho, (vista.current.h - 2 * MARGEN) / medidas.current.alto), MIN_ESCALA_TODO, MAX_ESCALA);
+    poner(MARGEN, MARGEN, s);
+  };
   /** Acerca o aleja alrededor de un punto del marco. */
   const zoomEn = (px: number, py: number, nueva: number) => {
     const { x, y, s } = pos.current;
@@ -219,12 +226,16 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     </Pressable>
   );
 
+  const { height: altoPantalla } = useWindowDimensions();
+  /** Alto fijo de la ficha: el lienzo no cambia de tamaño ni salta al elegir una materia. */
+  const altoPanel = limitar(Math.round(altoPantalla * 0.3), 130, 260);
   const centro = () => ({ x: vista.current.w / 2, y: vista.current.h / 2 });
   const tinta = colores.marino;
   const gris = colores.textoTenue;
 
   return (
     <View style={{ flex: 1, gap: espacio.s }}>
+      <View style={est.area}>
       <View ref={marco} onLayout={alMedir} style={est.marco} {...ZONA_HORIZONTAL} {...respondedor.panHandlers}>
         <Animated.View
           style={[est.lienzo, { width: diagrama.ancho, height: diagrama.alto, opacity: lista ? 1 : 0, transform: [{ translateX: tx }, { translateY: ty }, { scale: esc }] }]}
@@ -274,10 +285,12 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
             );
           })}
         </Animated.View>
+      </View>
+        {/* Los botones están fuera del lienzo que responde a los dedos, así el dedo del celular los toca sin que el lienzo se los robe. */}
         <View style={est.zoom} pointerEvents="box-none">
           {botonZoom('add', 'Acercar', () => zoomEn(centro().x, centro().y, pos.current.s * 1.35))}
           {botonZoom('remove', 'Alejar', () => zoomEn(centro().x, centro().y, pos.current.s / 1.35))}
-          {botonZoom('scan-outline', 'Ver toda la carrera', ajustar)}
+          {botonZoom('scan-outline', 'Ver toda la carrera', ajustarTodo)}
           {onAyuda && botonZoom('help-outline', 'Cómo se usa el diagrama', onAyuda)}
         </View>
       </View>
@@ -291,12 +304,17 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
         ))}
       </View>
 
-      <View style={est.panel}>
+      <View style={[est.panel, { height: altoPanel }]}>
         {elegida && info ? (
-          <ScrollView key={elegida} style={{ maxHeight: 190 }} showsVerticalScrollIndicator={false} nestedScrollEnabled {...ZONA_HORIZONTAL}>
-            <Text style={est.panelTitulo} numberOfLines={2}>{nombreDe.get(elegida)}</Text>
-            <Text style={est.panelSub}>{cajaDe.get(elegida)?.nivel}º nivel · {NOMBRES[estadoDe(elegida)]}</Text>
-
+          <>
+            <View style={est.panelCabecera}>
+              <View style={{ flex: 1 }}>
+                <Text style={est.panelTitulo} numberOfLines={2}>{nombreDe.get(elegida)}</Text>
+                <Text style={est.panelSub}>{cajaDe.get(elegida)?.nivel}º nivel · {NOMBRES[estadoDe(elegida)]}</Text>
+              </View>
+              <Boton texto="Abrir" compacto onPress={() => onAbrir(elegida)} />
+            </View>
+          <ScrollView key={elegida} style={{ flex: 1 }} showsVerticalScrollIndicator nestedScrollEnabled {...ZONA_HORIZONTAL}>
             <Text style={est.seccion}>Para cursarla necesitás</Text>
             {diagrama.sinLineas.has(elegida) && <Text style={est.panelSub}>Pide muchas materias, por eso en el diagrama no se dibujan sus líneas.</Text>}
             {(diagrama.noDibujadas.get(elegida) ?? 0) > 0 && (
@@ -332,8 +350,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
               {info.abre.length ? info.abre.map((p) => nombreDe.get(p.id)).join(', ') : 'Ninguna materia.'}
               {info.masAdelante > 0 ? ` Más adelante, abre ${info.masAdelante} ${info.masAdelante === 1 ? 'materia más' : 'materias más'}.` : ''}
             </Text>
-            <Boton texto="Abrir materia" compacto onPress={() => onAbrir(elegida)} estilo={{ marginTop: espacio.m }} />
           </ScrollView>
+          </>
         ) : (
           <Text style={est.panelTexto}>Tocá una materia para ver todo lo que necesitás desde el inicio y qué te habilita. Arrastrá para moverte y pellizcá para acercar.</Text>
         )}
@@ -371,7 +389,8 @@ const Linea = React.memo(function Linea({ l, color, grosor, opacidad }: { l: Lin
 });
 
 const est = crearEstilos(() => ({
-  marco: { flex: 1, minHeight: 200, userSelect: 'none', backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, overflow: 'hidden' },
+  area: { flex: 1, minHeight: 200 },
+  marco: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, userSelect: 'none', backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, overflow: 'hidden' },
   lienzo: { position: 'absolute', left: 0, top: 0, transformOrigin: '0% 0%' },
   nivel: { position: 'absolute', left: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   nivelTexto: { fontFamily: fuentes.bold, fontSize: 15, color: colores.textoSuave },
@@ -382,6 +401,7 @@ const est = crearEstilos(() => ({
   leyenda: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, paddingHorizontal: espacio.xs },
   leyendaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   leyendaTexto: { fontFamily: fuentes.medium, fontSize: 11.5, color: colores.textoSuave },
+  panelCabecera: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingBottom: espacio.xs },
   panel: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, paddingHorizontal: espacio.l, paddingVertical: espacio.m, gap: 2 },
   panelTitulo: { fontFamily: fuentes.bold, fontSize: 17, color: colores.texto },
   panelSub: { fontFamily: fuentes.medium, fontSize: 13, color: colores.textoSuave, marginBottom: 4 },
