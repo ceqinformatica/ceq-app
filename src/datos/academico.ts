@@ -172,7 +172,11 @@ async function bajarFirmaGuardadaSinRespaldo(materiaId: string) {
   if (!m || esSeminario(m.nombre)) return;
   const { data: reglas } = await supabase.from('reglas_firma').select('*').eq('plan_id', m.plan_id);
   const motivo = await motivoNoPuedeFirmar(materiaId, (reglas ?? []) as ReglaFirmaDb[], m.tiene_laboratorio);
-  if (motivo) await guardarEstadoMateria(materiaId, 'cursando', null);
+  if (motivo) {
+    // Cursando y sin el promedio de firma viejo: así coincide con lo que se ve y no queda un 55 % suelto.
+    const r = await supabase.from('materias_estudiante').update({ estado: 'cursando', promedio_firma: null, nota_final: null }).eq('materia_id', materiaId);
+    lanzar(r.error);
+  }
 }
 
 /** Por qué no se puede marcar esta materia como firmada ahora (o null si se puede). */
@@ -182,7 +186,7 @@ export async function motivoNoPuedeFirmar(materiaId: string, reglas: ReglaFirmaD
 }
 
 /**
- * Las materias guardadas como firmadas de este semestre cuyas notas no lo
+ * Las materias guardadas como firmadas cuyas notas no lo
  * respaldan se muestran como cursando (y sin "Firmaste con X %") en todas las
  * pantallas. No se toca lo guardado: al cargar lo que falta, vuelve sola.
  */
@@ -190,7 +194,7 @@ async function bajarFirmasSinRespaldo(estados: Map<string, EstadoEstudiante>, ma
   const ids = materiasDb
     .filter((m) => {
       const e = estados.get(m.id);
-      // La firma conservada en el semestre opuesto y las de semestres anteriores no se recalculan.
+      // La firma conservada en el semestre opuesto (y al recursar) no se recalcula.
       return e?.estado === 'firmada' && !e.semestreOpuesto && !e.puedeDeshacerRecursada && !esSeminario(m.nombre);
     })
     .map((m) => m.id);
