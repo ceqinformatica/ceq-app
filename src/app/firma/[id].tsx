@@ -14,7 +14,7 @@ import {
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { evaluarFirma, porcentajeEvaluacion, promedioFirma, faltaLaboratorio, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -119,7 +119,8 @@ export default function Parciales() {
         asistenciaLab: conAsistenciaSupuesta(aAsistencia(datos.asistenciaLab)),
       }).firma
     : resultado.firma;
-  const puedeGuardar = firmaConAsistencia && promedio != null;
+  // Con laboratorio sin nota todavía no se firma: se pide cargarlo.
+  const puedeGuardar = firmaConAsistencia && promedio != null && !faltaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio);
   // Asistencia cumplida o todavía sin cargar (no se descarta lo que no se sabe).
   const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(
     (a) => a == null || a.porcentaje == null || a.porcentaje >= a.minimo,

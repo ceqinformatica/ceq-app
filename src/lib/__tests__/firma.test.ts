@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avisoFirmaSinRespaldo, textoFirmaSinRespaldo, evaluarAsistencia, evaluarComponente, evaluarFirma, pesosIguales, porcentajeEvaluacion, promedioFirma, promedioPonderado, type Evaluacion, type ReglaFirma } from '../firma.ts';
+import { faltaLaboratorio, avisoFirmaSinRespaldo, textoFirmaSinRespaldo, evaluarAsistencia, evaluarComponente, evaluarFirma, pesosIguales, porcentajeEvaluacion, promedioFirma, promedioPonderado, type Evaluacion, type ReglaFirma } from '../firma.ts';
 
 const ev = (o: Partial<Evaluacion>): Evaluacion => ({ nombre: 'x', componente: 'teoria', ponderacion: 0, rendida: true, ...o });
 
@@ -178,4 +178,11 @@ test('avisoFirmaSinRespaldo: cuenta parciales y laboratorio sin nota', () => {
   assert.match(avisoFirmaSinRespaldo([parcial(true), parcial(true), lab(false)], true, esParcial)!, /laboratorio/);
   assert.equal(avisoFirmaSinRespaldo([parcial(true), parcial(true), lab(true)], true, esParcial), null);
   assert.equal(avisoFirmaSinRespaldo([parcial(true), parcial(false, true)], false, esParcial), null);
+});
+
+test('faltaLaboratorio: solo si la materia tiene laboratorio y no cargó su nota', () => {
+  assert.equal(faltaLaboratorio([{ componente: 'teoria', rendida: true }], false), false);
+  assert.equal(faltaLaboratorio([{ componente: 'teoria', rendida: true }], true), true);
+  assert.equal(faltaLaboratorio([{ componente: 'laboratorio', rendida: false }], true), true);
+  assert.equal(faltaLaboratorio([{ componente: 'laboratorio', rendida: true }], true), false);
 });

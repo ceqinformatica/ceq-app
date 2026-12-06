@@ -7,7 +7,7 @@ import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { Glosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { avisoFirmaSinRespaldo } from '../../lib/firma';
+import { faltaLaboratorio } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -156,7 +156,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: r.firma && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: r.firma && prom != null && !faltaLaboratorio(f.evaluacionesDb, materia?.tiene_laboratorio ?? false), faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -368,6 +368,7 @@ export default function DetalleMateria() {
       {vista === 'finales' && !soloNota && (
         <>
           <TarjetaFinales
+            validarFirma={() => (malla ? motivoNoPuedeFirmar(id!, malla.reglas, materia.tiene_laboratorio) : Promise.resolve(null))}
             key={versionFinales}
             materiaId={materia.id}
             nivel={materia.semestre}
@@ -567,12 +568,6 @@ export default function DetalleMateria() {
           {(firmaGuardada != null || actual?.estado === 'firmada') && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
             const f = firmaEstimada;
             // Firmada pero con parciales o laboratorio sin cargar: la firma no tiene respaldo en las notas.
-            // (Si faltó a un parcial, manda el mensaje de la Regu de más abajo.)
-            const lista = evaluaciones.lista!;
-            if (!f.puede && !(lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !lista.some(esRegularizacion))) {
-              const aviso = avisoFirmaSinRespaldo(lista, materia.tiene_laboratorio, (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
-              if (aviso) return <Mensaje tipo="info" texto={aviso} />;
-            }
             // Solo se compara con todos los parciales cargados: con alguno pendiente el promedio es parcial.
             const distinta = firmaGuardada != null && !!f.completa && f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
             if (distinta && f.puede && firmaGuardada != null) {
@@ -614,7 +609,7 @@ export default function DetalleMateria() {
             otrasRecuRegu={(evaluaciones?.lista ?? []).filter((e) => (esRecuperatorio(e) || esRegularizacion(e)) && e.rendida && (editando === 'nueva' || e.id !== editando?.id)).length}
           />
           {/* Un solo botón de firma: "Guardar firma" (arriba). Esto es solo para quien ya firmó y no cargó parciales. */}
-          {guardado !== 'firmada' && guardado !== 'aprobada' && firmaEstimada?.id === materia.id && !(firmaGuardada == null && firmaEstimada?.id === materia.id && firmaEstimada.valor != null && !firmaEstimada.error && firmaEstimada.puede) && (
+          {guardado !== 'firmada' && guardado !== 'aprobada' && !evaluaciones?.lista?.some((e) => e.rendida) && firmaEstimada?.id === materia.id && !(firmaGuardada == null && firmaEstimada?.id === materia.id && firmaEstimada.valor != null && !firmaEstimada.error && firmaEstimada.puede) && (
             confirmarFirmaManual ? (
               <Tarjeta estilo={{ marginTop: espacio.s }}>
                 <Text style={s.cuerpo}>¿Ya firmaste esta materia?</Text>

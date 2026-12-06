@@ -301,6 +301,11 @@ export function promedioFirma(r: Pick<ResultadoFirma, 'teoria' | 'laboratorio'>,
  * Aviso cuando la materia figura como firmada pero las notas cargadas no la
  * respaldan todavía (falta un parcial o el laboratorio). null si no falta nada.
  */
+/** La materia tiene laboratorio y todavía no cargó esa nota: la firma no se puede dar por hecha. */
+export function faltaLaboratorio(evals: { componente: string; rendida: boolean }[], tieneLaboratorio: boolean): boolean {
+  return tieneLaboratorio && !evals.some((e) => e.componente === 'laboratorio' && e.rendida);
+}
+
 export function avisoFirmaSinRespaldo<E extends { componente: string; rendida: boolean; falto?: boolean | null }>(
   evals: E[],
   tieneLaboratorio: boolean,
@@ -312,7 +317,7 @@ export function avisoFirmaSinRespaldo<E extends { componente: string; rendida: b
   if (!evals.some((e) => e.rendida)) return null;
   return textoFirmaSinRespaldo(
     evals.filter((e) => esParcial(e) && !e.rendida && !e.falto).length,
-    tieneLaboratorio && !evals.some((e) => e.componente === 'laboratorio' && e.rendida),
+    faltaLaboratorio(evals, tieneLaboratorio),
     bloqueo,
   );
 }
