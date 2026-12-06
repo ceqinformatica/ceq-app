@@ -10,7 +10,9 @@ import { colores, coloresEstado, crearEstilos, espacio, fondos, fuentes, radio }
 import type { EstadoVisual } from './academico';
 import { Boton, type NombreIcono } from './ui';
 
-const MIN_ESCALA = 0.08;
+const MIN_ESCALA = 0.18;
+/** Solo para "ver toda la carrera" (las cajas se ven chicas, pero entra todo). */
+const MIN_ESCALA_TODO = 0.08;
 const MAX_ESCALA = 1.6;
 const MARGEN = 12;
 
@@ -91,7 +93,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const ajustar = () => poner(MARGEN, MARGEN, escalaAjustada());
   /** Escala en que entra la carrera completa (ancho y alto): para ver todo de un vistazo. */
   const ajustarTodo = () => {
-    const s = limitar(Math.min((vista.current.w - 2 * MARGEN) / medidas.current.ancho, (vista.current.h - 2 * MARGEN) / medidas.current.alto), MIN_ESCALA, MAX_ESCALA);
+    const s = limitar(Math.min((vista.current.w - 2 * MARGEN) / medidas.current.ancho, (vista.current.h - 2 * MARGEN) / medidas.current.alto), MIN_ESCALA_TODO, MAX_ESCALA);
     poner(MARGEN, MARGEN, s);
   };
   /** Acerca o aleja alrededor de un punto del marco. */
@@ -226,7 +228,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
 
   const { height: altoPantalla } = useWindowDimensions();
   /** Alto fijo de la ficha: el lienzo no cambia de tamaño ni salta al elegir una materia. */
-  const altoPanel = limitar(Math.round(altoPantalla * 0.3), 150, 260);
+  const altoPanel = limitar(Math.round(altoPantalla * 0.3), 130, 260);
   const centro = () => ({ x: vista.current.w / 2, y: vista.current.h / 2 });
   const tinta = colores.marino;
   const gris = colores.textoTenue;
