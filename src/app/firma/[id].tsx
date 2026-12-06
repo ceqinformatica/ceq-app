@@ -14,7 +14,7 @@ import {
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { evaluarFirma, porcentajeEvaluacion, promedioFirma, textoFirmaSinRespaldo, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -93,8 +93,15 @@ export default function Parciales() {
   const sem = yaFirmada ? 'verde' : semaforoVisible(resultado);
   const c = coloresSemaforo[sem];
   const tituloEstado = yaFirmada ? 'Ya firmaste' : resultado.firma ? '¡Llegás a la firma!' : c.nombre;
+  // Firmada a mano (o importada) con parciales todavía sin cargar: se avisa en vez de mostrar una firma sin respaldo.
+  const avisoSinRespaldo = yaFirmada && !resultado.firma && datos.evaluacionesDb.some((e) => e.rendida)
+    ? textoFirmaSinRespaldo(
+        datos.evaluacionesDb.filter((e) => esParcialTeorico(e) && !e.rendida && !e.falto).length,
+        materia.tiene_laboratorio && !datos.evaluacionesDb.some((e) => e.componente === 'laboratorio'),
+      )
+    : null;
   const resumenEstado = yaFirmada
-    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || datos.evaluacionesDb.length === 0 ? '' : 'Los parciales que cargaste acá no cambian tu firma. '}Falta el final.`
+    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}Falta el final.`
     : resumenFirma(resultado);
   const conLab = tieneLab(datos.evaluacionesDb);
   const combinado = conLab && regla.modoLaboratorio === 'combinado';
@@ -178,6 +185,8 @@ export default function Parciales() {
           </View>
         )}
       </View>
+
+      {avisoSinRespaldo && <Mensaje tipo="info" texto={avisoSinRespaldo} />}
 
       {datos.semestreOpuesto && (
         <Mensaje tipo="info" texto={datos.estadoMateria === 'firmada' && datos.recienRecursada

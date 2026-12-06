@@ -7,10 +7,10 @@ import { CabeceraMarca, Cargando, EstadoVacio, Fila, Insignia, Pantalla, s, Secc
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
-import { evaluarFirma } from '../../lib/firma';
+import { evaluarFirma, textoFirmaSinRespaldo } from '../../lib/firma';
 import { esSeminario } from '../../lib/progreso';
 import { colores, coloresEstado, coloresSemaforo, espacio, fondos, fuentes } from '../../tema';
-import { finalNecesario } from '../../lib/reglamento-fcq';
+import { esRecuperatorio, esRegularizacion, finalNecesario } from '../../lib/reglamento-fcq';
 import { periodoDe } from '../../lib/finales';
 import { useTema } from '../../context/TemaProvider';
 import { Grilla } from '../../components/disposicion';
@@ -47,7 +47,13 @@ async function cargar(planId: string, carreraId?: string | null) {
       asistenciaLab: aAsistencia(f.asistenciaLab),
     });
     const firmada = estadoDe(m.id) === 'firmada';
-    return [{ materia: m, resultado, semaforo: semaforoVisible(resultado), cargadas: f.evaluaciones.length, firmada, promedioFirma: malla.estados.get(m.id)?.promedioFirma ?? null }];
+    const sinRespaldo = firmada && !resultado.firma && f.evaluacionesDb.some((e) => e.rendida)
+      ? textoFirmaSinRespaldo(
+          f.evaluacionesDb.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e) && !e.rendida && !e.falto).length,
+          m.tiene_laboratorio && !f.evaluacionesDb.some((e) => e.componente === 'laboratorio'),
+        )
+      : null;
+    return [{ materia: m, resultado, semaforo: semaforoVisible(resultado), cargadas: f.evaluaciones.length, firmada, promedioFirma: malla.estados.get(m.id)?.promedioFirma ?? null, sinRespaldo }];
   });
   return { actuales, anteriores };
 }
@@ -88,7 +94,7 @@ export default function Parciales() {
             />
           </Tarjeta>
         ) : (
-          <Grilla>{(datos?.actuales ?? []).map(({ materia, resultado, semaforo, cargadas, firmada, promedioFirma }) => {
+          <Grilla>{(datos?.actuales ?? []).map(({ materia, resultado, semaforo, cargadas, firmada, promedioFirma, sinRespaldo }) => {
             const c = coloresSemaforo[semaforo];
             const necesario = firmada && promedioFirma != null ? finalNecesario(promedioFirma) : null;
             return (
@@ -108,6 +114,12 @@ export default function Parciales() {
                     ? <Insignia texto="Firma" icono={coloresEstado.firmada.icono} color={coloresEstado.firmada.texto} fondo={coloresEstado.firmada.fondo} />
                     : <InsigniaSemaforo semaforo={semaforo} firma={resultado.firma} />}
                 </View>
+                {sinRespaldo ? (
+                  <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
+                    <Ionicons name="alert-circle-outline" size={16} color={colores.amarillo} />
+                    <Text style={[s.filaDetalle, { flex: 1 }]}>{sinRespaldo}</Text>
+                  </View>
+                ) : null}
                 {cargadas > 0 || !firmada ? (
                   <View style={{ flexDirection: 'row', gap: espacio.l, marginTop: espacio.m }}>
                     <Medidor titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} marca={resultado.teoria.minimoReglamento} />

@@ -157,3 +157,10 @@ test('promedio de firma: (teoría + laboratorio) / 2 si los dos habilitan', () =
   // Con un parcial pendiente que todavía puede bajarla, no se da por cerrada.
   assert.equal(promedioFirma(firma([e('teoria', 55), e('teoria', 0, false), e('laboratorio', 80)])), null);
 });
+
+import { textoFirmaSinRespaldo } from '../firma.ts';
+test('textoFirmaSinRespaldo: avisa qué falta y calla si no falta nada', () => {
+  assert.equal(textoFirmaSinRespaldo(0, false), null);
+  assert.match(textoFirmaSinRespaldo(1, true)!, /un parcial y la nota del laboratorio/);
+  assert.match(textoFirmaSinRespaldo(2, false)!, /2 parciales/);
+});
