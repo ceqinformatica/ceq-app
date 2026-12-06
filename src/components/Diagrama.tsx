@@ -1,10 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Fragment, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Animated, PanResponder, Pressable, ScrollView, Text, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
-import Svg, { Path, Polygon } from 'react-native-svg';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
-import { armarDiagrama, cadenaDe, type CajaDiagrama } from '../lib/diagrama';
+import { ALTO_PUNTA, armarDiagrama, cadenaDe, RADIO_SALTO, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import { requisitosFaltantes } from '../lib/progreso';
 import { colores, coloresEstado, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
@@ -40,8 +39,19 @@ const limitar = (n: number, min: number, max: number) => Math.min(max, Math.max(
  */
 export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (id: string) => void; onAyuda?: () => void }) {
   useTema();
-  const diagrama = useMemo(() => armarDiagrama(malla.materias, malla.prerrequisitos), [malla.materias, malla.prerrequisitos]);
+  // El diseño solo se recalcula si cambian las materias o las correlativas (no cada vez que se vuelve a cargar la malla).
+  const firma = useMemo(
+    () => malla.materias.map((m) => `${m.id}:${m.semestre}:${m.grupoOptativaId ?? ''}`).join(',') + '|' + malla.prerrequisitos.map((p) => `${p.materiaId}>${p.requiereId}`).join(','),
+    [malla.materias, malla.prerrequisitos],
+  );
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const diagrama = useMemo(() => armarDiagrama(malla.materias, malla.prerrequisitos), [firma]);
   const cajaDe = useMemo(() => new Map(diagrama.cajas.map((c) => [c.id, c])), [diagrama]);
+  // Todas las correlativas del plan (también las que no se dibujan), para la cadena y la ventanita.
+  const relaciones = useMemo(() => {
+    const existe = new Set(malla.materias.map((m) => m.id));
+    return malla.prerrequisitos.filter((p) => existe.has(p.materiaId) && existe.has(p.requiereId)).map((p) => ({ desde: p.requiereId, hacia: p.materiaId, tipo: p.tipo }));
+  }, [malla.materias, malla.prerrequisitos]);
   const nombreDe = useMemo(() => new Map(malla.materiasDb.map((m) => [m.id, m.nombre])), [malla.materiasDb]);
 
   const estadoDe = (id: string): EstadoVisual => {
@@ -51,7 +61,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   };
 
   const [elegida, setElegida] = useState<string | null>(null);
-  const cadena = useMemo(() => (elegida ? cadenaDe(elegida, diagrama.lineas) : null), [elegida, diagrama.lineas]);
+  const cadena = useMemo(() => (elegida ? cadenaDe(elegida, relaciones) : null), [elegida, relaciones]);
 
   // --- Mover y acercar -------------------------------------------------
   const tx = useRef(new Animated.Value(0)).current;
@@ -62,9 +72,12 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const marco = useRef<ComponentRef<typeof View>>(null);
   const [lista, setLista] = useState(false);
 
+  // El PanResponder se crea una sola vez: lee siempre el diagrama actual desde esta referencia.
+  const medidas = useRef({ ancho: diagrama.ancho, alto: diagrama.alto });
+  medidas.current = { ancho: diagrama.ancho, alto: diagrama.alto };
   const poner = (x: number, y: number, s: number) => {
-    const ancho = diagrama.ancho * s;
-    const alto = diagrama.alto * s;
+    const ancho = medidas.current.ancho * s;
+    const alto = medidas.current.alto * s;
     // Que el lienzo no se pierda de vista: si es más chico que el marco, queda centrado.
     const nx = ancho + 2 * MARGEN <= vista.current.w ? (vista.current.w - ancho) / 2 : limitar(x, vista.current.w - ancho - MARGEN, MARGEN);
     const ny = alto + 2 * MARGEN <= vista.current.h ? (vista.current.h - alto) / 2 : limitar(y, vista.current.h - alto - MARGEN, MARGEN);
@@ -74,7 +87,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     esc.setValue(s);
   };
   /** Escala en que entra todo el ancho de la carrera. */
-  const escalaAjustada = () => limitar((vista.current.w - 2 * MARGEN) / diagrama.ancho, MIN_ESCALA, MAX_ESCALA);
+  const escalaAjustada = () => limitar((vista.current.w - 2 * MARGEN) / medidas.current.ancho, MIN_ESCALA, MAX_ESCALA);
   const ajustar = () => poner(MARGEN, MARGEN, escalaAjustada());
   /** Acerca o aleja alrededor de un punto del marco. */
   const zoomEn = (px: number, py: number, nueva: number) => {
@@ -151,7 +164,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
       poner(pos.current.x, pos.current.y, pos.current.s);
     }
   };
-  useEffect(() => { if (lista) ajustar(); }, [diagrama]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (lista) ajustar(); }, [diagrama.ancho, diagrama.alto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const elegir = (c: CajaDiagrama) => {
     if (elegida === c.id) { setElegida(null); return; }
@@ -162,14 +175,14 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   // --- Dibujo --------------------------------------------------------------
   const enCadena = (id: string) => !cadena || cadena.todas.has(id);
   const lineasOrdenadas = useMemo(() => {
-    const resaltada = (l: { desde: string; hacia: string }) => !!cadena && cadena.todas.has(l.desde) && cadena.todas.has(l.hacia);
-    return [...diagrama.lineas.map((l) => ({ l, on: resaltada(l) }))].sort((a, b) => Number(a.on) - Number(b.on));
+    const resaltada = (l: LineaDiagrama) => !!cadena && cadena.todas.has(l.desde) && cadena.todas.has(l.hacia);
+    return diagrama.lineas.map((l) => ({ l, on: resaltada(l) })).sort((a, b) => Number(a.on) - Number(b.on));
   }, [diagrama.lineas, cadena]);
 
   // --- Ventanita de abajo ------------------------------------------------
   const info = useMemo(() => {
     if (!elegida || !cadena) return null;
-    const directos = (campo: 'hacia' | 'desde', otro: 'desde' | 'hacia') => diagrama.lineas.filter((l) => l[campo] === elegida).map((l) => ({ id: l[otro], tipo: l.tipo }));
+    const directos = (campo: 'hacia' | 'desde', otro: 'desde' | 'hacia') => relaciones.filter((l) => l[campo] === elegida).map((l) => ({ id: l[otro], tipo: l.tipo }));
     const nivelDe = (id: string) => cajaDe.get(id)?.nivel ?? 0;
     // Todo lo que hace falta desde el inicio, por nivel.
     const porNivel = new Map<number, string[]>();
@@ -178,7 +191,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     const sinAprobar = [...cadena.antes].filter((id) => malla.estados.get(id)?.estado !== 'aprobada').length;
     const abre = directos('desde', 'hacia');
     return { pide: directos('hacia', 'desde'), abre, masAdelante: cadena.despues.size - abre.length, desdeElInicio, total: cadena.antes.size, sinAprobar };
-  }, [elegida, cadena, diagrama.lineas, cajaDe, nombreDe, malla.estados]);
+  }, [elegida, cadena, relaciones, cajaDe, nombreDe, malla.estados]);
 
   const botonZoom = (icono: NombreIcono, etiqueta: string, onPress: () => void) => (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} hitSlop={6} style={({ pressed }) => [est.zoomBoton, pressed && { opacity: 0.6 }]}>
@@ -188,7 +201,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
 
   const centro = () => ({ x: vista.current.w / 2, y: vista.current.h / 2 });
   const tinta = colores.marino;
-  const gris = colores.linea;
+  const gris = colores.textoTenue;
 
   return (
     <View style={{ flex: 1, gap: espacio.s }}>
@@ -196,19 +209,9 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
         <Animated.View
           style={[est.lienzo, { width: diagrama.ancho, height: diagrama.alto, opacity: lista ? 1 : 0, transform: [{ translateX: tx }, { translateY: ty }, { scale: esc }] }]}
         >
-          <Svg width={diagrama.ancho} height={diagrama.alto} style={est.lineas} pointerEvents="none">
-            {lineasOrdenadas.map(({ l, on }) => {
-              const color = on ? tinta : gris;
-              const opacidad = cadena && !on ? 0.7 : 1;
-              const [px, py] = l.punta;
-              return (
-                <Fragment key={`${l.desde}-${l.hacia}`}>
-                  <Path d={l.d} fill="none" stroke={color} strokeWidth={on ? 3 : 1.4} strokeLinejoin="round" opacity={opacidad} />
-                  <Polygon points={`${px - 6},${py - 10} ${px + 6},${py - 10} ${px},${py}`} fill={color} opacity={opacidad} />
-                </Fragment>
-              );
-            })}
-          </Svg>
+          {lineasOrdenadas.map(({ l, on }, i) => (
+            <Linea key={`${l.desde}-${l.hacia}-${i}`} l={l} color={on ? tinta : gris} grosor={on ? 3 : 1.4} opacidad={cadena && !on ? 0.6 : 1} />
+          ))}
           {diagrama.niveles.map((n) => (
             <View key={n.nivel} style={[est.nivel, { top: n.y + 13 }]} pointerEvents="none">
               <Text style={est.nivelTexto}>{n.nivel}</Text>
@@ -239,7 +242,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                   foco && { borderWidth: 4, borderStyle: 'solid', borderColor: colores.marino, backgroundColor: fondos.superficieBlanca },
                 ]}
               >
-                <Ionicons name={ICONOS[estado]} size={17} color={aprobada ? colores.blanco : estado === 'bloqueada' ? colores.textoTenue : colores.marino} style={{ marginRight: 6 }} />
+                <Ionicons name={ICONOS[estado]} size={17} color={aprobada && !foco ? colores.blanco : estado === 'bloqueada' && !foco ? colores.textoTenue : colores.marino} style={{ marginRight: 6 }} />
                 <Text style={[est.cajaTexto, foco ? { color: colores.texto } : texto, estado === 'bloqueada' && !foco && { color: colores.textoTenue }]} numberOfLines={3}>
                   {nombreDe.get(c.id)}
                 </Text>
@@ -266,11 +269,12 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
 
       <View style={est.panel}>
         {elegida && info ? (
-          <ScrollView style={{ maxHeight: 220 }} showsVerticalScrollIndicator={false} nestedScrollEnabled {...ZONA_HORIZONTAL}>
+          <ScrollView style={{ maxHeight: 190 }} showsVerticalScrollIndicator={false} nestedScrollEnabled {...ZONA_HORIZONTAL}>
             <Text style={est.panelTitulo} numberOfLines={2}>{nombreDe.get(elegida)}</Text>
             <Text style={est.panelSub}>{cajaDe.get(elegida)?.nivel}º nivel · {NOMBRES[estadoDe(elegida)]}</Text>
 
             <Text style={est.seccion}>Para cursarla necesitás</Text>
+            {diagrama.sinLineas.has(elegida) && <Text style={est.panelSub}>Pide muchas materias, por eso en el diagrama no se dibujan sus líneas.</Text>}
             {info.total === 0 ? (
               <Text style={est.panelTexto}>Nada: no tiene correlativas de otras materias.</Text>
             ) : (
@@ -311,10 +315,46 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   );
 }
 
+/** Una línea del diagrama hecha con vistas finitas (sin dibujar un bitmap enorme): tramos, saltitos y punta de flecha. */
+function Linea({ l, color, grosor, opacidad }: { l: LineaDiagrama; color: string; grosor: number; opacidad: number }) {
+  const [px, py] = l.punta;
+  return (
+    <>
+      {l.tramos.map((t, i) => (
+        <View
+          key={i}
+          pointerEvents="none"
+          style={{
+            position: 'absolute', backgroundColor: color, opacity: opacidad,
+            left: t.horizontal ? t.x : t.x - grosor / 2, top: t.horizontal ? t.y - grosor / 2 : t.y,
+            width: t.horizontal ? t.largo : grosor, height: t.horizontal ? grosor : t.largo,
+          }}
+        />
+      ))}
+      {l.saltos.map(([x, y], i) => (
+        <View
+          key={`s${i}`}
+          pointerEvents="none"
+          style={{
+            position: 'absolute', left: x - RADIO_SALTO, top: y - RADIO_SALTO - grosor / 2, width: 2 * RADIO_SALTO, height: RADIO_SALTO + grosor / 2,
+            borderTopLeftRadius: RADIO_SALTO, borderTopRightRadius: RADIO_SALTO, borderColor: color, borderTopWidth: grosor, borderLeftWidth: grosor, borderRightWidth: grosor, opacity: opacidad,
+          }}
+        />
+      ))}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute', left: px - 6, top: py - ALTO_PUNTA, width: 0, height: 0, opacity: opacidad,
+          borderLeftWidth: 6, borderRightWidth: 6, borderTopWidth: ALTO_PUNTA, borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: color,
+        }}
+      />
+    </>
+  );
+}
+
 const est = crearEstilos(() => ({
-  marco: { flex: 1, minHeight: 260, backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, overflow: 'hidden' },
+  marco: { flex: 1, minHeight: 200, backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, overflow: 'hidden' },
   lienzo: { position: 'absolute', left: 0, top: 0, transformOrigin: '0% 0%' },
-  lineas: { position: 'absolute', left: 0, top: 0 },
   nivel: { position: 'absolute', left: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   nivelTexto: { fontFamily: fuentes.bold, fontSize: 15, color: colores.textoSuave },
   caja: { position: 'absolute', borderRadius: 16, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },

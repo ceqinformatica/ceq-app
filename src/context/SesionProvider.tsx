@@ -1,4 +1,3 @@
-import { reiniciarTutorial } from '../lib/tutorial-diagrama';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -8,6 +7,7 @@ import { esErrorDeRed, textoError } from '../lib/errores';
 import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
 import { almacenSeguro } from '../lib/almacenSeguro';
 import { borrarPin, comprobarPin, fijarCuentaPin, guardarPin, pinActivo, reiniciarIntentosPin, type ResultadoPin } from '../lib/pinGuardado';
+import { reiniciarTutorial } from '../lib/tutorial-diagrama';
 import { supabase } from '../lib/supabase';
 import type { Perfil } from '../lib/tipos-db';
 

@@ -46,6 +46,7 @@ export default function Carrera() {
   /** Cambia entre la lista y el diagrama; la primera vez de cada sesión que se abre el diagrama sale el tutorial. */
   const setModo = (m: 'materias' | 'diagrama') => {
     setModoBase(m);
+    if (m === 'diagrama') setSeleccion(null);
     if (m === 'diagrama' && !tutorialVisto()) {
       marcarTutorialVisto();
       setTutorial(true);
@@ -75,6 +76,7 @@ export default function Carrera() {
   const hayMalla = malla != null;
   useEffect(() => {
     if (ver !== 'materias' || !hayMalla) return;
+    setModoBase('materias');
     const t = setTimeout(() => {
       try {
         const interno = refScroll.current?.getInnerViewRef();

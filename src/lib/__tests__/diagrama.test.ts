@@ -2,36 +2,45 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { armarDiagrama, cadenaDe, type Diagrama } from '../diagrama.ts';
+import { armarDiagrama, cadenaDe, COLUMNAS_MAXIMAS, type Diagrama } from '../diagrama.ts';
 import type { Materia, Prerrequisito } from '../progreso.ts';
 
 const m = (id: string, semestre: number): Materia => ({ id, nombre: id, semestre });
 const p = (materiaId: string, requiereId: string): Prerrequisito => ({ materiaId, requiereId, tipo: 'aprobada' });
 
+type Seg = { id: number; x1: number; y1: number; x2: number; y2: number };
+
 /** Revisa lo que tiene que cumplir cualquier diagrama. */
 function revisar(d: Diagrama, etiqueta: string) {
   const caja = new Map(d.cajas.map((c) => [c.id, c]));
-  // 1. Las cajas no se pisan ni se salen del ancho.
+  // 1. Las cajas no se pisan, no se salen del ancho y hay a lo sumo 6 por fila.
+  const porFila = new Map<number, number>();
   for (const a of d.cajas) {
     assert.ok(a.x >= 0 && a.x + a.w <= d.ancho, `${etiqueta}: ${a.id} dentro del ancho`);
+    assert.ok(a.y + a.h <= d.alto, `${etiqueta}: ${a.id} dentro del alto`);
+    porFila.set(a.y, (porFila.get(a.y) ?? 0) + 1);
     for (const b of d.cajas) {
       if (a.id >= b.id) continue;
       const pisa = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
       assert.ok(!pisa, `${etiqueta}: ${a.id} y ${b.id} no se pisan`);
     }
   }
-  for (const l of d.lineas) {
+  assert.ok([...porFila.values()].every((n) => n <= COLUMNAS_MAXIMAS), `${etiqueta}: máximo de cajas por fila`);
+  const segs: Seg[] = [];
+  d.lineas.forEach((l, id) => {
     const desde = caja.get(l.desde)!;
     const hacia = caja.get(l.hacia)!;
-    // 2. Solo ángulos rectos.
     for (let k = 0; k < l.puntos.length - 1; k++) {
       const [x1, y1] = l.puntos[k];
       const [x2, y2] = l.puntos[k + 1];
+      // 2. Solo ángulos rectos.
       assert.ok(x1 === x2 || y1 === y2, `${etiqueta}: ${l.desde}>${l.hacia} tramo recto`);
-      // 3. Ningún tramo atraviesa una caja que no sea la de salida o la de llegada.
+      segs.push({ id, x1: Math.min(x1, x2), y1: Math.min(y1, y2), x2: Math.max(x1, x2), y2: Math.max(y1, y2) });
+      // 3. Ningún tramo atraviesa una caja que no sea la de salida o la de llegada
+      // (el interior de la caja contra el trazo, con los bordes de la caja incluidos).
       for (const c of d.cajas) {
         if (c.id === l.desde || c.id === l.hacia) continue;
-        const cruza = Math.max(Math.min(x1, x2), c.x) < Math.min(Math.max(x1, x2), c.x + c.w) && Math.max(Math.min(y1, y2), c.y) < Math.min(Math.max(y1, y2), c.y + c.h);
+        const cruza = Math.max(Math.min(x1, x2), c.x) <= Math.min(Math.max(x1, x2), c.x + c.w) && Math.max(Math.min(y1, y2), c.y) <= Math.min(Math.max(y1, y2), c.y + c.h);
         assert.ok(!cruza, `${etiqueta}: ${l.desde}>${l.hacia} no pasa por ${c.id}`);
       }
     }
@@ -40,6 +49,22 @@ function revisar(d: Diagrama, etiqueta: string) {
     assert.ok(l.puntos[0][0] > desde.x && l.puntos[0][0] < desde.x + desde.w);
     const fin = l.puntos[l.puntos.length - 1];
     assert.ok(fin[0] > hacia.x && fin[0] < hacia.x + hacia.w && fin[1] < hacia.y);
+    // 5. Los tramos cortados suman lo mismo que el recorrido menos los saltitos.
+    const largoPuntos = l.puntos.slice(1).reduce((s, p, k) => s + Math.abs(p[0] - l.puntos[k][0]) + Math.abs(p[1] - l.puntos[k][1]), 0);
+    const largoTramos = l.tramos.reduce((s, t) => s + t.largo, 0);
+    assert.ok(Math.abs(largoPuntos - largoTramos - l.saltos.length * 12) < 1e-6, `${etiqueta}: ${l.desde}>${l.hacia} tramos coherentes`);
+  });
+  // 6. Dos líneas distintas nunca van encimadas por el mismo trazo (solo se cruzan).
+  for (let i = 0; i < segs.length; i++) {
+    for (let j = i + 1; j < segs.length; j++) {
+      const a = segs[i];
+      const b = segs[j];
+      if (a.id === b.id) continue;
+      const verticales = a.x1 === a.x2 && b.x1 === b.x2;
+      const horizontales = a.y1 === a.y2 && b.y1 === b.y2;
+      if (verticales && Math.abs(a.x1 - b.x1) < 1.5) assert.ok(Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1) <= 2, `${etiqueta}: verticales encimadas en x=${a.x1}`);
+      if (horizontales && Math.abs(a.y1 - b.y1) < 1.5) assert.ok(Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1) <= 2, `${etiqueta}: horizontales encimadas en y=${a.y1}`);
+    }
   }
 }
 
@@ -54,44 +79,106 @@ test('arma cajas por nivel y líneas con ángulos rectos', () => {
   assert.equal(ac.puntos.length, 2);
 });
 
-test('una correlativa que salta niveles baja por un pasillo libre', () => {
+test('una correlativa que salta niveles baja por un pasillo entre columnas', () => {
   const ms = [m('a', 1), m('b', 2), m('c', 3), m('x', 2), m('y', 2)];
   const d = armarDiagrama(ms, [p('c', 'a'), p('b', 'a')]);
   revisar(d, 'salto');
+  const larga = d.lineas.find((l) => l.desde === 'a' && l.hacia === 'c')!;
+  const caja = d.cajas.find((c) => c.id === 'a')!;
+  const pasillo = larga.puntos[2][0];
+  // El pasillo no está debajo de ninguna columna de cajas.
+  assert.ok(d.cajas.every((c) => pasillo < c.x || pasillo > c.x + c.w), 'pasillo libre');
+  assert.ok(caja.y < larga.puntos[2][1]);
 });
 
-test('ignora correlativas repetidas, a sí misma, hacia arriba o de materias que no existen', () => {
+test('ignora correlativas repetidas, a sí misma o de materias que no existen', () => {
   const ms = [m('a', 1), m('b', 2)];
-  const d = armarDiagrama(ms, [p('b', 'a'), p('b', 'a'), p('a', 'a'), p('a', 'b'), p('b', 'zzz')]);
+  const d = armarDiagrama(ms, [p('b', 'a'), p('b', 'a'), p('a', 'a'), p('b', 'zzz')]);
   assert.equal(d.lineas.length, 1);
 });
 
-test('sin correlativas no falla', () => {
+test('una correlativa hacia un nivel de arriba no dibuja flecha hacia arriba', () => {
+  const d = armarDiagrama([m('a', 1), m('b', 2)], [p('a', 'b')]);
+  assert.equal(d.lineas.length, 0);
+});
+
+test('sin correlativas o sin materias no falla', () => {
   const d = armarDiagrama([m('a', 1), m('b', 1)], []);
   assert.equal(d.lineas.length, 0);
   revisar(d, 'vacío');
+  const nada = armarDiagrama([], []);
+  assert.ok(Number.isFinite(nada.alto) && Number.isFinite(nada.ancho));
+  assert.equal(nada.cajas.length, 0);
+});
+
+test('un nivel con muchas materias sigue en otra fila (máximo 6 por fila)', () => {
+  const ms = [m('raiz', 1), ...Array.from({ length: 15 }, (_, i) => ({ ...m(`o${i}`, 2), grupoOptativaId: 'g' }))];
+  const d = armarDiagrama(ms, ms.slice(1).map((x) => p(x.id, 'raiz')));
+  revisar(d, 'optativas');
+  assert.ok(new Set(d.cajas.filter((c) => c.nivel === 2).map((c) => c.y)).size >= 3);
+  assert.equal(d.niveles.length, 2);
+});
+
+test('una materia que pide demasiadas correlativas no dibuja líneas', () => {
+  const previas = Array.from({ length: 12 }, (_, i) => m(`p${i}`, 1));
+  const d = armarDiagrama([...previas, m('fin', 2)], previas.map((x) => p('fin', x.id)));
+  assert.equal(d.lineas.length, 0);
+  assert.ok(d.sinLineas.has('fin'));
+});
+
+test('una correlativa entre materias del mismo nivel baja a la fila de abajo', () => {
+  const d = armarDiagrama([m('a', 2), m('b', 2), m('r', 1)], [p('b', 'a'), p('a', 'r')]);
+  revisar(d, 'mismo nivel');
+  const a = d.cajas.find((c) => c.id === 'a')!;
+  const b = d.cajas.find((c) => c.id === 'b')!;
+  assert.ok(b.y > a.y);
+  assert.equal(d.lineas.length, 2);
 });
 
 test('la cadena de una materia separa lo que necesita de lo que abre', () => {
-  const ms = [m('a', 1), m('b', 2), m('c', 3), m('d', 4), m('x', 2)];
-  const d = armarDiagrama(ms, [p('b', 'a'), p('c', 'b'), p('d', 'c'), p('d', 'x')]);
-  const c = cadenaDe('c', d.lineas);
+  const rel = [p('b', 'a'), p('c', 'b'), p('d', 'c'), p('d', 'x')].map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
+  const c = cadenaDe('c', rel);
   assert.deepEqual([...c.antes].sort(), ['a', 'b']);
   assert.deepEqual([...c.despues], ['d']);
   assert.ok(c.todas.has('c') && !c.todas.has('x'));
 });
 
-test('con los 14 planes reales: ninguna línea pisa una caja y todo está en ángulo recto', () => {
+/** Arma las materias y correlativas igual que el seed de producción (generar_seed.py). */
+function planComoEnProduccion(plan: any) {
+  type Fila = { id: string; nombre: string; nivel: number; pre: string[]; optativa: boolean; grupo: string | null };
+  const filas: Fila[] = (plan.materias as unknown[][]).map((r, i) => ({ id: `m${i}`, nombre: String(r[1]), nivel: Number(r[0]), pre: (r[r.length - 1] as string[]) ?? [], optativa: false, grupo: null }));
+  const grupos: any[] = plan.optativas?.grupos ?? [];
+  const porMateria = new Map<string, any>();
+  for (const g of grupos) for (const n of g.materias ?? []) porMateria.set(n, g);
+  const general = grupos.find((g) => !g.materias) ?? grupos[0];
+  ((plan.optativas?.materias as unknown[][]) ?? []).forEach((r, i) => {
+    const g = porMateria.get(String(r[1])) ?? general;
+    filas.push({ id: `o${i}`, nombre: String(r[1]), nivel: Math.min(...g.niveles), pre: (r[6] as string[]) ?? [], optativa: true, grupo: g.nombre });
+  });
+  const obligatorias = filas.filter((f) => !f.optativa);
+  const porNombre = new Map(obligatorias.map((f) => [f.nombre, f.id]));
+  for (const f of filas) if (!porNombre.has(f.nombre)) porNombre.set(f.nombre, f.id);
+  const pre: Prerrequisito[] = [];
+  for (const f of filas) {
+    const requeridas: string[] = [];
+    for (const r of f.pre) {
+      const tope = /^\*nivel (\d+)/.exec(r);
+      if (tope) obligatorias.filter((o) => o.nivel <= Number(tope[1])).forEach((o) => requeridas.push(o.id));
+      else if (porNombre.has(r)) requeridas.push(porNombre.get(r)!);
+    }
+    for (const id of new Set(requeridas)) if (id !== f.id) pre.push(p(f.id, id));
+  }
+  return { materias: filas.map((f): Materia => ({ id: f.id, nombre: f.nombre, semestre: f.nivel, grupoOptativaId: f.grupo })), pre };
+}
+
+test('con los 14 planes reales (con optativas y "hasta el nivel N"): sin líneas por detrás de cajas ni encimadas', () => {
   const dir = new URL('../../../supabase/datos-fcq/', import.meta.url);
   const archivos = readdirSync(dir).filter((f) => /^[A-Z]+-20\d\d\.json$/.test(f));
   assert.ok(archivos.length >= 14, 'planes encontrados');
   for (const f of archivos) {
-    const plan = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
-    const filas = (plan.materias as unknown[][]).map((r, i) => ({ id: `m${i}`, nivel: Number(r[0]), nombre: String(r[1]), pre: Array.isArray(r[r.length - 1]) ? (r[r.length - 1] as string[]) : [] }));
-    const porNombre = new Map(filas.map((x) => [x.nombre, x.id]));
-    const ms = filas.map((x) => m(x.id, x.nivel));
-    const pre: Prerrequisito[] = [];
-    for (const x of filas) for (const n of x.pre) if (porNombre.has(n)) pre.push(p(x.id, porNombre.get(n)!));
-    revisar(armarDiagrama(ms, pre), f);
+    const { materias, pre } = planComoEnProduccion(JSON.parse(readFileSync(new URL(f, dir), 'utf8')));
+    const d = armarDiagrama(materias, pre);
+    revisar(d, f);
+    assert.ok(d.ancho < 2000, `${f}: ancho acotado (${d.ancho})`);
   }
 });
