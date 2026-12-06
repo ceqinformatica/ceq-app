@@ -40,6 +40,8 @@ export interface EstadoEstudiante {
   periodo?: string | null;
   /** Vuelve a cursarla en el semestre opuesto: solo parciales y finales, sin recuperatorio. */
   semestreOpuesto?: boolean;
+  /** Estaba guardada como firmada pero las notas no lo respaldan: se muestra como cursando y esto dice por qué. */
+  avisoFirmaSinRespaldo?: string | null;
 }
 
 export type UnidadAvance = 'materias' | 'creditos' | 'horas';

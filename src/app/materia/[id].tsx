@@ -12,7 +12,7 @@ import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reg
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, aEvaluacion, cargarFirmas, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
+import { aAsistencia, aEvaluacion, cargarFirmas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
 import { evaluarFirma, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
 import type { EvaluacionDb } from '../../lib/tipos-db';
 import { ASISTENCIA_CUMPLIDA, asistenciaSinMarcar, conAsistenciaSupuesta } from '../../lib/firma-carga';
@@ -178,6 +178,9 @@ export default function DetalleMateria() {
   // Guarda la firma (desde el botón de Parciales o desde la tabla de nota necesaria).
   const guardarFirmaAhora = async (f: number) => {
     const yaFirmada = actual?.estado === 'firmada';
+    // Con notas cargadas que no alcanzan, no se puede firmar a mano: se dice qué falta.
+    const motivo = malla ? await motivoNoPuedeFirmar(id!, malla.reglas, materia?.tiene_laboratorio ?? false) : null;
+    if (motivo) throw new Error(motivo);
     await guardarFirma(id!, f);
     recargar();
     // Recién firmada: si tiene clases en la agenda, preguntar si ya terminaron.
@@ -216,6 +219,13 @@ export default function DetalleMateria() {
     setGuardando(true);
     setMsg(null);
     try {
+      if (estado === 'firmada') {
+        const motivo = await motivoNoPuedeFirmar(id, malla.reglas, materia?.tiene_laboratorio ?? false);
+        if (motivo) {
+          setMsg({ tipo: 'error', texto: motivo });
+          return false;
+        }
+      }
       const nuevos = seDesbloquean(id, estado, malla.prerrequisitos, malla.estados).map(info!.nombre);
       await guardarEstadoMateria(id, estado, notaNum);
       const estados = new Map(malla.estados);
@@ -290,6 +300,8 @@ export default function DetalleMateria() {
           {[materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' · ')}
         </Text>
       </Tarjeta>
+
+      {!!actual?.avisoFirmaSinRespaldo && <Mensaje tipo="info" texto={actual.avisoFirmaSinRespaldo} />}
 
       {seminario ? (
         <>

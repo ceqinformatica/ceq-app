@@ -5,9 +5,9 @@
  */
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { conParcialesMinimos, idPredefinido } from '../lib/firma-carga';
-import { pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
-import type { EstadoEstudiante, EstadoMateria, GrupoOptativas, Materia, Prerrequisito, UnidadAvance } from '../lib/progreso';
+import { conAsistenciaSupuesta, conParcialesMinimos, idPredefinido } from '../lib/firma-carga';
+import { avisoFirmaSinRespaldo, evaluarFirma, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
+import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
 import type { IntentoFinal } from '../lib/finales';
 import { aplicarRecuperatorio, aplicarRegularizacion, esRecuperatorio, esRegularizacion, REGLA_FCQ } from '../lib/reglamento-fcq';
@@ -91,14 +91,7 @@ export async function cargarMalla(planId: string, carreraId?: string | null): Pr
     }
   }
 
-  return {
-    plan,
-    carrera,
-    materiasDb,
-    materias: materiasDb.map(aMateria),
-    grupos: grupos.map(aGrupo),
-    prerrequisitos: pre.map(aPre),
-    estados: new Map(estadosDb.map((e) => [e.materia_id, {
+  const estados = new Map<string, EstadoEstudiante>(estadosDb.map((e) => [e.materia_id, {
       estado: e.estado,
       notaFinal: e.nota_final,
       promedioFirma: e.promedio_firma == null ? null : Number(e.promedio_firma),
@@ -106,7 +99,17 @@ export async function cargarMalla(planId: string, carreraId?: string | null): Pr
       puedeDeshacerRecursada: e.respaldo_recursada != null && (e.estado === 'cursando' || (e.estado === 'firmada' && (e.respaldo_recursada as { conserva_firma?: boolean }).conserva_firma === true)),
       periodo: e.periodo ?? null,
       semestreOpuesto: e.semestre_opuesto ?? false,
-    }])),
+    }]));
+  await bajarFirmasSinRespaldo(estados, materiasDb, reglas);
+
+  return {
+    plan,
+    carrera,
+    materiasDb,
+    materias: materiasDb.map(aMateria),
+    grupos: grupos.map(aGrupo),
+    prerrequisitos: pre.map(aPre),
+    estados,
     reglas,
     unidad: plan?.unidad_avance ?? 'materias',
     // Los llamados usados para regularizar no tienen nota: no son intentos de final.
@@ -119,6 +122,65 @@ export async function cargarMalla(planId: string, carreraId?: string | null): Pr
     // rendidos, no como calificados.
     finalesPendientes: finalesDb.filter((f) => f.tipo === 'pendiente' && !f.cursada_anterior).map((f) => f.materia_id),
   };
+}
+
+/**
+ * Una materia solo figura como firmada si sus notas lo respaldan. Si cargó
+ * parciales y todavía no alcanzan para firmar (falta un parcial o el
+ * laboratorio, o no llegan al mínimo), devuelve por qué; si no hay notas
+ * cargadas (firma marcada a mano) o alcanzan, null.
+ */
+export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaboratorio: boolean, bloqueo = false): string | null {
+  if (!f.evaluacionesDb.some((e) => e.rendida)) return null;
+  const r = evaluarFirma({
+    regla,
+    recuperado: f.recuperado,
+    tieneLaboratorio: tieneLab(f.evaluacionesDb),
+    evaluaciones: f.evaluaciones,
+    // La asistencia sin marcar se da por cumplida (igual que al guardar la firma).
+    asistencia: conAsistenciaSupuesta(aAsistencia(f.asistencia)),
+    asistenciaLab: conAsistenciaSupuesta(aAsistencia(f.asistenciaLab)),
+  });
+  if (r.firma) return null;
+  return avisoFirmaSinRespaldo(f.evaluacionesDb, tieneLaboratorio, (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e), bloqueo)
+    ?? (bloqueo
+      ? 'Todavía no podés marcarla como firmada: las notas que cargaste no llegan al mínimo para firmar. Revisá que estén bien.'
+      : 'La marcaste como firmada, pero tus notas cargadas no llegan al mínimo para firmar. Mientras tanto figura como cursando: revisá que estén bien.');
+}
+
+/** Por qué no se puede marcar esta materia como firmada ahora (o null si se puede). */
+export async function motivoNoPuedeFirmar(materiaId: string, reglas: ReglaFirmaDb[], tieneLaboratorio: boolean): Promise<string | null> {
+  const f = (await cargarFirmas([materiaId])).get(materiaId);
+  return f ? firmaSinRespaldo(f, reglaDe(reglas, materiaId) ?? REGLA_POR_DEFECTO, tieneLaboratorio, true) : null;
+}
+
+/**
+ * Las materias guardadas como firmadas de este semestre cuyas notas no lo
+ * respaldan se muestran como cursando (y sin "Firmaste con X %") en todas las
+ * pantallas. No se toca lo guardado: al cargar lo que falta, vuelve sola.
+ */
+async function bajarFirmasSinRespaldo(estados: Map<string, EstadoEstudiante>, materiasDb: MateriaDb[], reglas: ReglaFirmaDb[]) {
+  const actual = periodoDe();
+  const ids = materiasDb
+    .filter((m) => {
+      const e = estados.get(m.id);
+      // La firma conservada en el semestre opuesto y las de semestres anteriores no se recalculan.
+      return e?.estado === 'firmada' && !e.semestreOpuesto && !e.puedeDeshacerRecursada && (e.periodo == null || e.periodo === actual) && !esSeminario(m.nombre);
+    })
+    .map((m) => m.id);
+  if (!ids.length) return;
+  try {
+    const firmas = await cargarFirmas(ids);
+    for (const id of ids) {
+      const f = firmas.get(id);
+      const m = materiasDb.find((x) => x.id === id);
+      if (!f || !m) continue;
+      const aviso = firmaSinRespaldo(f, reglaDe(reglas, id) ?? REGLA_POR_DEFECTO, m.tiene_laboratorio);
+      if (aviso) estados.set(id, { ...estados.get(id)!, estado: 'cursando', promedioFirma: null, avisoFirmaSinRespaldo: aviso });
+    }
+  } catch {
+    // Sin poder leer las notas se deja la firma como está guardada.
+  }
 }
 
 export async function guardarEstadoMateria(materiaId: string, estado: EstadoMateria, notaFinal: number | null) {

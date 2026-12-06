@@ -164,6 +164,11 @@ test('textoFirmaSinRespaldo: avisa qué falta y calla si no falta nada', () => {
   assert.match(textoFirmaSinRespaldo(2, false)!, /2 parciales/);
 });
 
+test('textoFirmaSinRespaldo: el texto de bloqueo dice que no se puede firmar todavía', () => {
+  assert.match(textoFirmaSinRespaldo(1, false, true)!, /Todavía no podés marcarla como firmada/);
+  assert.match(textoFirmaSinRespaldo(1, false)!, /figura como cursando/);
+});
+
 test('avisoFirmaSinRespaldo: cuenta parciales y laboratorio sin nota', () => {
   const parcial = (rendida: boolean, falto = false) => ({ componente: 'teoria', rendida, falto });
   const lab = (rendida: boolean) => ({ componente: 'laboratorio', rendida, falto: false });
