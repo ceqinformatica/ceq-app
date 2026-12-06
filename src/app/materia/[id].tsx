@@ -7,7 +7,7 @@ import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { Glosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { textoFirmaSinRespaldo } from '../../lib/firma';
+import { avisoFirmaSinRespaldo } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -552,20 +552,18 @@ export default function DetalleMateria() {
           )}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
           {/* Con firma ya guardada: si los parciales cambiaron, se avisa en vez de dejar un número viejo. */}
-          {firmaGuardada != null && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
+          {(firmaGuardada != null || actual?.estado === 'firmada') && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
             const f = firmaEstimada;
             // Firmada pero con parciales o laboratorio sin cargar: la firma no tiene respaldo en las notas.
-            if (!f.puede && evaluaciones.lista!.some((e) => e.rendida)) {
-              const lista = evaluaciones.lista!;
-              const aviso = textoFirmaSinRespaldo(
-                lista.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e) && !e.rendida && !e.falto).length,
-                materia.tiene_laboratorio && !lista.some((e) => e.componente === 'laboratorio'),
-              );
+            // (Si faltó a un parcial, manda el mensaje de la Regu de más abajo.)
+            const lista = evaluaciones.lista!;
+            if (!f.puede && !lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida)) {
+              const aviso = avisoFirmaSinRespaldo(lista, materia.tiene_laboratorio, (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
               if (aviso) return <Mensaje tipo="info" texto={aviso} />;
             }
             // Solo se compara con todos los parciales cargados: con alguno pendiente el promedio es parcial.
-            const distinta = !!f.completa && f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
-            if (distinta && f.puede) {
+            const distinta = firmaGuardada != null && !!f.completa && f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
+            if (distinta && f.puede && firmaGuardada != null) {
               return (
                 <Tarjeta estilo={{ marginTop: espacio.m }}>
                   <Text style={s.cuerpo}>Tu firma guardada ya no coincide</Text>
@@ -574,11 +572,11 @@ export default function DetalleMateria() {
                 </Tarjeta>
               );
             }
-            if (distinta) {
+            if (distinta && firmaGuardada != null) {
               return <Mensaje tipo="info" texto={`Con tus parciales de hoy no llegás a la firma, pero tenés guardada ${pct(firmaGuardada)}. Si cambiaste una nota por error, corregila.`} />;
             }
             if (evaluaciones.lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !evaluaciones.lista.some(esRegularizacion)) {
-              return <Mensaje tipo="info" texto={`Marcaste que faltaste a un parcial: tu firma guardada (${pct(firmaGuardada)}) puede no ser la actual. Cargá tu Regu para actualizarla.`} />;
+              return <Mensaje tipo="info" texto={`Marcaste que faltaste a un parcial: tu firma guardada${firmaGuardada != null ? ` (${pct(firmaGuardada)})` : ''} puede no ser la actual. Cargá tu Regu para actualizarla.`} />;
             }
             return null;
           })()}

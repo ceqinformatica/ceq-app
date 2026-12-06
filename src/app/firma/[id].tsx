@@ -14,7 +14,7 @@ import {
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma, textoFirmaSinRespaldo, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { evaluarFirma, porcentajeEvaluacion, promedioFirma, avisoFirmaSinRespaldo, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -94,14 +94,9 @@ export default function Parciales() {
   const c = coloresSemaforo[sem];
   const tituloEstado = yaFirmada ? 'Ya firmaste' : resultado.firma ? '¡Llegás a la firma!' : c.nombre;
   // Firmada a mano (o importada) con parciales todavía sin cargar: se avisa en vez de mostrar una firma sin respaldo.
-  const avisoSinRespaldo = yaFirmada && !resultado.firma && datos.evaluacionesDb.some((e) => e.rendida)
-    ? textoFirmaSinRespaldo(
-        datos.evaluacionesDb.filter((e) => esParcialTeorico(e) && !e.rendida && !e.falto).length,
-        materia.tiene_laboratorio && !datos.evaluacionesDb.some((e) => e.componente === 'laboratorio'),
-      )
-    : null;
+  const avisoSinRespaldo = yaFirmada && !resultado.firma ? avisoFirmaSinRespaldo(datos.evaluacionesDb, materia.tiene_laboratorio, esParcialTeorico) : null;
   const resumenEstado = yaFirmada
-    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}Falta el final.`
+    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || avisoSinRespaldo || !datos.evaluacionesDb.some((e) => e.rendida) ? '' : 'Con las notas cargadas no llegás al mínimo, pero tu firma figura guardada. Si alguna nota está mal, corregila. '}Falta el final.`
     : resumenFirma(resultado);
   const conLab = tieneLab(datos.evaluacionesDb);
   const combinado = conLab && regla.modoLaboratorio === 'combinado';
@@ -238,9 +233,9 @@ export default function Parciales() {
         )}
       </Tarjeta>
       <Tarjeta>
-        <BloqueComponente titulo={combinado ? 'Nota final (teoría + laboratorio)' : 'Teoría'} r={resultado.teoria} />
+        <BloqueComponente titulo={combinado ? 'Nota final (teoría + laboratorio)' : 'Teoría'} r={resultado.teoria} yaFirmada={yaFirmada} />
         {resultado.laboratorio && <View style={{ height: 1, backgroundColor: fondos.lineaSuave, marginVertical: espacio.m }} />}
-        {resultado.laboratorio && <BloqueComponente titulo="Laboratorio" r={resultado.laboratorio} />}
+        {resultado.laboratorio && <BloqueComponente titulo="Laboratorio" r={resultado.laboratorio} yaFirmada={yaFirmada} />}
         {!combinado && (
           <>
             <View style={{ height: 1, backgroundColor: fondos.lineaSuave, marginVertical: espacio.m }} />
@@ -341,7 +336,7 @@ export default function Parciales() {
   );
 }
 
-function BloqueComponente({ titulo, r }: { titulo: string; r: ResultadoComponente }) {
+function BloqueComponente({ titulo, r, yaFirmada }: { titulo: string; r: ResultadoComponente; yaFirmada?: boolean }) {
   const color = r.asegurado ? colores.verde : r.imposible ? colores.rojo : r.actual != null && r.actual >= r.minimo ? colores.verde : colores.amarillo;
   return (
     <View>
@@ -353,7 +348,7 @@ function BloqueComponente({ titulo, r }: { titulo: string; r: ResultadoComponent
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
         <Text style={s.filaDetalle}>Mínimo {pct(r.minimoReglamento ?? r.minimo)}{r.minimoReglamento != null ? ` · con recuperatorio alcanza PG ${ajustes().pgMinimoRecuperado} %` : ''}</Text>
         <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color }]}>
-          {r.asegurado ? 'Asegurado' : r.imposible ? 'Ya no alcanza' : r.necesario != null ? `Necesitás ${pct(r.necesario)} en lo que falta` : ''}
+          {r.asegurado ? 'Asegurado' : yaFirmada ? '' : r.imposible ? 'Ya no alcanza' : r.necesario != null ? `Necesitás ${pct(r.necesario)} en lo que falta` : ''}
         </Text>
       </View>
     </View>
