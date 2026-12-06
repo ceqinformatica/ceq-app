@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from '
 import { Animated, PanResponder, Pressable, ScrollView, Text, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
-import { ALTO_PUNTA, armarDiagrama, cadenaDe, RADIO_SALTO, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
+import { ALTO_PUNTA, armarDiagrama, cadenaDe, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import { requisitosFaltantes } from '../lib/progreso';
 import { colores, coloresEstado, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
@@ -100,21 +100,32 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     poner(vista.current.w / 2 - (c.x + c.w / 2) * s, vista.current.h / 2 - (c.y + c.h / 2) * s, s);
   };
 
-  const gesto = useRef({ inicio: { x: 0, y: 0, s: 1 }, dedos: 0, d0: 0, centro: { x: 0, y: 0 } });
-  const medir = () => marco.current?.measureInWindow((x, y, w, h) => { vista.current = { ...vista.current, x, y, w, h }; });
+  const gesto = useRef({ inicio: { x: 0, y: 0, s: 1 }, dedos: 0, d0: 0, centro: { x: 0, y: 0 }, maximo: 0, multi: false });
+  /** Qué hacer con un toque suelto (siempre la versión más nueva, porque el PanResponder se crea una sola vez). */
+  const tocar = useRef((_x: number, _y: number) => {});
+  const medir = (despues?: () => void) => marco.current?.measure((_x, _y, w, h, pageX, pageY) => { vista.current = { ...vista.current, x: pageX, y: pageY, w, h }; despues?.(); });
   const respondedor = useRef(
     PanResponder.create({
-      // Un toque suelto llega a las cajas; solo se toma el gesto cuando hay arrastre o pellizco.
-      onMoveShouldSetPanResponderCapture: (e, g) => e.nativeEvent.touches.length >= 2 || Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
+      // El lienzo se queda con todos los toques: arrastra, pellizca y, si el dedo casi no se movió, elige la materia tocada.
+      onStartShouldSetPanResponder: () => true,
+      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         medir();
-        gesto.current = { inicio: { ...pos.current }, dedos: 0, d0: 0, centro: { x: 0, y: 0 } };
+        gesto.current = { inicio: { ...pos.current }, dedos: 0, d0: 0, centro: { x: 0, y: 0 }, maximo: 0, multi: false };
+      },
+      onPanResponderRelease: (e, g) => {
+        const gs = gesto.current;
+        if (gs.multi || gs.maximo > 12) return;
+        const { pageX, pageY } = e.nativeEvent;
+        medir(() => tocar.current(pageX - vista.current.x, pageY - vista.current.y));
       },
       onPanResponderMove: (e, g) => {
         const t = e.nativeEvent.touches;
         const gs = gesto.current;
+        gs.maximo = Math.max(gs.maximo, Math.abs(g.dx), Math.abs(g.dy));
+        if (t.length >= 2) gs.multi = true;
         if (t.length >= 2) {
           const d = Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY);
           const cx = (t[0].pageX + t[1].pageX) / 2 - vista.current.x;
@@ -172,6 +183,16 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     centrarEn(c);
   };
 
+  tocar.current = (x, y) => {
+    const { x: ox, y: oy, s } = pos.current;
+    const cx = (x - ox) / s;
+    const cy = (y - oy) / s;
+    const holgura = 6 / s;
+    const c = diagrama.cajas.find((k) => cx >= k.x - holgura && cx <= k.x + k.w + holgura && cy >= k.y - holgura && cy <= k.y + k.h + holgura);
+    if (c) elegir(c);
+    else setElegida(null);
+  };
+
   // --- Dibujo --------------------------------------------------------------
   const enCadena = (id: string) => !cadena || cadena.todas.has(id);
   const lineasOrdenadas = useMemo(() => {
@@ -225,9 +246,10 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
             const aprobada = estado === 'aprobada';
             const texto: TextStyle = { color: aprobada ? colores.blanco : estado === 'pendiente' ? colores.texto : ce.texto };
             return (
-              <Pressable
+              <View
                 key={c.id}
-                onPress={() => elegir(c)}
+                pointerEvents="none"
+                accessible
                 accessibilityRole="button"
                 accessibilityState={{ selected: foco }}
                 accessibilityLabel={`${nombreDe.get(c.id) ?? ''}, ${NOMBRES[estado]}, ${c.nivel}º nivel`}
@@ -247,7 +269,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                 <Text style={[est.cajaTexto, foco ? { color: colores.texto } : texto, estado === 'bloqueada' && !foco && { color: colores.textoTenue }]} numberOfLines={3}>
                   {nombreDe.get(c.id)}
                 </Text>
-              </Pressable>
+              </View>
             );
           })}
         </Animated.View>
@@ -319,7 +341,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   );
 }
 
-/** Una línea del diagrama hecha con vistas finitas (sin dibujar un bitmap enorme): tramos, saltitos y punta de flecha. */
+/** Una línea del diagrama hecha con vistas finitas (sin dibujar un bitmap enorme): tramos y punta de flecha. */
 const Linea = React.memo(function Linea({ l, color, grosor, opacidad }: { l: LineaDiagrama; color: string; grosor: number; opacidad: number }) {
   const [px, py] = l.punta;
   return (
@@ -335,16 +357,7 @@ const Linea = React.memo(function Linea({ l, color, grosor, opacidad }: { l: Lin
           }}
         />
       ))}
-      {l.saltos.map(([x, y], i) => (
-        <View
-          key={`s${i}`}
-          pointerEvents="none"
-          style={{
-            position: 'absolute', left: x - RADIO_SALTO, top: y - RADIO_SALTO - grosor / 2, width: 2 * RADIO_SALTO, height: RADIO_SALTO + grosor / 2,
-            borderTopLeftRadius: RADIO_SALTO, borderTopRightRadius: RADIO_SALTO, borderColor: color, borderTopWidth: grosor, borderLeftWidth: grosor, borderRightWidth: grosor, opacity: opacidad,
-          }}
-        />
-      ))}
+      {/* Donde dos líneas se cruzan, la horizontal se corta un momento y la vertical sigue de largo. */}
       <View
         pointerEvents="none"
         style={{
@@ -357,7 +370,7 @@ const Linea = React.memo(function Linea({ l, color, grosor, opacidad }: { l: Lin
 });
 
 const est = crearEstilos(() => ({
-  marco: { flex: 1, minHeight: 200, backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, overflow: 'hidden' },
+  marco: { flex: 1, minHeight: 200, userSelect: 'none', backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, overflow: 'hidden' },
   lienzo: { position: 'absolute', left: 0, top: 0, transformOrigin: '0% 0%' },
   nivel: { position: 'absolute', left: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   nivelTexto: { fontFamily: fuentes.bold, fontSize: 15, color: colores.textoSuave },
