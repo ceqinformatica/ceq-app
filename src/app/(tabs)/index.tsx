@@ -235,7 +235,7 @@ export default function Inicio() {
           </Tarjeta>
         ))
       ) : (
-        <Tarjeta><EstadoVacio icono="megaphone-outline" titulo="No hay avisos nuevos" /></Tarjeta>
+        <Tarjeta><EstadoVacio icono="megaphone-outline" titulo="Sin avisos por ahora" /></Tarjeta>
       )}
         </>}
       />

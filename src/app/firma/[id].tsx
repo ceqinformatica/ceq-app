@@ -94,7 +94,7 @@ export default function Parciales() {
   const c = coloresSemaforo[sem];
   const tituloEstado = yaFirmada ? 'Ya firmaste' : resultado.firma ? '¡Llegás a la firma!' : c.nombre;
   const resumenEstado = yaFirmada
-    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma ? '' : 'Los parciales que cargaste acá no cambian tu firma. '}Falta el final.`
+    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || datos.evaluacionesDb.length === 0 ? '' : 'Los parciales que cargaste acá no cambian tu firma. '}Falta el final.`
     : resumenFirma(resultado);
   const conLab = tieneLab(datos.evaluacionesDb);
   const combinado = conLab && regla.modoLaboratorio === 'combinado';
