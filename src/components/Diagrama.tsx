@@ -108,14 +108,13 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     PanResponder.create({
       // El lienzo se queda con todos los toques: arrastra, pellizca y, si el dedo casi no se movió, elige la materia tocada.
       onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
       onMoveShouldSetPanResponder: () => true,
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         medir();
         gesto.current = { inicio: { ...pos.current }, dedos: 0, d0: 0, centro: { x: 0, y: 0 }, maximo: 0, multi: false };
       },
-      onPanResponderRelease: (e, g) => {
+      onPanResponderRelease: (e) => {
         const gs = gesto.current;
         if (gs.multi || gs.maximo > 12) return;
         const { pageX, pageY } = e.nativeEvent;
@@ -250,6 +249,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                 key={c.id}
                 pointerEvents="none"
                 accessible
+                accessibilityActions={[{ name: 'activate' }]}
+                onAccessibilityAction={() => elegir(c)}
                 accessibilityRole="button"
                 accessibilityState={{ selected: foco }}
                 accessibilityLabel={`${nombreDe.get(c.id) ?? ''}, ${NOMBRES[estado]}, ${c.nivel}º nivel`}
