@@ -557,7 +557,7 @@ export default function DetalleMateria() {
             // Firmada pero con parciales o laboratorio sin cargar: la firma no tiene respaldo en las notas.
             // (Si faltó a un parcial, manda el mensaje de la Regu de más abajo.)
             const lista = evaluaciones.lista!;
-            if (!f.puede && !lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida)) {
+            if (!f.puede && !(lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !lista.some(esRegularizacion))) {
               const aviso = avisoFirmaSinRespaldo(lista, materia.tiene_laboratorio, (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
               if (aviso) return <Mensaje tipo="info" texto={aviso} />;
             }

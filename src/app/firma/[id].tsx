@@ -245,7 +245,9 @@ export default function Parciales() {
             </View>
             <Text style={s.filaDetalle}>
               {promedio == null
-                ? `Aparece cuando cargás todas las notas y llegás a ${regla.minimoTeoria} % en teoría${resultado.laboratorio ? ` y ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio` : ''}.`
+                ? yaFirmada
+                  ? 'Con las notas que cargaste todavía no se puede recalcular. Tu firma sigue como la guardaste.'
+                  : `Aparece cuando cargás todas las notas y llegás a ${regla.minimoTeoria} % en teoría${resultado.laboratorio ? ` y ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio` : ''}.`
                 : datos.firmaGuardada != null
                   ? `Firma guardada: ${pct(datos.firmaGuardada)}.`
                   : 'Es el promedio que cuenta para el final.'}
