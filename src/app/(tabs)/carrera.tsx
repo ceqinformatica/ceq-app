@@ -172,7 +172,7 @@ export default function Carrera() {
     const ids = [...seleccion];
     const previos: CambioEstado[] = ids.map((id) => {
       const e = malla.estados.get(id);
-      return { materiaId: id, estado: e?.estado ?? 'pendiente', notaFinal: e?.notaFinal ?? null };
+      return { materiaId: id, estado: e?.estadoGuardado ?? e?.estado ?? 'pendiente', notaFinal: e?.notaFinal ?? null };
     });
     const cambios: CambioEstado[] = ids.map((id) => ({ materiaId: id, estado: 'aprobada', notaFinal: null }));
     setGuardando(true);

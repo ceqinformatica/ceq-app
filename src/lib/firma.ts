@@ -301,23 +301,32 @@ export function promedioFirma(r: Pick<ResultadoFirma, 'teoria' | 'laboratorio'>,
  * Aviso cuando la materia figura como firmada pero las notas cargadas no la
  * respaldan todavía (falta un parcial o el laboratorio). null si no falta nada.
  */
+/** La materia tiene laboratorio y todavía no cargó esa nota: la firma no se puede dar por hecha. */
+export function faltaLaboratorio(evals: { componente: string; rendida: boolean }[], tieneLaboratorio: boolean): boolean {
+  return tieneLaboratorio && !evals.some((e) => e.componente === 'laboratorio' && e.rendida);
+}
+
 export function avisoFirmaSinRespaldo<E extends { componente: string; rendida: boolean; falto?: boolean | null }>(
   evals: E[],
   tieneLaboratorio: boolean,
   esParcial: (e: E) => boolean,
+  /** true: el texto es para cuando se intenta marcarla como firmada (no se deja). */
+  bloqueo = false,
 ): string | null {
   // Firma manual sin ninguna nota cargada: no hay nada con qué contrastarla.
   if (!evals.some((e) => e.rendida)) return null;
   return textoFirmaSinRespaldo(
     evals.filter((e) => esParcial(e) && !e.rendida && !e.falto).length,
-    tieneLaboratorio && !evals.some((e) => e.componente === 'laboratorio' && e.rendida),
+    faltaLaboratorio(evals, tieneLaboratorio),
+    bloqueo,
   );
 }
 
-export function textoFirmaSinRespaldo(parcialesPendientes: number, faltaLaboratorio: boolean): string | null {
+export function textoFirmaSinRespaldo(parcialesPendientes: number, faltaLaboratorio: boolean, bloqueo = false): string | null {
   const partes: string[] = [];
   if (parcialesPendientes > 0) partes.push(parcialesPendientes === 1 ? 'un parcial' : `${parcialesPendientes} parciales`);
   if (faltaLaboratorio) partes.push('la nota del laboratorio');
   if (!partes.length) return null;
-  return `Esta materia figura como firmada, pero tus notas todavía no lo muestran: falta cargar ${partes.join(' y ')}. Completalas para comprobar que tu firma coincide.`;
+  if (bloqueo) return `Todavía no podés marcarla como firmada: tus notas no lo respaldan. Falta cargar ${partes.join(' y ')}. Cargalas y probá de nuevo.`;
+  return `La marcaste como firmada, pero tus notas todavía no lo respaldan: falta cargar ${partes.join(' y ')}. Mientras tanto figura como cursando; cuando las cargues, se confirma sola.`;
 }

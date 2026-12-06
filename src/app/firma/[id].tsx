@@ -14,7 +14,7 @@ import {
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma, avisoFirmaSinRespaldo, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { evaluarFirma, porcentajeEvaluacion, promedioFirma, faltaLaboratorio, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -45,7 +45,7 @@ async function cargar(planId: string, materiaId: string) {
   const estado = malla.estados.get(materiaId);
   return {
     materia, regla: regla ?? REGLA_POR_DEFECTO, reglaOficial: Boolean(regla), firmaGuardada: estado?.promedioFirma ?? null,
-    estadoMateria: estado?.estado ?? 'pendiente', semestreOpuesto: estado?.semestreOpuesto ?? false, recienRecursada: estado?.puedeDeshacerRecursada ?? false, anioPlan: malla.plan?.anio ?? null,
+    estadoMateria: estado?.estado ?? 'pendiente', avisoFirmaSinRespaldo: estado?.avisoFirmaSinRespaldo ?? null, semestreOpuesto: estado?.semestreOpuesto ?? false, recienRecursada: estado?.puedeDeshacerRecursada ?? false, anioPlan: malla.plan?.anio ?? null,
     ...firmas.get(materiaId)!,
   };
 }
@@ -94,7 +94,7 @@ export default function Parciales() {
   const c = coloresSemaforo[sem];
   const tituloEstado = yaFirmada ? 'Ya firmaste' : resultado.firma ? '¡Llegás a la firma!' : c.nombre;
   // Firmada a mano (o importada) con parciales todavía sin cargar: se avisa en vez de mostrar una firma sin respaldo.
-  const avisoSinRespaldo = yaFirmada && !resultado.firma ? avisoFirmaSinRespaldo(datos.evaluacionesDb, materia.tiene_laboratorio, esParcialTeorico) : null;
+  const avisoSinRespaldo = datos.avisoFirmaSinRespaldo;
   const resumenEstado = yaFirmada
     ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || avisoSinRespaldo || !datos.evaluacionesDb.some((e) => e.rendida) ? '' : 'Con las notas cargadas no llegás al mínimo, pero tu firma figura guardada. Si alguna nota está mal, corregila. '}Falta el final.`
     : resumenFirma(resultado);
@@ -119,7 +119,8 @@ export default function Parciales() {
         asistenciaLab: conAsistenciaSupuesta(aAsistencia(datos.asistenciaLab)),
       }).firma
     : resultado.firma;
-  const puedeGuardar = firmaConAsistencia && promedio != null;
+  // Con laboratorio sin nota todavía no se firma: se pide cargarlo.
+  const puedeGuardar = firmaConAsistencia && promedio != null && !faltaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio);
   // Asistencia cumplida o todavía sin cargar (no se descarta lo que no se sabe).
   const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(
     (a) => a == null || a.porcentaje == null || a.porcentaje >= a.minimo,

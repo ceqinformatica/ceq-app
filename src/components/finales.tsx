@@ -63,8 +63,10 @@ type QuePaso = 'nota' | 'aplazo' | 'espera' | 'ausente';
 /** Hoja de resultado: null cerrada; `fila` null para uno nuevo. */
 type HojaAbierta = { fila: ExamenFinalDb | null } | null;
 
-export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria, aprobada, firmada, onGuardado, onSoloNota, semestreOpuesto, anioPlan, periodoFirma }: {
+export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria, aprobada, firmada, onGuardado, onSoloNota, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
   materiaId: string;
+  /** Antes de guardar una firma: por qué no se puede (notas que no la respaldan) o null. */
+  validarFirma?: () => Promise<string | null>;
   /** Nivel de la materia: define si un semestre es el normal (el suyo) o el opuesto. */
   nivel?: number | null;
   /** Cursa en el semestre opuesto: sin Recu y con los llamados que le quedan. */
@@ -339,6 +341,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
       <HojaFirma
         visible={hojaFirma}
         materiaId={materiaId}
+        validar={validarFirma}
         firma={firma}
         onCerrar={() => setHojaFirma(false)}
         onGuardada={(f) => {
@@ -721,8 +724,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
 }
 
 /** Cargar o corregir el promedio de firma: con él la nota del final sale sola. */
-function HojaFirma({ visible, materiaId, firma, onCerrar, onGuardada }: {
-  visible: boolean; materiaId: string; firma: number | null; onCerrar: () => void; onGuardada: (f: number) => void;
+function HojaFirma({ visible, materiaId, firma, onCerrar, onGuardada, validar }: {
+  visible: boolean; materiaId: string; firma: number | null; onCerrar: () => void; onGuardada: (f: number) => void; validar?: () => Promise<string | null>;
 }) {
   const [txt, setTxt] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -742,6 +745,11 @@ function HojaFirma({ visible, materiaId, firma, onCerrar, onGuardada }: {
     try {
       // La firma es un entero: desde 0,5 se redondea para arriba (90,5 → 91).
       const entera = Math.round(f! + 1e-9);
+      const motivo = await validar?.();
+      if (motivo) {
+        setError(motivo);
+        return;
+      }
       await guardarFirma(materiaId, entera);
       onGuardada(entera);
     } catch (e) {

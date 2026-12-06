@@ -7,10 +7,10 @@ import { CabeceraMarca, Cargando, EstadoVacio, Fila, Insignia, Pantalla, s, Secc
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
-import { avisoFirmaSinRespaldo, evaluarFirma } from '../../lib/firma';
+import { evaluarFirma } from '../../lib/firma';
 import { esSeminario } from '../../lib/progreso';
 import { colores, coloresEstado, coloresSemaforo, espacio, fondos, fuentes } from '../../tema';
-import { esRecuperatorio, esRegularizacion, finalNecesario } from '../../lib/reglamento-fcq';
+import { finalNecesario } from '../../lib/reglamento-fcq';
 import { periodoDe } from '../../lib/finales';
 import { useTema } from '../../context/TemaProvider';
 import { Grilla } from '../../components/disposicion';
@@ -47,9 +47,7 @@ async function cargar(planId: string, carreraId?: string | null) {
       asistenciaLab: aAsistencia(f.asistenciaLab),
     });
     const firmada = estadoDe(m.id) === 'firmada';
-    const sinRespaldo = firmada && !resultado.firma
-      ? avisoFirmaSinRespaldo(f.evaluacionesDb, m.tiene_laboratorio, (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e))
-      : null;
+    const sinRespaldo = malla.estados.get(m.id)?.avisoFirmaSinRespaldo ?? null;
     return [{ materia: m, resultado, semaforo: semaforoVisible(resultado), cargadas: f.evaluaciones.length, firmada, promedioFirma: malla.estados.get(m.id)?.promedioFirma ?? null, sinRespaldo }];
   });
   return { actuales, anteriores };

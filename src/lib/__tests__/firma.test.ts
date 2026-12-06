@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avisoFirmaSinRespaldo, textoFirmaSinRespaldo, evaluarAsistencia, evaluarComponente, evaluarFirma, pesosIguales, porcentajeEvaluacion, promedioFirma, promedioPonderado, type Evaluacion, type ReglaFirma } from '../firma.ts';
+import { faltaLaboratorio, avisoFirmaSinRespaldo, textoFirmaSinRespaldo, evaluarAsistencia, evaluarComponente, evaluarFirma, pesosIguales, porcentajeEvaluacion, promedioFirma, promedioPonderado, type Evaluacion, type ReglaFirma } from '../firma.ts';
 
 const ev = (o: Partial<Evaluacion>): Evaluacion => ({ nombre: 'x', componente: 'teoria', ponderacion: 0, rendida: true, ...o });
 
@@ -164,6 +164,11 @@ test('textoFirmaSinRespaldo: avisa qué falta y calla si no falta nada', () => {
   assert.match(textoFirmaSinRespaldo(2, false)!, /2 parciales/);
 });
 
+test('textoFirmaSinRespaldo: el texto de bloqueo dice que no se puede firmar todavía', () => {
+  assert.match(textoFirmaSinRespaldo(1, false, true)!, /Todavía no podés marcarla como firmada/);
+  assert.match(textoFirmaSinRespaldo(1, false)!, /figura como cursando/);
+});
+
 test('avisoFirmaSinRespaldo: cuenta parciales y laboratorio sin nota', () => {
   const parcial = (rendida: boolean, falto = false) => ({ componente: 'teoria', rendida, falto });
   const lab = (rendida: boolean) => ({ componente: 'laboratorio', rendida, falto: false });
@@ -173,4 +178,11 @@ test('avisoFirmaSinRespaldo: cuenta parciales y laboratorio sin nota', () => {
   assert.match(avisoFirmaSinRespaldo([parcial(true), parcial(true), lab(false)], true, esParcial)!, /laboratorio/);
   assert.equal(avisoFirmaSinRespaldo([parcial(true), parcial(true), lab(true)], true, esParcial), null);
   assert.equal(avisoFirmaSinRespaldo([parcial(true), parcial(false, true)], false, esParcial), null);
+});
+
+test('faltaLaboratorio: solo si la materia tiene laboratorio y no cargó su nota', () => {
+  assert.equal(faltaLaboratorio([{ componente: 'teoria', rendida: true }], false), false);
+  assert.equal(faltaLaboratorio([{ componente: 'teoria', rendida: true }], true), true);
+  assert.equal(faltaLaboratorio([{ componente: 'laboratorio', rendida: false }], true), true);
+  assert.equal(faltaLaboratorio([{ componente: 'laboratorio', rendida: true }], true), false);
 });
