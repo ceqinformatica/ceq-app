@@ -2,7 +2,7 @@ import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { isValidElement, useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react';
+import { isValidElement, useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, Animated, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text,
   TextInput, useWindowDimensions, View, type TextInputProps, type TextStyle, type ViewStyle,
@@ -76,9 +76,11 @@ export type NombreIcono = ComponentProps<typeof Ionicons>['name'];
  * Contenedor de cada pantalla. Con una `CabeceraMarca`, la barra "Portal CEQ"
  * queda fija arriba y el título se desplaza con el contenido.
  */
-export function Pantalla({ children, scroll = true, estilo, cabecera, refrescando, onRefrescar }: {
+export function Pantalla({ children, scroll = true, estilo, cabecera, refrescando, onRefrescar, refScroll }: {
   children: ReactNode; scroll?: boolean; estilo?: ViewStyle; cabecera?: ReactNode;
   refrescando?: boolean; onRefrescar?: () => void;
+  /** Para desplazar la pantalla por código (por ejemplo, ir directo a un apartado). */
+  refScroll?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
   const { anchoMaximo } = useDisposicion();
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
@@ -91,6 +93,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   ) : undefined;
   const cuerpo = scroll ? (
     <ScrollView
+      ref={refScroll}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       refreshControl={refresh}

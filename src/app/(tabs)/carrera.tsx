@@ -1,7 +1,8 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import type { ComponentRef } from 'react';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FichaMateria, nombreNivel, nota, type EstadoVisual } from '../../components/academico';
 import { useDisposicion } from '../../components/disposicion';
 import { AnilloProgreso, BarraProgreso } from '../../components/graficos';
@@ -53,6 +54,24 @@ export default function Carrera() {
     }, [eligiendo]),
   );
   const [guardando, setGuardando] = useState(false);
+  // Desde Inicio ("Mis materias") se llega directo al listado por nivel, sin pasar por el resumen.
+  const { ver } = useLocalSearchParams<{ ver?: string }>();
+  const refScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const refMaterias = useRef<ComponentRef<typeof Text>>(null);
+  const hayMalla = malla != null;
+  useEffect(() => {
+    if (ver !== 'materias' || !hayMalla) return;
+    const t = setTimeout(() => {
+      try {
+        const interno = refScroll.current?.getInnerViewRef();
+        refMaterias.current?.measureLayout(interno as never, (_x, y) => refScroll.current?.scrollTo({ y: Math.max(0, y - 8), animated: true }), () => {});
+      } catch {
+        // Sin poder medir, se queda arriba: el listado sigue a un desplazamiento de distancia.
+      }
+      router.setParams({ ver: undefined });
+    }, 350);
+    return () => clearTimeout(t);
+  }, [ver, hayMalla]);
   const [aviso, setAviso] = useState<{ texto: string; deshacer?: CambioEstado[]; error?: boolean } | null>(null);
 
   // Al salir de la pestaña se descarta el "Deshacer": si después se cambia una
@@ -205,7 +224,7 @@ export default function Carrera() {
 
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
-    <Pantalla cabecera={<CabeceraMarca titulo="Mi carrera" sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => router.push('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
+    <Pantalla refScroll={refScroll} cabecera={<CabeceraMarca titulo="Mi carrera" sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => router.push('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
       {cargando && !malla ? (
         <Tarjeta estilo={{ marginTop: -espacio.xxl }}><Cargando texto="Cargando tu malla…" /></Tarjeta>
       ) : error && !malla ? (
@@ -302,7 +321,7 @@ export default function Carrera() {
                 <Fila simple icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={empezarSeleccion} />
                 <Fila simple icono="document-text-outline" titulo="Importar extracto del EALU" onPress={() => router.push('/extracto')} ultima />
               </Tarjeta>
-              <Text style={est.misMaterias} accessibilityRole="header">Mis materias</Text>
+              <Text ref={refMaterias} style={est.misMaterias} accessibilityRole="header">Mis materias</Text>
               <Campo
                 etiqueta="Buscar materia"
                 placeholder="Nombre de la materia"
