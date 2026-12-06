@@ -1,3 +1,4 @@
+import { reiniciarTutorial } from '../lib/tutorial-diagrama';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -113,6 +114,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       if (evento === 'INITIAL_SESSION' && !nueva && sinConexionAlEmpezar.current) return;
       if (evento === 'SIGNED_OUT') {
         sinConexionAlEmpezar.current = false;
+        reiniciarTutorial();
         borrarCache();
         // El PIN NO se borra: es de esa cuenta en este celular y se vuelve a
         // pedir cuando entre de nuevo (ver pinGuardado).
@@ -122,6 +124,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       // huella en este celular, se bloquea ANTES de mostrar nada. Así cerrar
       // sesión y volver a entrar con Google no saltea el PIN.
       const entro = uid != null && uid !== uidSesion.current;
+      if (entro) reiniciarTutorial();
       uidSesion.current = uid;
       fijarCuentaPin(uid);
       const aplicar = (bloquear: boolean) => {
