@@ -213,10 +213,10 @@ export default function Inicio() {
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {datos.facultad.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoyPy()} ultima={i === datos.facultad.length - 1} />)}
           </Tarjeta>
-          {datos.facultad.some((e) => /final/i.test(e.titulo)) && (
+          {datos.facultad.some((e) => /ex[aá]menes finales|per[ií]odo de finales/i.test(e.titulo)) && (
             <Pressable accessibilityRole="link" onPress={() => router.push('/finales-fechas')} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginBottom: espacio.s }}>
               <Text style={{ fontFamily: fuentes.medium, fontSize: 13, lineHeight: 18, color: colores.azul }}>
-                Es el período general de la facultad. Las fechas de cada materia están en Fechas de finales.
+                ¿Buscás la fecha de tu materia? Esto es el período general de la facultad: mirala en Fechas de finales.
               </Text>
             </Pressable>
           )}

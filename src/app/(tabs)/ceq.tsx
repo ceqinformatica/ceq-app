@@ -166,7 +166,7 @@ function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' |
   return (
     <Pressable onPress={onPress} disabled={deshabilitado} accessibilityRole="button" accessibilityLabel={texto} style={({ pressed }) => [est.acceso, pressed && { opacity: 0.8 }, deshabilitado && { opacity: 0.45 }]}>
       <View style={est.accesoIcono}><Ionicons name={icono} size={22} color={colores.marino} /></View>
-      <Text style={est.accesoTexto}>{texto}</Text>
+      <Text style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
     </Pressable>
   );
 }
