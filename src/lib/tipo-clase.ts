@@ -10,6 +10,8 @@ export interface InfoTipoClase {
   valor: TipoClase;
   /** Para el formulario y el detalle. */
   texto: string;
+  /** Nombre completo, para elegir el tipo (la sigla sola no la entiende todo el mundo). */
+  largo: string;
   /** Para los bloques angostos de la grilla semanal. */
   corto: string;
   /** Nombre de Ionicons. */
@@ -17,9 +19,9 @@ export interface InfoTipoClase {
 }
 
 export const TIPOS_CLASE: InfoTipoClase[] = [
-  { valor: 'teoria', texto: 'Teoría', corto: 'Teo', icono: 'book-outline' },
-  { valor: 'rp', texto: 'RP', corto: 'RP', icono: 'calculator-outline' },
-  { valor: 'laboratorio', texto: 'Laboratorio', corto: 'Lab', icono: 'flask-outline' },
+  { valor: 'teoria', texto: 'Teoría', largo: 'Teoría', corto: 'Teo', icono: 'book-outline' },
+  { valor: 'rp', texto: 'RP', largo: 'Resolución de problemas (RP)', corto: 'RP', icono: 'calculator-outline' },
+  { valor: 'laboratorio', texto: 'Laboratorio', largo: 'Laboratorio', corto: 'Lab', icono: 'flask-outline' },
 ];
 
 /** El tipo de una clase, o null si no tiene (o si llega un valor que no conocemos). */

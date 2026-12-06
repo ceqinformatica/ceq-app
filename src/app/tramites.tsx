@@ -44,7 +44,7 @@ export default function Tramites() {
       ) : !datos?.length ? (
         <EstadoVacio icono="document-text-outline" titulo={error ? 'No pudimos cargar los trámites' : 'Todavía no hay trámites cargados'} texto={error ?? undefined} />
       ) : !grupos.length ? (
-        <EstadoVacio icono="search-outline" titulo="No encontramos ese trámite" texto="Probá con otra palabra o escribinos desde Sugerencias." />
+        <EstadoVacio icono="search-outline" titulo="No encontramos ese trámite" texto="Probá con otra palabra o mandanos tu consulta al CEQ." accion={{ texto: 'Ir a Sugerencias', onPress: () => router.navigate({ pathname: '/ceq', params: { sugerir: '1' } }) }} />
       ) : (
         grupos.map((g) => (
           <View key={g.categoria}>

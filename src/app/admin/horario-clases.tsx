@@ -606,7 +606,7 @@ function EditorClase({ fila, materias, vistas, onListo, onCerrar }: { fila: Fila
       </View>
       <Text style={s.etiqueta}>Tipo</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
-        {TIPOS_CLASE.map((t) => <Chip key={t.valor} texto={t.texto} icono={t.icono} elegido={tipo === t.valor} onPress={() => setTipo(tipo === t.valor ? null : t.valor)} />)}
+        {TIPOS_CLASE.map((t) => <Chip key={t.valor} texto={t.largo} icono={t.icono} elegido={tipo === t.valor} onPress={() => setTipo(tipo === t.valor ? null : t.valor)} />)}
       </View>
       <Campo etiqueta="Aula (opcional)" value={aula} onChangeText={setAula} maxLength={60} placeholder="Ej.: Aula 12" />
       <Text style={s.etiqueta}>Nivel</Text>

@@ -101,7 +101,7 @@ export default function Agenda() {
                 <GrillaSemana clases={datos.horario} nombre={nombreClase} onElegir={setClaseElegida} onDia={(n) => { setDia(n); setModoHorario('dia'); }} />
               ) : (
                 <Tarjeta>
-                  <EstadoVacio icono="calendar-outline" titulo="Tu semana está vacía" texto="Cargá tus clases con día, hora y aula para ver toda la semana de un vistazo." accion={{ texto: 'Agregar clase', onPress: () => setNuevaClase(true) }} />
+                  <EstadoVacio icono="calendar-outline" titulo="Tu semana está vacía" texto="Tocá + Clase, abajo a la derecha, para cargar tus clases con día, hora y aula." />
                 </Tarjeta>
               )
             ) : (
@@ -113,7 +113,7 @@ export default function Agenda() {
                 const hoy = n === diaSemanaHoy();
                 const cantidad = datos?.horario.filter((h) => h.dia_semana === n).length ?? 0;
                 return (
-                  <Pressable key={d} onPress={() => setDia(n)} accessibilityRole="tab" accessibilityState={{ selected: activo }} accessibilityLabel={`${DIAS[i]}, ${cantidad} clases`} style={[est.dia, activo && est.diaActivo]}>
+                  <Pressable key={d} onPress={() => setDia(n)} accessibilityRole="tab" accessibilityState={{ selected: activo }} accessibilityLabel={`${DIAS[i]}, ${cantidad} ${cantidad === 1 ? 'clase' : 'clases'}`} style={[est.dia, activo && est.diaActivo]}>
                     <Text style={[est.diaTexto, activo && { color: colores.blanco }]}>{d}</Text>
                     <View style={{ flexDirection: 'row', gap: 3, height: 6, marginTop: 4 }}>
                       {Array.from({ length: Math.min(cantidad, 4) }).map((_, k) => (
@@ -228,7 +228,7 @@ export default function Agenda() {
           <Detalle
             key={claseElegida.id}
             filas={[
-              ...((tipo) => (tipo ? [[tipo.icono, tipo.texto] as [string, string]] : []))(infoTipoClase(claseElegida.tipo_clase)),
+              ...((tipo) => (tipo ? [[tipo.icono, tipo.largo] as [string, string]] : []))(infoTipoClase(claseElegida.tipo_clase)),
               ['calendar-outline', DIAS[claseElegida.dia_semana - 1]],
               ['time-outline', `${hora(claseElegida.hora_inicio)} a ${hora(claseElegida.hora_fin)}`],
               ...(claseElegida.aula ? [['location-outline', claseElegida.aula] as [string, string]] : []),
@@ -547,7 +547,18 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
   };
 
   return (
-    <Hoja visible={visible} titulo={eleccion.mostrar ? '¿Qué estás cursando?' : clase ? 'Editar clase' : 'Nueva clase'} onCerrar={onCerrar}>
+    <Hoja
+      visible={visible}
+      titulo={eleccion.mostrar ? '¿Qué estás cursando?' : clase ? 'Editar clase' : 'Nueva clase'}
+      onCerrar={onCerrar}
+      // El botón queda fijo al pie: no hay que desplazar el formulario para encontrarlo.
+      pie={eleccion.mostrar && datos ? undefined : (
+        <>
+          <Mensaje texto={error} />
+          <Boton texto={clase ? 'Guardar cambios' : dias.length > 1 ? `Agregar en ${dias.length} días` : 'Agregar al horario'} icono={clase ? 'checkmark' : 'add'} onPress={guardar} cargando={guardando} deshabilitado={!valido} />
+        </>
+      )}
+    >
       {eleccion.mostrar && datos ? (
         <ElegirCursando
           datos={datos}
@@ -561,7 +572,7 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
       {!materia && <Campo etiqueta="Nombre" value={titulo} onChangeText={setTitulo} placeholder="Ej. Tutoría de Física" />}
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Tipo de clase</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }} accessibilityRole="radiogroup">
-        {TIPOS_CLASE.map((t) => <Chip key={t.valor} texto={t.texto} icono={t.icono} elegido={tipo === t.valor} onPress={() => setTipo(t.valor)} />)}
+        {TIPOS_CLASE.map((t) => <Chip key={t.valor} texto={t.largo} icono={t.icono} elegido={tipo === t.valor} onPress={() => setTipo(t.valor)} />)}
       </View>
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>{clase ? 'Día' : 'Días (podés elegir varios)'}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
@@ -585,9 +596,6 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
       {choques.length > 0 && (
         <Mensaje tipo="info" texto={`Se pisa con ${[...new Set(choques.map(nombreDe))].join(', ')}. Podés guardarla igual.`} />
       )}
-      <Mensaje texto={error} />
-      <Boton texto={clase ? 'Guardar cambios' : dias.length > 1 ? `Agregar en ${dias.length} días` : 'Agregar al horario'} icono={clase ? 'checkmark' : 'add'} onPress={guardar} cargando={guardando} deshabilitado={!valido} />
-      <View style={{ height: espacio.l }} />
       </>
       )}
     </Hoja>
@@ -754,7 +762,17 @@ function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: Prop
   };
 
   return (
-    <Hoja visible={visible} titulo={eleccion.mostrar ? '¿Qué estás cursando?' : 'Nueva fecha'} onCerrar={onCerrar}>
+    <Hoja
+      visible={visible}
+      titulo={eleccion.mostrar ? '¿Qué estás cursando?' : 'Nueva fecha'}
+      onCerrar={onCerrar}
+      pie={eleccion.mostrar && datos ? undefined : (
+        <>
+          <Mensaje texto={error} />
+          <Boton texto="Guardar fecha" icono="add" onPress={guardar} cargando={guardando} deshabilitado={!valido} />
+        </>
+      )}
+    >
       {eleccion.mostrar && datos ? (
         <ElegirCursando
           datos={datos}
@@ -773,10 +791,7 @@ function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: Prop
         <CampoFechaHora etiqueta="Fecha" modo="date" valor={fecha} onCambio={setFecha} minimo={hoy()} estilo={{ flex: 1.4 }} />
         <CampoFechaHora etiqueta="Hora (opcional)" modo="time" valor={horaTxt} onCambio={setHoraTxt} placeholder="Sin hora" opcional estilo={{ flex: 1 }} />
       </View>
-      <Mensaje texto={error} />
       {!valido && Boolean(titulo.trim() || fechaIso) && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Falta {[!titulo.trim() && 'escribir qué es', !fechaIso && 'elegir la fecha'].filter(Boolean).join(' y ')}.</Text>}
-      <Boton texto="Guardar fecha" icono="add" onPress={guardar} cargando={guardando} deshabilitado={!valido} />
-      <View style={{ height: espacio.l }} />
       </>
       )}
     </Hoja>

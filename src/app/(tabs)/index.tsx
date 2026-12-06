@@ -108,9 +108,8 @@ export default function Inicio() {
 
       {/* Accesos rápidos */}
       <View style={est.accesos}>
-        <Acceso icono="git-network-outline" texto="Mi carrera" retraso={120} onPress={() => router.navigate('/carrera')} />
-        <Acceso icono="calculator-outline" texto="Firma" retraso={180} onPress={() => router.navigate('/firma')} />
-        <Acceso icono="calendar-outline" texto="Agenda" retraso={240} onPress={() => router.navigate('/agenda')} />
+        {/* Firma y Agenda ya están en la barra de abajo: acá solo el acceso que lleva directo al listado. */}
+        <Acceso icono="git-network-outline" texto="Mis materias por nivel" retraso={120} onPress={() => router.navigate({ pathname: '/carrera', params: { ver: 'materias' } })} />
       </View>
 
       {error && !datos ? (
@@ -214,6 +213,13 @@ export default function Inicio() {
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {datos.facultad.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoyPy()} ultima={i === datos.facultad.length - 1} />)}
           </Tarjeta>
+          {datos.facultad.some((e) => /ex[aá]menes finales|per[ií]odo de finales/i.test(e.titulo)) && (
+            <Pressable accessibilityRole="link" onPress={() => router.push('/finales-fechas')} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginBottom: espacio.s }}>
+              <Text style={{ fontFamily: fuentes.medium, fontSize: 13, lineHeight: 18, color: colores.azul }}>
+                ¿Buscás la fecha de tu materia? Esto es el período general de la facultad: mirala en Fechas de finales.
+              </Text>
+            </Pressable>
+          )}
         </>
       )}
 

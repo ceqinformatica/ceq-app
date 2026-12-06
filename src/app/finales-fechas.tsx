@@ -69,8 +69,8 @@ export default function FechasDeFinales() {
       ) : !datos?.fechas.length ? (
         <EstadoVacio
           icono="school-outline"
-          titulo={error ? 'No pudimos cargar las fechas' : 'Todavía no hay fechas de finales'}
-          texto={error ?? 'Cuando la Dirección Académica publique el horario de finales de tu carrera, el CEQ lo carga y te llega una notificación.'}
+          titulo={error ? 'No pudimos cargar las fechas' : 'Todavía no hay fechas por materia'}
+          texto={error ?? 'El período general de finales (por ejemplo, "2.º período") figura en el calendario de la facultad, pero acá van las fechas de cada materia. Cuando la Dirección Académica publique el horario de tu carrera, el CEQ lo carga y te llega una notificación.'}
           accion={error ? { texto: 'Reintentar', onPress: recargar } : undefined}
         />
       ) : (

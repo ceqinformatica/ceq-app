@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Carnet } from '../../components/Carnet';
 import { avisoCarnet } from '../../lib/textos-app';
@@ -42,6 +42,14 @@ export default function Ceq() {
     recargarResto();
   };
   const [sugerir, setSugerir] = useState(false);
+  // Desde Trámites se llega con el formulario de sugerencias ya abierto.
+  const { sugerir: pedirSugerir } = useLocalSearchParams<{ sugerir?: string }>();
+  useEffect(() => {
+    if (pedirSugerir) {
+      setSugerir(true);
+      router.setParams({ sugerir: undefined });
+    }
+  }, [pedirSugerir]);
 
   return (
     <Pantalla
@@ -94,7 +102,7 @@ export default function Ceq() {
       <View style={est.accesos}>
         <Acceso icono="megaphone" texto="Avisos" onPress={() => router.push('/avisos')} />
         <Acceso icono="document-text" texto="Trámites" onPress={() => router.push('/tramites')} />
-        <Acceso icono="chatbubble-ellipses" texto="Sugerir" onPress={() => setSugerir(true)} />
+        <Acceso icono="chatbubble-ellipses" texto="Sugerencias" onPress={() => setSugerir(true)} />
         <Acceso icono="card" texto="Carnet" onPress={() => router.push('/carnet')} />
       </View>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
@@ -158,7 +166,7 @@ function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' |
   return (
     <Pressable onPress={onPress} disabled={deshabilitado} accessibilityRole="button" accessibilityLabel={texto} style={({ pressed }) => [est.acceso, pressed && { opacity: 0.8 }, deshabilitado && { opacity: 0.45 }]}>
       <View style={est.accesoIcono}><Ionicons name={icono} size={22} color={colores.marino} /></View>
-      <Text style={est.accesoTexto}>{texto}</Text>
+      <Text style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
     </Pressable>
   );
 }

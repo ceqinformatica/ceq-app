@@ -189,8 +189,8 @@ export function SinCarnet({ uid }: { uid: string }) {
       <Tarjeta estilo={{ marginTop: espacio.l }}>
         <Text style={s.filaTitulo}>¿Todavía no lo tenés?</Text>
         {[
-          'Pasá por la sede del CEQ en el horario de atención.',
-          'Pagá la cuota de socio y llevá tu cédula.',
+          'Pasá por la sede del CEQ en el horario de atención. Si no sabés dónde queda ni cuándo atienden, mirá los avisos del CEQ o preguntalo desde Sugerencias.',
+          'Pagá la cuota de socio (consultá el monto vigente en la sede) y llevá tu cédula.',
           'Con el carnet físico en mano, sacale una foto acá y el CEQ te habilita el digital.',
         ].map((t, i) => (
           <View key={t} style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
@@ -198,6 +198,7 @@ export function SinCarnet({ uid }: { uid: string }) {
             <Text style={[s.filaDetalle, { flex: 1 }]}>{t}</Text>
           </View>
         ))}
+        <Boton texto="Ver avisos del CEQ" variante="fantasma" compacto icono="megaphone-outline" onPress={() => router.push('/avisos')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
       </Tarjeta>
     </>
   );
