@@ -15,7 +15,7 @@ export interface PaletaImagen {
 }
 
 export const PALETAS_IMAGEN: PaletaImagen[] = [
-  { id: 'ceq', nombre: 'CEQ', tonos: ['#1E5BB0', '#2A8FCC', '#0F5F94', '#5B8FD0', '#3F5168', '#1677B0', '#7DA7D9', '#24467A'] },
+  { id: 'ceq', nombre: 'CEQ', tonos: ['#1879B4', '#2A8FCC', '#0F5F94', '#5BB0DD', '#3F5168', '#1677B0', '#8FD0F3', '#0E4A73'] },
   { id: 'pastel', nombre: 'Pastel', tonos: ['#F6B8C8', '#AFCFF2', '#CDB9F2', '#FFE08A', '#A9E2DA', '#F7C9A8', '#D6E7A6', '#E2C6EE'] },
   { id: 'lavanda', nombre: 'Lavanda', tonos: ['#6D4FC2', '#9A7FE0', '#4B3A8F', '#B9A2EE', '#8457B8', '#5E6FD6', '#C08AD8', '#3D3170'] },
   { id: 'rosa', nombre: 'Rosa', tonos: ['#D6457A', '#F08CAE', '#A8325E', '#F4B3C8', '#C2589A', '#E56B6B', '#8E3B74', '#F7A1A1'] },
@@ -39,8 +39,8 @@ export interface FondoImagen {
 }
 
 export const FONDOS_IMAGEN: Record<ModoImagen, FondoImagen> = {
-  claro: { fondo: '#EEF3FA', tarjeta: '#FFFFFF', texto: '#14213A', textoSuave: '#5B6880', linea: '#E3EAF4' },
-  oscuro: { fondo: '#0D1420', tarjeta: '#172234', texto: '#F1F5FB', textoSuave: '#A3B1C6', linea: '#26344A' },
+  claro: { fondo: '#EAF4FA', tarjeta: '#FFFFFF', texto: '#14213A', textoSuave: '#5B6880', linea: '#DCEAF4' },
+  oscuro: { fondo: '#0A1620', tarjeta: '#14232F', texto: '#F1F5FB', textoSuave: '#A3B1C6', linea: '#243A4B' },
 };
 
 function canales(hex: string): [number, number, number] {
