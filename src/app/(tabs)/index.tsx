@@ -8,7 +8,7 @@ import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, usePresion, vib
 import { BarraProgreso } from '../../components/graficos';
 import { CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
+import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
 import { cargarAgenda, cuentaRegresiva, diaSemanaHoy, diasHasta, hora, horaDe, partesFecha } from '../../datos/agenda';
 import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
@@ -41,7 +41,7 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
     const datos = await cargarFirmas(cursando.map((m) => m.id));
     firmas = cursando.map((m) => {
       const d = datos.get(m.id)!;
-      const r = evaluarFirma({ regla: reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, recuperado: d.recuperado, tieneLaboratorio: tieneLab(d.evaluacionesDb), evaluaciones: d.evaluaciones, asistencia: aAsistencia(d.asistencia), asistenciaLab: aAsistencia(d.asistenciaLab) });
+      const r = evaluarFirma({ regla: reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, recuperado: d.recuperado, tieneLaboratorio: usaLaboratorio(d.evaluacionesDb, m.tiene_laboratorio), evaluaciones: d.evaluaciones, asistencia: aAsistencia(d.asistencia), asistenciaLab: aAsistencia(d.asistenciaLab) });
       return { id: m.id, nombre: m.nombre, semaforo: semaforoVisible(r), firma: r.firma, teoria: r.teoria.actual };
     });
   }

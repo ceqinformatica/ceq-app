@@ -4,6 +4,8 @@
 -- Cada prueba que falla corta la ejecución con un error que la nombra.
 \set ON_ERROR_STOP on
 set client_min_messages = warning;
+-- Estas pruebas vuelven a correr migraciones viejas a propósito (control-migraciones).
+set ceq.permitir_migracion_vieja = 'si';
 \o /dev/null
 
 -- Ayudantes ---------------------------------------------------------
@@ -100,7 +102,14 @@ select pg_temp.debe_fallar('Ana no carga finales a nombre de Beto',
 select pg_temp.debe_fallar('mismo llamado dos veces',
   $$insert into public.examenes_finales (materia_id, periodo, llamado, nota) values ('30000000-0000-0000-0000-000000000001', '2025-1', 3, 1), ('30000000-0000-0000-0000-000000000001', '2025-1', 3, 2)$$);
 delete from public.examenes_finales where nota = 5;
-select pg_temp.debe_ser('borrar el final aprobado vuelve a firmada', (select count(*) from public.materias_estudiante where estado = 'firmada' and nota_final is null), 1);
+select pg_temp.debe_ser('borrar el final aprobado sin registro previo vuelve a sin registro', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001'), 0);
+insert into public.materias_estudiante (materia_id, estado) values ('30000000-0000-0000-0000-000000000001', 'cursando');
+select pg_temp.debe_fallar('la nota final es entera de 2 a 5 (decimal)', $$update public.materias_estudiante set nota_final = 3.5 where materia_id = '30000000-0000-0000-0000-000000000001'$$);
+select pg_temp.debe_fallar('la nota final es entera de 2 a 5 (uno)', $$update public.materias_estudiante set nota_final = 1 where materia_id = '30000000-0000-0000-0000-000000000001'$$);
+insert into public.examenes_finales (materia_id, llamado, nota) values ('30000000-0000-0000-0000-000000000001', 2, 4);
+select pg_temp.debe_ser('final aprobado desde cursando', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada'), 1);
+delete from public.examenes_finales where nota = 4;
+select pg_temp.debe_ser('borrar el final aprobado vuelve a cursando (M8)', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'cursando' and nota_final is null), 1);
 update public.materias_estudiante set estado = 'aprobada', nota_final = 4 where materia_id = '30000000-0000-0000-0000-000000000001';
 delete from public.examenes_finales where nota = 1;
 select pg_temp.debe_ser('borrar un aplazo no toca una aprobada a mano', (select nota_final::int from public.materias_estudiante where estado = 'aprobada'), 4);

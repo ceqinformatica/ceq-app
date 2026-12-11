@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261205010000_recursar_tras_opuesto';
+    if hay then
+      raise exception 'La migración 20261205010000_recursar_tras_opuesto es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- Volver a cursar (semestre normal) después de haber tomado el semestre
 -- opuesto sin firma: antes se rechazaba con "Ya marcaste que volvés a cursar".
 -- Ahora se permite si lo marcado fue el opuesto (semestre_opuesto = true); los
@@ -52,3 +64,10 @@ $$;
 
 revoke execute on function public.recursar_materia(uuid) from public, anon;
 grant execute on function public.recursar_materia(uuid) to authenticated;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261205010000_recursar_tras_opuesto';
+  end if;
+end $control$;

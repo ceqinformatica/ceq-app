@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261125040000_finales_por_id';
+    if hay then
+      raise exception 'La migración 20261125040000_finales_por_id es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- Auditoría del 25/11/2026: integridad de finales, Regu/Recu y perfil.
 -- Se puede ejecutar más de una vez.
 --
@@ -488,3 +500,10 @@ update public.tramites
          'También vale para las materias del plan 2018: una resolución posterior al Art. 23 lo abre cuando hay inscriptos (confirmalo en Secretaría Académica).')
  where clave = 'semestre-opuesto'
    and descripcion like '%No aplica a materias del plan 2018 ni equivalentes 2008 que estén en la oferta.%';
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261125040000_finales_por_id';
+  end if;
+end $control$;

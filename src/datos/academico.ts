@@ -135,7 +135,7 @@ export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaborato
   const r = evaluarFirma({
     regla,
     recuperado: f.recuperado,
-    tieneLaboratorio: tieneLab(f.evaluacionesDb),
+    tieneLaboratorio: usaLaboratorio(f.evaluacionesDb, tieneLaboratorio),
     evaluaciones: f.evaluaciones,
     // La asistencia sin marcar se da por cumplida (igual que al guardar la firma).
     asistencia: conAsistenciaSupuesta(aAsistencia(f.asistencia)),
@@ -836,6 +836,8 @@ export function tipoEvaluacion(e: { componente: ComponenteDb; nombre: string }):
 
 /** La materia tiene laboratorio si el estudiante cargó al menos una nota de laboratorio. */
 export const tieneLab = (evals: { componente: ComponenteDb }[]) => evals.some((e) => e.componente === 'laboratorio');
+/** La materia usa laboratorio si así está definida o si ya cargó alguna nota de laboratorio (Art. 43: sin la de laboratorio no se llega a la firma). */
+export const usaLaboratorio = (evals: { componente: ComponenteDb }[], materiaTieneLab: boolean | null | undefined) => !!materiaTieneLab || tieneLab(evals);
 
 /** Uso de un llamado de Finales por el Recu o la Regu. */
 export type UsoLlamadoParcial = {

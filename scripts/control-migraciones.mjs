@@ -1,0 +1,68 @@
+// Añade a cada migración la "guarda" que impide volver a correr una migración vieja
+// cuando ya se aplicaron otras más nuevas (re-correrla pisaría funciones nuevas con
+// su versión antigua). Idempotente: se puede correr de nuevo sin duplicar nada.
+//   node scripts/control-migraciones.mjs          -> escribe las guardas que falten
+//   node scripts/control-migraciones.mjs --revisar -> solo lista las que faltan (sale con 1)
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'supabase', 'migrations');
+export const CONTROL = '20261211010000_control_migraciones';
+const MARCA = '-- control-migracion';
+
+const funciones = (sql) => [...sql.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(public\.\w+)/gi)].map((m) => m[1].toLowerCase());
+
+export function analizar() {
+  const archivos = readdirSync(dir).filter((f) => f.endsWith('.sql')).sort();
+  const definiciones = new Map();
+  const textos = new Map();
+  for (const f of archivos) {
+    const sql = readFileSync(join(dir, f), 'utf8');
+    textos.set(f, sql);
+    for (const fn of new Set(funciones(sql))) definiciones.set(fn, [...(definiciones.get(fn) ?? []), f]);
+  }
+  const repetidas = new Map([...definiciones].filter(([, fs]) => fs.length > 1));
+  const protegidas = new Set([...repetidas.values()].flat());
+  // Las migraciones desde la de control en adelante siempre llevan la guarda.
+  for (const f of archivos) if (f.replace('.sql', '') >= CONTROL) protegidas.add(f);
+  return { archivos, textos, repetidas, protegidas };
+}
+
+const guarda = (nombre) => `${MARCA}: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '${nombre}';
+    if hay then
+      raise exception 'La migración ${nombre} es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+`;
+const registro = (nombre) => `${MARCA}: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '${nombre}';
+  end if;
+end $control$;
+`;
+
+export function conGuarda(nombre, sql) {
+  if (sql.includes(MARCA)) return sql;
+  return `${guarda(nombre)}\n${sql.replace(/\s*$/, '\n')}\n${registro(nombre)}`;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { textos, protegidas } = analizar();
+  const faltan = [];
+  for (const f of [...protegidas].sort()) {
+    const sql = textos.get(f);
+    if (sql.includes(MARCA)) continue;
+    faltan.push(f);
+    if (!process.argv.includes('--revisar')) writeFileSync(join(dir, f), conGuarda(f.replace('.sql', ''), sql));
+  }
+  console.log(faltan.length ? `${process.argv.includes('--revisar') ? 'Faltan' : 'Se protegieron'} ${faltan.length}: ${faltan.join(', ')}` : 'Todas las migraciones con funciones repetidas tienen su guarda.');
+  if (faltan.length && process.argv.includes('--revisar')) process.exit(1);
+}

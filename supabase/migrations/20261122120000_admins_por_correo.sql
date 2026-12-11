@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261122120000_admins_por_correo';
+    if hay then
+      raise exception 'La migración 20261122120000_admins_por_correo es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- Admins por correo: si un correo está en esta lista, su perfil nace con
 -- rol 'admin' la primera vez que entra a la app (Google o correo).
 -- La lista no la puede leer ni editar nadie desde la app: se carga desde
@@ -28,3 +40,10 @@ $$;
 update public.perfiles p set rol = 'admin'
 from auth.users u, public.admins_por_correo a
 where u.id = p.id and lower(u.email) = a.email and p.rol <> 'admin';
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261122120000_admins_por_correo';
+  end if;
+end $control$;

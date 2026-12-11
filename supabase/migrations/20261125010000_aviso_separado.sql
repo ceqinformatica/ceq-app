@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261125010000_aviso_separado';
+    if hay then
+      raise exception 'La migración 20261125010000_aviso_separado es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- =============================================================
 -- App CEQ: el aviso a los estudiantes se guarda aparte de la publicación
 --  * Antes, publicar con el interruptor "Avisar" apagado igual dejaba
@@ -80,3 +92,10 @@ end;
 $$;
 revoke all on function public.publicar_horario_finales(uuid, boolean) from public, anon;
 grant execute on function public.publicar_horario_finales(uuid, boolean) to authenticated;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261125010000_aviso_separado';
+  end if;
+end $control$;

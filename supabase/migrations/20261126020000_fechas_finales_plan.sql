@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261126020000_fechas_finales_plan';
+    if hay then
+      raise exception 'La migración 20261126020000_fechas_finales_plan es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- Plan y "semestre opuesto" de cada fecha de final.
 -- La planilla de la Dirección Académica trae una fila por mesa con su plan
 -- ("IQ2018", "IQ2026") y algunas dicen "SEMESTRE OPUESTO". Una mesa que es la
@@ -40,3 +52,10 @@ end;
 $$;
 revoke all on function public.guardar_fechas_finales(uuid, jsonb) from public, anon;
 grant execute on function public.guardar_fechas_finales(uuid, jsonb) to authenticated;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261126020000_fechas_finales_plan';
+  end if;
+end $control$;

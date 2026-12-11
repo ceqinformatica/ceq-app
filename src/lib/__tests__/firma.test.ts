@@ -186,3 +186,9 @@ test('faltaLaboratorio: solo si la materia tiene laboratorio y no cargó su nota
   assert.equal(faltaLaboratorio([{ componente: 'laboratorio', rendida: false }], true), true);
   assert.equal(faltaLaboratorio([{ componente: 'laboratorio', rendida: true }], true), false);
 });
+
+test('M7: con laboratorio y sin su nota cargada no se llega a la firma', () => {
+  const asis = { clasesDictadas: 10, clasesAsistidas: 10 } as never;
+  const r = evaluarFirma({ regla, tieneLaboratorio: true, evaluaciones: [ev({ ponderacion: 1, porcentaje: 90 }), ev({ ponderacion: 1, porcentaje: 90 })], asistencia: asis, asistenciaLab: asis });
+  assert.equal(r.firma, false);
+});

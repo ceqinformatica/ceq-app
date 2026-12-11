@@ -10,7 +10,7 @@ import {
 import { useSesion } from '../../context/SesionProvider';
 import {
   aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
-  tieneLab, tipoEvaluacion,
+  tieneLab, usaLaboratorio, tipoEvaluacion,
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
@@ -68,7 +68,7 @@ export default function Parciales() {
       // Tras el examen de recuperación alcanza con PG ≥ 50 % (Art. 46).
       regla: datos.regla,
       recuperado: datos.recuperado,
-      tieneLaboratorio: tieneLab(datos.evaluacionesDb),
+      tieneLaboratorio: usaLaboratorio(datos.evaluacionesDb, datos.materia.tiene_laboratorio),
       // Ya viene con el recuperatorio aplicado y los pesos automáticos (todas iguales).
       evaluaciones: datos.evaluaciones,
       asistencia: aAsistencia(datos.asistencia),
@@ -113,7 +113,7 @@ export default function Parciales() {
     ? evaluarFirma({
         regla: datos.regla,
         recuperado: datos.recuperado,
-        tieneLaboratorio: conLab,
+        tieneLaboratorio: usaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio),
         evaluaciones: datos.evaluaciones,
         asistencia: conAsistenciaSupuesta(aAsistencia(datos.asistencia)),
         asistenciaLab: conAsistenciaSupuesta(aAsistencia(datos.asistenciaLab)),

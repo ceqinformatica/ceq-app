@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261204010000_parcial_falto';
+    if hay then
+      raise exception 'La migración 20261204010000_parcial_falto es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- "Falté" se guarda (2026-12-04): una evaluación puede quedar marcada como
 -- faltada (falto = true, siempre con rendida = false), para que el aviso de la
 -- Regu no dependa de la sesión. guardar_parcial lee p_eval->>'falto' (por
@@ -85,3 +97,10 @@ begin
   return p_eval_id;
 end;
 $$;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261204010000_parcial_falto';
+  end if;
+end $control$;

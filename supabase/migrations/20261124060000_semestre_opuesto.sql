@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261124060000_semestre_opuesto';
+    if hay then
+      raise exception 'La migración 20261124060000_semestre_opuesto es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- Semestre opuesto (Res. 0108-00-2024, Art. 7 c, 23 y 62).
 --
 -- Al volver a cursar, el estudiante elige "Semestre normal" o "Semestre
@@ -168,3 +180,10 @@ revoke execute on function public.recursar_materia(uuid) from public, anon;
 grant execute on function public.recursar_materia(uuid) to authenticated;
 revoke execute on function public.deshacer_recursada(uuid) from public, anon;
 grant execute on function public.deshacer_recursada(uuid) to authenticated;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261124060000_semestre_opuesto';
+  end if;
+end $control$;
