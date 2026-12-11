@@ -72,17 +72,23 @@ grant execute on function public.verificar_carnet(text) to authenticated;
 
 -- 2) Tope de la agenda: contaba también los eventos pasados, que la agenda no muestra
 --    ni se borran solos. Con varios años de uso el estudiante quedaba sin poder agregar
---    fechas y sin nada visible para borrar. Ahora cuenta solo los de ayer en adelante.
+--    fechas y sin nada visible para borrar. Ahora hay dos topes: 300 fechas próximas
+--    (desde ayer), que es lo que se ve, y 2000 en total, para que nadie cargue fechas
+--    pasadas sin límite (un estudiante real junta unas pocas decenas por semestre).
 create or replace function public.tope_por_usuario()
 returns trigger language plpgsql set search_path = public as $$
 declare
-  maximo_eventos constant int := 300;  -- eventos futuros por estudiante
+  maximo_eventos constant int := 300;  -- fechas próximas por estudiante
+  maximo_total constant int := 2000;   -- fechas en total, pasadas incluidas
   maximo_clases constant int := 100;   -- clases en el horario
 begin
   if new.usuario_id is not null and current_user in ('authenticated', 'anon') then
     if tg_table_name = 'eventos' and (select count(*) from public.eventos
          where usuario_id = new.usuario_id and id <> new.id and fecha >= now() - interval '1 day') >= maximo_eventos then
       raise exception 'Tenés demasiadas fechas próximas en la agenda. Borrá algunas';
+    elsif tg_table_name = 'eventos' and tg_op = 'INSERT' and (select count(*) from public.eventos
+         where usuario_id = new.usuario_id) >= maximo_total then
+      raise exception 'Llegaste al máximo de fechas guardadas en la agenda. Escribinos a informatica@ceq-una.com y las limpiamos';
     elsif tg_table_name = 'horario' and (select count(*) from public.horario where usuario_id = new.usuario_id) >= maximo_clases then
       raise exception 'Tenés demasiadas clases en el horario';
     end if;

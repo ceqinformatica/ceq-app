@@ -918,6 +918,18 @@ delete from public.eventos where usuario_id = auth.uid() and fecha > now();
 insert into public.eventos (titulo, fecha) values ('Final con muchos eventos viejos', now() + interval '3 days');
 reset role;
 select pg_temp.debe_ser('eventos pasados no llenan la agenda', (select count(*) from public.eventos where titulo = 'Final con muchos eventos viejos'), 1);
+-- Pero hay un tope total: no se cargan fechas pasadas sin límite.
+reset role;
+insert into public.eventos (usuario_id, titulo, fecha)
+  select '00000000-0000-0000-0000-00000000000a', 'viejo', now() - interval '60 days' from generate_series(1, 1299);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+do $$ declare m text; begin
+  begin
+    insert into public.eventos (titulo, fecha) values ('Una pasada de más', now() - interval '90 days');
+  exception when others then m := sqlerrm; end;
+  if m is null or m not like 'Llegaste al máximo de fechas%' then raise exception 'FALLÓ: tope total de eventos (%)', m; end if;
+end $$;
+reset role;
 delete from public.eventos where usuario_id = '00000000-0000-0000-0000-00000000000a';
 -- verificar_carnet: 60 búsquedas a mano por hora; el QR no cuenta.
 insert into public.socios (ci, nombre) values ('8181', 'Tope Test');
