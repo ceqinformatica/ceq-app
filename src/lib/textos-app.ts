@@ -59,7 +59,7 @@ export const hayGlosarioPropio = () => glosarioGuardado != null;
 /**
  * Términos del glosario original que no están en el glosario propio del CEQ
  * (comparados sin mayúsculas ni tildes). Sirve para sumar los términos nuevos
- * de la app sin pisar lo que el CEQ cambió o quitó a propósito.
+ * de la app. Ojo: un término que el CEQ quitó o renombró a propósito vuelve a figurar como faltante; sumarlo es opcional.
  */
 export function terminosQueFaltan(propio: readonly TerminoGlosario[], original: readonly TerminoGlosario[] = GLOSARIO): TerminoGlosario[] {
   const clave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
