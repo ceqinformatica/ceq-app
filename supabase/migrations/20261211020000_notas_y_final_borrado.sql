@@ -16,7 +16,7 @@ end $control$;
 -- M8: se guarda en qué estado estaba la materia antes de que un final la aprobara.
 alter table public.materias_estudiante
   add column if not exists estado_antes_final text
-  check (estado_antes_final in ('cursando', 'firmada', 'sin_registro'));
+  check (estado_antes_final in ('cursando', 'firmada', 'pendiente', 'sin_registro'));
 
 create or replace function public.recalcular_final(u uuid, m uuid)
 returns void language plpgsql set search_path = public as $$
@@ -34,8 +34,6 @@ begin
     select estado into previo from public.materias_estudiante where usuario_id = u and materia_id = m;
     if not found then
       antes := 'sin_registro';
-    elsif previo = 'pendiente' then
-      antes := 'sin_registro';
     elsif previo <> 'aprobada' then
       antes := previo::text;
     end if;  -- si ya estaba aprobada, se conserva el estado anterior que ya tenía anotado
@@ -45,24 +43,40 @@ begin
     on conflict (usuario_id, materia_id)
     do update set estado = 'aprobada', nota_final = excluded.nota_final, nota_desde_final = true,
                   fecha = coalesce(excluded.fecha, public.materias_estudiante.fecha),
-                  estado_antes_final = coalesce(excluded.estado_antes_final, public.materias_estudiante.estado_antes_final);
+                  -- Solo se conserva el estado anotado si la aprobación ya venía de un final; si se aprobó a mano, vale lo nuevo.
+                  estado_antes_final = case when public.materias_estudiante.nota_desde_final
+                    then coalesce(public.materias_estudiante.estado_antes_final, excluded.estado_antes_final)
+                    else excluded.estado_antes_final end;
   else
     -- Sin ningún final aprobado: vuelve al estado que tenía antes (sin registro = se quita la fila).
     delete from public.materias_estudiante
      where usuario_id = u and materia_id = m and nota_desde_final and estado_antes_final = 'sin_registro';
     update public.materias_estudiante
-       set estado = case when estado_antes_final = 'cursando' then 'cursando'::public.estado_materia else 'firmada'::public.estado_materia end,
+       set estado = case estado_antes_final when 'cursando' then 'cursando'::public.estado_materia when 'pendiente' then 'pendiente'::public.estado_materia else 'firmada'::public.estado_materia end,
            nota_final = null, nota_desde_final = false, estado_antes_final = null
      where usuario_id = u and materia_id = m and nota_desde_final;
   end if;
 end;
 $$;
 
--- M9: nota final entera de 2 a 5. NOT VALID: no toca lo ya guardado, solo exige lo nuevo.
+-- M9: nota final entera de 2 a 5 (Art. 58). Se controla con un trigger solo cuando cambia la nota:
+-- una restricción CHECK (aun NOT VALID) también frenaría cualquier otro UPDATE de las filas viejas
+-- que tengan decimales guardados.
+create or replace function public.validar_nota_final()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.nota_final is not null
+     and (tg_op = 'INSERT' or new.nota_final is distinct from old.nota_final)
+     and (new.nota_final < 2 or new.nota_final > 5 or new.nota_final <> trunc(new.nota_final)) then
+    raise exception 'La nota final es un número entero de 2 a 5.' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
 alter table public.materias_estudiante drop constraint if exists nota_final_entera_2_a_5;
-alter table public.materias_estudiante
-  add constraint nota_final_entera_2_a_5
-  check (nota_final is null or (nota_final between 2 and 5 and nota_final = trunc(nota_final))) not valid;
+drop trigger if exists materias_estudiante_nota_entera on public.materias_estudiante;
+create trigger materias_estudiante_nota_entera before insert or update on public.materias_estudiante
+  for each row execute function public.validar_nota_final();
 
 -- control-migracion: registro
 do $control$ begin

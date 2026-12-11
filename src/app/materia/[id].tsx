@@ -214,7 +214,7 @@ export default function DetalleMateria() {
     if (!malla || !id) return false;
     // Aprobada pide la nota: sin ella la materia quedaría aprobada sin contar en el promedio.
     if (estado === 'aprobada' && notaNum == null && !seminario) {
-      setMsg({ tipo: 'error', texto: 'Falta tu nota final (de 1 a 5). Escribila para guardar la materia como aprobada.' });
+      setMsg({ tipo: 'error', texto: 'Falta tu nota final (entera, de 2 a 5). Escribila para guardar la materia como aprobada.' });
       return false;
     }
     setGuardando(true);
@@ -387,7 +387,7 @@ export default function DetalleMateria() {
       {vista === 'finales' && soloNota && (
         <>
           <Campo
-            etiqueta="Nota final (1 a 5)"
+            etiqueta="Nota final (2 a 5)"
             value={notaTxt}
             onChangeText={setNotaTxt}
             keyboardType="number-pad"
@@ -396,7 +396,7 @@ export default function DetalleMateria() {
             estilo={{ marginTop: espacio.m }}
           />
           {!notaValida && <Mensaje texto="La nota final es un número entero de 2 a 5." />}
-          {notaNum == null && <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Escribí tu nota final (de 1 a 5) para poder guardar.</Text>}
+          {notaNum == null && <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Escribí tu nota final (entera, de 2 a 5) para poder guardar.</Text>}
           <Boton texto="Guardar" icono="checkmark" onPress={() => guardar()} cargando={guardando} deshabilitado={!cambio || !notaValida || notaNum == null} />
           <Boton texto="Prefiero registrar cada final" variante="fantasma" compacto icono="create-outline" onPress={() => elegirSoloNota(false)} />
         </>

@@ -127,7 +127,19 @@ select pg_temp.debe_ser('Beto no ve eventos de Ana', (select count(*) from publi
 select pg_temp.debe_ser('Beto no ve sugerencias de Ana', (select count(*) from public.sugerencias), 0);
 select pg_temp.debe_ser('Beto no borra notas de Ana', pg_temp.filas($q$delete from public.evaluaciones where nombre = '1P'$q$), 0);
 select pg_temp.debe_ser('Beto no ve finales de Ana', (select count(*) from public.examenes_finales), 0);
+select pg_temp.debe_fallar('Beto no lee la tabla de control de migraciones', 'select * from public.migraciones_aplicadas');
 reset role;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('Ana no lee la tabla de control de migraciones', 'select * from public.migraciones_aplicadas');
+reset role;
+-- Una fila vieja con nota decimal sigue pudiendo actualizarse (solo se controla cuando cambia la nota).
+alter table public.materias_estudiante disable trigger materias_estudiante_nota_entera;
+insert into public.materias_estudiante (usuario_id, materia_id, estado, nota_final) values ('00000000-0000-0000-0000-00000000000a', '30000000-0000-0000-0000-000000000002', 'aprobada', 3.5);
+alter table public.materias_estudiante enable trigger materias_estudiante_nota_entera;
+update public.materias_estudiante set periodo = '2025-1' where materia_id = '30000000-0000-0000-0000-000000000002' and nota_final = 3.5;
+select pg_temp.debe_ser('fila vieja con decimal sigue actualizable', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and periodo = '2025-1'), 1);
+select pg_temp.debe_fallar('no se cambia a otra nota decimal', $$update public.materias_estudiante set nota_final = 4.5 where materia_id = '30000000-0000-0000-0000-000000000002'$$);
+delete from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and nota_final = 3.5;
 
 -- Admin -------------------------------------------------------------
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');

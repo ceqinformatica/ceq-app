@@ -260,6 +260,12 @@ export function evaluarFirma(params: {
     }
   }
 
+  // Art. 43: con laboratorio, sin su nota cargada no se llega a la firma (aunque la teoría sola alcance).
+  if (tieneLaboratorio && !labEvals.some((e) => e.rendida)) {
+    firma = false;
+    sem = peor(sem, 'amarillo');
+  }
+
   if (recuperado) teoria = { ...teoria, minimoReglamento: params.regla.minimoTeoria };
   return { teoria, laboratorio, asistencia, asistenciaLab, semaforo: sem, firma };
 }
