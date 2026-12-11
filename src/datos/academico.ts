@@ -4,6 +4,7 @@
  * El cálculo vive en src/lib/progreso.ts y src/lib/firma.ts.
  */
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
+import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
 import { conAsistenciaSupuesta, conParcialesMinimos, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, evaluarFirma, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
@@ -478,18 +479,20 @@ function errorDeFinales(error: { code?: string; message: string } | null | undef
   lanzar(error);
 }
 
-/** En modo demo, lo que hace el trigger de la base: aprueba con la mejor nota o vuelve a firmada. */
+/** En modo demo, lo que hace el trigger de la base (`recalcular_final`), con la misma regla de `src/lib`. */
 function recalcularDemo(materiaId: string) {
-  const hoy = new Date().toISOString();
   const notas = db.finales.filter((f) => f.materia_id === materiaId && (f.tipo ?? 'final') === 'final' && !f.cursada_anterior && f.nota != null).map((f) => f.nota as number);
-  const mejor = Math.max(0, ...notas);
-  const e = db.estados.find((x) => x.materia_id === materiaId);
-  if (mejor >= 2) {
-    if (e) Object.assign(e, { estado: 'aprobada', nota_final: mejor, nota_desde_final: true });
-    else db.estados.push({ usuario_id: UID_DEMO, materia_id: materiaId, estado: 'aprobada', nota_final: mejor, fecha: null, periodo: null, updated_at: hoy, nota_desde_final: true });
-  } else if (e?.nota_desde_final) {
-    Object.assign(e, { estado: 'firmada', nota_final: null, nota_desde_final: false });
+  const i = db.estados.findIndex((x) => x.materia_id === materiaId);
+  const actual = i >= 0 ? db.estados[i] : null;
+  const nuevo = estadoPorFinal(actual, notas);
+  if (nuevo === actual) return;
+  if (nuevo == null) {
+    db.estados.splice(i, 1);
+    return;
   }
+  const fila = { ...(actual ?? { usuario_id: UID_DEMO, materia_id: materiaId, fecha: null, periodo: null }), ...nuevo, updated_at: new Date().toISOString() } as (typeof db.estados)[number];
+  if (i >= 0) db.estados[i] = fila;
+  else db.estados.push(fila);
 }
 
 /** En modo demo, los controles que hace la base (tope de 3 y orden Recu/Regu). */
