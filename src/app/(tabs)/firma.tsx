@@ -5,7 +5,7 @@ import { InsigniaSemaforo, pct, resumenFirma, semaforoVisible } from '../../comp
 import { BarraProgreso } from '../../components/graficos';
 import { CabeceraMarca, Cargando, EstadoVacio, Fila, Insignia, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
+import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { evaluarFirma } from '../../lib/firma';
 import { esSeminario } from '../../lib/progreso';
@@ -41,7 +41,7 @@ async function cargar(planId: string, carreraId?: string | null) {
     const resultado = evaluarFirma({
       regla: regla ?? REGLA_POR_DEFECTO,
       recuperado: f.recuperado,
-      tieneLaboratorio: tieneLab(f.evaluacionesDb),
+      tieneLaboratorio: usaLaboratorio(f.evaluacionesDb, m.tiene_laboratorio),
       evaluaciones: f.evaluaciones,
       asistencia: aAsistencia(f.asistencia),
       asistenciaLab: aAsistencia(f.asistenciaLab),

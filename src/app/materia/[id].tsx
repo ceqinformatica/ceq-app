@@ -12,7 +12,7 @@ import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reg
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, aEvaluacion, cargarFirmas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab } from '../../datos/academico';
+import { aAsistencia, aEvaluacion, cargarFirmas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
 import { evaluarFirma, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
 import type { EvaluacionDb } from '../../lib/tipos-db';
 import { ASISTENCIA_CUMPLIDA, asistenciaSinMarcar, conAsistenciaSupuesta } from '../../lib/firma-carga';
@@ -133,7 +133,7 @@ export default function DetalleMateria() {
         const r = evaluarFirma({
           regla,
           recuperado: f.recuperado,
-          tieneLaboratorio: tieneLab(f.evaluacionesDb),
+          tieneLaboratorio: usaLaboratorio(f.evaluacionesDb, materia?.tiene_laboratorio),
           evaluaciones: f.evaluaciones,
           // La asistencia sin marcar se da por cumplida: se anota al guardar la firma.
           asistencia: conAsistenciaSupuesta(aAsistencia(f.asistencia)),
@@ -168,7 +168,8 @@ export default function DetalleMateria() {
     };
   }, [verParciales, estimar, malla, id, intentoEvaluaciones]);
   const notaNum = seminario || notaTxt.trim() === '' ? null : Number(notaTxt.replace(',', '.'));
-  const notaValida = notaNum == null || (Number.isFinite(notaNum) && notaNum >= 1 && notaNum <= 5);
+  // Art. 58: la calificación final es un número entero de 2 a 5.
+  const notaValida = notaNum == null || (Number.isInteger(notaNum) && notaNum >= 2 && notaNum <= 5);
   // Deja de estar aprobada con un final aprobado cargado: ese final se borra al guardar.
   const finalesAprobados = actual?.estado === 'aprobada' && estado !== 'aprobada'
     ? (malla?.intentos ?? []).filter((i) => i.materiaId === id && i.nota >= 2)
@@ -213,7 +214,7 @@ export default function DetalleMateria() {
     if (!malla || !id) return false;
     // Aprobada pide la nota: sin ella la materia quedaría aprobada sin contar en el promedio.
     if (estado === 'aprobada' && notaNum == null && !seminario) {
-      setMsg({ tipo: 'error', texto: 'Falta tu nota final (de 1 a 5). Escribila para guardar la materia como aprobada.' });
+      setMsg({ tipo: 'error', texto: 'Falta tu nota final (entera, de 2 a 5). Escribila para guardar la materia como aprobada.' });
       return false;
     }
     setGuardando(true);
@@ -386,16 +387,16 @@ export default function DetalleMateria() {
       {vista === 'finales' && soloNota && (
         <>
           <Campo
-            etiqueta="Nota final (1 a 5)"
+            etiqueta="Nota final (2 a 5)"
             value={notaTxt}
             onChangeText={setNotaTxt}
-            keyboardType="decimal-pad"
+            keyboardType="number-pad"
             maxLength={4}
             placeholder="Ej. 4"
             estilo={{ marginTop: espacio.m }}
           />
-          {!notaValida && <Mensaje texto="La nota va de 1 a 5." />}
-          {notaNum == null && <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Escribí tu nota final (de 1 a 5) para poder guardar.</Text>}
+          {!notaValida && <Mensaje texto="La nota final es un número entero de 2 a 5." />}
+          {notaNum == null && <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Escribí tu nota final (entera, de 2 a 5) para poder guardar.</Text>}
           <Boton texto="Guardar" icono="checkmark" onPress={() => guardar()} cargando={guardando} deshabilitado={!cambio || !notaValida || notaNum == null} />
           <Boton texto="Prefiero registrar cada final" variante="fantasma" compacto icono="create-outline" onPress={() => elegirSoloNota(false)} />
         </>

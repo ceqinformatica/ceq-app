@@ -84,7 +84,7 @@ export function semaforoVisible(r: ResultadoFirma): Semaforo {
   );
   if (!partes.length) return 'sin_datos';
   if (partes.includes('rojo')) return 'rojo';
-  if (partes.includes('amarillo')) return 'amarillo';
+  if (partes.includes('amarillo') || r.faltaNotaLab) return 'amarillo';
   return 'verde';
 }
 
@@ -97,6 +97,7 @@ export function resumenFirma(r: ResultadoFirma): string {
   if (r.teoria.necesario != null && !r.teoria.asegurado) partes.push(`${pct(r.teoria.necesario)} en lo que falta de teoría`);
   if (r.laboratorio?.necesario != null && !r.laboratorio.asegurado) partes.push(`${pct(r.laboratorio.necesario)} en laboratorio`);
   if (partes.length) return `Necesitás ${partes.join(' y ')}.`;
+  if (r.faltaNotaLab) return 'Falta cargar tu nota de laboratorio para llegar a la firma.';
   if (r.teoria.actual == null) return 'Cargá tus notas para ver cómo vas.';
   return 'Seguí así.';
 }

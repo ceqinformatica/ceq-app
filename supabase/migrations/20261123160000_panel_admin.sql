@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261123160000_panel_admin';
+    if hay then
+      raise exception 'La migración 20261123160000_panel_admin es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- =============================================================
 -- Panel del CEQ, segunda parte:
 --  1. Aviso al panel (y al celular de cada admin) cuando alguien pide
@@ -266,3 +278,10 @@ begin
   create policy "ventanas: borrar" on storage.objects for delete to authenticated
     using (bucket_id = 'ventanas' and (select public.es_admin()));
 end $$;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261123160000_panel_admin';
+  end if;
+end $control$;

@@ -77,6 +77,8 @@ export interface ResultadoFirma {
   asistenciaLab: ResultadoAsistencia | null;
   semaforo: Semaforo;
   firma: boolean;
+  /** La materia tiene laboratorio y todavía no se cargó ninguna nota de laboratorio. */
+  faltaNotaLab?: boolean;
 }
 
 /** PG mínimo después del examen de recuperación (Art. 46). */
@@ -260,8 +262,15 @@ export function evaluarFirma(params: {
     }
   }
 
+  // Art. 43: con laboratorio, sin su nota cargada no se llega a la firma (aunque la teoría sola alcance).
+  const faltaNotaLab = tieneLaboratorio && !labEvals.some((e) => e.rendida);
+  if (faltaNotaLab) {
+    firma = false;
+    sem = peor(sem, 'amarillo');
+  }
+
   if (recuperado) teoria = { ...teoria, minimoReglamento: params.regla.minimoTeoria };
-  return { teoria, laboratorio, asistencia, asistenciaLab, semaforo: sem, firma };
+  return { teoria, laboratorio, asistencia, asistenciaLab, semaforo: sem, firma, faltaNotaLab };
 }
 
 /**
