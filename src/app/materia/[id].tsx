@@ -461,10 +461,10 @@ export default function DetalleMateria() {
       )}
 
 
-      {/* Parciales: las evaluaciones, registrar la firma y cuánto necesita en el final. */}
+      {/* Firma: las evaluaciones, calcular y guardar la firma, y cuánto necesita en el final (sin pantalla de detalle de asistencia). */}
       {verParciales && (
         <>
-          <Seccion icono="document-text-outline" accion={evaluaciones?.id === materia.id && evaluaciones.lista ? { texto: '+ Agregar', onPress: () => agregar() } : undefined}>Evaluaciones</Seccion>
+          <Seccion icono="document-text-outline" accion={evaluaciones?.id === materia.id && evaluaciones.lista ? { texto: '+ Agregar', onPress: () => agregar() } : undefined}>Firma</Seccion>
           {/* Resumen en una línea: qué está cargado y si la firma ya está. */}
           {evaluaciones?.id === materia.id && evaluaciones.lista != null && evaluaciones.lista.length > 0 && (() => {
             const parciales = evaluaciones.lista!.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
@@ -561,7 +561,7 @@ export default function DetalleMateria() {
                 )}
               </>
             ) : firmaEstimada.faltaAsistencia ? (
-              <Mensaje tipo="info" texto="Con la asistencia que contaste no llegás al mínimo para guardar la firma. Podés revisarla en “Ver detalle y asistencia”." />
+              <Mensaje tipo="info" texto="Con lo que cargaste todavía no llegás al mínimo para guardar la firma. Revisá tus notas arriba." />
             ) : null
           )}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
@@ -588,9 +588,6 @@ export default function DetalleMateria() {
             }
             return null;
           })()}
-          <Pressable accessibilityRole="link" onPress={() => router.push(`/firma/${materia.id}`)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.xs }}>
-            <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>Ver detalle y asistencia</Text>
-          </Pressable>
           <FormEvaluacion
             visible={editando != null}
             evaluacion={editando === 'nueva' ? null : editando}
