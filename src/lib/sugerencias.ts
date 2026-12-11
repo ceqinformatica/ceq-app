@@ -32,6 +32,6 @@ export function respondidas(lista: ConEstado[]): number {
 export function detalleSugerencias(lista: ConEstado[]): string {
   if (!lista.length) return 'Mandale tu sugerencia o reclamo al CEQ.';
   const r = respondidas(lista);
-  if (r) return `El CEQ respondió ${r === 1 ? '1 de tus sugerencias' : `${r} de tus sugerencias`}.`;
+  if (r) return r === 1 ? 'El CEQ respondió tu sugerencia.' : `El CEQ respondió ${r} de tus sugerencias.`;
   return lista.length === 1 ? 'Tu sugerencia está en manos del CEQ.' : `Tus ${lista.length} sugerencias están en manos del CEQ.`;
 }

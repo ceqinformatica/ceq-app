@@ -18,7 +18,7 @@ test('texto de la tarjeta', () => {
   assert.equal(detalleSugerencias([]), 'Mandale tu sugerencia o reclamo al CEQ.');
   assert.equal(detalleSugerencias([sg('recibida', 'a')]), 'Tu sugerencia está en manos del CEQ.');
   assert.equal(detalleSugerencias([sg('recibida', 'a'), sg('en_revision', 'b')]), 'Tus 2 sugerencias están en manos del CEQ.');
-  assert.equal(detalleSugerencias([sg('respondida', 'a', 'Sí'), sg('recibida', 'b')]), 'El CEQ respondió 1 de tus sugerencias.');
+  assert.equal(detalleSugerencias([sg('respondida', 'a', 'Sí'), sg('recibida', 'b')]), 'El CEQ respondió tu sugerencia.');
 });
 
 test('la respuesta se ve solo cuando está respondida', () => {
