@@ -11,7 +11,7 @@ import { TutorialDiagrama } from '../../components/TutorialDiagrama';
 import { marcarTutorialVisto, tutorialVisto } from '../../lib/tutorial-diagrama';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, Dato, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { cargarMalla, guardarEstadosEnBloque, type CambioEstado } from '../../datos/academico';
+import { cargarMalla, deshacerCursando, guardarEstadosEnBloque, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { promedios } from '../../lib/finales';
 import { calcularProgreso, elegiblesParaCursar, requisitosFaltantes } from '../../lib/progreso';
@@ -90,7 +90,7 @@ export default function Carrera() {
     }, 350);
     return () => clearTimeout(t);
   }, [ver, hayMalla]);
-  const [aviso, setAviso] = useState<{ texto: string; deshacer?: CambioEstado[]; error?: boolean } | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; deshacer?: CambioEstado[]; deshacerCursando?: CursandoMarcada[]; error?: boolean } | null>(null);
   // Desde Firma vacía ("Marcar las que curso") se llega con el modo ya abierto.
   useEffect(() => {
     if (marcar !== 'cursando' || !hayMalla) return;
@@ -212,18 +212,35 @@ export default function Carrera() {
   const marcarCursando = async () => {
     if (!malla || !seleccion?.size) return;
     const ids = [...seleccion].filter((id) => paraCursar.has(id));
-    // Solo eran materias sin estado: deshacer las vuelve a "sin registro".
-    const previos: CambioEstado[] = ids.map((id) => ({ materiaId: id, estado: 'pendiente', notaFinal: null }));
-    const cambios: CambioEstado[] = ids.map((id) => ({ materiaId: id, estado: 'cursando', notaFinal: null }));
     setGuardando(true);
     try {
-      // soloNuevas: si alguna ya tenía estado desde otro equipo, no se pisa.
-      await guardarEstadosEnBloque(cambios, { soloNuevas: true });
-      aplicar(cambios);
+      // Solo cambian las que no tenían estado (o estaban en "pendiente"); las demás no se tocan.
+      const hechas = await marcarCursandoEnBloque(ids);
+      aplicar(hechas.map((h) => ({ materiaId: h.materiaId, estado: 'cursando', notaFinal: null })));
       setSeleccion(null);
-      setAviso({ texto: `Marcaste ${ids.length} ${ids.length === 1 ? 'materia' : 'materias'} como cursando. Ya las ves en Firma y en la Agenda.`, deshacer: previos });
+      const n = hechas.length;
+      const sinTocar = ids.length - n;
+      setAviso({
+        texto: n
+          ? `Marcaste ${n} ${n === 1 ? 'materia' : 'materias'} como cursando. Ya las ves en Firma y en la Agenda.${sinTocar ? ` ${sinTocar === 1 ? 'Otra ya tenía' : `Otras ${sinTocar} ya tenían`} estado y no se tocaron.` : ''}`
+          : 'No se marcó ninguna: esas materias ya tenían estado cargado, quizá desde otro equipo. Actualizá la pantalla para verlo.',
+        deshacerCursando: n ? hechas : undefined,
+      });
     } catch (e) {
       setAviso({ texto: textoError(e, 'No se pudo guardar.'), error: true });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const deshacerMarcadas = async (hechas: CursandoMarcada[]) => {
+    setGuardando(true);
+    try {
+      await deshacerCursando(hechas);
+      aplicar(hechas.map((h) => ({ materiaId: h.materiaId, estado: 'pendiente', notaFinal: null })));
+      setAviso({ texto: 'Listo, volvió todo como estaba.' });
+    } catch (e) {
+      setAviso({ texto: textoError(e, 'No se pudo deshacer.'), error: true });
     } finally {
       setGuardando(false);
     }
@@ -356,6 +373,7 @@ export default function Carrera() {
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: espacio.s, marginTop: espacio.s }}>
                 {aviso.deshacer && <Boton texto="Deshacer" variante="fantasma" compacto icono="arrow-undo" cargando={guardando} onPress={() => deshacer(aviso.deshacer!)} />}
+                {aviso.deshacerCursando && <Boton texto="Deshacer" variante="fantasma" compacto icono="arrow-undo" cargando={guardando} onPress={() => deshacerMarcadas(aviso.deshacerCursando!)} />}
                 <Boton texto="Cerrar" variante="fantasma" compacto onPress={() => setAviso(null)} />
               </View>
             </Tarjeta>

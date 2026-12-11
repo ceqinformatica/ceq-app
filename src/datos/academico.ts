@@ -439,6 +439,67 @@ export async function guardarEstadosEnBloque(cambios: CambioEstado[], opciones: 
   }
 }
 
+/** Una materia que "Marcar las que curso" pasó a Cursando, y cómo estaba antes. */
+export interface CursandoMarcada {
+  materiaId: string;
+  antes: 'sin_registro' | 'pendiente';
+}
+
+/**
+ * Marca como "Cursando" solo las materias sin estado o en "pendiente"; las que ya
+ * tienen otro estado (por ejemplo, cargado desde otro equipo) no se tocan.
+ * Devuelve las que cambió de verdad, para avisar bien y poder deshacer solo esas.
+ */
+export async function marcarCursandoEnBloque(ids: string[]): Promise<CursandoMarcada[]> {
+  if (!ids.length) return [];
+  if (MODO_DEMO) {
+    await esperar(250);
+    const hechas: CursandoMarcada[] = [];
+    for (const id of ids) {
+      const e = db.estados.find((x) => x.materia_id === id);
+      if (!e) {
+        db.estados.push({ usuario_id: UID_DEMO, materia_id: id, estado: 'cursando', nota_final: null, nota_desde_final: false, fecha: null, periodo: null, updated_at: new Date().toISOString() });
+        hechas.push({ materiaId: id, antes: 'sin_registro' });
+      } else if (e.estado === 'pendiente') {
+        e.estado = 'cursando';
+        hechas.push({ materiaId: id, antes: 'pendiente' });
+      }
+    }
+    return hechas;
+  }
+  // Primero las que tienen fila en "pendiente"; después se crean las que no tienen fila.
+  const r1 = await supabase.from('materias_estudiante').update({ estado: 'cursando' }).in('materia_id', ids).eq('estado', 'pendiente').select('materia_id');
+  lanzar(r1.error);
+  const r2 = await supabase.from('materias_estudiante')
+    .upsert(ids.map((id) => ({ materia_id: id, estado: 'cursando' as const, nota_final: null, nota_desde_final: false, respaldo_recursada: null })), { onConflict: 'usuario_id,materia_id', ignoreDuplicates: true })
+    .select('materia_id');
+  lanzar(r2.error);
+  return [
+    ...(r1.data ?? []).map((x) => ({ materiaId: x.materia_id as string, antes: 'pendiente' as const })),
+    ...(r2.data ?? []).map((x) => ({ materiaId: x.materia_id as string, antes: 'sin_registro' as const })),
+  ];
+}
+
+/** Deshace "Marcar las que curso": solo las que siguen en Cursando vuelven a como estaban. */
+export async function deshacerCursando(marcadas: CursandoMarcada[]) {
+  const sinRegistro = marcadas.filter((m) => m.antes === 'sin_registro').map((m) => m.materiaId);
+  const pendientes = marcadas.filter((m) => m.antes === 'pendiente').map((m) => m.materiaId);
+  if (MODO_DEMO) {
+    await esperar(250);
+    db.estados = db.estados.filter((e) => !(sinRegistro.includes(e.materia_id) && e.estado === 'cursando'));
+    for (const e of db.estados) if (pendientes.includes(e.materia_id) && e.estado === 'cursando') e.estado = 'pendiente';
+    return;
+  }
+  if (sinRegistro.length) {
+    const { error } = await supabase.from('materias_estudiante').delete().in('materia_id', sinRegistro).eq('estado', 'cursando');
+    lanzar(error);
+  }
+  if (pendientes.length) {
+    const { error } = await supabase.from('materias_estudiante').update({ estado: 'pendiente' }).in('materia_id', pendientes).eq('estado', 'cursando');
+    lanzar(error);
+  }
+}
+
 /** Intentos de final de una materia (todos los periodos). */
 export async function cargarFinales(materiaId: string): Promise<ExamenFinalDb[]> {
   if (MODO_DEMO) {
