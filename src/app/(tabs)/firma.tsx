@@ -14,6 +14,7 @@ import { finalNecesario } from '../../lib/reglamento-fcq';
 import { periodoDe } from '../../lib/finales';
 import { useTema } from '../../context/TemaProvider';
 import { Grilla } from '../../components/disposicion';
+import { EnlaceGlosario } from '../../components/Glosario';
 
 async function cargar(planId: string, carreraId?: string | null) {
   if (!planId) return { actuales: [], anteriores: [] };
@@ -75,6 +76,14 @@ export default function Parciales() {
       onRefrescar={recargar}
     >
       <View style={{ marginTop: -espacio.xl }}>
+        {datos && (datos.actuales.length > 0 || datos.anteriores.length > 0) && (
+          <Tarjeta estilo={{ marginBottom: espacio.m }}>
+            <Text style={s.filaDetalle}>
+              La firma es el permiso para rendir el final. Se consigue con tus parciales, el laboratorio (si la materia lo tiene) y la asistencia. Acá ves cómo vas en cada materia que cursás.
+            </Text>
+            <EnlaceGlosario texto="¿Qué significa Regu, Recu o firma?" />
+          </Tarjeta>
+        )}
         {cargando && !datos ? (
           <Tarjeta><Cargando /></Tarjeta>
         ) : error && !datos ? (

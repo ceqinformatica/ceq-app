@@ -1,10 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { Boton, BotonIcono, CabeceraMarca, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { db, MODO_DEMO } from '../datos/demo';
 import { eliminarCuenta, salir } from '../lib/auth';
+import { confirmarAccion } from '../lib/confirmar';
+import { HojaGlosario } from '../components/Glosario';
 import { registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
 import { activarBiometria, biometriaActiva, biometriaDisponible, desactivarBiometria } from '../lib/biometria';
 import { pinActivo } from '../lib/pinGuardado';
@@ -28,6 +30,7 @@ export default function Perfil() {
   const [errorSalir, setErrorSalir] = useState<string | null>(null);
   const [push, setPush] = useState<EstadoRegistro | null>(null);
   const [borrando, setBorrando] = useState(false);
+  const [glosario, setGlosario] = useState(false);
   // Solo las cuentas creadas con correo tienen contraseña propia (las de Google usan la de Google).
   const conClave = MODO_DEMO || metodosDeCuenta(sesion?.user).clave;
 
@@ -40,16 +43,7 @@ export default function Perfil() {
 
   const pedirBorrarCuenta = () => {
     if (MODO_DEMO) return;
-    const titulo = '¿Eliminar tu cuenta?';
-    const detalle = 'Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer.';
-    if (Platform.OS === 'web') {
-      if (window.confirm(`${titulo}\n\n${detalle}`)) borrarDeVerdad();
-      return;
-    }
-    Alert.alert(titulo, detalle, [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Eliminar', style: 'destructive', onPress: borrarDeVerdad },
-    ]);
+    confirmarAccion('¿Eliminar tu cuenta?', 'Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer.', 'Eliminar', borrarDeVerdad);
   };
 
   // Sin pedir permiso: solo saber si este celular ya recibe notificaciones.
@@ -141,9 +135,11 @@ export default function Perfil() {
             setTimeout(() => recorrido.iniciar(), 350);
           }}
         />
+        <Fila simple icono="book-outline" titulo="Glosario de términos" detalle="Qué significan firma, Regu, Recu y otros" onPress={() => setGlosario(true)} />
         <Fila simple icono="log-out-outline" titulo="Cerrar sesión" onPress={async () => setErrorSalir(await salir())} ultima />
       </Tarjeta>
       <Mensaje texto={errorSalir} />
+      <HojaGlosario visible={glosario} onCerrar={() => setGlosario(false)} />
 
       <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Situación académica</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
@@ -155,7 +151,14 @@ export default function Perfil() {
         texto="Cambiar carrera o plan"
         variante="secundario"
         icono="swap-horizontal"
-        onPress={async () => setError(await actualizarPerfil({ carrera_id: null, plan_id: null }))}
+        onPress={() =>
+          confirmarAccion(
+            '¿Cambiar de carrera o plan?',
+            'Vas a elegir otra carrera o plan. Lo que ya cargaste de tu carrera actual (materias, notas y finales) queda guardado pero no lo vas a ver con otro plan.',
+            'Cambiar',
+            async () => setError(await actualizarPerfil({ carrera_id: null, plan_id: null })),
+          )
+        }
       />
 
       {perfil?.rol === 'validador' && (
