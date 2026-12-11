@@ -21,7 +21,9 @@ function leer(t: string): number | null {
 
 export default function CalculadoraFirma() {
   useTema();
-  const [parciales, setParciales] = useState(['', '', '']);
+  const [cantidad, setCantidad] = useState<'2' | '3' | '4'>('3');
+  const [parcialesTodos, setParciales] = useState(['', '', '', '']);
+  const parciales = parcialesTodos.slice(0, Number(cantidad));
   const [conLab, setConLab] = useState<'si' | 'no'>('no');
   const [lab, setLab] = useState('');
   const [asistencia, setAsistencia] = useState('');
@@ -43,7 +45,7 @@ export default function CalculadoraFirma() {
       regla: REGLA_POR_DEFECTO,
       tieneLaboratorio: tieneLab,
       evaluaciones,
-      // Sin dato de asistencia se da por cumplida, como en el resto de la app.
+      // Solo para evaluar las notas: si no escribió la asistencia, el resultado queda "a confirmar" (faltaAsis).
       asistencia: { clasesDictadas: 100, clasesAsistidas: asis ?? 100 },
       asistenciaLab: tieneLab && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? { clasesDictadas: 100, clasesAsistidas: asisLab ?? 100 } : null,
     });
@@ -51,18 +53,22 @@ export default function CalculadoraFirma() {
     const prom = todasCargadas ? promedioFirma(resultado, { pesoLabPromedio: REGLA_POR_DEFECTO.pesoLabPromedio }) : null;
     const hayDatos = evaluaciones.some((e) => e.rendida);
     return { resultado, prom, hayDatos, todasCargadas };
-  }, [parciales, conLab, lab, asistencia, asistenciaLab]);
+  }, [parcialesTodos, cantidad, conLab, lab, asistencia, asistenciaLab]);
 
   const { resultado, prom, hayDatos } = r;
-  const llega = resultado.firma && prom != null;
+  const faltaAsis = leer(asistencia) == null || (conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && leer(asistenciaLab) == null);
+  const llegaPorNotas = resultado.firma && prom != null;
+  const llega = llegaPorNotas && !faltaAsis;
   const final = prom != null ? finalNecesario(prom) : null;
   const sinLlegar = hayDatos && r.todasCargadas && !resultado.firma;
   const color = llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
   const fondo = llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
-  const titulo = !hayDatos ? 'Cargá algunas notas' : llega ? '¡Llega a la firma!' : sinLlegar ? 'No alcanza la firma' : 'Todavía falta cargar';
+  const titulo = !hayDatos ? 'Cargá algunas notas' : llegaPorNotas && faltaAsis ? 'Llega por notas: falta tu asistencia' : llega ? '¡Llega a la firma!' : sinLlegar ? 'No alcanza la firma' : 'Todavía falta cargar';
   const falta = resultado.teoria.necesario != null && !resultado.teoria.asegurado ? `Necesita ${pct(resultado.teoria.necesario)} en lo que falta de teoría.` : null;
   const detalle = !hayDatos
     ? 'Escribí las notas en porcentaje (0 a 100). Lo que dejes vacío cuenta como pendiente.'
+    : llegaPorNotas && faltaAsis
+      ? `Con estas notas firmaría con ${pct(prom)}, pero falta confirmar la asistencia: necesita al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos` : ''}.`
     : llega
       ? `Firma con ${pct(prom)}.${final != null ? ` Para aprobar necesita ${pct(final)} en el final.` : ''}`
       : falta ?? (sinLlegar ? 'Con estos datos no llega al mínimo (revisá notas y asistencia).' : 'Completá todas las notas para ver el promedio de firma.');
@@ -71,8 +77,8 @@ export default function CalculadoraFirma() {
 
   return (
     <EvitaTeclado>
-      <BarraSuperior titulo="Calculá una firma" onVolver={volver} />
       <Pantalla>
+        <BarraSuperior titulo="Calculá una firma" onVolver={volver} />
         <Tarjeta variante="celeste">
           <View style={{ flexDirection: 'row', gap: espacio.s }}>
             <Ionicons name="information-circle" size={20} color={colores.marino} />
@@ -84,12 +90,14 @@ export default function CalculadoraFirma() {
 
         <Seccion icono="document-text-outline">Parciales de teoría</Seccion>
         <Tarjeta>
+          <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>¿Cuántos parciales tiene la materia?</Text>
+          <Segmentado opciones={[{ valor: '2', texto: '2' }, { valor: '3', texto: '3' }, { valor: '4', texto: '4' }]} valor={cantidad} onCambio={setCantidad} estilo={{ marginBottom: espacio.m }} />
           <View style={est.fila}>
             {parciales.map((t, i) => (
               <Campo key={i} etiqueta={`Parcial ${i + 1} (%)`} value={t} onChangeText={(x) => setParcial(i, x)} keyboardType="decimal-pad" placeholder="Sin rendir" estilo={{ flex: 1 }} maxLength={5} />
             ))}
           </View>
-          <Campo etiqueta="Asistencia a teoría (%)" ayuda="Si lo dejás vacío damos por cumplida la asistencia." value={asistencia} onChangeText={setAsistencia} keyboardType="decimal-pad" placeholder="Ej. 85" maxLength={5} />
+          <Campo etiqueta="Asistencia a teoría (%)" ayuda="Si no la escribís, el resultado queda a confirmar con tu asistencia." value={asistencia} onChangeText={setAsistencia} keyboardType="decimal-pad" placeholder="Ej. 85" maxLength={5} />
         </Tarjeta>
 
         <Seccion icono="flask-outline">Laboratorio</Seccion>
@@ -99,7 +107,7 @@ export default function CalculadoraFirma() {
             <View style={{ marginTop: espacio.m }}>
               <Campo etiqueta="Nota del laboratorio (%)" value={lab} onChangeText={setLab} keyboardType="decimal-pad" placeholder="Sin rendir" maxLength={5} />
               {REGLA_POR_DEFECTO.minimoAsistenciaLab != null && (
-                <Campo etiqueta="Asistencia a prácticos (%)" ayuda="Vacío = cumplida." value={asistenciaLab} onChangeText={setAsistenciaLab} keyboardType="decimal-pad" placeholder="Ej. 100" maxLength={5} />
+                <Campo etiqueta="Asistencia a prácticos (%)" ayuda="Si no la escribís, queda a confirmar." value={asistenciaLab} onChangeText={setAsistenciaLab} keyboardType="decimal-pad" placeholder="Ej. 100" maxLength={5} />
               )}
             </View>
           )}
@@ -119,7 +127,7 @@ export default function CalculadoraFirma() {
           <Tarjeta estilo={{ marginTop: espacio.m, gap: espacio.m }}>
             <Barra titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} />
             {resultado.laboratorio && <Barra titulo="Laboratorio" valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
-            <Barra titulo="Asistencia" valor={resultado.asistencia.porcentaje} minimo={resultado.asistencia.minimo} />
+            <Barra titulo="Asistencia" valor={leer(asistencia)} minimo={resultado.asistencia.minimo} />
           </Tarjeta>
         )}
       </Pantalla>
@@ -135,7 +143,7 @@ function Barra({ titulo, valor, minimo }: { titulo: string; valor: number | null
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto }}>{titulo}</Text>
         <Text style={{ fontFamily: fuentes.regular, fontSize: 13, color: colores.textoSuave }}>
-          <Text style={{ fontFamily: fuentes.bold, color: valor == null ? colores.textoSuave : color }}>{valor == null ? 'Sin nota' : pct(valor)}</Text>
+          <Text style={{ fontFamily: fuentes.bold, color: valor == null ? colores.textoSuave : color }}>{valor == null ? 'Sin dato' : pct(valor)}</Text>
           {` · pide ${pct(minimo)}`}
         </Text>
       </View>

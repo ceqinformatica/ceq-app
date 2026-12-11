@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261122190000_guia_tramites';
+    if hay then
+      raise exception 'La migración 20261122190000_guia_tramites es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- =============================================================
 -- App CEQ: guía de trámites de la FCQ
 --  * la tabla tramites suma categoría, requisitos, plazo, contacto,
@@ -112,3 +124,10 @@ Tardía: hasta el 29/04/2026 y el 02/10/2026.', 'secgen@qui.una.py · (021) 729 
   ('correo-institucional', 'Servicios', 'Correo institucional', 'Cuenta @una.py con Microsoft 365 (Word, Excel, PowerPoint en línea) y 100 GB en OneDrive, además de acceso a bibliotecas virtuales y bases de datos.', array['Entrá a e-Trámite (tramites.una.py) y creá tu usuario si no tenés.', 'Elegí "QUI - Facultad de Ciencias Químicas".', 'En "Mis Trámites", elegí "Creación de Correo Institucional (Estudiante de Grado)".', 'Descargá los documentos, completalos y subilos en PDF.', 'Te llegan las indicaciones y la contraseña al correo personal que registraste.']::text[], array['Formulario de solicitud completo y firmado', 'Cédula vigente digitalizada (frente y dorso)', 'Contrato de adhesión completo y firmado']::text[], 'Sin costo.', 'En línea, por e-Trámite de la UNA.', 'Demora hasta 5 días hábiles.', null, 'etramite', 'https://tramites.una.py/', 'https://www.qui.una.py/solicitud-de-correo-institucional-para-estudiantes/', 340),
   ('carnet-biblioteca', 'Servicios', 'Carnet de biblioteca', 'Para retirar libros de la biblioteca de la FCQ.', array['Completá la solicitud de carnet de biblioteca.', 'Presentala en la Biblioteca (lunes a viernes, 07:00 a 19:00).']::text[], array['Formulario de solicitud completo y firmado']::text[], null, 'Biblioteca de la FCQ. Lunes a viernes, 07:00 a 19:00.', null, 'biblioteca@qui.una.py', 'presencial', 'https://qui.una.py/wp-content/uploads/2020/06/24.-Solicitud-de-carnet-de-biblioteca-2022_vDA.pdf', 'https://www.qui.una.py/academico/formatos-y-formularios-2/', 350)
 on conflict (clave) do nothing;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261122190000_guia_tramites';
+  end if;
+end $control$;

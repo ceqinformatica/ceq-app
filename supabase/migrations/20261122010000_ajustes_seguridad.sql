@@ -1,8 +1,21 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261122010000_ajustes_seguridad';
+    if hay then
+      raise exception 'La migración 20261122010000_ajustes_seguridad es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- =============================================================
 -- App CEQ: ajustes de seguridad y rendimiento sobre el esquema inicial
 -- Se ejecuta una vez en el SQL Editor del proyecto ceq-app, después
--- de 20261122000000_esquema_inicial.sql. Se puede volver a ejecutar
--- sin romper nada. No toca ningún otro proyecto de Supabase.
+-- de 20261122000000_esquema_inicial.sql. No volver a ejecutarla en una
+-- base que ya tiene migraciones más nuevas: pisaría políticas posteriores
+-- (la guarda de arriba lo impide). No toca ningún otro proyecto de Supabase.
 -- =============================================================
 
 begin;
@@ -112,3 +125,10 @@ create policy "ver si ya voté" on public.ya_votaron for select to authenticated
   using (usuario_id = (select auth.uid()));
 
 commit;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261122010000_ajustes_seguridad';
+  end if;
+end $control$;

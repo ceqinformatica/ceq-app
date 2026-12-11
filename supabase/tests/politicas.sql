@@ -83,6 +83,9 @@ insert into public.evaluaciones (materia_id, nombre, ponderacion, porcentaje) va
 select pg_temp.debe_ser('Ana carga su nota', (select count(*) from public.evaluaciones), 1);
 insert into public.eventos (titulo, fecha) values ('Parcial', now() + interval '7 days');
 select pg_temp.debe_ser('Ana crea su evento sin pasar usuario_id', (select count(*) from public.eventos where usuario_id = auth.uid()), 1);
+update public.eventos set aviso_minutos = 10080, notificado = true where usuario_id = auth.uid();
+update public.eventos set aviso_minutos = 2880 where usuario_id = auth.uid();
+select pg_temp.debe_ser('Ana edita el aviso de su fecha y vuelve a programarse', (select count(*) from public.eventos where usuario_id = auth.uid() and aviso_minutos = 2880 and not notificado), 1);
 select pg_temp.debe_fallar('Ana no crea eventos oficiales', $$insert into public.eventos (usuario_id, titulo, fecha) values (null, 'Falso', now())$$);
 select pg_temp.debe_fallar('Ana no se responde su sugerencia',
   $$insert into public.sugerencias (texto, estado, respuesta) values ('Hola CEQ', 'respondida', 'Sí, aprobado')$$);
@@ -113,6 +116,13 @@ select pg_temp.debe_ser('borrar el final aprobado vuelve a cursando (M8)', (sele
 update public.materias_estudiante set estado = 'aprobada', nota_final = 4 where materia_id = '30000000-0000-0000-0000-000000000001';
 delete from public.examenes_finales where nota = 1;
 select pg_temp.debe_ser('borrar un aplazo no toca una aprobada a mano', (select nota_final::int from public.materias_estudiante where estado = 'aprobada'), 4);
+insert into public.examenes_finales (materia_id, llamado, nota) values ('30000000-0000-0000-0000-000000000001', 3, 5);
+select pg_temp.debe_ser('un final sobre una aprobada a mano toma su nota', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada'), 5);
+update public.examenes_finales set cursada_anterior = true where nota = 5 and materia_id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.debe_ser('pasar ese final a cursada anterior devuelve la aprobada a mano con su nota', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada' and not nota_desde_final), 4);
+update public.examenes_finales set cursada_anterior = false where nota = 5 and materia_id = '30000000-0000-0000-0000-000000000001';
+delete from public.examenes_finales where nota = 5 and materia_id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.debe_ser('borrar ese final devuelve la aprobada a mano con su nota', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada' and not nota_desde_final and estado_antes_final is null), 4);
 insert into public.examenes_finales (materia_id, nota) values ('30000000-0000-0000-0000-000000000002', 3);
 update public.examenes_finales set materia_id = '30000000-0000-0000-0000-000000000001' where materia_id = '30000000-0000-0000-0000-000000000002';
 select pg_temp.debe_ser('mover un intento desaprueba la materia vieja', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'aprobada'), 0);
