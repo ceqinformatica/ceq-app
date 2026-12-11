@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { confirmarAccion } from '../lib/confirmar';
 import { cargarFinales, guardarParcial, borrarParcial, nuevoId, tipoEvaluacion, type NuevaEvaluacion, type TipoEvaluacion } from '../datos/academico';
 import { textoError } from '../lib/errores';
 import { esSemestreOpuesto, nombreSemestre, periodoAnterior, periodoDe, periodoSiguiente } from '../lib/finales';
@@ -278,7 +279,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
         </>
       )}
       <Mensaje texto={error} />
-      {evaluacion && !esPredefinida(evaluacion) && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={borrar} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
+      {evaluacion && !esPredefinida(evaluacion) && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => confirmarAccion('¿Eliminar esta evaluación?', 'Se borra la nota cargada. No se puede deshacer.', 'Eliminar', borrar)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
       <View style={{ height: espacio.l }} />
     </Hoja>
   );
