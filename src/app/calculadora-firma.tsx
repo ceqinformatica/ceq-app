@@ -45,7 +45,7 @@ export default function CalculadoraFirma() {
       regla: REGLA_POR_DEFECTO,
       tieneLaboratorio: tieneLab,
       evaluaciones,
-      // Sin dato de asistencia se da por cumplida, como en el resto de la app.
+      // Solo para evaluar las notas: si no escribió la asistencia, el resultado queda "a confirmar" (faltaAsis).
       asistencia: { clasesDictadas: 100, clasesAsistidas: asis ?? 100 },
       asistenciaLab: tieneLab && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? { clasesDictadas: 100, clasesAsistidas: asisLab ?? 100 } : null,
     });
@@ -74,7 +74,6 @@ export default function CalculadoraFirma() {
       : falta ?? (sinLlegar ? 'Con estos datos no llega al mínimo (revisá notas y asistencia).' : 'Completá todas las notas para ver el promedio de firma.');
 
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
-  const sinAsistencia = leer(asistencia) == null;
 
   return (
     <EvitaTeclado>
@@ -108,7 +107,7 @@ export default function CalculadoraFirma() {
             <View style={{ marginTop: espacio.m }}>
               <Campo etiqueta="Nota del laboratorio (%)" value={lab} onChangeText={setLab} keyboardType="decimal-pad" placeholder="Sin rendir" maxLength={5} />
               {REGLA_POR_DEFECTO.minimoAsistenciaLab != null && (
-                <Campo etiqueta="Asistencia a prácticos (%)" ayuda="Vacío = cumplida." value={asistenciaLab} onChangeText={setAsistenciaLab} keyboardType="decimal-pad" placeholder="Ej. 100" maxLength={5} />
+                <Campo etiqueta="Asistencia a prácticos (%)" ayuda="Si no la escribís, queda a confirmar." value={asistenciaLab} onChangeText={setAsistenciaLab} keyboardType="decimal-pad" placeholder="Ej. 100" maxLength={5} />
               )}
             </View>
           )}
