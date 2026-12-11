@@ -22,8 +22,8 @@ export const PALETA_VENTANA: Record<string, { fondo: string; texto: string; nomb
 
 /** Colores de la ventana "según el tema" en cada modo (los mismos de las tarjetas de la app). */
 export const TEMA_VENTANA = {
-  claro: { fondo: '#FFFFFF', texto: '#17233A', suave: '#55657E', boton: '#1B4B9B', textoBoton: '#FFFFFF', burbuja: '#DCE8F8', icono: '#1B4B9B', velo: 'rgba(15, 35, 70, 0.45)' },
-  oscuro: { fondo: '#16223A', texto: '#E4EAF3', suave: '#A3B0C6', boton: '#24519E', textoBoton: '#FFFFFF', burbuja: '#1A2D52', icono: '#9DBFF2', velo: 'rgba(0, 0, 0, 0.6)' },
+  claro: { fondo: '#FFFFFF', texto: '#17233A', suave: '#55657E', boton: '#1879B4', textoBoton: '#FFFFFF', burbuja: '#DCEEFA', icono: '#1879B4', velo: 'rgba(15, 35, 70, 0.45)' },
+  oscuro: { fondo: '#132230', texto: '#E4EAF3', suave: '#A3B0C6', boton: '#1879B4', textoBoton: '#FFFFFF', burbuja: '#163248', icono: '#8CCDF2', velo: 'rgba(0, 0, 0, 0.6)' },
 } as const;
 
 export type ColoresDeVentana = { fondo: string; texto: string; suave: string; boton: string; textoBoton: string; burbuja: string; icono: string; velo: string };

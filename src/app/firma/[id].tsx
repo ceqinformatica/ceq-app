@@ -92,7 +92,7 @@ export default function Parciales() {
   const yaFirmada = datos.estadoMateria === 'firmada';
   const sem = yaFirmada ? 'verde' : semaforoVisible(resultado);
   const c = coloresSemaforo[sem];
-  const tituloEstado = yaFirmada ? 'Ya firmaste' : resultado.firma ? '¡Llegás a la firma!' : c.nombre;
+  const tituloEstado = yaFirmada ? 'Ya tenés firma' : resultado.firma ? '¡Llegás a la firma!' : c.nombre;
   // Firmada a mano (o importada) con parciales todavía sin cargar: se avisa en vez de mostrar una firma sin respaldo.
   const avisoSinRespaldo = datos.avisoFirmaSinRespaldo;
   const resumenEstado = yaFirmada

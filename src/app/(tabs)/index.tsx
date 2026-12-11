@@ -269,7 +269,7 @@ function Acceso({ icono, texto, onPress, retraso }: { icono: NombreIcono; texto:
 }
 
 const est = crearEstilos(() => ({
-  avance: { backgroundColor: fondos.marinoProfundo, borderWidth: 0, padding: espacio.l, borderRadius: radio.xl, ...sombras.media },
+  avance: { backgroundColor: fondos.celesteMarca, borderWidth: 0, padding: espacio.l, borderRadius: radio.xl, ...sombras.media },
   avanceIcono: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   avanceTitulo: { flex: 1, fontFamily: fuentes.bold, fontSize: 18, color: colores.blanco },
   avanceNumero: { fontFamily: fuentes.bold, fontSize: 42, lineHeight: 50, color: colores.blanco, marginTop: espacio.m, letterSpacing: -1 },
