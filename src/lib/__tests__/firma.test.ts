@@ -192,3 +192,10 @@ test('M7: con laboratorio y sin su nota cargada no se llega a la firma', () => {
   const r = evaluarFirma({ regla, tieneLaboratorio: true, evaluaciones: [ev({ ponderacion: 1, porcentaje: 90 }), ev({ ponderacion: 1, porcentaje: 90 })], asistencia: asis, asistenciaLab: asis });
   assert.equal(r.firma, false);
 });
+
+test('M7: laboratorio combinado sin su nota no llega a la firma ni queda en verde', () => {
+  const asis = { clasesDictadas: 10, clasesAsistidas: 10 } as never;
+  const r = evaluarFirma({ regla: { ...regla, modoLaboratorio: 'combinado', pesoLaboratorio: 30 }, tieneLaboratorio: true, evaluaciones: [ev({ ponderacion: 1, porcentaje: 90 }), ev({ ponderacion: 1, porcentaje: 90 })], asistencia: asis, asistenciaLab: asis });
+  assert.equal(r.firma, false);
+  assert.equal(r.faltaNotaLab, true);
+});

@@ -15,7 +15,10 @@ end $control$;
 
 -- M8: se guarda en qué estado estaba la materia antes de que un final la aprobara.
 alter table public.materias_estudiante
-  add column if not exists estado_antes_final text
+  add column if not exists estado_antes_final text;
+alter table public.materias_estudiante drop constraint if exists materias_estudiante_estado_antes_final_check;
+alter table public.materias_estudiante
+  add constraint materias_estudiante_estado_antes_final_check
   check (estado_antes_final in ('cursando', 'firmada', 'pendiente', 'sin_registro'));
 
 create or replace function public.recalcular_final(u uuid, m uuid)
@@ -59,9 +62,9 @@ begin
 end;
 $$;
 
--- M9: nota final entera de 2 a 5 (Art. 58). Se controla con un trigger solo cuando cambia la nota:
--- una restricción CHECK (aun NOT VALID) también frenaría cualquier otro UPDATE de las filas viejas
--- que tengan decimales guardados.
+-- M9: nota final entera de 2 a 5 (Art. 58). Se controla con un trigger: una restricción CHECK (aun NOT VALID)
+-- frenaría cualquier UPDATE de las filas viejas con decimales. Un INSERT .. ON CONFLICT que reenvíe
+-- la misma nota decimal vieja sí se rechaza (la app no lo hace).
 create or replace function public.validar_nota_final()
 returns trigger language plpgsql set search_path = public as $$
 begin
