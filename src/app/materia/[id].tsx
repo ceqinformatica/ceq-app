@@ -543,24 +543,32 @@ export default function DetalleMateria() {
               </Tarjeta>
             );
           })()}
-          {firmaGuardada == null && firmaEstimada?.id === materia.id && firmaEstimada.valor != null && !firmaEstimada.error && (
-            firmaEstimada.puede ? (
+          {/* Guardar firma se ve siempre (sin firma guardada): activo cuando se puede, y si no, dice qué falta. */}
+          {firmaGuardada == null && (() => {
+            const f = firmaEstimada?.id === materia.id ? firmaEstimada : null;
+            const puede = !!f && !f.error && f.valor != null && !!f.puede;
+            const motivo = !f ? 'Calculando tu firma…'
+              : f.error ? 'No pudimos calcular tu firma ahora. Revisá tu conexión y volvé a entrar.'
+              : f.valor == null ? `Cargá todas tus notas${materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`
+              : f.faltaAsistencia ? 'Con lo que cargaste todavía no llegás al mínimo para guardar la firma. Revisá tus notas arriba.'
+              : `Cargá todas tus notas${materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`;
+            return (
               <>
                 <Boton
-                  texto={`Guardar firma (${pct(firmaEstimada.valor)})`}
+                  texto={puede ? `Guardar firma (${pct(f!.valor)})` : 'Guardar firma'}
                   icono="ribbon-outline"
-                  onPress={() => guardarFirmaDirecta(firmaEstimada.valor!, firmaEstimada.sinMarcar)}
+                  onPress={() => { if (puede) guardarFirmaDirecta(f!.valor!, f!.sinMarcar); }}
                   cargando={guardandoFirmaDirecta}
+                  deshabilitado={!puede}
                   estilo={{ marginTop: espacio.m }}
                 />
-                {!!firmaEstimada.sinMarcar?.length && (
+                {puede && !!f!.sinMarcar?.length && (
                   <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Damos por cumplida la asistencia mínima.</Text>
                 )}
+                {!puede && motivo ? <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{motivo}</Text> : null}
               </>
-            ) : firmaEstimada.faltaAsistencia ? (
-              <Mensaje tipo="info" texto="Con lo que cargaste todavía no llegás al mínimo para guardar la firma. Revisá tus notas arriba." />
-            ) : null
-          )}
+            );
+          })()}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
           {/* Con firma ya guardada: si los parciales cambiaron, se avisa en vez de dejar un número viejo. */}
           {(firmaGuardada != null || actual?.estado === 'firmada') && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
