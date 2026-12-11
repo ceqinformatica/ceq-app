@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, Platform, Switch, Text, View } from 'react-native';
@@ -17,6 +18,10 @@ import { useTema } from '../context/TemaProvider';
 import { useRecorrido } from '../context/RecorridoProvider';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+/** El mismo correo que ya aparece en los mensajes de error de la app. */
+const CORREO_SOPORTE = 'informatica@ceq-una.com';
+const VERSION_APP = Constants.expoConfig?.version ?? '';
 
 export default function Perfil() {
   const { preferencia, cambiarPreferencia: cambiarTema, oscuro } = useTema();
@@ -125,8 +130,8 @@ export default function Perfil() {
         <Fila
           simple
           icono="help-circle-outline"
-          titulo="Ayuda y soporte"
-          detalle="Ver de nuevo el recorrido de bienvenida"
+          titulo="Recorrido de bienvenida"
+          detalle="Ver de nuevo cómo se usa la app"
           onPress={() => {
             // Se vuelve a las pestañas y ahí se abre el recorrido.
             if (router.canGoBack()) router.back();
@@ -136,9 +141,23 @@ export default function Perfil() {
           }}
         />
         <Fila simple icono="book-outline" titulo="Glosario de términos" detalle="Qué significan firma, Regu, Recu y otros" onPress={() => setGlosario(true)} />
-        <Fila simple icono="log-out-outline" titulo="Cerrar sesión" onPress={async () => setErrorSalir(await salir())} ultima />
+        <Fila
+          simple
+          icono="mail-outline"
+          titulo="Escribir al CEQ"
+          detalle={`Dudas o problemas con la app: ${CORREO_SOPORTE}`}
+          onPress={() => Linking.openURL(`mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent(`Portal CEQ ${VERSION_APP}`)}`).catch(() => setErrorSalir(`Escribinos a ${CORREO_SOPORTE}.`))}
+        />
+        <Fila
+          simple
+          icono="log-out-outline"
+          titulo="Cerrar sesión"
+          onPress={() => confirmarAccion('¿Cerrar sesión?', 'Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google.', 'Cerrar sesión', async () => setErrorSalir(await salir()))}
+          ultima
+        />
       </Tarjeta>
       <Mensaje texto={errorSalir} />
+      <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.s }]}>Portal CEQ · versión {VERSION_APP}</Text>
       <HojaGlosario visible={glosario} onCerrar={() => setGlosario(false)} />
 
       <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Situación académica</Seccion>
