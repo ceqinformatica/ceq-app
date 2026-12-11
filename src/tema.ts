@@ -150,6 +150,7 @@ const fondoOscuro: Paleta = {
   gris: '#4A5866',
   primario: '#1879B4',
   celesteMarca: '#126599',
+  alerta: '#A15C00',
 };
 
 export type Esquema = 'claro' | 'oscuro';
