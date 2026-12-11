@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { glosario } from '../lib/textos-app';
 import { colores, espacio, fuentes } from '../tema';
-import { Hoja, s } from './ui';
+import { BotonIcono, Hoja, s } from './ui';
 
 /** Hoja con los términos explicados (la usan el botón flotante y los enlaces "¿Qué significa?"). */
 export function HojaGlosario({ visible, onCerrar }: { visible: boolean; onCerrar: () => void }) {
@@ -28,6 +28,17 @@ export function EnlaceGlosario({ texto = '¿Qué significa esto? Ver el glosario
       <Pressable accessibilityRole="button" accessibilityLabel="Abrir el glosario de términos" onPress={() => setAbierto(true)} hitSlop={8} style={({ pressed }) => ({ alignSelf: 'flex-start', paddingVertical: espacio.xs, opacity: pressed ? 0.6 : 1 })}>
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>{texto}</Text>
       </Pressable>
+      <HojaGlosario visible={abierto} onCerrar={() => setAbierto(false)} />
+    </>
+  );
+}
+
+/** Botón "Glosario" para la barra superior: no flota sobre el contenido, así nunca tapa texto. */
+export function BotonGlosario() {
+  const [abierto, setAbierto] = useState(false);
+  return (
+    <>
+      <BotonIcono icono="book-outline" etiqueta="Glosario de términos" onPress={() => setAbierto(true)} />
       <HojaGlosario visible={abierto} onCerrar={() => setAbierto(false)} />
     </>
   );

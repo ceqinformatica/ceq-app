@@ -12,7 +12,8 @@ import { Boton, type NombreIcono } from './ui';
 
 const MIN_ESCALA = 0.18;
 /** Solo para "ver toda la carrera" (las cajas se ven chicas, pero entra todo). */
-const MIN_ESCALA_TODO = 0.08;
+// Con la carrera entera en una pantalla baja el diagrama queda ilegible: nunca bajamos de esta escala.
+const MIN_ESCALA_TODO = 0.2;
 const MAX_ESCALA = 1.6;
 const MARGEN = 12;
 
@@ -63,6 +64,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   };
 
   const [elegida, setElegida] = useState<string | null>(null);
+  const elegidaRef = useRef<string | null>(null);
+  elegidaRef.current = elegida;
   const cadena = useMemo(() => (elegida ? cadenaDe(elegida, relaciones) : null), [elegida, relaciones]);
 
   // --- Mover y acercar -------------------------------------------------
@@ -93,8 +96,12 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const ajustar = () => poner(MARGEN, MARGEN, escalaAjustada());
   /** Escala en que entra la carrera completa (ancho y alto): para ver todo de un vistazo. */
   const ajustarTodo = () => {
-    const s = limitar(Math.min((vista.current.w - 2 * MARGEN) / medidas.current.ancho, (vista.current.h - 2 * MARGEN) / medidas.current.alto), MIN_ESCALA_TODO, MAX_ESCALA);
-    poner(MARGEN, MARGEN, s);
+    const entra = Math.min((vista.current.w - 2 * MARGEN) / medidas.current.ancho, (vista.current.h - 2 * MARGEN) / medidas.current.alto);
+    const s = limitar(entra, MIN_ESCALA_TODO, MAX_ESCALA);
+    // Si no entra todo en pantalla con una escala legible, acerca a lo que estás cursando (o a la materia elegida).
+    const foco = elegidaRef.current ? diagrama.cajas.find((k) => k.id === elegidaRef.current) : diagrama.cajas.find((k) => estadoDe(k.id) === 'cursando');
+    if (entra < MIN_ESCALA_TODO && foco) centrarEn(foco, s);
+    else poner(MARGEN, MARGEN, s);
   };
   /** Acerca o aleja alrededor de un punto del marco. */
   const zoomEn = (px: number, py: number, nueva: number) => {
@@ -178,7 +185,10 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
       setLista(true);
       inicial();
     } else {
-      poner(pos.current.x, pos.current.y, pos.current.s);
+      // Al abrir o cerrar el panel el marco cambia de alto: se vuelve a centrar la materia elegida para que el lienzo no salte.
+      const foco = elegidaRef.current ? diagrama.cajas.find((k) => k.id === elegidaRef.current) : null;
+      if (foco) centrarEn(foco, pos.current.s);
+      else poner(pos.current.x, pos.current.y, pos.current.s);
     }
   };
   useEffect(() => { if (lista) ajustar(); }, [diagrama.ancho, diagrama.alto]); // eslint-disable-line react-hooks/exhaustive-deps
