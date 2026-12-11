@@ -552,15 +552,23 @@ export default function DetalleMateria() {
               : f.valor == null ? `Cargá todas tus notas${materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`
               : f.faltaAsistencia ? 'Con lo que cargaste todavía no llegás al mínimo para guardar la firma. Revisá tus notas arriba.'
               : `Cargá todas tus notas${materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`;
+            const hastaAhora = !puede && !!f && !f.error && f.valor != null;
             return (
               <>
+                {/* Firma provisoria: el porcentaje que lleva con lo cargado, aunque falten notas. */}
+                {hastaAhora && (
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: espacio.m }}>
+                    <Text style={[s.cuerpo, { fontFamily: fuentes.semibold }]}>Tu firma hasta ahora</Text>
+                    <Text style={{ fontFamily: fuentes.bold, fontSize: 22, color: colores.marino }}>{pct(f!.valor)}</Text>
+                  </View>
+                )}
                 <Boton
                   texto={puede ? `Guardar firma (${pct(f!.valor)})` : 'Guardar firma'}
                   icono="ribbon-outline"
                   onPress={() => { if (puede) guardarFirmaDirecta(f!.valor!, f!.sinMarcar); }}
                   cargando={guardandoFirmaDirecta}
                   deshabilitado={!puede}
-                  estilo={{ marginTop: espacio.m }}
+                  estilo={{ marginTop: hastaAhora ? espacio.s : espacio.m }}
                 />
                 {puede && !!f!.sinMarcar?.length && (
                   <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Damos por cumplida la asistencia mínima.</Text>
