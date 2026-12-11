@@ -5,9 +5,11 @@ import { Pressable, Text, View } from 'react-native';
 import { Carnet } from '../../components/Carnet';
 import { avisoCarnet } from '../../lib/textos-app';
 import { BarraProgreso } from '../../components/graficos';
-import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { cargarAvisos, cargarEncuestas, haceCuanto, cargarSocio, enviarSugerencia, votar, type EncuestaConResultados } from '../../datos/ceq';
+import { cargarAvisos, cargarEncuestas, cargarMisSugerencias, haceCuanto, cargarSocio, enviarSugerencia, votar, type EncuestaConResultados } from '../../datos/ceq';
+import { detalleSugerencias, respondidas, respuestaVisible, TEXTO_ESTADO_SUGERENCIA } from '../../lib/sugerencias';
+import type { SugerenciaDb } from '../../lib/tipos-db';
 import { cargarTramites } from '../../datos/tramites';
 import { usarDatos } from '../../datos/usarDatos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
@@ -37,11 +39,15 @@ export default function Ceq() {
   const uid = sesion?.user.id ?? '';
   const { datos, cargando, error, refrescando, recargar: recargarResto, setDatos, sinConexion } = usarDatos(() => cargar(uid), [uid], { cache: 'ceq' });
   const carnet = usarDatos(() => cargarCarnet(uid), [uid], { cache: 'ceq-carnet' });
+  const misSugerencias = usarDatos(() => cargarMisSugerencias(uid), [uid], { cache: 'ceq-mis-sugerencias' });
   const recargar = () => {
     carnet.recargar();
+    misSugerencias.recargar();
     recargarResto();
   };
   const [sugerir, setSugerir] = useState(false);
+  const [verMias, setVerMias] = useState(false);
+  const mias = misSugerencias.datos ?? [];
   // Desde Trámites se llega con el formulario de sugerencias ya abierto.
   const { sugerir: pedirSugerir } = useLocalSearchParams<{ sugerir?: string }>();
   useEffect(() => {
@@ -151,13 +157,26 @@ export default function Ceq() {
           <View style={[est.iconoGrande, { backgroundColor: fondos.superficieBlanca }]}><Ionicons name="chatbubble-ellipses-outline" size={24} color={colores.marino} /></View>
           <View style={{ flex: 1 }}>
             <Text style={[s.filaTitulo, { color: colores.marino }]}>¿Qué podemos mejorar?</Text>
-            <Text style={s.filaDetalle}>Mandale tu sugerencia o reclamo al CEQ.</Text>
+            <Text style={s.filaDetalle}>{detalleSugerencias(mias)}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colores.marino} />
         </View>
       </Tarjeta>
+      {mias.length > 0 && (
+        <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+          <Fila
+            simple
+            icono="chatbubbles-outline"
+            titulo="Mis sugerencias"
+            detalle={respondidas(mias) ? `${respondidas(mias)} con respuesta del CEQ` : `${mias.length} enviada${mias.length === 1 ? '' : 's'}`}
+            onPress={() => setVerMias(true)}
+            ultima
+          />
+        </Tarjeta>
+      )}
 
-      <FormSugerencia visible={sugerir} onCerrar={() => setSugerir(false)} />
+      <FormSugerencia visible={sugerir} onCerrar={() => setSugerir(false)} onEnviada={misSugerencias.recargar} />
+      <HojaMisSugerencias visible={verMias} lista={mias} onCerrar={() => setVerMias(false)} />
     </Pantalla>
   );
 }
@@ -246,7 +265,31 @@ function Encuesta({ encuesta, onVotado }: { encuesta: EncuestaConResultados; onV
 
 const CATEGORIAS = ['Académico', 'Infraestructura', 'Eventos', 'La app', 'Otro'];
 
-function FormSugerencia({ visible, onCerrar }: { visible: boolean; onCerrar: () => void }) {
+/** Las sugerencias que mandó, con su estado y, si la hay, la respuesta del CEQ. */
+function HojaMisSugerencias({ visible, lista, onCerrar }: { visible: boolean; lista: SugerenciaDb[]; onCerrar: () => void }) {
+  return (
+    <Hoja visible={visible} titulo="Mis sugerencias" onCerrar={onCerrar}>
+      {lista.map((x) => (
+        <Tarjeta key={x.id} estilo={{ marginBottom: espacio.s }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.xs }}>
+            <Text style={[est.avisoFecha, { flex: 1, marginBottom: 0 }]}>{[x.categoria, haceCuanto(x.created_at)].filter(Boolean).join(' · ')}</Text>
+            <Insignia texto={TEXTO_ESTADO_SUGERENCIA[x.estado]} color={x.estado === 'respondida' ? colores.verde : colores.marino} fondo={x.estado === 'respondida' ? fondos.verdeFondo : fondos.tarjeta} />
+          </View>
+          <Text style={s.cuerpo}>{x.texto}</Text>
+          {respuestaVisible(x) ? (
+            <View style={{ marginTop: espacio.s, paddingTop: espacio.s, borderTopWidth: 1, borderTopColor: colores.lineaSuave }}>
+              <Text style={[s.etiqueta, { marginBottom: 2 }]}>Respuesta del CEQ</Text>
+              <Text style={s.cuerpo} selectable>{respuestaVisible(x)}</Text>
+            </View>
+          ) : null}
+        </Tarjeta>
+      ))}
+      <View style={{ height: espacio.l }} />
+    </Hoja>
+  );
+}
+
+function FormSugerencia({ visible, onCerrar, onEnviada }: { visible: boolean; onCerrar: () => void; onEnviada?: () => void }) {
   const [categoria, setCategoria] = useState(CATEGORIAS[0]);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -258,7 +301,8 @@ function FormSugerencia({ visible, onCerrar }: { visible: boolean; onCerrar: () 
     try {
       await enviarSugerencia(categoria, texto.trim());
       setTexto('');
-      setEstado({ tipo: 'exito', texto: '¡Gracias! El CEQ recibió tu sugerencia.' });
+      setEstado({ tipo: 'exito', texto: '¡Gracias! El CEQ recibió tu sugerencia. La respuesta te va a aparecer en "Mis sugerencias".' });
+      onEnviada?.();
     } catch (e) {
       setEstado({ tipo: 'error', texto: textoError(e, 'No se pudo enviar.') });
     } finally {

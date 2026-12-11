@@ -88,7 +88,10 @@ function Detalle({ sugerencia, onCerrar, onListo }: { sugerencia: SugerenciaDb; 
         {sugerencia.categoria ? <Insignia texto={sugerencia.categoria} /> : null}
       </View>
       <Text style={[s.cuerpo, { marginBottom: espacio.l }]} selectable>{sugerencia.texto}</Text>
-      <Campo etiqueta="Respuesta del CEQ" value={respuesta} onChangeText={setRespuesta} multiline maxLength={2000} placeholder="Queda guardada junto a la sugerencia." />
+      <Campo etiqueta="Respuesta del CEQ" value={respuesta} onChangeText={setRespuesta} multiline maxLength={2000} placeholder="Lo que le contestás al estudiante." />
+      <Text style={[s.filaDetalle, { marginTop: -espacio.xs, marginBottom: espacio.m }]}>
+        El estudiante la ve en "Mis sugerencias" cuando tocás Responder. Con "Marcar en revisión" queda guardada, pero no se le muestra.
+      </Text>
       <Mensaje texto={error} />
       <Boton texto="Responder" icono="send" onPress={() => guardar('respondida')} cargando={guardando} />
       {sugerencia.estado === 'recibida' && (
