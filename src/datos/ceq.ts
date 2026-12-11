@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase';
-import type { AvisoDb, EncuestaDb, SocioDb } from '../lib/tipos-db';
+import type { AvisoDb, EncuestaDb, SocioDb, SugerenciaDb } from '../lib/tipos-db';
+import { ordenarSugerencias } from '../lib/sugerencias';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 
@@ -46,6 +47,18 @@ export async function enviarSugerencia(categoria: string, texto: string) {
   }
   const { error } = await supabase.from('sugerencias').insert({ categoria, texto });
   lanzar(error);
+}
+
+/** Las sugerencias propias, con su estado y la respuesta del CEQ (la base solo deja leer las propias). */
+export async function cargarMisSugerencias(uid: string): Promise<SugerenciaDb[]> {
+  if (MODO_DEMO) {
+    await esperar(150);
+    return ordenarSugerencias(db.sugerencias.filter((x) => x.usuario_id === UID_DEMO));
+  }
+  // Filtro por usuario: un admin ve todas por la política, y acá van solo las suyas.
+  const { data, error } = await supabase.from('sugerencias').select('*').eq('usuario_id', uid).order('created_at', { ascending: false }).limit(50);
+  lanzar(error);
+  return data ?? [];
 }
 
 export interface EncuestaConResultados extends EncuestaDb {
