@@ -1,4 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
+import { partirEnlaces } from '../../lib/enlaces';
 import { Image, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Cargando, EstadoVacio, Pantalla, s } from '../../components/ui';
 import { cargarAviso, haceCuanto } from '../../datos/ceq';
@@ -27,7 +29,22 @@ export default function Aviso() {
           {aviso.imagen_url ? (
             <Image source={{ uri: aviso.imagen_url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radio.l, marginBottom: espacio.l, backgroundColor: fondos.tarjeta }} resizeMode="cover" accessibilityIgnoresInvertColors />
           ) : null}
-          <Text style={[s.cuerpo, { fontSize: 16, lineHeight: 25 }]} selectable>{aviso.cuerpo}</Text>
+          <Text style={[s.cuerpo, { fontSize: 16, lineHeight: 25 }]} selectable>
+            {partirEnlaces(aviso.cuerpo).map((t, i) =>
+              t.tipo === 'enlace' ? (
+                <Text
+                  key={i}
+                  accessibilityRole="link"
+                  style={{ color: colores.azul, textDecorationLine: 'underline' }}
+                  onPress={() => WebBrowser.openBrowserAsync(t.valor).catch(() => {})}
+                >
+                  {t.valor}
+                </Text>
+              ) : (
+                t.valor
+              ),
+            )}
+          </Text>
         </View>
       )}
     </Pantalla>
