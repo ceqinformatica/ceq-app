@@ -89,12 +89,7 @@ export default function Parciales() {
           </View>
         </Tarjeta>
         {datos && (datos.actuales.length > 0 || datos.anteriores.length > 0) && (
-          <Tarjeta estilo={{ marginBottom: espacio.m }}>
-            <Text style={s.filaDetalle}>
-              La firma es el permiso para rendir el final. Se consigue con tus parciales, el laboratorio (si la materia lo tiene) y la asistencia. Acá ves cómo vas en cada materia que cursás.
-            </Text>
-            <EnlaceGlosario texto="¿Qué significa Regu, Recu o firma?" />
-          </Tarjeta>
+          <Requisitos />
         )}
         {cargando && !datos ? (
           <Tarjeta><Cargando /></Tarjeta>
@@ -110,7 +105,11 @@ export default function Parciales() {
             />
           </Tarjeta>
         ) : (
-          <Grilla>{(datos?.actuales ?? []).map(({ materia, resultado, semaforo, cargadas, firmada, promedioFirma, sinRespaldo }) => {
+          <>{grupos(datos?.actuales ?? []).map((g) => (
+            <View key={g.clave}>
+              <Seccion icono={g.icono}>{g.titulo}</Seccion>
+              {g.detalle ? <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>{g.detalle}</Text> : null}
+              <Grilla>{g.items.map(({ materia, resultado, semaforo, cargadas, firmada, promedioFirma, sinRespaldo }) => {
             const c = coloresSemaforo[semaforo];
             const necesario = firmada && promedioFirma != null ? finalNecesario(promedioFirma) : null;
             const estado = estadoFicha({ firmada, firmaOk: resultado.firma, semaforo, cargadas, promedioFirma, necesario, resumen: cargadas ? resumenFirma(resultado) : 'Todavía no cargaste evaluaciones.' });
@@ -145,6 +144,8 @@ export default function Parciales() {
               </Tarjeta>
             );
           })}</Grilla>
+            </View>
+          ))}</>
         )}
       </View>
 
@@ -188,6 +189,47 @@ export default function Parciales() {
         </>
       )}
     </Pantalla>
+  );
+}
+
+type Item = NonNullable<Awaited<ReturnType<typeof cargar>>>['actuales'][number];
+
+/** Orden de prioridad: primero lo más urgente, al final lo que ya está firmado. */
+function grupos(items: Item[]) {
+  const nivel = (i: Item) => (i.firmada || i.resultado.firma ? 3 : i.semaforo === 'rojo' ? 0 : i.semaforo === 'amarillo' ? 1 : 2);
+  const orden = [...items].sort((a, b) => nivel(a) - nivel(b) || a.materia.nombre.localeCompare(b.materia.nombre));
+  const defs = [
+    { clave: 'atencion', titulo: 'Necesitan atención', detalle: 'Mirá primero estas materias: les falta para llegar a la firma.', icono: 'alert-circle-outline' as const, ok: (n: number) => n <= 1 },
+    { clave: 'camino', titulo: 'En camino', detalle: '', icono: 'trending-up-outline' as const, ok: (n: number) => n === 2 },
+    { clave: 'firma', titulo: 'Con firma o a punto', detalle: '', icono: 'ribbon-outline' as const, ok: (n: number) => n === 3 },
+  ];
+  return defs.map((d) => ({ ...d, items: orden.filter((i) => d.ok(nivel(i))) })).filter((g) => g.items.length > 0);
+}
+
+/** Qué pide la firma, ordenado y con íconos (reglamento general de la FCQ). */
+function Requisitos() {
+  const r = REGLA_POR_DEFECTO;
+  const filas = [
+    { icono: 'document-text-outline' as const, titulo: 'Teoría', valor: `${r.minimoTeoria} %`, detalle: 'promedio de tus parciales' },
+    ...(r.minimoLaboratorio != null ? [{ icono: 'flask-outline' as const, titulo: 'Laboratorio', valor: `${r.minimoLaboratorio} %`, detalle: 'si la materia lo tiene' }] : []),
+    { icono: 'people-outline' as const, titulo: 'Asistencia', valor: `${r.minimoAsistencia} %`, detalle: 'a las clases de teoría' },
+  ];
+  return (
+    <Tarjeta estilo={{ marginBottom: espacio.m }}>
+      <Text style={[s.filaTitulo, { fontSize: 17, color: colores.texto }]}>La firma te habilita para rendir el final</Text>
+      <Text style={[s.filaDetalle, { marginTop: 2 }]}>Para conseguirla pide:</Text>
+      <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.m }}>
+        {filas.map((f) => (
+          <View key={f.titulo} style={{ flex: 1, backgroundColor: fondos.tarjeta, borderRadius: radio.l, padding: espacio.m, alignItems: 'center', gap: 2 }}>
+            <Ionicons name={f.icono} size={22} color={colores.marino} />
+            <Text style={{ fontFamily: fuentes.bold, fontSize: 20, color: colores.marino }}>{f.valor}</Text>
+            <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.texto }}>{f.titulo}</Text>
+            <Text style={{ fontFamily: fuentes.regular, fontSize: 11.5, color: colores.textoSuave, textAlign: 'center' }}>{f.detalle}</Text>
+          </View>
+        ))}
+      </View>
+      <EnlaceGlosario texto="¿Qué significa Regu, Recu o firma?" />
+    </Tarjeta>
   );
 }
 
