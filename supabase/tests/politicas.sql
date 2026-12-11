@@ -757,6 +757,25 @@ select pg_temp.debe_ser('y entonces Beto los ve',
   (select votos from public.resultados_encuesta where opcion_id = '50000000-0000-0000-0000-000000000091'), 1);
 reset role;
 
+-- Marcar las que curso: no pisa ni deshace lo que ya tenía estado ----
+reset role;
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+insert into public.materias_estudiante (materia_id, estado, nota_final) values ('30000000-0000-0000-0000-000000000001', 'aprobada', 4);
+create temp table marcadas as
+  with r as (
+    insert into public.materias_estudiante (materia_id, estado)
+    values ('30000000-0000-0000-0000-000000000001', 'cursando'), ('30000000-0000-0000-0000-000000000002', 'cursando')
+    on conflict (usuario_id, materia_id) do nothing returning materia_id)
+  select materia_id from r;
+select pg_temp.debe_ser('marcar cursando solo crea las que no tenían estado', (select count(*) from marcadas), 1);
+delete from public.materias_estudiante where materia_id in (select materia_id from marcadas) and estado = 'cursando';
+select pg_temp.debe_ser('deshacer no toca la aprobada con su nota', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada' and nota_final = 4), 1);
+select pg_temp.debe_ser('deshacer quita la que se marcó', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002'), 0);
+reset role;
+drop table marcadas;
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b';
+
 -- Finales por ID, tope de 3 y Recu/Regu (auditoría 25/11) -------------
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 delete from public.examenes_finales;
@@ -907,25 +926,6 @@ select pg_temp.debe_fallar('no se reactiva una baja por solicitud',
   $$select public.aprobar_solicitud_carnet(id, created_at) from public.solicitudes_carnet where ci = '4545' and estado = 'pendiente'$$);
 reset role;
 delete from public.solicitudes_carnet where ci = '4545'; delete from public.socios where ci = '4545';
-
--- Marcar las que curso: no pisa ni deshace lo que ya tenía estado ----
-reset role;
-delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b';
-select pg_temp.como('00000000-0000-0000-0000-00000000000b');
-insert into public.materias_estudiante (materia_id, estado, nota_final) values ('30000000-0000-0000-0000-000000000001', 'aprobada', 4);
-create temp table marcadas as
-  with r as (
-    insert into public.materias_estudiante (materia_id, estado)
-    values ('30000000-0000-0000-0000-000000000001', 'cursando'), ('30000000-0000-0000-0000-000000000002', 'cursando')
-    on conflict (usuario_id, materia_id) do nothing returning materia_id)
-  select materia_id from r;
-select pg_temp.debe_ser('marcar cursando solo crea las que no tenían estado', (select count(*) from marcadas), 1);
-delete from public.materias_estudiante where materia_id in (select materia_id from marcadas) and estado = 'cursando';
-select pg_temp.debe_ser('deshacer no toca la aprobada con su nota', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada' and nota_final = 4), 1);
-select pg_temp.debe_ser('deshacer quita la que se marcó', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002'), 0);
-reset role;
-drop table marcadas;
-delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b';
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
