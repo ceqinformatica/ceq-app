@@ -93,13 +93,5 @@ export async function votar(encuestaId: string, opcionId: string) {
   lanzar(error);
 }
 
-/** "Hoy", "Ayer", "Hace 3 días" o la fecha. */
-export const haceCuanto = (iso: string) => {
-  const dias = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  if (dias <= 0) return 'Hoy';
-  if (dias === 1) return 'Ayer';
-  if (dias < 7) return `Hace ${dias} días`;
-  const f = new Date(iso);
-  return `${f.getDate()}/${f.getMonth() + 1}/${f.getFullYear()}`;
-};
-
+/** "Hoy", "Ayer", "Hace 3 días" o la fecha, por día de Paraguay (ver src/lib/hace-cuanto.ts). */
+export { haceCuanto } from '../lib/hace-cuanto';
