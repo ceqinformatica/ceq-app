@@ -7,6 +7,7 @@ import { salir } from '../lib/auth';
 import { listarCarreras, listarPlanes } from '../lib/catalogo';
 import type { Carrera, Plan } from '../lib/tipos-db';
 import { colores, espacio, fondos, fuentes } from '../tema';
+import { textoError } from '../lib/errores';
 import { useTema } from '../context/TemaProvider';
 
 const carreras$ = () => (MODO_DEMO ? Promise.resolve(db.carreras) : listarCarreras());
@@ -35,7 +36,7 @@ export default function Onboarding() {
     setErrorCarreras(null);
     carreras$()
       .then((cs) => vigente && setCarreras(cs))
-      .catch((e) => vigente && setErrorCarreras(e?.message ?? 'No pudimos cargar las carreras.'));
+      .catch((e) => vigente && setErrorCarreras(textoError(e, 'Probá de nuevo.')));
     return () => {
       vigente = false;
     };
@@ -57,7 +58,7 @@ export default function Onboarding() {
         const v = propios.find((p) => p.vigente);
         if (propios.length === 1 || v) setPlanId((v ?? propios[0]).id);
       })
-      .catch((e) => vigente && setErrorPlanes(e?.message ?? 'No pudimos cargar los planes.'));
+      .catch((e) => vigente && setErrorPlanes(textoError(e, 'Probá de nuevo.')));
     return () => {
       vigente = false;
     };

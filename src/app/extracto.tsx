@@ -108,7 +108,7 @@ export default function ImportarExtracto() {
       setPaso({ tipo: 'revision', extracto });
     } catch (e) {
       setPaso({ tipo: 'inicio' });
-      setError(e instanceof Error ? `No pudimos leer el PDF: ${e.message}` : 'No pudimos leer el PDF.');
+      setError(`No pudimos leer el PDF: ${textoError(e, 'probá con el extracto descargado del EALU, sin editar.')}`);
     } finally {
       eligiendoPdf.current = false;
     }

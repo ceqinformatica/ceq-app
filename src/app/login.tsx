@@ -7,7 +7,8 @@ import { movimientoReducido } from '../components/movimiento';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
 import { NOMBRE_PROVEEDOR, problemaRegistro, type ModoAcceso, type Proveedor } from '../lib/acceso';
-import { entrarConCorreo, entrarConGoogle, entrarConMicrosoft, pedirRecuperarClave, proveedoresDisponibles, registrarseConCorreo } from '../lib/auth';
+import { entrarConCorreo, entrarConGoogle, entrarConMicrosoft, pedirRecuperarClave, proveedoresDisponibles, reenviarConfirmacion, registrarseConCorreo } from '../lib/auth';
+import { CORREO_SIN_CONFIRMAR } from '../lib/errores-acceso';
 import { CLAVE_MINIMA, correoValido } from '../lib/recuperacion';
 import { supabaseConfigurado } from '../lib/supabase';
 import { colores, crearEstilos, espacio, fondos, fuentes } from '../tema';
@@ -48,6 +49,10 @@ export default function Login() {
   const [cargando, setCargando] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  /** Creó la cuenta y falta abrir el enlace del correo. */
+  const [porConfirmar, setPorConfirmar] = useState(false);
+  // Otro correo: lo de confirmar era para el anterior.
+  useEffect(() => setPorConfirmar(false), [correo]);
   const [proveedores, setProveedores] = useState<Proveedor[]>(['google']);
   // Solo se nombran las cuentas que de verdad tienen botón (Microsoft está pendiente).
   const conOtras = proveedores.map((p) => NOMBRE_PROVEEDOR[p]).join(' o ');
@@ -126,8 +131,10 @@ export default function Login() {
     setCargando(null);
     if ('error' in r) return setError(r.error);
     // 'adentro': la sesión ya cambió y la app pasa sola a la pantalla principal.
-    if (r.resultado === 'confirmar')
+    if (r.resultado === 'confirmar') {
+      setPorConfirmar(true);
       setInfo(`¡Listo! Te mandamos un correo a ${correo.trim()}. Abrí el enlace desde este celular para entrar. Revisá también la carpeta de spam.`);
+    }
     if (r.resultado === 'ya-existe') {
       cambiarModo('entrar');
       setClave('');
@@ -190,10 +197,23 @@ export default function Login() {
     <Campo etiqueta="Correo" value={correo} onChangeText={setCorreo} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" placeholder="nombre@ejemplo.com" />
   );
 
+  // Recién creada sin confirmar, o "Confirmá tu correo" al entrar: se ofrece mandar el correo de nuevo.
+  const ofrecerReenvio = correoValido(correo) && (porConfirmar || error === CORREO_SIN_CONFIRMAR);
   const mensajes = (
     <>
       <Mensaje texto={error} />
       <Mensaje texto={info} tipo="exito" />
+      {ofrecerReenvio && (
+        <Boton
+          texto="Reenviar el correo de confirmación"
+          variante="fantasma"
+          compacto
+          icono="mail-outline"
+          cargando={cargando === 'reenviar'}
+          deshabilitado={cargando != null && cargando !== 'reenviar'}
+          onPress={() => ejecutar('reenviar', () => reenviarConfirmacion(correo), `Te volvimos a mandar el correo a ${correo.trim()}. Abrí el enlace desde este celular. Revisá también la carpeta de spam.`)}
+        />
+      )}
     </>
   );
 

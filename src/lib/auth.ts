@@ -2,6 +2,7 @@ import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { supabase } from './supabase';
+import { traducirErrorAcceso } from './errores-acceso';
 import { olvidarEsteCelular } from './notificaciones';
 import { desactivarBiometria } from './biometria';
 import { borrarPin } from './pinGuardado';
@@ -151,6 +152,12 @@ export async function registrarseConCorreo(
     return { error: traducirError(error.message) };
   }
   return { resultado: resultadoRegistro(data) };
+}
+
+/** Vuelve a mandar el correo para confirmar la cuenta (si no llegó o se venció el enlace). */
+export async function reenviarConfirmacion(correo: string): Promise<string | null> {
+  const { error } = await supabase.auth.resend({ type: 'signup', email: correo.trim(), options: { emailRedirectTo: urlConfirmacion() } });
+  return error ? traducirError(error.message) : null;
 }
 
 /**
@@ -333,14 +340,7 @@ export async function eliminarCuenta(): Promise<string | null> {
   return null;
 }
 
-function traducirError(msg: string): string {
-  const m = msg.toLowerCase();
-  if (m.includes('invalid login')) return 'Correo o contraseña incorrectos.';
-  if (m.includes('email not confirmed')) return 'Confirmá tu correo antes de entrar. Revisá tu bandeja.';
-  if (m.includes('already registered')) return 'Ese correo ya tiene una cuenta.';
-  if (m.includes('password')) return 'La contraseña debe tener al menos 6 caracteres.';
-  return msg;
-}
+const traducirError = traducirErrorAcceso;
 
 /** Pasa a castellano lo que devuelven Google o Microsoft cuando algo sale mal. */
 function traducirErrorProveedor(msg: string | null | undefined, proveedor: Proveedor): string {
