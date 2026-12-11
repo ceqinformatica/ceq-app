@@ -847,6 +847,23 @@ reset role;
 select pg_temp.debe_ser('Beto no borra el final de Ana', (select count(*) from public.examenes_finales where id = '70000000-0000-0000-0000-000000000001' and nota = 1), 1);
 delete from public.examenes_finales where id = '70000000-0000-0000-0000-000000000001';
 
+
+-- Auditoría 2026-12-11 -----------------------------------------------
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('Ana no pasa de 300 eventos',
+  $$insert into public.eventos (titulo, fecha) select 'x', now() + interval '1 day' from generate_series(1, 400)$$);
+reset role;
+select pg_temp.debe_ser('es_validador sin permiso para anon', has_function_privilege('anon', 'public.es_validador()', 'execute')::int, 0);
+select pg_temp.debe_ser('es_admin sigue para anon (ping)', has_function_privilege('anon', 'public.es_admin()', 'execute')::int, 1);
+-- Admin por correo: solo con el correo confirmado.
+insert into public.admins_por_correo (email) values ('jefe@ejemplo.com');
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000f1', 'jefe@ejemplo.com', null);
+select pg_temp.debe_ser('correo sin confirmar no nace admin', (select (rol = 'estudiante')::int from public.perfiles where id = '00000000-0000-0000-0000-0000000000f1'), 1);
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000f1';
+select pg_temp.debe_ser('al confirmar pasa a admin', (select (rol = 'admin')::int from public.perfiles where id = '00000000-0000-0000-0000-0000000000f1'), 1);
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000f1';
+delete from public.admins_por_correo where email = 'jefe@ejemplo.com';
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

@@ -46,3 +46,8 @@ yarn-error.*
 # paquetes de Python sueltos (no son parte de la app)
 *.whl
 __pycache__/
+
+# claves de firma y compilados
+*.keystore
+*.apk
+*.aab

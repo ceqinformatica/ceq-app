@@ -304,11 +304,24 @@ async function cerrarGoogleNativo() {
   }
 }
 
+/** Borra del almacenamiento las fotos de carnet de la cuenta (carpeta con su id). */
+async function borrarFotosPropias() {
+  const { data } = await supabase.auth.getUser();
+  const uid = data.user?.id;
+  if (!uid) return;
+  for (const bucket of ['carnets', 'solicitudes-carnet']) {
+    const { data: archivos } = await supabase.storage.from(bucket).list(uid, { limit: 100 });
+    if (archivos?.length) await supabase.storage.from(bucket).remove(archivos.map((a) => `${uid}/${a.name}`));
+  }
+}
+
 /**
  * Borra la cuenta y todos los datos del usuario (lo exige Google Play).
  * Devuelve un mensaje de error, o null si se borró.
  */
 export async function eliminarCuenta(): Promise<string | null> {
+  // Las fotos del carnet (dos buckets privados) se borran antes: después ya no hay sesión para hacerlo.
+  await borrarFotosPropias().catch(() => {});
   // Los celulares registrados se borran en cascada con la cuenta.
   const { error } = await supabase.rpc('eliminar_mi_cuenta');
   if (error) return 'No se pudo borrar la cuenta. Probá de nuevo o escribí a informatica@ceq-una.com.';
