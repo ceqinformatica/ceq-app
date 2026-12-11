@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularProgreso, materiasContadas, estaDesbloqueada, promedioGeneral, seDesbloquean, type EstadoEstudiante, type Materia, type Prerrequisito } from '../progreso.ts';
+import { calcularProgreso, elegiblesParaCursar, materiasContadas, estaDesbloqueada, promedioGeneral, seDesbloquean, type EstadoEstudiante, type Materia, type Prerrequisito } from '../progreso.ts';
 
 const materias: Materia[] = [
   { id: 'a', nombre: 'Química General', semestre: 1, horas: 90 },
@@ -49,4 +49,14 @@ test('promedio general', () => {
 test('materias contadas coincide con el porcentaje (optativas hasta lo exigido)', () => {
   const p = calcularProgreso(materias, grupos, est({ a: { estado: 'aprobada' }, o1: { estado: 'aprobada' }, o2: { estado: 'aprobada' }, o3: { estado: 'aprobada' } }));
   assert.deepEqual(materiasContadas(p), { aprobadas: 3, total: 5 });
+});
+
+test('marcar las que curso: sin estado y con correlativas cumplidas', () => {
+  const ids = materias.map((m) => m.id);
+  // Nada cargado: solo las que no tienen correlativas.
+  assert.deepEqual(elegiblesParaCursar(ids, prer, est({})), ['a', 'o1', 'o2', 'o3']);
+  // a firmada: b se habilita (pide a firmada), c no (pide b aprobada); a ya tiene estado.
+  assert.deepEqual(elegiblesParaCursar(ids, prer, est({ a: { estado: 'firmada' }, o1: { estado: 'cursando' } })), ['b', 'o2', 'o3']);
+  // Una fila 'pendiente' cuenta como sin estado.
+  assert.deepEqual(elegiblesParaCursar(['a'], prer, est({ a: { estado: 'pendiente' } })), ['a']);
 });

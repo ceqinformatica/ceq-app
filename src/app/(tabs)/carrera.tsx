@@ -11,10 +11,10 @@ import { TutorialDiagrama } from '../../components/TutorialDiagrama';
 import { marcarTutorialVisto, tutorialVisto } from '../../lib/tutorial-diagrama';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, Dato, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { cargarMalla, guardarEstadosEnBloque, type CambioEstado } from '../../datos/academico';
+import { cargarMalla, deshacerCursando, guardarEstadosEnBloque, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { promedios } from '../../lib/finales';
-import { calcularProgreso, requisitosFaltantes } from '../../lib/progreso';
+import { calcularProgreso, elegiblesParaCursar, requisitosFaltantes } from '../../lib/progreso';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
@@ -56,6 +56,8 @@ export default function Carrera() {
   const [busqueda, setBusqueda] = useState('');
   /** null = modo normal; un Set = modo "Marcar varias" con las materias elegidas. */
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null);
+  /** Qué se marca en el modo selección: las aprobadas o las que se cursan ahora. */
+  const [objetivo, setObjetivo] = useState<'aprobadas' | 'cursando'>('aprobadas');
   // El botón Atrás del celular cancela "Marcar varias" en vez de cambiar de pestaña.
   const eligiendo = seleccion != null;
   useFocusEffect(
@@ -70,7 +72,7 @@ export default function Carrera() {
   );
   const [guardando, setGuardando] = useState(false);
   // Desde Inicio ("Mis materias") se llega directo al listado por nivel, sin pasar por el resumen.
-  const { ver } = useLocalSearchParams<{ ver?: string }>();
+  const { ver, marcar } = useLocalSearchParams<{ ver?: string; marcar?: string }>();
   const refScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const refMaterias = useRef<ComponentRef<typeof Text>>(null);
   const hayMalla = malla != null;
@@ -88,7 +90,17 @@ export default function Carrera() {
     }, 350);
     return () => clearTimeout(t);
   }, [ver, hayMalla]);
-  const [aviso, setAviso] = useState<{ texto: string; deshacer?: CambioEstado[]; error?: boolean } | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; deshacer?: CambioEstado[]; deshacerCursando?: CursandoMarcada[]; error?: boolean } | null>(null);
+  // Desde Firma vacía ("Marcar las que curso") se llega con el modo ya abierto.
+  useEffect(() => {
+    if (marcar !== 'cursando' || !hayMalla) return;
+    setModoBase('materias');
+    setFiltro('todas');
+    setAviso(null);
+    setObjetivo('cursando');
+    setSeleccion(new Set());
+    router.setParams({ marcar: undefined });
+  }, [marcar, hayMalla]);
 
   // Al salir de la pestaña se descarta el "Deshacer": si después se cambia una
   // materia a mano, deshacer pisaría ese cambio.
@@ -103,9 +115,18 @@ export default function Carrera() {
   const elegibles = (filtroM: (m: { semestre: number; grupo_optativa_id: string | null }) => boolean) =>
     (malla?.materiasDb ?? []).filter((m) => !aprobada(m.id) && filtroM(m)).map((m) => m.id);
 
-  const empezarSeleccion = () => {
+  /** Para "cursando": sin estado y con las correlativas cumplidas. */
+  const paraCursar = useMemo(
+    () => new Set(malla ? elegiblesParaCursar(malla.materiasDb.map((m) => m.id), malla.prerrequisitos, malla.estados) : []),
+    [malla],
+  );
+  /** Si la materia se puede tocar en el modo selección actual. */
+  const seleccionable = (id: string) => (objetivo === 'cursando' ? paraCursar.has(id) : !aprobada(id));
+
+  const empezarSeleccion = (que: 'aprobadas' | 'cursando' = 'aprobadas') => {
     setFiltro('todas');
     setAviso(null);
+    setObjetivo(que);
     setSeleccion(new Set());
   };
   const alternar = (id: string) =>
@@ -183,6 +204,43 @@ export default function Carrera() {
       setAviso({ texto: `Marcaste ${ids.length} ${ids.length === 1 ? 'materia' : 'materias'} como aprobadas. La nota la podés cargar después en cada una.`, deshacer: previos });
     } catch (e) {
       setAviso({ texto: textoError(e, 'No se pudo guardar.'), error: true });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const marcarCursando = async () => {
+    if (!malla || !seleccion?.size) return;
+    const ids = [...seleccion].filter((id) => paraCursar.has(id));
+    setGuardando(true);
+    try {
+      // Solo cambian las que no tenían estado (o estaban en "pendiente"); las demás no se tocan.
+      const hechas = await marcarCursandoEnBloque(ids);
+      aplicar(hechas.map((h) => ({ materiaId: h.materiaId, estado: 'cursando', notaFinal: null })));
+      setSeleccion(null);
+      const n = hechas.length;
+      const sinTocar = ids.length - n;
+      setAviso({
+        texto: n
+          ? `Marcaste ${n} ${n === 1 ? 'materia' : 'materias'} como cursando. Ya las ves en Firma y en la Agenda.${sinTocar ? ` ${sinTocar === 1 ? 'Otra ya tenía' : `Otras ${sinTocar} ya tenían`} estado y no se tocaron.` : ''}`
+          : 'No se marcó ninguna: esas materias ya tenían estado cargado, quizá desde otro equipo. Actualizá la pantalla para verlo.',
+        deshacerCursando: n ? hechas : undefined,
+      });
+    } catch (e) {
+      setAviso({ texto: textoError(e, 'No se pudo guardar.'), error: true });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const deshacerMarcadas = async (hechas: CursandoMarcada[]) => {
+    setGuardando(true);
+    try {
+      await deshacerCursando(hechas);
+      aplicar(hechas.map((h) => ({ materiaId: h.materiaId, estado: 'pendiente', notaFinal: null })));
+      setAviso({ texto: 'Listo, volvió todo como estaba.' });
+    } catch (e) {
+      setAviso({ texto: textoError(e, 'No se pudo deshacer.'), error: true });
     } finally {
       setGuardando(false);
     }
@@ -315,12 +373,26 @@ export default function Carrera() {
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: espacio.s, marginTop: espacio.s }}>
                 {aviso.deshacer && <Boton texto="Deshacer" variante="fantasma" compacto icono="arrow-undo" cargando={guardando} onPress={() => deshacer(aviso.deshacer!)} />}
+                {aviso.deshacerCursando && <Boton texto="Deshacer" variante="fantasma" compacto icono="arrow-undo" cargando={guardando} onPress={() => deshacerMarcadas(aviso.deshacerCursando!)} />}
                 <Boton texto="Cerrar" variante="fantasma" compacto onPress={() => setAviso(null)} />
               </View>
             </Tarjeta>
           )}
 
-          {seleccion ? (
+          {seleccion && objetivo === 'cursando' ? (
+            <Tarjeta>
+              <Text style={[s.filaTitulo, { color: colores.marino }]}>Marcá las que estás cursando</Text>
+              <Text style={[s.filaDetalle, { marginTop: 2 }]}>
+                {paraCursar.size
+                  ? 'Tocá cada materia que cursás este semestre. Solo se pueden elegir las que todavía no tienen estado y tienen sus correlativas cumplidas.'
+                  : 'No hay materias para elegir: las que te faltan tienen correlativas sin aprobar. Si ya aprobaste materias, marcalas primero.'}
+              </Text>
+              <Text style={[s.filaDetalle, { marginTop: espacio.s }]} accessibilityLiveRegion="polite">
+                {seleccion.size ? `${seleccion.size} ${seleccion.size === 1 ? 'materia elegida' : 'materias elegidas'}.` : 'Todavía no elegiste ninguna.'}
+              </Text>
+              {!paraCursar.size && <Boton texto="Marcar varias aprobadas" variante="secundario" compacto icono="checkbox-outline" onPress={() => empezarSeleccion('aprobadas')} estilo={{ marginTop: espacio.m }} />}
+            </Tarjeta>
+          ) : seleccion ? (
             <Tarjeta>
               <Text style={[s.filaTitulo, { color: colores.marino }]}>Marcá las que ya aprobaste</Text>
               <Text style={[s.filaDetalle, { marginTop: 2, marginBottom: espacio.m }]}>
@@ -350,7 +422,8 @@ export default function Carrera() {
           ) : (
             <>
               <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-                <Fila simple icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={empezarSeleccion} />
+                <Fila simple icono="book-outline" titulo="Marcar las que curso" onPress={() => empezarSeleccion('cursando')} />
+                <Fila simple icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={() => empezarSeleccion('aprobadas')} />
                 <Fila simple icono="document-text-outline" titulo="Importar extracto del EALU" onPress={() => router.push('/extracto')} ultima />
               </Tarjeta>
               <Text ref={refMaterias} style={est.misMaterias} accessibilityRole="header">Mis materias</Text>
@@ -389,7 +462,7 @@ export default function Carrera() {
                     {sem === OPTATIVAS ? 'Optativas' : nombreNivel(sem)}
                   </Text>
                   <View style={est.semestreLinea} />
-                  {seleccion && obligSem.length > 0 ? (
+                  {seleccion && objetivo === 'aprobadas' && obligSem.length > 0 ? (
                     <Pressable onPress={() => semestreCompleto(sem)} accessibilityRole="button" hitSlop={8}>
                       <Text style={s.enlace}>{semCompleto ? 'Quitar' : 'Todo el nivel'}</Text>
                     </Pressable>
@@ -408,8 +481,8 @@ export default function Carrera() {
                           estado={estado}
                           faltan={faltan}
                           notaFinal={malla.estados.get(m.id)?.notaFinal}
-                          seleccionada={seleccion && !aprobada(m.id) ? seleccion.has(m.id) : undefined}
-                          onPress={() => (seleccion ? !aprobada(m.id) && alternar(m.id) : router.push(`/materia/${m.id}`))}
+                          seleccionada={seleccion && seleccionable(m.id) ? seleccion.has(m.id) : undefined}
+                          onPress={() => (seleccion ? seleccionable(m.id) && alternar(m.id) : router.push(`/materia/${m.id}`))}
                         />
                       );
                     })}
@@ -432,13 +505,13 @@ export default function Carrera() {
             <Text style={[s.enlace, { color: colores.celeste }]}>Cancelar</Text>
           </Pressable>
           <Boton
-            texto={seleccion.size ? `Marcar ${seleccion.size} aprobadas` : 'Elegí materias'}
+            texto={seleccion.size ? `Marcar ${seleccion.size} ${objetivo === 'cursando' ? 'cursando' : 'aprobadas'}` : 'Elegí materias'}
             variante="claro"
             icono="checkmark-done"
             compacto
             cargando={guardando}
             deshabilitado={!seleccion.size}
-            onPress={marcarAprobadas}
+            onPress={objetivo === 'cursando' ? marcarCursando : marcarAprobadas}
             estilo={{ flex: 1 }}
           />
         </View>
