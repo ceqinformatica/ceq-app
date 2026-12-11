@@ -183,6 +183,16 @@ export default function Parciales() {
       </View>
 
       {avisoSinRespaldo && <Mensaje tipo="info" texto={avisoSinRespaldo} />}
+      {/* Con la firma, lo que sigue es el final: cuánto necesitás, los llamados y registrar el resultado. */}
+      {yaFirmada && msgFirma?.tipo !== 'exito' && (
+        <Boton
+          texto="Ver finales de esta materia"
+          variante="secundario"
+          icono="ribbon-outline"
+          onPress={() => router.push(`/materia/${materia.id}?vista=finales`)}
+          estilo={{ marginBottom: espacio.m }}
+        />
+      )}
 
       {datos.semestreOpuesto && (
         <Mensaje tipo="info" texto={datos.estadoMateria === 'firmada' && datos.recienRecursada
@@ -272,6 +282,9 @@ export default function Parciales() {
         <Text style={[s.filaDetalle, { marginTop: -espacio.s }]}>Damos por cumplida la asistencia mínima.</Text>
       )}
       {msgFirma && <Mensaje texto={msgFirma.texto} tipo={msgFirma.tipo} />}
+      {msgFirma?.tipo === 'exito' && (
+        <Boton texto="Ver finales de esta materia" variante="secundario" icono="ribbon-outline" onPress={() => router.push(`/materia/${materia.id}?vista=finales`)} estilo={{ marginTop: espacio.s }} />
+      )}
 
       {/* Art. 46 a): para optar al recuperatorio hay que haber cumplido la asistencia. */}
       {!combinado && !datos.semestreOpuesto && !datos.recuperado && !tieneRecuperatorio && !pendientesTeoria && puedeRecuperar(resultado.teoria) && sinFaltaDeAsistencia && (

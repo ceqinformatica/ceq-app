@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { nombreEstadoMateria, nombreNivel, pct, SelectorEstado, type VistaMateria } from '../../components/academico';
 import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
@@ -28,7 +28,8 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/carr
 
 export default function DetalleMateria() {
   useTema();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // vista=finales: se llega desde Parciales ("Ver finales de esta materia") y abre esa pestaña.
+  const { id, vista: vistaPedida } = useLocalSearchParams<{ id: string; vista?: string }>();
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
   const { datos: malla, cargando, error, setDatos, recargar, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId], { cache: `malla:${planId}` });
@@ -59,16 +60,26 @@ export default function DetalleMateria() {
 
   const seminario = materia ? esSeminario(materia.nombre) : false;
   const sinFinalesCargados = !(malla?.intentos ?? []).some((i) => i.materiaId === id);
+  // ?vista=finales se usa una sola vez, cuando ya cargó la materia; después se borra del
+  // enlace para que un cambio de estado no vuelva a llevar a Finales.
+  const vistaPedidaUsada = useRef(false);
+  const hayMalla = malla != null;
   useEffect(() => {
     const e = actual?.estado ?? 'pendiente';
+    // Solo si ya está firmada o aprobada: si todavía se ve la malla vieja del celular (cursando), se espera a los datos nuevos.
+    const irAFinales = vistaPedida === 'finales' && hayMalla && (e === 'firmada' || e === 'aprobada') && !vistaPedidaUsada.current;
+    if (irAFinales) {
+      vistaPedidaUsada.current = true;
+      router.setParams({ vista: undefined });
+    }
     setEstado(e);
-    setVista(e === 'aprobada' && !seminario ? 'finales' : e);
+    setVista((e === 'aprobada' || irAFinales) && !seminario ? 'finales' : e);
     // Aprobada sin finales cargados (por ejemplo, marcada en bloque): se ve su nota.
     setSoloNota(e === 'aprobada' && sinFinalesCargados);
     setNotaTxt(actual?.notaFinal != null ? String(actual.notaFinal) : '');
     // Solo al cambiar el estado guardado: cargar un aplazo en Finales no tiene que sacarla de ahí.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actual?.estado, actual?.notaFinal, seminario]);
+  }, [actual?.estado, actual?.notaFinal, seminario, hayMalla]);
 
   const cambiarVista = (v: VistaMateria) => {
     setVista(v);
