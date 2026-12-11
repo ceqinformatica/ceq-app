@@ -20,15 +20,15 @@ import { Platform, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle }
  */
 const claro = {
   // Marca
-  marino: '#1B4B9B',        // color principal de la web: títulos, botones, íconos
-  marinoOscuro: '#1F3F73',  // texto secundario fuerte
-  marinoProfundo: '#123C88', // fondos de cabecera y carnet
-  azul: '#2563C4',          // acentos y enlaces
-  azulHover: '#1D55AE',
-  cielo: '#DCE8F8',         // fondos destacados
-  celeste: '#CFE0F6',
-  celesteVivo: '#8DB8EE',   // detalles sobre fondo marino
-  tarjeta: '#EAF1FA',       // relleno teñido de azul (íconos, avisos suaves)
+  marino: '#1870A8',        // color principal de la web: títulos, botones, íconos
+  marinoOscuro: '#0F5F94',  // texto secundario fuerte
+  marinoProfundo: '#0F5F94', // fondos de cabecera y carnet
+  azul: '#1870A8',          // acentos y enlaces
+  azulHover: '#126599',
+  cielo: '#DCEEFA',         // fondos destacados
+  celeste: '#CDE7F8',
+  celesteVivo: '#8FD0F3',   // detalles sobre fondo marino
+  tarjeta: '#E8F4FC',       // relleno teñido de azul (íconos, avisos suaves)
 
   // Superficies y texto
   fondo: '#F2F2F7',         // fondo agrupado de iOS
@@ -42,30 +42,33 @@ const claro = {
   blanco: '#FFFFFF',
 
   // Estados (semáforo de firma, avisos)
-  verde: '#2563C4',
-  verdeFondo: '#E3EDFB',
+  verde: '#1870A8',
+  verdeFondo: '#E1F2FC',
   amarillo: '#3F5168',
   amarilloFondo: '#E9EEF4',
+  // Aviso de riesgo (solo semáforo de firma): ámbar que se distingue del azul y del rojo
+  alerta: '#A15C00',
+  alertaFondo: '#FDF1DC',
   rojo: '#B23A3A',
   rojoFondo: '#FBE6E6',
   gris: '#6B7886',
   grisFondo: '#EEF2F5',
 
   // Alias usados por las pantallas
-  primario: '#1B4B9B',
-  primarioSuave: '#EAF1FA',
-  superficie: '#EAF1FA',
+  primario: '#1870A8',
+  primarioSuave: '#E8F4FC',
+  superficie: '#E8F4FC',
   borde: '#D1D1D6',
 
   // Marino de marca que no cambia con el tema (texto sobre fondos blancos fijos: logo, QR, botón claro)
-  marinoFijo: '#1B4B9B',
+  marinoFijo: '#1870A8',
 
   // Celeste del CEQ: cabeceras y carnet (con texto blanco grande)
-  celesteMarca: '#1E5BB0',
+  celesteMarca: '#1A7BB8',
 
   // Franja superior de las pantallas (barra "Portal CEQ") y burbuja decorativa del título
   franja: '#F2F2F7',
-  burbuja: '#E4EEF9',
+  burbuja: '#E1F0FA',
 
   // Rellenos neutros al estilo iOS: pista de controles segmentados, chips, buscador
   relleno: '#E9E9EE',
@@ -83,15 +86,15 @@ type Paleta = { [K in keyof typeof claro]: string };
 
 /** Tinta del tema oscuro: textos claros, celestes para la marca. */
 const tintaOscura: Paleta = {
-  marino: '#9DBFF2',
-  marinoOscuro: '#BDD3F4',
-  marinoProfundo: '#D3E2F8',
-  azul: '#86B0F0',
-  azulHover: '#A0C1F3',
+  marino: '#8CCDF2',
+  marinoOscuro: '#B5DDF6',
+  marinoProfundo: '#D0E9F9',
+  azul: '#7CC3EE',
+  azulHover: '#9AD2F2',
   cielo: '#D9EFFB',
   celeste: '#C6E6F8',
   celesteVivo: '#8FD0F3',
-  tarjeta: '#15243A',
+  tarjeta: '#12283A',
 
   fondo: '#000000',
   fondoSuave: '#0A0A0C',
@@ -103,48 +106,51 @@ const tintaOscura: Paleta = {
   lineaSuave: '#2C2C2E',
   blanco: '#FFFFFF',
 
-  verde: '#86B0F0',
-  verdeFondo: '#142846',
+  verde: '#7CC3EE',
+  verdeFondo: '#0F2F47',
   amarillo: '#B7C3D2',
   amarilloFondo: '#1E2A37',
+  alerta: '#F2B766',
+  alertaFondo: '#3A2A10',
   rojo: '#F08A80',
   rojoFondo: '#3B1B19',
   gris: '#9AA8B5',
   grisFondo: '#2C2C2E',
 
-  primario: '#9DBFF2',
-  primarioSuave: '#15243A',
-  superficie: '#15243A',
+  primario: '#8CCDF2',
+  primarioSuave: '#12283A',
+  superficie: '#12283A',
   borde: '#38383A',
-  marinoFijo: '#1B4B9B',
+  marinoFijo: '#1879B4',
   celesteMarca: '#8CCDF2',
   franja: '#000000',
-  burbuja: '#16263F',
+  burbuja: '#132A3D',
   relleno: '#2C2C2E',
   seleccion: '#5A5A5F',
   barra: 'rgba(22, 22, 24, 0.94)',
-  cabeceraAcceso: '#1A2D52',
-  regla: '#3A5A85',
+  cabeceraAcceso: '#163248',
+  regla: '#35607F',
 };
 
 /** Fondos del tema oscuro: el marino sigue siendo marino (botones, cabeceras). */
 const fondoOscuro: Paleta = {
   ...tintaOscura,
-  marino: '#24519E',
-  marinoOscuro: '#1D4486',
-  marinoProfundo: '#173A75',
-  azul: '#2A62BE',
-  azulHover: '#2556A8',
-  cielo: '#1A2D52',
-  celeste: '#203862',
-  celesteVivo: '#3467B8',
+  marino: '#1879B4',
+  marinoOscuro: '#126599',
+  marinoProfundo: '#0F5F94',
+  azul: '#1879B4',
+  azulHover: '#126599',
+  cielo: '#163248',
+  celeste: '#1B3E58',
+  celesteVivo: '#2A7FB0',
   texto: '#E4E9F1',
-  verde: '#2A62BE',
+  verde: '#1879B4',
   amarillo: '#4A5A6E',
   rojo: '#B4453B',
   gris: '#4A5866',
-  primario: '#24519E',
-  celesteMarca: '#1A4A92',
+  primario: '#1879B4',
+  celesteMarca: '#126599',
+  alerta: '#A15C00',
 };
 
 export type Esquema = 'claro' | 'oscuro';
@@ -246,8 +252,8 @@ const oscuro = () => esquema === 'oscuro';
 
 /** Colores por estado de materia en la malla (se leen con el tema activo). */
 export const coloresEstado = {
-  aprobada: { get fondo() { return oscuro() ? '#173560' : '#E1ECFB'; }, get borde() { return oscuro() ? '#2E5A99' : '#A9C6EF'; }, get texto() { return oscuro() ? '#A8C8F5' : '#1B4B9B'; }, nombre: 'Aprobada', icono: 'checkmark-circle' },
-  firmada: { get fondo() { return fondos.superficieBlanca; }, get borde() { return oscuro() ? '#4F84D2' : '#3B78D6'; }, get texto() { return oscuro() ? '#9DBFF2' : '#2563C4'; }, nombre: 'Firmada', icono: 'create' },
+  aprobada: { get fondo() { return oscuro() ? '#0F2F47' : '#E1F2FC'; }, get borde() { return oscuro() ? '#2A7FB0' : '#9CD0EE'; }, get texto() { return oscuro() ? '#A9DAF6' : '#1879B4'; }, nombre: 'Aprobada', icono: 'checkmark-circle' },
+  firmada: { get fondo() { return fondos.superficieBlanca; }, get borde() { return oscuro() ? '#5BB0DD' : '#2A8FCC'; }, get texto() { return oscuro() ? '#8CCDF2' : '#1879B4'; }, nombre: 'Firmada', icono: 'create' },
   cursando: { get fondo() { return oscuro() ? '#1A2436' : '#EEF2F7'; }, get borde() { return oscuro() ? '#8C9BAA' : '#3F5168'; }, get texto() { return oscuro() ? '#C9D3DC' : '#2E3F52'; }, nombre: 'Cursando', icono: 'time' },
   pendiente: { get fondo() { return fondos.superficieBlanca; }, get borde() { return colores.linea; }, get texto() { return colores.marino; }, nombre: 'Pendiente', icono: 'ellipse-outline' },
   bloqueada: { get fondo() { return fondos.grisFondo; }, get borde() { return oscuro() ? '#2A3642' : '#D5DEE5'; }, get texto() { return colores.gris; }, nombre: 'Bloqueada', icono: 'lock-closed' },
@@ -256,7 +262,7 @@ export const coloresEstado = {
 /** Colores del semáforo de firma (se leen con el tema activo). */
 export const coloresSemaforo = {
   verde: { get fondo() { return fondos.verdeFondo; }, get texto() { return colores.verde; }, nombre: 'Vas bien' },
-  amarillo: { get fondo() { return fondos.amarilloFondo; }, get texto() { return colores.amarillo; }, nombre: 'En riesgo' },
+  amarillo: { get fondo() { return fondos.alertaFondo; }, get texto() { return colores.alerta; }, nombre: 'En riesgo' },
   rojo: { get fondo() { return fondos.rojoFondo; }, get texto() { return colores.rojo; }, nombre: 'No alcanza' },
   sin_datos: { get fondo() { return fondos.grisFondo; }, get texto() { return colores.gris; }, nombre: 'Sin datos' },
 } as const;

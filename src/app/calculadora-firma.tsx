@@ -1,0 +1,151 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Text, View } from 'react-native';
+import { pct } from '../components/academico';
+import { BarraProgreso } from '../components/graficos';
+import { BarraSuperior, Campo, EvitaTeclado, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
+import { useTema } from '../context/TemaProvider';
+import { REGLA_POR_DEFECTO } from '../datos/academico';
+import { evaluarFirma, promedioFirma, type Evaluacion } from '../lib/firma';
+import { finalNecesario } from '../lib/reglamento-fcq';
+import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
+
+const volver = () => (router.canGoBack() ? router.back() : router.replace('/firma'));
+
+/** "78,5" o "78.5" → 78.5; vacío o fuera de 0 a 100 → null. */
+function leer(t: string): number | null {
+  const n = Number(t.trim().replace(',', '.'));
+  return t.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
+}
+
+export default function CalculadoraFirma() {
+  useTema();
+  const [parciales, setParciales] = useState(['', '', '']);
+  const [conLab, setConLab] = useState<'si' | 'no'>('no');
+  const [lab, setLab] = useState('');
+  const [asistencia, setAsistencia] = useState('');
+  const [asistenciaLab, setAsistenciaLab] = useState('');
+
+  const r = useMemo(() => {
+    const evaluaciones: Evaluacion[] = parciales.map((t, i) => {
+      const p = leer(t);
+      return { nombre: `Parcial ${i + 1}`, componente: 'teoria', ponderacion: 100 / parciales.length, porcentaje: p, rendida: p != null };
+    });
+    const tieneLab = conLab === 'si';
+    if (tieneLab) {
+      const p = leer(lab);
+      evaluaciones.push({ nombre: 'Laboratorio', componente: 'laboratorio', ponderacion: 100, porcentaje: p, rendida: p != null });
+    }
+    const asis = leer(asistencia);
+    const asisLab = leer(asistenciaLab);
+    const resultado = evaluarFirma({
+      regla: REGLA_POR_DEFECTO,
+      tieneLaboratorio: tieneLab,
+      evaluaciones,
+      // Sin dato de asistencia se da por cumplida, como en el resto de la app.
+      asistencia: { clasesDictadas: 100, clasesAsistidas: asis ?? 100 },
+      asistenciaLab: tieneLab && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? { clasesDictadas: 100, clasesAsistidas: asisLab ?? 100 } : null,
+    });
+    const todasCargadas = evaluaciones.every((e) => e.rendida);
+    const prom = todasCargadas ? promedioFirma(resultado, { pesoLabPromedio: REGLA_POR_DEFECTO.pesoLabPromedio }) : null;
+    const hayDatos = evaluaciones.some((e) => e.rendida);
+    return { resultado, prom, hayDatos, todasCargadas };
+  }, [parciales, conLab, lab, asistencia, asistenciaLab]);
+
+  const { resultado, prom, hayDatos } = r;
+  const llega = resultado.firma && prom != null;
+  const final = prom != null ? finalNecesario(prom) : null;
+  const sinLlegar = hayDatos && r.todasCargadas && !resultado.firma;
+  const color = llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
+  const fondo = llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
+  const titulo = !hayDatos ? 'Cargá algunas notas' : llega ? '¡Llega a la firma!' : sinLlegar ? 'No alcanza la firma' : 'Todavía falta cargar';
+  const falta = resultado.teoria.necesario != null && !resultado.teoria.asegurado ? `Necesita ${pct(resultado.teoria.necesario)} en lo que falta de teoría.` : null;
+  const detalle = !hayDatos
+    ? 'Escribí las notas en porcentaje (0 a 100). Lo que dejes vacío cuenta como pendiente.'
+    : llega
+      ? `Firma con ${pct(prom)}.${final != null ? ` Para aprobar necesita ${pct(final)} en el final.` : ''}`
+      : falta ?? (sinLlegar ? 'Con estos datos no llega al mínimo (revisá notas y asistencia).' : 'Completá todas las notas para ver el promedio de firma.');
+
+  const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
+
+  return (
+    <EvitaTeclado>
+      <BarraSuperior titulo="Calculá una firma" onVolver={volver} />
+      <Pantalla>
+        <Tarjeta variante="celeste">
+          <View style={{ flexDirection: 'row', gap: espacio.s }}>
+            <Ionicons name="information-circle" size={20} color={colores.marino} />
+            <Text style={[s.cuerpo, { flex: 1, fontSize: 14 }]}>
+              Probá cualquier materia sin cargar tus exámenes, la tuya o la de otra persona. No se guarda nada. Usa el reglamento general de la FCQ.
+            </Text>
+          </View>
+        </Tarjeta>
+
+        <Seccion icono="document-text-outline">Parciales de teoría</Seccion>
+        <Tarjeta>
+          <View style={est.fila}>
+            {parciales.map((t, i) => (
+              <Campo key={i} etiqueta={`Parcial ${i + 1} (%)`} value={t} onChangeText={(x) => setParcial(i, x)} keyboardType="decimal-pad" placeholder="Sin rendir" estilo={{ flex: 1 }} maxLength={5} />
+            ))}
+          </View>
+          <Campo etiqueta="Asistencia a teoría (%)" ayuda="Si lo dejás vacío damos por cumplida la asistencia." value={asistencia} onChangeText={setAsistencia} keyboardType="decimal-pad" placeholder="Ej. 85" maxLength={5} />
+        </Tarjeta>
+
+        <Seccion icono="flask-outline">Laboratorio</Seccion>
+        <Tarjeta>
+          <Segmentado opciones={[{ valor: 'no', texto: 'No tiene' }, { valor: 'si', texto: 'Tiene' }]} valor={conLab} onCambio={setConLab} />
+          {conLab === 'si' && (
+            <View style={{ marginTop: espacio.m }}>
+              <Campo etiqueta="Nota del laboratorio (%)" value={lab} onChangeText={setLab} keyboardType="decimal-pad" placeholder="Sin rendir" maxLength={5} />
+              {REGLA_POR_DEFECTO.minimoAsistenciaLab != null && (
+                <Campo etiqueta="Asistencia a prácticos (%)" ayuda="Vacío = cumplida." value={asistenciaLab} onChangeText={setAsistenciaLab} keyboardType="decimal-pad" placeholder="Ej. 100" maxLength={5} />
+              )}
+            </View>
+          )}
+        </Tarjeta>
+
+        <Seccion icono="ribbon-outline">Resultado</Seccion>
+        <View style={[est.resultado, { backgroundColor: fondo }]}>
+          <View style={[est.icono, { backgroundColor: llega ? fondos.marino : sinLlegar ? fondos.rojo : fondos.gris }]}>
+            <Ionicons name={llega ? 'checkmark-circle' : sinLlegar ? 'close-circle' : 'ellipsis-horizontal-circle'} size={24} color={colores.blanco} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontFamily: fuentes.bold, fontSize: 17, color }}>{titulo}</Text>
+            <Text style={[s.filaDetalle, { color: colores.texto, marginTop: 2 }]}>{detalle}</Text>
+          </View>
+        </View>
+        {hayDatos && (
+          <Tarjeta estilo={{ marginTop: espacio.m, gap: espacio.m }}>
+            <Barra titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} />
+            {resultado.laboratorio && <Barra titulo="Laboratorio" valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
+            <Barra titulo="Asistencia" valor={resultado.asistencia.porcentaje} minimo={resultado.asistencia.minimo} />
+          </Tarjeta>
+        )}
+      </Pantalla>
+    </EvitaTeclado>
+  );
+}
+
+function Barra({ titulo, valor, minimo }: { titulo: string; valor: number | null; minimo: number }) {
+  const ok = valor != null && valor >= minimo;
+  const color = valor == null ? colores.linea : ok ? colores.marino : colores.alerta;
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto }}>{titulo}</Text>
+        <Text style={{ fontFamily: fuentes.regular, fontSize: 13, color: colores.textoSuave }}>
+          <Text style={{ fontFamily: fuentes.bold, color: valor == null ? colores.textoSuave : color }}>{valor == null ? 'Sin nota' : pct(valor)}</Text>
+          {` · pide ${pct(minimo)}`}
+        </Text>
+      </View>
+      <BarraProgreso valor={valor} marca={minimo} color={color} fondo={fondos.relleno} alto={9} />
+    </View>
+  );
+}
+
+const est = crearEstilos(() => ({
+  fila: { flexDirection: 'row', gap: espacio.s },
+  resultado: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, borderRadius: radio.l, padding: espacio.m },
+  icono: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+}));
