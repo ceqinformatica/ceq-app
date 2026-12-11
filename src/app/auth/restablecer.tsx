@@ -33,6 +33,8 @@ export default function Restablecer() {
   const [ver, setVer] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Solo se puede poner una contraseña sin la actual si el enlace del correo se canjeó en esta pantalla.
+  const [canjeado, setCanjeado] = useState(false);
 
   useEffect(() => {
     if (typeof params.code !== 'string') return;
@@ -40,12 +42,15 @@ export default function Restablecer() {
       if (e) {
         setErrorInicial(traducirErrorClave(e));
         setEstado('error');
-      } else setEstado('formulario');
+      } else {
+        setCanjeado(true);
+        setEstado('formulario');
+      }
     });
   }, [params.code, params.sb_flow_id]);
 
   // Sin código, sin sesión o con un error en el enlace: no hay a qué cuenta cambiarle la contraseña.
-  const sinCuenta = estado === 'formulario' && !sesion && !MODO_DEMO;
+  const sinCuenta = estado === 'formulario' && (!sesion || (!cambiar && !canjeado)) && !MODO_DEMO;
   const fallo = estado === 'error' || (errorInicial != null && estado !== 'listo') || sinCuenta;
   const correo = MODO_DEMO ? 'estudiante@ejemplo.com' : metodosDeCuenta(sesion?.user).correo;
 
