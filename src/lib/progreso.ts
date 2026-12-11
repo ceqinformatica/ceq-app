@@ -66,6 +66,18 @@ export function requisitosFaltantes(
   );
 }
 
+/**
+ * Materias que se pueden marcar como "Cursando" de una vez: sin estado todavía
+ * (ni cursando, ni firmada, ni aprobada) y con todas sus correlativas cumplidas.
+ */
+export function elegiblesParaCursar(
+  materiaIds: string[],
+  prerrequisitos: Prerrequisito[],
+  estados: Map<string, EstadoEstudiante>,
+): string[] {
+  return materiaIds.filter((id) => (estados.get(id)?.estado ?? 'pendiente') === 'pendiente' && requisitosFaltantes(id, prerrequisitos, estados).length === 0);
+}
+
 export function estaDesbloqueada(
   materiaId: string,
   prerrequisitos: Prerrequisito[],

@@ -93,8 +93,8 @@ export default function Parciales() {
             <EstadoVacio
               icono="calculator-outline"
               titulo="Ninguna materia en curso"
-              texto='Marcá tus materias como "Cursando" en Mi carrera y acá vas a ver cuánto te falta para firmar.'
-              accion={{ texto: 'Ir a Mi carrera', onPress: () => router.navigate('/carrera') }}
+              texto='Marcá las materias que estás cursando y acá vas a ver cuánto te falta para firmar.'
+              accion={{ texto: 'Marcar las que curso', onPress: () => router.navigate('/carrera?marcar=cursando') }}
             />
           </Tarjeta>
         ) : (
