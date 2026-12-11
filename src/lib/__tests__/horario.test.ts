@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abreviar, acomodarDia, chocan, choquesCon, horaParaBase, minutos, rangoSemana, textoAviso, textoMinutos } from '../horario.ts';
+import { abreviar, acomodarDia, chocan, choquesCon, horaParaBase, minutos, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoFecha, textoMinutos } from '../horario.ts';
 
 const c = (id: string, dia: number, ini: string, fin: string) => ({ id, dia_semana: dia, hora_inicio: ini, hora_fin: fin });
 
@@ -59,4 +59,10 @@ test('abrevia palabras largas para la grilla', () => {
   assert.equal(abreviar('Bioquímica'), 'Bioquí.');
   assert.equal(abreviar('Química Analítica I'), 'Química Analít. I');
   assert.equal(abreviar('Tutoría de Física'), 'Tutoría de Física');
+});
+
+test('aviso de una fecha de la agenda', () => {
+  assert.deepEqual(OPCIONES_AVISO_FECHA.map(textoAvisoFecha), ['1 hora antes', '3 horas antes', '1 día antes', '2 días antes', '1 semana antes']);
+  assert.equal(textoAvisoFecha(30), '30 min antes');
+  assert.equal(textoAvisoFecha(4320), '3 días antes');
 });

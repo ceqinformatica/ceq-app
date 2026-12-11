@@ -90,6 +90,17 @@ export function acomodarDia<T extends ClaseHora>(clases: T[]): Bloque<T>[] {
 /** Opciones de aviso antes de clase, en minutos (null = sin aviso). */
 export const OPCIONES_AVISO: (number | null)[] = [null, 10, 15, 30, 60];
 
+/** Cuándo avisa una fecha de la agenda (parcial, entrega, final): de 1 hora a 1 semana antes. */
+export const OPCIONES_AVISO_FECHA = [60, 180, 1440, 2880, 10080] as const;
+/** El que pone la base si no se elige otro (24 h antes). */
+export const AVISO_FECHA_POR_DEFECTO = 1440;
+
+export function textoAvisoFecha(min: number): string {
+  if (min > 0 && min % 10080 === 0) return min === 10080 ? '1 semana antes' : `${min / 10080} semanas antes`;
+  if (min > 0 && min % 1440 === 0) return min === 1440 ? '1 día antes' : `${min / 1440} días antes`;
+  return textoAviso(min);
+}
+
 export function textoAviso(min: number | null | undefined): string {
   if (min == null) return 'Sin aviso';
   if (min % 60 === 0) return min === 60 ? '1 hora antes' : `${min / 60} horas antes`;

@@ -6,15 +6,16 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
 import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
+import { textoFecha, textoHora } from '../../components/fecha/formato';
 import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
-  actualizarClase, borrarClase, borrarEvento, cargarAgenda, crearClases, crearEvento, cuentaRegresiva, DIAS, DIAS_CORTOS, diaSemanaHoy, diasHasta, hora, HORA_SIN_ESPECIFICAR, horaDe,
+  actualizarClase, actualizarEvento, borrarClase, borrarEvento, cargarAgenda, crearClases, crearEvento, cuentaRegresiva, DIAS, DIAS_CORTOS, diaSemanaHoy, diasHasta, hora, HORA_SIN_ESPECIFICAR, horaDe, sinHora,
   partesFecha, type Agenda as DatosAgenda, type MateriaAgenda,
 } from '../../datos/agenda';
 import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
-import { abreviar, acomodarDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, rangoSemana, textoAviso, textoMinutos } from '../../lib/horario';
+import { abreviar, acomodarDia, AVISO_FECHA_POR_DEFECTO, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
@@ -48,6 +49,7 @@ export default function Agenda() {
   const [nuevaClase, setNuevaClase] = useState(false);
   const [editando, setEditando] = useState<HorarioDb | null>(null);
   const [nuevoEvento, setNuevoEvento] = useState(false);
+  const [editandoEvento, setEditandoEvento] = useState<EventoDb | null>(null);
   const [compartiendo, setCompartiendo] = useState(false);
   const [editandoFin, setEditandoFin] = useState(false);
   const { nueva } = useLocalSearchParams<{ nueva?: string }>();
@@ -221,7 +223,15 @@ export default function Agenda() {
       />
       <FormFinSemestre visible={editandoFin} onCerrar={() => setEditandoFin(false)} />
       <CompartirHorario visible={compartiendo} clases={datos?.horario ?? []} nombre={nombreClase} onCerrar={() => setCompartiendo(false)} />
-      <FormEvento visible={nuevoEvento} uid={sesion?.user.id ?? ''} datos={datos} onCursando={marcarCursando} onCerrar={() => setNuevoEvento(false)} onListo={() => { setNuevoEvento(false); recargar(); }} />
+      <FormEvento
+        visible={nuevoEvento || editandoEvento != null}
+        evento={editandoEvento}
+        uid={sesion?.user.id ?? ''}
+        datos={datos}
+        onCursando={marcarCursando}
+        onCerrar={() => { setNuevoEvento(false); setEditandoEvento(null); }}
+        onListo={() => { setNuevoEvento(false); setEditandoEvento(null); recargar(); }}
+      />
 
       <Hoja visible={claseElegida != null} titulo={claseElegida ? nombreClase(claseElegida) : ''} onCerrar={() => setClaseElegida(null)}>
         {claseElegida && (
@@ -253,7 +263,14 @@ export default function Agenda() {
               ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()}${horaDe(eventoElegido.fecha) ? ` · ${horaDe(eventoElegido.fecha)}` : ''}`],
               ...(eventoElegido.materia_id && datos?.nombres.get(eventoElegido.materia_id) ? [['book-outline', datos.nombres.get(eventoElegido.materia_id)!] as [string, string]] : []),
               ['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)],
+              ['notifications-outline', `Te avisamos ${textoAvisoFecha(eventoElegido.aviso_minutos)}`],
             ]}
+            accion={{ texto: 'Editar fecha', icono: 'create-outline', onPress: () => {
+              const ev = eventoElegido;
+              setEventoElegido(null);
+              // Abrir la otra hoja cuando esta ya se cerró (en iOS dos Modal juntos fallan).
+              setTimeout(() => setEditandoEvento(ev), 350);
+            } }}
             onBorrar={async () => { await borrarEvento(eventoElegido.id); setEventoElegido(null); recargar(); }}
             textoBorrar="Eliminar fecha"
           />
@@ -718,22 +735,35 @@ function FormFinSemestre({ visible, onCerrar }: { visible: boolean; onCerrar: ()
   );
 }
 
-function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: PropsForm & { uid: string }) {
+function FormEvento({ visible, evento, uid, datos, onCursando, onCerrar, onListo }: PropsForm & { uid: string; evento?: EventoDb | null }) {
   const [titulo, setTitulo] = useState('');
   const [tipo, setTipo] = useState<TipoEvento>('examen');
   const [materia, setMateria] = useState<string | null>(null);
   const [fecha, setFecha] = useState('');
   const [horaTxt, setHoraTxt] = useState('');
+  const [aviso, setAviso] = useState<number>(AVISO_FECHA_POR_DEFECTO);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (visible) { setTitulo(''); setTipo('examen'); setMateria(null); setFecha(''); setHoraTxt(''); setError(null); }
-  }, [visible]);
+    if (!visible) return;
+    setError(null);
+    if (evento) {
+      // Editar: se arranca con lo que ya tiene la fecha.
+      const f = new Date(evento.fecha);
+      setTitulo(evento.titulo); setTipo(evento.tipo); setMateria(evento.materia_id);
+      setFecha(textoFecha(f)); setHoraTxt(sinHora(evento.fecha) ? '' : textoHora(f)); setAviso(evento.aviso_minutos);
+    } else {
+      setTitulo(''); setTipo('examen'); setMateria(null); setFecha(''); setHoraTxt(''); setAviso(AVISO_FECHA_POR_DEFECTO);
+    }
+  }, [visible, evento]);
 
   // Para fechas también sirven las firmadas: ahí van los finales.
   const mias = misMaterias(datos, ['cursando', 'firmada']);
-  const eleccion = useEleccion(visible, mias);
+  // Al editar no se pregunta "¿Qué estás cursando?" de entrada.
+  const eleccion = useEleccion(visible, mias, evento != null);
+  // El aviso que ya tenía la fecha sigue entre las opciones aunque no sea uno de los de siempre.
+  const opcionesAviso = [...new Set<number>([...OPCIONES_AVISO_FECHA, aviso])].sort((a, b) => a - b);
 
   const fechaIso = (() => {
     const m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(fecha.trim());
@@ -752,7 +782,9 @@ function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: Prop
   const guardar = async () => {
     setGuardando(true);
     try {
-      await crearEvento(uid, { titulo: titulo.trim(), tipo, fecha: fechaIso!, materia_id: materia });
+      const datosEvento = { titulo: titulo.trim(), tipo, fecha: fechaIso!, materia_id: materia, aviso_minutos: aviso };
+      if (evento) await actualizarEvento(evento.id, datosEvento);
+      else await crearEvento(uid, datosEvento);
       onListo();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -764,12 +796,12 @@ function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: Prop
   return (
     <Hoja
       visible={visible}
-      titulo={eleccion.mostrar ? '¿Qué estás cursando?' : 'Nueva fecha'}
+      titulo={eleccion.mostrar ? '¿Qué estás cursando?' : evento ? 'Editar fecha' : 'Nueva fecha'}
       onCerrar={onCerrar}
       pie={eleccion.mostrar && datos ? undefined : (
         <>
           <Mensaje texto={error} />
-          <Boton texto="Guardar fecha" icono="add" onPress={guardar} cargando={guardando} deshabilitado={!valido} />
+          <Boton texto={evento ? 'Guardar cambios' : 'Guardar fecha'} icono={evento ? 'checkmark' : 'add'} onPress={guardar} cargando={guardando} deshabilitado={!valido} />
         </>
       )}
     >
@@ -790,6 +822,10 @@ function FormEvento({ visible, uid, datos, onCursando, onCerrar, onListo }: Prop
       <View style={{ flexDirection: 'row', gap: espacio.m }}>
         <CampoFechaHora etiqueta="Fecha" modo="date" valor={fecha} onCambio={setFecha} minimo={hoy()} estilo={{ flex: 1.4 }} />
         <CampoFechaHora etiqueta="Hora (opcional)" modo="time" valor={horaTxt} onCambio={setHoraTxt} placeholder="Sin hora" opcional estilo={{ flex: 1 }} />
+      </View>
+      <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Avisarme</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
+        {opcionesAviso.map((m) => <Chip key={m} texto={textoAvisoFecha(m)} elegido={aviso === m} onPress={() => setAviso(m)} />)}
       </View>
       {!valido && Boolean(titulo.trim() || fechaIso) && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Falta {[!titulo.trim() && 'escribir qué es', !fechaIso && 'elegir la fecha'].filter(Boolean).join(' y ')}.</Text>}
       </>
