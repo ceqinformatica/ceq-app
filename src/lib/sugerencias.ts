@@ -14,9 +14,18 @@ export function ordenarSugerencias<T extends ConEstado>(lista: T[]): T[] {
   return [...lista].sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-/** Cuántas tienen respuesta escrita del CEQ. */
+/**
+ * La respuesta que ve el estudiante: solo cuando el CEQ la marcó como respondida.
+ * Un borrador guardado con "Marcar en revisión" no se muestra.
+ */
+export function respuestaVisible(x: ConEstado): string | null {
+  const r = (x.respuesta ?? '').trim();
+  return x.estado === 'respondida' && r ? r : null;
+}
+
+/** Cuántas tienen respuesta del CEQ a la vista. */
 export function respondidas(lista: ConEstado[]): number {
-  return lista.filter((x) => x.estado === 'respondida' && (x.respuesta ?? '').trim() !== '').length;
+  return lista.filter((x) => respuestaVisible(x) != null).length;
 }
 
 /** Texto de la tarjeta "¿Qué podemos mejorar?" según lo que ya mandó. */

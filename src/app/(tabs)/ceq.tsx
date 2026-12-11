@@ -8,7 +8,7 @@ import { BarraProgreso } from '../../components/graficos';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { cargarAvisos, cargarEncuestas, cargarMisSugerencias, haceCuanto, cargarSocio, enviarSugerencia, votar, type EncuestaConResultados } from '../../datos/ceq';
-import { detalleSugerencias, respondidas, TEXTO_ESTADO_SUGERENCIA } from '../../lib/sugerencias';
+import { detalleSugerencias, respondidas, respuestaVisible, TEXTO_ESTADO_SUGERENCIA } from '../../lib/sugerencias';
 import type { SugerenciaDb } from '../../lib/tipos-db';
 import { cargarTramites } from '../../datos/tramites';
 import { usarDatos } from '../../datos/usarDatos';
@@ -276,10 +276,10 @@ function HojaMisSugerencias({ visible, lista, onCerrar }: { visible: boolean; li
             <Insignia texto={TEXTO_ESTADO_SUGERENCIA[x.estado]} color={x.estado === 'respondida' ? colores.verde : colores.marino} fondo={x.estado === 'respondida' ? fondos.verdeFondo : fondos.tarjeta} />
           </View>
           <Text style={s.cuerpo}>{x.texto}</Text>
-          {x.respuesta ? (
+          {respuestaVisible(x) ? (
             <View style={{ marginTop: espacio.s, paddingTop: espacio.s, borderTopWidth: 1, borderTopColor: colores.lineaSuave }}>
               <Text style={[s.etiqueta, { marginBottom: 2 }]}>Respuesta del CEQ</Text>
-              <Text style={s.cuerpo} selectable>{x.respuesta}</Text>
+              <Text style={s.cuerpo} selectable>{respuestaVisible(x)}</Text>
             </View>
           ) : null}
         </Tarjeta>

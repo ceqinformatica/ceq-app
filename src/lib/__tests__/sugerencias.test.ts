@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detalleSugerencias, ordenarSugerencias, respondidas } from '../sugerencias.ts';
+import { detalleSugerencias, ordenarSugerencias, respondidas, respuestaVisible } from '../sugerencias.ts';
 
 const sg = (estado: 'recibida' | 'en_revision' | 'respondida', created_at: string, respuesta: string | null = null) => ({ estado, created_at, respuesta });
 
@@ -19,4 +19,10 @@ test('texto de la tarjeta', () => {
   assert.equal(detalleSugerencias([sg('recibida', 'a')]), 'Tu sugerencia está en manos del CEQ.');
   assert.equal(detalleSugerencias([sg('recibida', 'a'), sg('en_revision', 'b')]), 'Tus 2 sugerencias están en manos del CEQ.');
   assert.equal(detalleSugerencias([sg('respondida', 'a', 'Sí'), sg('recibida', 'b')]), 'El CEQ respondió 1 de tus sugerencias.');
+});
+
+test('la respuesta se ve solo cuando está respondida', () => {
+  assert.equal(respuestaVisible(sg('en_revision', 'a', 'Borrador del CEQ')), null);
+  assert.equal(respuestaVisible(sg('recibida', 'a', 'Borrador')), null);
+  assert.equal(respuestaVisible(sg('respondida', 'a', ' Sí, lo vemos ')), 'Sí, lo vemos');
 });
