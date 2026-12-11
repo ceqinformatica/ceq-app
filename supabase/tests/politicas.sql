@@ -113,6 +113,13 @@ select pg_temp.debe_ser('borrar el final aprobado vuelve a cursando (M8)', (sele
 update public.materias_estudiante set estado = 'aprobada', nota_final = 4 where materia_id = '30000000-0000-0000-0000-000000000001';
 delete from public.examenes_finales where nota = 1;
 select pg_temp.debe_ser('borrar un aplazo no toca una aprobada a mano', (select nota_final::int from public.materias_estudiante where estado = 'aprobada'), 4);
+insert into public.examenes_finales (materia_id, llamado, nota) values ('30000000-0000-0000-0000-000000000001', 3, 5);
+select pg_temp.debe_ser('un final sobre una aprobada a mano toma su nota', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada'), 5);
+update public.examenes_finales set cursada_anterior = true where nota = 5 and materia_id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.debe_ser('pasar ese final a cursada anterior devuelve la aprobada a mano con su nota', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada' and not nota_desde_final), 4);
+update public.examenes_finales set cursada_anterior = false where nota = 5 and materia_id = '30000000-0000-0000-0000-000000000001';
+delete from public.examenes_finales where nota = 5 and materia_id = '30000000-0000-0000-0000-000000000001';
+select pg_temp.debe_ser('borrar ese final devuelve la aprobada a mano con su nota', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada' and not nota_desde_final and estado_antes_final is null), 4);
 insert into public.examenes_finales (materia_id, nota) values ('30000000-0000-0000-0000-000000000002', 3);
 update public.examenes_finales set materia_id = '30000000-0000-0000-0000-000000000001' where materia_id = '30000000-0000-0000-0000-000000000002';
 select pg_temp.debe_ser('mover un intento desaprueba la materia vieja', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'aprobada'), 0);

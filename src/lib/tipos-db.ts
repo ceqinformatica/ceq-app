@@ -56,6 +56,9 @@ export type MateriaEstudianteDb = {
   usuario_id: string; materia_id: string; estado: EstadoMateriaDb; nota_final: number | null; fecha: string | null;
   periodo: string | null; updated_at: string; nota_desde_final?: boolean; promedio_firma?: number | null; semestre_opuesto?: boolean;
   respaldo_recursada?: unknown;
+  /** Estado (y nota, si estaba aprobada a mano) antes de que un final la aprobara. */
+  estado_antes_final?: 'cursando' | 'firmada' | 'pendiente' | 'sin_registro' | 'aprobada' | null;
+  nota_antes_final?: number | null;
 }
 export type EvaluacionDb = {
   id: string; usuario_id: string; materia_id: string; nombre: string; componente: ComponenteDb; ponderacion: number;
