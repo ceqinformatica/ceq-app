@@ -12,7 +12,7 @@ import { logoCeq } from './ui';
 /** Colores del arranque (tomados del GIF), con su versión para el tema oscuro. */
 function paleta() {
   return esquemaActual() === 'oscuro'
-    ? { fondo: '#0B1222', texto: '#D3E2F8', suave: '#9DBFF2', linea: '#3467B8', riel: '#1A2D52', barra: '#8FD0F3' }
+    ? { fondo: '#0A1620', texto: '#D0E9F9', suave: '#8CCDF2', linea: '#2A7FB0', riel: '#163248', barra: '#8FD0F3' }
     : { fondo: '#EAF4FA', texto: '#153D62', suave: '#2C4F72', linea: '#8DC3E3', riel: '#CFE3F0', barra: '#2F7BAA' };
 }
 
