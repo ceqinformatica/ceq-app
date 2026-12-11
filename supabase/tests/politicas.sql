@@ -875,7 +875,7 @@ do $$ declare m text; begin
   begin
     insert into public.eventos (titulo, fecha) select 'x', now() + interval '1 day' from generate_series(1, 700);
   exception when others then m := sqlerrm; end;
-  if m is null or m not like 'Tenés demasiados eventos%' then raise exception 'FALLÓ: tope de eventos (%)', m; end if;
+  if m is null or m not like 'Tenés demasiadas fechas%' then raise exception 'FALLÓ: tope de eventos (%)', m; end if;
 end $$;
 reset role;
 select pg_temp.debe_ser('es_validador sin permiso para anon', has_function_privilege('anon', 'public.es_validador()', 'execute')::int, 0);
@@ -907,6 +907,35 @@ select pg_temp.debe_fallar('no se reactiva una baja por solicitud',
   $$select public.aprobar_solicitud_carnet(id, created_at) from public.solicitudes_carnet where ci = '4545' and estado = 'pendiente'$$);
 reset role;
 delete from public.solicitudes_carnet where ci = '4545'; delete from public.socios where ci = '4545';
+
+-- Topes ajustados (auditoría de código 2) ---------------------------
+-- Los eventos pasados no cuentan para el tope de la agenda.
+reset role;
+insert into public.eventos (usuario_id, titulo, fecha)
+  select '00000000-0000-0000-0000-00000000000a', 'viejo', now() - interval '30 days' from generate_series(1, 700);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+delete from public.eventos where usuario_id = auth.uid() and fecha > now();
+insert into public.eventos (titulo, fecha) values ('Final con muchos eventos viejos', now() + interval '3 days');
+reset role;
+select pg_temp.debe_ser('eventos pasados no llenan la agenda', (select count(*) from public.eventos where titulo = 'Final con muchos eventos viejos'), 1);
+delete from public.eventos where usuario_id = '00000000-0000-0000-0000-00000000000a';
+-- verificar_carnet: 60 búsquedas a mano por hora; el QR no cuenta.
+insert into public.socios (ci, nombre) values ('8181', 'Tope Test');
+create temp table qr_tope as select codigo_qr from public.socios where ci = '8181';
+grant select on qr_tope to authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000000c1');
+do $$ declare m text; begin
+  for i in 1..60 loop perform public.verificar_carnet('8181'); end loop;
+  begin
+    perform public.verificar_carnet('8181');
+  exception when others then m := sqlerrm; end;
+  if m is null or m not like 'Hiciste demasiadas consultas%' then raise exception 'FALLÓ: tope de 60 búsquedas a mano (%)', m; end if;
+end $$;
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.debe_ser('el QR sigue andando después del tope', (select (public.verificar_carnet('CEQ1:' || codigo_qr)->>'resultado' = 'vigente')::int from qr_tope), 1);
+reset role;
+delete from public.verificaciones_carnet; delete from public.socios where ci = '8181';
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
