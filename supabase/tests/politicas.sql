@@ -876,6 +876,16 @@ select pg_temp.debe_ser('validador ve la foto tras verificar', public.validador_
 select pg_temp.debe_ser('validador no ve otras fotos', public.validador_vio_foto('zz/otra.jpg')::int, 0);
 reset role;
 delete from public.verificaciones_carnet; delete from public.socios where ci = '9191';
+-- Una baja del CEQ no se reactiva por una solicitud.
+reset role;
+insert into public.socios (ci, nombre, activo) values ('4545', 'Baja Test', false);
+insert into public.solicitudes_carnet (usuario_id, nombre, ci, vigente_hasta, foto_path)
+  values ('00000000-0000-0000-0000-00000000000a', 'Ana', '4545', current_date + 30, '00000000-0000-0000-0000-00000000000a/f.jpg');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_fallar('no se reactiva una baja por solicitud',
+  $$select public.aprobar_solicitud_carnet(id, created_at) from public.solicitudes_carnet where ci = '4545' and estado = 'pendiente'$$);
+reset role;
+delete from public.solicitudes_carnet where ci = '4545'; delete from public.socios where ci = '4545';
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',

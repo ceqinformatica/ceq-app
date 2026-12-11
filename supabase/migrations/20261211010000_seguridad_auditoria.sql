@@ -44,12 +44,11 @@ begin
   end if;
   -- El QR (32 caracteres al azar) no se puede recorrer; lo que se frena son las
   -- búsquedas por número o cédula y las que no encuentran nada.
-  if not public.es_admin() and (
+  if not public.es_admin() and regexp_replace(lower(btrim(coalesce(p_texto, ''))), '^ceq1:', '') !~ '^[0-9a-f]{32}$' and (
        (select count(*) from public.verificaciones_carnet
          where validador_id = auth.uid() and resultado = 'no_encontrado' and created_at > now() - interval '1 hour') >= 30
-       or (regexp_replace(lower(btrim(coalesce(p_texto, ''))), '^ceq1:', '') !~ '^[0-9a-f]{32}$'
-           and (select count(*) from public.verificaciones_carnet
-                 where validador_id = auth.uid() and created_at > now() - interval '1 hour') >= 300)) then
+       or (select count(*) from public.verificaciones_carnet
+            where validador_id = auth.uid() and created_at > now() - interval '1 hour') >= 300) then
     raise exception 'Hiciste demasiadas consultas seguidas. Esperá un rato y probá de nuevo';
   end if;
   if t ilike 'CEQ1:%' then t := btrim(substr(t, 6)); end if;
@@ -81,7 +80,7 @@ end $$;
 revoke all on function public.verificar_carnet(text) from public, anon;
 grant execute on function public.verificar_carnet(text) to authenticated;
 
--- 3) Borrar la cuenta: el carnet queda dado de baja y sin foto, y el QR viejo
+-- 3) Borrar la cuenta: el carnet queda sin cuenta y sin foto, y el QR viejo
 --    deja de servir. Sigue en el padrón como socio sin cuenta (pagó su cuota). (Los archivos de Storage los borra la app antes de llamar.)
 create or replace function public.eliminar_mi_cuenta()
 returns void language plpgsql security definer set search_path = '' as $$
@@ -153,10 +152,6 @@ revoke execute on function public.avisar_solicitud_carnet() from public, anon, a
 create or replace function public.vencimiento_aprobable()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if new.estado = 'aprobada' and old.estado = 'pendiente' and exists (
-       select 1 from public.socios s where s.ci = new.ci and not s.activo and s.usuario_id is distinct from new.usuario_id) then
-    raise exception 'Esa cédula figura dada de baja por el CEQ. Reactivala a mano desde Socios si corresponde';
-  end if;
   if new.estado = 'aprobada' and old.estado = 'pendiente'
      and new.vigente_hasta < (now() at time zone 'America/Asuncion')::date then
     raise exception 'El vencimiento de esa solicitud ya pasó. Pedile que la envíe de nuevo';
@@ -253,3 +248,59 @@ do $$ begin
     grant execute on function public.mi_carrera() to authenticated;
   end if;
 end $$;
+
+-- 10) Aprobar una solicitud no reactiva una baja del CEQ.
+create or replace function public.aprobar_solicitud_carnet(p_id uuid, p_version timestamptz)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare
+  sol public.solicitudes_carnet;
+  socio_id uuid;
+begin
+  if not public.es_admin() then raise exception 'Solo admin'; end if;
+  select * into sol from public.solicitudes_carnet where id = p_id and estado = 'pendiente' for update;
+  if not found then raise exception 'La solicitud ya fue revisada o no existe'; end if;
+  if sol.created_at is distinct from p_version then
+    raise exception 'El estudiante cambió la solicitud. Actualizá la lista y revisala de nuevo';
+  end if;
+
+  -- Una cédula (o cuenta) dada de baja por el CEQ no se reactiva por una solicitud.
+  if exists (select 1 from public.socios where (ci = sol.ci or usuario_id = sol.usuario_id) and not activo) then
+    raise exception 'Esa cédula figura dada de baja por el CEQ. Reactivala a mano desde Socios si corresponde';
+  end if;
+
+  if sol.numero_socio is not null and exists (
+       select 1 from public.socios where upper(numero_socio) = upper(sol.numero_socio)
+         and usuario_id is distinct from sol.usuario_id and ci <> sol.ci) then
+    raise exception 'El número de socio % ya es de otra persona', sol.numero_socio;
+  end if;
+
+  if exists (select 1 from public.socios where ci = sol.ci and usuario_id is not null and usuario_id <> sol.usuario_id) then
+    raise exception 'Esa cédula ya tiene el carnet habilitado en otra cuenta';
+  end if;
+
+  -- 1) Ya tenía socio con su cuenta: se renueva.
+  select id into socio_id from public.socios where usuario_id = sol.usuario_id;
+  -- 2) El CEQ lo había cargado sin cuenta, con la misma cédula: se vincula.
+  if socio_id is null then
+    select id into socio_id from public.socios where ci = sol.ci and usuario_id is null;
+  end if;
+
+  if socio_id is not null then
+    update public.socios
+       set usuario_id = sol.usuario_id, nombre = sol.nombre, ci = sol.ci,
+           numero_socio = coalesce(sol.numero_socio, numero_socio),
+           vigente_hasta = sol.vigente_hasta, activo = true
+     where id = socio_id;
+  else
+    insert into public.socios (usuario_id, nombre, ci, numero_socio, vigente_hasta, activo)
+    values (sol.usuario_id, sol.nombre, sol.ci, sol.numero_socio, sol.vigente_hasta, true)
+    returning id into socio_id;
+  end if;
+
+  update public.solicitudes_carnet
+     set estado = 'aprobada', revisado_por = auth.uid(), revisado_en = now(), motivo = null
+   where id = p_id;
+  return socio_id;
+end $$;
+revoke all on function public.aprobar_solicitud_carnet(uuid, timestamptz) from public, anon;
+grant execute on function public.aprobar_solicitud_carnet(uuid, timestamptz) to authenticated;
