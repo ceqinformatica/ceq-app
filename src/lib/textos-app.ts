@@ -55,6 +55,17 @@ export function validarAvisoCarnet(texto: string): { aviso: string } | { error: 
 }
 
 export const hayGlosarioPropio = () => glosarioGuardado != null;
+
+/**
+ * Términos del glosario original que no están en el glosario propio del CEQ
+ * (comparados sin mayúsculas ni tildes). Sirve para sumar los términos nuevos
+ * de la app sin pisar lo que el CEQ cambió o quitó a propósito.
+ */
+export function terminosQueFaltan(propio: readonly TerminoGlosario[], original: readonly TerminoGlosario[] = GLOSARIO): TerminoGlosario[] {
+  const clave = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const tiene = new Set(propio.map((t) => clave(t.termino)));
+  return original.filter((t) => !tiene.has(clave(t.termino)));
+}
 export const hayTextoDePaso = (id: string) => pasosGuardados[id] != null;
 
 /** Valida lo escrito en el panel. */

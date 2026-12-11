@@ -5,7 +5,7 @@ import { BarraSuperior, Boton, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, P
 import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
 import { usarDatos } from '../../datos/usarDatos';
 import { textoError } from '../../lib/errores';
-import { avisoCarnet, glosario, hayAvisoCarnetPropio, hayGlosarioPropio, validarAvisoCarnet, hayTextoDePaso, fijarTextos, pasosRecorrido, validarPaso, validarTermino, type TerminoGlosario, type TextoPaso } from '../../lib/textos-app';
+import { avisoCarnet, glosario, hayAvisoCarnetPropio, hayGlosarioPropio, terminosQueFaltan, validarAvisoCarnet, hayTextoDePaso, fijarTextos, pasosRecorrido, validarPaso, validarTermino, type TerminoGlosario, type TextoPaso } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
@@ -120,6 +120,22 @@ export default function TextosAdmin() {
           <Fila key={`${g.termino}-${i}`} titulo={g.termino} detalle={g.texto} onPress={() => { setError(null); setEdicion({ tipo: 'termino', indice: i, t: { ...g } }); }} ultima={i === todos.length - 1} />
         ))}
       </Tarjeta>
+      {hayGlosarioPropio() && terminosQueFaltan(glosario()).length > 0 && (
+        <>
+          <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
+            La app trae términos que tu glosario no tiene: {terminosQueFaltan(glosario()).map((t) => t.termino).join(', ')}.
+          </Text>
+          <Boton
+            texto={`Sumar ${terminosQueFaltan(glosario()).length === 1 ? 'ese término' : `esos ${terminosQueFaltan(glosario()).length} términos`}`}
+            variante="secundario"
+            compacto
+            icono="add"
+            onPress={() => guardarGlosario([...glosario(), ...terminosQueFaltan(glosario())])}
+            deshabilitado={guardando}
+            estilo={{ alignSelf: 'flex-start', marginTop: espacio.s }}
+          />
+        </>
+      )}
       {hayGlosarioPropio() && <Boton texto="Volver al glosario original" variante="fantasma" icono="refresh" onPress={() => guardarGlosario(null)} deshabilitado={guardando} />}
 
       <Seccion>Recorrido de bienvenida</Seccion>
