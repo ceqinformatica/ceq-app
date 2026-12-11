@@ -140,6 +140,7 @@ function Navegacion() {
         <Stack.Screen name="firma/[id]" />
         <Stack.Screen name="extracto" />
         <Stack.Screen name="estadisticas" />
+        <Stack.Screen name="calculadora-firma" />
         <Stack.Screen name="carnet" />
         <Stack.Screen name="carnet-validar" />
         <Stack.Screen name="verificar" />
