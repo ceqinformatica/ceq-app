@@ -1,6 +1,20 @@
 -- Correcciones de la auditoría de seguridad del 2026-12-11.
 -- Se puede ejecutar más de una vez sin romper nada.
 
+create index if not exists verificaciones_carnet_validador on public.verificaciones_carnet (validador_id, created_at desc);
+
+-- ¿Este validador verificó hace poco al socio dueño de esa foto? (security definer:
+-- el validador no puede leer verificaciones ni socios directamente.)
+create or replace function public.validador_vio_foto(p_name text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.es_validador() and exists (
+    select 1 from public.verificaciones_carnet v join public.socios s on s.id = v.socio_id
+     where v.validador_id = auth.uid() and s.foto_path = p_name
+       and v.created_at > now() - interval '10 minutes');
+$$;
+revoke all on function public.validador_vio_foto(text) from public, anon;
+grant execute on function public.validador_vio_foto(text) to authenticated;
+
 -- 1) Fotos de carnet: un validador (p. ej. un comercio) ya no puede listar ni
 --    bajar todo el bucket. Solo ve la foto de un socio que él mismo acaba de
 --    verificar (últimos 10 minutos). El dueño y el admin siguen viendo las suyas.
@@ -12,10 +26,7 @@ begin
     using (bucket_id = 'carnets' and (
       (storage.foldername(name))[1] = (select auth.uid())::text
       or (select public.es_admin())
-      or ((select public.es_validador()) and exists (
-            select 1 from public.verificaciones_carnet v join public.socios s on s.id = v.socio_id
-             where v.validador_id = (select auth.uid()) and s.foto_path = storage.objects.name
-               and v.created_at > now() - interval '10 minutes'))));
+      or public.validador_vio_foto(name)));
 end $$;
 
 -- 2) verificar_carnet: tope de consultas por hora para quien no es admin
@@ -31,9 +42,14 @@ begin
   if not public.es_validador() then
     raise exception 'Solo las cuentas del CEQ pueden verificar carnets';
   end if;
+  -- El QR (32 caracteres al azar) no se puede recorrer; lo que se frena son las
+  -- búsquedas por número o cédula y las que no encuentran nada.
   if not public.es_admin() and (
-       select count(*) from public.verificaciones_carnet
-        where validador_id = auth.uid() and created_at > now() - interval '1 hour') >= 60 then
+       (select count(*) from public.verificaciones_carnet
+         where validador_id = auth.uid() and resultado = 'no_encontrado' and created_at > now() - interval '1 hour') >= 30
+       or (regexp_replace(lower(btrim(coalesce(p_texto, ''))), '^ceq1:', '') !~ '^[0-9a-f]{32}$'
+           and (select count(*) from public.verificaciones_carnet
+                 where validador_id = auth.uid() and created_at > now() - interval '1 hour') >= 300)) then
     raise exception 'Hiciste demasiadas consultas seguidas. Esperá un rato y probá de nuevo';
   end if;
   if t ilike 'CEQ1:%' then t := btrim(substr(t, 6)); end if;
@@ -66,7 +82,7 @@ revoke all on function public.verificar_carnet(text) from public, anon;
 grant execute on function public.verificar_carnet(text) to authenticated;
 
 -- 3) Borrar la cuenta: el carnet queda dado de baja y sin foto, y el QR viejo
---    deja de servir. (Los archivos de Storage los borra la app antes de llamar.)
+--    deja de servir. Sigue en el padrón como socio sin cuenta (pagó su cuota). (Los archivos de Storage los borra la app antes de llamar.)
 create or replace function public.eliminar_mi_cuenta()
 returns void language plpgsql security definer set search_path = '' as $$
 declare
@@ -76,7 +92,7 @@ begin
     raise exception 'Tenés que iniciar sesión para borrar tu cuenta.';
   end if;
   update public.socios
-     set usuario_id = null, foto_path = null, activo = false,
+     set usuario_id = null, foto_path = null,
          codigo_qr = replace(gen_random_uuid()::text, '-', '')
    where usuario_id = yo;
   delete from auth.users where id = yo;
@@ -137,6 +153,10 @@ revoke execute on function public.avisar_solicitud_carnet() from public, anon, a
 create or replace function public.vencimiento_aprobable()
 returns trigger language plpgsql set search_path = public as $$
 begin
+  if new.estado = 'aprobada' and old.estado = 'pendiente' and exists (
+       select 1 from public.socios s where s.ci = new.ci and not s.activo and s.usuario_id is distinct from new.usuario_id) then
+    raise exception 'Esa cédula figura dada de baja por el CEQ. Reactivala a mano desde Socios si corresponde';
+  end if;
   if new.estado = 'aprobada' and old.estado = 'pendiente'
      and new.vigente_hasta < (now() at time zone 'America/Asuncion')::date then
     raise exception 'El vencimiento de esa solicitud ya pasó. Pedile que la envíe de nuevo';
@@ -155,8 +175,8 @@ returns trigger language plpgsql set search_path = public as $$
 declare maximo int := case tg_table_name when 'eventos' then 300 else 100 end;
 begin
   if new.usuario_id is not null and current_user in ('authenticated', 'anon') then
-    if tg_table_name = 'eventos' and (select count(*) from public.eventos where usuario_id = new.usuario_id and fecha > now()) >= maximo then
-      raise exception 'Tenés demasiados eventos en la agenda. Borrá algunos viejos';
+    if tg_table_name = 'eventos' and (select count(*) from public.eventos where usuario_id = new.usuario_id and id <> new.id) >= maximo * 2 then
+      raise exception 'Tenés demasiados eventos en la agenda. Borrá algunos';
     elsif tg_table_name = 'horario' and (select count(*) from public.horario where usuario_id = new.usuario_id) >= maximo then
       raise exception 'Tenés demasiadas clases en el horario';
     end if;
@@ -165,7 +185,7 @@ begin
 end;
 $$;
 drop trigger if exists eventos_tope on public.eventos;
-create trigger eventos_tope before insert on public.eventos for each row execute function public.tope_por_usuario();
+create trigger eventos_tope before insert or update of fecha, usuario_id on public.eventos for each row execute function public.tope_por_usuario();
 drop trigger if exists horario_tope on public.horario;
 create trigger horario_tope before insert on public.horario for each row execute function public.tope_por_usuario();
 
@@ -223,3 +243,13 @@ do $$ begin
   end if;
 end $$;
 grant execute on function public.es_validador() to authenticated;
+
+-- 9) Quien figura como admin por correo pero nunca confirmó ese correo pierde el rol.
+update public.perfiles p set rol = 'estudiante'
+  from auth.users u, public.admins_por_correo a
+ where u.id = p.id and lower(u.email) = a.email and u.email_confirmed_at is null and p.rol = 'admin';
+do $$ begin
+  if to_regprocedure('public.mi_carrera()') is not null then
+    grant execute on function public.mi_carrera() to authenticated;
+  end if;
+end $$;

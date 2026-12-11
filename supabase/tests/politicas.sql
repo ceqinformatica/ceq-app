@@ -850,8 +850,12 @@ delete from public.examenes_finales where id = '70000000-0000-0000-0000-00000000
 
 -- Auditoría 2026-12-11 -----------------------------------------------
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
-select pg_temp.debe_fallar('Ana no pasa de 300 eventos',
-  $$insert into public.eventos (titulo, fecha) select 'x', now() + interval '1 day' from generate_series(1, 400)$$);
+do $$ declare m text; begin
+  begin
+    insert into public.eventos (titulo, fecha) select 'x', now() + interval '1 day' from generate_series(1, 700);
+  exception when others then m := sqlerrm; end;
+  if m is null or m not like 'Tenés demasiados eventos%' then raise exception 'FALLÓ: tope de eventos (%)', m; end if;
+end $$;
 reset role;
 select pg_temp.debe_ser('es_validador sin permiso para anon', has_function_privilege('anon', 'public.es_validador()', 'execute')::int, 0);
 select pg_temp.debe_ser('es_admin sigue para anon (ping)', has_function_privilege('anon', 'public.es_admin()', 'execute')::int, 1);
@@ -863,6 +867,15 @@ update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-
 select pg_temp.debe_ser('al confirmar pasa a admin', (select (rol = 'admin')::int from public.perfiles where id = '00000000-0000-0000-0000-0000000000f1'), 1);
 delete from auth.users where id = '00000000-0000-0000-0000-0000000000f1';
 delete from public.admins_por_correo where email = 'jefe@ejemplo.com';
+-- El validador ve la foto solo del socio que acaba de verificar.
+insert into public.socios (ci, nombre, foto_path) values ('9191', 'Foto Test', 'zz/foto-test.jpg');
+select pg_temp.como('00000000-0000-0000-0000-0000000000c1');
+select pg_temp.debe_ser('validador no ve la foto sin verificar', public.validador_vio_foto('zz/foto-test.jpg')::int, 0);
+select public.verificar_carnet('9191');
+select pg_temp.debe_ser('validador ve la foto tras verificar', public.validador_vio_foto('zz/foto-test.jpg')::int, 1);
+select pg_temp.debe_ser('validador no ve otras fotos', public.validador_vio_foto('zz/otra.jpg')::int, 0);
+reset role;
+delete from public.verificaciones_carnet; delete from public.socios where ci = '9191';
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
