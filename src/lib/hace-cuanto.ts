@@ -6,7 +6,9 @@ import { diasEntre, hoyPy } from './calendario.ts';
  * de "Ayer", no de "Hoy" (antes se contaban bloques de 24 horas).
  */
 export function haceCuanto(iso: string, ahora: Date = new Date()): string {
-  const dia = hoyPy(new Date(iso));
+  const fecha = new Date(iso);
+  if (isNaN(fecha.getTime())) return '';
+  const dia = hoyPy(fecha);
   const dias = diasEntre(dia, hoyPy(ahora));
   if (dias <= 0) return 'Hoy';
   if (dias === 1) return 'Ayer';

@@ -5,9 +5,9 @@
  */
 export type Tramo = { tipo: 'texto' | 'enlace'; valor: string };
 
-const ENLACE = /https:\/\/[^\s<>"]+/gi;
+const ENLACE = /https:\/\/[^\s<>"\\]+/gi;
 /** Signos que suelen quedar pegados al final de una dirección en una oración. */
-const COLA = /[.,;:!?)\]}'"»]+$/;
+const COLA = /[.,;:!?…)\]}'"»]+$/;
 
 export function partirEnlaces(texto: string): Tramo[] {
   const tramos: Tramo[] = [];
@@ -21,6 +21,8 @@ export function partirEnlaces(texto: string): Tramo[] {
     } else if (cola) url = url.slice(0, -cola.length);
     const inicio = m.index ?? 0;
     if (url.length <= 'https://'.length) continue;
+    // Con usuario o clave (https://a@b) la dirección engaña sobre el destino: queda como texto.
+    if (url.slice('https://'.length).split(/[/?#]/)[0].includes('@')) continue;
     if (inicio > desde) tramos.push({ tipo: 'texto', valor: texto.slice(desde, inicio) });
     tramos.push({ tipo: 'enlace', valor: url });
     desde = inicio + url.length;

@@ -33,3 +33,13 @@ test('hace cuánto, por día de Paraguay', () => {
   assert.equal(haceCuanto('2026-12-08T12:00:00Z', ahora), 'Hace 3 días');
   assert.equal(haceCuanto('2026-11-20T12:00:00Z', ahora), '20/11/2026');
 });
+
+test('enlaces con usuario o barra invertida no engañan', () => {
+  assert.deepEqual(partirEnlaces('https://qui.una.py@evil.com/x').filter((x) => x.tipo === 'enlace'), []);
+  assert.deepEqual(partirEnlaces('https://evil.com\\@qui.una.py').filter((x) => x.tipo === 'enlace').map((x) => x.valor), ['https://evil.com']);
+  assert.equal(partirEnlaces('Mirá https://a.com…')[1].valor, 'https://a.com');
+});
+
+test('fecha inválida no rompe', () => {
+  assert.equal(haceCuanto('no es fecha'), '');
+});
