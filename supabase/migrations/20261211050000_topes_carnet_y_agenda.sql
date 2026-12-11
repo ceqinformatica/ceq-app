@@ -41,6 +41,11 @@ begin
             where validador_id = auth.uid() and not coalesce(por_qr, false) and created_at > now() - interval '1 hour') >= 60) then
     raise exception 'Hiciste demasiadas consultas seguidas. Esperá un rato y probá de nuevo';
   end if;
+  -- Los QR no se pueden adivinar, pero igual tienen un tope alto para que nadie llene la tabla.
+  if not public.es_admin() and es_qr and (select count(*) from public.verificaciones_carnet
+       where validador_id = auth.uid() and por_qr and created_at > now() - interval '1 hour') >= 600 then
+    raise exception 'Hiciste demasiadas consultas seguidas. Esperá un rato y probá de nuevo';
+  end if;
   if t ilike 'CEQ1:%' then t := btrim(substr(t, 6)); end if;
   if t = '' then raise exception 'Escaneá el QR o escribí el número de socio'; end if;
 

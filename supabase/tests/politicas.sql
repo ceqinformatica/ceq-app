@@ -957,6 +957,18 @@ reset role;
 select pg_temp.como('00000000-0000-0000-0000-0000000000c1');
 select pg_temp.debe_ser('el QR sigue andando después del tope', (select (public.verificar_carnet('CEQ1:' || codigo_qr)->>'resultado' = 'vigente')::int from qr_tope), 1);
 reset role;
+-- El QR también tiene un tope (alto): 600 por hora.
+insert into public.verificaciones_carnet (validador_id, resultado, por_qr)
+  select '00000000-0000-0000-0000-0000000000c1', 'no_encontrado', true from generate_series(1, 600);
+select pg_temp.como('00000000-0000-0000-0000-0000000000c1');
+do $$ declare m text; q text; begin
+  select codigo_qr into q from qr_tope;
+  begin
+    perform public.verificar_carnet('CEQ1:' || q);
+  exception when others then m := sqlerrm; end;
+  if m is null or m not like 'Hiciste demasiadas consultas%' then raise exception 'FALLÓ: tope de QR (%)', m; end if;
+end $$;
+reset role;
 delete from public.verificaciones_carnet; delete from public.socios where ci = '8181';
 
 -- Todas las tablas públicas tienen RLS ------------------------------
