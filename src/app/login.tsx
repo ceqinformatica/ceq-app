@@ -64,7 +64,10 @@ export default function Login() {
     await ejecutar('reenviar', () => reenviarConfirmacion(correo), `Te volvimos a mandar el correo a ${correo.trim()}. Abrí el enlace desde este celular. Revisá también la carpeta de spam.`);
   };
   // Otro correo: lo de confirmar era para el anterior.
-  useEffect(() => setPorConfirmar(false), [correo]);
+  useEffect(() => {
+    setPorConfirmar(false);
+    setError((e) => (e === CORREO_SIN_CONFIRMAR ? null : e));
+  }, [correo]);
   const [proveedores, setProveedores] = useState<Proveedor[]>(['google']);
   // Solo se nombran las cuentas que de verdad tienen botón (Microsoft está pendiente).
   const conOtras = proveedores.map((p) => NOMBRE_PROVEEDOR[p]).join(' o ');
@@ -112,6 +115,7 @@ export default function Login() {
     setModo(m);
     setError(null);
     setInfo(null);
+    setPorConfirmar(false);
     setVerClave(false);
     // Las contraseñas no pasan de un formulario a otro (registro ↔ ingreso).
     setClave('');

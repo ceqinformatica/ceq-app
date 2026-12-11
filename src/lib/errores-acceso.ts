@@ -31,7 +31,6 @@ export function traducirErrorAcceso(msg: string): string {
     return `Por ahora no se pueden crear cuentas nuevas. Escribí a ${CONTACTO}.`;
   if (m.includes('invalid email') || m.includes('unable to validate email') || m.includes('email address') && m.includes('invalid'))
     return 'Revisá el correo: no parece válido.';
-  if (m.includes('user not found')) return 'No encontramos una cuenta con ese correo.';
   // Supabase Auth responde siempre en inglés: lo que no se reconoce no se muestra crudo.
   const t = textoError(msg, GENERICO);
   return t === msg.trim() ? GENERICO : t;
