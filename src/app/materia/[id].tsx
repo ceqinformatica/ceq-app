@@ -66,7 +66,8 @@ export default function DetalleMateria() {
   const hayMalla = malla != null;
   useEffect(() => {
     const e = actual?.estado ?? 'pendiente';
-    const irAFinales = vistaPedida === 'finales' && hayMalla && !vistaPedidaUsada.current;
+    // Solo si ya está firmada o aprobada: si todavía se ve la malla vieja del celular (cursando), se espera a los datos nuevos.
+    const irAFinales = vistaPedida === 'finales' && hayMalla && (e === 'firmada' || e === 'aprobada') && !vistaPedidaUsada.current;
     if (irAFinales) {
       vistaPedidaUsada.current = true;
       router.setParams({ vista: undefined });
