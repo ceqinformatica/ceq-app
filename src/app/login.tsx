@@ -51,6 +51,18 @@ export default function Login() {
   const [info, setInfo] = useState<string | null>(null);
   /** Creó la cuenta y falta abrir el enlace del correo. */
   const [porConfirmar, setPorConfirmar] = useState(false);
+  /** Segundos que faltan para poder reenviar el correo de confirmación (0 = ya se puede). */
+  const [esperaReenvio, setEsperaReenvio] = useState(0);
+  useEffect(() => {
+    if (esperaReenvio <= 0) return;
+    const t = setTimeout(() => setEsperaReenvio((n) => Math.max(0, n - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [esperaReenvio]);
+  const reenviar = async () => {
+    // Un minuto entre envíos: Supabase limita los correos y así no se gasta el cupo con toques repetidos.
+    setEsperaReenvio(60);
+    await ejecutar('reenviar', () => reenviarConfirmacion(correo), `Te volvimos a mandar el correo a ${correo.trim()}. Abrí el enlace desde este celular. Revisá también la carpeta de spam.`);
+  };
   // Otro correo: lo de confirmar era para el anterior.
   useEffect(() => setPorConfirmar(false), [correo]);
   const [proveedores, setProveedores] = useState<Proveedor[]>(['google']);
@@ -205,13 +217,13 @@ export default function Login() {
       <Mensaje texto={info} tipo="exito" />
       {ofrecerReenvio && (
         <Boton
-          texto="Reenviar el correo de confirmación"
+          texto={esperaReenvio > 0 ? `Reenviar el correo (en ${esperaReenvio} s)` : 'Reenviar el correo de confirmación'}
           variante="fantasma"
           compacto
           icono="mail-outline"
           cargando={cargando === 'reenviar'}
-          deshabilitado={cargando != null && cargando !== 'reenviar'}
-          onPress={() => ejecutar('reenviar', () => reenviarConfirmacion(correo), `Te volvimos a mandar el correo a ${correo.trim()}. Abrí el enlace desde este celular. Revisá también la carpeta de spam.`)}
+          deshabilitado={esperaReenvio > 0 || (cargando != null && cargando !== 'reenviar')}
+          onPress={reenviar}
         />
       )}
     </>

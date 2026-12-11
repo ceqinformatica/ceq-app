@@ -353,5 +353,6 @@ function traducirErrorProveedor(msg: string | null | undefined, proveedor: Prove
     return `Tu cuenta de ${nombre} no compartió un correo. Probá con otra opción.`;
   if (m.includes('access_denied') || m.includes('cancel')) return `Cancelaste el acceso con ${nombre}.`;
   if (m.includes('fetch') || m.includes('network')) return 'No hay conexión. Revisá tu internet y probá de nuevo.';
-  return msg ?? `No se pudo abrir ${nombre}.`;
+  // Lo que no se reconoce viene en inglés: no se muestra crudo.
+  return `No se pudo entrar con ${nombre}. Probá de nuevo.`;
 }
