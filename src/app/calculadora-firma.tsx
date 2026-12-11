@@ -65,7 +65,7 @@ export default function CalculadoraFirma() {
     ? 'Escribí las notas en porcentaje (0 a 100). Lo que dejes vacío cuenta como pendiente.'
     : llega
       ? `Firma con ${pct(prom)}.${final != null ? ` Para aprobar necesita ${pct(final)} en el final.` : ''}`
-      : falta ?? (sinLlegar ? 'Con estas notas no llega al mínimo.' : 'Completá todas las notas para ver el promedio de firma.');
+      : falta ?? (sinLlegar ? 'Con estos datos no llega al mínimo (revisá notas y asistencia).' : 'Completá todas las notas para ver el promedio de firma.');
 
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
 
@@ -107,7 +107,7 @@ export default function CalculadoraFirma() {
 
         <Seccion icono="ribbon-outline">Resultado</Seccion>
         <View style={[est.resultado, { backgroundColor: fondo }]}>
-          <View style={[est.icono, { backgroundColor: color }]}>
+          <View style={[est.icono, { backgroundColor: llega ? fondos.marino : sinLlegar ? fondos.rojo : fondos.gris }]}>
             <Ionicons name={llega ? 'checkmark-circle' : sinLlegar ? 'close-circle' : 'ellipsis-horizontal-circle'} size={24} color={colores.blanco} />
           </View>
           <View style={{ flex: 1 }}>

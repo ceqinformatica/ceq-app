@@ -20,10 +20,10 @@ import { Platform, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle }
  */
 const claro = {
   // Marca
-  marino: '#1879B4',        // color principal de la web: títulos, botones, íconos
+  marino: '#1870A8',        // color principal de la web: títulos, botones, íconos
   marinoOscuro: '#0F5F94',  // texto secundario fuerte
   marinoProfundo: '#0F5F94', // fondos de cabecera y carnet
-  azul: '#1879B4',          // acentos y enlaces
+  azul: '#1870A8',          // acentos y enlaces
   azulHover: '#126599',
   cielo: '#DCEEFA',         // fondos destacados
   celeste: '#CDE7F8',
@@ -42,7 +42,7 @@ const claro = {
   blanco: '#FFFFFF',
 
   // Estados (semáforo de firma, avisos)
-  verde: '#1879B4',
+  verde: '#1870A8',
   verdeFondo: '#E1F2FC',
   amarillo: '#3F5168',
   amarilloFondo: '#E9EEF4',
@@ -55,16 +55,16 @@ const claro = {
   grisFondo: '#EEF2F5',
 
   // Alias usados por las pantallas
-  primario: '#1879B4',
+  primario: '#1870A8',
   primarioSuave: '#E8F4FC',
   superficie: '#E8F4FC',
   borde: '#D1D1D6',
 
   // Marino de marca que no cambia con el tema (texto sobre fondos blancos fijos: logo, QR, botón claro)
-  marinoFijo: '#1879B4',
+  marinoFijo: '#1870A8',
 
   // Celeste del CEQ: cabeceras y carnet (con texto blanco grande)
-  celesteMarca: '#1F86CC',
+  celesteMarca: '#1A7BB8',
 
   // Franja superior de las pantallas (barra "Portal CEQ") y burbuja decorativa del título
   franja: '#F2F2F7',

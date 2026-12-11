@@ -120,7 +120,7 @@ export default function Parciales() {
                   <Ionicons name="chevron-forward" size={18} color={colores.textoTenue} />
                 </View>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m, backgroundColor: estado.fondo, borderRadius: radio.l, padding: espacio.m, marginTop: espacio.s }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: estado.color, alignItems: 'center', justifyContent: 'center' }}>
+                  <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: estado.circulo, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name={estado.icono} size={22} color={colores.blanco} />
                   </View>
                   <View style={{ flex: 1 }}>
@@ -212,7 +212,7 @@ function Requisitos() {
   const filas = [
     { icono: 'document-text-outline' as const, titulo: 'Teoría', valor: `${r.minimoTeoria} %`, detalle: 'promedio de tus parciales' },
     ...(r.minimoLaboratorio != null ? [{ icono: 'flask-outline' as const, titulo: 'Laboratorio', valor: `${r.minimoLaboratorio} %`, detalle: 'si la materia lo tiene' }] : []),
-    { icono: 'people-outline' as const, titulo: 'Asistencia', valor: `${r.minimoAsistencia} %`, detalle: 'a las clases de teoría' },
+    { icono: 'people-outline' as const, titulo: 'Asistencia', valor: `${r.minimoAsistencia} %`, detalle: r.minimoAsistenciaLab != null ? 'teoría; prácticos 100 %' : 'a las clases de teoría' },
   ];
   return (
     <Tarjeta estilo={{ marginBottom: espacio.m }}>
@@ -233,7 +233,7 @@ function Requisitos() {
   );
 }
 
-type EstadoFicha = { titulo: string; detalle: string; color: string; fondo: string; icono: 'checkmark-circle' | 'create' | 'warning' | 'close-circle' | 'ellipsis-horizontal-circle' };
+type EstadoFicha = { titulo: string; detalle: string; color: string; circulo: string; fondo: string; icono: 'checkmark-circle' | 'create' | 'warning' | 'close-circle' | 'ellipsis-horizontal-circle' };
 
 /** Cartel grande de la ficha: una frase clara y un color, sin siglas. */
 function estadoFicha(a: { firmada: boolean; firmaOk: boolean; semaforo: keyof typeof coloresSemaforo; cargadas: number; promedioFirma: number | null; necesario: number | null; resumen: string }): EstadoFicha {
@@ -241,14 +241,14 @@ function estadoFicha(a: { firmada: boolean; firmaOk: boolean; semaforo: keyof ty
     return {
       titulo: 'Ya tenés firma',
       detalle: a.promedioFirma == null ? 'Falta el final.' : `Tu firma es ${pct(a.promedioFirma)}.${a.necesario != null ? ` Para aprobar necesitás ${pct(a.necesario)} en el final.` : ''}`,
-      color: colores.marino, fondo: fondos.tarjeta, icono: 'create',
+      color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'create',
     };
   }
-  if (a.firmaOk) return { titulo: '¡Llegás a la firma!', detalle: a.resumen, color: colores.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
-  if (!a.cargadas) return { titulo: 'Sin datos todavía', detalle: a.resumen, color: colores.gris, fondo: fondos.grisFondo, icono: 'ellipsis-horizontal-circle' };
-  if (a.semaforo === 'rojo') return { titulo: 'No alcanza', detalle: a.resumen, color: colores.rojo, fondo: fondos.rojoFondo, icono: 'close-circle' };
-  if (a.semaforo === 'amarillo') return { titulo: 'En riesgo', detalle: a.resumen, color: colores.alerta, fondo: fondos.alertaFondo, icono: 'warning' };
-  return { titulo: 'Vas bien', detalle: a.resumen, color: colores.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
+  if (a.firmaOk) return { titulo: '¡Llegás a la firma!', detalle: a.resumen, color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
+  if (!a.cargadas) return { titulo: 'Sin datos todavía', detalle: a.resumen, color: colores.gris, circulo: fondos.gris, fondo: fondos.grisFondo, icono: 'ellipsis-horizontal-circle' };
+  if (a.semaforo === 'rojo') return { titulo: 'No alcanza', detalle: a.resumen, color: colores.rojo, circulo: fondos.rojo, fondo: fondos.rojoFondo, icono: 'close-circle' };
+  if (a.semaforo === 'amarillo') return { titulo: 'En riesgo', detalle: a.resumen, color: colores.alerta, circulo: fondos.alerta, fondo: fondos.alertaFondo, icono: 'warning' };
+  return { titulo: 'Vas bien', detalle: a.resumen, color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
 }
 
 function Medidor({ titulo, valor, minimo, marca }: { titulo: string; valor: number | null; minimo: number; marca?: number }) {
