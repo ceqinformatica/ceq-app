@@ -68,5 +68,6 @@ test('la carga 2026 es coherente', () => {
 
 test('la migración es la que genera el script', () => {
   const sql = readFileSync(new URL('../../../supabase/migrations/20261123120000_calendario_academico.sql', import.meta.url), 'utf8');
-  assert.equal(sql, sqlCalendario(), 'Corré: node scripts/seed-calendario.ts > supabase/migrations/20261123120000_calendario_academico.sql');
+  // includes (no igualdad): la migración lleva además la guarda del control de migraciones.
+  assert.ok(sql.includes(sqlCalendario().trim()), 'Corré: node scripts/seed-calendario.ts > supabase/migrations/20261123120000_calendario_academico.sql');
 });

@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261123050000_recu_o_regu';
+    if hay then
+      raise exception 'La migración 20261123050000_recu_o_regu es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- Josie (CEQ): en una cursada se usa UNO solo de los dos, nunca ambos.
 -- Regularización (Art. 40–41) si faltaste a un parcial: 1.º o 2.º llamado.
 -- Recuperatorio (Art. 46) si rendiste todos los parciales y no llegaste a la
@@ -21,3 +33,10 @@ drop index if exists public.examenes_finales_un_recu_o_regu;
 create unique index if not exists examenes_finales_un_recu_o_regu
   on public.examenes_finales (usuario_id, materia_id)
   where tipo in ('regularizacion', 'recuperatorio') and not cursada_anterior;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261123050000_recu_o_regu';
+  end if;
+end $control$;
