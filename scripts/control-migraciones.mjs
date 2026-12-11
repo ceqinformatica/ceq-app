@@ -23,9 +23,11 @@ export function analizar() {
     for (const fn of new Set(funciones(sql))) definiciones.set(fn, [...(definiciones.get(fn) ?? []), f]);
   }
   const repetidas = new Map([...definiciones].filter(([, fs]) => fs.length > 1));
-  const protegidas = new Set([...repetidas.values()].flat());
-  // Las migraciones desde la de control en adelante siempre llevan la guarda.
-  for (const f of archivos) if (f.replace('.sql', '') >= CONTROL) protegidas.add(f);
+  // Todas llevan la guarda, no solo las que repiten funciones: las políticas y las
+  // restricciones también se redefinen entre archivos (re-correr ajustes_seguridad
+  // devolvía "ver socios" a es_validador y abría el padrón). En una base nueva la
+  // guarda no hace nada, porque la tabla de control todavía no existe.
+  const protegidas = new Set(archivos);
   return { archivos, textos, repetidas, protegidas };
 }
 

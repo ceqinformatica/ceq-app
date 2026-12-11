@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261204040000_catalogo_horas_y_laboratorios';
+    if hay then
+      raise exception 'La migración 20261204040000_catalogo_horas_y_laboratorios es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- Horas por tipo (teoría / resolución de problemas / práctica) de cada materia
 -- y corrección de "tiene laboratorio" en el plan 2018. GENERADO por
 -- supabase/datos-fcq/reconciliar.py; ver supabase/datos-fcq/AUDITORIA.md.
@@ -849,3 +861,10 @@ update public.materias set horas_teoria = 2, horas_rp = 0, horas_lab = 0 where i
 update public.materias set horas_teoria = 4, horas_rp = 0, horas_lab = 0 where id = 'e2824471-7ecc-5538-b828-6b95e2b376c9';
 
 commit;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261204040000_catalogo_horas_y_laboratorios';
+  end if;
+end $control$;

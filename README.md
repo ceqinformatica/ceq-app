@@ -52,9 +52,14 @@ supabase/migrations/  tablas, seguridad por fila y funciones
 ### 1. Supabase (proyecto nuevo, separado de reservas)
 
 1. Crear un proyecto en [supabase.com](https://supabase.com) llamado `ceq-app`.
-2. En **SQL Editor**, pegar y ejecutar, en orden, los archivos de `supabase/migrations/`:
-   `20261122000000_esquema_inicial.sql` y después `20261122010000_ajustes_seguridad.sql`.
-   El segundo se puede volver a ejecutar sin problema.
+2. En **SQL Editor**, pegar y ejecutar **todos** los archivos de `supabase/migrations/`,
+   uno por uno y en orden de nombre (el número del principio es la fecha). Después,
+   `supabase/seed_fcq.sql` carga las carreras, planes y materias de la FCQ.
+   - Una migración se corre **una sola vez**. Cada archivo empieza con una guarda:
+     si ya se aplicaron migraciones más nuevas, se niega a correr, porque pisaría
+     reglas posteriores. Para cambiar algo, se hace una migración nueva.
+   - Las migraciones nuevas se aplican en el proyecto real en orden de nombre; la
+     tabla `migraciones_aplicadas` anota cuáles ya están.
 3. Copiar `.env.example` a `.env` y completar la URL y la clave `anon` (Project Settings > API).
 4. Después de entrar por primera vez a la app, nombrarse admin desde el SQL Editor:
    ```sql
@@ -131,5 +136,6 @@ El logo disponible es de 192 px; para el ícono de la app conviene reemplazar
 
 El cálculo vive en `src/lib/firma.ts` y lee los mínimos de la tabla
 `reglas_firma` (una regla general por plan y excepciones por materia). Los
-valores por defecto (60 % teoría, 75 % asistencia) son provisorios hasta
-tener las reglas reales de la FCQ.
+valores por defecto siguen el Reglamento del Régimen Académico de la FCQ
+(Res. CSU 0108-00-2024, Art. 43): teoría 50 %, prácticos 60 %, asistencia a
+teoría 60 % y 100 % de las prácticas (`src/lib/reglamento-fcq.ts`).

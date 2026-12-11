@@ -1,3 +1,15 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261204050000_textos_y_escala';
+    if hay then
+      raise exception 'La migración 20261204050000_textos_y_escala es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
 -- Más cosas editables desde el panel:
 --  * Escala de notas (Art. 58) en reglamento_ajustes.
 --  * textos_app: glosario y recorrido de bienvenida (la app usa los suyos si no hay nada guardado).
@@ -36,3 +48,10 @@ create or replace function public.textos_app_actualizado() returns trigger langu
 begin new.actualizado_en = now(); return new; end; $$;
 create trigger textos_app_actualizado before update on public.textos_app for each row execute function public.textos_app_actualizado();
 create policy "admin borra textos_app" on public.textos_app for delete to authenticated using ((select public.es_admin()));
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261204050000_textos_y_escala';
+  end if;
+end $control$;
