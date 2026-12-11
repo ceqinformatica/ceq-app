@@ -94,7 +94,8 @@ export default function DetalleMateria() {
   }, [malla, id]);
 
   const firmaGuardada = actual?.promedioFirma ?? null;
-  const verParciales = vista === 'firmada' && !seminario;
+  // Cursando y Firma muestran lo mismo: las evaluaciones y la firma, sin un paso extra.
+  const verParciales = (vista === 'firmada' || vista === 'cursando') && !seminario;
   // Se calcula siempre en Parciales: con firma guardada sirve para avisar si dejó de coincidir.
   const estimar = verParciales;
   // Las evaluaciones cargadas, para la lista de la pestaña Parciales.
@@ -320,7 +321,7 @@ export default function DetalleMateria() {
               </Pressable>
             </View>
           </Tarjeta>
-          <SelectorEstado valor={vista} onCambio={cambiarVista} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
+          <SelectorEstado valor={vista === 'cursando' ? 'firmada' : vista} onCambio={(v) => { if (!(v === 'firmada' && vista === 'cursando')) cambiarVista(v); }} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
           {/* Ventana desde abajo: el estado solo cambia al tocar "Listo" (cerrar sin Listo lo descarta). */}
           <Hoja
             visible={cambiandoEstado}
@@ -415,10 +416,6 @@ export default function DetalleMateria() {
       )}
       {msg && <Mensaje texto={msg.texto} tipo={msg.tipo} />}
 
-      {/* Cursando: los parciales y cuánto le falta para la firma. */}
-      {vista === 'cursando' && !seminario && (
-        <Boton texto="Ver parciales" variante="secundario" icono="calculator-outline" onPress={() => router.push(`/firma/${materia.id}`)} />
-      )}
       {actual?.puedeDeshacerRecursada && (vista === 'cursando' || (actual.estado === 'firmada' && (vista === 'firmada' || vista === 'finales'))) && (
         <Tarjeta estilo={{ marginTop: espacio.m }}>
           <Text style={s.cuerpo}>{actual.estado === 'firmada'
