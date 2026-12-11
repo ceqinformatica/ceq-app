@@ -40,7 +40,7 @@ export function TarjetaVentana({ v, onBoton, onCerrar, anchoMaximo = 420, oscuro
       style={[
         { backgroundColor: c.fondo, borderRadius: pantalla ? 0 : radio.xl + 4, paddingHorizontal: espacio.xl, paddingTop: espacio.xl + espacio.s, paddingBottom: espacio.xl, width: '100%', maxWidth: pantalla ? undefined : anchoMaximo },
         !pantalla && sombras.media,
-        borde && { borderWidth: 1, borderColor: 'rgba(157, 191, 242, 0.18)' },
+        borde && { borderWidth: 1, borderColor: 'rgba(140, 205, 242, 0.18)' },
         abajo && { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
         pantalla && { flex: 1, justifyContent: 'center' },
       ]}

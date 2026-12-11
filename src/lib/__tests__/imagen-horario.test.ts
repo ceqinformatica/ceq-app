@@ -40,7 +40,7 @@ test('el texto de los bloques siempre se lee (contraste ≥ 3)', () => {
     for (const t of p.tonos) assert.ok(contraste(t, textoSobre(t)) >= 3, `${p.id} ${t}`);
   }
   assert.equal(textoSobre('#FFE08A'), '#14213A');
-  assert.equal(textoSobre('#1E5BB0'), '#FFFFFF');
+  assert.equal(textoSobre('#1879B4'), '#FFFFFF');
 });
 
 test('título vacío vuelve al predeterminado y se recorta', () => {
