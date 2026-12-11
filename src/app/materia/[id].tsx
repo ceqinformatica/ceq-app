@@ -28,7 +28,8 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/carr
 
 export default function DetalleMateria() {
   useTema();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // vista=finales: se llega desde Parciales ("Ver finales de esta materia") y abre esa pestaña.
+  const { id, vista: vistaPedida } = useLocalSearchParams<{ id: string; vista?: string }>();
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
   const { datos: malla, cargando, error, setDatos, recargar, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId], { cache: `malla:${planId}` });
@@ -62,13 +63,13 @@ export default function DetalleMateria() {
   useEffect(() => {
     const e = actual?.estado ?? 'pendiente';
     setEstado(e);
-    setVista(e === 'aprobada' && !seminario ? 'finales' : e);
+    setVista((e === 'aprobada' || vistaPedida === 'finales') && !seminario ? 'finales' : e);
     // Aprobada sin finales cargados (por ejemplo, marcada en bloque): se ve su nota.
     setSoloNota(e === 'aprobada' && sinFinalesCargados);
     setNotaTxt(actual?.notaFinal != null ? String(actual.notaFinal) : '');
     // Solo al cambiar el estado guardado: cargar un aplazo en Finales no tiene que sacarla de ahí.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [actual?.estado, actual?.notaFinal, seminario]);
+  }, [actual?.estado, actual?.notaFinal, seminario, vistaPedida]);
 
   const cambiarVista = (v: VistaMateria) => {
     setVista(v);
@@ -151,7 +152,7 @@ export default function DetalleMateria() {
         const parcial = promedioGeneralFcq(r.teoria.actual, r.laboratorio?.actual ?? null, regla.pesoLabPromedio);
         const debajo = [r.teoria, r.laboratorio].filter((c) => c != null && c.actual != null && c.actual < c.minimo) as { minimo: number }[];
         const aviso = r.teoria.imposible || r.laboratorio?.imposible
-          ? 'Con lo que llevás ya no llegás a la firma. Fijate en "Ver parciales" si te corresponde el Recu o la Regu.'
+          ? 'Con lo que llevás ya no llegás a la firma. Fijate en "Ver detalle y asistencia" si te corresponde el Recu o la Regu.'
           : debajo.length
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
