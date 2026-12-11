@@ -288,7 +288,7 @@ export default function Parciales() {
 
       {/* Art. 46 a): para optar al recuperatorio hay que haber cumplido la asistencia. */}
       {!combinado && !datos.semestreOpuesto && !datos.recuperado && !tieneRecuperatorio && !pendientesTeoria && puedeRecuperar(resultado.teoria) && sinFaltaDeAsistencia && (
-        <Mensaje tipo="info" texto={`Tu promedio teórico está entre ${ajustes().recuperacionDesde} y ${regla.minimoTeoria} %: podés rendir el recuperatorio en el 1.er llamado de finales. Se registra en el historial del primer llamado y conservás tus finales. Si sacás ${ajustes().recuperacionMinimo} % o más, reemplaza tu parcial más bajo. Cargalo como "Recuperatorio".`} />
+        <Mensaje tipo="info" texto={`Tu promedio teórico está entre ${ajustes().recuperacionDesde} y ${regla.minimoTeoria} %: podés rendir el recuperatorio en el 1.er llamado de finales. Se registra en el historial del primer llamado y conservás tus finales. Si sacás ${ajustes().recuperacionMinimo} % o más, reemplaza tu parcial más bajo. Cargalo como "Recuperación (Recu)".`} />
       )}
       {regularizado && (
         <Mensaje tipo="exito" texto="Regularización aplicada: ocupa el lugar del parcial que faltaste. Se registra en el historial del llamado en que la rendiste y conservás tus finales." />
@@ -362,7 +362,7 @@ function BloqueComponente({ titulo, r, yaFirmada }: { titulo: string; r: Resulta
       </View>
       <BarraProgreso valor={r.actual} marca={r.minimoReglamento ?? r.minimo} color={r.actual == null ? colores.linea : color} fondo={fondos.lineaSuave} alto={10} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
-        <Text style={s.filaDetalle}>Mínimo {pct(r.minimoReglamento ?? r.minimo)}{r.minimoReglamento != null ? ` · con recuperatorio alcanza PG ${ajustes().pgMinimoRecuperado} %` : ''}</Text>
+        <Text style={s.filaDetalle}>Mínimo {pct(r.minimoReglamento ?? r.minimo)}{r.minimoReglamento != null ? ` · con recuperatorio alcanza un promedio general de ${ajustes().pgMinimoRecuperado} %` : ''}</Text>
         <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color }]}>
           {r.asegurado ? 'Asegurado' : yaFirmada ? '' : r.imposible ? 'Ya no alcanza' : r.necesario != null ? `Necesitás ${pct(r.necesario)} en lo que falta` : ''}
         </Text>
