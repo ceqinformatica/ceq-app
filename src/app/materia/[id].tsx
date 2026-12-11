@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { nombreEstadoMateria, nombreNivel, pct, SelectorEstado, type VistaMateria } from '../../components/academico';
 import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
-import { Glosario } from '../../components/Glosario';
+import { BotonGlosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
 import { faltaLaboratorio } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
@@ -94,7 +94,9 @@ export default function DetalleMateria() {
   }, [malla, id]);
 
   const firmaGuardada = actual?.promedioFirma ?? null;
+  const llegaAFirma = firmaGuardada != null || actual?.estado === 'firmada' || (firmaEstimada?.id === id && !!firmaEstimada.puede);
   // Cursando y Firma muestran lo mismo: las evaluaciones y la firma, sin un paso extra.
+  const [verTablaFinal, setVerTablaFinal] = useState(false);
   const verParciales = (vista === 'firmada' || vista === 'cursando') && !seminario;
   // Se calcula siempre en Parciales: con firma guardada sirve para avisar si dejó de coincidir.
   const estimar = verParciales;
@@ -288,7 +290,7 @@ export default function DetalleMateria() {
   return (
     <>
     <Pantalla>
-      <BarraSuperior titulo={nombreNivel(materia.semestre)} onVolver={volver} />
+      <BarraSuperior titulo={materia.nombre} onVolver={volver} derecha={<BotonGlosario />} />
       <AvisoSinConexion texto={sinConexion && malla ? error : null} />
 
       <Tarjeta>
@@ -299,7 +301,7 @@ export default function DetalleMateria() {
         </View>
         <Text style={[texto.titulo, { color: colores.marino }]} accessibilityRole="header">{materia.nombre}</Text>
         <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-          {[materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' · ')}
+          {[nombreNivel(materia.semestre), materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' · ')}
         </Text>
       </Tarjeta>
 
@@ -644,6 +646,14 @@ export default function DetalleMateria() {
               texto={`Al registrar la firma se borra ${finalesAprobados.length === 1 ? `el final aprobado que cargaste (nota ${finalesAprobados[0].nota})` : 'los finales aprobados que cargaste'} y deja de contar en tu promedio. Los aplazos se conservan.`}
             />
           )}
+          {/* Mientras no llega a la firma, la tabla del final queda plegada para no sumar ruido. */}
+          {!llegaAFirma && !verTablaFinal ? (
+            <Pressable accessibilityRole="button" onPress={() => setVerTablaFinal(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.l, flexDirection: 'row', alignItems: 'center', gap: espacio.xs }}>
+              <Ionicons name="calculator-outline" size={18} color={colores.azul} />
+              <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.azul }}>Ver cuánto necesitarías en el final</Text>
+            </Pressable>
+          ) : (
+            <>
           <Seccion icono="calculator-outline" estilo={{ marginTop: espacio.l }}>¿Cuánto necesitás en el final?</Seccion>
           <TarjetaNotaNecesaria
             firma={firmaGuardada ?? (firmaEstimada?.id === materia.id ? firmaEstimada.valor : null)}
@@ -653,6 +663,8 @@ export default function DetalleMateria() {
             // Sin firma guardada ni parciales cargados: deja escribir con cuánto firmó.
             onGuardarFirma={firmaGuardada == null && (firmaEstimada?.id !== materia.id || firmaEstimada.error) ? undefined : guardarFirmaAhora}
           />
+            </>
+          )}
         </>
       )}
 
@@ -712,10 +724,7 @@ export default function DetalleMateria() {
         <Ionicons name="information-circle-outline" size={15} color={colores.textoSuave} />
         <Text style={[s.filaDetalle, { flex: 1, fontFamily: fuentes.regular }]}>Lo que marcás acá es solo tuyo y no reemplaza tu historial oficial.</Text>
       </View>
-      {/* Espacio para que el botón Glosario no tape el final. */}
-      <View style={{ height: 64 }} />
     </Pantalla>
-    <Glosario />
     </>
   );
 }
