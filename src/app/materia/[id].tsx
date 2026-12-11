@@ -94,7 +94,8 @@ export default function DetalleMateria() {
   }, [malla, id]);
 
   const firmaGuardada = actual?.promedioFirma ?? null;
-  const verParciales = vista === 'firmada' && !seminario;
+  // Cursando y Firma muestran lo mismo: las evaluaciones y la firma, sin un paso extra.
+  const verParciales = (vista === 'firmada' || vista === 'cursando') && !seminario;
   // Se calcula siempre en Parciales: con firma guardada sirve para avisar si dejó de coincidir.
   const estimar = verParciales;
   // Las evaluaciones cargadas, para la lista de la pestaña Parciales.
@@ -151,7 +152,7 @@ export default function DetalleMateria() {
         const parcial = promedioGeneralFcq(r.teoria.actual, r.laboratorio?.actual ?? null, regla.pesoLabPromedio);
         const debajo = [r.teoria, r.laboratorio].filter((c) => c != null && c.actual != null && c.actual < c.minimo) as { minimo: number }[];
         const aviso = r.teoria.imposible || r.laboratorio?.imposible
-          ? 'Con lo que llevás ya no llegás a la firma. Fijate en "Ver parciales" si te corresponde el Recu o la Regu.'
+          ? 'Con lo que llevás ya no llegás a la firma. Fijate más abajo si te corresponde el Recu o la Regu.'
           : debajo.length
             ? `Con lo que llevás todavía no llegás a la firma (teoría ${r.teoria.minimo} %${r.laboratorio ? `, laboratorio ${r.laboratorio.minimo} %` : ''}). La tabla es para cuando firmes.`
             : undefined;
@@ -320,7 +321,7 @@ export default function DetalleMateria() {
               </Pressable>
             </View>
           </Tarjeta>
-          <SelectorEstado valor={vista} onCambio={cambiarVista} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
+          <SelectorEstado valor={vista === 'cursando' ? 'firmada' : vista} onCambio={(v) => { if (!(v === 'firmada' && vista === 'cursando')) cambiarVista(v); }} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
           {/* Ventana desde abajo: el estado solo cambia al tocar "Listo" (cerrar sin Listo lo descarta). */}
           <Hoja
             visible={cambiandoEstado}
@@ -415,10 +416,6 @@ export default function DetalleMateria() {
       )}
       {msg && <Mensaje texto={msg.texto} tipo={msg.tipo} />}
 
-      {/* Cursando: los parciales y cuánto le falta para la firma. */}
-      {vista === 'cursando' && !seminario && (
-        <Boton texto="Ver parciales" variante="secundario" icono="calculator-outline" onPress={() => router.push(`/firma/${materia.id}`)} />
-      )}
       {actual?.puedeDeshacerRecursada && (vista === 'cursando' || (actual.estado === 'firmada' && (vista === 'firmada' || vista === 'finales'))) && (
         <Tarjeta estilo={{ marginTop: espacio.m }}>
           <Text style={s.cuerpo}>{actual.estado === 'firmada'
@@ -461,10 +458,10 @@ export default function DetalleMateria() {
       )}
 
 
-      {/* Parciales: las evaluaciones, registrar la firma y cuánto necesita en el final. */}
+      {/* Firma: las evaluaciones, calcular y guardar la firma, y cuánto necesita en el final (sin pantalla de detalle de asistencia). */}
       {verParciales && (
         <>
-          <Seccion icono="document-text-outline" accion={evaluaciones?.id === materia.id && evaluaciones.lista ? { texto: '+ Agregar', onPress: () => agregar() } : undefined}>Evaluaciones</Seccion>
+          <Seccion icono="document-text-outline" accion={evaluaciones?.id === materia.id && evaluaciones.lista ? { texto: '+ Agregar', onPress: () => agregar() } : undefined}>Firma</Seccion>
           {/* Resumen en una línea: qué está cargado y si la firma ya está. */}
           {evaluaciones?.id === materia.id && evaluaciones.lista != null && evaluaciones.lista.length > 0 && (() => {
             const parciales = evaluaciones.lista!.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
@@ -546,24 +543,42 @@ export default function DetalleMateria() {
               </Tarjeta>
             );
           })()}
-          {firmaGuardada == null && firmaEstimada?.id === materia.id && firmaEstimada.valor != null && !firmaEstimada.error && (
-            firmaEstimada.puede ? (
+          {/* Guardar firma se ve siempre (sin firma guardada): activo cuando se puede, y si no, dice qué falta. */}
+          {firmaGuardada == null && (() => {
+            const f = firmaEstimada?.id === materia.id ? firmaEstimada : null;
+            const puede = !!f && !f.error && f.valor != null && !!f.puede;
+            const motivo = !f ? 'Calculando tu firma…'
+              : f.error ? 'No pudimos calcular tu firma ahora. Revisá tu conexión y volvé a entrar.'
+              : f.valor == null ? `Cargá todas tus notas${materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`
+              : f.faltaAsistencia ? 'Tus notas alcanzan, pero la asistencia que cargaste no llega al mínimo. Revisala para poder guardar la firma.'
+              : f.completa ? 'Con estas notas todavía no llegás al mínimo para la firma.'
+              : `Cargá todas tus notas${materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`;
+            const hastaAhora = !puede && !!f && !f.error && f.valor != null && !f.completa && !f.faltaAsistencia;
+            return (
               <>
+                {/* Firma provisoria: el porcentaje que lleva con lo cargado, aunque falten notas. */}
+                {hastaAhora && (
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: espacio.m }}>
+                    <Text style={[s.cuerpo, { fontFamily: fuentes.semibold }]}>Tu firma hasta ahora</Text>
+                    <Text style={{ fontFamily: fuentes.bold, fontSize: 22, color: colores.marino }}>{pct(f!.valor)}</Text>
+                  </View>
+                )}
                 <Boton
-                  texto={`Guardar firma (${pct(firmaEstimada.valor)})`}
+                  texto={puede ? `Guardar firma (${pct(f!.valor)})` : 'Guardar firma'}
                   icono="ribbon-outline"
-                  onPress={() => guardarFirmaDirecta(firmaEstimada.valor!, firmaEstimada.sinMarcar)}
+                  onPress={() => { if (puede) guardarFirmaDirecta(f!.valor!, f!.sinMarcar); }}
                   cargando={guardandoFirmaDirecta}
-                  estilo={{ marginTop: espacio.m }}
+                  deshabilitado={!puede}
+                  estilo={{ marginTop: hastaAhora ? espacio.s : espacio.m }}
                 />
-                {!!firmaEstimada.sinMarcar?.length && (
+                {puede && !!f!.sinMarcar?.length && (
                   <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Damos por cumplida la asistencia mínima.</Text>
                 )}
+                {!puede && motivo ? <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{motivo}</Text> : null}
+                {!puede && f?.faltaAsistencia ? <Enlace texto="Revisar mi asistencia" onPress={() => router.push(`/firma/${materia.id}`)} /> : null}
               </>
-            ) : firmaEstimada.faltaAsistencia ? (
-              <Mensaje tipo="info" texto="Con la asistencia que contaste no llegás al mínimo para guardar la firma. Podés revisarla en “Ver detalle y asistencia”." />
-            ) : null
-          )}
+            );
+          })()}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
           {/* Con firma ya guardada: si los parciales cambiaron, se avisa en vez de dejar un número viejo. */}
           {(firmaGuardada != null || actual?.estado === 'firmada') && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
@@ -588,9 +603,6 @@ export default function DetalleMateria() {
             }
             return null;
           })()}
-          <Pressable accessibilityRole="link" onPress={() => router.push(`/firma/${materia.id}`)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.xs }}>
-            <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>Ver detalle y asistencia</Text>
-          </Pressable>
           <FormEvaluacion
             visible={editando != null}
             evaluacion={editando === 'nueva' ? null : editando}
@@ -617,7 +629,7 @@ export default function DetalleMateria() {
                 <Text style={[s.filaDetalle, { marginTop: 4 }]}>Se marca como firmada sin porcentaje. Después podés cargar con cuánto firmaste en Finales.</Text>
                 <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
                   <Boton texto="Cancelar" variante="secundario" compacto estilo={{ flex: 1 }} onPress={() => setConfirmarFirmaManual(false)} />
-                  <Boton texto="Sí, ya firmé" icono="checkmark" compacto estilo={{ flex: 1 }} cargando={guardando} deshabilitado={!cambio} onPress={() => { setConfirmarFirmaManual(false); guardar(); }} />
+                  <Boton texto="Sí, ya firmé" icono="checkmark" compacto estilo={{ flex: 1 }} cargando={guardando} onPress={() => { setConfirmarFirmaManual(false); guardar({ estado: 'firmada', nota: null }); }} />
                 </View>
               </Tarjeta>
             ) : (
