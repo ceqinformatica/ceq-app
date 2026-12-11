@@ -83,6 +83,9 @@ insert into public.evaluaciones (materia_id, nombre, ponderacion, porcentaje) va
 select pg_temp.debe_ser('Ana carga su nota', (select count(*) from public.evaluaciones), 1);
 insert into public.eventos (titulo, fecha) values ('Parcial', now() + interval '7 days');
 select pg_temp.debe_ser('Ana crea su evento sin pasar usuario_id', (select count(*) from public.eventos where usuario_id = auth.uid()), 1);
+update public.eventos set aviso_minutos = 10080, notificado = true where usuario_id = auth.uid();
+update public.eventos set aviso_minutos = 2880 where usuario_id = auth.uid();
+select pg_temp.debe_ser('Ana edita el aviso de su fecha y vuelve a programarse', (select count(*) from public.eventos where usuario_id = auth.uid() and aviso_minutos = 2880 and not notificado), 1);
 select pg_temp.debe_fallar('Ana no crea eventos oficiales', $$insert into public.eventos (usuario_id, titulo, fecha) values (null, 'Falso', now())$$);
 select pg_temp.debe_fallar('Ana no se responde su sugerencia',
   $$insert into public.sugerencias (texto, estado, respuesta) values ('Hola CEQ', 'respondida', 'Sí, aprobado')$$);

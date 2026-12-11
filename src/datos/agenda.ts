@@ -144,12 +144,24 @@ export async function borrarClase(id: string) {
   lanzar(error);
 }
 
-export async function crearEvento(uid: string, e: { titulo: string; tipo: TipoEvento; fecha: string; materia_id: string | null }) {
+export type DatosEvento = { titulo: string; tipo: TipoEvento; fecha: string; materia_id: string | null; aviso_minutos?: number };
+
+export async function crearEvento(uid: string, e: DatosEvento) {
   if (MODO_DEMO) {
-    db.eventos.push({ ...e, id: idDemo(), usuario_id: UID_DEMO, plan_id: null, aviso_minutos: 1440, notificado: false, created_at: new Date().toISOString() });
+    db.eventos.push({ aviso_minutos: 1440, ...e, id: idDemo(), usuario_id: UID_DEMO, plan_id: null, notificado: false, created_at: new Date().toISOString() });
     return;
   }
   const { error } = await supabase.from('eventos').insert({ ...e, usuario_id: uid });
+  lanzar(error);
+}
+
+/** Cambia una fecha propia. Si cambia la fecha o el aviso, la base vuelve a programar el recordatorio. */
+export async function actualizarEvento(id: string, cambios: DatosEvento) {
+  if (MODO_DEMO) {
+    db.eventos = db.eventos.map((e) => (e.id === id ? { ...e, ...cambios, notificado: false } : e));
+    return;
+  }
+  const { error } = await supabase.from('eventos').update(cambios).eq('id', id);
   lanzar(error);
 }
 
