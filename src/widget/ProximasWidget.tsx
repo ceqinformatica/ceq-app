@@ -1,6 +1,6 @@
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { paletas } from '../tema';
-import type { ClaseWidget, VistaWidget } from '../lib/widget-datos';
+import type { ClaseWidget, ExamenVisto, VistaWidget } from '../lib/widget-datos';
 
 /** Nombre del widget: el mismo en app.json (plugin) y acá. */
 export const NOMBRE_WIDGET = 'ProximasClases';
@@ -26,10 +26,9 @@ const Icono = ({ nombre, c, t = 16 }: { nombre: keyof typeof ICONOS; c: string; 
 const detalle = (c: ClaseWidget) => [c.tipo, c.aula].filter(Boolean).join(' · ');
 const abrirAgenda = { clickAction: 'OPEN_URI' as const, clickActionData: { uri: 'ceqapp:///agenda' } };
 
-function Examen({ v, e, chico }: { v: VistaWidget; e: Esquema; chico: boolean }) {
+/** Siempre dibuja algo: quien lo usa decide si hay examen (la librería no admite componentes que devuelvan null). */
+function Examen({ x, e, chico }: { x: ExamenVisto; e: Esquema; chico: boolean }) {
   const k = color(e);
-  if (!v.examen) return null;
-  const x = v.examen;
   return (
     <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent', backgroundColor: k.tinte, borderRadius: 14, paddingVertical: 7, paddingHorizontal: 10, marginTop: 6 }}>
       <Icono nombre="documento" c={k.marca} />
@@ -44,13 +43,14 @@ function Examen({ v, e, chico }: { v: VistaWidget; e: Esquema; chico: boolean })
 function Cuerpo({ v, e, ancho, alto }: { v: VistaWidget; e: Esquema; ancho: number; alto: number }) {
   const k = color(e);
   const chico = ancho < 250 || alto < 110;
-  const raiz = { width: 'match_parent' as const, height: 'match_parent' as const, backgroundColor: k.fondo, borderRadius: 26, padding: 14, ...abrirAgenda, accessibilityLabel: 'Abrir la agenda del Portal CEQ' };
+  const raiz = { width: 'match_parent' as const, height: 'match_parent' as const, backgroundColor: k.fondo, borderRadius: 26, padding: 14 };
+  const toque = { ...abrirAgenda, accessibilityLabel: 'Abrir la agenda del Portal CEQ' };
 
   if (v.vacio) {
     return (
-      <FlexWidget style={{ ...raiz, justifyContent: 'center' }}>
+      <FlexWidget style={{ ...raiz, justifyContent: 'center' }} {...toque}>
         <TextWidget text="Portal CEQ" style={{ fontSize: 12, fontWeight: '600', color: k.marca }} />
-        <TextWidget text="Abrí la app para ver tus clases y exámenes acá" maxLines={3} style={{ fontSize: 14, fontWeight: '600', color: k.texto, marginTop: 4 }} />
+        <TextWidget text="Todavía no hay clases ni exámenes. Cargalos en la app para verlos acá" maxLines={3} style={{ fontSize: 14, fontWeight: '600', color: k.texto, marginTop: 4 }} />
       </FlexWidget>
     );
   }
@@ -59,24 +59,24 @@ function Cuerpo({ v, e, ancho, alto }: { v: VistaWidget; e: Esquema; ancho: numb
     const c = v.hoy[0] ?? null;
     const titulo = c ? (c.enCurso ? 'Clase en curso' : 'Próxima clase') : 'Hoy';
     return (
-      <FlexWidget style={raiz}>
+      <FlexWidget style={raiz} {...toque}>
         <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Icono nombre={c ? 'reloj' : 'calendario'} c={k.marca} />
           <TextWidget text={titulo} style={{ fontSize: 12, fontWeight: '600', color: k.marca, marginLeft: 6 }} />
         </FlexWidget>
         {c ? (
-          <>
+          <FlexWidget style={{ width: 'match_parent' }}>
             <TextWidget text={c.titulo} maxLines={2} truncate="END" style={{ fontSize: 15, fontWeight: '700', color: k.texto, marginTop: 3 }} />
             <TextWidget text={`Hoy ${c.inicio} – ${c.fin}`} style={{ fontSize: 11.5, color: k.suave }} />
             {c.aula ? <TextWidget text={c.aula} maxLines={1} style={{ fontSize: 11.5, color: k.suave }} /> : null}
-          </>
+          </FlexWidget>
         ) : (
-          <>
+          <FlexWidget style={{ width: 'match_parent' }}>
             <TextWidget text="Sin más clases hoy" style={{ fontSize: 15, fontWeight: '700', color: k.texto, marginTop: 3 }} />
             {v.siguiente ? <TextWidget text={`${v.siguiente.etiqueta}: ${v.siguiente.clase.titulo}, ${v.siguiente.clase.inicio}`} maxLines={2} truncate="END" style={{ fontSize: 11.5, color: k.suave }} /> : null}
-          </>
+          </FlexWidget>
         )}
-        <Examen v={v} e={e} chico />
+        {v.examen ? <Examen x={v.examen} e={e} chico /> : null}
       </FlexWidget>
     );
   }
@@ -85,7 +85,7 @@ function Cuerpo({ v, e, ancho, alto }: { v: VistaWidget; e: Esquema; ancho: numb
   const lugar = Math.max(1, Math.floor((alto - 28 - 24 - (v.examen ? 56 : 0)) / 44));
   const clases = v.hoy.slice(0, lugar);
   return (
-    <FlexWidget style={raiz}>
+    <FlexWidget style={raiz} {...toque}>
       <FlexWidget style={{ flexDirection: 'row', alignItems: 'center', width: 'match_parent' }}>
         <Icono nombre="calendario" c={k.marca} />
         <TextWidget text={`Hoy · ${v.fecha}`} style={{ fontSize: 12, fontWeight: '600', color: k.marca, marginLeft: 8 }} />
@@ -109,7 +109,7 @@ function Cuerpo({ v, e, ancho, alto }: { v: VistaWidget; e: Esquema; ancho: numb
           </FlexWidget>
         ))
       )}
-      <Examen v={v} e={e} chico={false} />
+      {v.examen ? <Examen x={v.examen} e={e} chico={false} /> : null}
     </FlexWidget>
   );
 }

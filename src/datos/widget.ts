@@ -6,6 +6,9 @@ import { HORA_SIN_ESPECIFICAR } from './agenda';
 import type { Agenda } from './agenda';
 import { MODO_DEMO } from './demo';
 
+/** Sube al cerrar sesión: una carga que empezó antes no puede volver a guardar la cuenta anterior. */
+let generacion = 0;
+
 const hhmm = (t: string) => t.slice(0, 5);
 
 /** Pasa la agenda a lo mínimo que necesita el widget. */
@@ -22,7 +25,7 @@ export function instantaneaDe(agenda: Agenda, ahora = Date.now()): InstantaneaWi
     })),
     fechas: agenda.eventos
       .filter((e) => e.tipo === 'examen' || e.tipo === 'entrega')
-      .slice(0, 8)
+      .slice(0, 40)
       .map((e) => {
         const f = new Date(e.fecha);
         return {
@@ -43,8 +46,14 @@ async function redibujar() {
 /** Deja al día el widget del celular con la agenda que se acaba de cargar. Nunca rompe la pantalla. */
 export async function actualizarWidget(agenda: Agenda) {
   if (Platform.OS !== 'android' || MODO_DEMO) return;
+  const gen = generacion;
   try {
     await AsyncStorage.setItem(CLAVE_WIDGET, JSON.stringify(instantaneaDe(agenda)));
+    // Se cerró sesión mientras se guardaba: se saca lo que quedó.
+    if (gen !== generacion) {
+      await AsyncStorage.removeItem(CLAVE_WIDGET);
+      return;
+    }
     await redibujar();
   } catch {
     // Sin widget o sin espacio: la app sigue igual.
@@ -53,6 +62,7 @@ export async function actualizarWidget(agenda: Agenda) {
 
 /** Al cerrar sesión: el widget no puede seguir mostrando las clases de la cuenta anterior. */
 export async function vaciarWidget() {
+  generacion++;
   if (Platform.OS !== 'android') return;
   try {
     await AsyncStorage.removeItem(CLAVE_WIDGET);
