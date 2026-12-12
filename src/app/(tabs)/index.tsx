@@ -19,6 +19,7 @@ import { evaluarFirma } from '../../lib/firma';
 import { calcularProgreso, esSeminario, materiasContadas } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { AvisoFinalesPublicados } from '../../components/aviso-finales';
 import { infoTipoClase } from '../../lib/tipo-clase';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -205,6 +206,9 @@ export default function Inicio() {
           </Tarjeta>
         </>
       )}
+
+      {/* El CEQ publicó fechas de final de materias firmadas */}
+      <AvisoFinalesPublicados />
 
       {/* Calendario de la facultad */}
       {!!datos?.facultad?.length && (
