@@ -157,7 +157,6 @@ export default function Perfil() {
         />
       </Tarjeta>
       <Mensaje texto={errorSalir} />
-      <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.s }]}>Portal CEQ · versión {VERSION_APP}</Text>
       <HojaGlosario visible={glosario} onCerrar={() => setGlosario(false)} />
 
       <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Situación académica</Seccion>
@@ -277,7 +276,7 @@ export default function Perfil() {
       <Mensaje texto={error} />
       {!MODO_DEMO && <Boton texto="Eliminar mi cuenta" variante="fantasma" icono="trash-outline" onPress={pedirBorrarCuenta} cargando={borrando} estilo={{ marginTop: espacio.xl }} />}
       <Text style={{ fontFamily: fuentes.regular, fontSize: 11.5, color: colores.textoTenue, textAlign: 'center', marginTop: espacio.l }}>
-        Portal CEQ · Centro de Estudiantes de Química
+        Portal CEQ · Centro de Estudiantes de Química{VERSION_APP ? `\nVersión ${VERSION_APP}` : ''}
       </Text>
     </Pantalla>
   );

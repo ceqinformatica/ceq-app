@@ -101,6 +101,20 @@ export function textoAvisoFecha(min: number): string {
   return textoAviso(min);
 }
 
+/**
+ * Línea "aviso" del detalle de una fecha de la agenda. Si el aviso ya salió
+ * (notificado) lo dice. Si ya pasó el momento elegido pero todavía no salió,
+ * el servidor lo manda en la próxima vuelta (procesar_notificaciones avisa
+ * todo lo que tiene fecha futura y el momento cumplido): "Te avisamos pronto".
+ */
+export function textoAvisoDeFecha(fechaIso: string, avisoMin: number, notificado: boolean, ahora: number = Date.now()): string {
+  const cuando = textoAvisoFecha(avisoMin);
+  if (notificado) return `Ya te avisamos (${cuando})`;
+  const momento = new Date(fechaIso).getTime() - avisoMin * 60_000;
+  if (Number.isFinite(momento) && momento <= ahora) return `Te avisamos pronto: ya falta menos de ${cuando.replace(/ antes$/, '')}`;
+  return `Te avisamos ${cuando}`;
+}
+
 export function textoAviso(min: number | null | undefined): string {
   if (min == null) return 'Sin aviso';
   if (min % 60 === 0) return min === 60 ? '1 hora antes' : `${min / 60} horas antes`;
