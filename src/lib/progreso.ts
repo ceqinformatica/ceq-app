@@ -67,6 +67,15 @@ export function requisitosFaltantes(
 }
 
 /**
+ * Todavía no cargó nada: ninguna materia aprobada, firmada ni cursando.
+ * Inicio muestra entonces cómo empezar (extracto del EALU o marcar a mano).
+ */
+export function sinHistorial(estados: Iterable<{ estado: string }>): boolean {
+  for (const e of estados) if (e.estado !== 'pendiente') return false;
+  return true;
+}
+
+/**
  * Materias que se pueden marcar como "Cursando" de una vez: sin estado todavía
  * (ni cursando, ni firmada, ni aprobada) y con todas sus correlativas cumplidas.
  */
