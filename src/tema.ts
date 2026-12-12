@@ -153,6 +153,9 @@ const fondoOscuro: Paleta = {
   alerta: '#A15C00',
 };
 
+/** Paletas sueltas, para lo que se dibuja fuera de React (el widget del celular). */
+export const paletas = { claro, oscuro: tintaOscura, fondoOscuro } as const;
+
 export type Esquema = 'claro' | 'oscuro';
 let esquema: Esquema = 'claro';
 

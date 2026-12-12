@@ -69,7 +69,27 @@
         }
       ],
       "@react-native-google-signin/google-signin",
-      "expo-screen-orientation"
+      "expo-screen-orientation",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "ProximasClases",
+              "label": "Clases y exámenes",
+              "description": "Tus próximas clases y tu próximo examen, sin abrir la app.",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "maxResizeWidth": "400dp",
+              "maxResizeHeight": "300dp",
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ]
     ],
     "scheme": "ceqapp",
     "experiments": {
