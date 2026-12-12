@@ -6,7 +6,7 @@ import { pct, semaforoVisible } from '../../components/academico';
 import { Columnas } from '../../components/disposicion';
 import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
 import { BarraProgreso } from '../../components/graficos';
-import { CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
+import { CabeceraMarca, EstadoVacio, Esqueleto, Fila, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
 import { cargarAgenda, cuentaRegresiva, diaSemanaHoy, diasHasta, hora, horaDe, partesFecha } from '../../datos/agenda';
@@ -16,7 +16,7 @@ import { destacados, hoyPy, type EventoCalendario } from '../../lib/calendario';
 import { FilaCalendario } from '../../components/calendario';
 import { usarDatos } from '../../datos/usarDatos';
 import { evaluarFirma } from '../../lib/firma';
-import { calcularProgreso, esSeminario, materiasContadas } from '../../lib/progreso';
+import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { infoTipoClase } from '../../lib/tipo-clase';
@@ -46,7 +46,7 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
     });
   }
   const hoy = diaSemanaHoy();
-  return { progreso, firmas, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horario.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos };
+  return { progreso, firmas, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horario.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, empezar: malla != null && malla.materias.length > 0 && sinHistorial(malla.estados.values()) };
 }
 
 export default function Inicio() {
@@ -105,6 +105,17 @@ export default function Inicio() {
           </>
         )}
       </Tarjeta>
+
+      {/* Primeros pasos: todavía no cargó ninguna materia */}
+      {datos?.empezar && (
+        <Tarjeta estilo={{ marginTop: espacio.m, paddingVertical: espacio.xs }}>
+          <Text style={[s.filaTitulo, { paddingTop: espacio.m }]} accessibilityRole="header">Empezá cargando tu historial</Text>
+          <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Así calculamos tu avance, tu promedio y qué materias podés cursar.</Text>
+          <Fila simple icono="document-text-outline" titulo="Importar extracto del EALU" detalle="Carga de una vez lo que ya aprobaste" onPress={() => router.push('/extracto')} />
+          <Fila simple icono="checkbox-outline" titulo="Marcar las que ya aprobé" onPress={() => router.navigate({ pathname: '/carrera', params: { marcar: 'aprobadas' } })} />
+          <Fila simple icono="book-outline" titulo="Marcar las que curso" onPress={() => router.navigate({ pathname: '/carrera', params: { marcar: 'cursando' } })} ultima />
+        </Tarjeta>
+      )}
 
       {/* Accesos rápidos */}
       <View style={est.accesos}>
