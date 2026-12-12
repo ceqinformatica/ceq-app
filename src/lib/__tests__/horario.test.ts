@@ -79,3 +79,13 @@ test('textoAvisoDeFecha: ya avisado, momento cumplido o por venir', () => {
   // Fecha inválida: no rompe.
   assert.equal(textoAvisoDeFecha('no-es-fecha', 1440, false, ahora), 'Te avisamos 1 día antes');
 });
+
+test('textoAvisoDeFecha: fecha de hoy que ya pasó y recordatorios apagados', () => {
+  const ahora = Date.parse('2026-12-12T18:00:00Z'); // 15:00 en Paraguay
+  // Parcial a las 08:00 de hoy, mirado a las 15:00: el servidor ya no avisa.
+  assert.equal(textoAvisoDeFecha('2026-12-12T11:00:00Z', 1440, false, ahora), 'Esta fecha ya pasó');
+  assert.equal(textoAvisoDeFecha('2026-12-12T11:00:00Z', 1440, true, ahora), 'Esta fecha ya pasó');
+  // Recordatorios apagados: nunca "Te avisamos" ni "Ya te avisamos".
+  assert.equal(textoAvisoDeFecha('2026-12-15T12:00:00Z', 1440, false, ahora, false), 'Tenés los recordatorios apagados en Perfil');
+  assert.equal(textoAvisoDeFecha('2026-12-12T20:00:00Z', 1440, true, ahora, false), 'Tenés los recordatorios apagados en Perfil');
+});

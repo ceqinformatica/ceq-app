@@ -263,7 +263,7 @@ export default function Agenda() {
               ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()}${horaDe(eventoElegido.fecha) ? ` · ${horaDe(eventoElegido.fecha)}` : ''}`],
               ...(eventoElegido.materia_id && datos?.nombres.get(eventoElegido.materia_id) ? [['book-outline', datos.nombres.get(eventoElegido.materia_id)!] as [string, string]] : []),
               ['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)],
-              ['notifications-outline', textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado)],
+              ['notifications-outline', textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, Date.now(), perfil?.notif_recordatorios ?? true)],
             ]}
             accion={{ texto: 'Editar fecha', icono: 'create-outline', onPress: () => {
               const ev = eventoElegido;

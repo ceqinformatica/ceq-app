@@ -102,15 +102,23 @@ export function textoAvisoFecha(min: number): string {
 }
 
 /**
- * Línea "aviso" del detalle de una fecha de la agenda. Si el aviso ya salió
- * (notificado) lo dice. Si ya pasó el momento elegido pero todavía no salió,
- * el servidor lo manda en la próxima vuelta (procesar_notificaciones avisa
- * todo lo que tiene fecha futura y el momento cumplido): "Te avisamos pronto".
+ * Línea "aviso" del detalle de una fecha de la agenda. En orden:
+ * - la fecha ya pasó: el servidor solo avisa fechas futuras;
+ * - recordatorios apagados en Perfil: no llega ningún aviso;
+ * - el aviso ya salió (notificado);
+ * - ya pasó el momento elegido pero no salió: procesar_notificaciones (cada
+ *   minuto) avisa todo lo que tiene fecha futura y el momento cumplido;
+ * - si no, "Te avisamos …".
  */
-export function textoAvisoDeFecha(fechaIso: string, avisoMin: number, notificado: boolean, ahora: number = Date.now()): string {
+export function textoAvisoDeFecha(
+  fechaIso: string, avisoMin: number, notificado: boolean, ahora: number = Date.now(), recordatoriosActivos = true,
+): string {
   const cuando = textoAvisoFecha(avisoMin);
+  const fecha = new Date(fechaIso).getTime();
+  if (Number.isFinite(fecha) && fecha <= ahora) return 'Esta fecha ya pasó';
+  if (!recordatoriosActivos) return 'Tenés los recordatorios apagados en Perfil';
   if (notificado) return `Ya te avisamos (${cuando})`;
-  const momento = new Date(fechaIso).getTime() - avisoMin * 60_000;
+  const momento = fecha - avisoMin * 60_000;
   if (Number.isFinite(momento) && momento <= ahora) return `Te avisamos pronto: ya falta menos de ${cuando.replace(/ antes$/, '')}`;
   return `Te avisamos ${cuando}`;
 }
