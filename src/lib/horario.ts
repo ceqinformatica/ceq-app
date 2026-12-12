@@ -111,7 +111,7 @@ export function textoAvisoFecha(min: number): string {
  * - si no, "Te avisamos …".
  */
 export function textoAvisoDeFecha(
-  fechaIso: string, avisoMin: number, notificado: boolean, ahora: number = Date.now(), recordatoriosActivos = true,
+  fechaIso: string, avisoMin: number, notificado: boolean, recordatoriosActivos = true, ahora: number = Date.now(),
 ): string {
   const cuando = textoAvisoFecha(avisoMin);
   const fecha = new Date(fechaIso).getTime();
