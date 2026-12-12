@@ -176,9 +176,9 @@ export default function Inicio() {
                     texto="Cargar nota"
                     icono="create-outline"
                     compacto
-                    onPress={() => { marcarVisto(p.eventoId); router.push(`/firma/${p.materiaId}`); }}
+                    onPress={() => router.push(`/firma/${p.materiaId}`)}
                   />
-                  <Boton texto="Ya está" variante="fantasma" compacto onPress={() => marcarVisto(p.eventoId)} />
+                  <Boton texto="Ya la cargué" variante="fantasma" compacto onPress={() => marcarVisto(p.eventoId)} />
                 </View>
               </View>
             ))}

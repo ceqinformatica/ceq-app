@@ -3,7 +3,8 @@ import { haceCuanto } from './hace-cuanto.ts';
 /**
  * "¿Cómo te fue?": un examen de la agenda que ya pasó, de una materia que
  * estás cursando, todavía puede no tener su nota en Firma. Inicio pregunta
- * una vez por examen (hasta que tocás "Cargar nota" u "Ocultar").
+ * por cada examen hasta que tocás "Ya la cargué" o la materia queda con todas
+ * sus notas cargadas.
  */
 
 /** Días hacia atrás en los que se pregunta por un examen. */
@@ -41,8 +42,14 @@ export function preguntasDeNota(
       materia: materias.get(e.materia_id)!.nombre,
       titulo: e.titulo.trim() || 'Examen',
       fecha: e.fecha,
-      hace: haceCuanto(e.fecha, ahora).toLowerCase(),
+      hace: textoHace(e.fecha, ahora),
     }));
+}
+
+/** "hoy", "ayer", "hace 3 días" o "el 3/12" (para "Fue …"). */
+function textoHace(fecha: string, ahora: Date): string {
+  const h = haceCuanto(fecha, ahora);
+  return /^\d/.test(h) ? `el ${h.split('/').slice(0, 2).join('/')}` : h.toLowerCase();
 }
 
 /** Guarda los ids ya respondidos, sin crecer para siempre. */

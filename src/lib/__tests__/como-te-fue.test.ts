@@ -47,3 +47,8 @@ test('agregarVisto no repite y tiene tope', () => {
   assert.deepEqual(agregarVisto(['a', 'b'], 'a'), ['b', 'a']);
   assert.deepEqual(agregarVisto(['a', 'b', 'c'], 'd', 3), ['b', 'c', 'd']);
 });
+
+test('entre 7 y 10 días dice "el D/M"', () => {
+  const [p] = preguntasDeNota([{ id: 'x', materia_id: 'fq', titulo: 'Parcial', fecha: '2026-12-03T12:00:00Z' }], materias, new Set(), ahora);
+  assert.equal(p.hace, 'el 3/12');
+});
