@@ -6,7 +6,7 @@ import { pct, semaforoVisible } from '../../components/academico';
 import { Columnas } from '../../components/disposicion';
 import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
 import { BarraProgreso } from '../../components/graficos';
-import { CabeceraMarca, EstadoVacio, Esqueleto, Fila, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
+import { CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
 import { cargarAgenda, cuentaRegresiva, diaSemanaHoy, diasHasta, hora, horaDe, partesFecha } from '../../datos/agenda';
@@ -14,6 +14,7 @@ import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
 import { destacados, hoyPy, type EventoCalendario } from '../../lib/calendario';
 import { FilaCalendario } from '../../components/calendario';
+import { Fila } from '../../components/ui';
 import { usarDatos } from '../../datos/usarDatos';
 import { evaluarFirma } from '../../lib/firma';
 import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
@@ -35,7 +36,8 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
   let progreso = null;
   let firmas: { id: string; nombre: string; semaforo: keyof typeof coloresSemaforo; firma: boolean; teoria: number | null }[] = [];
   if (malla) {
-    progreso = calcularProgreso(malla.materias, malla.grupos, malla.estados, malla.unidad);
+    // sinHistorial: todavía no cargó ninguna materia (Inicio muestra los primeros pasos).
+    progreso = { ...calcularProgreso(malla.materias, malla.grupos, malla.estados, malla.unidad), sinHistorial: malla.materias.length > 0 && sinHistorial(malla.estados.values()) };
     // Los seminarios no tienen firma.
     const cursando = malla.materiasDb.filter((m) => malla.estados.get(m.id)?.estado === 'cursando' && !esSeminario(m.nombre));
     const datos = await cargarFirmas(cursando.map((m) => m.id));
@@ -46,7 +48,7 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
     });
   }
   const hoy = diaSemanaHoy();
-  return { progreso, firmas, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horario.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, empezar: malla != null && malla.materias.length > 0 && sinHistorial(malla.estados.values()) };
+  return { progreso, firmas, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horario.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos };
 }
 
 export default function Inicio() {
@@ -107,7 +109,7 @@ export default function Inicio() {
       </Tarjeta>
 
       {/* Primeros pasos: todavía no cargó ninguna materia */}
-      {datos?.empezar && (
+      {datos?.progreso?.sinHistorial && (
         <Tarjeta estilo={{ marginTop: espacio.m, paddingVertical: espacio.xs }}>
           <Text style={[s.filaTitulo, { paddingTop: espacio.m }]} accessibilityRole="header">Empezá cargando tu historial</Text>
           <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Así calculamos tu avance, tu promedio y qué materias podés cursar.</Text>
