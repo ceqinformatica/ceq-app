@@ -5,6 +5,7 @@ import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { hoyPy } from '../lib/calendario';
 import { semestreTerminado } from '../lib/fin-semestre';
+import { claveRecordatorio } from '../lib/recordatorio-calendario';
 
 export interface Agenda {
   horario: HorarioDb[];
@@ -153,6 +154,19 @@ export async function crearEvento(uid: string, e: DatosEvento) {
   }
   const { error } = await supabase.from('eventos').insert({ ...e, usuario_id: uid });
   lanzar(error);
+}
+
+/** Claves (título y fecha) de tus recordatorios futuros, para no repetir uno del calendario. */
+export async function cargarRecordatoriosPropios(): Promise<Set<string>> {
+  const ahora = new Date().toISOString();
+  if (MODO_DEMO) {
+    await esperar(100);
+    return new Set(db.eventos.filter((e) => e.usuario_id != null && e.tipo === 'recordatorio' && e.fecha >= ahora).map((e) => claveRecordatorio(e.titulo, e.fecha)));
+  }
+  const { data, error } = await supabase.from('eventos').select('titulo, fecha')
+    .eq('tipo', 'recordatorio').not('usuario_id', 'is', null).gte('fecha', ahora).limit(500);
+  lanzar(error);
+  return new Set((data ?? []).map((e) => claveRecordatorio(e.titulo, e.fecha)));
 }
 
 /** Cambia una fecha propia. Si cambia la fecha o el aviso, la base vuelve a programar el recordatorio. */

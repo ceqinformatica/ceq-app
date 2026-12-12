@@ -1,14 +1,18 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { FilaCalendario } from '../components/calendario';
-import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Chip, EstadoVacio, Mensaje, Pantalla, Seccion, Tarjeta } from '../components/ui';
+import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Chip, EstadoVacio, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
+import { useSesion } from '../context/SesionProvider';
+import { cargarRecordatoriosPropios, crearEvento } from '../datos/agenda';
+import { textoError } from '../lib/errores';
+import { AVISO_RECORDATORIO, claveRecordatorio, fechaRecordatorio, opcionesRecordatorio, type OpcionRecordatorio } from '../lib/recordatorio-calendario';
 import { useTema } from '../context/TemaProvider';
 import { cargarCalendario } from '../datos/calendario';
 import { FUENTE_CALENDARIO } from '../datos/calendario-fcq';
 import { usarDatos } from '../datos/usarDatos';
-import { CATEGORIAS_CALENDARIO, filtrar, hoyPy, momento, NOMBRE_CATEGORIA, porMes, type CategoriaCalendario } from '../lib/calendario';
+import { CATEGORIAS_CALENDARIO, filtrar, hoyPy, momento, NOMBRE_CATEGORIA, porMes, rango, type CategoriaCalendario, type EventoCalendario } from '../lib/calendario';
 import { espacio } from '../tema';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
@@ -27,6 +31,34 @@ export default function Calendario() {
     () => porMes(filtrar(datos ?? [], hoy, categoria, verPasadas).filter((e) => verPasadas || momento(e, hoy) !== 'ahora')),
     [datos, hoy, categoria, verPasadas],
   );
+  const { sesion } = useSesion();
+  // "Recordame": la fecha elegida, los recordatorios que ya tenés y el resultado.
+  const [elegido, setElegido] = useState<EventoCalendario | null>(null);
+  const [guardados, setGuardados] = useState<Set<string> | null>(null);
+  const [guardando, setGuardando] = useState<string | null>(null);
+  const [resultado, setResultado] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
+  const abrir = useCallback((e: EventoCalendario) => { setResultado(null); setElegido(e); }, []);
+  useEffect(() => {
+    if (!elegido || guardados) return;
+    cargarRecordatoriosPropios().then(setGuardados).catch(() => setGuardados(new Set()));
+  }, [elegido, guardados]);
+  const yaGuardado = (o: OpcionRecordatorio) => guardados?.has(claveRecordatorio(o.titulo, fechaRecordatorio(o.dia).toISOString())) ?? false;
+  const recordar = async (o: OpcionRecordatorio) => {
+    if (!sesion) return;
+    setGuardando(o.clave);
+    setResultado(null);
+    try {
+      const fecha = fechaRecordatorio(o.dia).toISOString();
+      await crearEvento(sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
+      setGuardados((g) => new Set([...(g ?? []), claveRecordatorio(o.titulo, fecha)]));
+      setResultado({ tipo: 'exito', texto: 'Listo: quedó en tu Agenda y te avisamos un día antes.' });
+    } catch (e) {
+      setResultado({ tipo: 'error', texto: textoError(e, 'No se pudo guardar el recordatorio.') });
+    } finally {
+      setGuardando(null);
+    }
+  };
+  const opciones = elegido ? opcionesRecordatorio(elegido, hoy) : [];
   const hayPasadas = (datos ?? []).some((e) => momento(e, hoy) === 'pasado' && (categoria == null || e.categoria === categoria));
 
   return (
@@ -55,7 +87,7 @@ export default function Calendario() {
             <>
               <Seccion>Ahora</Seccion>
               <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-                {enCurso.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoy} ultima={i === enCurso.length - 1} />)}
+                {enCurso.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoy} ultima={i === enCurso.length - 1} onPress={opcionesRecordatorio(e, hoy).length ? () => abrir(e) : undefined} />)}
               </Tarjeta>
             </>
           )}
@@ -69,7 +101,7 @@ export default function Calendario() {
               <View key={m.clave}>
                 <Seccion>{m.titulo}</Seccion>
                 <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-                  {m.eventos.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoy} ultima={i === m.eventos.length - 1} />)}
+                  {m.eventos.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoy} ultima={i === m.eventos.length - 1} onPress={opcionesRecordatorio(e, hoy).length ? () => abrir(e) : undefined} />)}
                 </Tarjeta>
               </View>
             ))
@@ -84,6 +116,31 @@ export default function Calendario() {
       />
       <Boton texto="Ver el calendario en qui.una.py" variante="fantasma" icono="open-outline" onPress={() => WebBrowser.openBrowserAsync(FUENTE_CALENDARIO).catch(() => {})} />
       <View style={{ height: espacio.xl }} />
+
+      <Hoja visible={elegido != null} titulo={elegido?.titulo ?? ''} onCerrar={() => setElegido(null)}>
+        {elegido && (
+          <>
+            <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{rango(elegido.desde, elegido.hasta)}</Text>
+            {elegido.detalle ? <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{elegido.detalle}</Text> : null}
+            <Text style={[s.cuerpo, { marginTop: espacio.s, marginBottom: espacio.m }]}>Guardalo en tu Agenda y te avisamos un día antes.</Text>
+            {opciones.map((o) => (yaGuardado(o) ? (
+              <Boton key={o.clave} texto={`${o.texto}: ya está en tu Agenda`} variante="secundario" icono="checkmark" deshabilitado onPress={() => {}} estilo={{ marginBottom: espacio.s }} />
+            ) : (
+              <Boton
+                key={o.clave}
+                texto={o.texto}
+                variante="secundario"
+                icono="notifications-outline"
+                cargando={guardando === o.clave}
+                deshabilitado={!guardados || (guardando != null && guardando !== o.clave)}
+                onPress={() => recordar(o)}
+                estilo={{ marginBottom: espacio.s }}
+              />
+            )))}
+            <Mensaje tipo={resultado?.tipo} texto={resultado?.texto ?? null} />
+          </>
+        )}
+      </Hoja>
     </Pantalla>
   );
 }
