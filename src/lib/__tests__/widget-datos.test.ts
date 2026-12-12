@@ -68,6 +68,8 @@ test('sin instantánea o vacía: se invita a abrir la app', () => {
   assert.equal(armarVista(null, en(10)).vacio, true);
   assert.equal(armarVista({ guardada: 1, clases: [], fechas: [] }, en(10)).vacio, true);
   assert.equal(armarVista(snap, en(10)).vacio, false);
+  // Sin clases y con fechas que ya pasaron: tampoco hay nada que mostrar.
+  assert.equal(armarVista({ guardada: 1, clases: [], fechas: [snap.fechas[0]] }, en(10, 0, 30)).vacio, true);
 });
 
 test('leerInstantanea descarta lo roto', () => {

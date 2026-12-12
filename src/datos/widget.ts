@@ -9,6 +9,9 @@ import { MODO_DEMO } from './demo';
 /** Sube al cerrar sesión: una carga que empezó antes no puede volver a guardar la cuenta anterior. */
 let generacion = 0;
 
+/** Para tomarla ANTES de pedir los datos: si después cambia, la carga es de una sesión que ya se cerró. */
+export const generacionWidget = () => generacion;
+
 const hhmm = (t: string) => t.slice(0, 5);
 
 /** Pasa la agenda a lo mínimo que necesita el widget. */
@@ -44,9 +47,9 @@ async function redibujar() {
 }
 
 /** Deja al día el widget del celular con la agenda que se acaba de cargar. Nunca rompe la pantalla. */
-export async function actualizarWidget(agenda: Agenda) {
+export async function actualizarWidget(agenda: Agenda, gen: number) {
   if (Platform.OS !== 'android' || MODO_DEMO) return;
-  const gen = generacion;
+  if (gen !== generacion) return;
   try {
     await AsyncStorage.setItem(CLAVE_WIDGET, JSON.stringify(instantaneaDe(agenda)));
     // Se cerró sesión mientras se guardaba: se saca lo que quedó.

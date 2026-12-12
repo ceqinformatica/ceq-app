@@ -42,7 +42,7 @@ function Examen({ x, e, chico }: { x: ExamenVisto; e: Esquema; chico: boolean })
 
 function Cuerpo({ v, e, ancho, alto }: { v: VistaWidget; e: Esquema; ancho: number; alto: number }) {
   const k = color(e);
-  const chico = ancho < 250 || alto < 110;
+  const chico = ancho < 250 || alto < 150;
   const raiz = { width: 'match_parent' as const, height: 'match_parent' as const, backgroundColor: k.fondo, borderRadius: 26, padding: 14 };
   const toque = { ...abrirAgenda, accessibilityLabel: 'Abrir la agenda del Portal CEQ' };
 

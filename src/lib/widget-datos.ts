@@ -136,5 +136,5 @@ export function armarVista(snap: InstantaneaWidget | null, ahora: Date = new Dat
       }
     : null;
 
-  return { vacio: snap.clases.length === 0 && snap.fechas.length === 0, fecha, hoy, siguiente, examen };
+  return { vacio: snap.clases.length === 0 && !examen, fecha, hoy, siguiente, examen };
 }
