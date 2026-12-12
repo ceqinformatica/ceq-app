@@ -38,3 +38,15 @@ export function fechaRecordatorio(dia: string): Date {
 
 /** Para no guardar dos veces el mismo recordatorio. */
 export const claveRecordatorio = (titulo: string, fechaIso: string) => `${titulo}|${new Date(fechaIso).toISOString().slice(0, 16)}`;
+
+/**
+ * Qué decir al guardar: el aviso llega un día antes solo si los recordatorios
+ * están prendidos y todavía falta más de un día (si falta menos, el servidor
+ * lo manda en la próxima vuelta, cada minuto).
+ */
+export function textoGuardado(fechaIso: string, recordatoriosActivos: boolean, ahora: number = Date.now()): string {
+  if (!recordatoriosActivos) return 'Listo: quedó en tu Agenda. Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.';
+  const momento = new Date(fechaIso).getTime() - AVISO_RECORDATORIO * 60_000;
+  if (momento <= ahora) return 'Listo: quedó en tu Agenda. Como falta menos de un día, te avisamos en unos minutos.';
+  return 'Listo: quedó en tu Agenda y te avisamos un día antes.';
+}

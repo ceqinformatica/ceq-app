@@ -169,6 +169,15 @@ export async function cargarRecordatoriosPropios(): Promise<Set<string>> {
   return new Set((data ?? []).map((e) => claveRecordatorio(e.titulo, e.fecha)));
 }
 
+/** ¿Ya tenés un recordatorio con este título y fecha? (antes de guardar otro). */
+export async function existeRecordatorio(titulo: string, fechaIso: string): Promise<boolean> {
+  if (MODO_DEMO) return db.eventos.some((e) => e.usuario_id != null && e.tipo === 'recordatorio' && claveRecordatorio(e.titulo, e.fecha) === claveRecordatorio(titulo, fechaIso));
+  const { data, error } = await supabase.from('eventos').select('id')
+    .eq('tipo', 'recordatorio').not('usuario_id', 'is', null).eq('titulo', titulo).eq('fecha', fechaIso).limit(1);
+  lanzar(error);
+  return (data ?? []).length > 0;
+}
+
 /** Cambia una fecha propia. Si cambia la fecha o el aviso, la base vuelve a programar el recordatorio. */
 export async function actualizarEvento(id: string, cambios: DatosEvento) {
   if (MODO_DEMO) {

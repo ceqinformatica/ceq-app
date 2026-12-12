@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import { ScrollView, Text, View } from 'react-native';
 import { FilaCalendario } from '../components/calendario';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Chip, EstadoVacio, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
-import { cargarRecordatoriosPropios, crearEvento } from '../datos/agenda';
+import { cargarRecordatoriosPropios, crearEvento, existeRecordatorio } from '../datos/agenda';
 import { textoError } from '../lib/errores';
-import { AVISO_RECORDATORIO, claveRecordatorio, fechaRecordatorio, opcionesRecordatorio, type OpcionRecordatorio } from '../lib/recordatorio-calendario';
+import { AVISO_RECORDATORIO, claveRecordatorio, fechaRecordatorio, opcionesRecordatorio, textoGuardado, type OpcionRecordatorio } from '../lib/recordatorio-calendario';
 import { useTema } from '../context/TemaProvider';
 import { cargarCalendario } from '../datos/calendario';
 import { FUENTE_CALENDARIO } from '../datos/calendario-fcq';
@@ -31,30 +31,43 @@ export default function Calendario() {
     () => porMes(filtrar(datos ?? [], hoy, categoria, verPasadas).filter((e) => verPasadas || momento(e, hoy) !== 'ahora')),
     [datos, hoy, categoria, verPasadas],
   );
-  const { sesion } = useSesion();
+  const { sesion, perfil } = useSesion();
+  const recordatoriosActivos = perfil?.notif_recordatorios ?? true;
   // "Recordame": la fecha elegida, los recordatorios que ya tenés y el resultado.
   const [elegido, setElegido] = useState<EventoCalendario | null>(null);
   const [guardados, setGuardados] = useState<Set<string> | null>(null);
+  const [sinGuardados, setSinGuardados] = useState(false);
   const [guardando, setGuardando] = useState<string | null>(null);
+  const ocupado = useRef(false);
   const [resultado, setResultado] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
   const abrir = useCallback((e: EventoCalendario) => { setResultado(null); setElegido(e); }, []);
   useEffect(() => {
     if (!elegido || guardados) return;
-    cargarRecordatoriosPropios().then(setGuardados).catch(() => setGuardados(new Set()));
+    cargarRecordatoriosPropios()
+      .then((g) => { setSinGuardados(false); setGuardados(g); })
+      // Sin la lista igual se puede guardar: antes de crear se revisa que no exista.
+      .catch(() => { setSinGuardados(true); setGuardados(new Set()); });
   }, [elegido, guardados]);
   const yaGuardado = (o: OpcionRecordatorio) => guardados?.has(claveRecordatorio(o.titulo, fechaRecordatorio(o.dia).toISOString())) ?? false;
   const recordar = async (o: OpcionRecordatorio) => {
-    if (!sesion) return;
+    // Candado contra el doble toque: el estado tarda un render en llegar al botón.
+    if (!sesion || ocupado.current) return;
+    ocupado.current = true;
     setGuardando(o.clave);
     setResultado(null);
     try {
       const fecha = fechaRecordatorio(o.dia).toISOString();
-      await crearEvento(sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
+      if (!(await existeRecordatorio(o.titulo, fecha))) {
+        await crearEvento(sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
+        setResultado({ tipo: 'exito', texto: textoGuardado(fecha, recordatoriosActivos) });
+      } else {
+        setResultado({ tipo: 'exito', texto: 'Ya estaba en tu Agenda.' });
+      }
       setGuardados((g) => new Set([...(g ?? []), claveRecordatorio(o.titulo, fecha)]));
-      setResultado({ tipo: 'exito', texto: 'Listo: quedó en tu Agenda y te avisamos un día antes.' });
     } catch (e) {
       setResultado({ tipo: 'error', texto: textoError(e, 'No se pudo guardar el recordatorio.') });
     } finally {
+      ocupado.current = false;
       setGuardando(null);
     }
   };
@@ -122,7 +135,10 @@ export default function Calendario() {
           <>
             <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{rango(elegido.desde, elegido.hasta)}</Text>
             {elegido.detalle ? <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{elegido.detalle}</Text> : null}
-            <Text style={[s.cuerpo, { marginTop: espacio.s, marginBottom: espacio.m }]}>Guardalo en tu Agenda y te avisamos un día antes.</Text>
+            <Text style={[s.cuerpo, { marginTop: espacio.s, marginBottom: espacio.m }]}>
+              {recordatoriosActivos ? 'Guardalo en tu Agenda y te avisamos un día antes.' : 'Guardalo en tu Agenda. Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.'}
+            </Text>
+            {sinGuardados ? <Mensaje tipo="info" texto="No pudimos revisar tus recordatorios guardados. Igual podés guardar: si ya lo tenías, no se repite." /> : null}
             {opciones.map((o) => (yaGuardado(o) ? (
               <Boton key={o.clave} texto={`${o.texto}: ya está en tu Agenda`} variante="secundario" icono="checkmark" deshabilitado onPress={() => {}} estilo={{ marginBottom: espacio.s }} />
             ) : (
@@ -132,7 +148,7 @@ export default function Calendario() {
                 variante="secundario"
                 icono="notifications-outline"
                 cargando={guardando === o.clave}
-                deshabilitado={!guardados || (guardando != null && guardando !== o.clave)}
+                deshabilitado={!guardados || guardando != null}
                 onPress={() => recordar(o)}
                 estilo={{ marginBottom: espacio.s }}
               />

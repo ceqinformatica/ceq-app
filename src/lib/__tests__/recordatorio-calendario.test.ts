@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { claveRecordatorio, fechaRecordatorio, opcionesRecordatorio } from '../recordatorio-calendario.ts';
+import { claveRecordatorio, fechaRecordatorio, opcionesRecordatorio, textoGuardado } from '../recordatorio-calendario.ts';
 
 const hoy = '2026-12-12';
 
@@ -39,4 +39,14 @@ test('la fecha queda al mediodía con un segundo, en hora local', () => {
   const f = fechaRecordatorio('2026-12-20');
   assert.deepEqual([f.getFullYear(), f.getMonth(), f.getDate(), f.getHours(), f.getMinutes(), f.getSeconds()], [2026, 11, 20, 12, 0, 1]);
   assert.equal(claveRecordatorio('T', f.toISOString()), claveRecordatorio('T', new Date(2026, 11, 20, 12, 0, 1).toISOString()));
+});
+
+test('textoGuardado: un día antes, en unos minutos o sin aviso', () => {
+  const fecha = new Date(2026, 11, 20, 12, 0, 1);
+  const iso = fecha.toISOString();
+  const lejos = fecha.getTime() - 3 * 86_400_000;
+  const cerca = fecha.getTime() - 3 * 3_600_000; // mañana pasado el mediodía
+  assert.equal(textoGuardado(iso, true, lejos), 'Listo: quedó en tu Agenda y te avisamos un día antes.');
+  assert.equal(textoGuardado(iso, true, cerca), 'Listo: quedó en tu Agenda. Como falta menos de un día, te avisamos en unos minutos.');
+  assert.match(textoGuardado(iso, false, lejos), /recordatorios apagados en Perfil/);
 });
