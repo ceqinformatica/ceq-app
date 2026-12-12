@@ -3,9 +3,9 @@ import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../lib/ti
 import { periodoDe } from '../lib/finales';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import { claveRecordatorio } from '../lib/recordatorio-calendario';
 import { hoyPy } from '../lib/calendario';
 import { semestreTerminado } from '../lib/fin-semestre';
-import { claveRecordatorio } from '../lib/recordatorio-calendario';
 
 export interface Agenda {
   horario: HorarioDb[];
