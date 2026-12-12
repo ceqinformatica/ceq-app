@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abreviar, acomodarDia, chocan, choquesCon, horaParaBase, minutos, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoFecha, textoMinutos } from '../horario.ts';
+import { abreviar, acomodarDia, chocan, choquesCon, horaParaBase, minutos, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../horario.ts';
 
 const c = (id: string, dia: number, ini: string, fin: string) => ({ id, dia_semana: dia, hora_inicio: ini, hora_fin: fin });
 
@@ -65,4 +65,27 @@ test('aviso de una fecha de la agenda', () => {
   assert.deepEqual(OPCIONES_AVISO_FECHA.map(textoAvisoFecha), ['1 hora antes', '3 horas antes', '1 día antes', '2 días antes', '1 semana antes']);
   assert.equal(textoAvisoFecha(30), '30 min antes');
   assert.equal(textoAvisoFecha(4320), '3 días antes');
+});
+
+test('textoAvisoDeFecha: ya avisado, momento cumplido o por venir', () => {
+  const ahora = Date.parse('2026-12-12T12:00:00Z');
+  // Fecha en 3 días, aviso 1 día antes: todavía falta.
+  assert.equal(textoAvisoDeFecha('2026-12-15T12:00:00Z', 1440, false, true, ahora), 'Te avisamos 1 día antes');
+  // Fecha en 5 horas, aviso 1 día antes: el momento ya pasó, sale en la próxima vuelta.
+  assert.equal(textoAvisoDeFecha('2026-12-12T17:00:00Z', 1440, false, true, ahora), 'Te avisamos pronto: ya falta menos de 1 día');
+  assert.equal(textoAvisoDeFecha('2026-12-12T13:00:00Z', 180, false, true, ahora), 'Te avisamos pronto: ya falta menos de 3 horas');
+  // Ya avisado.
+  assert.equal(textoAvisoDeFecha('2026-12-12T17:00:00Z', 1440, true, true, ahora), 'Ya te avisamos (1 día antes)');
+  // Fecha inválida: no rompe.
+  assert.equal(textoAvisoDeFecha('no-es-fecha', 1440, false, true, ahora), 'Te avisamos 1 día antes');
+});
+
+test('textoAvisoDeFecha: fecha de hoy que ya pasó y recordatorios apagados', () => {
+  const ahora = Date.parse('2026-12-12T18:00:00Z'); // 15:00 en Paraguay
+  // Parcial a las 08:00 de hoy, mirado a las 15:00: el servidor ya no avisa.
+  assert.equal(textoAvisoDeFecha('2026-12-12T11:00:00Z', 1440, false, true, ahora), 'Esta fecha ya pasó');
+  assert.equal(textoAvisoDeFecha('2026-12-12T11:00:00Z', 1440, true, true, ahora), 'Esta fecha ya pasó');
+  // Recordatorios apagados: nunca "Te avisamos" ni "Ya te avisamos".
+  assert.equal(textoAvisoDeFecha('2026-12-15T12:00:00Z', 1440, false, false, ahora), 'Tenés los recordatorios apagados en Perfil');
+  assert.equal(textoAvisoDeFecha('2026-12-12T20:00:00Z', 1440, true, false, ahora), 'Tenés los recordatorios apagados en Perfil');
 });
