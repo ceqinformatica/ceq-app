@@ -5,6 +5,7 @@ import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { hoyPy } from '../lib/calendario';
 import { semestreTerminado } from '../lib/fin-semestre';
+import type { ExamenPasado } from '../lib/como-te-fue';
 
 export interface Agenda {
   horario: HorarioDb[];
@@ -45,6 +46,24 @@ async function eventosFuturos(desdeIso: string): Promise<{ data: EventoDb[]; err
     if ((data ?? []).length < pagina || desde >= 20 * pagina) break;
   }
   return { data: todas, error: null };
+}
+
+/** Exámenes propios de la agenda de los últimos `dias` días (para "¿Cómo te fue?"). */
+export async function cargarExamenesRecientes(dias: number): Promise<ExamenPasado[]> {
+  const ahora = new Date();
+  const desde = new Date(ahora.getTime() - dias * 86_400_000);
+  if (MODO_DEMO) {
+    await esperar();
+    return db.eventos
+      .filter((e) => e.usuario_id != null && e.tipo === 'examen' && e.materia_id != null && new Date(e.fecha) >= desde && new Date(e.fecha) < ahora)
+      .map((e) => ({ id: e.id, materia_id: e.materia_id!, titulo: e.titulo, fecha: e.fecha }));
+  }
+  const { data, error } = await supabase.from('eventos').select('id, materia_id, titulo, fecha')
+    .eq('tipo', 'examen').not('usuario_id', 'is', null).not('materia_id', 'is', null)
+    .gte('fecha', desde.toISOString()).lt('fecha', ahora.toISOString())
+    .order('fecha', { ascending: false }).limit(20);
+  lanzar(error);
+  return (data ?? []).filter((e): e is ExamenPasado => e.materia_id != null);
 }
 
 export async function cargarAgenda(planId: string | null | undefined, finClases?: string | null): Promise<Agenda> {
