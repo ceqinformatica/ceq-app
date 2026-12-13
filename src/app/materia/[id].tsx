@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { nombreEstadoMateria, nombreNivel, pct, SelectorEstado, type VistaMateria } from '../../components/academico';
 import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
@@ -329,9 +329,7 @@ export default function DetalleMateria() {
           <Tarjeta>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={s.cuerpo}>Estado: <Text style={{ fontFamily: fuentes.semibold }}>{nombreEstadoMateria(claveEstado, c.nombre)}</Text></Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Cambiar estado de la materia" onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} hitSlop={14}>
-                <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.azul }}>Cambiar</Text>
-              </Pressable>
+              <Boton texto="Cambiar" icono="swap-horizontal" variante="suave" compacto onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} />
             </View>
           </Tarjeta>
           <SelectorEstado valor={vista === 'cursando' ? 'firmada' : vista} onCambio={(v) => { if (!(v === 'firmada' && vista === 'cursando')) cambiarVista(v); }} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
@@ -646,9 +644,7 @@ export default function DetalleMateria() {
                 </View>
               </Tarjeta>
             ) : (
-              <Pressable accessibilityRole="button" onPress={() => setConfirmarFirmaManual(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.xs }}>
-                <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>Ya tengo la firma (sin cargar parciales)</Text>
-              </Pressable>
+              <Boton texto="Ya tengo la firma (sin cargar parciales)" icono="checkmark" variante="suave" compacto onPress={() => setConfirmarFirmaManual(true)} estilo={{ alignSelf: 'flex-start', marginTop: espacio.s }} />
             )
           )}
           {guardado !== 'firmada' && finalesAprobados.length > 0 && (
@@ -659,10 +655,7 @@ export default function DetalleMateria() {
           )}
           {/* Mientras no llega a la firma, la tabla del final queda plegada para no sumar ruido. */}
           {!llegaAFirma && !verTablaFinal ? (
-            <Pressable accessibilityRole="button" onPress={() => setVerTablaFinal(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.l, flexDirection: 'row', alignItems: 'center', gap: espacio.xs }}>
-              <Ionicons name="calculator-outline" size={18} color={colores.azul} />
-              <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.azul }}>Ver cuánto necesitarías en el final</Text>
-            </Pressable>
+            <Boton texto="Ver cuánto necesitarías en el final" icono="calculator-outline" variante="suave" compacto onPress={() => setVerTablaFinal(true)} estilo={{ alignSelf: 'flex-start', marginTop: espacio.l }} />
           ) : (
             <>
           <Seccion icono="calculator-outline" estilo={{ marginTop: espacio.l }}>¿Cuánto necesitás en el final?</Seccion>
