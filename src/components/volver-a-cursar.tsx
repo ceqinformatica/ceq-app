@@ -126,7 +126,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
         deshabilitado={!modo || (modo === 'opuesto' && !opuesto.puede)}
       />
       {confirmar && (
-        <Boton texto="Cancelar" variante="suave" onPress={() => setConfirmar(false)} />
+        <Boton texto="Cancelar" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={() => setConfirmar(false)} />
       )}
       <Mensaje texto={error} />
     </View>

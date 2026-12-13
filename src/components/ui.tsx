@@ -338,10 +338,12 @@ export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.m
 /* ------------------------------------------------------------------ */
 
 export function Boton({
-  texto: etiqueta, onPress, variante = 'primario', cargando, deshabilitado, icono, compacto, estilo,
+  texto: etiqueta, onPress, variante = 'primario', cargando, deshabilitado, icono, compacto, estilo, expandido,
 }: {
   texto: string; onPress: () => void; variante?: 'primario' | 'secundario' | 'suave' | 'peligro' | 'fantasma' | 'claro';
   cargando?: boolean; deshabilitado?: boolean; icono?: NombreIcono; compacto?: boolean; estilo?: ViewStyle;
+  /** Para botones que pliegan/despliegan algo: lo anuncia el lector de pantalla. */
+  expandido?: boolean;
 }) {
   const inactivo = deshabilitado || cargando;
   const v = variantesBoton()[variante];
@@ -351,7 +353,8 @@ export function Boton({
     <PressableAnimado
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
-      accessibilityState={{ disabled: inactivo, busy: cargando }}
+      accessibilityState={{ disabled: inactivo, busy: cargando, expanded: expandido }}
+      hitSlop={compacto ? 6 : undefined}
       onPress={() => { vibrar(); onPress(); }}
       onPressIn={() => { setPresionado(true); onPressIn(); }}
       onPressOut={() => { setPresionado(false); onPressOut(); }}
@@ -845,7 +848,7 @@ export function Enlace({ texto: t, onPress, icono }: { texto: string; onPress: (
       onPress={onPress}
       variante="suave"
       compacto
-      estilo={{ alignSelf: 'flex-start', marginTop: espacio.s, marginBottom: espacio.s }}
+      estilo={{ alignSelf: 'flex-start', marginTop: espacio.xs, marginBottom: espacio.xs }}
     />
   );
 }

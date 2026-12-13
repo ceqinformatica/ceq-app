@@ -279,7 +279,7 @@ export default function Login() {
           deshabilitado={!correoValido(correo) || !clave || ocupado}
           onPress={() => ejecutar('correo', () => entrarConCorreo(correo, clave))}
         />
-        <Boton texto="¿Olvidaste tu contraseña?" icono="key-outline" variante="suave" onPress={() => cambiarModo('recuperar')} />
+        <Boton texto="¿Olvidaste tu contraseña?" icono="key-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.m }} onPress={() => cambiarModo('recuperar')} />
         {mensajes}
         {otrasCuentas}
       </>

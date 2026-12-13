@@ -68,7 +68,7 @@ export function RecorteOcr({ paginas, zona, titulo = 'Así está en el PDF' }: {
         </ScrollView>
       )}
       {ancho > 0 && (
-        <Boton texto={entera ? 'Ocultar la página' : `Ver la página ${zona.pagina + 1} entera`} icono={entera ? 'contract-outline' : 'expand-outline'} variante="suave" compacto onPress={() => setEntera((v) => !v)} estilo={{ marginTop: espacio.xs, alignSelf: 'flex-start' }} />
+        <Boton texto={entera ? 'Ocultar la página' : `Ver la página ${zona.pagina + 1} entera`} icono={entera ? 'contract-outline' : 'expand-outline'} variante="suave" compacto onPress={() => setEntera((v) => !v)} expandido={entera} estilo={{ marginTop: espacio.xs, alignSelf: 'flex-start' }} />
       )}
       {entera && ancho > 0 && <PaginaEntera pagina={pagina} zona={zona} escala={k} alto={Math.min(460, pagina.alto * k)} />}
     </View>

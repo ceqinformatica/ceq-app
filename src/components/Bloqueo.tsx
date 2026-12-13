@@ -181,9 +181,7 @@ export function Bloqueo() {
           </View>
           <View style={est.abajo}>
             <Mensaje texto={error} forma="linea" />
-            <Pressable onPress={sinPin} accessibilityRole="button" style={{ alignSelf: 'center', padding: espacio.m, marginTop: espacio.s }}>
-              <Text style={est.enlace}>{metodos?.bio ? `Seguir solo con la ${metodos.nombreBio}` : 'Seguir sin PIN'}</Text>
-            </Pressable>
+            <Boton texto={metodos?.bio ? `Seguir solo con la ${metodos.nombreBio}` : 'Seguir sin PIN'} variante="suave" onPress={sinPin} />
           </View>
         </ScrollView>
       </Fondo>
@@ -206,9 +204,9 @@ export function Bloqueo() {
           {metodos && !conPinActivo && <Boton texto="Desbloquear" onPress={conBiometria} />}
           {conPinActivo && bloqueoTotal && <Boton texto="Crear un PIN nuevo" onPress={() => { setError(null); setVista('recuperar'); }} />}
           {conPinActivo && !bloqueoTotal && (
-            <Boton texto="¿Olvidaste tu PIN?" icono="key-outline" variante="suave" onPress={() => { setError(null); setVista('recuperar'); }} />
+            <Boton texto="¿Olvidaste tu PIN?" icono="key-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={() => { setError(null); setVista('recuperar'); }} />
           )}
-          <Boton texto="Cerrar sesión" icono="log-out-outline" variante="fantasma" onPress={async () => setError(await salir())} />
+          <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" onPress={async () => setError(await salir())} />
         </View>
   );
 

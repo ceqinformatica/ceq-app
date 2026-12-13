@@ -206,7 +206,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
             {firma != null && (
               <>
                 <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginVertical: espacio.m }} />
-                <Boton texto="Qué necesito para aprobar" icono={verNecesito ? 'chevron-up' : 'chevron-down'} variante="suave" compacto onPress={() => setVerNecesito(!verNecesito)} estilo={{ alignSelf: 'flex-start' }} />
+                <Boton texto="Qué necesito para aprobar" icono={verNecesito ? 'chevron-up' : 'chevron-down'} variante="suave" compacto onPress={() => setVerNecesito(!verNecesito)} expandido={verNecesito} estilo={{ alignSelf: 'flex-start' }} />
                 {verNecesito && (
                   <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
                     {necesario == null
@@ -437,7 +437,7 @@ function FilaResultado({ f, ultima, conLinea, onPress, soloLectura }: { f: Exame
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{titulo}</Text>
         <Text style={[s.filaDetalle, { marginTop: 2 }]}>{partes.join(' · ')}</Text>
-        {f.tipo === 'pendiente' && <Insignia texto="Completar nota" icono="create-outline" fondo={fondos.cielo} />}
+        {f.tipo === 'pendiente' && <View style={{ alignSelf: 'flex-start', marginTop: espacio.xs }}><Insignia texto="Completar nota" icono="create-outline" fondo={fondos.cielo} /></View>}
       </View>
       {!soloLectura && <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} style={{ marginTop: 5 }} />}
     </Pressable>
