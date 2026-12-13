@@ -116,6 +116,7 @@ export const db = {
     hor('h7', 'qa1', 5, '07:30:00', '09:30:00', 'Aula 12'), hor('h8', 'bq', 5, '10:00:00', '12:00:00', 'Aula 7', 'rp'),
   ] as HorarioDb[],
   eventos: [
+    { id: 'ev0', usuario_id: UID_DEMO, materia_id: 'bq', plan_id: null, tipo: 'examen', titulo: 'Prueba corta', fecha: enDias(-2), aviso_minutos: 1440, notificado: true, created_at: ahora.toISOString() },
     { id: 'ev1', usuario_id: UID_DEMO, materia_id: 'fq1', plan_id: null, tipo: 'examen', titulo: 'Segundo parcial', fecha: enDias(3), aviso_minutos: 1440, notificado: false, created_at: ahora.toISOString() },
     { id: 'ev2', usuario_id: UID_DEMO, materia_id: 'qa1', plan_id: null, tipo: 'examen', titulo: 'Segundo parcial', fecha: enDias(6), aviso_minutos: 1440, notificado: false, created_at: ahora.toISOString() },
     { id: 'ev3', usuario_id: UID_DEMO, materia_id: 'bq', plan_id: null, tipo: 'entrega', titulo: 'Informe de laboratorio', fecha: enDias(9, 23), aviso_minutos: 1440, notificado: false, created_at: ahora.toISOString() },
