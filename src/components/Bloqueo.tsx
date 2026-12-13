@@ -206,13 +206,9 @@ export function Bloqueo() {
           {metodos && !conPinActivo && <Boton texto="Desbloquear" onPress={conBiometria} />}
           {conPinActivo && bloqueoTotal && <Boton texto="Crear un PIN nuevo" onPress={() => { setError(null); setVista('recuperar'); }} />}
           {conPinActivo && !bloqueoTotal && (
-            <Pressable onPress={() => { setError(null); setVista('recuperar'); }} accessibilityRole="button" style={{ alignSelf: 'center', padding: espacio.m }}>
-              <Text style={[est.enlace, { fontFamily: fuentes.bold, fontSize: 15, textDecorationLine: 'underline' }]}>¿Olvidaste tu PIN?</Text>
-            </Pressable>
+            <Boton texto="¿Olvidaste tu PIN?" icono="key-outline" variante="suave" onPress={() => { setError(null); setVista('recuperar'); }} />
           )}
-          <Pressable onPress={async () => setError(await salir())} accessibilityRole="button" style={{ alignSelf: 'center', padding: espacio.m, marginTop: espacio.xs }}>
-            <Text style={est.enlace}>Cerrar sesión</Text>
-          </Pressable>
+          <Boton texto="Cerrar sesión" icono="log-out-outline" variante="fantasma" onPress={async () => setError(await salir())} />
         </View>
   );
 

@@ -279,9 +279,7 @@ export default function Login() {
           deshabilitado={!correoValido(correo) || !clave || ocupado}
           onPress={() => ejecutar('correo', () => entrarConCorreo(correo, clave))}
         />
-        <Pressable onPress={() => cambiarModo('recuperar')} accessibilityRole="button" hitSlop={8} style={{ alignSelf: 'center', padding: espacio.s, marginTop: espacio.xs }}>
-          <Text style={[s.enlace, { color: colores.marino }]}>¿Olvidaste tu contraseña?</Text>
-        </Pressable>
+        <Boton texto="¿Olvidaste tu contraseña?" icono="key-outline" variante="suave" onPress={() => cambiarModo('recuperar')} />
         {mensajes}
         {otrasCuentas}
       </>

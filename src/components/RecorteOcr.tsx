@@ -1,8 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRef, useState, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { Image, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import type { Zona } from '../lib/ocr/documento';
 import { colores, espacio, fondos, radio } from '../tema';
+import { Boton } from './ui';
 
 /** Página leída con OCR, con su copia chica para mostrar recortes. */
 export interface PaginaVista {
@@ -67,10 +68,7 @@ export function RecorteOcr({ paginas, zona, titulo = 'Así está en el PDF' }: {
         </ScrollView>
       )}
       {ancho > 0 && (
-        <Pressable onPress={() => setEntera((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: entera }} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.xs, marginTop: espacio.xs, alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
-          <Ionicons name={entera ? 'contract-outline' : 'expand-outline'} size={14} color={colores.marino} />
-          <Text style={{ fontSize: 13, color: colores.marino, fontWeight: '600' }}>{entera ? 'Ocultar la página' : `Ver la página ${zona.pagina + 1} entera`}</Text>
-        </Pressable>
+        <Boton texto={entera ? 'Ocultar la página' : `Ver la página ${zona.pagina + 1} entera`} icono={entera ? 'contract-outline' : 'expand-outline'} variante="suave" compacto onPress={() => setEntera((v) => !v)} estilo={{ marginTop: espacio.xs, alignSelf: 'flex-start' }} />
       )}
       {entera && ancho > 0 && <PaginaEntera pagina={pagina} zona={zona} escala={k} alto={Math.min(460, pagina.alto * k)} />}
     </View>

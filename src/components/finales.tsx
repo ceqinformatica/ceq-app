@@ -27,7 +27,7 @@ import {
 import { ajustes } from '../lib/ajustes-reglamento';
 import { calificacionFinal, CONCEPTO, finalesNecesarios, finalNecesario, type Nota } from '../lib/reglamento-fcq';
 import type { ExamenFinalDb } from '../lib/tipos-db';
-import { colores, espacio, fondos, fuentes, radio } from '../tema';
+import { colores, espacio, fondos, fuentes } from '../tema';
 import { pct } from './academico';
 import { EnlaceGlosario } from './Glosario';
 import { Boton, Campo, Enlace, Hoja, Insignia, Mensaje, Opcion, s, Seccion, Segmentado, Tarjeta } from './ui';
@@ -198,7 +198,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
             <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginVertical: espacio.m }} />
             <Pressable accessibilityRole="button" accessibilityLabel={firma == null ? 'Cargar tu firma' : `Tu firma ${pct(firma)}. Cambiar`} onPress={() => setHojaFirma(true)} hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
               <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>Firma</Text>
-              <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.marino }}>{firma == null ? 'Cargar' : pct(firma)}</Text>
+              {firma == null ? <Insignia texto="Cargar" icono="add" fondo={fondos.cielo} /> : <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.marino }}>{pct(firma)}</Text>}
             </Pressable>
             <Text style={[s.filaDetalle, { marginTop: 2 }]}>
               {firma == null ? 'Con qué porcentaje firmaste la materia. Con ese dato calculamos qué nota necesitás en el final.' : 'Tu porcentaje de firma. Tocá para cambiarlo.'}
@@ -206,10 +206,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
             {firma != null && (
               <>
                 <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginVertical: espacio.m }} />
-                <Pressable accessibilityRole="button" accessibilityState={{ expanded: verNecesito }} onPress={() => setVerNecesito(!verNecesito)} hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
-                  <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.marino }}>Qué necesito para aprobar</Text>
-                  <Ionicons name={verNecesito ? 'remove' : 'add'} size={20} color={colores.marino} />
-                </Pressable>
+                <Boton texto="Qué necesito para aprobar" icono={verNecesito ? 'chevron-up' : 'chevron-down'} variante="suave" compacto onPress={() => setVerNecesito(!verNecesito)} estilo={{ alignSelf: 'flex-start' }} />
                 {verNecesito && (
                   <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
                     {necesario == null
@@ -440,7 +437,7 @@ function FilaResultado({ f, ultima, conLinea, onPress, soloLectura }: { f: Exame
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{titulo}</Text>
         <Text style={[s.filaDetalle, { marginTop: 2 }]}>{partes.join(' · ')}</Text>
-        {f.tipo === 'pendiente' && <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino, marginTop: 2 }}>Completar nota</Text>}
+        {f.tipo === 'pendiente' && <Insignia texto="Completar nota" icono="create-outline" fondo={fondos.cielo} />}
       </View>
       {!soloLectura && <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} style={{ marginTop: 5 }} />}
     </Pressable>
@@ -587,9 +584,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: espacio.s, flexWrap: 'wrap' }}>
           <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{nombreSemestre(periodo)}</Text>
           {periodos.length > 1 && (
-            <Pressable accessibilityRole="button" onPress={() => setEligiendoSemestre(!eligiendoSemestre)} hitSlop={8}>
-              <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>{eligiendoSemestre ? 'Listo' : 'Cambiar'}</Text>
-            </Pressable>
+            <Boton texto={eligiendoSemestre ? 'Listo' : 'Cambiar'} icono={eligiendoSemestre ? 'checkmark' : 'swap-horizontal'} variante="suave" compacto onPress={() => setEligiendoSemestre(!eligiendoSemestre)} estilo={{ alignSelf: 'center' }} />
           )}
         </View>
         {(() => {

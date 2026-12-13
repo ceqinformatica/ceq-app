@@ -244,9 +244,15 @@ export function Seccion({ children, accion, estilo, icono }: { children: ReactNo
       {icono ? <Ionicons name={icono} size={18} color={colores.marino} /> : null}
       <Text style={s.seccionTexto} accessibilityRole="header">{children}</Text>
       {accion && (
-        <Pressable onPress={accion.onPress} hitSlop={10} accessibilityRole="link" style={{ marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-          <Text style={s.enlace}>{accion.texto}</Text>
-          {!accion.texto.startsWith('+') && <Ionicons name="chevron-forward" size={14} color={colores.azul} accessible={false} importantForAccessibility="no" />}
+        <Pressable
+          onPress={accion.onPress}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={accion.texto.replace(/^\+\s*/, '')}
+          style={({ pressed }) => [s.seccionBoton, pressed && { opacity: 0.6 }]}
+        >
+          {accion.texto.startsWith('+') && <Ionicons name="add" size={15} color={colores.marino} accessible={false} importantForAccessibility="no" />}
+          <Text style={s.seccionBotonTexto}>{accion.texto.replace(/^\+\s*/, '')}</Text>
         </Pressable>
       )}
     </Aparecer>
@@ -334,7 +340,7 @@ export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.m
 export function Boton({
   texto: etiqueta, onPress, variante = 'primario', cargando, deshabilitado, icono, compacto, estilo,
 }: {
-  texto: string; onPress: () => void; variante?: 'primario' | 'secundario' | 'peligro' | 'fantasma' | 'claro';
+  texto: string; onPress: () => void; variante?: 'primario' | 'secundario' | 'suave' | 'peligro' | 'fantasma' | 'claro';
   cargando?: boolean; deshabilitado?: boolean; icono?: NombreIcono; compacto?: boolean; estilo?: ViewStyle;
 }) {
   const inactivo = deshabilitado || cargando;
@@ -375,6 +381,8 @@ const variantesBoton = (): Record<string, { caja: ViewStyle; presionado: ViewSty
   primario: { caja: { backgroundColor: fondos.marino }, presionado: { opacity: 0.85 }, color: colores.blanco },
   // Botón "teñido" de iOS: relleno suave del color de marca, sin borde.
   secundario: { caja: { backgroundColor: fondos.tarjeta }, presionado: { opacity: 0.75 }, color: colores.marino },
+  // Acción secundaria dentro de una ficha: cápsula celeste suave, visible sobre fondo blanco.
+  suave: { caja: { backgroundColor: fondos.cielo }, presionado: { opacity: 0.75 }, color: colores.marino },
   peligro: { caja: { backgroundColor: fondos.rojoFondo }, presionado: { opacity: 0.75 }, color: colores.rojo },
   fantasma: { caja: { backgroundColor: 'transparent' }, presionado: { opacity: 0.5 }, color: colores.marino },
   claro: { caja: { backgroundColor: fondos.blanco }, presionado: { backgroundColor: colores.cielo }, color: colores.marinoFijo },
@@ -739,6 +747,8 @@ export const s = crearEstilos(() => ({
   cuerpo: { ...texto.cuerpo, color: colores.texto },
   fuerte: { fontFamily: fuentes.bold, fontSize: 17, letterSpacing: -0.3, color: colores.texto },
   enlace: { fontFamily: fuentes.semibold, fontSize: 15, letterSpacing: -0.15, color: colores.azul },
+  seccionBoton: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingHorizontal: espacio.m, borderRadius: radio.pill, backgroundColor: fondos.cielo },
+  seccionBotonTexto: { fontFamily: fuentes.semibold, fontSize: 14, letterSpacing: -0.15, color: colores.marino },
 
   tarjeta: { borderRadius: radio.l, padding: espacio.l, marginBottom: espacio.m },
 
@@ -825,11 +835,17 @@ export const s = crearEstilos(() => ({
   hojaCerrar: { width: 30, height: 30, borderRadius: 15, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
 }));
 
-/** Enlace de texto subrayado, para una alternativa discreta. */
-export function Enlace({ texto, onPress }: { texto: string; onPress: () => void }) {
+/** Acción secundaria dentro de una ficha o formulario: botón cápsula celeste (nunca texto suelto). "+ Algo" lleva el ícono de más. */
+export function Enlace({ texto: t, onPress, icono }: { texto: string; onPress: () => void; icono?: NombreIcono }) {
+  const conMas = t.startsWith('+');
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={{ paddingVertical: 6, marginTop: 4 }}>
-      <Text style={[s.filaDetalle, { color: colores.marino, textDecorationLine: 'underline' }]}>{texto}</Text>
-    </Pressable>
+    <Boton
+      texto={conMas ? t.replace(/^\+\s*/, '') : t}
+      icono={icono ?? (conMas ? 'add' : undefined)}
+      onPress={onPress}
+      variante="suave"
+      compacto
+      estilo={{ alignSelf: 'flex-start', marginTop: espacio.s, marginBottom: espacio.s }}
+    />
   );
 }
