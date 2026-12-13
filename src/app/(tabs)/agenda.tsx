@@ -7,6 +7,7 @@ import { HorarioOficial } from '../../components/clases-oficiales';
 import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
+import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
@@ -39,6 +40,7 @@ export default function Agenda() {
   const { perfil, sesion } = useSesion();
   const { datos, setDatos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarAgenda(perfil?.plan_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.fin_clases], { cache: `agenda:${perfil?.plan_id}` });
   const [vista, setVista] = useState<'horario' | 'fechas'>('horario');
+  const huecoBarra = useHuecoBarraPestanas();
   const [dia, setDia] = useState(diaSemanaHoy());
   // El domingo solo se muestra si hay alguna clase ese día; si no, la vista diaria arranca el lunes.
   const hayDomingo = !!datos?.horario.some((h) => h.dia_semana === 7);
@@ -205,7 +207,8 @@ export default function Agenda() {
         onPress={() => (vista === 'horario' ? setNuevaClase(true) : setNuevoEvento(true))}
         accessibilityRole="button"
         accessibilityLabel={vista === 'horario' ? 'Agregar clase' : 'Agregar fecha'}
-        style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}
+        // Por encima de la cápsula de pestañas.
+        style={({ pressed }) => [s.flotante, huecoBarra > 0 && { bottom: huecoBarra }, pressed && { backgroundColor: fondos.marinoProfundo }]}
       >
         <Ionicons name="add" size={22} color={colores.blanco} />
         <Text style={s.flotanteTexto}>{vista === 'horario' ? 'Clase' : 'Fecha'}</Text>
