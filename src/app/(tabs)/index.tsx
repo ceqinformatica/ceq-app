@@ -22,6 +22,7 @@ import { evaluarFirma } from '../../lib/firma';
 import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { AvisoFinalesPublicados } from '../../components/aviso-finales';
 import { infoTipoClase } from '../../lib/tipo-clase';
 import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type NotasMateria } from '../../lib/como-te-fue';
 
@@ -255,6 +256,9 @@ export default function Inicio() {
           </Tarjeta>
         </>
       )}
+
+      {/* El CEQ publicó fechas de final de materias firmadas */}
+      <AvisoFinalesPublicados onAgregado={recargar} />
 
       {/* Calendario de la facultad */}
       {!!datos?.facultad?.length && (
