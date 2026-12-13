@@ -11,7 +11,7 @@ import { Platform, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle }
  * Hay dos temas (claro y oscuro). Cada color tiene dos usos:
  * - `colores.x` para texto, íconos y bordes (la "tinta").
  * - `fondos.x` para fondos y rellenos.
- * En el tema claro son idénticos; en el oscuro, por ejemplo, `colores.marino`
+ * En el tema claro son casi idénticos (los rellenos claros usan el celeste exacto de la FCQ); en el oscuro, por ejemplo, `colores.marino`
  * es un celeste legible sobre fondo oscuro y `fondos.marino` sigue siendo un
  * azul marino para botones y cabeceras con texto blanco.
  *

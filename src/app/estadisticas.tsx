@@ -111,9 +111,9 @@ export default function Estadisticas() {
           </View>
         </Tarjeta>
         <Tarjeta variante="marino" estilo={est.celda}>
-          <Text style={[s.etiqueta, { color: colores.celesteVivo }]}>Promedio general</Text>
+          <Text style={[s.etiqueta, { color: colores.blanco }]}>Promedio general</Text>
           <Text style={est.promedio} accessibilityLabel={`Promedio general ${!hayAplazos ? '' : verConAplazos ? 'con aplazos ' : 'sin aplazos '}${prom2(general)}`}>{prom2(general)}</Text>
-          <Text style={[s.filaDetalle, { color: colores.celeste }]}>
+          <Text style={[s.filaDetalle, { color: colores.blanco }]}>
             {general == null
               ? 'Todavía no cargaste notas.'
               : [
