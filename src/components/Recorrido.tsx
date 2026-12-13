@@ -70,7 +70,7 @@ export function Recorrido() {
         {zona && (
           <View
             pointerEvents="none"
-            style={{ position: 'absolute', left: zona.x - 3, top: zona.y - 3, width: zona.ancho + 6, height: zona.alto + 6, borderRadius: 21, borderWidth: 2.5, borderColor: colores.celesteVivo }}
+            style={{ position: 'absolute', left: zona.x - 3, top: zona.y - 3, width: zona.ancho + 6, height: zona.alto + 6, borderRadius: barraLateral ? 21 : zona.alto / 2 + 3, borderWidth: 2.5, borderColor: colores.celesteVivo }}
           />
         )}
 

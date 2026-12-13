@@ -140,6 +140,7 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
             </View>
             <Text
               numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
               style={{ fontFamily: elegida ? fuentes.semibold : fuentes.medium, fontSize: 10.5, letterSpacing: 0.1, marginTop: lateral ? 1 : 2, color: elegida ? colores.marino : apagado }}
             >
               {titulo}
