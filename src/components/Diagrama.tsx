@@ -333,7 +333,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     const disponible = Math.max(120, encima ? lugarArriba : lugarAbajo);
     const left = limitar(cx - ancho / 2, 8, Math.max(8, w - ancho - 8));
     const lugar = encima ? { bottom: Math.max(8, h - arriba + 8), maxHeight: disponible } : { top: Math.max(8, abajo + 8), maxHeight: disponible };
-    // Cuántas correlativas entran: el resto del cartel (títulos y "Te habilita") ocupa unos 230 px.
+    // Cuántas correlativas entran: el resto del cartel (títulos y "Te habilita") ocupa unos 275 px.
     const MAX = limitar(Math.floor((disponible - 275) / 24), 2, 9);
     const visibles = info.pide.slice(0, MAX);
     return (
