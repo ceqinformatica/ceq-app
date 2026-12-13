@@ -60,6 +60,12 @@ supabase/migrations/  tablas, seguridad por fila y funciones
      reglas posteriores. Para cambiar algo, se hace una migración nueva.
    - Las migraciones nuevas se aplican en el proyecto real en orden de nombre; la
      tabla `migraciones_aplicadas` anota cuáles ya están.
+   - El seed solo agrega lo que falta y, con el catálogo ya cargado, se frena: lo
+     editado desde el panel no se pisa (ver `supabase/datos-fcq/README.md`).
+   - Para pasar a la base trámites o fechas del calendario nuevos de
+     `src/datos/`, se genera una migración nueva:
+     `node scripts/seed-tramites.ts AAAAMMDDhhmmss_descripcion` o
+     `node scripts/seed-calendario.ts AAAAMMDDhhmmss_descripcion`.
 3. Copiar `.env.example` a `.env` y completar la URL y la clave `anon` (Project Settings > API).
 4. Después de entrar por primera vez a la app, nombrarse admin desde el SQL Editor:
    ```sql

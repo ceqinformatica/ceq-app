@@ -1,9 +1,14 @@
 /**
- * Genera la migración del calendario académico a partir de
- * src/datos/calendario-fcq.ts. Uso:
- *   node scripts/seed-calendario.ts > supabase/migrations/20261123120000_calendario_academico.sql
+ * Calendario académico de src/datos/calendario-fcq.ts.
+ * - sqlCalendario(): el contenido con el que se generó la migración
+ *   20261123120000_calendario_academico (ya aplicada: no se reescribe).
+ * - Para pasar a la base fechas nuevas: escribe una migración NUEVA que solo
+ *   agrega las que faltan (no pisa lo editado ni vuelve a poner lo borrado):
+ *   node scripts/seed-calendario.ts AAAAMMDDhhmmss_descripcion
  */
 import { pathToFileURL } from 'node:url';
+// @ts-ignore: script de Node sin tipos
+import { escribirMigracionNueva } from './control-migraciones.mjs';
 import { CALENDARIO_FCQ_2026, FUENTE_CALENDARIO } from '../src/datos/calendario-fcq.ts';
 import { CATEGORIAS_CALENDARIO } from '../src/lib/calendario.ts';
 
@@ -87,4 +92,21 @@ on conflict (clave) do nothing;
 `;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.stdout.write(sqlCalendario());
+/** Solo agrega las fechas que faltan, para una migración nueva. */
+export function sqlAgregarCalendario(): string {
+  const completo = sqlCalendario();
+  return `-- Agrega al calendario académico las fechas de src/datos/calendario-fcq.ts que
+-- todavía no están (por clave); no vuelve a poner las que el admin borró.
+-- GENERADO por scripts/seed-calendario.ts.
+${completo.slice(completo.indexOf('insert into public.calendario_academico'))}`;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const nombre = process.argv[2];
+  if (!nombre) {
+    console.error('Uso: node scripts/seed-calendario.ts AAAAMMDDhhmmss_descripcion');
+    console.error('Escribe una migración NUEVA que agrega las fechas del calendario que todavía no están en la base.');
+    process.exit(1);
+  }
+  console.log(`Listo: ${escribirMigracionNueva(nombre, sqlAgregarCalendario())}`);
+}

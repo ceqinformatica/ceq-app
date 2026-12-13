@@ -11,10 +11,14 @@ créditos de cada nivel sumen lo que dice la resolución.
 1. Aplicar antes las migraciones de `supabase/migrations/`.
 2. Regenerar el SQL si se tocó algún JSON: `python3 supabase/datos-fcq/generar_seed.py`.
 3. Ejecutar `supabase/seed_fcq.sql` en el SQL Editor del proyecto de la app.
-4. En una base nueva, ejecutar después `supabase/migrations/20261204040000_catalogo_horas_y_laboratorios.sql` (corrige el laboratorio del plan 2018). El seed ya no pisa `tiene_laboratorio` ni las horas de materias que existen: lo editado desde el panel se conserva.
+4. En una base nueva, ejecutar después `supabase/migrations/20261204040000_catalogo_horas_y_laboratorios.sql` (corrige el laboratorio del plan 2018).
 
-El seed usa ids fijos (UUID v5 a partir de carrera, plan y materia), así que se
-puede volver a ejecutar para corregir datos sin duplicar filas.
+El seed usa ids fijos (UUID v5 a partir de carrera, plan y materia) y **solo
+agrega lo que falta** (`on conflict do nothing`): no pisa lo que el CEQ editó
+desde el panel. Con el catálogo ya cargado se frena para no mezclar datos; los
+datos se corrigen desde el panel de admin. Para agregar un plan nuevo, ejecutar
+antes `set ceq.recargar_catalogo = 'si';` (vuelve a agregar los prerrequisitos
+que se hayan borrado desde el panel).
 
 ## Cómo está modelado
 

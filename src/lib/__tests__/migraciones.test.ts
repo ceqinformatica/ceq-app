@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-ignore: script de Node sin tipos
-import { analizar } from '../../../scripts/control-migraciones.mjs';
+import { analizar, problemaNombreNuevo } from '../../../scripts/control-migraciones.mjs';
 
 // A3 (auditoría 11/12): toda migración lleva la guarda que impide re-correrla cuando
 // ya hay migraciones más nuevas (no solo las que repiten funciones: también se
@@ -24,4 +24,12 @@ test('la tabla de control anota todas las migraciones previas', () => {
   const sql = textos.get(control)!;
   const faltan = archivos.filter((f) => f < control && !sql.includes(`'${f.replace('.sql', '')}'`));
   assert.deepEqual(faltan, []);
+});
+
+test('los scripts de datos solo escriben migraciones nuevas, nunca una vieja', () => {
+  const existentes = ['20261122190000_guia_tramites.sql', '20261211050000_topes_carnet_y_agenda.sql'];
+  assert.equal(problemaNombreNuevo('20270101000000_tramites_2027', existentes), null);
+  assert.match(problemaNombreNuevo('20261122190000_guia_tramites', existentes) ?? '', /Ya existe/);
+  assert.match(problemaNombreNuevo('20261201000000_tarde', existentes) ?? '', /posterior/);
+  assert.match(problemaNombreNuevo('tramites', existentes) ?? '', /AAAAMMDDhhmmss/);
 });
