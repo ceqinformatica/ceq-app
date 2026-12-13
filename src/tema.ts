@@ -81,6 +81,11 @@ const claro = {
   seleccion: '#FFFFFF',
   // Barra de pestañas (material casi opaco)
   barra: 'rgba(249, 249, 251, 0.94)',
+  // Cápsula flotante de pestañas (material casi opaco: el contenido se adivina por debajo),
+  // su borde finito y la "lente" gris que marca la pestaña elegida
+  barraFlotante: 'rgba(255, 255, 255, 0.94)',
+  bordeBarra: 'rgba(0, 0, 0, 0.06)',
+  lente: 'rgba(120, 120, 128, 0.16)',
 
   // Pantallas de acceso (portada, iniciar sesión, crear cuenta): cabecera celeste claro y marcas de regla
   cabeceraAcceso: '#C6E3F7',
@@ -136,6 +141,9 @@ const tintaOscura: Paleta = {
   relleno: '#2C2C2E',
   seleccion: '#5A5A5F',
   barra: 'rgba(22, 22, 24, 0.94)',
+  barraFlotante: 'rgba(28, 28, 30, 0.94)',
+  bordeBarra: 'rgba(255, 255, 255, 0.10)',
+  lente: 'rgba(120, 120, 128, 0.32)',
   cabeceraAcceso: '#163248',
   regla: '#35607F',
 };

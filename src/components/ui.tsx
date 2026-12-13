@@ -10,6 +10,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../context/TemaProvider';
 import { useDisposicion } from './disposicion';
+import { useHuecoBarraPestanas } from './BarraPestanas';
 import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useEntradaFlotante, usePresion, vibrar } from './movimiento';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 
@@ -83,8 +84,11 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   refScroll?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
   const { anchoMaximo } = useDisposicion();
+  // En las pestañas, la cápsula flotante va encima del contenido: se deja su hueco al final.
+  const huecoBarra = useHuecoBarraPestanas();
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
-  const contenido = <View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo]}>{children}</View>;
+  const finalLibre = huecoBarra > 0 ? { paddingBottom: huecoBarra + (scroll ? espacio.xl : espacio.s) } : null;
+  const contenido = <View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre]}>{children}</View>;
   // Con CabeceraMarca, la barra "Portal CEQ" queda fija arriba y el resto se desplaza.
   const marca = isValidElement<ComponentProps<typeof CabeceraMarca>>(cabecera) && cabecera.type === CabeceraMarca ? cabecera.props : null;
   const barra = marca ? <BarraPortal derecha={marca.derecha} sinPerfil={marca.sinPerfil} /> : null;
@@ -411,8 +415,9 @@ export function BotonIcono({ icono, etiqueta, onPress, claro, plano, tamano = 22
 
 /** Botón flotante para agregar. */
 export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: NombreIcono; etiqueta: string; onPress: () => void }) {
+  const huecoBarra = useHuecoBarraPestanas();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => [s.flotante, huecoBarra > 0 && { bottom: huecoBarra }, pressed && { backgroundColor: fondos.marinoProfundo }]}>
       <Ionicons name={icono} size={22} color={colores.blanco} />
       <Text style={s.flotanteTexto}>{etiqueta}</Text>
     </Pressable>

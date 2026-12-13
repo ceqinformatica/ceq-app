@@ -1,3 +1,4 @@
+import { medidasCapsula, RELLENO_CAPSULA } from './barra-flotante.ts';
 /**
  * Recorrido de bienvenida: ventanitas que explican cada sección la primera
  * vez que una cuenta entra a la app. Acá solo hay datos y cálculos (sin
@@ -101,11 +102,11 @@ export type Rect = { x: number; y: number; ancho: number; alto: number };
 /** Cantidad de pestañas de la barra. */
 export const CANTIDAD_PESTANAS = 5;
 
-/** Medidas de la barra de pestañas; deben coincidir con src/app/(tabs)/_layout.tsx. */
+/**
+ * Medidas de la barra lateral (tablet horizontal). La cápsula de abajo se mide
+ * con `medidasCapsula` (src/lib/barra-flotante.ts), la misma que usa la barra.
+ */
 export const BARRA = {
-  /** Alto de la barra de abajo sin el margen inferior del sistema. */
-  alto: 62,
-  paddingArriba: 6,
   /** Ancho de la barra lateral (tablet horizontal). */
   anchoLateral: 104,
   /** Dónde empieza la primera pestaña de la barra lateral (además del margen del sistema). */
@@ -119,22 +120,20 @@ export const BARRA = {
 
 /**
  * Dónde está la pestaña `i` en la pantalla, para resaltarla.
- * `abajo` es el margen inferior que usa la barra (Math.max(insets.bottom, 6/8)).
+ * `inferior` es el margen inferior del área segura (insets.bottom); en la
+ * cápsula flotante la zona coincide con la "lente" de la pestaña.
  */
-export function zonaPestana(i: number, ancho: number, alto: number, opciones: { barraLateral: boolean; abajo: number; arriba: number }): Rect {
-  const margen = 4;
+export function zonaPestana(i: number, ancho: number, alto: number, opciones: { barraLateral: boolean; inferior: number; arriba: number }): Rect {
   if (opciones.barraLateral) {
     const y = opciones.arriba + BARRA.arribaLateral + i * BARRA.pasoItemLateral;
     return { x: BARRA.xItemLateral, y, ancho: BARRA.anchoItemLateral, alto: BARRA.altoItemLateral };
   }
-  const anchoPestana = ancho / CANTIDAD_PESTANAS;
-  const anchoZona = Math.min(anchoPestana - margen * 2, 110);
-  const altoZona = BARRA.alto - BARRA.paddingArriba;
+  const c = medidasCapsula(ancho, opciones.inferior, CANTIDAD_PESTANAS);
   return {
-    x: anchoPestana * i + (anchoPestana - anchoZona) / 2,
-    y: alto - opciones.abajo - altoZona,
-    ancho: anchoZona,
-    alto: altoZona,
+    x: c.x + RELLENO_CAPSULA + c.anchoPestana * i,
+    y: alto - c.separacion - c.alto + RELLENO_CAPSULA,
+    ancho: c.anchoPestana,
+    alto: c.alto - RELLENO_CAPSULA * 2,
   };
 }
 

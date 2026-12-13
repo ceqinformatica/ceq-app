@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CANTIDAD_PESTANAS, claveRecorrido, PASOS_RECORRIDO, posicionVentana, VERSION_RECORRIDO, yaVioRecorrido, zonaPestana } from '../recorrido.ts';
+import { medidasCapsula, RELLENO_CAPSULA } from '../barra-flotante.ts';
 
 test('pasos: empieza con la bienvenida, cubre las 5 pestañas en orden y termina en el perfil', () => {
   assert.equal(PASOS_RECORRIDO[0].id, 'bienvenida');
@@ -30,20 +31,24 @@ test('una versión vieja del recorrido o basura no cuentan como vistas', () => {
   assert.equal(yaVioRecorrido('', null), false);
 });
 
-test('celular: cada pestaña se resalta sobre su quinto de la barra de abajo', () => {
-  const ancho = 390, alto = 844, abajo = 34;
+test('celular: cada pestaña se resalta sobre su quinto de la cápsula flotante', () => {
+  const ancho = 390, alto = 844, inferior = 34;
+  const c = medidasCapsula(ancho, inferior, CANTIDAD_PESTANAS);
   for (let i = 0; i < CANTIDAD_PESTANAS; i++) {
-    const z = zonaPestana(i, ancho, alto, { barraLateral: false, abajo, arriba: 47 });
+    const z = zonaPestana(i, ancho, alto, { barraLateral: false, inferior, arriba: 47 });
     const centro = z.x + z.ancho / 2;
-    assert.ok(Math.abs(centro - (ancho / 5) * (i + 0.5)) < 0.01);
-    assert.equal(z.y + z.alto, alto - abajo);
+    assert.ok(Math.abs(centro - (c.x + RELLENO_CAPSULA + c.anchoPestana * (i + 0.5))) < 0.01);
+    // Dentro de la cápsula, que queda por encima de la barra de gestos.
+    assert.ok(z.x >= c.x && z.x + z.ancho <= c.x + c.ancho + 0.01);
+    assert.equal(z.y + z.alto, alto - c.separacion - RELLENO_CAPSULA);
+    assert.ok(z.y + z.alto <= alto - inferior);
     assert.ok(z.ancho > 0 && z.ancho <= ancho / 5);
   }
 });
 
 test('tablet horizontal: las pestañas se resaltan en la barra lateral, una debajo de otra', () => {
-  const z0 = zonaPestana(0, 1280, 800, { barraLateral: true, abajo: 8, arriba: 24 });
-  const z1 = zonaPestana(1, 1280, 800, { barraLateral: true, abajo: 8, arriba: 24 });
+  const z0 = zonaPestana(0, 1280, 800, { barraLateral: true, inferior: 8, arriba: 24 });
+  const z1 = zonaPestana(1, 1280, 800, { barraLateral: true, inferior: 8, arriba: 24 });
   assert.ok(z0.x + z0.ancho <= 104);
   assert.ok(z1.y > z0.y + z0.alto - 1);
 });
@@ -51,7 +56,7 @@ test('tablet horizontal: las pestañas se resaltan en la barra lateral, una deba
 test('la ventanita queda dentro de la pantalla y la flecha apunta a la pestaña', () => {
   const ancho = 390, alto = 844;
   for (let i = 0; i < CANTIDAD_PESTANAS; i++) {
-    const z = zonaPestana(i, ancho, alto, { barraLateral: false, abajo: 34, arriba: 47 });
+    const z = zonaPestana(i, ancho, alto, { barraLateral: false, inferior: 34, arriba: 47 });
     const v = posicionVentana(z, ancho, alto, { barraLateral: false, altoVentana: 250, arriba: 47 });
     assert.ok(v.x >= 16 && v.x + v.ancho <= ancho - 16);
     assert.ok(v.y + 250 <= z.y);
@@ -65,7 +70,7 @@ test('sin pestaña la ventanita va al centro; en la tablet horizontal va a la de
   assert.equal(c.flecha, null);
   assert.ok(Math.abs(c.x + c.ancho / 2 - 195) < 0.01);
 
-  const z = zonaPestana(4, 1280, 800, { barraLateral: true, abajo: 8, arriba: 24 });
+  const z = zonaPestana(4, 1280, 800, { barraLateral: true, inferior: 8, arriba: 24 });
   const v = posicionVentana(z, 1280, 800, { barraLateral: true, altoVentana: 240, arriba: 24 });
   assert.equal(v.flecha?.lado, 'izquierda');
   assert.ok(v.x > z.x + z.ancho);

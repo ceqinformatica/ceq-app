@@ -10,6 +10,7 @@ import { Diagrama } from '../../components/Diagrama';
 import { TutorialDiagrama } from '../../components/TutorialDiagrama';
 import { marcarTutorialVisto, tutorialVisto } from '../../lib/tutorial-diagrama';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, Dato, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
+import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useSesion } from '../../context/SesionProvider';
 import { cargarMalla, deshacerCursando, guardarEstadosEnBloque, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
@@ -56,6 +57,7 @@ export default function Carrera() {
   const [busqueda, setBusqueda] = useState('');
   /** null = modo normal; un Set = modo "Marcar varias" con las materias elegidas. */
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null);
+  const hueco = useHuecoBarraPestanas();
   /** Qué se marca en el modo selección: las aprobadas o las que se cursan ahora. */
   const [objetivo, setObjetivo] = useState<'aprobadas' | 'cursando'>('aprobadas');
   // El botón Atrás del celular cancela "Marcar varias" en vez de cambiar de pestaña.
@@ -499,7 +501,7 @@ export default function Carrera() {
       <TutorialDiagrama visible={tutorial} onCerrar={() => setTutorial(false)} />
 
       {seleccion && (
-        <View style={est.barra}>
+        <View style={[est.barra, hueco > 0 && { bottom: hueco + espacio.s }]}>
           <Boton texto="Cancelar" variante="suave" compacto onPress={() => setSeleccion(null)} estilo={est.cancelar} />
           <Boton
             texto={seleccion.size ? `Marcar ${seleccion.size} ${objetivo === 'cursando' ? 'cursando' : 'aprobadas'}` : 'Elegí materias'}

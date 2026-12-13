@@ -35,9 +35,8 @@ export function Recorrido() {
   const PASOS = pasosRecorrido();
   const p = PASOS[paso] ?? PASOS[0];
   const ultimo = paso === PASOS.length - 1;
-  // Igual que en src/app/(tabs)/_layout.tsx.
-  const abajo = Math.max(insets.bottom, Platform.OS === 'web' ? 8 : 6);
-  const zona = p.pestana == null ? null : zonaPestana(p.pestana, width, height, { barraLateral, abajo, arriba: insets.top });
+  // Misma cápsula que dibuja BarraPestanas (src/lib/barra-flotante.ts).
+  const zona = p.pestana == null ? null : zonaPestana(p.pestana, width, height, { barraLateral, inferior: insets.bottom, arriba: insets.top });
   const pos = posicionVentana(zona, width, height, { barraLateral, altoVentana, arriba: insets.top });
 
   // Cada paso entra con un fundido y un pequeño desplazamiento (sin movimiento si el celular lo pide).
@@ -65,12 +64,13 @@ export function Recorrido() {
       <View style={{ flex: 1 }} accessibilityViewIsModal>
         {/* Fondo oscuro con el hueco en la pestaña. Tocarlo no hace nada: se avanza con los botones. */}
         <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
-          <Path d={caminoConHueco(width, height, zona)} fill="rgba(6, 22, 34, 0.62)" fillRule="evenodd" />
+          {/* En la cápsula, el hueco es redondo como la lente de la pestaña. */}
+          <Path d={caminoConHueco(width, height, zona, barraLateral || !zona ? 18 : zona.alto / 2)} fill="rgba(6, 22, 34, 0.62)" fillRule="evenodd" />
         </Svg>
         {zona && (
           <View
             pointerEvents="none"
-            style={{ position: 'absolute', left: zona.x - 3, top: zona.y - 3, width: zona.ancho + 6, height: zona.alto + 6, borderRadius: 21, borderWidth: 2.5, borderColor: colores.celesteVivo }}
+            style={{ position: 'absolute', left: zona.x - 3, top: zona.y - 3, width: zona.ancho + 6, height: zona.alto + 6, borderRadius: barraLateral ? 21 : zona.alto / 2 + 3, borderWidth: 2.5, borderColor: colores.celesteVivo }}
           />
         )}
 

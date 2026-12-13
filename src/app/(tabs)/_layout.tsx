@@ -1,12 +1,14 @@
 import { router, usePathname } from 'expo-router';
 import TopTabs from 'expo-router/js-top-tabs';
 import { useMemo, useRef } from 'react';
-import { PanResponder, View } from 'react-native';
-import { ANCHO_BARRA_LATERAL, BarraPestanas } from '../../components/BarraPestanas';
+import { PanResponder, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ANCHO_BARRA_LATERAL, BarraPestanas, HuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useDisposicion } from '../../components/disposicion';
 import { movimientoReducido } from '../../components/movimiento';
 import { VentanasDelCeq } from '../../components/Ventana';
 import { useTema } from '../../context/TemaProvider';
+import { medidasCapsula } from '../../lib/barra-flotante';
 import { esDeslizamientoHorizontal, pestanaAlSoltar, pestanaVecina, zonaHorizontal } from '../../lib/deslizar-pestanas';
 import { fondos } from '../../tema';
 
@@ -26,6 +28,11 @@ export default function TabsLayout() {
   useTema();
   // Tablet en horizontal: las pestañas van en una barra a la izquierda.
   const { barraLateral } = useDisposicion();
+  // Abajo, la barra es una cápsula flotante: cada pantalla deja este hueco al final
+  // para que lo último se pueda llevar por encima de ella.
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const hueco = barraLateral ? 0 : medidasCapsula(width, insets.bottom, RUTAS.length, insets.left, insets.right).hueco;
   const quieto = movimientoReducido();
   // El deslizador nativo cambiaba con el mínimo roce y le ganaba a las listas
   // de costado (como "Hoy"): el gesto es propio, con umbrales más exigentes.
@@ -52,6 +59,7 @@ export default function TabsLayout() {
       onTouchEndCapture={() => { zonaHorizontal.activa = false; }}
       onTouchCancelCapture={() => { zonaHorizontal.activa = false; }}
     >
+      <HuecoBarraPestanas.Provider value={hueco}>
       <TopTabs
         tabBarPosition="bottom"
         tabBar={(props) => <BarraPestanas {...props} lateral={barraLateral} />}
@@ -71,6 +79,7 @@ export default function TabsLayout() {
         <TopTabs.Screen name="agenda" options={{ title: 'Agenda' }} />
         <TopTabs.Screen name="ceq" options={{ title: 'CEQ' }} />
       </TopTabs>
+      </HuecoBarraPestanas.Provider>
       {/* Carteles que arma el CEQ desde el panel. */}
       <VentanasDelCeq />
     </View>
