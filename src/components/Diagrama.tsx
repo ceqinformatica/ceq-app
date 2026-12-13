@@ -45,6 +45,8 @@ const limitar = (n: number, min: number, max: number) => Math.min(max, Math.max(
  */
 const MANTENER_MS = 380;
 const MOVIMIENTO_MAXIMO = 10;
+/** Un dedo que se movió menos que esto cuenta como toque. */
+const MOVIMIENTO_TOQUE = MOVIMIENTO_MAXIMO;
 
 export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (id: string) => void; onAyuda?: () => void }) {
   useTema();
@@ -74,6 +76,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   elegidaRef.current = elegida;
   /** Materia que se está manteniendo apretada (muestra la ventana flotante). */
   const [retenida, setRetenida] = useState<string | null>(null);
+  /** Dónde estaba el lienzo al abrir la ventana (el lienzo no se mueve mientras está abierta). */
+  const [ancla, setAncla] = useState({ x: 0, y: 0, s: 1, w: 0, h: 0 });
   const retenidaRef = useRef<string | null>(null);
   retenidaRef.current = retenida;
   const cadena = useMemo(() => (elegida ? cadenaDe(elegida, relaciones) : null), [elegida, relaciones]);
@@ -124,7 +128,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     poner(vista.current.w / 2 - (c.x + c.w / 2) * s, vista.current.h / 2 - (c.y + c.h / 2) * s, s);
   };
 
-  const gesto = useRef({ inicio: { x: 0, y: 0, s: 1 }, dedos: 0, d0: 0, centro: { x: 0, y: 0 }, maximo: 0, multi: false, px: 0, py: 0, espera: null as ReturnType<typeof setTimeout> | null });
+  const gesto = useRef({ inicio: { x: 0, y: 0, s: 1 }, dedos: 0, d0: 0, centro: { x: 0, y: 0 }, maximo: 0, multi: false, dedosApoyados: 1, px: 0, py: 0, espera: null as ReturnType<typeof setTimeout> | null });
   /** Qué hacer con un toque suelto (siempre la versión más nueva, porque el PanResponder se crea una sola vez). */
   const tocar = useRef((_x: number, _y: number) => {});
   /** Qué hacer cuando el dedo lleva un rato quieto sobre el lienzo (siempre la versión más nueva). */
@@ -150,22 +154,24 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
       onPanResponderGrant: (e) => {
         medir();
         cancelarEspera();
+        if (retenidaRef.current) setRetenida(null);
         const { pageX, pageY } = e.nativeEvent;
-        gesto.current = { inicio: { ...pos.current }, dedos: 0, d0: 0, centro: { x: 0, y: 0 }, maximo: 0, multi: false, px: pageX, py: pageY, espera: null };
+        gesto.current = { inicio: { ...pos.current }, dedos: 0, d0: 0, centro: { x: 0, y: 0 }, maximo: 0, multi: false, dedosApoyados: 1, px: pageX, py: pageY, espera: null };
         // Si el dedo se queda quieto, se muestra la ventana de la materia (sin mover el lienzo).
         gesto.current.espera = setTimeout(() => {
           const gs = gesto.current;
           gs.espera = null;
-          if (gs.multi || gs.maximo > MOVIMIENTO_MAXIMO) return;
+          if (gs.multi || gs.maximo > MOVIMIENTO_MAXIMO || gs.dedosApoyados > 1) return;
           mantener.current(gs.px - vista.current.x, gs.py - vista.current.y);
         }, MANTENER_MS);
       },
+      onPanResponderStart: (e) => { gesto.current.dedosApoyados = e.nativeEvent.touches.length; if (e.nativeEvent.touches.length >= 2) { gesto.current.multi = true; cancelarEspera(); } },
       onPanResponderTerminate: () => { cancelarEspera(); if (retenidaRef.current) setRetenida(null); },
       onPanResponderRelease: (e) => {
         const gs = gesto.current;
         cancelarEspera();
         if (retenidaRef.current) { setRetenida(null); return; }
-        if (gs.multi || gs.maximo > 12) return;
+        if (gs.multi || gs.maximo > MOVIMIENTO_TOQUE) return;
         const { pageX, pageY } = e.nativeEvent;
         medir(() => tocar.current(pageX - vista.current.x, pageY - vista.current.y));
       },
@@ -223,7 +229,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
       setLista(true);
       inicial();
     } else {
-      // Al abrir o cerrar el panel el marco cambia de alto: se vuelve a centrar la materia elegida para que el lienzo no salte.
+      // Si el marco cambia de tamaño (por ejemplo al girar), se vuelve a centrar la materia elegida para que el lienzo no salte.
       const foco = elegidaRef.current ? diagrama.cajas.find((k) => k.id === elegidaRef.current) : null;
       if (foco) centrarEn(foco, pos.current.s);
       else poner(pos.current.x, pos.current.y, pos.current.s);
@@ -253,6 +259,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     const c = cajaEn(x, y);
     if (!c) return;
     setElegida(c.id);
+    setAncla({ ...pos.current, w: vista.current.w, h: vista.current.h });
     setRetenida(c.id);
     Haptics.selectionAsync().catch(() => {});
   };
@@ -294,6 +301,13 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   };
   const info = useMemo(() => (retenida ? infoDe(retenida) : null), [retenida, relaciones, cajaDe, nombreDe, malla.estados]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Lo mismo que muestra la ventana flotante, dicho en una frase para el lector de pantalla. */
+  const resumenAccesible = (id: string) => {
+    const i = infoDe(id);
+    const nombres = (ids: string[]) => ids.map((x) => nombreDe.get(x)).join(', ');
+    return `${nombreDe.get(id) ?? ''}, ${NOMBRES[estadoDe(id)]}. ${i.pide.length ? `Necesitás antes ${i.pide.length} ${i.pide.length === 1 ? 'materia' : 'materias'}, te ${i.sinAprobar === 1 ? 'falta' : 'faltan'} ${i.sinAprobar} sin aprobar: ${nombres(i.pide)}.` : 'No tiene correlativas.'} ${i.abre.length ? `Te habilita: ${nombres(i.abre)}.` : 'No habilita ninguna materia.'}`;
+  };
+
   const botonZoom = (icono: NombreIcono, etiqueta: string, onPress: () => void) => (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} hitSlop={6} style={({ pressed }) => [est.zoomBoton, pressed && { opacity: 0.6 }]}>
       <Ionicons name={icono} size={20} color={colores.marino} />
@@ -303,21 +317,24 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const centro = () => ({ x: vista.current.w / 2, y: vista.current.h / 2 });
   const gris = colores.textoTenue;
 
-  /** Ventana flotante pegada a la materia que se mantiene presionada: arriba si la materia está en la mitad de abajo, y abajo si no. */
+  /** Ventana flotante pegada a la materia que se mantiene presionada, del lado (arriba o abajo) donde hay más lugar. */
   const ventana = () => {
     if (!retenida || !info) return null;
     const c = cajaDe.get(retenida);
     if (!c) return null;
-    const { x: ox, y: oy, s } = pos.current;
-    const { w, h } = vista.current;
+    const { x: ox, y: oy, s, w, h } = ancla;
     const ancho = Math.min(w - 16, 320);
     const cx = (c.x + c.w / 2) * s + ox;
     const arriba = oy + c.y * s;
     const abajo = oy + (c.y + c.h) * s;
-    const encima = (arriba + abajo) / 2 > h / 2;
+    const lugarArriba = arriba - 16;
+    const lugarAbajo = h - abajo - 16;
+    const encima = lugarArriba > lugarAbajo;
+    const disponible = Math.max(120, encima ? lugarArriba : lugarAbajo);
     const left = limitar(cx - ancho / 2, 8, Math.max(8, w - ancho - 8));
-    const lugar = encima ? { bottom: h - arriba + 8, maxHeight: Math.max(120, arriba - 16) } : { top: abajo + 8, maxHeight: Math.max(120, h - abajo - 16) };
-    const MAX = 9;
+    const lugar = encima ? { bottom: Math.max(8, h - arriba + 8), maxHeight: disponible } : { top: Math.max(8, abajo + 8), maxHeight: disponible };
+    // Cuántas correlativas entran: el resto del cartel (títulos y "Te habilita") ocupa unos 230 px.
+    const MAX = limitar(Math.floor((disponible - 230) / 24), 2, 9);
     const visibles = info.pide.slice(0, MAX);
     return (
       <View pointerEvents="none" style={[est.ventana, { left, width: ancho }, lugar]}>
@@ -389,21 +406,22 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
               // Con una materia elegida, cada caja toma el color de su rama (el ícono sigue mostrando su estado).
               const lleno = papel === 'antes' || papel === 'despues' || (!cadena && aprobada);
               const fondoLleno = papel === 'despues' ? fondos.ramaDespues : fondos.celesteMarca;
-              const texto: TextStyle = { color: lleno ? colores.blanco : estado === 'pendiente' ? colores.texto : ce.texto };
+              const texto: TextStyle = { color: lleno || aprobada ? colores.blanco : estado === 'pendiente' ? colores.texto : ce.texto };
               const confundible = c.optativa && (estado === 'pendiente' || estado === 'bloqueada');
               return (
                 <View
                   key={c.id}
                   pointerEvents="none"
                   accessible
-                  accessibilityActions={[{ name: 'activate' }]}
-                  onAccessibilityAction={() => elegir(c)}
+                  accessibilityActions={[{ name: 'activate' }, { name: 'longpress', label: 'Ver sus correlativas' }]}
+                  onAccessibilityAction={(ev) => (ev.nativeEvent.actionName === 'longpress' ? setElegida(c.id) : elegir(c))}
                   accessibilityRole="button"
                   accessibilityState={{ selected: foco }}
                   accessibilityLabel={`${nombreDe.get(c.id) ?? ''}, ${c.optativa ? 'optativa, ' : ''}${NOMBRES[estado]}, ${c.nivel}º nivel`}
                   style={[
                     est.caja,
                     { left: c.x, top: c.y, width: c.w, height: c.h, opacity: apagada ? 0.28 : 1 },
+                    estado === 'aprobada' && { backgroundColor: fondos.celesteMarca },
                     estado === 'firmada' && { backgroundColor: fondos.superficieBlanca, borderWidth: 3, borderColor: ce.borde },
                     estado === 'cursando' && { backgroundColor: ce.fondo, borderWidth: 2.5, borderColor: ce.borde },
                     estado === 'pendiente' && { backgroundColor: fondos.superficieBlanca, borderWidth: 2.5, borderColor: colores.marino, borderStyle: 'dashed' },
@@ -420,8 +438,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                       <Text style={est.chipOptTexto}>Optativa</Text>
                     </View>
                   )}
-                  <Ionicons name={ICONOS[estado]} size={17} color={lleno && !foco ? colores.blanco : estado === 'bloqueada' && !foco ? colores.textoTenue : colores.marino} style={{ marginRight: 6 }} />
-                  <Text style={[est.cajaTexto, foco ? { color: colores.texto } : texto, estado === 'bloqueada' && !foco && !lleno && { color: colores.textoTenue }]} numberOfLines={3}>
+                  <Ionicons name={ICONOS[estado]} size={17} color={(lleno || aprobada) && !foco ? colores.blanco : estado === 'bloqueada' && !foco ? (confundible ? colores.textoSuave : colores.textoTenue) : colores.marino} style={{ marginRight: 6 }} />
+                  <Text style={[est.cajaTexto, foco ? { color: colores.texto } : texto, estado === 'bloqueada' && !foco && !lleno && { color: confundible ? colores.textoSuave : colores.textoTenue }]} numberOfLines={3}>
                     {nombreDe.get(c.id)}
                   </Text>
                 </View>
@@ -434,13 +452,13 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
         <View style={est.leyenda} pointerEvents="none">
           {cadena ? (
             <>
-              {punto(colores.celesteMarca, 'Necesitás antes')}
-              {punto(colores.ramaDespues, 'Te habilita')}
+              {punto(fondos.celesteMarca, 'Necesitás antes')}
+              {punto(fondos.ramaDespues, 'Te habilita')}
             </>
           ) : (
             <>
-              {punto(colores.celesteMarca, 'Aprobada')}
-              {punto(colores.optativa, 'Optativa')}
+              {punto(fondos.celesteMarca, 'Aprobada')}
+              {punto(fondos.optativa, 'Optativa')}
               <Ionicons name="hand-left-outline" size={12} color={colores.textoSuave} />
               <Text style={est.leyendaTexto} numberOfLines={1}>Mantené apretada</Text>
             </>
@@ -456,7 +474,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
         </View>
 
         {elegida && !retenida && (
-          <View style={est.barra} pointerEvents="box-none">
+          <View style={est.barra} pointerEvents="box-none" accessible accessibilityLabel={resumenAccesible(elegida)}>
             <View style={{ flex: 1 }}>
               <Text style={est.panelTitulo} numberOfLines={1}>{nombreDe.get(elegida)}</Text>
               <Text style={est.panelSub} numberOfLines={1}>{cajaDe.get(elegida)?.nivel}º nivel · {NOMBRES[estadoDe(elegida)]}</Text>
@@ -520,8 +538,6 @@ const est = crearEstilos(() => ({
   leyenda: { position: 'absolute', left: espacio.s, top: espacio.s, flexDirection: 'row', alignItems: 'center', gap: espacio.s, backgroundColor: fondos.fondo, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
   leyendaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   leyendaTexto: { fontFamily: fuentes.medium, fontSize: 11.5, color: colores.textoSuave },
-  panelCabecera: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingBottom: espacio.xs },
-  panel: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, paddingHorizontal: espacio.l, paddingVertical: espacio.m, gap: 2 },
   panelTitulo: { fontFamily: fuentes.bold, fontSize: 17, color: colores.texto },
   panelSub: { fontFamily: fuentes.medium, fontSize: 13, color: colores.textoSuave, marginBottom: 4 },
   panelTexto: { fontFamily: fuentes.regular, fontSize: 14, lineHeight: 20, color: colores.texto },
