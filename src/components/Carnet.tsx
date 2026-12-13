@@ -3,7 +3,7 @@ import type React from 'react';
 import { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { contenidoQr, cuadrosCarnet, estadoCarnet, formatearCi, textoSemestre } from '../lib/carnet';
 import type { SocioDb } from '../lib/tipos-db';
 import { fuentes, sombras } from '../tema';
@@ -208,11 +208,14 @@ function TablaSemestres({ socio, ahora, u }: { socio: SocioDb; ahora: Date; u: n
           <View style={{ flexDirection: 'row' }}>
             {lista.map((c, j) => (
               <View key={c.semestre} style={{ width: 25 * u, alignItems: 'center', justifyContent: 'center', paddingVertical: 2 * u, borderLeftWidth: j ? 0.8 * u : 0, borderColor: C.linea }}>
-                <Tx style={{ fontFamily: fuentes.semibold, fontSize: 8 * u, color: C.texto, opacity: c.pasado ? 0.3 : 1 }}>{c.semestre}°</Tx>
-                <Tx style={{ fontFamily: fuentes.regular, fontSize: 7 * u, color: C.texto, opacity: c.pasado ? 0.3 : 1 }}>Sem.</Tx>
+                <Tx style={{ fontFamily: fuentes.semibold, fontSize: 8 * u, color: C.texto, opacity: c.pasado ? 0.4 : 1 }}>{c.semestre}°</Tx>
+                <Tx style={{ fontFamily: fuentes.regular, fontSize: 7 * u, color: C.texto, opacity: c.pasado ? 0.4 : 1 }}>Sem.</Tx>
                 {c.pasado && (
                   <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={`${c.semestre === 1 ? '1.er' : '2.º'} semestre ${c.anio}: ya pasó`}>
-                    <Ionicons name="close" size={22 * u} color={C.rojo} />
+                    <Svg width="100%" height="100%">
+                      <Line x1="14%" y1="14%" x2="86%" y2="86%" stroke={C.marino} strokeWidth={1 * u} strokeLinecap="round" />
+                      <Line x1="86%" y1="14%" x2="14%" y2="86%" stroke={C.marino} strokeWidth={1 * u} strokeLinecap="round" />
+                    </Svg>
                   </View>
                 )}
               </View>
