@@ -178,7 +178,7 @@ export default function Inicio() {
                     compacto
                     onPress={() => router.push(`/firma/${p.materiaId}`)}
                   />
-                  <Boton texto="Ya la cargué" variante="fantasma" compacto onPress={() => marcarVisto(p.eventoId)} />
+                  <Boton texto="Ya la cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
                 </View>
               </View>
             ))}
