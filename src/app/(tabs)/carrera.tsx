@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentRef } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FichaMateria, nombreNivel, nota, type EstadoVisual } from '../../components/academico';
 import { useDisposicion } from '../../components/disposicion';
 import { AnilloProgreso, BarraProgreso } from '../../components/graficos';
@@ -345,9 +345,9 @@ export default function Carrera() {
               </View>
             </View>
             <View style={est.verEstadisticas}>
-              <Ionicons name="stats-chart" size={15} color={colores.azul} />
-              <Text style={[s.enlace, { flex: 1 }]}>Ver promedio y estadísticas</Text>
-              <Ionicons name="chevron-forward" size={16} color={colores.azul} />
+              <Ionicons name="stats-chart" size={16} color={colores.marino} />
+              <Text style={est.verEstadisticasTexto}>Ver promedio y estadísticas</Text>
+              <Ionicons name="chevron-forward" size={16} color={colores.marino} />
             </View>
           </Tarjeta>
 
@@ -463,9 +463,7 @@ export default function Carrera() {
                   </Text>
                   <View style={est.semestreLinea} />
                   {seleccion && objetivo === 'aprobadas' && obligSem.length > 0 ? (
-                    <Pressable onPress={() => semestreCompleto(sem)} accessibilityRole="button" hitSlop={8}>
-                      <Text style={s.enlace}>{semCompleto ? 'Quitar' : 'Todo el nivel'}</Text>
-                    </Pressable>
+                    <Boton texto={semCompleto ? 'Quitar' : 'Todo el nivel'} icono={semCompleto ? 'close' : 'checkmark-done'} variante="suave" compacto onPress={() => semestreCompleto(sem)} />
                   ) : null}
                 </View>
                 {filas.map((fila, i) => (
@@ -501,9 +499,7 @@ export default function Carrera() {
 
       {seleccion && (
         <View style={est.barra}>
-          <Pressable onPress={() => setSeleccion(null)} accessibilityRole="button" accessibilityLabel="Cancelar" style={est.cancelar} hitSlop={6}>
-            <Text style={[s.enlace, { color: colores.celeste }]}>Cancelar</Text>
-          </Pressable>
+          <Boton texto="Cancelar" variante="suave" compacto onPress={() => setSeleccion(null)} estilo={est.cancelar} />
           <Boton
             texto={seleccion.size ? `Marcar ${seleccion.size} ${objetivo === 'cursando' ? 'cursando' : 'aprobadas'}` : 'Elegí materias'}
             variante="claro"
@@ -532,5 +528,6 @@ const est = crearEstilos(() => ({
     backgroundColor: fondos.marino, borderRadius: radio.l, padding: espacio.s, paddingLeft: espacio.l, ...sombras.fuerte,
   },
   cancelar: { paddingVertical: espacio.s },
-  verEstadisticas: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginTop: espacio.m, paddingTop: espacio.m, borderTopWidth: 1, borderTopColor: colores.lineaSuave },
+  verEstadisticas: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espacio.s, marginTop: espacio.m, minHeight: 40, paddingHorizontal: espacio.l, borderRadius: radio.pill, backgroundColor: fondos.cielo },
+  verEstadisticasTexto: { fontFamily: fuentes.semibold, fontSize: 15, letterSpacing: -0.15, color: colores.marino },
 }));

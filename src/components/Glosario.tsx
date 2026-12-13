@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { glosario } from '../lib/textos-app';
-import { colores, espacio, fuentes } from '../tema';
+import { colores, espacio, fondos, fuentes, radio } from '../tema';
 import { BotonIcono, Hoja, s } from './ui';
 
 /** Hoja con los términos explicados (la usan el botón flotante y los enlaces "¿Qué significa?"). */
@@ -25,8 +25,15 @@ export function EnlaceGlosario({ texto = '¿Qué significa esto? Ver el glosario
   const [abierto, setAbierto] = useState(false);
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Abrir el glosario de términos" onPress={() => setAbierto(true)} hitSlop={8} style={({ pressed }) => ({ alignSelf: 'flex-start', paddingVertical: espacio.xs, opacity: pressed ? 0.6 : 1 })}>
-        <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>{texto}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${texto}. Abrir el glosario`}
+        onPress={() => setAbierto(true)}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 44, paddingHorizontal: espacio.m, borderRadius: radio.l, backgroundColor: fondos.relleno, marginTop: espacio.s, opacity: pressed ? 0.6 : 1 })}
+      >
+        <Ionicons name="help-circle-outline" size={20} color={colores.textoSuave} />
+        <Text style={{ flex: 1, fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto }}>{texto}</Text>
+        <Ionicons name="chevron-forward" size={16} color={colores.textoSuave} />
       </Pressable>
       <HojaGlosario visible={abierto} onCerrar={() => setAbierto(false)} />
     </>

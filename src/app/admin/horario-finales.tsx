@@ -379,9 +379,7 @@ export default function HorarioFinalesAdmin() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
           {horario.publicado ? <Insignia texto="Publicado" icono="eye-outline" /> : <Insignia texto="Borrador" icono="create-outline" color={colores.gris} fondo={fondos.grisFondo} />}
           {horario.pdf_path ? (
-            <Pressable onPress={verPdf} accessibilityRole="link">
-              <Insignia texto="Ver PDF" icono="open-outline" />
-            </Pressable>
+            <Boton texto="Ver PDF" icono="open-outline" variante="suave" compacto onPress={verPdf} estilo={{ marginTop: 0 }} />
           ) : null}
         </View>
       )}
