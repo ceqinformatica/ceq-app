@@ -16,11 +16,12 @@ function momento(f: Pick<Fecha, 'fecha' | 'hora'>): number {
 }
 
 /**
- * Identifica lo que se avisa de una materia: si el CEQ publica otras fechas o
- * cambia una, la clave cambia y el aviso vuelve aunque se haya ocultado antes.
+ * Una clave por cada fecha publicada. Un aviso ocultado solo vuelve si aparece
+ * una fecha que no estaba (el CEQ publicó otra o cambió una); que una fecha pase
+ * o ya esté en la agenda no lo hace reaparecer.
  */
-export const claveAviso = (a: Pick<AvisoFinales<Fecha>, 'materiaId' | 'fechas'>) =>
-  `${a.materiaId}|${a.fechas.map((f) => `${f.llamado}@${f.fecha}T${f.hora ?? ''}`).join(',')}`;
+export const clavesDeAviso = (a: Pick<AvisoFinales<Fecha>, 'materiaId' | 'fechas'>): string[] =>
+  a.fechas.map((f) => `${a.materiaId}|${f.llamado}@${f.fecha}T${f.hora ?? ''}`);
 
 /** Cuántos llamados distintos hay (dos mesas del mismo llamado cuentan una vez). */
 export const cuantosLlamados = (a: Pick<AvisoFinales<Fecha>, 'fechas'>) => new Set(a.fechas.map((f) => f.llamado)).size;
@@ -43,7 +44,7 @@ export function avisosDeFinales<T extends Fecha>(
       const orden = [...lista].sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? '').localeCompare(b.hora ?? '') || a.llamado - b.llamado);
       return { materiaId, materia: orden[0].materia, fechas: orden, primera: orden[0].fecha };
     })
-    .filter((a) => !ocultos.has(claveAviso(a)))
+    .filter((a) => !clavesDeAviso(a).every((k) => ocultos.has(k)))
     .sort((a, b) => a.primera.localeCompare(b.primera) || a.materia.localeCompare(b.materia, 'es'))
     .slice(0, max);
 }

@@ -7,7 +7,7 @@ import { agregarFinalesAAgenda, cargarMisFinales, estaEnAgenda } from '../datos/
 import { usarDatos } from '../datos/usarDatos';
 import { rango } from '../lib/calendario';
 import { textoError } from '../lib/errores';
-import { avisosDeFinales, claveAviso, cuantosLlamados } from '../lib/finales-publicados';
+import { avisosDeFinales, clavesDeAviso, cuantosLlamados } from '../lib/finales-publicados';
 import { espacio } from '../tema';
 import { Boton, Mensaje, s, Seccion, Tarjeta } from './ui';
 
@@ -25,9 +25,9 @@ function useAvisosOcultos(uid: string | undefined) {
     return () => { vivo = false; };
   }, [clave]);
   const ocultos = useMemo(() => (lista ? new Set(lista) : null), [lista]);
-  const ocultar = useCallback((k: string) => {
+  const ocultar = useCallback((claves: string[]) => {
     setLista((antes) => {
-      const nueva = [...(antes ?? []).filter((x) => x !== k), k].slice(-60);
+      const nueva = [...(antes ?? []).filter((x) => !claves.includes(x)), ...claves].slice(-200);
       if (clave) AsyncStorage.setItem(clave, JSON.stringify(nueva)).catch(() => {});
       return nueva;
     });
@@ -39,7 +39,7 @@ function useAvisosOcultos(uid: string | undefined) {
  * Inicio: "Salieron las fechas de final de …" para materias firmadas cuyas
  * fechas oficiales (las que publicó el CEQ) todavía no están en tu agenda.
  * Usa la misma caché que Fechas de finales. Se puede dejar para después con
- * "Ahora no"; vuelve solo si el CEQ cambia las fechas de esa materia.
+ * "Ahora no"; vuelve solo si el CEQ publica una fecha nueva de esa materia.
  */
 export function AvisoFinalesPublicados({ onAgregado }: { onAgregado?: () => void }) {
   const { perfil, sesion } = useSesion();
@@ -82,8 +82,8 @@ export function AvisoFinalesPublicados({ onAgregado }: { onAgregado?: () => void
       setAviso({
         tipo: 'exito',
         texto: n === 0
-          ? `Los finales de ${a.materia} ya estaban en tu agenda.`
-          : `Listo: ${llamados === 1 ? 'el final de' : `los ${llamados} llamados de`} ${a.materia} ${llamados === 1 ? 'quedó' : 'quedaron'} en tu agenda. Te avisamos un día antes.`,
+          ? `${llamados === 1 ? 'El final de' : 'Los finales de'} ${a.materia} ya ${llamados === 1 ? 'estaba' : 'estaban'} en tu agenda.`
+          : `Listo: ${llamados === 1 ? 'el final de' : `los ${llamados} llamados de`} ${a.materia} ${llamados === 1 ? 'quedó' : 'quedaron'} en tu agenda. ${perfil?.notif_recordatorios === false ? 'Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.' : 'Te avisamos antes de la fecha.'}`,
       });
       // Inicio vuelve a cargar: "Próximas fechas" y el widget se enteran del alta.
       onAgregado?.();
@@ -118,7 +118,7 @@ export function AvisoFinalesPublicados({ onAgregado }: { onAgregado?: () => void
                     deshabilitado={agregando != null && agregando !== a.materiaId}
                     onPress={() => agregar(a.materiaId)}
                   />
-                  <Boton texto="Ahora no" variante="secundario" compacto deshabilitado={agregando != null} onPress={() => ocultar(claveAviso(a))} />
+                  <Boton texto="Ahora no" variante="secundario" compacto deshabilitado={agregando != null} onPress={() => ocultar(clavesDeAviso(a))} />
                 </View>
               </View>
             );
