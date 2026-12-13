@@ -879,29 +879,6 @@ export async function cargarFirmas(materiaIds: string[]): Promise<Map<string, Da
 
 export type NuevaEvaluacion = Pick<EvaluacionDb, 'nombre' | 'componente' | 'ponderacion' | 'porcentaje' | 'puntaje_obtenido' | 'puntaje_total' | 'rendida' | 'falto' | 'fecha'>;
 
-export async function guardarEvaluacion(materiaId: string, datos: NuevaEvaluacion, id?: string) {
-  if (MODO_DEMO) {
-    await esperar(150);
-    if (id) db.evaluaciones = db.evaluaciones.map((e) => (e.id === id ? { ...e, ...datos } : e));
-    else db.evaluaciones.push({ ...datos, id: idDemo(), usuario_id: UID_DEMO, materia_id: materiaId, orden: db.evaluaciones.length, created_at: new Date().toISOString() });
-    return;
-  }
-  const { error } = id
-    ? await supabase.from('evaluaciones').update(datos).eq('id', id)
-    : await supabase.from('evaluaciones').insert({ ...datos, materia_id: materiaId });
-  lanzar(error);
-}
-
-export async function borrarEvaluacion(id: string) {
-  if (MODO_DEMO) {
-    await esperar(100);
-    db.evaluaciones = db.evaluaciones.filter((e) => e.id !== id);
-    return;
-  }
-  const { error } = await supabase.from('evaluaciones').delete().eq('id', id);
-  lanzar(error);
-}
-
 export async function guardarAsistencia(materiaId: string, componente: ComponenteDb, a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null }) {
   if (MODO_DEMO) {
     db.asistencias = db.asistencias.filter((x) => !(x.materia_id === materiaId && x.componente === componente));
