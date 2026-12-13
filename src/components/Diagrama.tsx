@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Animated, PanResponder, Pressable, Text, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, Text, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
 import { ALTO_PUNTA, armarDiagrama, cadenaDe, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
@@ -506,14 +506,15 @@ const ResplandorElegida = React.memo(function ResplandorElegida({ caja, color }:
   const aro = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (movimientoReducido()) { entrada.setValue(1); return; }
-    Animated.spring(entrada, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }).start();
+    const resorte = Animated.spring(entrada, { toValue: 1, friction: 5, tension: 120, useNativeDriver: Platform.OS !== 'web' });
+    resorte.start();
     const bucle = Animated.loop(Animated.sequence([
-      Animated.timing(aro, { toValue: 1, duration: 1500, easing: CURVA_SALIDA, useNativeDriver: true }),
+      Animated.timing(aro, { toValue: 1, duration: 1500, easing: CURVA_SALIDA, useNativeDriver: Platform.OS !== 'web' }),
       Animated.delay(350),
-      Animated.timing(aro, { toValue: 0, duration: 0, useNativeDriver: true }),
+      Animated.timing(aro, { toValue: 0, duration: 0, useNativeDriver: Platform.OS !== 'web' }),
     ]));
     bucle.start();
-    return () => bucle.stop();
+    return () => { resorte.stop(); bucle.stop(); };
   }, [entrada, aro]);
   const base = { position: 'absolute' as const, left: caja.x - 8, top: caja.y - 8, width: caja.w + 16, height: caja.h + 16, borderRadius: 24 };
   return (
