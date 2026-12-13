@@ -388,7 +388,7 @@ export default function DetalleMateria() {
             periodoFirma={actual?.periodo}
             semestreOpuesto={actual?.semestreOpuesto}
             anioPlan={malla?.plan?.anio}
-            firma={firmaGuardada}
+            firma={firmaGuardada ?? (firmaEstimada?.id === materia.id && !firmaEstimada.error && firmaEstimada.puede ? firmaEstimada.valor : null)}
             aprobada={actual?.estado === 'aprobada'}
             firmada={actual?.estado === 'firmada'}
             onGuardado={() => recargar()}
