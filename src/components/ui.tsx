@@ -838,7 +838,7 @@ export const s = crearEstilos(() => ({
 }));
 
 /** Acción secundaria dentro de una ficha o formulario: botón cápsula celeste (nunca texto suelto). "+ Algo" lleva el ícono de más. */
-export function Enlace({ texto: t, onPress, icono }: { texto: string; onPress: () => void; icono?: NombreIcono }) {
+export function Enlace({ texto: t, onPress, icono, ancho }: { texto: string; onPress: () => void; icono?: NombreIcono; /** Botón de ancho completo y tamaño normal, para hojas y pantallas de acciones (Finales). */ ancho?: boolean }) {
   const conMas = t.startsWith('+');
   return (
     <Boton
@@ -846,8 +846,8 @@ export function Enlace({ texto: t, onPress, icono }: { texto: string; onPress: (
       icono={icono ?? (conMas ? 'add' : undefined)}
       onPress={onPress}
       variante="suave"
-      compacto
-      estilo={{ alignSelf: 'flex-start', marginTop: espacio.xs, marginBottom: espacio.xs }}
+      compacto={!ancho}
+      estilo={ancho ? { marginTop: espacio.s } : { alignSelf: 'flex-start', marginTop: espacio.xs, marginBottom: espacio.xs }}
     />
   );
 }
