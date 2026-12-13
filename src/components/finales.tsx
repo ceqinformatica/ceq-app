@@ -91,6 +91,8 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   // La firma recién guardada acá aparece al toque, sin esperar la recarga.
   const [firmaNueva, setFirmaNueva] = useState<number | null>(null);
   const firma = firmaGuardadaEnMateria ?? firmaNueva ?? firmaEstimada ?? null;
+  // Sin firma y sin estar firmada: se arma en Parciales. Ya firmada (o con laboratorio combinado) se puede escribir el porcentaje acá.
+  const irAParciales = firma == null && !!onIrAParciales && !firmada;
   const esEstimada = firmaGuardadaEnMateria == null && firmaNueva == null && firmaEstimada != null;
   const [todos, setTodos] = useState<ExamenFinalDb[] | null>(null);
   const [msg, setMsg] = useState<{ texto: string; tipo: 'error' | 'exito' } | null>(null);
@@ -201,16 +203,17 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         {!aprobada && !recursar && (
           <>
             <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginVertical: espacio.m }} />
-            <Pressable accessibilityRole="button" accessibilityLabel={firma == null ? 'Todavía sin firma. Ir a Parciales' : esEstimada ? `Firma estimada con tus parciales: ${pct(firma)}. Guardarla` : `Tu firma ${pct(firma)}. Cambiar`} onPress={() => (firma == null && onIrAParciales ? onIrAParciales() : setHojaFirma(true))} hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
+            <Pressable accessibilityRole="button" accessibilityLabel={firma == null ? (irAParciales ? 'Todavía sin firma. Ir a Parciales' : 'Cargar tu firma') : esEstimada ? `Firma estimada con tus parciales: ${pct(firma)}. Guardarla` : `Tu firma ${pct(firma)}. Cambiar`} onPress={() => (irAParciales ? onIrAParciales!() : setHojaFirma(true))} hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
               <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>Firma</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: firma == null ? colores.textoSuave : colores.marino }}>{firma == null ? (onIrAParciales ? 'Ir a Parciales' : 'Todavía sin firma') : pct(firma)}</Text>
+                <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: firma == null ? colores.textoSuave : colores.marino }}>{firma == null ? (irAParciales ? 'Ir a Parciales' : 'Cargar') : pct(firma)}</Text>
                 <Ionicons name="chevron-forward" size={16} color={colores.textoSuave} />
               </View>
             </Pressable>
             <Text style={[s.filaDetalle, { marginTop: 2 }]}>
-              {firma == null ? 'Todavía no hay una firma calculada: se arma con tus parciales en Parciales.' : esEstimada ? 'Calculada con tus parciales; todavía no está guardada. Tocá para guardarla.' : 'Tu porcentaje de firma. Tocá para cambiarlo.'}
+              {firma == null ? (irAParciales ? 'Todavía no hay una firma calculada: se arma con tus parciales en Parciales.' : 'Escribí el porcentaje con el que firmaste para calcular qué nota necesitás.') : esEstimada ? 'Calculada con tus parciales; todavía no está guardada. Tocá para guardarla.' : 'Tu porcentaje de firma. Tocá para cambiarlo.'}
             </Text>
+            {irAParciales && <Enlace icono="create-outline" texto="Ya sé mi porcentaje de firma" onPress={() => setHojaFirma(true)} />}
             {firma != null && (
               <>
                 <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginVertical: espacio.m }} />
@@ -736,7 +739,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       <Opcion texto="Aplacé (saqué 1)" detalle="Se guarda un 1: gasta un final y baja tu promedio." elegida={quePaso === 'aplazo'} onPress={() => setQuePaso('aplazo')} />
       <Opcion texto="Rendí y tengo la nota" detalle={firma != null ? 'Cargá la nota que sacaste o tu porcentaje.' : 'Cargá la nota que sacaste.'} elegida={quePaso === 'nota'} onPress={() => setQuePaso('nota')} />
       {quePaso === 'nota' && (
-        <>
+        <View style={{ marginBottom: espacio.s }}>
           {firma != null && (
             <Segmentado
               opciones={[{ valor: 'nota', texto: 'Cargar la nota' }, { valor: 'porcentaje', texto: 'Cargar el porcentaje' }]}
@@ -770,7 +773,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
             </View>
           </View>
           {rendimiento != null && <Text style={[s.filaDetalle, { marginTop: 4 }]}>Nota final {pct2(rendimiento)} (40 % firma + 60 % final)</Text>}
-        </>
+        </View>
       )}
       <Opcion texto="Rendí y espero la nota" elegida={quePaso === 'espera'} onPress={() => setQuePaso('espera')} />
       <Opcion texto="No rendí" detalle="No es aplazo ni gasta uno de tus 3 finales." elegida={quePaso === 'ausente'} onPress={() => setQuePaso('ausente')} />
