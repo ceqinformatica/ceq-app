@@ -299,7 +299,7 @@ export default function Carrera() {
 
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
-    <Pantalla refScroll={refScroll} scroll={modo !== 'diagrama'} estilo={modo === 'diagrama' ? { flex: 1 } : undefined} cabecera={<CabeceraMarca titulo="Mi carrera" sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => router.push('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
+    <Pantalla refScroll={refScroll} scroll={modo !== 'diagrama'} estilo={modo === 'diagrama' ? { flex: 1, paddingBottom: espacio.s } : undefined} cabecera={<CabeceraMarca titulo="Mi carrera" sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => router.push('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
       {cargando && !malla ? (
         <Tarjeta estilo={{ marginTop: -espacio.xxl }}><Cargando texto="Cargando tu malla…" /></Tarjeta>
       ) : error && !malla ? (
