@@ -135,22 +135,39 @@ const tintaOscura: Paleta = {
 /** Fondos del tema oscuro: el marino sigue siendo marino (botones, cabeceras). */
 const fondoOscuro: Paleta = {
   ...tintaOscura,
-  marino: '#1879B4',
+  marino: '#2878A8',
   marinoOscuro: '#126599',
   marinoProfundo: '#0F5F94',
-  azul: '#1879B4',
+  azul: '#2878A8',
   azulHover: '#126599',
   cielo: '#163248',
   celeste: '#1B3E58',
   celesteVivo: '#2A7FB0',
   texto: '#E4E9F1',
-  verde: '#1879B4',
+  verde: '#2878A8',
   amarillo: '#4A5A6E',
   rojo: '#B4453B',
   gris: '#4A5866',
-  primario: '#1879B4',
-  celesteMarca: '#126599',
+  primario: '#2878A8',
+  celesteMarca: '#236A94',
   alerta: '#A15C00',
+};
+
+/**
+ * Fondos del tema claro: el celeste exacto de la FCQ (#299DE1, el del sitio oficial de la facultad)
+ * para botones, tarjetas y carnet con texto blanco. El texto y los íconos siguen usando la tinta
+ * (`claro`), un poco más profunda, para leerse sobre fondo claro.
+ */
+const fondoClaro: Paleta = {
+  ...claro,
+  marino: '#299DE1',
+  marinoOscuro: '#1F86C4',
+  marinoProfundo: '#1F86C4',
+  azul: '#299DE1',
+  azulHover: '#1F8BCB',
+  verde: '#299DE1',
+  primario: '#299DE1',
+  celesteMarca: '#299DE1',
 };
 
 /** Paletas sueltas, para lo que se dibuja fuera de React (el widget del celular). */
@@ -181,7 +198,7 @@ function vista(elegir: () => Paleta): Readonly<Paleta> {
 /** Colores para texto, íconos y bordes. */
 export const colores = vista(() => (esquema === 'oscuro' ? tintaOscura : claro));
 /** Colores para fondos y rellenos. */
-export const fondos = vista(() => (esquema === 'oscuro' ? fondoOscuro : claro));
+export const fondos = vista(() => (esquema === 'oscuro' ? fondoOscuro : fondoClaro));
 
 /**
  * Como StyleSheet.create, pero los estilos se arman de nuevo (una vez por
