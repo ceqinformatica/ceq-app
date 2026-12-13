@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finDeSemestre, opcionesSemestre, semestreDe, sumarSemestres, textoSemestre, isoDeTexto, problemaVencimiento, sumarAnios, contenidoQr, estadoCarnet, fechaCorta, formatearCi, hoyPy, leerQr, normalizarCi, opcionesVigencia, semestresVigentes, validarSocio, type FormularioSocio } from '../carnet.ts';
+import { finDeSemestre, opcionesSemestre, semestreDe, sumarSemestres, textoSemestre, isoDeTexto, problemaVencimiento, sumarAnios, contenidoQr, estadoCarnet, fechaCorta, formatearCi, hoyPy, leerQr, normalizarCi, opcionesVigencia, cuadrosCarnet, validarSocio, type FormularioSocio } from '../carnet.ts';
 
 test('el QR lleva solo el código, sin datos personales', () => {
   assert.equal(contenidoQr('abc123'), 'CEQ1:abc123');
@@ -79,10 +79,23 @@ test('el carnet vence por semestre', () => {
   assert.equal(marzo.at(-1)!.texto, '1.er semestre 2030');
 });
 
-test('semestresVigentes: del semestre actual al del vencimiento, hasta 6', () => {
-  const ahora = new Date('2026-12-13T12:00:00-03:00'); // 2.º semestre 2026
-  assert.deepEqual(semestresVigentes('2029-07-31', ahora).map((x) => `${x.anio}-${x.semestre}`), ['2026-2', '2027-1', '2027-2', '2028-1', '2028-2', '2029-1']);
-  assert.deepEqual(semestresVigentes('2026-12-31', ahora).map((x) => `${x.anio}-${x.semestre}`), ['2026-2']);
-  assert.deepEqual(semestresVigentes('2031-12-31', ahora).map((x) => `${x.anio}-${x.semestre}`), ['2029-1', '2029-2', '2030-1', '2030-2', '2031-1', '2031-2']);
-  assert.deepEqual(semestresVigentes('2026-07-31', ahora), []);
+test('cuadrosCarnet: 6 cuadritos que terminan en el vencimiento, con X en los semestres pasados', () => {
+  const socio = { vigente_hasta: '2029-07-31', created_at: '2026-12-01T10:00:00Z' };
+  const claves = (ahora: string) => cuadrosCarnet(socio, new Date(ahora)).map((c) => `${c.anio}-${c.semestre}${c.pasado ? 'x' : ''}`);
+  assert.deepEqual(claves('2026-12-13T12:00:00-03:00'), ['2026-2', '2027-1', '2027-2', '2028-1', '2028-2', '2029-1']);
+  assert.deepEqual(claves('2027-03-10T12:00:00-03:00'), ['2026-2x', '2027-1', '2027-2', '2028-1', '2028-2', '2029-1']);
+  assert.deepEqual(claves('2028-09-10T12:00:00-03:00'), ['2026-2x', '2027-1x', '2027-2x', '2028-1x', '2028-2', '2029-1']);
+  assert.ok(cuadrosCarnet(socio, new Date('2030-01-10T12:00:00-03:00')).every((c) => c.pasado));
+});
+
+test('cuadrosCarnet: sin vencimiento empieza en el semestre actual y no tacha nada', () => {
+  const c = cuadrosCarnet({ vigente_hasta: null, created_at: '2022-03-01T10:00:00Z' }, new Date('2026-12-13T12:00:00-03:00'));
+  assert.equal(`${c[0].anio}-${c[0].semestre}`, '2026-2');
+  assert.ok(c.every((x) => !x.pasado));
+  assert.equal(c.length, 6);
+});
+
+test('cuadrosCarnet: vencido a mitad de semestre tacha todo', () => {
+  const c = cuadrosCarnet({ vigente_hasta: '2026-09-15', created_at: '2024-01-01T00:00:00Z' }, new Date('2026-10-01T12:00:00-03:00'));
+  assert.ok(c.every((x) => x.pasado));
 });

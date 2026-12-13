@@ -118,18 +118,29 @@ export function sumarSemestres({ semestre, anio }: Semestre, n: number): Semestr
   return { semestre: ((indice % 2) + 1) as 1 | 2, anio: Math.floor(indice / 2) };
 }
 
+/** Un cuadrito de la tabla del carnet: un semestre, tachado si ya pasó. */
+export type CuadroCarnet = Semestre & { pasado: boolean };
+
 /**
- * Semestres que le quedan al carnet, desde el actual hasta el del vencimiento
- * (como máximo 6, los que terminan en el vencimiento, igual que la tabla del carnet físico). Vacío si ya venció.
+ * Los 6 cuadritos de la tabla del carnet físico (como máximo 6 semestres). Terminan
+ * en el semestre del vencimiento; sin vencimiento (sigue vigente), empiezan en el
+ * semestre actual y no se tacha ninguno. Cada semestre que ya pasó sale tachado con una X; el actual y los
+ * que vienen quedan vacíos. Con el carnet vencido salen todos tachados.
  */
-export function semestresVigentes(vigenteHasta: string, ahora = new Date()): Semestre[] {
+export function cuadrosCarnet(
+  socio: { vigente_hasta: string | null; created_at: string },
+  ahora = new Date(),
+): CuadroCarnet[] {
   const actual = semestreDe(hoyPy(ahora));
-  const fin = semestreDe(vigenteHasta);
-  const n = (fin.anio - actual.anio) * 2 + (fin.semestre - actual.semestre);
-  if (n < 0) return [];
-  // Si faltan más de 6 semestres se muestran los últimos 6, que terminan en el vencimiento.
-  const cuantos = Math.min(n + 1, 6);
-  return Array.from({ length: cuantos }, (_, i) => sumarSemestres(fin, i - (cuantos - 1)));
+  const inicio = socio.vigente_hasta
+    ? sumarSemestres(semestreDe(socio.vigente_hasta), -(SEMESTRES_VIGENCIA - 1))
+    : actual;
+  const vencido = socio.vigente_hasta ? socio.vigente_hasta.slice(0, 10) < hoyPy(ahora) : false;
+  const indice = (x: Semestre) => x.anio * 2 + (x.semestre - 1);
+  return Array.from({ length: SEMESTRES_VIGENCIA }, (_, i) => {
+    const sem = sumarSemestres(inicio, i);
+    return { ...sem, pasado: vencido || (!!socio.vigente_hasta && indice(sem) < indice(actual)) };
+  });
 }
 
 /** Semestres que dura el carnet. */
