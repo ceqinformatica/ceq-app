@@ -24,13 +24,13 @@ export const PASOS_TUTORIAL: readonly PasoTutorial[] = [
     id: 'estados',
     icono: 'color-filter-outline',
     titulo: 'Cómo leer los colores',
-    texto: 'Azul lleno con tilde: aprobada. Borde azul: firmada o cursando. Borde punteado: ya podés cursarla. Gris con candado: todavía te falta algo.',
+    texto: 'Celeste lleno con tilde: aprobada. Borde celeste: firmada. Borde gris azulado: cursando. Borde punteado: ya podés cursarla. Gris con candado: te falta algo. Las optativas llevan la etiqueta violeta Optativa.',
   },
   {
     id: 'tocar',
     icono: 'hand-left-outline',
     titulo: 'Tocá una materia',
-    texto: 'Se marcan en azul todas las líneas de lo que necesitás desde el inicio y de lo que te habilita. Abajo te lo explicamos en palabras y podés abrir la materia.',
+    texto: 'Se marca toda la rama: en celeste lo que necesitás desde el inicio y en turquesa lo que te habilita. Si mantenés apretada una materia, aparece una ventana con el detalle; al soltar, se va.',
   },
   {
     id: 'mover',
