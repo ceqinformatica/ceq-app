@@ -181,9 +181,7 @@ export function Bloqueo() {
           </View>
           <View style={est.abajo}>
             <Mensaje texto={error} forma="linea" />
-            <Pressable onPress={sinPin} accessibilityRole="button" style={{ alignSelf: 'center', padding: espacio.m, marginTop: espacio.s }}>
-              <Text style={est.enlace}>{metodos?.bio ? `Seguir solo con la ${metodos.nombreBio}` : 'Seguir sin PIN'}</Text>
-            </Pressable>
+            <Boton texto={metodos?.bio ? `Seguir solo con la ${metodos.nombreBio}` : 'Seguir sin PIN'} variante="suave" onPress={sinPin} />
           </View>
         </ScrollView>
       </Fondo>
@@ -206,13 +204,9 @@ export function Bloqueo() {
           {metodos && !conPinActivo && <Boton texto="Desbloquear" onPress={conBiometria} />}
           {conPinActivo && bloqueoTotal && <Boton texto="Crear un PIN nuevo" onPress={() => { setError(null); setVista('recuperar'); }} />}
           {conPinActivo && !bloqueoTotal && (
-            <Pressable onPress={() => { setError(null); setVista('recuperar'); }} accessibilityRole="button" style={{ alignSelf: 'center', padding: espacio.m }}>
-              <Text style={[est.enlace, { fontFamily: fuentes.bold, fontSize: 15, textDecorationLine: 'underline' }]}>¿Olvidaste tu PIN?</Text>
-            </Pressable>
+            <Boton texto="¿Olvidaste tu PIN?" icono="key-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={() => { setError(null); setVista('recuperar'); }} />
           )}
-          <Pressable onPress={async () => setError(await salir())} accessibilityRole="button" style={{ alignSelf: 'center', padding: espacio.m, marginTop: espacio.xs }}>
-            <Text style={est.enlace}>Cerrar sesión</Text>
-          </Pressable>
+          <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" onPress={async () => setError(await salir())} />
         </View>
   );
 
@@ -280,7 +274,6 @@ const est = crearEstilos(() => ({
   abajo: { width: '100%', maxWidth: 420, alignSelf: 'center', marginTop: espacio.l } as ViewStyle,
   titulo: { fontFamily: fuentes.bold, fontSize: 28, color: colores.texto, textAlign: 'center', letterSpacing: -0.4 },
   sub: { fontFamily: fuentes.regular, fontSize: 14.5, color: colores.textoSuave, marginTop: espacio.s, textAlign: 'center' },
-  enlace: { fontFamily: fuentes.semibold, fontSize: 14.5, color: colores.marino, textAlign: 'center' },
   huella: {
     marginTop: espacio.s, marginBottom: espacio.l, width: 84, height: 84, borderRadius: 42, backgroundColor: fondos.tarjeta,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colores.linea,

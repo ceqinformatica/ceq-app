@@ -104,9 +104,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
       {modo === 'opuesto' && (
         <>
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Necesitás tener las prácticas aprobadas y la asistencia cumplida (Art. 7 c). Se abre si alguien se inscribe: la inscripción se hace con un formulario en Mesa de Entrada.</Text>
-          <Pressable accessibilityRole="link" onPress={() => router.push('/tramite/clave:semestre-opuesto')} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
-            <Text style={[s.filaDetalle, { color: colores.marino, textDecorationLine: 'underline' }]}>Ver el trámite de semestre opuesto</Text>
-          </Pressable>
+          <Boton texto="Ver el trámite de semestre opuesto" icono="document-text-outline" variante="suave" compacto onPress={() => router.push('/tramite/clave:semestre-opuesto')} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.s }} />
         </>
       )}
       {confirmar && (
@@ -128,9 +126,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
         deshabilitado={!modo || (modo === 'opuesto' && !opuesto.puede)}
       />
       {confirmar && (
-        <Pressable accessibilityRole="button" onPress={() => setConfirmar(false)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: 6 }}>
-          <Text style={[s.filaDetalle, { color: colores.marino, textDecorationLine: 'underline' }]}>Cancelar</Text>
-        </Pressable>
+        <Boton texto="Cancelar" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={() => setConfirmar(false)} />
       )}
       <Mensaje texto={error} />
     </View>

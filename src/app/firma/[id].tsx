@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { pct, resumenFirma, semaforoVisible } from '../../components/academico';
 import { BarraProgreso } from '../../components/graficos';
 import {
-  AvisoSinConexion, BarraSuperior, Boton, Cargando, Contador, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta,
+  AvisoSinConexion, BarraSuperior, Boton, Cargando, Contador, Enlace, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta,
 } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
@@ -489,14 +489,6 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
       )}
       <Mensaje texto={error} />
     </Tarjeta>
-  );
-}
-
-function Enlace({ texto: t, onPress }: { texto: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8} style={{ paddingVertical: 6, marginTop: 4, alignSelf: 'flex-start' }}>
-      <Text style={[s.filaDetalle, { color: colores.marino, textDecorationLine: 'underline' }]}>{t}</Text>
-    </Pressable>
   );
 }
 

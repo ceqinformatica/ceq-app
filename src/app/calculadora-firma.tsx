@@ -4,11 +4,11 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { pct } from '../components/academico';
 import { BarraProgreso } from '../components/graficos';
-import { BarraSuperior, Campo, EvitaTeclado, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
+import { BarraSuperior, Campo, Enlace, EvitaTeclado, Pantalla, s, Segmentado, Seccion, Tarjeta, Titulo } from '../components/ui';
 import { useTema } from '../context/TemaProvider';
 import { REGLA_POR_DEFECTO } from '../datos/academico';
 import { evaluarFirma, promedioFirma, type Evaluacion } from '../lib/firma';
-import { finalNecesario } from '../lib/reglamento-fcq';
+import { TarjetaNotaNecesaria } from '../components/finales';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/firma'));
@@ -21,9 +21,10 @@ function leer(t: string): number | null {
 
 export default function CalculadoraFirma() {
   useTema();
-  const [cantidad, setCantidad] = useState<'2' | '3' | '4'>('3');
+  // Arranca con 2 casilleros; se agregan hasta 4. Los vacíos no cuentan: se calcula con los parciales que escribas.
+  const [casilleros, setCasilleros] = useState(2);
   const [parcialesTodos, setParciales] = useState(['', '', '', '']);
-  const parciales = parcialesTodos.slice(0, Number(cantidad));
+  const parciales = parcialesTodos.slice(0, casilleros).filter((t) => leer(t) != null);
   const [conLab, setConLab] = useState<'si' | 'no'>('no');
   const [lab, setLab] = useState('');
   const [asistencia, setAsistencia] = useState('');
@@ -49,54 +50,47 @@ export default function CalculadoraFirma() {
       asistencia: { clasesDictadas: 100, clasesAsistidas: asis ?? 100 },
       asistenciaLab: tieneLab && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? { clasesDictadas: 100, clasesAsistidas: asisLab ?? 100 } : null,
     });
-    const todasCargadas = evaluaciones.every((e) => e.rendida);
+    const todasCargadas = parciales.length > 0 && evaluaciones.every((e) => e.rendida);
     const prom = todasCargadas ? promedioFirma(resultado, { pesoLabPromedio: REGLA_POR_DEFECTO.pesoLabPromedio }) : null;
     const hayDatos = evaluaciones.some((e) => e.rendida);
     return { resultado, prom, hayDatos, todasCargadas };
-  }, [parcialesTodos, cantidad, conLab, lab, asistencia, asistenciaLab]);
+  }, [parcialesTodos, casilleros, conLab, lab, asistencia, asistenciaLab]);
 
   const { resultado, prom, hayDatos } = r;
   const faltaAsis = leer(asistencia) == null || (conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && leer(asistenciaLab) == null);
   const llegaPorNotas = resultado.firma && prom != null;
   const llega = llegaPorNotas && !faltaAsis;
-  const final = prom != null ? finalNecesario(prom) : null;
   const sinLlegar = hayDatos && r.todasCargadas && !resultado.firma;
   const color = llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
   const fondo = llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
-  const titulo = !hayDatos ? 'Cargá algunas notas' : llegaPorNotas && faltaAsis ? 'Llega por notas: falta tu asistencia' : llega ? '¡Llega a la firma!' : sinLlegar ? 'No alcanza la firma' : 'Todavía falta cargar';
-  const falta = resultado.teoria.necesario != null && !resultado.teoria.asegurado ? `Necesita ${pct(resultado.teoria.necesario)} en lo que falta de teoría.` : null;
+  const titulo = !hayDatos ? 'Cargá algunas notas' : llegaPorNotas && faltaAsis ? 'Llegás por notas: falta tu asistencia' : llega ? '¡Llegás a la firma!' : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
   const detalle = !hayDatos
-    ? 'Escribí las notas en porcentaje (0 a 100). Lo que dejes vacío cuenta como pendiente.'
+    ? 'Escribí las notas en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
     : llegaPorNotas && faltaAsis
-      ? `Con estas notas firmaría con ${pct(prom)}, pero falta confirmar la asistencia: necesita al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos` : ''}.`
+      ? `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos` : ''}.`
     : llega
-      ? `Firma con ${pct(prom)}.${final != null ? ` Para aprobar necesita ${pct(final)} en el final.` : ''}`
-      : falta ?? (sinLlegar ? 'Con estos datos no llega al mínimo (revisá notas y asistencia).' : 'Completá todas las notas para ver el promedio de firma.');
+      ? `Con lo que cargaste firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
+      : (sinLlegar ? 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
 
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
 
   return (
     <EvitaTeclado>
       <Pantalla>
-        <BarraSuperior titulo="Calculá una firma" onVolver={volver} />
-        <Tarjeta variante="celeste">
-          <View style={{ flexDirection: 'row', gap: espacio.s }}>
-            <Ionicons name="information-circle" size={20} color={colores.marino} />
-            <Text style={[s.cuerpo, { flex: 1, fontSize: 14 }]}>
-              Probá cualquier materia sin cargar tus exámenes, la tuya o la de otra persona. No se guarda nada. Usa el reglamento general de la FCQ.
-            </Text>
-          </View>
-        </Tarjeta>
+        <BarraSuperior titulo="Calculadora" onVolver={volver} />
+        <Titulo sub="Probá cualquier materia, la tuya o la de otra persona. No se guarda nada. Usa el reglamento general de la FCQ.">Calculá una firma</Titulo>
 
         <Seccion icono="document-text-outline">Parciales de teoría</Seccion>
         <Tarjeta>
-          <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>¿Cuántos parciales tiene la materia?</Text>
-          <Segmentado opciones={[{ valor: '2', texto: '2' }, { valor: '3', texto: '3' }, { valor: '4', texto: '4' }]} valor={cantidad} onCambio={setCantidad} estilo={{ marginBottom: espacio.m }} />
+          <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Escribí solo los parciales que ya rendiste. No hace falta completar todos.</Text>
           <View style={est.fila}>
-            {parciales.map((t, i) => (
+            {parcialesTodos.slice(0, casilleros).map((t, i) => (
               <Campo key={i} etiqueta={`Parcial ${i + 1} (%)`} value={t} onChangeText={(x) => setParcial(i, x)} keyboardType="decimal-pad" placeholder="Sin rendir" estilo={{ flex: 1 }} maxLength={5} />
             ))}
           </View>
+          {casilleros < 4 && (
+            <Enlace texto="+ Agregar otro parcial" onPress={() => setCasilleros((c) => Math.min(4, c + 1))} />
+          )}
           <Campo etiqueta="Asistencia a teoría (%)" ayuda="Si no la escribís, el resultado queda a confirmar con tu asistencia." value={asistencia} onChangeText={setAsistencia} keyboardType="decimal-pad" placeholder="Ej. 85" maxLength={5} />
         </Tarjeta>
 
@@ -129,6 +123,12 @@ export default function CalculadoraFirma() {
             {resultado.laboratorio && <Barra titulo="Laboratorio" valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
             <Barra titulo="Asistencia" valor={leer(asistencia)} minimo={resultado.asistencia.minimo} />
           </Tarjeta>
+        )}
+        {llegaPorNotas && prom != null && (
+          <>
+            <Seccion icono="school-outline">Qué necesitás en el final</Seccion>
+            <TarjetaNotaNecesaria firma={prom} />
+          </>
         )}
       </Pantalla>
     </EvitaTeclado>

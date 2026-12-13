@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { nombreEstadoMateria, nombreNivel, pct, SelectorEstado, type VistaMateria } from '../../components/academico';
 import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
@@ -110,7 +110,8 @@ export default function DetalleMateria() {
   const [verTablaFinal, setVerTablaFinal] = useState(false);
   const verParciales = (vista === 'firmada' || vista === 'cursando') && !seminario;
   // Se calcula siempre en Parciales: con firma guardada sirve para avisar si dejó de coincidir.
-  const estimar = verParciales;
+  // En Finales también, para ofrecer la firma estimada sin pedirla de nuevo.
+  const estimar = verParciales || (vista === 'finales' && !seminario);
   // Las evaluaciones cargadas, para la lista de la pestaña Parciales.
   // Estados explícitos: cargando (null o de otra materia), lista, o error con reintento.
   const [evaluaciones, setEvaluaciones] = useState<{ id: string; lista: EvaluacionDb[] | null; error?: string } | null>(null);
@@ -130,7 +131,7 @@ export default function DetalleMateria() {
   };
 
   useEffect(() => {
-    if (!verParciales || !malla || !id) return;
+    if (!estimar || !malla || !id) return;
     let vivo = true;
     setEvaluaciones((e) => (e?.id === id && e.error ? null : e));
     cargarFirmas([id])
@@ -180,7 +181,7 @@ export default function DetalleMateria() {
     return () => {
       vivo = false;
     };
-  }, [verParciales, estimar, malla, id, intentoEvaluaciones]);
+  }, [estimar, malla, id, intentoEvaluaciones]);
   const notaNum = seminario || notaTxt.trim() === '' ? null : Number(notaTxt.replace(',', '.'));
   // Art. 58: la calificación final es un número entero de 2 a 5.
   const notaValida = notaNum == null || (Number.isInteger(notaNum) && notaNum >= 2 && notaNum <= 5);
@@ -326,12 +327,10 @@ export default function DetalleMateria() {
       ) : (
         <>
           {/* El estado va aparte de las secciones: Parciales y Finales son pantallas, Pendiente y Cursando son el estado. */}
-          <Tarjeta>
+          <Tarjeta onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} etiqueta={`Estado: ${nombreEstadoMateria(claveEstado, c.nombre)}. Cambiar`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={s.cuerpo}>Estado: <Text style={{ fontFamily: fuentes.semibold }}>{nombreEstadoMateria(claveEstado, c.nombre)}</Text></Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Cambiar estado de la materia" onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} hitSlop={14}>
-                <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.azul }}>Cambiar</Text>
-              </Pressable>
+              <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} />
             </View>
           </Tarjeta>
           <SelectorEstado valor={vista === 'cursando' ? 'firmada' : vista} onCambio={(v) => { if (!(v === 'firmada' && vista === 'cursando')) cambiarVista(v); }} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
@@ -391,10 +390,12 @@ export default function DetalleMateria() {
             semestreOpuesto={actual?.semestreOpuesto}
             anioPlan={malla?.plan?.anio}
             firma={firmaGuardada}
+            firmaEstimada={firmaEstimada?.id === materia.id && !firmaEstimada.error && firmaEstimada.puede ? firmaEstimada.valor : null}
             aprobada={actual?.estado === 'aprobada'}
             firmada={actual?.estado === 'firmada'}
             onGuardado={() => recargar()}
             onSoloNota={sinFinalesCargados ? () => elegirSoloNota(true) : undefined}
+            onIrAParciales={() => cambiarVista(actual?.estado === 'cursando' || actual?.estado == null || actual?.estado === 'pendiente' ? 'cursando' : 'firmada')}
           />
         </>
       )}
@@ -646,9 +647,7 @@ export default function DetalleMateria() {
                 </View>
               </Tarjeta>
             ) : (
-              <Pressable accessibilityRole="button" onPress={() => setConfirmarFirmaManual(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.xs }}>
-                <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>Ya tengo la firma (sin cargar parciales)</Text>
-              </Pressable>
+              <Boton texto="Ya tengo la firma (sin cargar parciales)" icono="checkmark" variante="suave" compacto onPress={() => setConfirmarFirmaManual(true)} estilo={{ alignSelf: 'flex-start', marginTop: espacio.s }} />
             )
           )}
           {guardado !== 'firmada' && finalesAprobados.length > 0 && (
@@ -659,10 +658,7 @@ export default function DetalleMateria() {
           )}
           {/* Mientras no llega a la firma, la tabla del final queda plegada para no sumar ruido. */}
           {!llegaAFirma && !verTablaFinal ? (
-            <Pressable accessibilityRole="button" onPress={() => setVerTablaFinal(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginTop: espacio.l, flexDirection: 'row', alignItems: 'center', gap: espacio.xs }}>
-              <Ionicons name="calculator-outline" size={18} color={colores.azul} />
-              <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.azul }}>Ver cuánto necesitarías en el final</Text>
-            </Pressable>
+            <Boton texto="Ver cuánto necesitarías en el final" icono="calculator-outline" variante="suave" compacto onPress={() => setVerTablaFinal(true)} estilo={{ alignSelf: 'flex-start', marginTop: espacio.l }} />
           ) : (
             <>
           <Seccion icono="calculator-outline" estilo={{ marginTop: espacio.l }}>¿Cuánto necesitás en el final?</Seccion>

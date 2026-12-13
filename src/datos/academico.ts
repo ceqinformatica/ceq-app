@@ -512,6 +512,17 @@ export async function cargarFinales(materiaId: string): Promise<ExamenFinalDb[]>
   return (data ?? []) as ExamenFinalDb[];
 }
 
+/** Todos los finales con nota 1 de la cuenta, de cualquier materia (para verlos y quitarlos desde Estadísticas). */
+export async function cargarAplazos(): Promise<ExamenFinalDb[]> {
+  if (MODO_DEMO) {
+    await esperar(100);
+    return db.finales.filter((f) => (f.tipo ?? 'final') === 'final' && f.nota != null && f.nota < 2);
+  }
+  const { data, error } = await supabase.from('examenes_finales').select('*').eq('tipo', 'final').lt('nota', 2).order('periodo').order('llamado');
+  lanzar(error);
+  return (data ?? []) as ExamenFinalDb[];
+}
+
 export const ERROR_REGU_TRAS_FINAL = 'Ya rendiste un final: después no se puede rendir Recu ni Regu. Si te equivocaste, corregí ese resultado.';
 const ERROR_UN_RECU_O_REGU = 'Ya usaste el Recu o la Regu en otro semestre de esta cursada. Se usa uno solo.';
 export const ERROR_DESACTUALIZADO = 'Ese resultado cambió en otro dispositivo. Volvé a abrir la materia para ver lo último.';
