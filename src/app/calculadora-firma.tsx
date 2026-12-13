@@ -63,15 +63,14 @@ export default function CalculadoraFirma() {
   const sinLlegar = hayDatos && r.todasCargadas && !resultado.firma;
   const color = llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
   const fondo = llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
-  const titulo = !hayDatos ? 'Cargá algunas notas' : llegaPorNotas && faltaAsis ? 'Llega por notas: falta tu asistencia' : llega ? '¡Llega a la firma!' : sinLlegar ? 'No alcanza la firma' : 'Todavía falta cargar';
-  const falta = resultado.teoria.necesario != null && !resultado.teoria.asegurado ? `Necesita ${pct(resultado.teoria.necesario)} en lo que falta de teoría.` : null;
+  const titulo = !hayDatos ? 'Cargá algunas notas' : llegaPorNotas && faltaAsis ? 'Llegás por notas: falta tu asistencia' : llega ? '¡Llegás a la firma!' : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
   const detalle = !hayDatos
     ? 'Escribí las notas en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
     : llegaPorNotas && faltaAsis
-      ? `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesita al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos` : ''}.`
+      ? `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos` : ''}.`
     : llega
-      ? `Firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
-      : falta ?? (sinLlegar ? 'Con estos datos no llega al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.' : 'Completá todas las notas para ver el promedio de firma.');
+      ? `Con lo que cargaste firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
+      : (sinLlegar ? 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
 
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
 
@@ -79,7 +78,7 @@ export default function CalculadoraFirma() {
     <EvitaTeclado>
       <Pantalla>
         <BarraSuperior titulo="Calculadora" onVolver={volver} />
-        <Titulo sub="Probá cualquier materia, la tuya o la de otra persona. No se guarda nada.">Calculá una firma</Titulo>
+        <Titulo sub="Probá cualquier materia, la tuya o la de otra persona. No se guarda nada. Usa el reglamento general de la FCQ.">Calculá una firma</Titulo>
 
         <Seccion icono="document-text-outline">Parciales de teoría</Seccion>
         <Tarjeta>
