@@ -29,7 +29,6 @@ import { calificacionFinal, CONCEPTO, finalesNecesarios, finalNecesario, type No
 import type { ExamenFinalDb } from '../lib/tipos-db';
 import { colores, espacio, fondos, fuentes, radio } from '../tema';
 import { pct } from './academico';
-import { EnlaceGlosario } from './Glosario';
 import { Boton, Campo, Enlace, Hoja, Insignia, Mensaje, Opcion, s, Seccion, Segmentado, Tarjeta } from './ui';
 import { vibrar } from './movimiento';
 import { CampoFechaHora, leerTextoFecha, textoFecha } from './fecha';
@@ -63,7 +62,7 @@ type QuePaso = 'nota' | 'aplazo' | 'espera' | 'ausente';
 /** Hoja de resultado: null cerrada; `fila` null para uno nuevo. */
 type HojaAbierta = { fila: ExamenFinalDb | null } | null;
 
-export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria, aprobada, firmada, onGuardado, onSoloNota, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
+export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria, firmaEstimada, aprobada, firmada, onGuardado, onSoloNota, onIrAParciales, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
   materiaId: string;
   /** Antes de guardar una firma: por qué no se puede (notas que no la respaldan) o null. */
   validarFirma?: () => Promise<string | null>;
@@ -76,6 +75,8 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   periodoFirma?: string | null;
   /** Promedio de firma guardado (0 a 100), o null. */
   firma: number | null;
+  /** Firma calculada con los parciales de Parciales, todavía sin guardar. */
+  firmaEstimada?: number | null;
   /** Ya aprobada: no se ofrece volver a cursar. */
   aprobada?: boolean;
   /** La materia está firmada: en el semestre opuesto conserva la firma y sus parciales. */
@@ -84,10 +85,15 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   onGuardado: (firma: number | null) => void;
   /** Aprobada sin los finales: cargar solo la nota (fila al final). */
   onSoloNota?: () => void;
+  /** Abre la pestaña Parciales de esta misma materia. */
+  onIrAParciales?: () => void;
 }) {
   // La firma recién guardada acá aparece al toque, sin esperar la recarga.
   const [firmaNueva, setFirmaNueva] = useState<number | null>(null);
-  const firma = firmaGuardadaEnMateria ?? firmaNueva;
+  const firma = firmaGuardadaEnMateria ?? firmaNueva ?? firmaEstimada ?? null;
+  // Sin firma y sin estar firmada: se arma en Parciales. Ya firmada (o con laboratorio combinado) se puede escribir el porcentaje acá.
+  const irAParciales = firma == null && !!onIrAParciales && !firmada;
+  const esEstimada = firmaGuardadaEnMateria == null && firmaNueva == null && firmaEstimada != null;
   const [todos, setTodos] = useState<ExamenFinalDb[] | null>(null);
   const [msg, setMsg] = useState<{ texto: string; tipo: 'error' | 'exito' } | null>(null);
   const [hoja, setHoja] = useState<HojaAbierta>(null);
@@ -96,6 +102,8 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   const [verNecesito, setVerNecesito] = useState(false);
   // Aviso cuando los 3 llamados de este semestre ya están cargados.
   const [hojaLlena, setHojaLlena] = useState(false);
+  // Un final de antes de recursar: no se edita, pero sí se puede eliminar.
+  const [anteriorAbierto, setAnteriorAbierto] = useState<ExamenFinalDb | null>(null);
 
   const recargar = useCallback(
     () => cargarFinales(materiaId).then(setTodos).catch((e) => setMsg({ tipo: 'error', texto: textoError(e, 'No se pudieron cargar los finales.') })),
@@ -190,25 +198,28 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
           </Text>
           {pendiente && !recursar && <Insignia texto="Esperás una nota" />}
         </View>
-        <EnlaceGlosario texto="¿Qué son los finales disponibles?" />
           </>
         )}
         {!aprobada && !recursar && (
           <>
             <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginVertical: espacio.m }} />
-            <Pressable accessibilityRole="button" accessibilityLabel={firma == null ? 'Cargar tu firma' : `Tu firma ${pct(firma)}. Cambiar`} onPress={() => setHojaFirma(true)} hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
+            <Pressable accessibilityRole="button" accessibilityLabel={firma == null ? (irAParciales ? 'Todavía sin firma. Ir a Parciales' : 'Cargar tu firma') : esEstimada ? `Firma estimada con tus parciales: ${pct(firma)}. Guardarla` : `Tu firma ${pct(firma)}. Cambiar`} onPress={() => (irAParciales ? onIrAParciales!() : setHojaFirma(true))} hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
               <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>Firma</Text>
-              <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.marino }}>{firma == null ? 'Cargar' : pct(firma)}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: firma == null ? colores.textoSuave : colores.marino }}>{firma == null ? (irAParciales ? 'Ir a Parciales' : 'Cargar') : pct(firma)}</Text>
+                <Ionicons name="chevron-forward" size={16} color={colores.textoSuave} />
+              </View>
             </Pressable>
             <Text style={[s.filaDetalle, { marginTop: 2 }]}>
-              {firma == null ? 'Con qué porcentaje firmaste la materia. Con ese dato calculamos qué nota necesitás en el final.' : 'Tu porcentaje de firma. Tocá para cambiarlo.'}
+              {firma == null ? (irAParciales ? 'Todavía no hay una firma calculada: se arma con tus parciales en Parciales.' : 'Escribí el porcentaje con el que firmaste para calcular qué nota necesitás.') : esEstimada ? 'Calculada con tus parciales; todavía no está guardada. Tocá para guardarla.' : 'Tu porcentaje de firma. Tocá para cambiarlo.'}
             </Text>
+            {irAParciales && <Enlace icono="create-outline" texto="Ya sé mi porcentaje de firma" onPress={() => setHojaFirma(true)} />}
             {firma != null && (
               <>
                 <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginVertical: espacio.m }} />
                 <Pressable accessibilityRole="button" accessibilityState={{ expanded: verNecesito }} onPress={() => setVerNecesito(!verNecesito)} hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
-                  <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.marino }}>Qué necesito para aprobar</Text>
-                  <Ionicons name={verNecesito ? 'remove' : 'add'} size={20} color={colores.marino} />
+                  <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>Qué necesito para aprobar</Text>
+                  <Ionicons name={verNecesito ? 'chevron-up' : 'chevron-down'} size={16} color={colores.textoSuave} />
                 </Pressable>
                 {verNecesito && (
                   <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
@@ -238,7 +249,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
             tipo="info"
             texto={`Según tus registros usaste llamados en ${porConfirmar.periodos.map(nombreSemestre).join(' y ').toLowerCase()} sin aprobar. La firma vence después de dos periodos en que se ofrece la materia (Art. 49 y 62), y eso no lo sabemos: confirmalo en Secretaría Académica. Si te dijeron que venció, recursá desde acá.`}
           />
-          <Enlace texto="Me confirmaron que venció: volver a cursar" onPress={() => setHojaRecursar('obligatoria')} />
+          <Enlace ancho texto="Me confirmaron que venció: volver a cursar" onPress={() => setHojaRecursar('obligatoria')} />
         </>
       )}
       {recursar && <Boton texto="Recursar materia" onPress={() => setHojaRecursar('obligatoria')} estilo={{ marginTop: espacio.m }} />}
@@ -247,7 +258,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
       {!aprobada && !recursar && pendiente && <Boton texto="Completar nota" icono="create-outline" onPress={() => setHoja({ fila: pendiente })} estilo={{ marginTop: espacio.m }} />}
       {puedeRegistrar && <Boton texto="Registrar resultado" icono="add" onPress={() => (semestreLleno ? setHojaLlena(true) : setHoja({ fila: null }))} estilo={{ marginTop: espacio.m }} />}
       {/* Única alternativa a "Registrar resultado": quien solo sabe su nota final. */}
-      {todos != null && !aprobada && !recursar && onSoloNota && <Enlace texto="Solo sé mi nota final" onPress={onSoloNota} />}
+      {todos != null && !aprobada && !recursar && onSoloNota && <Enlace ancho texto="Solo sé mi nota final" onPress={onSoloNota} />}
 
       <Seccion icono="time-outline">Historial</Seccion>
       {todos == null && <Tarjeta><Text style={s.filaDetalle}>Cargando…</Text></Tarjeta>}
@@ -266,7 +277,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
                 ultima={i === g.filas.length - 1}
                 conLinea={i < g.filas.length - 1}
                 // El Recu y la Regu se cambian desde Parciales.
-                onPress={() => (esParcialEnFinales(f) ? router.push(`/firma/${materiaId}`) : setHoja({ fila: f }))}
+                onPress={() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : router.push(`/firma/${materiaId}`)) : setHoja({ fila: f }))}
               />
             ))}
           </Tarjeta>
@@ -276,11 +287,11 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         <View>
           <View style={{ marginTop: espacio.m, marginBottom: espacio.xs, marginLeft: 4 }}>
             <Text style={{ fontFamily: fuentes.bold, fontSize: 16, color: colores.texto }} accessibilityRole="header">Cuando cursaste antes</Text>
-            <Text style={s.filaDetalle}>Las notas siguen en tu promedio. No gastan los llamados de ahora.</Text>
+            <Text style={s.filaDetalle}>Las notas siguen en tu promedio. No gastan los llamados de ahora. Tocá una para eliminarla si la cargaste por error.</Text>
           </View>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {anteriores.map((f, i) => (
-              <FilaResultado key={f.id} f={f} ultima={i === anteriores.length - 1} conLinea={i < anteriores.length - 1} soloLectura />
+              <FilaResultado key={f.id} f={f} ultima={i === anteriores.length - 1} conLinea={i < anteriores.length - 1} onPress={() => setAnteriorAbierto(f)} />
             ))}
           </Tarjeta>
         </View>
@@ -305,12 +316,13 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
               onPress={() => {
                 setHojaLlena(false);
                 // Abrir lo siguiente cuando esta ventana ya se cerró (en iOS dos Modal juntos fallan).
-                setTimeout(() => (esParcialEnFinales(f) ? router.push(`/firma/${materiaId}`) : setHoja({ fila: f })), 350);
+                setTimeout(() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : router.push(`/firma/${materiaId}`)) : setHoja({ fila: f })), 350);
               }}
             />
           ))}
         </Tarjeta>
         <Enlace
+          ancho
           texto="Cargar un resultado en otro semestre"
           onPress={() => {
             setHojaLlena(false);
@@ -325,6 +337,16 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         </View>
         <View style={{ height: espacio.l }} />
       </Hoja>
+
+      <HojaAnterior
+        fila={anteriorAbierto}
+        materiaId={materiaId}
+        onCerrar={() => setAnteriorAbierto(null)}
+        onBorrado={(m) => {
+          setAnteriorAbierto(null);
+          alGuardar(m);
+        }}
+      />
 
       <HojaResultado
         abierta={hoja}
@@ -406,8 +428,8 @@ function BarrasLlamados({ finales }: { finales: ExamenFinalDb[] }) {
     <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.m }} accessible={false}>
       {Array.from({ length: LLAMADOS_POR_MATERIA }, (_, i) => {
         const f = usados[i];
-        const color = !f ? fondos.relleno : (f.tipo ?? 'final') === 'final' && (f.nota ?? 1) < 2 ? colores.rojo : colores.marino;
-        return <View key={i} style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: color }} />;
+        const color = !f ? fondos.cielo : (f.tipo ?? 'final') === 'final' && (f.nota ?? 1) < 2 ? colores.rojo : colores.marino;
+        return <View key={i} style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: color, borderWidth: f ? 0 : 1.5, borderColor: colores.marino }} />;
       })}
     </View>
   );
@@ -440,10 +462,56 @@ function FilaResultado({ f, ultima, conLinea, onPress, soloLectura }: { f: Exame
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{titulo}</Text>
         <Text style={[s.filaDetalle, { marginTop: 2 }]}>{partes.join(' · ')}</Text>
-        {f.tipo === 'pendiente' && <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino, marginTop: 2 }}>Completar nota</Text>}
+        {f.tipo === 'pendiente' && <View style={{ alignSelf: 'flex-start', marginTop: espacio.xs }}><Insignia texto="Completar nota" icono="create-outline" fondo={fondos.cielo} /></View>}
       </View>
       {!soloLectura && <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} style={{ marginTop: 5 }} />}
     </Pressable>
+  );
+}
+
+/** Un final de una cursada anterior: se ve y se puede eliminar (deja de contar en el promedio). */
+function HojaAnterior({ fila, materiaId, onCerrar, onBorrado }: { fila: ExamenFinalDb | null; materiaId: string; onCerrar: () => void; onBorrado: (mensaje: string) => void }) {
+  const [confirmando, setConfirmando] = useState(false);
+  const [borrando, setBorrando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setConfirmando(false);
+    setError(null);
+  }, [fila]);
+  const borrar = async () => {
+    if (!fila) return;
+    setBorrando(true);
+    setError(null);
+    try {
+      await borrarResultadoFinal(materiaId, fila);
+      onBorrado('Listo, lo quitamos del historial y de tu promedio.');
+    } catch (e) {
+      setError(textoError(e, 'No se pudo borrar.'));
+    } finally {
+      setBorrando(false);
+    }
+  };
+  const esParcial = fila != null && esParcialEnFinales(fila);
+  return (
+    <Hoja visible={fila != null} titulo="Final de antes" onCerrar={onCerrar}>
+      {fila && (
+        <>
+          <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>{tituloResultado(fila)}</Text>
+          <Text style={[s.filaDetalle, { marginTop: 2, marginBottom: espacio.m }]}>De cuando cursaste antes. Cuenta en tu promedio, pero no gasta los llamados de ahora.</Text>
+          {esParcial && <Mensaje tipo="info" texto="El Recu y la Regu quedan como registro de la cursada anterior." />}
+          <Mensaje texto={error} />
+          {!esParcial && !confirmando && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => setConfirmando(true)} />}
+          {!esParcial && confirmando && (
+            <View>
+              <Mensaje tipo="info" texto={`¿Eliminar "${tituloResultado(fila)}" del historial? Dejará de contar en tu promedio. No se puede deshacer.`} />
+              <Boton texto="Sí, eliminar" variante="peligro" icono="trash-outline" onPress={borrar} cargando={borrando} />
+              <Boton texto="No, conservarlo" variante="fantasma" onPress={() => setConfirmando(false)} deshabilitado={borrando} estilo={{ marginTop: espacio.s }} />
+            </View>
+          )}
+        </>
+      )}
+      <View style={{ height: espacio.l }} />
+    </Hoja>
   );
 }
 
@@ -519,6 +587,10 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   const yaAprobo = otros.some((f) => (f.tipo ?? 'final') === 'final' && f.nota != null && f.nota >= 2);
   const valido = (quePaso !== 'nota' || valorValido) && fechaValida(fecha) && !(ocupado && esParcialEnFinales(ocupado)) && !pasaDeLlamados;
 
+  const motivoNoGuardar = quePaso === 'nota' && !valorValido
+    ? (conPorcentaje ? 'Escribí tu porcentaje del final (0 a 100) para guardar.' : 'Escribí tu nota (1 a 5) para guardar.')
+    : null;
+
   const guardar = async () => {
     if (!valido) return;
     setGuardando(true);
@@ -579,22 +651,46 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       visible={abierta != null}
       titulo={fila?.tipo === 'pendiente' ? 'Completar nota' : fila ? 'Editar resultado' : 'Registrar resultado'}
       onCerrar={onCerrar}
-      pie={<Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} deshabilitado={!valido} />}
+      pie={
+        <>
+          {!valido && motivoNoGuardar ? <Text style={[s.filaDetalle, { textAlign: 'center', marginBottom: espacio.xs }]}>{motivoNoGuardar}</Text> : null}
+          <Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} deshabilitado={!valido} />
+        </>
+      }
     >
       {!sinUbicar && (
         <>
-        <Text style={s.filaDetalle}>{periodo === periodoNuevo ? 'Este semestre' : 'Semestre'}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: espacio.s, flexWrap: 'wrap' }}>
-          <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{nombreSemestre(periodo)}</Text>
-          {periodos.length > 1 && (
-            <Pressable accessibilityRole="button" onPress={() => setEligiendoSemestre(!eligiendoSemestre)} hitSlop={8}>
-              <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>{eligiendoSemestre ? 'Listo' : 'Cambiar'}</Text>
-            </Pressable>
-          )}
-        </View>
         {(() => {
           const op = esSemestreOpuesto(nivel, periodo) ?? (semestreOpuesto && periodo === periodoNuevo ? true : null);
-          return op == null ? null : <Text style={s.filaDetalle}>{op ? 'Semestre opuesto para esta materia' : 'Semestre normal para esta materia'}</Text>;
+          const aclaracion = op == null ? null : op ? 'Semestre opuesto: no es el semestre en que esta materia se dicta normalmente.' : 'Semestre en que esta materia se dicta normalmente.';
+          const cambiable = periodos.length > 1;
+          const contenido = (
+            <>
+              <Ionicons name="calendar-outline" size={20} color={colores.textoSuave} />
+              <View style={{ flex: 1 }}>
+                <Text style={s.filaDetalle}>{periodo === periodoNuevo ? 'Este semestre' : 'Semestre'}</Text>
+                <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{nombreSemestre(periodo)}</Text>
+                {aclaracion ? <Text style={[s.filaDetalle, { marginTop: 2 }]}>{aclaracion}</Text> : null}
+              </View>
+              {cambiable && <Ionicons name={eligiendoSemestre ? 'chevron-up' : 'chevron-down'} size={18} color={colores.textoSuave} />}
+            </>
+          );
+          // Con un solo semestre posible no hay nada que tocar: se muestra como dato, no como fila.
+          return cambiable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}. Cambiar`}
+              accessibilityState={{ expanded: eligiendoSemestre }}
+              onPress={() => setEligiendoSemestre(!eligiendoSemestre)}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 52, paddingHorizontal: espacio.m, paddingVertical: espacio.s, borderRadius: radio.l, backgroundColor: fondos.relleno, marginBottom: espacio.s, opacity: pressed ? 0.6 : 1 })}
+            >
+              {contenido}
+            </Pressable>
+          ) : (
+            <View accessible accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}${aclaracion ? `. ${aclaracion}` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s }}>
+              {contenido}
+            </View>
+          );
         })()}
         {eligiendoSemestre && (
           <View style={{ marginBottom: espacio.s }}>
@@ -613,8 +709,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           </View>
         )}
 
-        <Text style={[s.etiqueta, { marginTop: espacio.s }]}>Llamado (la fecha de examen dentro del semestre)</Text>
-        <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Cada fecha de examen final del semestre. Tenés hasta 3 finales por materia.</Text>
+        <Text style={[s.etiqueta, { marginTop: espacio.s }]}>Llamado (fecha de examen del semestre)</Text>
+        <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Tenés hasta 3 finales por materia.</Text>
         <Segmentado
           opciones={([1, 2, 3] as const).map((n) => ({ valor: String(n) as '1' | '2' | '3', texto: nombreLlamado(n) }))}
           valor={String(llamado) as '1' | '2' | '3'}
@@ -628,14 +724,13 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
         {ocupado && !esParcialEnFinales(ocupado) && (
           <Mensaje tipo="info" texto={`En ese llamado ya tenés "${tituloResultado(ocupado)}". Al guardar se reemplaza.`} />
         )}
-          {puedeNoRecordar && <Enlace texto="No recuerdo el llamado" onPress={() => setNoRecuerdo(true)} />}
         </>
       )}
       {sinUbicar && (
         <>
           <Mensaje tipo="info" texto="Falta ubicar este final. Lo guardamos sin semestre ni llamado: la nota cuenta en tu promedio, pero no calculamos cuántos finales te quedan hasta que lo ubiques." />
           <View style={{ marginBottom: espacio.m }}>
-            <Enlace texto="Prefiero elegir el semestre y el llamado" onPress={() => setNoRecuerdo(false)} />
+            <Enlace ancho texto="Prefiero elegir el semestre y el llamado" onPress={() => setNoRecuerdo(false)} />
           </View>
         </>
       )}
@@ -643,11 +738,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>¿Qué pasó en ese examen?</Text>
       <Opcion texto="Aplacé (saqué 1)" detalle="Se guarda un 1: gasta un final y baja tu promedio." elegida={quePaso === 'aplazo'} onPress={() => setQuePaso('aplazo')} />
       <Opcion texto="Rendí y tengo la nota" detalle={firma != null ? 'Cargá la nota que sacaste o tu porcentaje.' : 'Cargá la nota que sacaste.'} elegida={quePaso === 'nota'} onPress={() => setQuePaso('nota')} />
-      <Opcion texto="Rendí y espero la nota" elegida={quePaso === 'espera'} onPress={() => setQuePaso('espera')} />
-      <Opcion texto="No rendí" detalle="No es aplazo ni gasta uno de tus 3 finales." elegida={quePaso === 'ausente'} onPress={() => setQuePaso('ausente')} />
-
       {quePaso === 'nota' && (
-        <>
+        <View style={{ marginBottom: espacio.s }}>
           {firma != null && (
             <Segmentado
               opciones={[{ valor: 'nota', texto: 'Cargar la nota' }, { valor: 'porcentaje', texto: 'Cargar el porcentaje' }]}
@@ -681,8 +773,11 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
             </View>
           </View>
           {rendimiento != null && <Text style={[s.filaDetalle, { marginTop: 4 }]}>Nota final {pct2(rendimiento)} (40 % firma + 60 % final)</Text>}
-        </>
+        </View>
       )}
+      <Opcion texto="Rendí y espero la nota" elegida={quePaso === 'espera'} onPress={() => setQuePaso('espera')} />
+      <Opcion texto="No rendí" detalle="No es aplazo ni gasta uno de tus 3 finales." elegida={quePaso === 'ausente'} onPress={() => setQuePaso('ausente')} />
+
       {nota != null && (quePaso === 'aplazo' || quePaso === 'nota') && (
         <Mensaje
           tipo="info"
@@ -706,6 +801,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       />
       {pasaDeLlamados && <Mensaje texto={`Ya registraste los ${LLAMADOS_POR_MATERIA} finales de esta cursada (en semestre normal u opuesto son los mismos). Si uno está mal, corregilo o eliminalo.`} />}
       {yaAprobo && quePaso !== 'ausente' && <Mensaje tipo="info" texto="Ya tenés un final aprobado en esta materia. ¿Seguro que rendiste este?" />}
+      {!sinUbicar && puedeNoRecordar && <Enlace ancho icono="help-circle-outline" texto="No recuerdo el semestre o el llamado" onPress={() => setNoRecuerdo(true)} />}
       <Mensaje texto={error} />
       {importado && fila?.llamado == null && (
         <Boton texto="Es de cuando cursé la materia antes" variante="fantasma" icono="time-outline" onPress={deCursadaAnterior} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />
@@ -867,9 +963,10 @@ export function TarjetaNotaNecesaria({ firma, estimada, aviso, sinDatos, onGuard
               : 'Tu nota final es 40 % de la firma y 60 % del final.'}
           </Text>
           {aviso && <Mensaje tipo="info" texto={aviso} />}
-          <FilaNota nota={1} texto={paraDos == null ? 'Con cualquier nota' : `Menos de ${pct2(paraDos)}`} apagada />
+          <Text style={[s.etiqueta, { marginBottom: espacio.xs }]}>Porcentaje que tenés que sacar en el examen final (sobre 100) para tener cada nota:</Text>
+          <FilaNota nota={1} texto={paraDos == null ? 'Con cualquier nota' : `Menos de ${pct2(paraDos)} en el final`} apagada />
           {tabla.map(({ nota, necesario }) => (
-            <FilaNota key={nota} nota={nota} texto={necesario == null ? 'No alcanza' : `${pct2(necesario)} o más`} apagada={necesario == null} />
+            <FilaNota key={nota} nota={nota} texto={necesario == null ? 'No alcanza' : `${pct2(necesario)} o más en el final`} apagada={necesario == null} />
           ))}
           <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
             El final tiene que llegar al {ajustes().finalMinimo} % para contar; con menos es aplazo.

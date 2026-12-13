@@ -5,7 +5,7 @@
  * en la pestaña Parciales de la materia y en la pantalla de Parciales.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { confirmarAccion } from '../lib/confirmar';
 import { cargarFinales, guardarParcial, borrarParcial, nuevoId, tipoEvaluacion, type NuevaEvaluacion, type TipoEvaluacion } from '../datos/academico';
 import { textoError } from '../lib/errores';
@@ -13,9 +13,9 @@ import { esSemestreOpuesto, nombreSemestre, periodoAnterior, periodoDe, periodoS
 import { esPredefinida } from '../lib/firma-carga';
 import { esRecuperatorio, esRegularizacion } from '../lib/reglamento-fcq';
 import type { EvaluacionDb } from '../lib/tipos-db';
-import { colores, espacio, fuentes } from '../tema';
+import { espacio } from '../tema';
 import { pct } from './academico';
-import { Boton, Campo, Hoja, Mensaje, Opcion, s, Segmentado } from './ui';
+import { Boton, Campo, Enlace, Hoja, Mensaje, Opcion, s, Segmentado } from './ui';
 
 export const ICONO_TIPO: Record<TipoEvaluacion, 'document-text-outline' | 'create-outline' | 'flask-outline' | 'refresh-outline' | 'swap-horizontal-outline'> = {
   parcial: 'document-text-outline',
@@ -282,13 +282,5 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
       {evaluacion && !esPredefinida(evaluacion) && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => confirmarAccion('¿Eliminar esta evaluación?', 'Se borra la nota cargada. No se puede deshacer.', 'Eliminar', borrar)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
       <View style={{ height: espacio.l }} />
     </Hoja>
-  );
-}
-
-function Enlace({ texto: t, onPress }: { texto: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={8}>
-      <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.azul }}>{t}</Text>
-    </Pressable>
   );
 }

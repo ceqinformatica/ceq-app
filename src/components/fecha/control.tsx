@@ -3,7 +3,7 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { colores, espacio, fuentes } from '../../tema';
-import { s } from '../ui';
+import { Boton, s } from '../ui';
 import { fechaLegible, leerTextoFecha, leerTextoHora, textoFecha, textoHora, type PropsControl } from './formato';
 
 /**
@@ -61,13 +61,7 @@ export function ControlFechaHora({ modo, valor, onCambio, etiqueta, placeholder,
             minimumDate={modo === 'date' ? minimo : undefined}
             onValueChange={(_e, d) => elegir(d)}
           />
-          <Pressable
-            onPress={() => { if (!valor) elegir(actual); setAbiertoIos(false); }}
-            accessibilityRole="button"
-            accessibilityLabel="Listo, cerrar selector"
-            hitSlop={8} style={{ paddingVertical: espacio.s }}>
-            <Text style={s.enlace}>Listo</Text>
-          </Pressable>
+          <Boton texto="Listo" icono="checkmark" variante="suave" compacto onPress={() => { if (!valor) elegir(actual); setAbiertoIos(false); }} estilo={{ alignSelf: 'flex-start', marginTop: espacio.s }} />
         </View>
       )}
     </View>

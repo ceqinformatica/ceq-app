@@ -6,7 +6,7 @@ import { pct, semaforoVisible } from '../../components/academico';
 import { Columnas } from '../../components/disposicion';
 import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
 import { BarraProgreso } from '../../components/graficos';
-import { CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
+import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
 import { cargarAgenda, cuentaRegresiva, diaSemanaHoy, diasHasta, hora, horaDe, partesFecha } from '../../datos/agenda';
@@ -195,7 +195,7 @@ export default function Inicio() {
             {datos.firmas.map((m, i) => {
               const c = coloresSemaforo[m.firma ? 'verde' : m.semaforo];
               return (
-                <Pressable key={m.id} onPress={() => router.push(`/firma/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
+                <Pressable key={m.id} onPress={() => router.push(`/materia/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
                   <View style={[est.semaforo, { backgroundColor: c.texto }]} />
                   <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{m.nombre}</Text>
                   <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color: c.texto }]}>{m.firma ? 'Llegás a la firma' : m.teoria != null ? pct(m.teoria) : c.nombre}</Text>
@@ -218,11 +218,10 @@ export default function Inicio() {
             {datos.facultad.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoyPy()} ultima={i === datos.facultad.length - 1} />)}
           </Tarjeta>
           {datos.facultad.some((e) => /ex[aá]menes finales|per[ií]odo de finales/i.test(e.titulo)) && (
-            <Pressable accessibilityRole="link" onPress={() => router.push('/finales-fechas')} hitSlop={8} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs, marginBottom: espacio.s }}>
-              <Text style={{ fontFamily: fuentes.medium, fontSize: 13, lineHeight: 18, color: colores.azul }}>
-                ¿Buscás la fecha de tu materia? Esto es el período general de la facultad: mirala en Fechas de finales.
-              </Text>
-            </Pressable>
+            <>
+              <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Esto es el período general de la facultad. La fecha de tu materia está en Fechas de finales.</Text>
+              <Boton texto="Ver la fecha de mi materia" icono="calendar-outline" variante="suave" compacto onPress={() => router.push('/finales-fechas')} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.s }} />
+            </>
           )}
         </>
       )}

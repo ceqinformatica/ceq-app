@@ -216,11 +216,8 @@ export function ConfirmarCuenta({ onConfirmado, onCancelar }: { onConfirmado: ()
       <Mensaje texto={error} />
 
       <Boton texto="Volver al PIN" variante="fantasma" onPress={onCancelar} deshabilitado={cargando != null && cargando !== 'enlace'} estilo={{ marginTop: espacio.s }} />
-      <Pressable onPress={async () => setError(await salir())} accessibilityRole="button" style={{ alignSelf: 'center', padding: espacio.s }}>
-        <Text style={[s.filaDetalle, { textAlign: 'center' }]}>
-          ¿Tampoco podés entrar a tu cuenta? <Text style={s.enlace}>Cerrar sesión</Text>
-        </Text>
-      </Pressable>
+      <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.m }]}>¿Tampoco podés entrar a tu cuenta?</Text>
+      <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={async () => setError(await salir())} />
     </View>
   );
 }

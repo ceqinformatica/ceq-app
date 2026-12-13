@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { vaciarWidget } from '../datos/widget';
 import { borrarCache, fijarUsuarioCache, guardarCache, leerCache } from '../datos/cache';
 import { db as demo, MODO_DEMO, UID_DEMO } from '../datos/demo';
 import { esErrorDeRed, textoError } from '../lib/errores';
@@ -116,6 +117,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         sinConexionAlEmpezar.current = false;
         reiniciarTutorial();
         borrarCache();
+        void vaciarWidget();
         // El PIN NO se borra: es de esa cuenta en este celular y se vuelve a
         // pedir cuando entre de nuevo (ver pinGuardado).
       }

@@ -472,9 +472,7 @@ function FilaRenglon({ r, materia, dudosa, onAlternar, onCambiarMateria }: {
           {dudosa && <Insignia texto="¿Es la misma?" color={colores.amarillo} fondo={fondos.amarilloFondo} />}
         </View>
       </View>
-      <Pressable onPress={onCambiarMateria} accessibilityRole="button" accessibilityLabel={materia ? 'Cambiar materia' : 'Elegir materia'} hitSlop={8}>
-        <Text style={s.enlace}>{materia ? 'Cambiar' : 'Elegir'}</Text>
-      </Pressable>
+      <Boton texto={materia ? 'Cambiar' : 'Elegir'} icono={materia ? 'swap-horizontal' : 'add'} variante="suave" compacto onPress={onCambiarMateria} />
     </View>
   );
 }

@@ -5,6 +5,7 @@ import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { hoyPy } from '../lib/calendario';
 import { semestreTerminado } from '../lib/fin-semestre';
+import { actualizarWidget, generacionWidget } from './widget';
 
 export interface Agenda {
   horario: HorarioDb[];
@@ -48,6 +49,7 @@ async function eventosFuturos(desdeIso: string): Promise<{ data: EventoDb[]; err
 }
 
 export async function cargarAgenda(planId: string | null | undefined, finClases?: string | null): Promise<Agenda> {
+  const generacion = generacionWidget();
   const desde = new Date();
   desde.setHours(0, 0, 0, 0);
   let horario: HorarioDb[];
@@ -83,7 +85,7 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   const materias = [...filas]
     .sort((a, b) => a.semestre - b.semestre || a.orden - b.orden)
     .map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre, optativa: m.grupo_optativa_id != null }));
-  return {
+  const agenda: Agenda = {
     horario,
     eventos,
     nombres: new Map(materias.map((m) => [m.id, m.nombre])),
@@ -93,6 +95,9 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
       .filter((e) => (e.estado === 'firmada' || e.estado === 'aprobada') && e.periodo === periodoDe())
       .map((e) => e.materia_id)),
   };
+  // El widget del celular muestra lo último que se cargó (sin esperar).
+  void actualizarWidget(agenda, generacion);
+  return agenda;
 }
 
 export type NuevaClase = Pick<HorarioDb, 'materia_id' | 'titulo' | 'dia_semana' | 'hora_inicio' | 'hora_fin' | 'aula' | 'tipo_clase' | 'aviso_minutos'>;
