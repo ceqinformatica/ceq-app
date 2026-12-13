@@ -823,23 +823,32 @@ export const aAsistencia = (a: AsistenciaDb | null): Asistencia | null =>
 export async function cargarFirmas(materiaIds: string[]): Promise<Map<string, DatosFirma>> {
   let evals: EvaluacionDb[];
   let asis: AsistenciaDb[];
-  let mats: Pick<MateriaDb, 'id' | 'tiene_laboratorio' | 'horas_teoria'>[];
+  let mats: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[];
+  let reglas: ReglaFirmaDb[] = [];
   if (!materiaIds.length) return new Map();
   if (MODO_DEMO) {
     await esperar(150);
     evals = db.evaluaciones.filter((e) => materiaIds.includes(e.materia_id));
     asis = db.asistencias.filter((a) => materiaIds.includes(a.materia_id));
     mats = db.materias.filter((m) => materiaIds.includes(m.id));
+    reglas = db.reglas;
   } else {
     const [rE, rA, rM] = await Promise.all([
       supabase.from('evaluaciones').select('*').in('materia_id', materiaIds).order('orden').order('created_at'),
       supabase.from('asistencias').select('*').in('materia_id', materiaIds),
-      supabase.from('materias').select('id, tiene_laboratorio, horas_teoria').in('id', materiaIds),
+      supabase.from('materias').select('id, plan_id, tiene_laboratorio, horas_teoria').in('id', materiaIds),
     ]);
     lanzar(rE.error); lanzar(rA.error); lanzar(rM.error);
     evals = rE.data ?? [];
     asis = rA.data ?? [];
     mats = (rM.data ?? []) as typeof mats;
+    // Reglas de firma de esos planes: el recuperatorio usa el mínimo de teoría de la materia (B13b).
+    const planes = [...new Set(mats.map((m) => m.plan_id))];
+    if (planes.length) {
+      const rR = await supabase.from('reglas_firma').select('*').in('plan_id', planes);
+      lanzar(rR.error);
+      reglas = (rR.data ?? []) as ReglaFirmaDb[];
+    }
   }
   const mapa = new Map<string, DatosFirma>();
   for (const id of materiaIds) {
@@ -853,7 +862,8 @@ export async function cargarFirmas(materiaIds: string[]): Promise<Map<string, Da
     // Regularización (ocupa el parcial faltado), recuperatorio (reemplaza el
     // parcial más bajo) y pesos automáticos.
     const reg = aplicarRegularizacion(evaluacionesDb.map(aEvaluacion));
-    const rec = aplicarRecuperatorio(reg.evaluaciones);
+    const planDe = mats.find((m) => m.id === id)?.plan_id;
+    const rec = aplicarRecuperatorio(reg.evaluaciones, (reglaDe(reglas.filter((r) => r.plan_id === planDe), id) ?? REGLA_POR_DEFECTO).minimoTeoria);
     mapa.set(id, {
       evaluacionesDb,
       evaluaciones: pesosIguales(rec.evaluaciones),
