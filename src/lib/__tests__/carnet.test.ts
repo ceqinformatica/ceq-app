@@ -83,6 +83,6 @@ test('semestresVigentes: del semestre actual al del vencimiento, hasta 6', () =>
   const ahora = new Date('2026-12-13T12:00:00-03:00'); // 2.º semestre 2026
   assert.deepEqual(semestresVigentes('2029-07-31', ahora).map((x) => `${x.anio}-${x.semestre}`), ['2026-2', '2027-1', '2027-2', '2028-1', '2028-2', '2029-1']);
   assert.deepEqual(semestresVigentes('2026-12-31', ahora).map((x) => `${x.anio}-${x.semestre}`), ['2026-2']);
-  assert.equal(semestresVigentes('2031-12-31', ahora).length, 6);
+  assert.deepEqual(semestresVigentes('2031-12-31', ahora).map((x) => `${x.anio}-${x.semestre}`), ['2029-1', '2029-2', '2030-1', '2030-2', '2031-1', '2031-2']);
   assert.deepEqual(semestresVigentes('2026-07-31', ahora), []);
 });

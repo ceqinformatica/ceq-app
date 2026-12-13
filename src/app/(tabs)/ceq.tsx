@@ -65,7 +65,7 @@ export default function Ceq() {
     >
       <View style={{ marginTop: -espacio.xl }}>
         {carnet.cargando && !carnet.datos ? (
-          <Tarjeta><Esqueleto alto={150} /></Tarjeta>
+          <Tarjeta><Esqueleto alto={200} /></Tarjeta>
         ) : carnet.datos?.socio ? (
           <Pressable onPress={() => router.push('/carnet')} accessibilityRole="button" accessibilityHint="Abre el carnet con el código QR">
             <Carnet socio={carnet.datos.socio} />
