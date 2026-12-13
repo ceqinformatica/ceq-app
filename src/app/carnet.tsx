@@ -3,6 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
 import { Carnet } from '../components/Carnet';
 import { BarraSuperior, Boton, Cargando, EstadoVacio, Fila, Hoja, Mensaje, Pantalla, s, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
@@ -10,10 +11,10 @@ import { cargarSocio } from '../datos/ceq';
 import { db, MODO_DEMO } from '../datos/demo';
 import { cargarMiSolicitud, renovarCodigo, subirFoto, urlFoto } from '../datos/socios';
 import { usarDatos } from '../datos/usarDatos';
-import { estadoCarnet } from '../lib/carnet';
+import { contenidoQr, estadoCarnet } from '../lib/carnet';
 import { avisoCarnet } from '../lib/textos-app';
 import { supabase } from '../lib/supabase';
-import { colores, espacio, fondos } from '../tema';
+import { colores, espacio, fondos, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
 
@@ -39,6 +40,7 @@ export default function PantallaCarnet() {
   const [ocupado, setOcupado] = useState<'foto' | 'qr' | null>(null);
   const [mensaje, setMensaje] = useState<{ texto: string; tipo: 'error' | 'exito' } | null>(null);
   const [confirmarQr, setConfirmarQr] = useState(false);
+  const [qrGrande, setQrGrande] = useState(false);
   const hora = useHora();
 
   useEffect(() => {
@@ -103,7 +105,8 @@ export default function PantallaCarnet() {
         <>
           <Carnet socio={socio} carrera={carrera} foto={foto} cara="frente" />
           <View style={{ height: espacio.m }} />
-          <Carnet socio={socio} carrera={carrera} cara="dorso" />
+          <Carnet socio={socio} carrera={carrera} cara="dorso" onQr={() => setQrGrande(true)} />
+          <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.s }]}>Tocá el código QR para verlo más grande.</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: espacio.m }} accessibilityLabel={`Hora actual ${hora}`}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: estado === 'vigente' ? fondos.celesteMarca : fondos.rojo }} />
             <Text style={[s.filaDetalle, { fontVariant: ['tabular-nums'] }]}>En vivo · {hora}</Text>
@@ -133,6 +136,15 @@ export default function PantallaCarnet() {
               ultima
             />
           </Tarjeta>
+
+          <Hoja visible={qrGrande} titulo="Código QR" onCerrar={() => setQrGrande(false)}>
+            <View style={{ alignItems: 'center', paddingVertical: espacio.m }}>
+              <View style={{ backgroundColor: '#FFFFFF', padding: espacio.l, borderRadius: radio.l, opacity: estado === 'vigente' ? 1 : 0.35 }}>
+                <QRCode value={contenidoQr(socio.codigo_qr)} size={240} color="#093F73" backgroundColor="#FFFFFF" />
+              </View>
+            </View>
+            <Text style={[s.filaDetalle, { textAlign: 'center' }]}>Subí el brillo para que lean mejor el código.</Text>
+          </Hoja>
 
           <Hoja visible={confirmarQr} titulo="¿Cambiar el código QR?" onCerrar={() => setConfirmarQr(false)}>
             <Text style={[s.filaDetalle, { marginBottom: espacio.l }]}>
