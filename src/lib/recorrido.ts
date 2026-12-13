@@ -37,7 +37,7 @@ export const PASOS_RECORRIDO: readonly PasoRecorrido[] = [
   {
     id: 'inicio',
     titulo: 'Inicio',
-    texto: 'Tu resumen del día: cuánto avanzaste en la carrera, tus clases de hoy, las próximas fechas y los avisos del CEQ. Los accesos rápidos te llevan a la malla, la firma y la agenda.',
+    texto: 'Tu resumen del día: cuánto avanzaste en la carrera, tus clases de hoy, las próximas fechas y los avisos del CEQ. Tocá una clase o una fecha para ver su detalle.',
     icono: 'home',
     pestana: 0,
     ruta: '/',
@@ -45,7 +45,7 @@ export const PASOS_RECORRIDO: readonly PasoRecorrido[] = [
   {
     id: 'carrera',
     titulo: 'Mi carrera',
-    texto: 'Tu malla completa. Tocá una materia para marcarla como cursando, firmada o aprobada con su nota: la app te dice qué materias se desbloquean y calcula tu progreso y tu promedio.',
+    texto: 'Tu malla completa. Para empezar, importá tu extracto del EALU o marcá varias aprobadas de una. Tocá una materia para ver su estado, sus parciales y sus finales: la app te dice qué se desbloquea y calcula tu progreso y tu promedio.',
     icono: 'school',
     pestana: 1,
     ruta: '/carrera',

@@ -46,7 +46,7 @@ export default function PantallaCarnet() {
   useEffect(() => {
     if (!perfil?.carrera_id) return;
     if (MODO_DEMO) setCarrera(db.carreras.find((c) => c.id === perfil.carrera_id)?.nombre ?? null);
-    else supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(({ data }) => setCarrera(data?.nombre ?? null));
+    else supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(({ data }) => setCarrera(data?.nombre ?? null), () => setCarrera(null));
   }, [perfil?.carrera_id]);
 
   useEffect(() => {
@@ -165,7 +165,10 @@ export default function PantallaCarnet() {
 
 /** Carnet vencido: validar el renovado, o ver que ya está en revisión. */
 function Renovacion({ uid }: { uid: string }) {
-  const { datos: sol } = usarDatos(() => cargarMiSolicitud(uid), [uid]);
+  const { datos: sol, cargando, error, recargar } = usarDatos(() => cargarMiSolicitud(uid), [uid]);
+  // Sin saber si ya mandó la foto, no se ofrece mandarla de nuevo (reenviar reemplaza la pendiente).
+  if (cargando && !sol) return <Cargando />;
+  if (error && !sol) return <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos ver tu solicitud" texto={error} accion={{ texto: 'Reintentar', onPress: recargar }} />;
   if (sol?.estado === 'pendiente') {
     return <Mensaje tipo="info" texto="Tu carnet venció y el CEQ está revisando la foto del renovado. Cuando lo aprueben, se actualiza solo." />;
   }
@@ -182,7 +185,10 @@ function Renovacion({ uid }: { uid: string }) {
  * deja validar el carnet físico con una foto (o muestra cómo va).
  */
 export function SinCarnet({ uid }: { uid: string }) {
-  const { datos: sol } = usarDatos(() => cargarMiSolicitud(uid), [uid]);
+  const { datos: sol, cargando, error, recargar } = usarDatos(() => cargarMiSolicitud(uid), [uid]);
+  // Sin saber si ya mandó la foto, no se dice "Todavía no tenés carnet" ni se ofrece mandarla otra vez.
+  if (cargando && !sol) return <Cargando />;
+  if (error && !sol) return <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos ver tu solicitud" texto={error} accion={{ texto: 'Reintentar', onPress: recargar }} />;
 
   if (sol?.estado === 'pendiente') {
     return (

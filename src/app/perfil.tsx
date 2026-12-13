@@ -75,15 +75,26 @@ export default function Perfil() {
     }, []),
   );
 
+  const [falloSituacion, setFalloSituacion] = useState(false);
+  const [intentoSituacion, setIntentoSituacion] = useState(0);
   useEffect(() => {
     if (MODO_DEMO) {
       setCarrera(db.carreras.find((c) => c.id === perfil?.carrera_id)?.nombre ?? null);
       setPlan(db.planes.find((p) => p.id === perfil?.plan_id)?.nombre ?? null);
       return;
     }
-    if (perfil?.carrera_id) supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(({ data }) => setCarrera(data?.nombre ?? null));
-    if (perfil?.plan_id) supabase.from('planes').select('nombre').eq('id', perfil.plan_id).maybeSingle().then(({ data }) => setPlan(data?.nombre ?? null));
-  }, [perfil?.carrera_id, perfil?.plan_id]);
+    // Si falla (sin internet), se avisa y se ofrece reintentar en vez de quedar en "…".
+    setFalloSituacion(false);
+    const fallo = () => setFalloSituacion(true);
+    if (perfil?.carrera_id) {
+      supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle()
+        .then(({ data, error: e }) => (e ? fallo() : setCarrera(data?.nombre ?? null)), fallo);
+    }
+    if (perfil?.plan_id) {
+      supabase.from('planes').select('nombre').eq('id', perfil.plan_id).maybeSingle()
+        .then(({ data, error: e }) => (e ? fallo() : setPlan(data?.nombre ?? null)), fallo);
+    }
+  }, [perfil?.carrera_id, perfil?.plan_id, intentoSituacion]);
 
   const cambiarBio = async (valor: boolean) => {
     setError(null);
@@ -161,8 +172,11 @@ export default function Perfil() {
 
       <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Situación académica</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-        <Fila simple icono="school-outline" titulo={carrera ?? '…'} detalle="Carrera" />
-        <Fila simple icono="git-network-outline" titulo={plan ?? '…'} detalle="Plan de estudios" />
+        <Fila simple icono="school-outline" titulo={carrera ?? (falloSituacion ? 'No pudimos cargarla' : '…')} detalle="Carrera" />
+        <Fila simple icono="git-network-outline" titulo={plan ?? (falloSituacion ? 'No pudimos cargarlo' : '…')} detalle="Plan de estudios" />
+        {falloSituacion && (!carrera || !plan) ? (
+          <Fila icono="refresh-outline" titulo="Reintentar" detalle="Revisá tu conexión" onPress={() => setIntentoSituacion((n) => n + 1)} />
+        ) : null}
         <Fila simple icono="calendar-outline" titulo={perfil?.anio_ingreso ? String(perfil.anio_ingreso) : 'Sin cargar'} detalle="Año de ingreso" ultima />
       </Tarjeta>
       <Boton

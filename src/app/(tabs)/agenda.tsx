@@ -66,6 +66,22 @@ export default function Agenda() {
   }, [nueva]);
   const [claseElegida, setClaseElegida] = useState<HorarioDb | null>(null);
   const [eventoElegido, setEventoElegido] = useState<EventoDb | null>(null);
+  // Desde Inicio: tocar una clase de "Hoy" o una de "Próximas fechas" abre su detalle acá.
+  const { evento: eventoPedido, clase: clasePedida } = useLocalSearchParams<{ evento?: string; clase?: string }>();
+  useEffect(() => {
+    if (!datos || (!eventoPedido && !clasePedida)) return;
+    if (eventoPedido) {
+      const e = datos.eventos.find((x) => x.id === eventoPedido);
+      setVista('fechas');
+      if (e) setEventoElegido(e);
+    }
+    if (clasePedida) {
+      const h = datos.horario.find((x) => x.id === clasePedida);
+      setVista('horario');
+      if (h) setClaseElegida(h);
+    }
+    router.setParams({ evento: undefined, clase: undefined });
+  }, [datos, eventoPedido, clasePedida]);
 
   const clasesDelDia = useMemo(() => datos?.horario.filter((h) => h.dia_semana === dia) ?? [], [datos, dia]);
   const marcarCursando = (ids: string[]) => {
@@ -100,12 +116,18 @@ export default function Agenda() {
                 </View>
               ) : null}
             </View>
+            {/* Sin clases: el atajo del horario oficial va primero (cargar todas de una), antes que + Clase. */}
+            {datos && datos.horario.length === 0 ? (
+              <View style={{ marginTop: -espacio.m, marginBottom: espacio.m }}>
+                <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} onCargadas={recargar} />
+              </View>
+            ) : null}
             {modoHorario === 'semana' ? (
               datos && datos.horario.length > 0 ? (
                 <GrillaSemana clases={datos.horario} nombre={nombreClase} onElegir={setClaseElegida} onDia={(n) => { setDia(n); setModoHorario('dia'); }} />
               ) : (
                 <Tarjeta>
-                  <EstadoVacio icono="calendar-outline" titulo="Tu semana está vacía" texto="Tocá + Clase, abajo a la derecha, para cargar tus clases con día, hora y aula." />
+                  <EstadoVacio icono="calendar-outline" titulo="Tu semana está vacía" texto="Si arriba aparece el horario oficial, cargá tus clases de una desde ahí. Si no, tocá + Clase, abajo a la derecha, para cargarlas con día, hora y aula." />
                 </Tarjeta>
               )
             ) : (
@@ -169,7 +191,7 @@ export default function Agenda() {
             )}
             </>
             )}
-            <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} onCargadas={recargar} />
+            {datos && datos.horario.length > 0 ? <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} onCargadas={recargar} /> : null}
             <Tarjeta estilo={{ marginTop: espacio.m }}>
               <Fila
                 icono="flag-outline"

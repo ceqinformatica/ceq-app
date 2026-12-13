@@ -8,6 +8,7 @@ import type { EstudianteEncontrado } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { confirmarAccion } from '../../lib/confirmar';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/socios'));
 
@@ -188,7 +189,14 @@ export default function EditarSocio() {
             detalle="Apagalo para dar de baja el carnet sin borrar al socio."
             derecha={<Switch value={f.activo} onValueChange={cambiar('activo')} accessibilityLabel="Carnet habilitado" trackColor={{ true: fondos.marino, false: colores.linea }} thumbColor={colores.blanco} />}
           />
-          <Fila icono="refresh-outline" titulo="Cambiar su código QR" detalle="Si perdió el celular o circula una foto de su QR" onPress={nuevoQr} ultima />
+          <Fila
+            icono="refresh-outline"
+            titulo="Cambiar su código QR"
+            detalle="Si perdió el celular o circula una foto de su QR"
+            // Igual que al socio, se pide confirmación: el QR anterior deja de servir y no se puede deshacer.
+            onPress={() => confirmarAccion('¿Cambiar el código QR de este socio?', 'El QR que tiene ahora deja de servir al instante (también si lo imprimió o le sacó foto). No se puede deshacer.', 'Cambiar QR', () => { void nuevoQr(); })}
+            ultima
+          />
         </Tarjeta>
       )}
 

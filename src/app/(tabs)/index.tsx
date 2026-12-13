@@ -154,7 +154,14 @@ export default function Inicio() {
       ) : datos?.clasesHoy.length ? (
         <ScrollView horizontal {...ZONA_HORIZONTAL} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espacio.s, paddingBottom: espacio.s, paddingRight: espacio.l }} style={{ marginHorizontal: -espacio.l, paddingLeft: espacio.l }}>
           {datos.clasesHoy.map((h, i) => (
-            <Aparecer key={h.id} retraso={250 + i * 90} distancia={10} estilo={est.clase}>
+            <Pressable
+              key={h.id}
+              onPress={() => router.navigate(`/agenda?clase=${h.id}`)}
+              accessibilityRole="button"
+              accessibilityLabel={`${h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}. Ver detalle`}
+              style={({ pressed }) => pressed && { opacity: 0.85 }}
+            >
+            <Aparecer retraso={250 + i * 90} distancia={10} estilo={est.clase}>
               <Text style={est.claseHora}>{hora(h.hora_inicio)} – {hora(h.hora_fin)}{((t) => (t ? ` · ${t.texto}` : ''))(infoTipoClase(h.tipo_clase))}</Text>
               <Text style={est.claseNombre} numberOfLines={2}>{h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}</Text>
               {h.aula ? (
@@ -165,6 +172,7 @@ export default function Inicio() {
               ) : null}
               <View style={est.claseIcono}><Ionicons name="time-outline" size={22} color={colores.marino} /></View>
             </Aparecer>
+            </Pressable>
           ))}
         </ScrollView>
       ) : (
@@ -190,7 +198,7 @@ export default function Inicio() {
                     texto="Cargar nota"
                     icono="create-outline"
                     compacto
-                    onPress={() => router.push(`/firma/${p.materiaId}`)}
+                    onPress={() => router.push(`/materia/${p.materiaId}`)}
                   />
                   <Boton texto="Ya la cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
                 </View>
@@ -210,7 +218,13 @@ export default function Inicio() {
             const { dia, mes } = partesFecha(e.fecha);
             const urgente = diasHasta(e.fecha) <= 3;
             return (
-              <View key={e.id} style={[est.evento, i < datos.eventos.length - 1 && s.filaLinea]}>
+              <Pressable
+                key={e.id}
+                onPress={() => router.navigate(`/agenda?evento=${e.id}`)}
+                accessibilityRole="button"
+                accessibilityLabel={`${e.titulo}, ${cuentaRegresiva(e.fecha)}. Ver detalle`}
+                style={({ pressed }) => [est.evento, i < datos.eventos.length - 1 && s.filaLinea, pressed && { opacity: 0.85 }]}
+              >
                 <View style={[est.fechaCaja, urgente && { backgroundColor: fondos.marino }]}>
                   <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
                   <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
@@ -222,7 +236,7 @@ export default function Inicio() {
                   </Text>
                 </View>
                 <Text style={[est.cuenta, urgente && { color: colores.amarillo }]}>{cuentaRegresiva(e.fecha)}</Text>
-              </View>
+              </Pressable>
             );
           })
         ) : (

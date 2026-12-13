@@ -537,11 +537,12 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, deshab
 export function Contador({ valor, onCambio, min = 0, max = 999, etiqueta }: { valor: number; onCambio: (n: number) => void; min?: number; max?: number; etiqueta: string }) {
   return (
     <View style={s.contador}>
-      <Pressable accessibilityLabel={`Restar ${etiqueta}`} onPress={() => onCambio(Math.max(min, valor - 1))} style={s.contadorBoton} hitSlop={6}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Restar ${etiqueta}`} accessibilityState={{ disabled: valor <= min }} onPress={() => onCambio(Math.max(min, valor - 1))} style={s.contadorBoton} hitSlop={6}>
         <Ionicons name="remove" size={18} color={colores.marino} />
       </Pressable>
-      <Text style={s.contadorValor} accessibilityLabel={`${etiqueta}: ${valor}`}>{valor}</Text>
-      <Pressable accessibilityLabel={`Sumar ${etiqueta}`} onPress={() => onCambio(Math.min(max, valor + 1))} style={s.contadorBoton} hitSlop={6}>
+      {/* El lector de pantalla anuncia el valor nuevo después de cada toque. */}
+      <Text style={s.contadorValor} accessibilityLabel={`${etiqueta}: ${valor}`} accessibilityLiveRegion="polite">{valor}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Sumar ${etiqueta}`} accessibilityState={{ disabled: valor >= max }} onPress={() => onCambio(Math.min(max, valor + 1))} style={s.contadorBoton} hitSlop={6}>
         <Ionicons name="add" size={18} color={colores.marino} />
       </Pressable>
     </View>
