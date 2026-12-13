@@ -334,7 +334,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     const left = limitar(cx - ancho / 2, 8, Math.max(8, w - ancho - 8));
     const lugar = encima ? { bottom: Math.max(8, h - arriba + 8), maxHeight: disponible } : { top: Math.max(8, abajo + 8), maxHeight: disponible };
     // Cuántas correlativas entran: el resto del cartel (títulos y "Te habilita") ocupa unos 230 px.
-    const MAX = limitar(Math.floor((disponible - 230) / 24), 2, 9);
+    const MAX = limitar(Math.floor((disponible - 275) / 24), 2, 9);
     const visibles = info.pide.slice(0, MAX);
     return (
       <View pointerEvents="none" style={[est.ventana, { left, width: ancho }, lugar]}>
@@ -413,8 +413,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                   key={c.id}
                   pointerEvents="none"
                   accessible
-                  accessibilityActions={[{ name: 'activate' }, { name: 'longpress', label: 'Ver sus correlativas' }]}
-                  onAccessibilityAction={(ev) => (ev.nativeEvent.actionName === 'longpress' ? setElegida(c.id) : elegir(c))}
+                  accessibilityActions={[{ name: 'activate' }, { name: 'correlativas', label: 'Ver sus correlativas' }]}
+                  onAccessibilityAction={(ev) => (ev.nativeEvent.actionName === 'correlativas' ? setElegida(c.id) : elegir(c))}
                   accessibilityRole="button"
                   accessibilityState={{ selected: foco }}
                   accessibilityLabel={`${nombreDe.get(c.id) ?? ''}, ${c.optativa ? 'optativa, ' : ''}${NOMBRES[estado]}, ${c.nivel}º nivel`}
@@ -474,8 +474,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
         </View>
 
         {elegida && !retenida && (
-          <View style={est.barra} pointerEvents="box-none" accessible accessibilityLabel={resumenAccesible(elegida)}>
-            <View style={{ flex: 1 }}>
+          <View style={est.barra} pointerEvents="box-none">
+            <View style={{ flex: 1 }} accessible accessibilityLabel={resumenAccesible(elegida)}>
               <Text style={est.panelTitulo} numberOfLines={1}>{nombreDe.get(elegida)}</Text>
               <Text style={est.panelSub} numberOfLines={1}>{cajaDe.get(elegida)?.nivel}º nivel · {NOMBRES[estadoDe(elegida)]}</Text>
             </View>
@@ -521,7 +521,7 @@ const Linea = React.memo(function Linea({ l, color, grosor, opacidad }: { l: Lin
 });
 
 const est = crearEstilos(() => ({
-  area: { flex: 1, minHeight: 200 },
+  area: { flex: 1, minHeight: 200, overflow: 'hidden', borderRadius: radio.xl },
   ventana: { position: 'absolute', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, paddingHorizontal: espacio.m, paddingVertical: espacio.s, overflow: 'hidden', ...sombras.fuerte },
   barra: { position: 'absolute', left: espacio.s, right: espacio.s + 40 + espacio.s, bottom: espacio.s, flexDirection: 'row', alignItems: 'center', gap: espacio.s, backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, paddingHorizontal: espacio.m, paddingVertical: espacio.s, ...sombras.media },
   leyendaPunto: { width: 10, height: 10, borderRadius: 5 },
