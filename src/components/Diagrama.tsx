@@ -7,7 +7,7 @@ import type { Malla } from '../datos/academico';
 import { ALTO_PUNTA, armarDiagrama, cadenaDe, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import { requisitosFaltantes } from '../lib/progreso';
-import { colores, coloresEstado, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../tema';
+import { colores, coloresEstado, crearEstilos, esquemaActual, espacio, fondos, fuentes, radio, sombras } from '../tema';
 import type { EstadoVisual } from './academico';
 import { Boton, type NombreIcono } from './ui';
 
@@ -316,6 +316,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
 
   const centro = () => ({ x: vista.current.w / 2, y: vista.current.h / 2 });
   const gris = colores.textoTenue;
+  // Las líneas llevan el mismo color que las cajas llenas en el tema claro (el celeste exacto de la FCQ); en el oscuro, los celestes claros de la tinta para que se vean sobre el fondo.
+  const colorRama = esquemaActual() === 'claro' ? { antes: fondos.celesteMarca, despues: fondos.ramaDespues } : { antes: colores.celesteMarca, despues: colores.ramaDespues };
 
   /** Ventana flotante pegada a la materia que se mantiene presionada, del lado (arriba o abajo) donde hay más lugar. */
   const ventana = () => {
@@ -386,7 +388,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
               <Linea
                 key={`${l.desde}>${l.hacia}`}
                 l={l}
-                color={rama === 'antes' ? colores.celesteMarca : rama === 'despues' ? colores.ramaDespues : gris}
+                color={rama === 'antes' ? colorRama.antes : rama === 'despues' ? colorRama.despues : gris}
                 grosor={rama ? 3 : 1.4}
                 opacidad={cadena && !rama ? 0.45 : 1}
               />
@@ -439,7 +441,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                     </View>
                   )}
                   <Ionicons name={ICONOS[estado]} size={17} color={(lleno || aprobada) && !foco ? colores.blanco : estado === 'bloqueada' && !foco ? (confundible ? colores.textoSuave : colores.textoTenue) : colores.marino} style={{ marginRight: 6 }} />
-                  <Text style={[est.cajaTexto, foco ? { color: colores.texto } : texto, estado === 'bloqueada' && !foco && !lleno && { color: confundible ? colores.textoSuave : colores.textoTenue }]} numberOfLines={3}>
+                  <Text style={[est.cajaTexto, (lleno || aprobada) && !foco && { fontFamily: fuentes.bold }, foco ? { color: colores.texto } : texto, estado === 'bloqueada' && !foco && !lleno && { color: confundible ? colores.textoSuave : colores.textoTenue }]} numberOfLines={3}>
                     {nombreDe.get(c.id)}
                   </Text>
                 </View>
