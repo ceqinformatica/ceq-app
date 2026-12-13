@@ -297,7 +297,7 @@ export default function Parciales() {
         <Mensaje tipo="info" texto='Si faltás a ese parcial, no cuenta como cero: podés rendir la regularización en el 1.º o 2.º llamado de finales. Se registra en el historial de ese llamado y conservás tus finales. Cargala como "Regularización". Con dos faltas no se puede regularizar.' />
       )}
       {datos.recuperado && (
-        <Mensaje tipo="exito" texto="Recuperación aplicada: reemplazó tu parcial más bajo. Ahora necesitás un promedio de firma de 50 % o más." />
+        <Mensaje tipo="exito" texto={`Recuperación aplicada: reemplazó tu parcial más bajo. Ahora necesitás un promedio de firma de ${ajustes().pgMinimoRecuperado} % o más.`} />
       )}
 
       {sinFirmaPosible && !datos.recienRecursada && (

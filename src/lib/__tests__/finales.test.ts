@@ -40,6 +40,9 @@ test('periodo académico de una fecha', () => {
   assert.equal(periodoDe(new Date(2026, 6, 31)), '2026-1');
   assert.equal(periodoDe(new Date(2026, 10, 22)), '2026-2');
   assert.equal(periodoDe(new Date(2027, 0, 15)), '2026-2');
+  // En hora de Paraguay, como la base: el 31/7 a las 23:30 de Asunción sigue siendo el 1.er periodo.
+  assert.equal(periodoDe(new Date(Date.UTC(2026, 7, 1, 2, 30))), '2026-1');
+  assert.equal(periodoDe(new Date(Date.UTC(2026, 7, 1, 3, 30))), '2026-2');
 });
 
 test('nota de cada llamado: 40 % firma + 60 % final, o nota directa', () => {

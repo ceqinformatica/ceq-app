@@ -8,6 +8,7 @@ import { esDeTuPlan, mismaMateria, textoLlamado, type FichaMateria, type FilaFin
 import type { EstadoMateriaDb, FechaFinalDb, HorarioFinalesDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
 
 const BUCKET = 'horarios-finales';
 
@@ -212,6 +213,8 @@ export interface FinalOficial extends FechaFinalDb {
   /** La cursás o la firmaste y todavía no la aprobaste. */
   tuya: boolean;
   estado: EstadoMateriaDb | null;
+  /** Ya no le quedan llamados en esta cursada (3 aplazos o los 3 llamados usados): tiene que recursar. */
+  sinLlamados?: boolean;
 }
 
 export interface MisFinales {
@@ -233,6 +236,7 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
   let materias: { id: string; nombre: string }[];
   let estados: { materia_id: string; estado: EstadoMateriaDb }[];
   let eventos: { titulo: string; fecha: string }[];
+  let misFinales: { materia_id: string; nota: number | null; tipo: string | null; llamado: number | null; cursada_anterior: boolean | null }[];
   let anioPlan: number | null = null;
   if (MODO_DEMO) {
     await esperar();
@@ -241,13 +245,14 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
     materias = db.materias;
     estados = db.estados;
     eventos = db.eventos.filter((e) => e.usuario_id === UID_DEMO);
+    misFinales = db.finales.map((f) => ({ materia_id: f.materia_id, nota: f.nota == null ? null : Number(f.nota), tipo: f.tipo ?? null, llamado: f.llamado, cursada_anterior: f.cursada_anterior ?? null }));
     anioPlan = db.planes.find((p) => p.id === planId)?.anio ?? null;
   } else {
     const rH = await supabase.from('horarios_finales').select('*').eq('carrera_id', carreraId).eq('publicado', true).order('publicado_en', { ascending: false }).limit(10);
     lanzar(rH.error);
     horarios = rH.data ?? [];
     const ids = horarios.map((h) => h.id);
-    const [rF, rM, rS, rE, rP] = await Promise.all([
+    const [rF, rM, rS, rE, rP, rX] = await Promise.all([
       ids.length
         ? supabase.from('fechas_finales').select('*').in('horario_id', ids).gte('fecha', hoy).order('fecha').order('hora').limit(2000)
         : Promise.resolve({ data: [], error: null }),
@@ -255,8 +260,10 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
       supabase.from('materias_estudiante').select('materia_id, estado'),
       supabase.from('eventos').select('titulo, fecha').not('usuario_id', 'is', null).gte('fecha', desde.toISOString()).limit(300),
       planId ? supabase.from('planes').select('anio').eq('id', planId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+      supabase.from('examenes_finales').select('materia_id, nota, tipo, llamado, cursada_anterior'),
     ]);
-    lanzar(rF.error); lanzar(rM.error); lanzar(rS.error); lanzar(rE.error);
+    lanzar(rF.error); lanzar(rM.error); lanzar(rS.error); lanzar(rE.error); lanzar(rX.error);
+    misFinales = ((rX.data ?? []) as typeof misFinales).map((f) => ({ ...f, nota: f.nota == null ? null : Number(f.nota) }));
     fechas = (rF.data ?? []) as FechaFinalDb[];
     materias = (rM.data ?? []) as { id: string; nombre: string }[];
     estados = (rS.data ?? []) as typeof estados;
@@ -269,7 +276,10 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
   const lista: FinalOficial[] = fechas.map((f) => {
     const m = materias.find((x) => mismaMateria(x.nombre, f.materia));
     const estado = m ? estadoDe.get(m.id) ?? null : null;
-    return { ...f, materiaId: m?.id ?? null, estado, tuya: Boolean(estado && PENDIENTES.includes(estado)) };
+    const finalesDe = m ? misFinales.filter((x) => x.materia_id === m.id) : [];
+    // Con 3 aplazos o los 3 llamados usados ya no puede rendir: tiene que recursar (Art. 62).
+    const sinLlamados = finalesDe.length > 0 && (aplazosDeLaCursada(finalesDe).debeRecursar || llamadosRestantes(finalesDe) === 0);
+    return { ...f, materiaId: m?.id ?? null, estado, tuya: Boolean(estado && PENDIENTES.includes(estado)), sinLlamados };
   });
   lista.sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? '').localeCompare(b.hora ?? '') || a.materia.localeCompare(b.materia, 'es'));
   return { horarios, fechas: lista, enAgenda: new Set(eventos.map((e) => claveAgenda(e.titulo, e.fecha))) };

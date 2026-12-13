@@ -225,7 +225,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
                   <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
                     {necesario == null
                       ? 'Con esta firma no alcanza para aprobar el final.'
-                      : `Necesitás al menos ${pct2(necesario)} en el final. La firma aporta el 40 % y el final el 60 %.`}
+                      : `Necesitás al menos ${pct2(necesario)} en el final. La firma aporta el ${ajustes().pesoFirma} % y el final el ${ajustes().pesoFinal} %.`}
                   </Text>
                 )}
               </>
@@ -772,7 +772,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
               ) : null}
             </View>
           </View>
-          {rendimiento != null && <Text style={[s.filaDetalle, { marginTop: 4 }]}>Nota final {pct2(rendimiento)} (40 % firma + 60 % final)</Text>}
+          {rendimiento != null && <Text style={[s.filaDetalle, { marginTop: 4 }]}>Nota final {pct2(rendimiento)} ({ajustes().pesoFirma} % firma + {ajustes().pesoFinal} % final)</Text>}
         </View>
       )}
       <Opcion texto="Rendí y espero la nota" elegida={quePaso === 'espera'} onPress={() => setQuePaso('espera')} />
@@ -960,7 +960,7 @@ export function TarjetaNotaNecesaria({ firma, estimada, aviso, sinDatos, onGuard
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
             {estimada
               ? 'Es tu promedio de ahora; cambia con cada parcial que cargues.'
-              : 'Tu nota final es 40 % de la firma y 60 % del final.'}
+              : `Tu nota final es ${ajustes().pesoFirma} % de la firma y ${ajustes().pesoFinal} % del final.`}
           </Text>
           {aviso && <Mensaje tipo="info" texto={aviso} />}
           <Text style={[s.etiqueta, { marginBottom: espacio.xs }]}>Porcentaje que tenés que sacar en el examen final (sobre 100) para tener cada nota:</Text>

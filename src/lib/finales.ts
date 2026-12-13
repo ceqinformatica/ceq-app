@@ -98,10 +98,14 @@ export function promedios(
   return { sinAplazos: prom(notasAprobadas), conAplazos: prom(todas), aplazos };
 }
 
-/** Periodo académico de una fecha: "2026-1" (feb–jul) o "2026-2" (ago–dic). Enero cuenta como el 2.º del año anterior. */
+/**
+ * Periodo académico de una fecha: "2026-1" (feb–jul) o "2026-2" (ago–dic). Enero cuenta como el 2.º del año anterior.
+ * Se mira en hora de Paraguay (UTC-3 todo el año desde 2024), igual que la base: un celular en otra zona no cambia de periodo antes.
+ */
 export function periodoDe(fecha: Date = new Date()): string {
-  const anio = fecha.getFullYear();
-  const mes = fecha.getMonth(); // 0 = enero
+  const py = new Date(fecha.getTime() - 3 * 3600 * 1000);
+  const anio = py.getUTCFullYear();
+  const mes = py.getUTCMonth(); // 0 = enero
   if (mes === 0) return `${anio - 1}-2`;
   return `${anio}-${mes <= 6 ? 1 : 2}`;
 }

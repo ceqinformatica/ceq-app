@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { pct } from '../components/academico';
 import { BarraProgreso } from '../components/graficos';
-import { BarraSuperior, Campo, Enlace, EvitaTeclado, Pantalla, s, Segmentado, Seccion, Tarjeta, Titulo } from '../components/ui';
+import { BarraSuperior, Campo, Enlace, EvitaTeclado, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta, Titulo } from '../components/ui';
 import { useTema } from '../context/TemaProvider';
 import { REGLA_POR_DEFECTO } from '../datos/academico';
 import { evaluarFirma, promedioFirma, type Evaluacion } from '../lib/firma';
@@ -18,6 +18,9 @@ function leer(t: string): number | null {
   const n = Number(t.trim().replace(',', '.'));
   return t.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
 }
+
+/** Escrito pero no es un porcentaje válido (ej. "120" o "8,5,"): no se cuenta y se avisa. */
+const invalido = (t: string) => t.trim() !== '' && leer(t) == null;
 
 export default function CalculadoraFirma() {
   useTema();
@@ -72,6 +75,14 @@ export default function CalculadoraFirma() {
       ? `Con lo que cargaste firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
       : (sinLlegar ? 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
 
+  // Lo escrito que no es un porcentaje no se cuenta: se avisa en vez de tratarlo como "Sin rendir".
+  const malEscritos = [
+    ...parcialesTodos.slice(0, casilleros).map((t, i) => (invalido(t) ? `Parcial ${i + 1}` : null)),
+    invalido(asistencia) ? 'Asistencia a teoría' : null,
+    conLab === 'si' && invalido(lab) ? 'Nota del laboratorio' : null,
+    conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a prácticos' : null,
+  ].filter((x): x is string => x != null);
+
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
 
   return (
@@ -108,6 +119,9 @@ export default function CalculadoraFirma() {
         </Tarjeta>
 
         <Seccion icono="ribbon-outline">Resultado</Seccion>
+        {malEscritos.length > 0 && (
+          <Mensaje texto={`Revisá ${malEscritos.join(', ')}: las notas van de 0 a 100. Mientras tanto ${malEscritos.length === 1 ? 'no se cuenta' : 'no se cuentan'}.`} />
+        )}
         <View style={[est.resultado, { backgroundColor: fondo }]}>
           <View style={[est.icono, { backgroundColor: llega ? fondos.marino : sinLlegar ? fondos.rojo : fondos.gris }]}>
             <Ionicons name={llega ? 'checkmark-circle' : sinLlegar ? 'close-circle' : 'ellipsis-horizontal-circle'} size={24} color={colores.blanco} />

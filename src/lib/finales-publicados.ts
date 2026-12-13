@@ -4,7 +4,7 @@
  * sus llamados, la de fecha más cercana primero.
  */
 
-type Fecha = { materia: string; materiaId: string | null; estado: string | null; fecha: string; hora?: string | null; llamado: number };
+type Fecha = { materia: string; materiaId: string | null; estado: string | null; fecha: string; hora?: string | null; llamado: number; sinLlamados?: boolean };
 
 export type AvisoFinales<T extends Fecha> = { materiaId: string; materia: string; fechas: T[]; primera: string };
 
@@ -36,7 +36,8 @@ export function avisosDeFinales<T extends Fecha>(
   const grupos = new Map<string, T[]>();
   for (const f of fechas) {
     // Solo materias firmadas: con la firma podés rendir el final. Y solo finales que todavía no pasaron.
-    if (f.estado !== 'firmada' || !f.materiaId || enAgenda(f) || !(momento(f) > ahora.getTime())) continue;
+    // Sin llamados (3 aplazos o los 3 usados) ya no puede rendir: tiene que recursar.
+    if (f.estado !== 'firmada' || f.sinLlamados || !f.materiaId || enAgenda(f) || !(momento(f) > ahora.getTime())) continue;
     grupos.set(f.materiaId, [...(grupos.get(f.materiaId) ?? []), f]);
   }
   return [...grupos.entries()]
