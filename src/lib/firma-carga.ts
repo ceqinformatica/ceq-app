@@ -37,6 +37,14 @@ export function esAsistenciaContada(a: { clases_dictadas: number; clases_asistid
   return !!a && a.clases_dictadas > 0 && !esAsistenciaCumplida(a);
 }
 
+/**
+ * Materia solo de laboratorio: tiene laboratorio y 0 horas de teoría en el
+ * plan. Si no se cargaron las horas (null) no se puede saber y se trata como
+ * una materia común.
+ */
+export const esSoloLaboratorio = (m: { tiene_laboratorio?: boolean | null; horas_teoria?: number | null } | null | undefined): boolean =>
+  !!m && !!m.tiene_laboratorio && m.horas_teoria === 0;
+
 /** Mínimo de parciales por cátedra. */
 export const PARCIALES_MINIMOS = 2;
 const NOMBRES = ['Primer parcial', 'Segundo parcial'];
@@ -56,7 +64,10 @@ export const esPredefinida = (e: { id: string }) => e.id.startsWith(PREFIJO);
 export function conParcialesMinimos<T extends { id: string; nombre: string; componente: string; rendida: boolean }>(
   evaluaciones: T[],
   crear: (nombre: string, orden: number) => T,
+  /** Materia solo de laboratorio: el Art. 35 la exceptúa de los parciales teóricos. */
+  soloLaboratorio = false,
 ): T[] {
+  if (soloLaboratorio) return evaluaciones;
   const cantidad = evaluaciones.filter(esParcialTeorico).length;
   if (cantidad >= PARCIALES_MINIMOS) return evaluaciones;
   // Nombres que todavía no existen (si cargó primero el segundo, falta el primero).

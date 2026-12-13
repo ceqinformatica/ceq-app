@@ -98,7 +98,7 @@ export function resumenFirma(r: ResultadoFirma): string {
   if (r.laboratorio?.necesario != null && !r.laboratorio.asegurado) partes.push(`${pct(r.laboratorio.necesario)} en laboratorio`);
   if (partes.length) return `Necesitás ${partes.join(' y ')}.`;
   if (r.faltaNotaLab) return 'Falta cargar tu nota de laboratorio para llegar a la firma.';
-  if (r.teoria.actual == null) return 'Cargá tus notas para ver cómo vas.';
+  if (r.teoria.noAplica ? r.laboratorio?.actual == null : r.teoria.actual == null) return 'Cargá tus notas para ver cómo vas.';
   return 'Seguí así.';
 }
 

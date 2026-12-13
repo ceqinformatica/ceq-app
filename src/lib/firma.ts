@@ -60,6 +60,11 @@ export interface ResultadoComponente {
   /** Ya no alcanza aunque saque 100 en lo que falta. */
   imposible: boolean;
   semaforo: Semaforo;
+  /**
+   * La materia no tiene teoría (solo laboratorio, Art. 35: no se toman
+   * parciales teóricos): el componente no se exige ni se muestra.
+   */
+  noAplica?: boolean;
 }
 
 export interface ResultadoAsistencia {
@@ -205,16 +210,26 @@ export function evaluarFirma(params: {
    * teórico, sino PG = (teoría + laboratorio) / 2 ≥ 50 %.
    */
   recuperado?: boolean;
+  /**
+   * Materia solo de laboratorio (sin horas de teoría): el Art. 35 la exceptúa
+   * de los parciales teóricos, así que la firma depende solo del laboratorio.
+   * Si igual se cargaron notas de teoría, se tienen en cuenta como siempre.
+   */
+  soloLaboratorio?: boolean;
 }): ResultadoFirma {
   const { tieneLaboratorio, evaluaciones, recuperado } = params;
   const regla = recuperado ? { ...params.regla, minimoTeoria: 0 } : params.regla;
   const teoriaEvals = evaluaciones.filter((e) => e.componente === 'teoria');
   const labEvals = evaluaciones.filter((e) => e.componente === 'laboratorio');
+  const sinTeoria = !!params.soloLaboratorio && tieneLaboratorio && !teoriaEvals.some((e) => pesoValido(e.ponderacion));
 
   let teoria: ResultadoComponente;
   let laboratorio: ResultadoComponente | null = null;
 
-  if (tieneLaboratorio && regla.modoLaboratorio === 'combinado') {
+  if (sinTeoria) {
+    teoria = { actual: null, minimo: regla.minimoTeoria, necesario: null, asegurado: true, imposible: false, semaforo: 'verde', noAplica: true };
+    laboratorio = evaluarComponente(labEvals, regla.minimoLaboratorio ?? regla.minimoTeoria);
+  } else if (tieneLaboratorio && regla.modoLaboratorio === 'combinado') {
     // Una sola nota: el laboratorio pesa pesoLaboratorio % del total.
     const pesoLab = clamp(regla.pesoLaboratorio ?? 0);
     const escalar = (evs: Evaluacion[], peso: number, nombre: string): Evaluacion[] => {
@@ -255,7 +270,7 @@ export function evaluarFirma(params: {
     const t = teoria.actual;
     const l = laboratorio?.actual ?? null;
     const wl = pesoLab(params.regla.pesoLabPromedio);
-    const pg = t == null ? null : laboratorio ? (l == null ? null : t * (1 - wl) + l * wl) : t;
+    const pg = teoria.noAplica ? l : t == null ? null : laboratorio ? (l == null ? null : t * (1 - wl) + l * wl) : t;
     if (pg == null || pg < ajustes().pgMinimoRecuperado) {
       firma = false;
       sem = pg == null ? peor(sem, 'amarillo') : 'rojo';
@@ -294,8 +309,13 @@ export function promedioFirma(r: Pick<ResultadoFirma, 'teoria' | 'laboratorio'>,
   // Solo con todas las notas cargadas: si queda algo pendiente, el promedio
   // todavía puede cambiar (aunque la firma ya esté asegurada).
   const llega = (c: ResultadoComponente | null) => c == null || (c.actual != null && c.actual >= c.minimo && c.necesario == null);
-  if (!llega(r.teoria) || !llega(r.laboratorio) || r.teoria.actual == null) return null;
   const lab = r.laboratorio?.actual ?? null;
+  // Solo laboratorio: la firma es la nota del laboratorio.
+  if (r.teoria.noAplica) {
+    if (!llega(r.laboratorio) || lab == null) return null;
+    return Math.round(lab + 1e-9);
+  }
+  if (!llega(r.teoria) || !llega(r.laboratorio) || r.teoria.actual == null) return null;
   const wl = pesoLab(opciones.pesoLabPromedio);
   const crudo = lab == null ? r.teoria.actual : r.teoria.actual * (1 - wl) + lab * wl;
   // Tras el examen de recuperación (Art. 46) se exige PG ≥ 50 %, sin redondear

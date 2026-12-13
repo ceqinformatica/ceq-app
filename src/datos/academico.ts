@@ -6,7 +6,7 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { conAsistenciaSupuesta, conParcialesMinimos, idPredefinido } from '../lib/firma-carga';
+import { conAsistenciaSupuesta, conParcialesMinimos, esSoloLaboratorio, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, evaluarFirma, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
@@ -136,6 +136,7 @@ export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaborato
   const r = evaluarFirma({
     regla,
     recuperado: f.recuperado,
+    soloLaboratorio: f.soloLaboratorio,
     tieneLaboratorio: usaLaboratorio(f.evaluacionesDb, tieneLaboratorio),
     evaluaciones: f.evaluaciones,
     // La asistencia sin marcar se da por cumplida (igual que al guardar la firma).
@@ -806,6 +807,8 @@ export interface DatosFirma {
   recuperado: boolean;
   /** Regularización (Art. 40–41): si ocupó el parcial faltado, o por qué no. */
   regularizacion: { regularizado: boolean; motivo: 'dos-faltas' | 'sin-falta' | 'sin-nota' | null };
+  /** Materia solo de laboratorio (0 horas de teoría): no lleva parciales teóricos (Art. 35). */
+  soloLaboratorio: boolean;
 }
 
 export const aEvaluacion = (e: EvaluacionDb): Evaluacion => ({
@@ -820,27 +823,33 @@ export const aAsistencia = (a: AsistenciaDb | null): Asistencia | null =>
 export async function cargarFirmas(materiaIds: string[]): Promise<Map<string, DatosFirma>> {
   let evals: EvaluacionDb[];
   let asis: AsistenciaDb[];
+  let mats: Pick<MateriaDb, 'id' | 'tiene_laboratorio' | 'horas_teoria'>[];
   if (!materiaIds.length) return new Map();
   if (MODO_DEMO) {
     await esperar(150);
     evals = db.evaluaciones.filter((e) => materiaIds.includes(e.materia_id));
     asis = db.asistencias.filter((a) => materiaIds.includes(a.materia_id));
+    mats = db.materias.filter((m) => materiaIds.includes(m.id));
   } else {
-    const [rE, rA] = await Promise.all([
+    const [rE, rA, rM] = await Promise.all([
       supabase.from('evaluaciones').select('*').in('materia_id', materiaIds).order('orden').order('created_at'),
       supabase.from('asistencias').select('*').in('materia_id', materiaIds),
+      supabase.from('materias').select('id, tiene_laboratorio, horas_teoria').in('id', materiaIds),
     ]);
-    lanzar(rE.error); lanzar(rA.error);
+    lanzar(rE.error); lanzar(rA.error); lanzar(rM.error);
     evals = rE.data ?? [];
     asis = rA.data ?? [];
+    mats = (rM.data ?? []) as typeof mats;
   }
   const mapa = new Map<string, DatosFirma>();
   for (const id of materiaIds) {
-    // Toda cátedra toma al menos dos parciales: si faltan, aparecen pendientes.
+    const soloLaboratorio = esSoloLaboratorio(mats.find((m) => m.id === id));
+    // Toda cátedra toma al menos dos parciales: si faltan, aparecen pendientes
+    // (salvo en las materias solo de laboratorio, Art. 35).
     const evaluacionesDb = conParcialesMinimos(evals.filter((e) => e.materia_id === id), (nombre, orden) => ({
       id: idPredefinido(orden), usuario_id: '', materia_id: id, nombre, componente: 'teoria' as const, ponderacion: 1,
       porcentaje: null, puntaje_obtenido: null, puntaje_total: null, rendida: false, fecha: null, orden, created_at: '',
-    }));
+    }), soloLaboratorio);
     // Regularización (ocupa el parcial faltado), recuperatorio (reemplaza el
     // parcial más bajo) y pesos automáticos.
     const reg = aplicarRegularizacion(evaluacionesDb.map(aEvaluacion));
@@ -850,6 +859,7 @@ export async function cargarFirmas(materiaIds: string[]): Promise<Map<string, Da
       evaluaciones: pesosIguales(rec.evaluaciones),
       recuperado: rec.recuperado,
       regularizacion: { regularizado: reg.regularizado, motivo: reg.motivo },
+      soloLaboratorio,
       asistencia: asis.find((a) => a.materia_id === id && a.componente === 'teoria') ?? null,
       asistenciaLab: asis.find((a) => a.materia_id === id && a.componente === 'laboratorio') ?? null,
     });

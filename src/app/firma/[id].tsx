@@ -67,7 +67,7 @@ export default function Parciales() {
     return evaluarFirma({
       // Tras el examen de recuperación alcanza con PG ≥ 50 % (Art. 46).
       regla: datos.regla,
-      recuperado: datos.recuperado,
+      recuperado: datos.recuperado, soloLaboratorio: datos.soloLaboratorio,
       tieneLaboratorio: usaLaboratorio(datos.evaluacionesDb, datos.materia.tiene_laboratorio),
       // Ya viene con el recuperatorio aplicado y los pesos automáticos (todas iguales).
       evaluaciones: datos.evaluaciones,
@@ -112,7 +112,7 @@ export default function Parciales() {
   const firmaConAsistencia = sinMarcarTeoria || sinMarcarLab
     ? evaluarFirma({
         regla: datos.regla,
-        recuperado: datos.recuperado,
+        recuperado: datos.recuperado, soloLaboratorio: datos.soloLaboratorio,
         tieneLaboratorio: usaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio),
         evaluaciones: datos.evaluaciones,
         asistencia: conAsistenciaSupuesta(aAsistencia(datos.asistencia)),
@@ -244,14 +244,14 @@ export default function Parciales() {
         )}
       </Tarjeta>
       <Tarjeta>
-        <BloqueComponente titulo={combinado ? 'Nota final (teoría + laboratorio)' : 'Teoría'} r={resultado.teoria} yaFirmada={yaFirmada} />
-        {resultado.laboratorio && <View style={{ height: 1, backgroundColor: fondos.lineaSuave, marginVertical: espacio.m }} />}
+        {!resultado.teoria.noAplica && <BloqueComponente titulo={combinado ? 'Nota final (teoría + laboratorio)' : 'Teoría'} r={resultado.teoria} yaFirmada={yaFirmada} />}
+        {resultado.laboratorio && !resultado.teoria.noAplica && <View style={{ height: 1, backgroundColor: fondos.lineaSuave, marginVertical: espacio.m }} />}
         {resultado.laboratorio && <BloqueComponente titulo="Laboratorio" r={resultado.laboratorio} yaFirmada={yaFirmada} />}
         {!combinado && (
           <>
             <View style={{ height: 1, backgroundColor: fondos.lineaSuave, marginVertical: espacio.m }} />
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-              <Text style={s.filaTitulo}>{resultado.laboratorio ? 'Promedio de firma (teoría + lab) ÷ 2' : 'Promedio de firma'}</Text>
+              <Text style={s.filaTitulo}>{resultado.laboratorio && !resultado.teoria.noAplica ? 'Promedio de firma (teoría + lab) ÷ 2' : 'Promedio de firma'}</Text>
               <Text style={{ fontFamily: fuentes.bold, fontSize: 22, color: promedio == null ? colores.textoSuave : colores.marino }}>{pct(promedio)}</Text>
             </View>
             <Text style={s.filaDetalle}>
