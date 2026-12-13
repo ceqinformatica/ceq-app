@@ -3,8 +3,10 @@ import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../lib/ti
 import { periodoDe } from '../lib/finales';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import { claveRecordatorio } from '../lib/recordatorio-calendario';
 import { hoyPy } from '../lib/calendario';
 import { semestreTerminado } from '../lib/fin-semestre';
+import type { ExamenPasado } from '../lib/como-te-fue';
 import { actualizarWidget, generacionWidget } from './widget';
 
 export interface Agenda {
@@ -46,6 +48,24 @@ async function eventosFuturos(desdeIso: string): Promise<{ data: EventoDb[]; err
     if ((data ?? []).length < pagina || desde >= 20 * pagina) break;
   }
   return { data: todas, error: null };
+}
+
+/** Exámenes propios de la agenda de los últimos `dias` días (para "¿Cómo te fue?"). */
+export async function cargarExamenesRecientes(dias: number): Promise<ExamenPasado[]> {
+  const ahora = new Date();
+  const desde = new Date(ahora.getTime() - dias * 86_400_000);
+  if (MODO_DEMO) {
+    await esperar();
+    return db.eventos
+      .filter((e) => e.usuario_id != null && e.tipo === 'examen' && e.materia_id != null && new Date(e.fecha) >= desde && new Date(e.fecha) < ahora)
+      .map((e) => ({ id: e.id, materia_id: e.materia_id!, titulo: e.titulo, fecha: e.fecha }));
+  }
+  const { data, error } = await supabase.from('eventos').select('id, materia_id, titulo, fecha')
+    .eq('tipo', 'examen').not('usuario_id', 'is', null).not('materia_id', 'is', null)
+    .gte('fecha', desde.toISOString()).lt('fecha', ahora.toISOString())
+    .order('fecha', { ascending: false }).limit(20);
+  lanzar(error);
+  return (data ?? []).filter((e): e is ExamenPasado => e.materia_id != null);
 }
 
 export async function cargarAgenda(planId: string | null | undefined, finClases?: string | null): Promise<Agenda> {
@@ -158,6 +178,28 @@ export async function crearEvento(uid: string, e: DatosEvento) {
   }
   const { error } = await supabase.from('eventos').insert({ ...e, usuario_id: uid });
   lanzar(error);
+}
+
+/** Claves (título y fecha) de tus recordatorios futuros, para no repetir uno del calendario. */
+export async function cargarRecordatoriosPropios(): Promise<Set<string>> {
+  const ahora = new Date().toISOString();
+  if (MODO_DEMO) {
+    await esperar(100);
+    return new Set(db.eventos.filter((e) => e.usuario_id != null && e.tipo === 'recordatorio' && e.fecha >= ahora).map((e) => claveRecordatorio(e.titulo, e.fecha)));
+  }
+  const { data, error } = await supabase.from('eventos').select('titulo, fecha')
+    .eq('tipo', 'recordatorio').not('usuario_id', 'is', null).gte('fecha', ahora).limit(500);
+  lanzar(error);
+  return new Set((data ?? []).map((e) => claveRecordatorio(e.titulo, e.fecha)));
+}
+
+/** ¿Ya tenés un recordatorio con este título y fecha? (antes de guardar otro). */
+export async function existeRecordatorio(titulo: string, fechaIso: string): Promise<boolean> {
+  if (MODO_DEMO) return db.eventos.some((e) => e.usuario_id != null && e.tipo === 'recordatorio' && claveRecordatorio(e.titulo, e.fecha) === claveRecordatorio(titulo, fechaIso));
+  const { data, error } = await supabase.from('eventos').select('id')
+    .eq('tipo', 'recordatorio').not('usuario_id', 'is', null).eq('titulo', titulo).eq('fecha', fechaIso).limit(1);
+  lanzar(error);
+  return (data ?? []).length > 0;
 }
 
 /** Cambia una fecha propia. Si cambia la fecha o el aviso, la base vuelve a programar el recordatorio. */

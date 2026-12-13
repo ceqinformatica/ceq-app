@@ -1,4 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ZONA_HORIZONTAL } from '../../lib/deslizar-pestanas';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -9,50 +11,64 @@ import { BarraProgreso } from '../../components/graficos';
 import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
-import { cargarAgenda, cuentaRegresiva, diaSemanaHoy, diasHasta, hora, horaDe, partesFecha } from '../../datos/agenda';
+import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diaSemanaHoy, diasHasta, hora, horaDe, partesFecha } from '../../datos/agenda';
 import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
 import { destacados, hoyPy, type EventoCalendario } from '../../lib/calendario';
 import { FilaCalendario } from '../../components/calendario';
+import { Fila } from '../../components/ui';
 import { usarDatos } from '../../datos/usarDatos';
 import { evaluarFirma } from '../../lib/firma';
-import { calcularProgreso, esSeminario, materiasContadas } from '../../lib/progreso';
+import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { AvisoFinalesPublicados } from '../../components/aviso-finales';
 import { infoTipoClase } from '../../lib/tipo-clase';
+import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type NotasMateria } from '../../lib/como-te-fue';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
 async function cargar(planId: string | null | undefined, carreraId: string | null | undefined, finClases?: string | null) {
-  const [malla, agenda, avisos, calendario] = await Promise.all([
+  const [malla, agenda, avisos, calendario, examenes] = await Promise.all([
     planId ? cargarMalla(planId, carreraId) : Promise.resolve(null),
     cargarAgenda(planId, finClases),
     cargarAvisos(2),
     // El calendario es un extra: si falla, el inicio igual se muestra.
     cargarCalendario().catch(() => [] as EventoCalendario[]),
+    // "¿Cómo te fue?" también es un extra.
+    cargarExamenesRecientes(DIAS_PREGUNTA).catch(() => [] as ExamenPasado[]),
   ]);
   let progreso = null;
   let firmas: { id: string; nombre: string; semaforo: keyof typeof coloresSemaforo; firma: boolean; teoria: number | null }[] = [];
+  const notas = new Map<string, NotasMateria>();
   if (malla) {
-    progreso = calcularProgreso(malla.materias, malla.grupos, malla.estados, malla.unidad);
+    // sinHistorial: todavía no cargó ninguna materia (Inicio muestra los primeros pasos).
+    progreso = { ...calcularProgreso(malla.materias, malla.grupos, malla.estados, malla.unidad), sinHistorial: malla.materias.length > 0 && sinHistorial(malla.estados.values()) };
     // Los seminarios no tienen firma.
     const cursando = malla.materiasDb.filter((m) => malla.estados.get(m.id)?.estado === 'cursando' && !esSeminario(m.nombre));
     const datos = await cargarFirmas(cursando.map((m) => m.id));
     firmas = cursando.map((m) => {
       const d = datos.get(m.id)!;
+      notas.set(m.id, {
+        nombre: m.nombre,
+        pendientes: d.evaluacionesDb.filter((e) => !e.rendida && !e.falto).length,
+        rendidas: d.evaluacionesDb.filter((e) => e.rendida).length,
+      });
       const r = evaluarFirma({ regla: reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, recuperado: d.recuperado, tieneLaboratorio: usaLaboratorio(d.evaluacionesDb, m.tiene_laboratorio), evaluaciones: d.evaluaciones, asistencia: aAsistencia(d.asistencia), asistenciaLab: aAsistencia(d.asistenciaLab) });
       return { id: m.id, nombre: m.nombre, semaforo: semaforoVisible(r), firma: r.firma, teoria: r.teoria.actual };
     });
   }
   const hoy = diaSemanaHoy();
-  return { progreso, firmas, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horario.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos };
+  return { progreso, firmas, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horario.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
 }
 
 export default function Inicio() {
   useTema();
-  const { perfil } = useSesion();
+  const { perfil, sesion } = useSesion();
+  const { vistos, marcarVisto } = useExamenesVistos(sesion?.user.id);
   const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargar(perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases], { cache: `inicio:${perfil?.plan_id}` });
+  const preguntas = useMemo(() => (datos && vistos ? preguntasDeNota(datos.examenes ?? [], datos.notas ?? new Map(), vistos) : []), [datos, vistos]);
   const primerNombre = perfil?.nombre?.split(' ')[0];
   const f = new Date();
   const fecha = `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`;
@@ -106,6 +122,17 @@ export default function Inicio() {
         )}
       </Tarjeta>
 
+      {/* Primeros pasos: todavía no cargó ninguna materia */}
+      {datos?.progreso?.sinHistorial && (
+        <Tarjeta estilo={{ marginTop: espacio.m, paddingVertical: espacio.xs }}>
+          <Text style={[s.filaTitulo, { paddingTop: espacio.m }]} accessibilityRole="header">Empezá cargando tu historial</Text>
+          <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Así calculamos tu avance, tu promedio y qué materias podés cursar.</Text>
+          <Fila simple icono="document-text-outline" titulo="Importar extracto del EALU" detalle="Cargá de una vez lo que ya aprobaste" onPress={() => router.push('/extracto')} />
+          <Fila simple icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={() => router.navigate({ pathname: '/carrera', params: { marcar: 'aprobadas' } })} />
+          <Fila simple icono="book-outline" titulo="Marcar las que curso" onPress={() => router.navigate({ pathname: '/carrera', params: { marcar: 'cursando' } })} ultima />
+        </Tarjeta>
+      )}
+
       {/* Accesos rápidos */}
       <View style={est.accesos}>
         {/* Firma y Agenda ya están en la barra de abajo: acá solo el acceso que lleva directo al listado. */}
@@ -149,6 +176,30 @@ export default function Inicio() {
         </Tarjeta>
       )}
 
+      {/* ¿Cómo te fue? Exámenes que ya pasaron con notas por cargar */}
+      {preguntas.length > 0 && (
+        <>
+          <Seccion icono="chatbubble-ellipses-outline">¿Cómo te fue?</Seccion>
+          <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+            {preguntas.map((p, i) => (
+              <View key={p.eventoId} style={[{ paddingVertical: espacio.m }, i < preguntas.length - 1 && s.filaLinea]}>
+                <Text style={s.filaTitulo} numberOfLines={2}>{p.titulo} de {p.materia}</Text>
+                <Text style={s.filaDetalle}>Fue {p.hace}. Cargá la nota para que tu firma esté al día.</Text>
+                <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
+                  <Boton
+                    texto="Cargar nota"
+                    icono="create-outline"
+                    compacto
+                    onPress={() => router.push(`/firma/${p.materiaId}`)}
+                  />
+                  <Boton texto="Ya la cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
+                </View>
+              </View>
+            ))}
+          </Tarjeta>
+        </>
+      )}
+
       {/* Próximas fechas */}
       <Seccion icono="time-outline" accion={{ texto: '+ Agregar', onPress: () => router.navigate('/agenda?nueva=fecha') }}>Próximas fechas</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.s }}>
@@ -162,7 +213,7 @@ export default function Inicio() {
               <View key={e.id} style={[est.evento, i < datos.eventos.length - 1 && s.filaLinea]}>
                 <View style={[est.fechaCaja, urgente && { backgroundColor: fondos.marino }]}>
                   <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
-                  <Text style={[est.fechaMes, urgente && { color: colores.celeste }]}>{mes}</Text>
+                  <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.filaTitulo} numberOfLines={1}>{e.titulo}</Text>
@@ -205,6 +256,9 @@ export default function Inicio() {
           </Tarjeta>
         </>
       )}
+
+      {/* El CEQ publicó fechas de final de materias firmadas */}
+      <AvisoFinalesPublicados onAgregado={recargar} />
 
       {/* Calendario de la facultad */}
       {!!datos?.facultad?.length && (
@@ -272,7 +326,7 @@ const est = crearEstilos(() => ({
   avanceIcono: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   avanceTitulo: { flex: 1, fontFamily: fuentes.bold, fontSize: 18, color: colores.blanco },
   avanceNumero: { fontFamily: fuentes.bold, fontSize: 42, lineHeight: 50, color: colores.blanco, marginTop: espacio.m, letterSpacing: -1 },
-  avanceDetalle: { fontFamily: fuentes.regular, fontSize: 14, color: colores.blanco, opacity: 0.9 },
+  avanceDetalle: { fontFamily: fuentes.regular, fontSize: 14, color: colores.blanco },
   accesos: { flexDirection: 'row', gap: espacio.s, marginTop: espacio.xs, marginBottom: espacio.xs },
   acceso: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: espacio.m, backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, borderWidth: 1, borderColor: colores.lineaSuave, ...sombras.suave },
   accesoTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto },
@@ -290,3 +344,27 @@ const est = crearEstilos(() => ({
   semaforo: { width: 10, height: 10, borderRadius: 5 },
   avisoIcono: { width: 38, height: 38, borderRadius: 12, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },
 }));
+
+/** Exámenes por los que ya no se pregunta "¿Cómo te fue?", guardados en el celular por cuenta. */
+function useExamenesVistos(uid: string | undefined) {
+  const clave = uid ? `ceq.comoTeFue.v1:${uid}` : null;
+  const [lista, setLista] = useState<string[] | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    setLista(null);
+    if (!clave) return;
+    AsyncStorage.getItem(clave)
+      .then((t) => { const v: unknown = t ? JSON.parse(t) : []; if (vivo) setLista(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []); })
+      .catch(() => { if (vivo) setLista([]); });
+    return () => { vivo = false; };
+  }, [clave]);
+  const vistos = useMemo(() => (lista ? new Set(lista) : null), [lista]);
+  const marcarVisto = useCallback((id: string) => {
+    setLista((antes) => {
+      const nueva = agregarVisto(antes ?? [], id);
+      if (clave) AsyncStorage.setItem(clave, JSON.stringify(nueva)).catch(() => {});
+      return nueva;
+    });
+  }, [clave]);
+  return { vistos, marcarVisto };
+}

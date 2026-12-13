@@ -168,16 +168,16 @@ export default function Parciales() {
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
 
       <View style={{ backgroundColor: fondos.marino, borderRadius: radio.l + 4, padding: espacio.l, overflow: 'hidden', marginBottom: espacio.m }}>
-        <Text style={{ ...texto.etiqueta, color: colores.celeste }}>{materia.nombre}</Text>
+        <Text style={{ ...texto.etiqueta, color: colores.blanco }}>{materia.nombre}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginTop: espacio.s }}>
-          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: sem === 'verde' ? '#8FD0F3' : sem === 'amarillo' ? '#E3EAF1' : sem === 'rojo' ? '#FF8F86' : fondos.celeste }} />
+          <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: sem === 'verde' ? '#FFFFFF' : sem === 'amarillo' ? '#E3EAF1' : sem === 'rojo' ? '#FF8F86' : colores.blanco }} />
           <Text style={{ ...texto.display, color: colores.blanco, fontSize: 28 }}>{tituloEstado}</Text>
         </View>
-        <Text style={{ ...texto.cuerpo, color: colores.cielo, marginTop: espacio.xs }}>{resumenEstado}</Text>
+        <Text style={{ ...texto.cuerpo, color: colores.blanco, marginTop: espacio.xs }}>{resumenEstado}</Text>
         {!datos.reglaOficial && (
           <View style={{ flexDirection: 'row', gap: 6, marginTop: espacio.m, alignItems: 'center' }}>
-            <Ionicons name="information-circle-outline" size={15} color={colores.celeste} />
-            <Text style={{ ...texto.chico, color: colores.celeste, flex: 1 }}>Reglamento general de la FCQ: {regla.minimoTeoria} % en teoría{conLab ? `, ${regla.minimoLaboratorio} % en prácticos` : ''} y {regla.minimoAsistencia} % de asistencia.</Text>
+            <Ionicons name="information-circle-outline" size={15} color={colores.blanco} />
+            <Text style={{ ...texto.chico, color: colores.blanco, flex: 1 }}>Reglamento general de la FCQ: {regla.minimoTeoria} % en teoría{conLab ? `, ${regla.minimoLaboratorio} % en prácticos` : ''} y {regla.minimoAsistencia} % de asistencia.</Text>
           </View>
         )}
       </View>

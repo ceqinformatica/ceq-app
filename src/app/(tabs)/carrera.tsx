@@ -91,13 +91,14 @@ export default function Carrera() {
     return () => clearTimeout(t);
   }, [ver, hayMalla]);
   const [aviso, setAviso] = useState<{ texto: string; deshacer?: CambioEstado[]; deshacerCursando?: CursandoMarcada[]; error?: boolean } | null>(null);
-  // Desde Firma vacía ("Marcar las que curso") se llega con el modo ya abierto.
+  // Desde Firma vacía ("Marcar las que curso") o desde los primeros pasos de
+  // Inicio se llega con el modo ya abierto.
   useEffect(() => {
-    if (marcar !== 'cursando' || !hayMalla) return;
+    if ((marcar !== 'cursando' && marcar !== 'aprobadas') || !hayMalla) return;
     setModoBase('materias');
     setFiltro('todas');
     setAviso(null);
-    setObjetivo('cursando');
+    setObjetivo(marcar);
     setSeleccion(new Set());
     router.setParams({ marcar: undefined });
   }, [marcar, hayMalla]);

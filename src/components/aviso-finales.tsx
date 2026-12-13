@@ -1,0 +1,131 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { useSesion } from '../context/SesionProvider';
+import { agregarFinalesAAgenda, cargarMisFinales, estaEnAgenda } from '../datos/finales-oficiales';
+import { usarDatos } from '../datos/usarDatos';
+import { rango } from '../lib/calendario';
+import { textoError } from '../lib/errores';
+import { avisosDeFinales, clavesDeAviso, cuantosLlamados } from '../lib/finales-publicados';
+import { espacio } from '../tema';
+import { Boton, Mensaje, s, Seccion, Tarjeta } from './ui';
+
+/** Avisos que dijiste "Ahora no", guardados en el celular por cuenta (sin crecer para siempre). */
+function useAvisosOcultos(uid: string | undefined) {
+  const clave = uid ? `ceq.finalesPublicados.v1:${uid}` : null;
+  const [lista, setLista] = useState<string[] | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    setLista(null);
+    if (!clave) return;
+    AsyncStorage.getItem(clave)
+      .then((t) => { const v: unknown = t ? JSON.parse(t) : []; if (vivo) setLista(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []); })
+      .catch(() => { if (vivo) setLista([]); });
+    return () => { vivo = false; };
+  }, [clave]);
+  const ocultos = useMemo(() => (lista ? new Set(lista) : null), [lista]);
+  const ocultar = useCallback((claves: string[]) => {
+    setLista((antes) => {
+      const nueva = [...(antes ?? []).filter((x) => !claves.includes(x)), ...claves].slice(-200);
+      if (clave) AsyncStorage.setItem(clave, JSON.stringify(nueva)).catch(() => {});
+      return nueva;
+    });
+  }, [clave]);
+  return { ocultos, ocultar };
+}
+
+/**
+ * Inicio: "Salieron las fechas de final de …" para materias firmadas cuyas
+ * fechas oficiales (las que publicó el CEQ) todavía no están en tu agenda.
+ * Usa la misma caché que Fechas de finales. Se puede dejar para después con
+ * "Ahora no"; vuelve solo si el CEQ publica una fecha nueva de esa materia.
+ */
+export function AvisoFinalesPublicados({ onAgregado }: { onAgregado?: () => void }) {
+  const { perfil, sesion } = useSesion();
+  const { ocultos, ocultar } = useAvisosOcultos(sesion?.user.id);
+  const { datos, recargar } = usarDatos(
+    () => cargarMisFinales(perfil?.carrera_id, perfil?.plan_id),
+    [perfil?.carrera_id, perfil?.plan_id],
+    { cache: perfil?.carrera_id ? `finales-oficiales:${perfil.carrera_id}` : null },
+  );
+  const [agregando, setAgregando] = useState<string | null>(null);
+  /** Materias ya agregadas en esta pantalla: se ocultan al instante, sin esperar la recarga. */
+  const [agregadas, setAgregadas] = useState<ReadonlySet<string>>(new Set());
+  const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
+  // Candado contra el doble toque: el estado de React se aplica recién en el próximo dibujo.
+  const ocupado = useRef(false);
+  const avisos = useMemo(
+    () => (datos && ocultos ? avisosDeFinales(datos.fechas, (f) => estaEnAgenda(f, datos.enAgenda), 3, new Date(), ocultos).filter((a) => !agregadas.has(a.materiaId)) : []),
+    [datos, ocultos, agregadas],
+  );
+
+  // El mensaje de éxito no se queda para siempre.
+  useEffect(() => {
+    if (aviso?.tipo !== 'exito') return;
+    const t = setTimeout(() => setAviso(null), 6000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+
+  if (!avisos.length && !aviso) return null;
+
+  const agregar = async (materiaId: string) => {
+    const a = avisos.find((x) => x.materiaId === materiaId);
+    if (!a || !datos || ocupado.current) return;
+    ocupado.current = true;
+    setAgregando(materiaId);
+    setAviso(null);
+    try {
+      const n = await agregarFinalesAAgenda(a.fechas, datos.enAgenda);
+      setAgregadas((antes) => new Set(antes).add(materiaId));
+      const llamados = cuantosLlamados(a);
+      setAviso({
+        tipo: 'exito',
+        texto: n === 0
+          ? `${llamados === 1 ? 'El final de' : 'Los finales de'} ${a.materia} ya ${llamados === 1 ? 'estaba' : 'estaban'} en tu agenda.`
+          : `Listo: ${llamados === 1 ? 'el final de' : `los ${llamados} llamados de`} ${a.materia} ${llamados === 1 ? 'quedó' : 'quedaron'} en tu agenda. ${perfil?.notif_recordatorios === false ? 'Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.' : 'Te avisamos antes de la fecha.'}`,
+      });
+      // Inicio vuelve a cargar: "Próximas fechas" y el widget se enteran del alta.
+      onAgregado?.();
+      void recargar();
+    } catch (e) {
+      setAviso({ tipo: 'error', texto: textoError(e, 'No se pudo agregar a tu agenda.') });
+    } finally {
+      ocupado.current = false;
+      setAgregando(null);
+    }
+  };
+
+  return (
+    <>
+      <Seccion icono="document-text-outline" accion={{ texto: 'Ver fechas', onPress: () => router.push('/finales-fechas') }}>Fechas de finales</Seccion>
+      {avisos.length > 0 && (
+        <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+          {avisos.map((a, i) => {
+            const llamados = cuantosLlamados(a);
+            return (
+              <View key={a.materiaId} style={[{ paddingVertical: espacio.m }, i < avisos.length - 1 && s.filaLinea]}>
+                <Text style={s.filaTitulo} numberOfLines={2}>Salieron las fechas de final de {a.materia}</Text>
+                <Text style={s.filaDetalle}>
+                  {llamados === 1 ? `Un llamado: el ${rango(a.primera, a.primera)}.` : `${llamados} llamados. El primero es el ${rango(a.primera, a.primera)}.`}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.s }}>
+                  <Boton
+                    texto="Agregar a mi agenda"
+                    icono="calendar"
+                    compacto
+                    cargando={agregando === a.materiaId}
+                    deshabilitado={agregando != null && agregando !== a.materiaId}
+                    onPress={() => agregar(a.materiaId)}
+                  />
+                  <Boton texto="Ahora no" variante="secundario" compacto deshabilitado={agregando != null} onPress={() => ocultar(clavesDeAviso(a))} />
+                </View>
+              </View>
+            );
+          })}
+        </Tarjeta>
+      )}
+      <Mensaje tipo={aviso?.tipo} texto={aviso?.texto ?? null} />
+    </>
+  );
+}

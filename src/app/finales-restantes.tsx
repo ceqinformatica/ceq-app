@@ -53,9 +53,9 @@ export default function FinalesRestantes() {
       ) : (
         <>
           <Tarjeta variante="marino">
-            <Text style={[s.etiqueta, { color: colores.celesteVivo }]}>Materias por rendir</Text>
+            <Text style={[s.etiqueta, { color: colores.blanco }]}>Materias por rendir</Text>
             <Text style={{ fontFamily: fuentes.bold, fontSize: 44, lineHeight: 52, color: colores.blanco }} accessibilityLabel={`${r.materias.length} materias por rendir`}>{r.materias.length}</Text>
-            <Text style={[s.filaDetalle, { color: colores.celeste }]}>
+            <Text style={[s.filaDetalle, { color: colores.blanco }]}>
               {r.porRecursar > 0
                 ? `Tenés que volver a cursar ${r.porRecursar} ${r.porRecursar === 1 ? 'materia' : 'materias'}.`
                 : `Te quedan ${r.totalRestantes} ${r.totalRestantes === 1 ? 'final disponible' : 'finales disponibles'} en total.`}

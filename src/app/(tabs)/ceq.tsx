@@ -97,7 +97,7 @@ export default function Ceq() {
             <Ionicons name="construct" size={22} color={colores.blanco} />
             <View style={{ flex: 1 }}>
               <Text style={[s.filaTitulo, { color: colores.blanco }]}>Panel del CEQ</Text>
-              <Text style={[s.filaDetalle, { color: colores.celeste }]}>Publicar avisos y enviar notificaciones</Text>
+              <Text style={[s.filaDetalle, { color: colores.blanco }]}>Publicar avisos y enviar notificaciones</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colores.blanco} />
           </View>

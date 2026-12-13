@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularProgreso, elegiblesParaCursar, materiasContadas, estaDesbloqueada, promedioGeneral, seDesbloquean, type EstadoEstudiante, type Materia, type Prerrequisito } from '../progreso.ts';
+import { calcularProgreso, elegiblesParaCursar, sinHistorial, materiasContadas, estaDesbloqueada, promedioGeneral, seDesbloquean, type EstadoEstudiante, type Materia, type Prerrequisito } from '../progreso.ts';
 
 const materias: Materia[] = [
   { id: 'a', nombre: 'Química General', semestre: 1, horas: 90 },
@@ -59,4 +59,12 @@ test('marcar las que curso: sin estado y con correlativas cumplidas', () => {
   assert.deepEqual(elegiblesParaCursar(ids, prer, est({ a: { estado: 'firmada' }, o1: { estado: 'cursando' } })), ['b', 'o2', 'o3']);
   // Una fila 'pendiente' cuenta como sin estado.
   assert.deepEqual(elegiblesParaCursar(['a'], prer, est({ a: { estado: 'pendiente' } })), ['a']);
+});
+
+test('sinHistorial: solo si no hay nada aprobado, firmado ni en curso', () => {
+  assert.equal(sinHistorial([]), true);
+  assert.equal(sinHistorial([{ estado: 'pendiente' }, { estado: 'pendiente' }]), true);
+  assert.equal(sinHistorial(new Map([['a', { estado: 'cursando' }]]).values()), false);
+  assert.equal(sinHistorial([{ estado: 'pendiente' }, { estado: 'aprobada' }]), false);
+  assert.equal(sinHistorial([{ estado: 'firmada' }]), false);
 });

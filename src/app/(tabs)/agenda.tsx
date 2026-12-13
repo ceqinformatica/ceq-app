@@ -15,7 +15,7 @@ import {
 } from '../../datos/agenda';
 import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
-import { abreviar, acomodarDia, AVISO_FECHA_POR_DEFECTO, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoFecha, textoMinutos } from '../../lib/horario';
+import { abreviar, acomodarDia, AVISO_FECHA_POR_DEFECTO, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
@@ -119,10 +119,10 @@ export default function Agenda() {
                     <Text style={[est.diaTexto, activo && { color: colores.blanco }]}>{d}</Text>
                     <View style={{ flexDirection: 'row', gap: 3, height: 6, marginTop: 4 }}>
                       {Array.from({ length: Math.min(cantidad, 4) }).map((_, k) => (
-                        <View key={k} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: activo ? fondos.celeste : fondos.marino, opacity: activo ? 1 : 0.5 }} />
+                        <View key={k} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: activo ? colores.blanco : fondos.marino, opacity: activo ? 1 : 0.5 }} />
                       ))}
                     </View>
-                    {hoy && <Text style={[est.hoy, activo && { color: colores.celeste }]}>HOY</Text>}
+                    {hoy && <Text style={[est.hoy, activo && { color: colores.blanco }]}>HOY</Text>}
                   </Pressable>
                 );
               })}
@@ -263,7 +263,7 @@ export default function Agenda() {
               ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()}${horaDe(eventoElegido.fecha) ? ` · ${horaDe(eventoElegido.fecha)}` : ''}`],
               ...(eventoElegido.materia_id && datos?.nombres.get(eventoElegido.materia_id) ? [['book-outline', datos.nombres.get(eventoElegido.materia_id)!] as [string, string]] : []),
               ['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)],
-              ['notifications-outline', `Te avisamos ${textoAvisoFecha(eventoElegido.aviso_minutos)}`],
+              ['notifications-outline', textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, perfil?.notif_recordatorios ?? true)],
             ]}
             accion={{ texto: 'Editar fecha', icono: 'create-outline', onPress: () => {
               const ev = eventoElegido;
@@ -299,7 +299,7 @@ function ListaEventos({ datos, onElegir }: { datos: DatosAgenda; onElegir: (e: E
           <Pressable key={e.id} onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}, ${cuentaRegresiva(e.fecha)}`} style={({ pressed }) => [est.evento, pressed && { opacity: 0.85 }]}>
             <View style={[est.fecha, urgente && { backgroundColor: fondos.marino }]}>
               <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
-              <Text style={[est.fechaMes, urgente && { color: colores.celeste }]}>{mes}</Text>
+              <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
             </View>
             <View style={{ flex: 1, gap: 3 }}>
               <Text style={s.filaTitulo} numberOfLines={1}>{e.titulo}</Text>
