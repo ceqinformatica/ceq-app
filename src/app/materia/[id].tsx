@@ -110,7 +110,8 @@ export default function DetalleMateria() {
   const [verTablaFinal, setVerTablaFinal] = useState(false);
   const verParciales = (vista === 'firmada' || vista === 'cursando') && !seminario;
   // Se calcula siempre en Parciales: con firma guardada sirve para avisar si dejó de coincidir.
-  const estimar = verParciales;
+  // En Finales también, para ofrecer la firma estimada sin pedirla de nuevo.
+  const estimar = verParciales || (vista === 'finales' && !seminario);
   // Las evaluaciones cargadas, para la lista de la pestaña Parciales.
   // Estados explícitos: cargando (null o de otra materia), lista, o error con reintento.
   const [evaluaciones, setEvaluaciones] = useState<{ id: string; lista: EvaluacionDb[] | null; error?: string } | null>(null);
@@ -130,7 +131,7 @@ export default function DetalleMateria() {
   };
 
   useEffect(() => {
-    if (!verParciales || !malla || !id) return;
+    if (!estimar || !malla || !id) return;
     let vivo = true;
     setEvaluaciones((e) => (e?.id === id && e.error ? null : e));
     cargarFirmas([id])
@@ -180,7 +181,7 @@ export default function DetalleMateria() {
     return () => {
       vivo = false;
     };
-  }, [verParciales, estimar, malla, id, intentoEvaluaciones]);
+  }, [estimar, malla, id, intentoEvaluaciones]);
   const notaNum = seminario || notaTxt.trim() === '' ? null : Number(notaTxt.replace(',', '.'));
   // Art. 58: la calificación final es un número entero de 2 a 5.
   const notaValida = notaNum == null || (Number.isInteger(notaNum) && notaNum >= 2 && notaNum <= 5);
@@ -389,6 +390,7 @@ export default function DetalleMateria() {
             semestreOpuesto={actual?.semestreOpuesto}
             anioPlan={malla?.plan?.anio}
             firma={firmaGuardada}
+            firmaEstimada={firmaEstimada?.id === materia.id && !firmaEstimada.error && firmaEstimada.puede ? firmaEstimada.valor : null}
             aprobada={actual?.estado === 'aprobada'}
             firmada={actual?.estado === 'firmada'}
             onGuardado={() => recargar()}
