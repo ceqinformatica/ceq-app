@@ -9,6 +9,7 @@ import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import { requisitosFaltantes } from '../lib/progreso';
 import { colores, coloresEstado, crearEstilos, esquemaActual, espacio, fondos, fuentes, radio, sombras } from '../tema';
 import type { EstadoVisual } from './academico';
+import { movimientoReducido, vibrar, CURVA_SALIDA } from './movimiento';
 import { Boton, type NombreIcono } from './ui';
 
 const MIN_ESCALA = 0.18;
@@ -240,6 +241,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const elegir = (c: CajaDiagrama) => {
     if (elegida === c.id) { setElegida(null); return; }
     setElegida(c.id);
+    vibrar('toque');
     centrarEn(c);
   };
 
@@ -398,6 +400,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                 <Text style={est.nivelTexto}>{n.nivel}</Text>
               </View>
             ))}
+            {diagrama.cajas.map((c) => c.id === elegida ? <ResplandorElegida key={`res-${c.id}`} caja={c} color={colorRama.antes} /> : null)}
             {diagrama.cajas.map((c) => {
               const estado = estadoDe(c.id);
               const papel = papelDe(c.id);
@@ -431,7 +434,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                     // Una optativa sin cursar se ve violeta, para no confundirla con una materia obligatoria que te falta.
                     confundible && { backgroundColor: fondos.optativaFondo, borderWidth: 2.5, borderColor: colores.optativa, borderStyle: 'dashed' },
                     lleno && { backgroundColor: fondoLleno, borderWidth: 0 },
-                    foco && { borderWidth: 4, borderStyle: 'solid', borderColor: colores.marino, backgroundColor: fondos.superficieBlanca },
+                    foco && { borderWidth: 4, borderStyle: 'solid', borderColor: colores.marino, backgroundColor: fondos.superficieBlanca, shadowColor: colorRama.antes, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 10 },
                   ]}
                 >
                   {c.optativa && (
@@ -493,6 +496,39 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     </View>
   );
 }
+
+/**
+ * Efecto de "materia elegida": un resplandor suave que aparece con rebote y un aro que se expande
+ * y se desvanece, una y otra vez, detrás de la caja. Con "reducir movimiento" queda el resplandor fijo.
+ */
+const ResplandorElegida = React.memo(function ResplandorElegida({ caja, color }: { caja: CajaDiagrama; color: string }) {
+  const entrada = useRef(new Animated.Value(0)).current;
+  const aro = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (movimientoReducido()) { entrada.setValue(1); return; }
+    Animated.spring(entrada, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }).start();
+    const bucle = Animated.loop(Animated.sequence([
+      Animated.timing(aro, { toValue: 1, duration: 1500, easing: CURVA_SALIDA, useNativeDriver: true }),
+      Animated.delay(350),
+      Animated.timing(aro, { toValue: 0, duration: 0, useNativeDriver: true }),
+    ]));
+    bucle.start();
+    return () => bucle.stop();
+  }, [entrada, aro]);
+  const base = { position: 'absolute' as const, left: caja.x - 8, top: caja.y - 8, width: caja.w + 16, height: caja.h + 16, borderRadius: 24 };
+  return (
+    <>
+      <Animated.View
+        pointerEvents="none"
+        style={[base, { backgroundColor: color, opacity: entrada.interpolate({ inputRange: [0, 1], outputRange: [0, 0.28] }), transform: [{ scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}
+      />
+      <Animated.View
+        pointerEvents="none"
+        style={[base, { borderWidth: 3, borderColor: color, opacity: aro.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }), transform: [{ scale: aro.interpolate({ inputRange: [0, 1], outputRange: [1, 1.28] }) }] }]}
+      />
+    </>
+  );
+});
 
 /** Una línea del diagrama hecha con vistas finitas (sin dibujar un bitmap enorme): tramos y punta de flecha. */
 const Linea = React.memo(function Linea({ l, color, grosor, opacidad }: { l: LineaDiagrama; color: string; grosor: number; opacidad: number }) {
