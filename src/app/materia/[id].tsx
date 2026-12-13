@@ -326,10 +326,10 @@ export default function DetalleMateria() {
       ) : (
         <>
           {/* El estado va aparte de las secciones: Parciales y Finales son pantallas, Pendiente y Cursando son el estado. */}
-          <Tarjeta>
+          <Tarjeta onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} etiqueta={`Estado: ${nombreEstadoMateria(claveEstado, c.nombre)}. Cambiar`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={s.cuerpo}>Estado: <Text style={{ fontFamily: fuentes.semibold }}>{nombreEstadoMateria(claveEstado, c.nombre)}</Text></Text>
-              <Boton texto="Cambiar" icono="swap-horizontal" variante="suave" compacto onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} />
+              <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} />
             </View>
           </Tarjeta>
           <SelectorEstado valor={vista === 'cursando' ? 'firmada' : vista} onCambio={(v) => { if (!(v === 'firmada' && vista === 'cursando')) cambiarVista(v); }} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
