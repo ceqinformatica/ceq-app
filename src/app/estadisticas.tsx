@@ -10,6 +10,7 @@ import type { ExamenFinalDb } from '../lib/tipos-db';
 import { nombreLlamado, nombreSemestre } from '../lib/finales';
 import { textoError } from '../lib/errores';
 import { usarDatos } from '../datos/usarDatos';
+import { esSeminario } from '../lib/progreso';
 import { calcularEstadisticas } from '../lib/estadisticas';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -152,13 +153,13 @@ export default function Estadisticas() {
         </Text>
       </Tarjeta>
 
-      {hayAplazos && <Boton texto="Ver mis aplazos y corregirlos" variante="secundario" icono="alert-circle-outline" onPress={abrirAplazos} estilo={{ marginTop: espacio.m }} />}
+      {hayAplazos && <Boton texto="Ver mis aplazos" variante="secundario" icono="alert-circle-outline" onPress={abrirAplazos} estilo={{ marginTop: espacio.m }} />}
       <Hoja visible={verAplazos} titulo="Tus aplazos" onCerrar={() => { setVerAplazos(false); recargar(); }}>
         <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Estos son todos los finales con nota 1 que cuentan en tu promedio. Si cargaste alguno por error, eliminalo acá.</Text>
         {aplazos == null && !errorAplazos && <Text style={s.filaDetalle}>Cargando…</Text>}
-        {aplazos != null && aplazos.length === 0 && <Text style={s.filaDetalle}>No tenés aplazos cargados.</Text>}
+        {aplazos != null && !aplazos.some((f) => malla.materias.some((m) => m.id === f.materia_id && !esSeminario(m.nombre))) && <Text style={s.filaDetalle}>No tenés aplazos cargados.</Text>}
         <Mensaje texto={errorAplazos} />
-        {(aplazos ?? []).map((f) => {
+        {(aplazos ?? []).filter((f) => malla.materias.some((m) => m.id === f.materia_id && !esSeminario(m.nombre))).map((f) => {
           const materia = malla.materias.find((m) => m.id === f.materia_id);
           const cuando = [f.periodo ? nombreSemestre(f.periodo) : 'Sin semestre', f.llamado ? nombreLlamado(f.llamado) : null, f.cursada_anterior ? 'De cuando cursaste antes' : null].filter(Boolean).join(' · ');
           return (
@@ -185,6 +186,7 @@ export default function Estadisticas() {
                         recargar();
                       } catch (x) {
                         setErrorAplazos(textoError(x, 'No se pudo borrar.'));
+                        cargarLista();
                       } finally {
                         setBorrando(false);
                       }
