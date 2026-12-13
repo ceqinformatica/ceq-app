@@ -62,7 +62,7 @@ type QuePaso = 'nota' | 'aplazo' | 'espera' | 'ausente';
 /** Hoja de resultado: null cerrada; `fila` null para uno nuevo. */
 type HojaAbierta = { fila: ExamenFinalDb | null } | null;
 
-export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria, aprobada, firmada, onGuardado, onSoloNota, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
+export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria, firmaEstimada, aprobada, firmada, onGuardado, onSoloNota, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
   materiaId: string;
   /** Antes de guardar una firma: por qué no se puede (notas que no la respaldan) o null. */
   validarFirma?: () => Promise<string | null>;
@@ -75,6 +75,8 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   periodoFirma?: string | null;
   /** Promedio de firma guardado (0 a 100), o null. */
   firma: number | null;
+  /** Firma calculada con los parciales de Parciales, todavía sin guardar. */
+  firmaEstimada?: number | null;
   /** Ya aprobada: no se ofrece volver a cursar. */
   aprobada?: boolean;
   /** La materia está firmada: en el semestre opuesto conserva la firma y sus parciales. */
@@ -86,7 +88,8 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
 }) {
   // La firma recién guardada acá aparece al toque, sin esperar la recarga.
   const [firmaNueva, setFirmaNueva] = useState<number | null>(null);
-  const firma = firmaGuardadaEnMateria ?? firmaNueva;
+  const firma = firmaGuardadaEnMateria ?? firmaNueva ?? firmaEstimada ?? null;
+  const esEstimada = firmaGuardadaEnMateria == null && firmaNueva == null && firmaEstimada != null;
   const [todos, setTodos] = useState<ExamenFinalDb[] | null>(null);
   const [msg, setMsg] = useState<{ texto: string; tipo: 'error' | 'exito' } | null>(null);
   const [hoja, setHoja] = useState<HojaAbierta>(null);
@@ -194,7 +197,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         {!aprobada && !recursar && (
           <>
             <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginVertical: espacio.m }} />
-            <Pressable accessibilityRole="button" accessibilityLabel={firma == null ? 'Cargar tu firma' : `Tu firma ${pct(firma)}. Cambiar`} onPress={() => setHojaFirma(true)} hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
+            <Pressable accessibilityRole="button" accessibilityLabel={firma == null ? 'Cargar tu firma' : esEstimada ? `Firma estimada con tus parciales: ${pct(firma)}. Guardarla` : `Tu firma ${pct(firma)}. Cambiar`} onPress={() => setHojaFirma(true)} hitSlop={10} style={({ pressed }) => ({ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}>
               <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>Firma</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                 <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: firma == null ? colores.textoSuave : colores.marino }}>{firma == null ? 'Sin cargar' : pct(firma)}</Text>
@@ -202,7 +205,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
               </View>
             </Pressable>
             <Text style={[s.filaDetalle, { marginTop: 2 }]}>
-              {firma == null ? 'Con qué porcentaje firmaste la materia. Con ese dato calculamos qué nota necesitás en el final.' : 'Tu porcentaje de firma. Tocá para cambiarlo.'}
+              {firma == null ? 'Con qué porcentaje firmaste la materia. Con ese dato calculamos qué nota necesitás en el final.' : esEstimada ? 'Calculada con tus parciales; todavía no está guardada. Tocá para guardarla.' : 'Tu porcentaje de firma. Tocá para cambiarlo.'}
             </Text>
             {firma != null && (
               <>
