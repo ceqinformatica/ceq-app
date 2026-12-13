@@ -136,7 +136,7 @@ export default function Calendario() {
             <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{rango(elegido.desde, elegido.hasta)}</Text>
             {elegido.detalle ? <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{elegido.detalle}</Text> : null}
             <Text style={[s.cuerpo, { marginTop: espacio.s, marginBottom: espacio.m }]}>
-              {recordatoriosActivos ? 'Guardalo en tu Agenda y te avisamos un día antes.' : 'Guardalo en tu Agenda. Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.'}
+              {recordatoriosActivos ? 'Guardalo en tu Agenda y te avisamos antes de la fecha.' : 'Guardalo en tu Agenda. Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.'}
             </Text>
             {sinGuardados ? <Mensaje tipo="info" texto="No pudimos revisar tus recordatorios guardados. Igual podés guardar: si ya lo tenías, no se repite." /> : null}
             {opciones.map((o) => (yaGuardado(o) ? (
