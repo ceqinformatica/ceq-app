@@ -30,7 +30,7 @@ export function FilaCalendario({ e, hoy, ultima, onPress }: { e: EventoCalendari
     <View style={[est.fila, !ultima && s.filaLinea, m === 'pasado' && { opacity: 0.55 }]}>
       <View style={[est.fecha, ahora && { backgroundColor: fondos.marino }, libre && !ahora && { backgroundColor: fondos.rojoFondo }]}>
         <Text style={[est.dia, ahora && { color: colores.blanco }, libre && !ahora && { color: colores.rojo }]}>{dia}</Text>
-        <Text style={[est.mes, ahora && { color: colores.celeste }, libre && !ahora && { color: colores.rojo }]}>{MESES[mes - 1]}</Text>
+        <Text style={[est.mes, ahora && { color: colores.blanco }, libre && !ahora && { color: colores.rojo }]}>{MESES[mes - 1]}</Text>
       </View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>

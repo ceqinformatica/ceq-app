@@ -213,7 +213,7 @@ export default function Inicio() {
               <View key={e.id} style={[est.evento, i < datos.eventos.length - 1 && s.filaLinea]}>
                 <View style={[est.fechaCaja, urgente && { backgroundColor: fondos.marino }]}>
                   <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
-                  <Text style={[est.fechaMes, urgente && { color: colores.celeste }]}>{mes}</Text>
+                  <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={s.filaTitulo} numberOfLines={1}>{e.titulo}</Text>
@@ -326,7 +326,7 @@ const est = crearEstilos(() => ({
   avanceIcono: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
   avanceTitulo: { flex: 1, fontFamily: fuentes.bold, fontSize: 18, color: colores.blanco },
   avanceNumero: { fontFamily: fuentes.bold, fontSize: 42, lineHeight: 50, color: colores.blanco, marginTop: espacio.m, letterSpacing: -1 },
-  avanceDetalle: { fontFamily: fuentes.regular, fontSize: 14, color: colores.blanco, opacity: 0.9 },
+  avanceDetalle: { fontFamily: fuentes.regular, fontSize: 14, color: colores.blanco },
   accesos: { flexDirection: 'row', gap: espacio.s, marginTop: espacio.xs, marginBottom: espacio.xs },
   acceso: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: espacio.m, backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, borderWidth: 1, borderColor: colores.lineaSuave, ...sombras.suave },
   accesoTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto },
