@@ -588,6 +588,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           accessibilityRole="button"
           accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}${periodos.length > 1 ? '. Cambiar' : ''}`}
           disabled={periodos.length <= 1}
+          accessibilityState={{ disabled: periodos.length <= 1, expanded: periodos.length > 1 ? eligiendoSemestre : undefined }}
           onPress={() => setEligiendoSemestre(!eligiendoSemestre)}
           style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 52, paddingHorizontal: espacio.m, borderRadius: radio.l, backgroundColor: fondos.relleno, marginBottom: espacio.s, opacity: pressed ? 0.6 : 1 })}
         >

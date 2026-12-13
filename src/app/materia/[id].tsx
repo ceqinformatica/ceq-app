@@ -326,7 +326,7 @@ export default function DetalleMateria() {
       ) : (
         <>
           {/* El estado va aparte de las secciones: Parciales y Finales son pantallas, Pendiente y Cursando son el estado. */}
-          <Tarjeta onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} etiqueta="Cambiar el estado de la materia">
+          <Tarjeta onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} etiqueta={`Estado: ${nombreEstadoMateria(claveEstado, c.nombre)}. Cambiar`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Text style={s.cuerpo}>Estado: <Text style={{ fontFamily: fuentes.semibold }}>{nombreEstadoMateria(claveEstado, c.nombre)}</Text></Text>
               <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} />

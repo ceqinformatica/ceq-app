@@ -27,7 +27,7 @@ export function EnlaceGlosario({ texto = '¿Qué significa esto? Ver el glosario
     <>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Abrir el glosario de términos"
+        accessibilityLabel={`${texto}. Abrir el glosario`}
         onPress={() => setAbierto(true)}
         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 44, paddingHorizontal: espacio.m, borderRadius: radio.l, backgroundColor: fondos.relleno, marginTop: espacio.s, opacity: pressed ? 0.6 : 1 })}
       >
