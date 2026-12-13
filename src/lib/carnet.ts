@@ -118,6 +118,18 @@ export function sumarSemestres({ semestre, anio }: Semestre, n: number): Semestr
   return { semestre: ((indice % 2) + 1) as 1 | 2, anio: Math.floor(indice / 2) };
 }
 
+/**
+ * Semestres que le quedan al carnet, desde el actual hasta el del vencimiento
+ * (como máximo 6, igual que la tabla del carnet físico). Vacío si ya venció.
+ */
+export function semestresVigentes(vigenteHasta: string, ahora = new Date()): Semestre[] {
+  const actual = semestreDe(hoyPy(ahora));
+  const fin = semestreDe(vigenteHasta);
+  const n = (fin.anio - actual.anio) * 2 + (fin.semestre - actual.semestre);
+  if (n < 0) return [];
+  return Array.from({ length: Math.min(n + 1, 6) }, (_, i) => sumarSemestres(actual, i));
+}
+
 /** Semestres que dura el carnet. */
 export const SEMESTRES_VIGENCIA = ANIOS_VIGENCIA * 2;
 

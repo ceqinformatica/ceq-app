@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finDeSemestre, opcionesSemestre, semestreDe, sumarSemestres, textoSemestre, isoDeTexto, problemaVencimiento, sumarAnios, contenidoQr, estadoCarnet, fechaCorta, formatearCi, hoyPy, leerQr, normalizarCi, opcionesVigencia, validarSocio, type FormularioSocio } from '../carnet.ts';
+import { finDeSemestre, opcionesSemestre, semestreDe, sumarSemestres, textoSemestre, isoDeTexto, problemaVencimiento, sumarAnios, contenidoQr, estadoCarnet, fechaCorta, formatearCi, hoyPy, leerQr, normalizarCi, opcionesVigencia, semestresVigentes, validarSocio, type FormularioSocio } from '../carnet.ts';
 
 test('el QR lleva solo el código, sin datos personales', () => {
   assert.equal(contenidoQr('abc123'), 'CEQ1:abc123');
@@ -77,4 +77,12 @@ test('el carnet vence por semestre', () => {
   const marzo = opcionesSemestre(new Date('2027-03-10T15:00:00Z'));
   assert.equal(marzo[0].texto, '1.er semestre 2027');
   assert.equal(marzo.at(-1)!.texto, '1.er semestre 2030');
+});
+
+test('semestresVigentes: del semestre actual al del vencimiento, hasta 6', () => {
+  const ahora = new Date('2026-12-13T12:00:00-03:00'); // 2.º semestre 2026
+  assert.deepEqual(semestresVigentes('2029-07-31', ahora).map((x) => `${x.anio}-${x.semestre}`), ['2026-2', '2027-1', '2027-2', '2028-1', '2028-2', '2029-1']);
+  assert.deepEqual(semestresVigentes('2026-12-31', ahora).map((x) => `${x.anio}-${x.semestre}`), ['2026-2']);
+  assert.equal(semestresVigentes('2031-12-31', ahora).length, 6);
+  assert.deepEqual(semestresVigentes('2026-07-31', ahora), []);
 });
