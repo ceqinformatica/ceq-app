@@ -98,6 +98,8 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   const [verNecesito, setVerNecesito] = useState(false);
   // Aviso cuando los 3 llamados de este semestre ya están cargados.
   const [hojaLlena, setHojaLlena] = useState(false);
+  // Un final de antes de recursar: no se edita, pero sí se puede eliminar.
+  const [anteriorAbierto, setAnteriorAbierto] = useState<ExamenFinalDb | null>(null);
 
   const recargar = useCallback(
     () => cargarFinales(materiaId).then(setTodos).catch((e) => setMsg({ tipo: 'error', texto: textoError(e, 'No se pudieron cargar los finales.') })),
@@ -280,11 +282,11 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         <View>
           <View style={{ marginTop: espacio.m, marginBottom: espacio.xs, marginLeft: 4 }}>
             <Text style={{ fontFamily: fuentes.bold, fontSize: 16, color: colores.texto }} accessibilityRole="header">Cuando cursaste antes</Text>
-            <Text style={s.filaDetalle}>Las notas siguen en tu promedio. No gastan los llamados de ahora.</Text>
+            <Text style={s.filaDetalle}>Las notas siguen en tu promedio. No gastan los llamados de ahora. Tocá una para eliminarla si la cargaste por error.</Text>
           </View>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {anteriores.map((f, i) => (
-              <FilaResultado key={f.id} f={f} ultima={i === anteriores.length - 1} conLinea={i < anteriores.length - 1} soloLectura />
+              <FilaResultado key={f.id} f={f} ultima={i === anteriores.length - 1} conLinea={i < anteriores.length - 1} onPress={() => setAnteriorAbierto(f)} />
             ))}
           </Tarjeta>
         </View>
@@ -330,6 +332,16 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         </View>
         <View style={{ height: espacio.l }} />
       </Hoja>
+
+      <HojaAnterior
+        fila={anteriorAbierto}
+        materiaId={materiaId}
+        onCerrar={() => setAnteriorAbierto(null)}
+        onBorrado={(m) => {
+          setAnteriorAbierto(null);
+          alGuardar(m);
+        }}
+      />
 
       <HojaResultado
         abierta={hoja}
@@ -449,6 +461,52 @@ function FilaResultado({ f, ultima, conLinea, onPress, soloLectura }: { f: Exame
       </View>
       {!soloLectura && <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} style={{ marginTop: 5 }} />}
     </Pressable>
+  );
+}
+
+/** Un final de una cursada anterior: se ve y se puede eliminar (deja de contar en el promedio). */
+function HojaAnterior({ fila, materiaId, onCerrar, onBorrado }: { fila: ExamenFinalDb | null; materiaId: string; onCerrar: () => void; onBorrado: (mensaje: string) => void }) {
+  const [confirmando, setConfirmando] = useState(false);
+  const [borrando, setBorrando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    setConfirmando(false);
+    setError(null);
+  }, [fila]);
+  const borrar = async () => {
+    if (!fila) return;
+    setBorrando(true);
+    setError(null);
+    try {
+      await borrarResultadoFinal(materiaId, fila);
+      onBorrado('Listo, lo quitamos del historial y de tu promedio.');
+    } catch (e) {
+      setError(textoError(e, 'No se pudo borrar.'));
+    } finally {
+      setBorrando(false);
+    }
+  };
+  const esParcial = fila != null && esParcialEnFinales(fila);
+  return (
+    <Hoja visible={fila != null} titulo="Final de antes" onCerrar={onCerrar}>
+      {fila && (
+        <>
+          <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>{tituloResultado(fila)}</Text>
+          <Text style={[s.filaDetalle, { marginTop: 2, marginBottom: espacio.m }]}>De cuando cursaste antes. Cuenta en tu promedio, pero no gasta los llamados de ahora.</Text>
+          {esParcial && <Mensaje tipo="info" texto="El Recu y la Regu se cambian desde Parciales." />}
+          <Mensaje texto={error} />
+          {!esParcial && !confirmando && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => setConfirmando(true)} />}
+          {!esParcial && confirmando && (
+            <View>
+              <Mensaje tipo="info" texto={`¿Eliminar "${tituloResultado(fila)}" del historial? Dejará de contar en tu promedio. No se puede deshacer.`} />
+              <Boton texto="Sí, eliminar" variante="peligro" icono="trash-outline" onPress={borrar} cargando={borrando} />
+              <Boton texto="No, conservarlo" variante="fantasma" onPress={() => setConfirmando(false)} deshabilitado={borrando} estilo={{ marginTop: espacio.s }} />
+            </View>
+          )}
+        </>
+      )}
+      <View style={{ height: espacio.l }} />
+    </Hoja>
   );
 }
 
