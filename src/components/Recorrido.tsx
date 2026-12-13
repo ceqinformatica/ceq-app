@@ -102,7 +102,7 @@ export function Recorrido() {
             <Text style={est.contador} accessibilityLabel={`Paso ${paso + 1} de ${PASOS.length}`}>
               {paso + 1} / {PASOS.length}
             </Text>
-            <Pressable onPress={terminar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Saltar el recorrido" style={{ marginLeft: 'auto' }}>
+            <Pressable onPress={terminar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Saltar el recorrido" style={({ pressed }) => [est.saltarBoton, pressed && { opacity: 0.6 }]}>
               <Text style={est.saltar}>Saltar</Text>
             </Pressable>
           </View>
@@ -155,7 +155,8 @@ const est = crearEstilos(() => ({
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.m },
   icono: { width: 36, height: 36, borderRadius: 18, backgroundColor: fondos.cielo, alignItems: 'center', justifyContent: 'center' },
   contador: { fontFamily: fuentes.semibold, fontSize: 12.5, color: colores.textoSuave, letterSpacing: 0.4 },
-  saltar: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.textoSuave },
+  saltar: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
+  saltarBoton: { marginLeft: 'auto', minHeight: 32, paddingHorizontal: espacio.m, borderRadius: 16, backgroundColor: fondos.cielo, alignItems: 'center', justifyContent: 'center' },
   titulo: { ...texto.subtitulo, color: colores.marino, marginBottom: espacio.xs },
   texto: { ...texto.cuerpo, color: colores.texto },
   pie: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginTop: espacio.l },

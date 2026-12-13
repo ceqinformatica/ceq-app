@@ -749,7 +749,6 @@ export const s = crearEstilos(() => ({
   sub: { fontFamily: fuentes.regular, fontSize: 15, lineHeight: 20, color: colores.textoSuave, marginTop: 4 },
   cuerpo: { ...texto.cuerpo, color: colores.texto },
   fuerte: { fontFamily: fuentes.bold, fontSize: 17, letterSpacing: -0.3, color: colores.texto },
-  enlace: { fontFamily: fuentes.semibold, fontSize: 15, letterSpacing: -0.15, color: colores.azul },
   seccionBoton: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingHorizontal: espacio.m, borderRadius: radio.pill, backgroundColor: fondos.cielo },
   seccionBotonTexto: { fontFamily: fuentes.semibold, fontSize: 14, letterSpacing: -0.15, color: colores.marino },
 

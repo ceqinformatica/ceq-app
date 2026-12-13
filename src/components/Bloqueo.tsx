@@ -274,7 +274,6 @@ const est = crearEstilos(() => ({
   abajo: { width: '100%', maxWidth: 420, alignSelf: 'center', marginTop: espacio.l } as ViewStyle,
   titulo: { fontFamily: fuentes.bold, fontSize: 28, color: colores.texto, textAlign: 'center', letterSpacing: -0.4 },
   sub: { fontFamily: fuentes.regular, fontSize: 14.5, color: colores.textoSuave, marginTop: espacio.s, textAlign: 'center' },
-  enlace: { fontFamily: fuentes.semibold, fontSize: 14.5, color: colores.marino, textAlign: 'center' },
   huella: {
     marginTop: espacio.s, marginBottom: espacio.l, width: 84, height: 84, borderRadius: 42, backgroundColor: fondos.tarjeta,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colores.linea,
