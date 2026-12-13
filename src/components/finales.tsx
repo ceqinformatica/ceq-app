@@ -493,7 +493,7 @@ function HojaAnterior({ fila, materiaId, onCerrar, onBorrado }: { fila: ExamenFi
         <>
           <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>{tituloResultado(fila)}</Text>
           <Text style={[s.filaDetalle, { marginTop: 2, marginBottom: espacio.m }]}>De cuando cursaste antes. Cuenta en tu promedio, pero no gasta los llamados de ahora.</Text>
-          {esParcial && <Mensaje tipo="info" texto="El Recu y la Regu se cambian desde Parciales." />}
+          {esParcial && <Mensaje tipo="info" texto="El Recu y la Regu quedan como registro de la cursada anterior." />}
           <Mensaje texto={error} />
           {!esParcial && !confirmando && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => setConfirmando(true)} />}
           {!esParcial && confirmando && (
