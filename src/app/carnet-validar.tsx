@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Chip, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
+import { db, MODO_DEMO } from '../datos/demo';
+import { supabase } from '../lib/supabase';
 import { enviarSolicitud } from '../datos/socios';
 import { fechaCorta, isoDeTexto, opcionesSemestre, problemaVencimiento } from '../lib/carnet';
 import { leerVencimiento } from '../lib/leer-vencimiento';
@@ -56,6 +58,14 @@ export default function ValidarCarnet() {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
+  const [carrera, setCarrera] = useState<string | null>(null);
+
+  // La carrera sale del perfil: es la que va a figurar en el carnet digital.
+  useEffect(() => {
+    if (!perfil?.carrera_id) return;
+    if (MODO_DEMO) setCarrera(db.carreras.find((c) => c.id === perfil.carrera_id)?.nombre ?? null);
+    else supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(({ data }) => setCarrera(data?.nombre ?? null));
+  }, [perfil?.carrera_id]);
 
   // Si el perfil terminó de cargar después de abrir la pantalla.
   useEffect(() => {
@@ -196,7 +206,7 @@ export default function ValidarCarnet() {
         <Mensaje tipo="info" texto={`Leímos en tu carnet: «${lectura.leido}» (${fechaCorta(lectura.iso)}). Revisá que sea el vencimiento; si no, corregilo abajo.`} />
       )}
       {lectura?.estado === 'sin_fecha' && <Mensaje tipo="info" texto="No pudimos leer el vencimiento en la foto. Elegilo abajo." />}
-      <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Vence</Text>
+      <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Vencimiento del carnet</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.xs }} accessibilityRole="radiogroup">
         {semestres.map((o) => (
           <Chip key={o.valor} texto={o.texto} elegido={vence === o.valor && !otraFecha} onPress={() => { lecturaActual.current++; setVence(o.valor); setOtraFecha(''); }} />
@@ -214,6 +224,13 @@ export default function ValidarCarnet() {
       {problemaFecha && <Mensaje texto={problemaFecha} />}
       <Campo etiqueta="Nombre completo" value={nombre} onChangeText={setNombre} placeholder="Como figura en el carnet" maxLength={80} />
       <Campo etiqueta="Cédula" value={ci} onChangeText={setCi} placeholder="Ej.: 4.555.666" keyboardType="number-pad" maxLength={14} />
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.m }}>
+        <Ionicons name="school-outline" size={18} color={colores.marino} />
+        <Text style={[s.filaDetalle, { flex: 1 }]}>
+          {carrera ? `Carrera: ${carrera}. Es la de tu perfil y va a figurar en el carnet.` : 'Todavía no elegiste tu carrera. Elegila en tu perfil para que figure en el carnet.'}
+        </Text>
+      </View>
 
       <Mensaje texto={error} />
       <Boton texto="Enviar al CEQ" icono="send" onPress={enviar} cargando={enviando} deshabilitado={!foto || !vence || Boolean(problemaFecha)} />
