@@ -106,7 +106,7 @@ export default function PantallaCarnet() {
           <Carnet socio={socio} carrera={carrera} foto={foto} cara="frente" />
           <View style={{ height: espacio.m }} />
           <Carnet socio={socio} carrera={carrera} cara="dorso" onQr={() => setQrGrande(true)} />
-          <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.s }]}>Tocá el código QR para verlo más grande.</Text>
+          {estado === 'vigente' && <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.s }]}>Tocá el código QR para verlo más grande.</Text>}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: espacio.m }} accessibilityLabel={`Hora actual ${hora}`}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: estado === 'vigente' ? fondos.celesteMarca : fondos.rojo }} />
             <Text style={[s.filaDetalle, { fontVariant: ['tabular-nums'] }]}>En vivo · {hora}</Text>

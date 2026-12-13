@@ -88,10 +88,10 @@ test('cuadrosCarnet: 6 cuadritos que terminan en el vencimiento, con X en los se
   assert.ok(cuadrosCarnet(socio, new Date('2030-01-10T12:00:00-03:00')).every((c) => c.pasado));
 });
 
-test('cuadrosCarnet: sin vencimiento empieza en el semestre en que se creó', () => {
-  const c = cuadrosCarnet({ vigente_hasta: null, created_at: '2026-03-01T10:00:00Z' }, new Date('2026-12-13T12:00:00-03:00'));
-  assert.equal(`${c[0].anio}-${c[0].semestre}`, '2026-1');
-  assert.equal(c[0].pasado, true);
+test('cuadrosCarnet: sin vencimiento empieza en el semestre actual y no tacha nada', () => {
+  const c = cuadrosCarnet({ vigente_hasta: null, created_at: '2022-03-01T10:00:00Z' }, new Date('2026-12-13T12:00:00-03:00'));
+  assert.equal(`${c[0].anio}-${c[0].semestre}`, '2026-2');
+  assert.ok(c.every((x) => !x.pasado));
   assert.equal(c.length, 6);
 });
 

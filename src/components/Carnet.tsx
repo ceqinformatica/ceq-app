@@ -136,8 +136,8 @@ export function Carnet({
           </View>
 
           {aviso && (
-            <View style={{ position: 'absolute', right: 12 * u, bottom: 12 * u, backgroundColor: '#FFFFFF', borderRadius: 5 * u, paddingHorizontal: 7 * u, paddingVertical: 3 * u, borderWidth: 1, borderColor: C.rojo }}>
-              <Tx style={{ fontFamily: fuentes.bold, fontSize: 9 * u, color: C.rojo, letterSpacing: 1 }}>{aviso}</Tx>
+            <View style={{ position: 'absolute', left: 8 * u, bottom: '16%', backgroundColor: '#FFFFFF', borderRadius: 5 * u, paddingHorizontal: 7 * u, paddingVertical: 3 * u, borderWidth: 1, borderColor: C.rojo }}>
+              <Tx style={{ fontFamily: fuentes.bold, fontSize: 9 * u, color: C.rojo, letterSpacing: 0.5 * u }}>{aviso}</Tx>
             </View>
           )}
         </>
@@ -172,7 +172,7 @@ export function Carnet({
           </Pressable>
           {aviso && (
             <View style={{ position: 'absolute', right: 12 * u, top: 12 * u, backgroundColor: '#FFFFFF', borderRadius: 5 * u, paddingHorizontal: 7 * u, paddingVertical: 3 * u, borderWidth: 1, borderColor: C.rojo }}>
-              <Tx style={{ fontFamily: fuentes.bold, fontSize: 10 * u, color: C.rojo, letterSpacing: 1 }}>{aviso}</Tx>
+              <Tx style={{ fontFamily: fuentes.bold, fontSize: 10 * u, color: C.rojo, letterSpacing: 0.5 * u }}>{aviso}</Tx>
             </View>
           )}
         </>
@@ -197,6 +197,7 @@ function TablaSemestres({ socio, ahora, u }: { socio: SocioDb; ahora: Date; u: n
   return (
     <View
       style={{ flexDirection: 'row', backgroundColor: '#FFFFFF', borderWidth: 0.8 * u, borderColor: C.linea }}
+      accessible
       accessibilityLabel={`Semestres del carnet: ${pasados} de ${cuadros.length} ya pasaron`}
     >
       {porAnio.map(({ anio, lista }, i) => (

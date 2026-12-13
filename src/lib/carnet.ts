@@ -123,8 +123,8 @@ export type CuadroCarnet = Semestre & { pasado: boolean };
 
 /**
  * Los 6 cuadritos de la tabla del carnet físico (como máximo 6 semestres). Terminan
- * en el semestre del vencimiento; sin vencimiento, empiezan en el semestre en que se
- * creó el carnet. Cada semestre que ya pasó sale tachado con una X; el actual y los
+ * en el semestre del vencimiento; sin vencimiento (sigue vigente), empiezan en el
+ * semestre actual y no se tacha ninguno. Cada semestre que ya pasó sale tachado con una X; el actual y los
  * que vienen quedan vacíos. Con el carnet vencido salen todos tachados.
  */
 export function cuadrosCarnet(
@@ -134,12 +134,12 @@ export function cuadrosCarnet(
   const actual = semestreDe(hoyPy(ahora));
   const inicio = socio.vigente_hasta
     ? sumarSemestres(semestreDe(socio.vigente_hasta), -(SEMESTRES_VIGENCIA - 1))
-    : semestreDe(socio.created_at);
+    : actual;
   const vencido = socio.vigente_hasta ? socio.vigente_hasta.slice(0, 10) < hoyPy(ahora) : false;
   const indice = (x: Semestre) => x.anio * 2 + (x.semestre - 1);
   return Array.from({ length: SEMESTRES_VIGENCIA }, (_, i) => {
     const sem = sumarSemestres(inicio, i);
-    return { ...sem, pasado: vencido || indice(sem) < indice(actual) };
+    return { ...sem, pasado: vencido || (!!socio.vigente_hasta && indice(sem) < indice(actual)) };
   });
 }
 
