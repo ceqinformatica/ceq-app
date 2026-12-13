@@ -8,11 +8,34 @@ type Fecha = { materia: string; materiaId: string | null; estado: string | null;
 
 export type AvisoFinales<T extends Fecha> = { materiaId: string; materia: string; fechas: T[]; primera: string };
 
-export function avisosDeFinales<T extends Fecha>(fechas: T[], enAgenda: (f: T) => boolean, max = 3): AvisoFinales<T>[] {
+/** Momento del final (hora del celular; sin hora, 07:00, como en la agenda). */
+function momento(f: Pick<Fecha, 'fecha' | 'hora'>): number {
+  const [a, m, d] = f.fecha.split('-').map(Number);
+  const [h, min] = (f.hora ?? '07:00').split(':').map(Number);
+  return new Date(a, m - 1, d, h, min).getTime();
+}
+
+/**
+ * Identifica lo que se avisa de una materia: si el CEQ publica otras fechas o
+ * cambia una, la clave cambia y el aviso vuelve aunque se haya ocultado antes.
+ */
+export const claveAviso = (a: Pick<AvisoFinales<Fecha>, 'materiaId' | 'fechas'>) =>
+  `${a.materiaId}|${a.fechas.map((f) => `${f.llamado}@${f.fecha}T${f.hora ?? ''}`).join(',')}`;
+
+/** Cuántos llamados distintos hay (dos mesas del mismo llamado cuentan una vez). */
+export const cuantosLlamados = (a: Pick<AvisoFinales<Fecha>, 'fechas'>) => new Set(a.fechas.map((f) => f.llamado)).size;
+
+export function avisosDeFinales<T extends Fecha>(
+  fechas: T[],
+  enAgenda: (f: T) => boolean,
+  max = 3,
+  ahora: Date = new Date(),
+  ocultos: ReadonlySet<string> = new Set(),
+): AvisoFinales<T>[] {
   const grupos = new Map<string, T[]>();
   for (const f of fechas) {
-    // Solo materias firmadas: con la firma podés rendir el final.
-    if (f.estado !== 'firmada' || !f.materiaId || enAgenda(f)) continue;
+    // Solo materias firmadas: con la firma podés rendir el final. Y solo finales que todavía no pasaron.
+    if (f.estado !== 'firmada' || !f.materiaId || enAgenda(f) || !(momento(f) > ahora.getTime())) continue;
     grupos.set(f.materiaId, [...(grupos.get(f.materiaId) ?? []), f]);
   }
   return [...grupos.entries()]
@@ -20,6 +43,7 @@ export function avisosDeFinales<T extends Fecha>(fechas: T[], enAgenda: (f: T) =
       const orden = [...lista].sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? '').localeCompare(b.hora ?? '') || a.llamado - b.llamado);
       return { materiaId, materia: orden[0].materia, fechas: orden, primera: orden[0].fecha };
     })
+    .filter((a) => !ocultos.has(claveAviso(a)))
     .sort((a, b) => a.primera.localeCompare(b.primera) || a.materia.localeCompare(b.materia, 'es'))
     .slice(0, max);
 }

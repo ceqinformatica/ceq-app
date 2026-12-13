@@ -208,7 +208,7 @@ export default function Inicio() {
       )}
 
       {/* El CEQ publicó fechas de final de materias firmadas */}
-      <AvisoFinalesPublicados />
+      <AvisoFinalesPublicados onAgregado={recargar} />
 
       {/* Calendario de la facultad */}
       {!!datos?.facultad?.length && (
