@@ -395,6 +395,7 @@ export default function DetalleMateria() {
             firmada={actual?.estado === 'firmada'}
             onGuardado={() => recargar()}
             onSoloNota={sinFinalesCargados ? () => elegirSoloNota(true) : undefined}
+            onIrAParciales={() => cambiarVista(actual?.estado === 'cursando' || actual?.estado == null || actual?.estado === 'pendiente' ? 'cursando' : 'firmada')}
           />
         </>
       )}
