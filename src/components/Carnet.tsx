@@ -136,7 +136,7 @@ export function Carnet({
           </View>
 
           {aviso && (
-            <View style={{ position: 'absolute', left: 8 * u, bottom: '16%', backgroundColor: '#FFFFFF', borderRadius: 5 * u, paddingHorizontal: 7 * u, paddingVertical: 3 * u, borderWidth: 1, borderColor: C.rojo }}>
+            <View style={{ position: 'absolute', left: 8 * u, bottom: '13%', backgroundColor: '#FFFFFF', borderRadius: 5 * u, paddingHorizontal: 7 * u, paddingVertical: 3 * u, borderWidth: 1, borderColor: C.rojo }}>
               <Tx style={{ fontFamily: fuentes.bold, fontSize: 9 * u, color: C.rojo, letterSpacing: 0.5 * u }}>{aviso}</Tx>
             </View>
           )}
