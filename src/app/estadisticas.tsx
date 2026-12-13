@@ -1,11 +1,14 @@
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
 import { nombreNivel } from '../components/academico';
 import { AnilloProgreso, BarraProgreso } from '../components/graficos';
-import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Dato, EstadoVacio, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../components/ui';
+import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Dato, EstadoVacio, Hoja, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
-import { cargarMalla } from '../datos/academico';
+import { borrarResultadoFinal, cargarAplazos, cargarMalla } from '../datos/academico';
+import type { ExamenFinalDb } from '../lib/tipos-db';
+import { nombreLlamado, nombreSemestre } from '../lib/finales';
+import { textoError } from '../lib/errores';
 import { usarDatos } from '../datos/usarDatos';
 import { calcularEstadisticas } from '../lib/estadisticas';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
@@ -35,6 +38,23 @@ export default function Estadisticas() {
   const columnas = useRef<ScrollViewInstance>(null);
   // Los promedios se muestran con o sin los aplazos (que valen 1).
   const [conAplazos, setConAplazos] = useState(true);
+  // Lista de aplazos con opción de eliminar: así ninguno queda contando sin poder verse.
+  const [verAplazos, setVerAplazos] = useState(false);
+  const [aplazos, setAplazos] = useState<ExamenFinalDb[] | null>(null);
+  const [aBorrar, setABorrar] = useState<string | null>(null);
+  const [borrando, setBorrando] = useState(false);
+  const [errorAplazos, setErrorAplazos] = useState<string | null>(null);
+  const cargarLista = useCallback(
+    () => cargarAplazos().then(setAplazos).catch((x) => setErrorAplazos(textoError(x, 'No se pudieron cargar los aplazos.'))),
+    [],
+  );
+  const abrirAplazos = () => {
+    setAplazos(null);
+    setABorrar(null);
+    setErrorAplazos(null);
+    setVerAplazos(true);
+    cargarLista();
+  };
   const e = useMemo(
     () => (malla ? calcularEstadisticas(malla.materias, malla.grupos, malla.estados, malla.intentos, malla.unidad, malla.finalesPendientes) : null),
     [malla],
@@ -131,6 +151,53 @@ export default function Estadisticas() {
             : `${e.finalesCalificados} ${e.finalesCalificados === 1 ? 'final calificado' : 'finales calificados'}. El porcentaje de aprobados es sobre esos.`}
         </Text>
       </Tarjeta>
+
+      {hayAplazos && <Boton texto="Ver mis aplazos y corregirlos" variante="secundario" icono="alert-circle-outline" onPress={abrirAplazos} estilo={{ marginTop: espacio.m }} />}
+      <Hoja visible={verAplazos} titulo="Tus aplazos" onCerrar={() => { setVerAplazos(false); recargar(); }}>
+        <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Estos son todos los finales con nota 1 que cuentan en tu promedio. Si cargaste alguno por error, eliminalo acá.</Text>
+        {aplazos == null && !errorAplazos && <Text style={s.filaDetalle}>Cargando…</Text>}
+        {aplazos != null && aplazos.length === 0 && <Text style={s.filaDetalle}>No tenés aplazos cargados.</Text>}
+        <Mensaje texto={errorAplazos} />
+        {(aplazos ?? []).map((f) => {
+          const materia = malla.materias.find((m) => m.id === f.materia_id);
+          const cuando = [f.periodo ? nombreSemestre(f.periodo) : 'Sin semestre', f.llamado ? nombreLlamado(f.llamado) : null, f.cursada_anterior ? 'De cuando cursaste antes' : null].filter(Boolean).join(' · ');
+          return (
+            <Tarjeta key={f.id} estilo={{ marginBottom: espacio.s }}>
+              <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{materia?.nombre ?? 'Materia'}</Text>
+              <Text style={[s.filaDetalle, { marginTop: 2 }]}>{cuando}</Text>
+              {aBorrar !== f.id ? (
+                <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => setABorrar(f.id)} estilo={{ marginTop: espacio.s }} />
+              ) : (
+                <View style={{ marginTop: espacio.s }}>
+                  <Mensaje tipo="info" texto="¿Eliminar este aplazo? Dejará de contar en tu promedio. No se puede deshacer." />
+                  <Boton
+                    texto="Sí, eliminar"
+                    variante="peligro"
+                    icono="trash-outline"
+                    cargando={borrando}
+                    onPress={async () => {
+                      setBorrando(true);
+                      setErrorAplazos(null);
+                      try {
+                        await borrarResultadoFinal(f.materia_id, f);
+                        setABorrar(null);
+                        await cargarLista();
+                        recargar();
+                      } catch (x) {
+                        setErrorAplazos(textoError(x, 'No se pudo borrar.'));
+                      } finally {
+                        setBorrando(false);
+                      }
+                    }}
+                  />
+                  <Boton texto="No, conservarlo" variante="fantasma" onPress={() => setABorrar(null)} deshabilitado={borrando} estilo={{ marginTop: espacio.s }} />
+                </View>
+              )}
+            </Tarjeta>
+          );
+        })}
+        <View style={{ height: espacio.l }} />
+      </Hoja>
 
       <Boton texto="Ver cuántos finales me quedan por materia" variante="secundario" icono="school-outline" onPress={() => router.push('/finales-restantes')} estilo={{ marginTop: espacio.m }} />
 
