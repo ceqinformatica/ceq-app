@@ -62,9 +62,15 @@ export default function ValidarCarnet() {
 
   // La carrera sale del perfil: es la que va a figurar en el carnet digital.
   useEffect(() => {
-    if (!perfil?.carrera_id) return;
-    if (MODO_DEMO) setCarrera(db.carreras.find((c) => c.id === perfil.carrera_id)?.nombre ?? null);
-    else supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(({ data }) => setCarrera(data?.nombre ?? null));
+    let vivo = true;
+    if (!perfil?.carrera_id) {
+      setCarrera(null);
+    } else if (MODO_DEMO) {
+      setCarrera(db.carreras.find((c) => c.id === perfil.carrera_id)?.nombre ?? null);
+    } else {
+      supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(({ data }) => { if (vivo) setCarrera(data?.nombre ?? null); });
+    }
+    return () => { vivo = false; };
   }, [perfil?.carrera_id]);
 
   // Si el perfil terminó de cargar después de abrir la pantalla.
@@ -225,12 +231,14 @@ export default function ValidarCarnet() {
       <Campo etiqueta="Nombre completo" value={nombre} onChangeText={setNombre} placeholder="Como figura en el carnet" maxLength={80} />
       <Campo etiqueta="Cédula" value={ci} onChangeText={setCi} placeholder="Ej.: 4.555.666" keyboardType="number-pad" maxLength={14} />
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.m }}>
-        <Ionicons name="school-outline" size={18} color={colores.marino} />
-        <Text style={[s.filaDetalle, { flex: 1 }]}>
-          {carrera ? `Carrera: ${carrera}. Es la de tu perfil y va a figurar en el carnet.` : 'Todavía no elegiste tu carrera. Elegila en tu perfil para que figure en el carnet.'}
-        </Text>
-      </View>
+      {(carrera || (perfil && !perfil.carrera_id)) && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.m }}>
+          <Ionicons name="school-outline" size={18} color={colores.marino} />
+          <Text style={[s.filaDetalle, { flex: 1 }]}>
+            {carrera ? `Carrera: ${carrera}. Es la de tu perfil y va a figurar en el carnet.` : 'Todavía no elegiste tu carrera. Elegila en tu perfil para que figure en el carnet.'}
+          </Text>
+        </View>
+      )}
 
       <Mensaje texto={error} />
       <Boton texto="Enviar al CEQ" icono="send" onPress={enviar} cargando={enviando} deshabilitado={!foto || !vence || Boolean(problemaFecha)} />
