@@ -40,7 +40,7 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/firm
 async function cargar(planId: string, materiaId: string) {
   const malla = await cargarMalla(planId);
   const materia = malla.materiasDb.find((m) => m.id === materiaId) ?? null;
-  const firmas = await cargarFirmas([materiaId]);
+  const firmas = await cargarFirmas([materiaId], { materias: malla.materiasDb, reglas: malla.reglas });
   const regla = reglaDe(malla.reglas, materiaId);
   const estado = malla.estados.get(materiaId);
   return {
@@ -123,7 +123,7 @@ export default function Parciales() {
   const puedeGuardar = firmaConAsistencia && promedio != null && !faltaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio);
   // Asistencia cumplida o todavía sin cargar (no se descarta lo que no se sabe).
   const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(
-    (a) => a == null || a.porcentaje == null || a.porcentaje >= a.minimo,
+    (a) => a == null || !!a.noAplica || a.porcentaje == null || a.porcentaje >= a.minimo,
   );
 
   // Ya rindió todo y no le alcanza para la firma: puede volver a cursar (normal u opuesto, Art. 7 c).
@@ -177,7 +177,9 @@ export default function Parciales() {
         {!datos.reglaOficial && (
           <View style={{ flexDirection: 'row', gap: 6, marginTop: espacio.m, alignItems: 'center' }}>
             <Ionicons name="information-circle-outline" size={15} color={colores.blanco} />
-            <Text style={{ ...texto.chico, color: colores.blanco, flex: 1 }}>Reglamento general de la FCQ: {regla.minimoTeoria} % en teoría{conLab ? `, ${regla.minimoLaboratorio} % en prácticos` : ''} y {regla.minimoAsistencia} % de asistencia.</Text>
+            <Text style={{ ...texto.chico, color: colores.blanco, flex: 1 }}>{resultado.teoria.noAplica
+              ? `Materia solo de laboratorio (Art. 35): ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en prácticos${regla.minimoAsistenciaLab != null ? ` y ${regla.minimoAsistenciaLab} % de asistencia a prácticos` : ''}.`
+              : `Reglamento general de la FCQ: ${regla.minimoTeoria} % en teoría${conLab ? `, ${regla.minimoLaboratorio} % en prácticos` : ''} y ${regla.minimoAsistencia} % de asistencia.`}</Text>
           </View>
         )}
       </View>
@@ -226,7 +228,7 @@ export default function Parciales() {
                 key={e.id}
                 icono={ICONO_TIPO[tipoEvaluacion(e)]}
                 titulo={e.nombre}
-                detalle={esPredefinida(e) ? 'Toda cátedra toma al menos dos parciales. Tocá para cargar tu nota' : esRegularizacion(e) ? (regularizado ? 'Ocupó el lugar del parcial que faltaste' : MOTIVO_REGULARIZACION[datos.regularizacion.motivo ?? 'sin-nota']) : reemplazado ? 'Lo cubre tu regularización' : esRecuperatorio(e) ? (datos.recuperado ? 'Reemplazó tu parcial más bajo' : 'No cuenta: hace falta 60 % y un promedio teórico entre 30 y 50 %') : e.componente === 'laboratorio' ? `Pesa ${pct(Math.round(1000 / cantLab) / 10)} del laboratorio` : `Pesa ${pct(Math.round(1000 / cantTeoria) / 10)} del teórico`}
+                detalle={esPredefinida(e) ? 'Toda cátedra toma al menos dos parciales. Tocá para cargar tu nota' : esRegularizacion(e) ? (regularizado ? 'Ocupó el lugar del parcial que faltaste' : MOTIVO_REGULARIZACION[datos.regularizacion.motivo ?? 'sin-nota']) : reemplazado ? 'Lo cubre tu regularización' : esRecuperatorio(e) ? (datos.recuperado ? 'Reemplazó tu parcial más bajo' : `No cuenta: hace falta ${ajustes().recuperacionMinimo} % y un promedio teórico de ${ajustes().recuperacionDesde} % a menos de ${regla.minimoTeoria} %`) : e.componente === 'laboratorio' ? `Pesa ${pct(Math.round(1000 / cantLab) / 10)} del laboratorio` : `Pesa ${pct(Math.round(1000 / cantTeoria) / 10)} del teórico`}
                 derecha={
                   reemplazado ? (
                     <Insignia texto="Regularizado" color={colores.marino} fondo={fondos.grisFondo} />
@@ -258,7 +260,9 @@ export default function Parciales() {
               {promedio == null
                 ? yaFirmada
                   ? 'Con las notas que cargaste todavía no se puede recalcular. Tu firma sigue como la guardaste.'
-                  : `Aparece cuando cargás todas las notas y llegás a ${regla.minimoTeoria} % en teoría${resultado.laboratorio ? ` y ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio` : ''}.`
+                  : resultado.teoria.noAplica
+                    ? `Aparece cuando cargás tu nota de laboratorio y llegás a ${regla.minimoLaboratorio ?? regla.minimoTeoria} %.`
+                    : `Aparece cuando cargás todas las notas y llegás a ${regla.minimoTeoria} % en teoría${resultado.laboratorio ? ` y ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio` : ''}.`
                 : datos.firmaGuardada != null
                   ? `Firma guardada: ${pct(datos.firmaGuardada)}.`
                   : 'Es el promedio que cuenta para el final.'}
@@ -309,16 +313,19 @@ export default function Parciales() {
         </>
       )}
 
-      <Seccion>Asistencia</Seccion>
-      <TarjetaAsistencia
-        titulo={conLab && regla.minimoAsistenciaLab != null ? 'Teoría' : 'Clases'}
-        materiaId={materia.id}
-        componente="teoria"
-        valor={datos.asistencia}
-        r={resultado.asistencia}
-        onGuardado={(a) => actualizarAsistencia('teoria', a)}
-        ayuda="¿Recursás en el semestre opuesto? Ya cumpliste la asistencia en tu cursada anterior: marcala."
-      />
+      {(!resultado.asistencia.noAplica || resultado.asistenciaLab) && <Seccion>Asistencia</Seccion>}
+      {/* Solo de laboratorio (Art. 35): no hay clases de teoría, así que no se pide esa asistencia. */}
+      {!resultado.asistencia.noAplica && (
+        <TarjetaAsistencia
+          titulo={conLab && regla.minimoAsistenciaLab != null ? 'Teoría' : 'Clases'}
+          materiaId={materia.id}
+          componente="teoria"
+          valor={datos.asistencia}
+          r={resultado.asistencia}
+          onGuardado={(a) => actualizarAsistencia('teoria', a)}
+          ayuda="¿Recursás en el semestre opuesto? Ya cumpliste la asistencia en tu cursada anterior: marcala."
+        />
+      )}
       {resultado.asistenciaLab && (
         <TarjetaAsistencia titulo="Laboratorio" materiaId={materia.id} componente="laboratorio" valor={datos.asistenciaLab} r={resultado.asistenciaLab} onGuardado={(a) => actualizarAsistencia('laboratorio', a)} />
       )}
@@ -459,7 +466,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
             onPress={marcar}
             style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s }}
           >
-            <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: cumplida ? colores.verde : colores.linea, backgroundColor: cumplida ? colores.verde : fondos.superficieBlanca, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: cumplida ? colores.marinoFijo : colores.linea, backgroundColor: cumplida ? colores.marinoFijo : fondos.superficieBlanca, alignItems: 'center', justifyContent: 'center' }}>
               {cumplida && <Ionicons name="checkmark" size={18} color={colores.blanco} />}
             </View>
             <Text style={[s.cuerpo, { flex: 1 }]}>Cumplí la asistencia mínima</Text>

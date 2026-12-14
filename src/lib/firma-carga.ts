@@ -7,6 +7,7 @@
  *   primero y el segundo aparecen solos (pendientes) hasta que se cargan.
  */
 import { esRecuperatorio, esRegularizacion } from './reglamento-fcq.ts';
+import type { EstadoMateria } from './progreso.ts';
 
 /**
  * Asistencia marcada como cumplida con la casilla. Se guarda como una clase
@@ -45,6 +46,35 @@ export function esAsistenciaContada(a: { clases_dictadas: number; clases_asistid
 export const esSoloLaboratorio = (m: { tiene_laboratorio?: boolean | null; horas_teoria?: number | null } | null | undefined): boolean =>
   !!m && !!m.tiene_laboratorio && m.horas_teoria === 0;
 
+/**
+ * Materia sin teoría ni laboratorio en el plan (Pasantía, Trabajo de Grado,
+ * Práctica Pre-profesional): no tiene parciales, así que la app no los arma.
+ */
+export const esSinClases = (m: { tiene_laboratorio?: boolean | null; horas_teoria?: number | null } | null | undefined): boolean =>
+  !!m && !m.tiene_laboratorio && m.horas_teoria === 0;
+
+/**
+ * Qué se pierde al cambiar el estado de una materia a mano (null si nada):
+ * - 'respaldo': la volvió a cursar y la firma de antes quedó guardada para
+ *   Deshacer; pasarla a Pendiente o a Cursando la borra.
+ * - 'firma': está (o quedó guardada) firmada o aprobada y pasa a Pendiente.
+ * - 'semestre': pasa de firmada o aprobada a Cursando: se borra el semestre
+ *   en que firmó.
+ * Mira también lo guardado cuando la app muestra otra cosa (una firma sin
+ * notas que la respalden se ve como cursando).
+ */
+export function loQueSePierde(
+  actual: { estado: EstadoMateria; estadoGuardado?: EstadoMateria; puedeDeshacerRecursada?: boolean } | null | undefined,
+  nuevo: EstadoMateria,
+): 'respaldo' | 'firma' | 'semestre' | null {
+  if (!actual || (nuevo !== 'pendiente' && nuevo !== 'cursando')) return null;
+  if (actual.puedeDeshacerRecursada && (nuevo === 'pendiente' || actual.estado !== 'cursando')) return 'respaldo';
+  const firmada = (e?: EstadoMateria) => e === 'firmada' || e === 'aprobada';
+  const guardadaFirmada = firmada(actual.estado) || firmada(actual.estadoGuardado);
+  if (nuevo === 'pendiente') return guardadaFirmada ? 'firma' : null;
+  return firmada(actual.estado) ? 'semestre' : null;
+}
+
 /** Mínimo de parciales por cátedra. */
 export const PARCIALES_MINIMOS = 2;
 const NOMBRES = ['Primer parcial', 'Segundo parcial'];
@@ -64,10 +94,13 @@ export const esPredefinida = (e: { id: string }) => e.id.startsWith(PREFIJO);
 export function conParcialesMinimos<T extends { id: string; nombre: string; componente: string; rendida: boolean }>(
   evaluaciones: T[],
   crear: (nombre: string, orden: number) => T,
-  /** Materia solo de laboratorio: el Art. 35 la exceptúa de los parciales teóricos. */
-  soloLaboratorio = false,
+  /**
+   * Materia sin parciales teóricos: solo de laboratorio (Art. 35) o sin
+   * teoría ni laboratorio (Pasantía, Trabajo de Grado).
+   */
+  sinParciales = false,
 ): T[] {
-  if (soloLaboratorio) return evaluaciones;
+  if (sinParciales) return evaluaciones;
   const cantidad = evaluaciones.filter(esParcialTeorico).length;
   if (cantidad >= PARCIALES_MINIMOS) return evaluaciones;
   // Nombres que todavía no existen (si cargó primero el segundo, falta el primero).

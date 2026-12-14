@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASISTENCIA_CUMPLIDA, conParcialesMinimos, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, esSoloLaboratorio, idPredefinido } from '../firma-carga.ts';
+import { ASISTENCIA_CUMPLIDA, conParcialesMinimos, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, esSinClases, esSoloLaboratorio, idPredefinido, loQueSePierde } from '../firma-carga.ts';
 import { periodosParaFinales, promedios, recuReguDespuesDeFinal } from '../finales.ts';
 import { evaluarAsistencia } from '../firma.ts';
 import type { EstadoEstudiante } from '../progreso.ts';
@@ -121,4 +121,35 @@ test('esSoloLaboratorio: laboratorio y 0 horas de teoría; sin horas cargadas no
   assert.equal(esSoloLaboratorio({ tiene_laboratorio: false, horas_teoria: 0 }), false);
   assert.equal(esSoloLaboratorio({ tiene_laboratorio: true, horas_teoria: 2 }), false);
   assert.equal(esSoloLaboratorio(undefined), false);
+});
+
+test('NL-2: Pasantía y Trabajo de Grado (sin teoría ni laboratorio) no arman parciales', () => {
+  assert.equal(esSinClases({ tiene_laboratorio: false, horas_teoria: 0 }), true);
+  assert.equal(esSinClases({ tiene_laboratorio: true, horas_teoria: 0 }), false);
+  assert.equal(esSinClases({ tiene_laboratorio: false, horas_teoria: null }), false);
+  assert.equal(esSinClases({ tiene_laboratorio: false, horas_teoria: 4 }), false);
+  const crear = (nombre: string, orden: number) => ({ id: `predefinido:${orden}`, nombre, componente: 'teoria', rendida: false });
+  assert.deepEqual(conParcialesMinimos([], crear, true), []);
+  assert.equal(conParcialesMinimos([], crear, false).length, 2);
+});
+
+test('NL-1 y firmada a cursando: qué se pierde al cambiar el estado a mano', () => {
+  // Firmada o aprobada a Pendiente: la firma.
+  assert.equal(loQueSePierde({ estado: 'firmada' }, 'pendiente'), 'firma');
+  assert.equal(loQueSePierde({ estado: 'aprobada' }, 'pendiente'), 'firma');
+  // Firma guardada que se ve como cursando (faltan notas): también.
+  assert.equal(loQueSePierde({ estado: 'cursando', estadoGuardado: 'firmada' }, 'pendiente'), 'firma');
+  // Recursando con la firma de antes de respaldo: a Pendiente se pierde el respaldo.
+  assert.equal(loQueSePierde({ estado: 'cursando', puedeDeshacerRecursada: true }, 'pendiente'), 'respaldo');
+  // Semestre opuesto con la firma conservada: a Cursando también.
+  assert.equal(loQueSePierde({ estado: 'firmada', puedeDeshacerRecursada: true }, 'cursando'), 'respaldo');
+  // Firmada o aprobada a Cursando: el semestre de la firma.
+  assert.equal(loQueSePierde({ estado: 'firmada' }, 'cursando'), 'semestre');
+  assert.equal(loQueSePierde({ estado: 'aprobada' }, 'cursando'), 'semestre');
+  // Sin firma, nada.
+  assert.equal(loQueSePierde({ estado: 'cursando' }, 'pendiente'), null);
+  assert.equal(loQueSePierde({ estado: 'pendiente' }, 'cursando'), null);
+  assert.equal(loQueSePierde(undefined, 'pendiente'), null);
+  // Subir de estado no borra nada.
+  assert.equal(loQueSePierde({ estado: 'firmada' }, 'aprobada'), null);
 });

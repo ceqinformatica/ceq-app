@@ -221,3 +221,18 @@ test('solo laboratorio (Art. 35): firma con el laboratorio, sin parciales teóri
   const conTeoria = [...lab90, ev({ nombre: 'Primer parcial', ponderacion: 1, porcentaje: 30 })];
   assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, soloLaboratorio: true, evaluaciones: conTeoria, asistencia }).firma, false);
 });
+
+test('NL-3: solo laboratorio, una asistencia de teoría contada bajo el mínimo no baja la firma', () => {
+  const regla: ReglaFirma = { minimoTeoria: 50, minimoLaboratorio: 60, minimoAsistencia: 60, modoLaboratorio: 'separado' };
+  const lab90 = [ev({ nombre: 'Laboratorio', componente: 'laboratorio', ponderacion: 1, porcentaje: 90 })];
+  const pocas = { clasesDictadas: 10, clasesAsistidas: 3 };
+  const r = evaluarFirma({ regla, tieneLaboratorio: true, soloLaboratorio: true, evaluaciones: lab90, asistencia: pocas });
+  assert.equal(r.firma, true);
+  assert.equal(r.asistencia.noAplica, true);
+  // Sin asistencia marcada tampoco hace falta.
+  assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, soloLaboratorio: true, evaluaciones: lab90, asistencia: null }).firma, true);
+  // En una materia común, la misma asistencia sí baja la firma.
+  const comun = [...lab90, ev({ nombre: 'Primer parcial', ponderacion: 1, porcentaje: 90 }), ev({ nombre: 'Segundo parcial', ponderacion: 1, porcentaje: 90 })];
+  assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, evaluaciones: comun, asistencia: pocas }).firma, false);
+  assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, evaluaciones: comun, asistencia: pocas }).asistencia.noAplica, undefined);
+});

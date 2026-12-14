@@ -47,7 +47,7 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
     progreso = { ...calcularProgreso(malla.materias, malla.grupos, malla.estados, malla.unidad), sinHistorial: malla.materias.length > 0 && sinHistorial(malla.estados.values()) };
     // Los seminarios no tienen firma.
     const cursando = malla.materiasDb.filter((m) => malla.estados.get(m.id)?.estado === 'cursando' && !esSeminario(m.nombre));
-    const datos = await cargarFirmas(cursando.map((m) => m.id));
+    const datos = await cargarFirmas(cursando.map((m) => m.id), { materias: malla.materiasDb, reglas: malla.reglas });
     firmas = cursando.map((m) => {
       const d = datos.get(m.id)!;
       notas.set(m.id, {
