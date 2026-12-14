@@ -22,7 +22,8 @@ end $control$;
 --   d) El cartero toma hasta 10 fechas por persona en cada pasada y envía por
 --      turnos entre personas.
 -- N-B2: reenviar la solicitud de carnet avisa a los admins como mucho una vez por día.
--- N-B3: tope de largo en textos libres y hasta 10 sugerencias por día por persona.
+-- N-B3: tope de largo en textos libres (lo viejo se recorta) y hasta 10 sugerencias por día por persona;
+--   crear_perfil recorta el nombre de la cuenta a 120.
 -- N-B8: índices para las claves foráneas más usadas.
 
 -- a) Aviso de las fechas: entre 0 minutos y 1 semana. Lo que hubiera fuera de
@@ -193,18 +194,43 @@ end;
 $$;
 revoke execute on function public.avisar_solicitud_carnet() from public, anon, authenticated;
 
--- N-B3: topes de largo. "not valid": se exigen desde ahora sin revisar lo que
--- ya está guardado (si algo viejo se pasa, no frena la migración).
+-- N-B3: topes de largo. Primero se recorta lo que ya esté guardado y se pase
+-- (si no, cualquier UPDATE de esas filas, como el del cartero al marcar una
+-- fecha como avisada, fallaría por la regla nueva); después la regla queda
+-- validada sobre todas las filas.
+update public.sugerencias set categoria = left(categoria, 60) where char_length(categoria) > 60;
+update public.eventos set titulo = left(titulo, 300) where char_length(titulo) > 300;
+update public.perfiles set nombre = left(nombre, 120) where char_length(nombre) > 120;
+update public.horario set titulo = left(titulo, 200) where char_length(titulo) > 200;
+update public.horario set aula = left(aula, 100) where char_length(aula) > 100;
 alter table public.sugerencias drop constraint if exists sugerencias_categoria_largo;
-alter table public.sugerencias add constraint sugerencias_categoria_largo check (char_length(categoria) <= 60) not valid;
+alter table public.sugerencias add constraint sugerencias_categoria_largo check (char_length(categoria) <= 60);
 alter table public.eventos drop constraint if exists eventos_titulo_largo;
-alter table public.eventos add constraint eventos_titulo_largo check (char_length(titulo) <= 300) not valid;
+alter table public.eventos add constraint eventos_titulo_largo check (char_length(titulo) <= 300);
 alter table public.perfiles drop constraint if exists perfiles_nombre_largo;
-alter table public.perfiles add constraint perfiles_nombre_largo check (char_length(nombre) <= 120) not valid;
+alter table public.perfiles add constraint perfiles_nombre_largo check (char_length(nombre) <= 120);
 alter table public.horario drop constraint if exists horario_titulo_largo;
-alter table public.horario add constraint horario_titulo_largo check (char_length(titulo) <= 200) not valid;
+alter table public.horario add constraint horario_titulo_largo check (char_length(titulo) <= 200);
 alter table public.horario drop constraint if exists horario_aula_largo;
-alter table public.horario add constraint horario_aula_largo check (char_length(aula) <= 100) not valid;
+alter table public.horario add constraint horario_aula_largo check (char_length(aula) <= 100);
+
+-- El perfil nuevo toma el nombre de la cuenta de Google o Microsoft: se
+-- recorta a 120 para que un nombre largo no impida crear la cuenta.
+create or replace function public.crear_perfil()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.perfiles (id, nombre, avatar_url, rol)
+  values (
+    new.id,
+    left(coalesce(new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'name'), 120),
+    new.raw_user_meta_data->>'avatar_url',
+    case when new.email_confirmed_at is not null
+              and exists (select 1 from public.admins_por_correo a where a.email = lower(new.email))
+         then 'admin'::public.rol_usuario else 'estudiante'::public.rol_usuario end
+  );
+  return new;
+end;
+$$;
 
 -- N-B3: hasta 10 sugerencias por día por persona.
 create or replace function public.tope_sugerencias()

@@ -1038,6 +1038,15 @@ select pg_temp.debe_fallar('más de 10 sugerencias por día', $$insert into publ
 reset role;
 delete from public.sugerencias where usuario_id = '00000000-0000-0000-0000-00000000000a';
 delete from public.notificaciones; delete from public.eventos;
+select pg_temp.debe_ser('los topes de largo quedan validados sobre todas las filas',
+  (select count(*) from pg_constraint where convalidated and conname in
+    ('sugerencias_categoria_largo', 'eventos_titulo_largo', 'perfiles_nombre_largo', 'horario_titulo_largo', 'horario_aula_largo')), 5);
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e1', 'largo@ejemplo.com', jsonb_build_object('full_name', repeat('n', 300)));
+select pg_temp.debe_ser('una cuenta con nombre larguísimo igual se crea, con el nombre recortado',
+  (select char_length(nombre) from public.perfiles where id = '00000000-0000-0000-0000-0000000000e1'), 120);
+delete from public.perfiles where id = '00000000-0000-0000-0000-0000000000e1';
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000e1';
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
