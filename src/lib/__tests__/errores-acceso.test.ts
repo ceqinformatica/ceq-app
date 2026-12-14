@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CORREO_SIN_CONFIRMAR, traducirErrorAcceso } from '../errores-acceso.ts';
+import { CORREO_SIN_CONFIRMAR, traducirErrorAcceso, traducirErrorEnlace } from '../errores-acceso.ts';
 import { SIN_CONEXION } from '../errores.ts';
 
 test('los de Supabase, en castellano', () => {
@@ -29,4 +29,12 @@ test('nada sale en inglés: lo desconocido es un mensaje genérico', () => {
     const t = traducirErrorAcceso(msg);
     assert.doesNotMatch(t, /\b(error|the|for|this|email|not|allowed|unexpected)\b/i, `${msg} -> ${t}`);
   }
+});
+
+test('N-C4: errores de un enlace del correo, en castellano', () => {
+  assert.match(traducirErrorEnlace('Email link is invalid or has expired'), /venció o ya se usó/);
+  assert.match(traducirErrorEnlace('access_denied'), /venció o ya se usó/);
+  assert.match(traducirErrorEnlace('invalid flow state, no valid flow state found'), /otro dispositivo/);
+  assert.match(traducirErrorEnlace('Failed to fetch'), /conexión/);
+  assert.equal(traducirErrorEnlace('Algo raro que no se conoce'), 'No se pudo completar. Probá de nuevo.');
 });

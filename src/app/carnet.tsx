@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
+import { conSelectorPropio } from '../lib/selector-propio';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -11,6 +12,7 @@ import { cargarSocio } from '../datos/ceq';
 import { db, MODO_DEMO } from '../datos/demo';
 import { cargarMiSolicitud, renovarCodigo, subirFoto, urlFoto } from '../datos/socios';
 import { usarDatos } from '../datos/usarDatos';
+import { guardarCache, leerCache } from '../datos/cache';
 import { contenidoQr, estadoCarnet } from '../lib/carnet';
 import { avisoCarnet } from '../lib/textos-app';
 import { supabase } from '../lib/supabase';
@@ -34,7 +36,7 @@ function useHora() {
 export default function PantallaCarnet() {
   useTema();
   const { sesion, perfil } = useSesion();
-  const { datos: socio, cargando, error, recargar, setDatos } = usarDatos(() => cargarSocio(sesion?.user.id ?? ''), [sesion?.user.id], { cache: 'carnet' });
+  const { datos: socio, cargando, refrescando, error, recargar, setDatos } = usarDatos(() => cargarSocio(sesion?.user.id ?? ''), [sesion?.user.id], { cache: 'carnet' });
   const [carrera, setCarrera] = useState<string | null>(null);
   const [foto, setFoto] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<'foto' | 'qr' | null>(null);
@@ -46,8 +48,21 @@ export default function PantallaCarnet() {
   useEffect(() => {
     if (!perfil?.carrera_id) return;
     if (MODO_DEMO) setCarrera(db.carreras.find((c) => c.id === perfil.carrera_id)?.nombre ?? null);
-    else supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(({ data }) => setCarrera(data?.nombre ?? null), () => setCarrera(null));
-  }, [perfil?.carrera_id]);
+    else {
+      // Supabase no rechaza la promesa cuando falla: devuelve `error`. Sin
+      // conexión se usa el nombre guardado la última vez, así el frente no
+      // sale sin carrera (N-C7). Se vuelve a pedir cuando se recarga el carnet.
+      const clave = `carrera-nombre:${perfil.carrera_id}`;
+      supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(async ({ data, error: e }) => {
+        if (!e && data?.nombre) {
+          setCarrera(data.nombre);
+          void guardarCache(clave, data.nombre);
+        } else {
+          setCarrera((await leerCache<string>(clave))?.valor ?? null);
+        }
+      }, async () => setCarrera((await leerCache<string>(clave))?.valor ?? null));
+    }
+  }, [perfil?.carrera_id, socio?.id, refrescando]);
 
   useEffect(() => {
     let vivo = true;
@@ -60,7 +75,7 @@ export default function PantallaCarnet() {
   async function elegirFoto() {
     if (!socio) return;
     setMensaje(null);
-    const r = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png'], copyToCacheDirectory: true, multiple: false });
+    const r = await conSelectorPropio(() => DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png'], copyToCacheDirectory: true, multiple: false }));
     if (r.canceled || !r.assets?.[0]) return;
     const a = r.assets[0];
     if (a.size && a.size > 5 * 1024 * 1024) {
@@ -155,7 +170,7 @@ export default function PantallaCarnet() {
           </Hoja>
         </>
       ) : error ? (
-        <EstadoVacio icono="card-outline" titulo="No pudimos cargar tu carnet" texto={error} accion={{ texto: 'Reintentar', onPress: recargar }} />
+        <EstadoVacio icono="card-outline" titulo="No pudimos cargar tu carnet" texto={error} accion={{ texto: 'Reintentar', onPress: recargar, cargando: refrescando }} />
       ) : (
         <SinCarnet uid={sesion?.user.id ?? ''} />
       )}
@@ -165,10 +180,10 @@ export default function PantallaCarnet() {
 
 /** Carnet vencido: validar el renovado, o ver que ya está en revisión. */
 function Renovacion({ uid }: { uid: string }) {
-  const { datos: sol, cargando, error, recargar } = usarDatos(() => cargarMiSolicitud(uid), [uid]);
+  const { datos: sol, cargando, refrescando, error, recargar } = usarDatos(() => cargarMiSolicitud(uid), [uid]);
   // Sin saber si ya mandó la foto, no se ofrece mandarla de nuevo (reenviar reemplaza la pendiente).
   if (cargando && !sol) return <Cargando />;
-  if (error && !sol) return <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos ver tu solicitud" texto={error} accion={{ texto: 'Reintentar', onPress: recargar }} />;
+  if (error && !sol) return <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos ver tu solicitud" texto={error} accion={{ texto: 'Reintentar', onPress: recargar, cargando: refrescando }} />;
   if (sol?.estado === 'pendiente') {
     return <Mensaje tipo="info" texto="Tu carnet venció y el CEQ está revisando la foto del renovado. Cuando lo aprueben, se actualiza solo." />;
   }
@@ -185,10 +200,10 @@ function Renovacion({ uid }: { uid: string }) {
  * deja validar el carnet físico con una foto (o muestra cómo va).
  */
 export function SinCarnet({ uid }: { uid: string }) {
-  const { datos: sol, cargando, error, recargar } = usarDatos(() => cargarMiSolicitud(uid), [uid]);
+  const { datos: sol, cargando, refrescando, error, recargar } = usarDatos(() => cargarMiSolicitud(uid), [uid]);
   // Sin saber si ya mandó la foto, no se dice "Todavía no tenés carnet" ni se ofrece mandarla otra vez.
   if (cargando && !sol) return <Cargando />;
-  if (error && !sol) return <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos ver tu solicitud" texto={error} accion={{ texto: 'Reintentar', onPress: recargar }} />;
+  if (error && !sol) return <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos ver tu solicitud" texto={error} accion={{ texto: 'Reintentar', onPress: recargar, cargando: refrescando }} />;
 
   if (sol?.estado === 'pendiente') {
     return (
