@@ -611,7 +611,7 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
       ) : (
       <>
       {(datos?.materias.length ?? 0) > 0 && <SelectorMateria materias={mias} valor={materia} onCambio={setMateria} onOtra={eleccion.abrir} />}
-      {!materia && <Campo etiqueta="Nombre" value={titulo} onChangeText={setTitulo} placeholder="Ej. Tutoría de Física" />}
+      {!materia && <Campo etiqueta="Nombre" value={titulo} onChangeText={setTitulo} placeholder="Ej. Tutoría de Física" maxLength={200} />}
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Tipo de clase</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }} accessibilityRole="radiogroup">
         {TIPOS_CLASE.map((t) => <Chip key={t.valor} texto={t.largo} icono={t.icono} elegido={tipo === t.valor} onPress={() => setTipo(t.valor)} />)}
@@ -842,7 +842,7 @@ function FormEvento({ visible, evento, uid, datos, onCursando, onCerrar, onListo
       <View style={{ flexDirection: 'row', gap: espacio.s, marginBottom: espacio.m, flexWrap: 'wrap' }}>
         {TIPOS.map((t) => <Chip key={t.valor} texto={t.texto} icono={t.icono} elegido={tipo === t.valor} onPress={() => setTipo(t.valor)} />)}
       </View>
-      <Campo etiqueta="Qué es" value={titulo} onChangeText={setTitulo} placeholder="Ej. Segundo parcial" />
+      <Campo etiqueta="Qué es" value={titulo} onChangeText={setTitulo} placeholder="Ej. Segundo parcial" maxLength={300} />
       {(datos?.materias.length ?? 0) > 0 && <SelectorMateria materias={mias} valor={materia} onCambio={setMateria} onOtra={eleccion.abrir} />}
       <View style={{ flexDirection: 'row', gap: espacio.m }}>
         <CampoFechaHora etiqueta="Fecha" modo="date" valor={fecha} onCambio={setFecha} minimo={hoy()} estilo={{ flex: 1.4 }} />

@@ -83,7 +83,11 @@ insert into public.evaluaciones (materia_id, nombre, ponderacion, porcentaje) va
 select pg_temp.debe_ser('Ana carga su nota', (select count(*) from public.evaluaciones), 1);
 insert into public.eventos (titulo, fecha) values ('Parcial', now() + interval '7 days');
 select pg_temp.debe_ser('Ana crea su evento sin pasar usuario_id', (select count(*) from public.eventos where usuario_id = auth.uid()), 1);
-update public.eventos set aviso_minutos = 10080, notificado = true where usuario_id = auth.uid();
+select pg_temp.debe_fallar('Ana no marca su fecha como avisada (la columna es del cartero)', $$update public.eventos set notificado = true where usuario_id = auth.uid()$$);
+select pg_temp.debe_fallar('Ana no pone un aviso de más de una semana', $$update public.eventos set aviso_minutos = 400000 where usuario_id = auth.uid()$$);
+reset role;
+update public.eventos set aviso_minutos = 10080, notificado = true where usuario_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 update public.eventos set aviso_minutos = 2880 where usuario_id = auth.uid();
 select pg_temp.debe_ser('Ana edita el aviso de su fecha y vuelve a programarse', (select count(*) from public.eventos where usuario_id = auth.uid() and aviso_minutos = 2880 and not notificado), 1);
 select pg_temp.debe_fallar('Ana no crea eventos oficiales', $$insert into public.eventos (usuario_id, titulo, fecha) values (null, 'Falso', now())$$);
@@ -259,6 +263,9 @@ alter table public.avisos disable trigger avisos_notificar;
 insert into public.avisos (id, titulo, cuerpo) values ('60000000-0000-0000-0000-0000000000ff', 'Aviso viejo', 'De antes.');
 alter table public.avisos enable trigger avisos_notificar;
 \ir ../migrations/20261122180000_notificaciones.sql
+-- La migración vieja dejó el cartero de noviembre: se vuelve a poner el actual
+-- para que lo que sigue pruebe la versión que corre en producción.
+\ir ../migrations/20261213010000_recordatorios_y_limites.sql
 update public.avisos set titulo = 'Aviso viejo (corregido)' where id = '60000000-0000-0000-0000-0000000000ff';
 select pg_temp.debe_ser('editar un aviso viejo no lo notifica',
   (select count(*) from public.notificaciones where aviso_id = '60000000-0000-0000-0000-0000000000ff' and estado = 'pendiente'), 0);
@@ -989,6 +996,57 @@ do $$ declare m text; q text; begin
 end $$;
 reset role;
 delete from public.verificaciones_carnet; delete from public.socios where ci = '8181';
+
+-- Cola de recordatorios (auditoría 13/12, N-M1) ---------------------
+-- Una cuenta con 300 fechas que vencen a la vez no deja sin aviso a otra.
+reset role;
+delete from public.notificaciones; delete from public.eventos;
+insert into public.eventos (usuario_id, titulo, fecha, aviso_minutos)
+  select '00000000-0000-0000-0000-00000000000b', 'Spam ' || g, now() + interval '1 day', 10080 from generate_series(1, 300) g;
+insert into public.eventos (usuario_id, titulo, fecha, aviso_minutos)
+  values ('00000000-0000-0000-0000-00000000000a', 'Parcial de Ana', now() + interval '30 minutes', 60);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el cartero toma hasta 10 fechas por persona en cada pasada',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'), 10);
+select pg_temp.debe_ser('el recordatorio de Ana sale en la primera pasada',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0000-00000000000a' and estado <> 'pendiente'), 1);
+-- Con muchas pendientes de una sola cuenta, el envío va por turnos.
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, programada_para)
+  select 'recordatorio', 'Viejo ' || g, 'x', '00000000-0000-0000-0000-00000000000b', now() - interval '1 hour' from generate_series(1, 120) g;
+insert into public.eventos (usuario_id, titulo, fecha, aviso_minutos)
+  values ('00000000-0000-0000-0000-00000000000a', 'Otro parcial de Ana', now() + interval '20 minutes', 60);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('con 120 pendientes de otra cuenta, el de Ana no espera',
+  (select count(*) from public.notificaciones where titulo = 'Otro parcial de Ana' and estado <> 'pendiente'), 1);
+-- Cambiar el aviso a un momento que ya pasó no vuelve a mandar el recordatorio.
+update public.eventos set aviso_minutos = 120 where titulo = 'Parcial de Ana';
+select pg_temp.debe_ser('cambiar el aviso a un momento pasado no lo reenvía',
+  (select count(*) from public.eventos where titulo = 'Parcial de Ana' and notificado), 1);
+update public.eventos set fecha = now() + interval '3 days' where titulo = 'Parcial de Ana';
+select pg_temp.debe_ser('moverlo a otra fecha sí lo vuelve a programar',
+  (select count(*) from public.eventos where titulo = 'Parcial de Ana' and not notificado), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('Ana no cambia cuándo se avisó su clase', $$update public.horario set avisado_el = current_date$$);
+select pg_temp.debe_fallar('título de fecha gigante', $$insert into public.eventos (titulo, fecha) values (repeat('x', 5000), now() + interval '1 day')$$);
+select pg_temp.debe_fallar('nombre gigante', $$update public.perfiles set nombre = repeat('x', 5000) where id = auth.uid()$$);
+select pg_temp.debe_fallar('categoría de sugerencia gigante', $$insert into public.sugerencias (categoria, texto) values (repeat('x', 5000), 'Hola CEQ')$$);
+reset role;
+delete from public.sugerencias where usuario_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into public.sugerencias (categoria, texto) select 'Otra', 'Sugerencia ' || g from generate_series(1, 10) g;
+select pg_temp.debe_fallar('más de 10 sugerencias por día', $$insert into public.sugerencias (categoria, texto) values ('Otra', 'Una más')$$);
+reset role;
+delete from public.sugerencias where usuario_id = '00000000-0000-0000-0000-00000000000a';
+delete from public.notificaciones; delete from public.eventos;
+select pg_temp.debe_ser('los topes de largo quedan validados sobre todas las filas',
+  (select count(*) from pg_constraint where convalidated and conname in
+    ('sugerencias_categoria_largo', 'eventos_titulo_largo', 'perfiles_nombre_largo', 'horario_titulo_largo', 'horario_aula_largo')), 5);
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e1', 'largo@ejemplo.com', jsonb_build_object('full_name', repeat('n', 300)));
+select pg_temp.debe_ser('una cuenta con nombre larguísimo igual se crea, con el nombre recortado',
+  (select char_length(nombre) from public.perfiles where id = '00000000-0000-0000-0000-0000000000e1'), 120);
+delete from public.perfiles where id = '00000000-0000-0000-0000-0000000000e1';
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000e1';
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',

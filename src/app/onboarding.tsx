@@ -89,7 +89,7 @@ export default function Onboarding() {
       </View>
 
       <Seccion>Tus datos</Seccion>
-      <Campo etiqueta="Nombre y apellido" value={nombre} onChangeText={setNombre} autoComplete="name" />
+      <Campo etiqueta="Nombre y apellido" value={nombre} onChangeText={setNombre} autoComplete="name" maxLength={120} />
       <Campo etiqueta="Año de ingreso (opcional)" value={anio} onChangeText={setAnio} keyboardType="number-pad" maxLength={4} placeholder={String(new Date().getFullYear())} />
       {!anioValido && <Mensaje texto="Revisá el año de ingreso." />}
 
