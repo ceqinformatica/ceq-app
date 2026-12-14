@@ -640,6 +640,9 @@ export default function DetalleMateria() {
             onGuardado={(op) => {
               vibrar('exito');
               setIntentoEvaluaciones((n) => n + 1);
+              // El estado y el aviso de "firma sin respaldo" salen de la malla:
+              // se recarga para que no siga pidiendo una nota que ya se cargó.
+              recargar();
               // Faltó a un parcial: se cierra y debajo aparece el botón de la Regu (sin abrir otro formulario).
               setEditando(null);
             }}
