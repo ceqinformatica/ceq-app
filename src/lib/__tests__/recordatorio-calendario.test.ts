@@ -50,3 +50,11 @@ test('textoGuardado: un día antes, en unos minutos o sin aviso', () => {
   assert.equal(textoGuardado(iso, true, cerca), 'Listo: quedó en tu Agenda. Como falta menos de un día, te avisamos en unos minutos.');
   assert.match(textoGuardado(iso, false, lejos), /recordatorios apagados en Perfil/);
 });
+
+test('textoGuardado: con las notificaciones bloqueadas en el celular no promete aviso', () => {
+  const iso = new Date(2030, 0, 10, 12, 0, 1).toISOString();
+  const lejos = new Date(2030, 0, 1).getTime();
+  const t = textoGuardado(iso, true, lejos, true);
+  assert.match(t, /notificaciones de la app apagadas/);
+  assert.doesNotMatch(t, /te avisamos/);
+});
