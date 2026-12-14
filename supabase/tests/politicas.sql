@@ -1251,6 +1251,26 @@ select pg_temp.debe_ser('deshacer devuelve las 45 de teoría de un respaldo viej
 select pg_temp.debe_ser('con el nombre largo recortado a 120',
   (select max(char_length(nombre)) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
      and materia_id = '30000000-0000-0000-0000-000000000002'), 120);
+-- El respaldo lo puede escribir el estudiante: deshacer no sirve para saltear el tope (hasta 200).
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+delete from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002';
+update public.materias_estudiante
+   set estado = 'cursando',
+       respaldo_recursada = jsonb_build_object('estado', 'firmada', 'promedio_firma', 55, 'evaluaciones',
+         (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'usuario_id', auth.uid(),
+                'materia_id', '30000000-0000-0000-0000-000000000002', 'nombre', 'Truchada ' || g, 'componente', 'teoria',
+                'ponderacion', 1, 'porcentaje', 100, 'rendida', true, 'falto', false, 'orden', 0, 'created_at', now()))
+          from generate_series(1, 500) g))
+ where materia_id = '30000000-0000-0000-0000-000000000002';
+select pg_temp.debe_fallar('deshacer con un respaldo cambiado a 500 evaluaciones',
+  $$select public.deshacer_recursada('30000000-0000-0000-0000-000000000002')$$);
+reset role;
+select pg_temp.debe_ser('no se insertó ninguna',
+  (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002'), 0);
+-- Se vuelve a dejar como estaba (45 de teoría) para la prueba que sigue.
+insert into public.evaluaciones (usuario_id, materia_id, nombre, componente, ponderacion)
+  select '00000000-0000-0000-0000-00000000000b'::uuid, '30000000-0000-0000-0000-000000000002'::uuid, 'Otra ' || g, 'teoria'::public.componente_eval, 1 from generate_series(1, 45) g;
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select pg_temp.debe_fallar('fuera de deshacer, el tope de 40 por componente sigue',
   $$insert into public.evaluaciones (materia_id, nombre, componente, ponderacion) values ('30000000-0000-0000-0000-000000000002', 'Una más', 'teoria', 1)$$);

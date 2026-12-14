@@ -34,7 +34,7 @@ end $previa$;
 --   cualquier otra respuesta que no sea 200 deja la notificación en 'error'.
 -- N2-B4: topes de largo en el resto de los textos libres (no en el respaldo de
 --   una recursada, que guarda cada evaluación entera) y hasta 40
---   evaluaciones por materia y componente (deshacer una recursada no las cuenta).
+--   evaluaciones por materia y componente (200 al deshacer una recursada).
 -- N2-B5: hasta 5 fotos por persona y por día en los buckets de carnets.
 -- N2-I2: anon no tiene permisos en textos_app ni reglamento_ajustes.
 
@@ -317,18 +317,26 @@ alter table public.examenes_finales drop constraint if exists examenes_finales_p
 alter table public.examenes_finales add constraint examenes_finales_periodo_largo check (char_length(periodo) <= 20);
 
 -- Hasta 40 evaluaciones por materia y componente (teoría o laboratorio; una
--- cursada tiene unas pocas). No cuenta cuando deshacer_recursada devuelve las
--- de la cursada anterior (ceq.restaurando): eso ya estaba guardado.
+-- cursada tiene unas pocas). Cuando deshacer_recursada devuelve las de la
+-- cursada anterior (ceq.restaurando) el tope es 200: alcanza para un respaldo
+-- viejo de más de 40, pero no se puede usar para saltear el tope (el
+-- estudiante puede escribir su respaldo y deshacer lo insertaría entero).
 -- Sin security definer: current_user tiene que ser el del estudiante (el
 -- conteo solo ve sus filas, que son las que importan).
 create or replace function public.tope_evaluaciones()
 returns trigger language plpgsql set search_path = public as $$
+declare
+  restaurando boolean := coalesce(current_setting('ceq.restaurando', true), '') = 'si';
+  tope integer := 40;
 begin
+  if restaurando then tope := 200; end if;
   if current_user in ('authenticated', 'anon')
-     and coalesce(current_setting('ceq.restaurando', true), '') <> 'si'
      and (select count(*) from public.evaluaciones e
           where e.usuario_id = new.usuario_id and e.materia_id = new.materia_id
-            and e.componente = new.componente) >= 40 then
+            and e.componente = new.componente) >= tope then
+    if restaurando then
+      raise exception 'La cursada anterior tiene demasiadas evaluaciones guardadas: no se puede deshacer';
+    end if;
     raise exception 'Ya cargaste muchas evaluaciones en esta materia. Borrá alguna';
   end if;
   return new;
@@ -340,8 +348,8 @@ create trigger evaluaciones_tope before insert on public.evaluaciones
   for each row execute function public.tope_evaluaciones();
 
 -- Deshacer una recursada devuelve las evaluaciones de la cursada anterior tal
--- como se guardaron: no las frena el tope de 40 (puede haber respaldos viejos
--- con más) y un nombre viejo de más de 120 caracteres se recorta al
+-- como se guardaron: el tope es 200 en vez de 40 (puede haber respaldos viejos
+-- con más de 40) y un nombre viejo de más de 120 caracteres se recorta al
 -- devolverlo, sin tocar el respaldo. Por lo demás, igual que en
 -- 20261204030000_opuesto_conserva_firma.sql.
 create or replace function public.deshacer_recursada(p_materia uuid)
