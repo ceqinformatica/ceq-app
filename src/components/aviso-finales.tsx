@@ -41,7 +41,11 @@ function useAvisosOcultos(uid: string | undefined) {
  * Usa la misma caché que Fechas de finales. Se puede dejar para después con
  * "Ahora no"; vuelve solo si el CEQ publica una fecha nueva de esa materia.
  */
-export function AvisoFinalesPublicados({ onAgregado }: { onAgregado?: () => void }) {
+export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
+  onAgregado?: () => void;
+  /** Materias guardadas como firmadas que la app muestra como cursando (las notas no las respaldan): no reciben el aviso. */
+  noFirmadas?: readonly string[];
+}) {
   const { perfil, sesion } = useSesion();
   const { ocultos, ocultar } = useAvisosOcultos(sesion?.user.id);
   const { datos, recargar } = usarDatos(
@@ -56,8 +60,10 @@ export function AvisoFinalesPublicados({ onAgregado }: { onAgregado?: () => void
   // Candado contra el doble toque: el estado de React se aplica recién en el próximo dibujo.
   const ocupado = useRef(false);
   const avisos = useMemo(
-    () => (datos && ocultos ? avisosDeFinales(datos.fechas, (f) => estaEnAgenda(f, datos.enAgenda), 3, new Date(), ocultos).filter((a) => !agregadas.has(a.materiaId)) : []),
-    [datos, ocultos, agregadas],
+    () => (datos && ocultos
+      ? avisosDeFinales(datos.fechas.filter((f) => !f.materiaId || !noFirmadas?.includes(f.materiaId)), (f) => estaEnAgenda(f, datos.enAgenda), 3, new Date(), ocultos).filter((a) => !agregadas.has(a.materiaId))
+      : []),
+    [datos, ocultos, agregadas, noFirmadas],
   );
 
   // El mensaje de éxito no se queda para siempre.

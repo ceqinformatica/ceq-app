@@ -61,7 +61,7 @@ export const PASOS_RECORRIDO: readonly PasoRecorrido[] = [
   {
     id: 'agenda',
     titulo: 'Agenda',
-    texto: 'Tu horario de clases y tus parciales, finales y entregas. Te avisamos antes de cada fecha, y acá también está el calendario académico de la FCQ.',
+    texto: 'Tu horario de clases y tus parciales, finales y entregas. Si el CEQ publicó el horario oficial, cargás tus clases de una desde ahí. Te avisamos antes de cada fecha, y acá también está el calendario académico de la FCQ.',
     icono: 'calendar',
     pestana: 3,
     ruta: '/agenda',
