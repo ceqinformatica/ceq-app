@@ -187,7 +187,13 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
       visible={visible}
       titulo={evaluacion && !esPredefinida(evaluacion) ? 'Editar evaluación' : evaluacion ? evaluacion.nombre : 'Nueva evaluación'}
       onCerrar={onCerrar}
-      pie={<Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} deshabilitado={!valido || (usaLlamado && !finalesLeidos)} />}
+      pie={
+        <>
+          {/* El error va junto al botón: en el cuerpo quedaba debajo de los campos y había que bajar para verlo. */}
+          <Mensaje texto={error} />
+          <Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} deshabilitado={!valido || (usaLlamado && !finalesLeidos)} />
+        </>
+      }
     >
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Tipo</Text>
       <View style={{ marginBottom: espacio.s }}>
@@ -278,7 +284,6 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
           {vistaPrevia != null && Number.isFinite(vistaPrevia) && <Mensaje tipo="info" texto={`Equivale a ${pct(Math.round(vistaPrevia * 10) / 10)}`} />}
         </>
       )}
-      <Mensaje texto={error} />
       {evaluacion && !esPredefinida(evaluacion) && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => confirmarAccion('¿Eliminar esta evaluación?', 'Se borra la nota cargada. No se puede deshacer.', 'Eliminar', borrar)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
       <View style={{ height: espacio.l }} />
     </Hoja>

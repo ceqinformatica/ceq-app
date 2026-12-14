@@ -105,10 +105,15 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   const materias = [...filas]
     .sort((a, b) => a.semestre - b.semestre || a.orden - b.orden)
     .map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre, optativa: m.grupo_optativa_id != null }));
+  // La agenda es de la persona, no del plan: si cambió de carrera o plan, sus clases y
+  // fechas siguen. Se muestran con su nombre y su carrera, no como "Clase" (auditoría de Codex, S3).
+  const delPlan = new Set(materias.map((m) => m.id));
+  const ajenas = [...new Set([...horario, ...eventos].map((x) => x.materia_id).filter((id): id is string => !!id && !delPlan.has(id)))];
+  const nombresAjenos = ajenas.length && !MODO_DEMO ? await nombresDeOtroPlan(ajenas) : new Map<string, string>();
   const agenda: Agenda = {
     horario,
     eventos,
-    nombres: new Map(materias.map((m) => [m.id, m.nombre])),
+    nombres: new Map([...nombresAjenos, ...materias.map((m) => [m.id, m.nombre] as const)]),
     materias,
     estados: new Map(estados.filter((e) => e.estado !== 'pendiente').map((e) => [e.materia_id, e.estado])),
     terminadasEsteSemestre: new Set(estados
@@ -118,6 +123,32 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   // El widget del celular muestra lo último que se cargó (sin esperar).
   void actualizarWidget(agenda, generacion);
   return agenda;
+}
+
+/**
+ * Nombres de materias de otro plan (de una carrera o plan anterior), con su
+ * carrera: "Física (Bioquímica)". Si algo falla, no se nombran y la agenda
+ * carga igual.
+ */
+async function nombresDeOtroPlan(ids: string[]): Promise<Map<string, string>> {
+  try {
+    const rM = await supabase.from('materias').select('id, nombre, plan_id').in('id', ids);
+    if (rM.error) return new Map();
+    const mats = (rM.data ?? []) as { id: string; nombre: string; plan_id: string }[];
+    const planIds = [...new Set(mats.map((m) => m.plan_id))];
+    const rP = planIds.length ? await supabase.from('planes').select('id, carrera_id').in('id', planIds) : { data: [], error: null };
+    const planes = (rP.error ? [] : rP.data ?? []) as { id: string; carrera_id: string }[];
+    const carreraIds = [...new Set(planes.map((p) => p.carrera_id))];
+    const rC = carreraIds.length ? await supabase.from('carreras').select('id, nombre').in('id', carreraIds) : { data: [], error: null };
+    const carreras = new Map(((rC.error ? [] : rC.data ?? []) as { id: string; nombre: string }[]).map((c) => [c.id, c.nombre]));
+    const carreraDePlan = new Map(planes.map((p) => [p.id, carreras.get(p.carrera_id) ?? null]));
+    return new Map(mats.map((m) => {
+      const carrera = carreraDePlan.get(m.plan_id);
+      return [m.id, carrera ? `${m.nombre} (${carrera})` : m.nombre];
+    }));
+  } catch {
+    return new Map();
+  }
 }
 
 export type NuevaClase = Pick<HorarioDb, 'materia_id' | 'titulo' | 'dia_semana' | 'hora_inicio' | 'hora_fin' | 'aula' | 'tipo_clase' | 'aviso_minutos'>;
