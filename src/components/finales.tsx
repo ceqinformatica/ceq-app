@@ -168,6 +168,9 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   };
 
   const puedeRegistrar = todos != null && !aprobada && !recursar && !pendiente;
+  // Sin firma no se rinde el final (Art. 43): no se muestran "3 de 3 disponibles"
+  // como si ya estuviera habilitado. Registrar sirve para un final de antes (historial).
+  const sinFirma = todos != null && !aprobada && !recursar && !firmada && firma == null && usados === 0 && sinUbicar.length === 0 && !pendiente;
 
   return (
     <>
@@ -181,16 +184,18 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
         ) : (
           <>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>Finales disponibles</Text>
-          <Text style={{ fontFamily: fuentes.bold, fontSize: 30, color: colores.texto }} accessibilityLabel={todos == null ? 'Cargando finales disponibles' : restantes == null && !recursar ? 'Finales disponibles sin calcular: falta ubicar un final' : `${Math.max(0, LLAMADOS_POR_MATERIA - usados)} de ${LLAMADOS_POR_MATERIA} finales disponibles`}>
+          <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>{sinFirma ? 'Todavía sin firma' : 'Finales disponibles'}</Text>
+          {!sinFirma && <Text style={{ fontFamily: fuentes.bold, fontSize: 30, color: colores.texto }} accessibilityLabel={todos == null ? 'Cargando finales disponibles' : restantes == null && !recursar ? 'Finales disponibles sin calcular: falta ubicar un final' : `${Math.max(0, LLAMADOS_POR_MATERIA - usados)} de ${LLAMADOS_POR_MATERIA} finales disponibles`}>
             {todos == null ? '…' : restantes == null && !recursar ? '?' : Math.max(0, LLAMADOS_POR_MATERIA - usados)}
             <Text style={{ fontFamily: fuentes.regular, fontSize: 15, color: colores.textoSuave }}> de {LLAMADOS_POR_MATERIA}</Text>
-          </Text>
+          </Text>}
         </View>
-        <BarrasLlamados finales={finales} />
+        {!sinFirma && <BarrasLlamados finales={finales} />}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.s, marginTop: espacio.s }}>
           <Text style={[s.filaDetalle, { flex: 1 }]}>
-            {todos == null ? ' ' : recursar
+            {todos == null ? ' ' : sinFirma
+              ? `Cuando firmes vas a poder rendir el final, con hasta ${LLAMADOS_POR_MATERIA} intentos. Si ya rendiste uno antes, registralo para tu historial.`
+              : recursar
               ? `Con ${APLAZOS_PARA_RECURSAR} aplazos hay que recursar.`
               : restantes == null
                 ? `${sinUbicar.length === 1 ? 'Falta ubicar este final' : 'Faltan ubicar estos finales'}: sin semestre y llamado no calculamos cuántos te quedan.`
