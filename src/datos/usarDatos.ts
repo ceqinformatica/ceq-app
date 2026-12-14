@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { avisoSinConexion } from '../lib/cache';
 import { esErrorDeRed, textoError } from '../lib/errores';
+import { ultimaEscritura } from '../lib/escrituras';
 import { guardarCache, leerCache } from './cache';
 
 /**
@@ -59,6 +60,10 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
         setCargando(false);
       }
     }
+    // Lo que está en pantalla es de antes de un cambio que guardaste (por
+    // ejemplo, un final desde otra pantalla): se muestra que se está
+    // actualizando, para que no parezcan los números de ahora.
+    if (!manual && guardadoEl.current != null && guardadoEl.current < ultimaEscritura() && id === ultimo.current) setRefrescando(true);
     try {
       const d = await cargar();
       if (id !== ultimo.current) return;
