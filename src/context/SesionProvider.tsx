@@ -161,7 +161,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       if (estado === 'active' && enFondoDesde.current) {
         const segundos = (Date.now() - enFondoDesde.current) / 1000;
         enFondoDesde.current = null;
-        if (fondoPorSelector.current) return;
+        // Hasta 10 minutos en el selector: más que eso, se pide el PIN igual.
+        if (fondoPorSelector.current && segundos < 600) return;
         if (sesion && segundos > BLOQUEO_TRAS_SEGUNDOS && (await hayBloqueo())) setBloqueado(true);
       }
     });
