@@ -1274,6 +1274,21 @@ insert into public.evaluaciones (usuario_id, materia_id, nombre, componente, pon
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select pg_temp.debe_fallar('fuera de deshacer, el tope de 40 por componente sigue',
   $$insert into public.evaluaciones (materia_id, nombre, componente, ponderacion) values ('30000000-0000-0000-0000-000000000002', 'Una más', 'teoria', 1)$$);
+-- Con las 45 de teoría, editar una que ya existe (guardar_parcial: insert … on conflict do update) funciona.
+select public.guardar_parcial('30000000-0000-0000-0000-000000000002',
+  (select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria' order by nombre limit 1),
+  '{"nombre": "Primer parcial (corregido)", "componente": "teoria", "porcentaje": 77, "rendida": true}'::jsonb, null);
+select pg_temp.debe_ser('guardar_parcial edita una evaluación existente con 45 en el componente',
+  (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and nombre = 'Primer parcial (corregido)' and porcentaje = 77), 1);
+select pg_temp.debe_ser('editar sin cambiar de componente no lo frena',
+  pg_temp.filas($$update public.evaluaciones set porcentaje = 60 where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'$$), 45);
+-- Cambiar de componente por PATCH cuenta para el tope del componente nuevo.
+select pg_temp.debe_ser('pasar 40 de teoría a laboratorio entra justo',
+  pg_temp.filas($$update public.evaluaciones set componente = 'laboratorio' where id in (
+     select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria' order by nombre limit 40)$$), 40);
+select pg_temp.debe_fallar('pasar una más a laboratorio supera el tope de 40',
+  $$update public.evaluaciones set componente = 'laboratorio' where id = (
+     select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria' limit 1)$$);
 reset role;
 delete from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
 delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';

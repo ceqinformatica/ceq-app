@@ -330,6 +330,16 @@ declare
   tope integer := 40;
 begin
   if restaurando then tope := 200; end if;
+  -- Solo cuenta lo que agrega una fila al grupo (usuario, materia, componente):
+  -- un insert de una fila nueva (guardar_parcial hace insert … on conflict do
+  -- update y este trigger corre antes del conflicto) o un update que la cambia
+  -- de grupo (por ejemplo, de teoría a laboratorio).
+  if tg_op = 'INSERT' and exists (select 1 from public.evaluaciones x where x.id = new.id) then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and (new.usuario_id, new.materia_id, new.componente) is not distinct from (old.usuario_id, old.materia_id, old.componente) then
+    return new;
+  end if;
   if current_user in ('authenticated', 'anon')
      and (select count(*) from public.evaluaciones e
           where e.usuario_id = new.usuario_id and e.materia_id = new.materia_id
@@ -344,7 +354,7 @@ end;
 $$;
 revoke execute on function public.tope_evaluaciones() from public, anon, authenticated;
 drop trigger if exists evaluaciones_tope on public.evaluaciones;
-create trigger evaluaciones_tope before insert on public.evaluaciones
+create trigger evaluaciones_tope before insert or update of usuario_id, materia_id, componente on public.evaluaciones
   for each row execute function public.tope_evaluaciones();
 
 -- Deshacer una recursada devuelve las evaluaciones de la cursada anterior tal
