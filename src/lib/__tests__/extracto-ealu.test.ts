@@ -129,3 +129,11 @@ test('un importado corregido y una diferencia solo de fecha no generan preguntas
   const plan = planDeImportacion(confirmadas, [{ materia_id: 'm1', fecha: '2024-07-01', nota: 4 }], new Set(['m1']));
   assert.deepEqual([plan.intentos.length, plan.repetidas], [0, 1]);
 });
+
+test('una fecha imposible (31/02) no se guarda: la fila queda sin fecha', () => {
+  const linea = texto.split(/\r?\n/).find((l) => l.includes('Fisicoquimica'))!;
+  const e = leerExtracto(linea.replace(/\d{2}\/\d{2}\/\d{4}/, '31/02/2026'));
+  assert.equal(e.filas.length, 1);
+  assert.equal(e.filas[0].fecha, null);
+  assert.equal(e.filas[0].nota, 3);
+});

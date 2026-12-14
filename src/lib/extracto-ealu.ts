@@ -32,6 +32,12 @@ export interface Extracto {
   promedio: number | null;
 }
 
+/** La fecha existe en el calendario (no 31/02 ni 00/13). */
+function fechaReal(a: number, m: number, d: number): boolean {
+  const f = new Date(Date.UTC(a, m - 1, d));
+  return f.getUTCFullYear() === a && f.getUTCMonth() === m - 1 && f.getUTCDate() === d;
+}
+
 const FILA = /^\s*(\d+)\)\s+(.+?)\s{2,}(?:(\d{2})\/(\d{2})\/(\d{4}))?\s*(\d+)?\s*(.*)$/;
 
 export function leerExtracto(texto: string): Extracto {
@@ -83,7 +89,8 @@ export function leerExtracto(texto: string): Extracto {
     filas.push({
       numero: Number(num),
       nombre,
-      fecha: aaaa ? `${aaaa}-${mm}-${dd}` : null,
+      // Una fecha imposible (31/02) se descarta en vez de hacer fallar el guardado.
+      fecha: aaaa && fechaReal(Number(aaaa), Number(mm), Number(dd)) ? `${aaaa}-${mm}-${dd}` : null,
       acta: acta ?? null,
       puntaje,
       nota,

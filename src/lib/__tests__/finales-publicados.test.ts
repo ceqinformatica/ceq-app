@@ -60,3 +60,11 @@ test('cuenta llamados y no mesas', () => {
   assert.equal(r[0].fechas.length, 2);
   assert.equal(cuantosLlamados(r[0]), 1);
 });
+
+test('no avisa de una materia en la que ya no le quedan llamados (tiene que recursar)', () => {
+  const r = avisosDeFinales([
+    { ...f('Recursa', 'r', 'firmada', '2026-12-14', 1), sinLlamados: true },
+    f('Rinde', 'x', 'firmada', '2026-12-15', 1),
+  ], () => false, 3, AHORA);
+  assert.deepEqual(r.map((a) => a.materia), ['Rinde']);
+});
