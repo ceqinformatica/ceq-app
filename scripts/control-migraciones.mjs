@@ -3,7 +3,7 @@
 // su versión antigua). Idempotente: se puede correr de nuevo sin duplicar nada.
 //   node scripts/control-migraciones.mjs          -> escribe las guardas que falten
 //   node scripts/control-migraciones.mjs --revisar -> solo lista las que faltan (sale con 1)
-import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,6 +54,30 @@ end $control$;
 export function conGuarda(nombre, sql) {
   if (sql.includes(MARCA)) return sql;
   return `${guarda(nombre)}\n${sql.replace(/\s*$/, '\n')}\n${registro(nombre)}`;
+}
+
+/**
+ * Problema de un nombre para una migración nueva (null si sirve): tiene que
+ * tener el formato AAAAMMDDhhmmss_nombre y ser posterior a todas las que ya
+ * existen. Así un script nunca reescribe una migración vieja (que la guarda no
+ * deja volver a correr) y sus cambios sí llegan a la base.
+ */
+export function problemaNombreNuevo(nombre, existentes = readdirSync(dir).filter((f) => f.endsWith('.sql'))) {
+  if (!/^\d{14}_[a-z0-9_]+$/.test(nombre ?? '')) return 'El nombre tiene que ser AAAAMMDDhhmmss_descripcion (ej.: 20270110120000_tramites_2027).';
+  if (existentes.includes(`${nombre}.sql`)) return `Ya existe ${nombre}.sql: las migraciones aplicadas no se reescriben.`;
+  const ultima = existentes.map((f) => f.replace('.sql', '')).sort().at(-1);
+  if (ultima && nombre <= ultima) return `Tiene que ser posterior a la última (${ultima}).`;
+  return null;
+}
+
+/** Escribe una migración nueva, con la guarda, y devuelve su ruta. */
+export function escribirMigracionNueva(nombre, sql) {
+  const problema = problemaNombreNuevo(nombre);
+  if (problema) throw new Error(problema);
+  const ruta = join(dir, `${nombre}.sql`);
+  if (existsSync(ruta)) throw new Error(`Ya existe ${nombre}.sql`);
+  writeFileSync(ruta, conGuarda(nombre, sql));
+  return ruta;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

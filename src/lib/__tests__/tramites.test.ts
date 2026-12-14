@@ -7,8 +7,12 @@ import { aFormulario, agruparPorCategoria, esHttps, CATEGORIAS_TRAMITE, filtrarT
 
 const migracion = readFileSync(new URL('../../../supabase/migrations/20261122190000_guia_tramites.sql', import.meta.url), 'utf8');
 
-test('la migración está al día con la guía (correr node scripts/seed-tramites.ts)', () => {
-  assert.ok(migracion.includes(sqlSemilla(GUIA_TRAMITES_FCQ)));
+// La migración ya aplicada no se regenera (la guarda no la deja volver a correr y
+// terminaría en "on conflict do nothing"): los trámites nuevos van en una
+// migración nueva con node scripts/seed-tramites.ts AAAAMMDDhhmmss_descripcion.
+test('la migración de la guía conserva su guarda y solo agrega lo que falta', () => {
+  assert.ok(migracion.includes('-- control-migracion'));
+  assert.match(sqlSemilla(GUIA_TRAMITES_FCQ), /on conflict \(clave\) do nothing;$/);
 });
 
 test('la guía inicial es coherente', () => {

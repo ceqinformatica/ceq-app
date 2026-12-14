@@ -5,7 +5,8 @@ Uso:  python3 supabase/datos-fcq/generar_seed.py
 
 Cada JSON es un plan de estudios leído de las resoluciones oficiales de la
 FCQ-UNA. Los ids son UUID v5 derivados de nombres (carrera, plan, materia),
-así el seed se puede volver a ejecutar sin duplicar nada (on conflict).
+así el seed no duplica nada (on conflict do nothing) y no pisa lo editado
+desde el panel. Con el catálogo ya cargado se frena (ver la guarda).
 """
 import json
 import re
@@ -64,16 +65,25 @@ def main():
         "-- prerrequisitos, optativas y regla general de firma).",
         "-- GENERADO por supabase/datos-fcq/generar_seed.py: no editar a mano.",
         "-- Fuentes: resoluciones del CSU publicadas en https://www.qui.una.py",
-        "-- (ver supabase/datos-fcq/README.md). Se puede ejecutar más de una vez.",
+        "-- (ver supabase/datos-fcq/README.md).",
+        "-- Solo agrega lo que falta: no pisa lo que el CEQ editó desde el panel.",
+        "-- Con el catálogo ya cargado se frena; para agregar un plan nuevo,",
+        "-- antes: set ceq.recargar_catalogo = 'si';",
         "-- =============================================================",
         "begin;",
+        "",
+        "do $guarda$ begin",
+        "  if exists (select 1 from public.materias) and coalesce(current_setting('ceq.recargar_catalogo', true), '') <> 'si' then",
+        "    raise exception 'El catálogo ya está cargado. Corregí los datos desde el panel de admin. Para agregar un plan nuevo sin tocar lo editado, ejecutá antes: set ceq.recargar_catalogo = ''si''; (ojo: vuelve a agregar los prerrequisitos que se borraron desde el panel)';",
+        "  end if;",
+        "end $guarda$;",
         "",
         "-- Carreras",
     ]
     for sigla, (nombre, sem) in CARRERAS.items():
         out.append(
             f"insert into public.carreras (id, nombre, sigla, semestres) values ({q(uid('carrera', sigla))}, {q(nombre)}, {q(sigla)}, {sem})"
-            f" on conflict (id) do update set nombre = excluded.nombre, semestres = excluded.semestres;"
+            f" on conflict (id) do nothing;"
         )
 
     for ruta in planes:
@@ -84,7 +94,7 @@ def main():
         out += ["", f"-- {CARRERAS[sigla][0]} · {plan} · {d['fuente']}"]
         out.append(
             f"insert into public.planes (id, carrera_id, nombre, anio, vigente) values ({q(pid)}, {q(cid)}, {q(plan)}, {d['anio']}, {str(vigente).lower()})"
-            f" on conflict (id) do update set nombre = excluded.nombre, anio = excluded.anio, vigente = excluded.vigente;"
+            f" on conflict (id) do nothing;"
         )
 
         ids = {}
@@ -110,7 +120,7 @@ def main():
             gid = uid("grupo", sigla, plan, g["nombre"])
             out.append(
                 f"insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ({q(gid)}, {q(pid)}, {q(g['nombre'])}, {g['cantidad_exigida']})"
-                f" on conflict (id) do update set nombre = excluded.nombre, cantidad_exigida = excluded.cantidad_exigida;"
+                f" on conflict (id) do nothing;"
             )
             g["_id"] = gid
             for nombre in g.get("materias", []):
@@ -134,8 +144,7 @@ def main():
             out.append(
                 "insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values "
                 f"({q(mid)}, {q(pid)}, {q(nombre)}, {nivel}, {horas}, {num(cred)}, {str(lab).lower()}, {q(gid)}, {ordn}, {hT}, {hRP}, {hL})"
-                " on conflict (id) do update set nombre = excluded.nombre, semestre = excluded.semestre, horas = excluded.horas,"
-                " creditos = excluded.creditos, grupo_optativa_id = excluded.grupo_optativa_id, orden = excluded.orden;"  # no pisa tiene_laboratorio ni horas_*: se editan desde el panel
+                " on conflict (id) do nothing;"  # no pisa lo que se editó desde el panel
             )
 
         obligatorias = [(n, v) for n, v in ids.items() if not v[2] and not n.startswith("optativa:")]
@@ -165,8 +174,7 @@ def main():
         out.append(
             "insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values "
             f"({q(uid('regla', sigla, plan))}, {q(pid)}, {r['minimo_teoria']}, {r['minimo_laboratorio']}, {r['minimo_asistencia']}, {r['minimo_asistencia_lab']}, {q(r['modo_laboratorio'])}, {q(r['notas'])})"
-            " on conflict (id) do update set minimo_teoria = excluded.minimo_teoria, minimo_laboratorio = excluded.minimo_laboratorio,"
-            " minimo_asistencia = excluded.minimo_asistencia, minimo_asistencia_lab = excluded.minimo_asistencia_lab, notas = excluded.notas;"
+            " on conflict (id) do nothing;"
         )
 
     out += ["", "commit;", ""]

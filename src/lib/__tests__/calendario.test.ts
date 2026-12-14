@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CALENDARIO_FCQ_2026 } from '../../datos/calendario-fcq.ts';
 import { CATEGORIAS_CALENDARIO, cuando, destacados, filtrar, hoyPy, momento, porMes, problemaEvento, rango, type EventoCalendario } from '../calendario.ts';
-import { sqlCalendario } from '../../../scripts/seed-calendario.ts';
+import { sqlAgregarCalendario } from '../../../scripts/seed-calendario.ts';
 
 const ev = (id: string, desde: string, hasta = desde, categoria: EventoCalendario['categoria'] = 'examenes'): EventoCalendario =>
   ({ id, anio: 2026, semestre: 2, categoria, titulo: id, desde, hasta, detalle: null });
@@ -66,8 +66,11 @@ test('la carga 2026 es coherente', () => {
   assert.ok(CALENDARIO_FCQ_2026.length > 60);
 });
 
-test('la migración es la que genera el script', () => {
+test('la migración del calendario conserva su guarda; las fechas nuevas van en una migración nueva', () => {
   const sql = readFileSync(new URL('../../../supabase/migrations/20261123120000_calendario_academico.sql', import.meta.url), 'utf8');
-  // includes (no igualdad): la migración lleva además la guarda del control de migraciones.
-  assert.ok(sql.includes(sqlCalendario().trim()), 'Corré: node scripts/seed-calendario.ts > supabase/migrations/20261123120000_calendario_academico.sql');
+  assert.ok(sql.includes('-- control-migracion'));
+  const nuevo = sqlAgregarCalendario();
+  assert.ok(nuevo.startsWith('-- Agrega al calendario'));
+  assert.ok(!nuevo.includes('create table'), 'la migración nueva solo agrega fechas');
+  assert.match(nuevo, /on conflict \(clave\) do nothing;\s*$/);
 });
