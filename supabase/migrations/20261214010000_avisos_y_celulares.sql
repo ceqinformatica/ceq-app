@@ -34,7 +34,7 @@ end $previa$;
 --   cualquier otra respuesta que no sea 200 deja la notificación en 'error'.
 -- N2-B4: topes de largo en el resto de los textos libres (no en el respaldo de
 --   una recursada, que guarda cada evaluación entera) y hasta 40
---   evaluaciones por materia.
+--   evaluaciones por materia y componente (deshacer una recursada no las cuenta).
 -- N2-B5: hasta 5 fotos por persona y por día en los buckets de carnets.
 -- N2-I2: anon no tiene permisos en textos_app ni reglamento_ajustes.
 
@@ -263,7 +263,7 @@ revoke execute on function public.procesar_notificaciones() from public, anon, a
 -- La app solo los carga con registrar_dispositivo y los borra con delete.
 revoke insert, update on public.dispositivos from authenticated, anon;
 -- Lo que no tenga formato de token de Expo no puede recibir nada: se borra.
-delete from public.dispositivos where token !~ '^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,}\]$';
+delete from public.dispositivos where token !~ '^Expo(nent)?PushToken\[[A-Za-z0-9_-]{10,}\]$' or char_length(token) > 200;
 update public.dispositivos set plataforma = left(plataforma, 20) where char_length(plataforma) > 20;
 alter table public.dispositivos drop constraint if exists dispositivos_token_formato;
 alter table public.dispositivos add constraint dispositivos_token_formato
@@ -316,15 +316,19 @@ alter table public.materias_estudiante add constraint materias_estudiante_period
 alter table public.examenes_finales drop constraint if exists examenes_finales_periodo_largo;
 alter table public.examenes_finales add constraint examenes_finales_periodo_largo check (char_length(periodo) <= 20);
 
--- Hasta 40 evaluaciones por materia (una cursada tiene unas pocas).
+-- Hasta 40 evaluaciones por materia y componente (teoría o laboratorio; una
+-- cursada tiene unas pocas). No cuenta cuando deshacer_recursada devuelve las
+-- de la cursada anterior (ceq.restaurando): eso ya estaba guardado.
 -- Sin security definer: current_user tiene que ser el del estudiante (el
 -- conteo solo ve sus filas, que son las que importan).
 create or replace function public.tope_evaluaciones()
 returns trigger language plpgsql set search_path = public as $$
 begin
-  if current_user in ('authenticated', 'anon') and (
-       select count(*) from public.evaluaciones e
-       where e.usuario_id = new.usuario_id and e.materia_id = new.materia_id) >= 40 then
+  if current_user in ('authenticated', 'anon')
+     and coalesce(current_setting('ceq.restaurando', true), '') <> 'si'
+     and (select count(*) from public.evaluaciones e
+          where e.usuario_id = new.usuario_id and e.materia_id = new.materia_id
+            and e.componente = new.componente) >= 40 then
     raise exception 'Ya cargaste muchas evaluaciones en esta materia. Borrá alguna';
   end if;
   return new;
@@ -334,6 +338,74 @@ revoke execute on function public.tope_evaluaciones() from public, anon, authent
 drop trigger if exists evaluaciones_tope on public.evaluaciones;
 create trigger evaluaciones_tope before insert on public.evaluaciones
   for each row execute function public.tope_evaluaciones();
+
+-- Deshacer una recursada devuelve las evaluaciones de la cursada anterior tal
+-- como se guardaron: no las frena el tope de 40 (puede haber respaldos viejos
+-- con más) y un nombre viejo de más de 120 caracteres se recorta al
+-- devolverlo, sin tocar el respaldo. Por lo demás, igual que en
+-- 20261204030000_opuesto_conserva_firma.sql.
+create or replace function public.deshacer_recursada(p_materia uuid)
+returns void language plpgsql security invoker set search_path = public as $$
+declare
+  u uuid := auth.uid();
+  r jsonb;
+  opuesto boolean;
+  conserva boolean;
+  est public.estado_materia;
+begin
+  if u is null then
+    raise exception 'Necesitás iniciar sesión';
+  end if;
+  select respaldo_recursada, estado into r, est from public.materias_estudiante
+   where usuario_id = u and materia_id = p_materia for update;
+  if r is null then
+    raise exception 'No hay nada para deshacer en esta materia';
+  end if;
+  if est = 'aprobada' then
+    raise exception 'La materia ya está aprobada: no se puede deshacer';
+  end if;
+  opuesto := coalesce(r->>'modo', '') = 'opuesto';
+  conserva := coalesce(r->>'conserva_firma', '') = 'true';
+
+  -- Con la firma conservada los parciales nunca se borraron: solo se mira que no haya finales nuevos.
+  if (not conserva and exists (select 1 from public.evaluaciones where usuario_id = u and materia_id = p_materia and componente = 'teoria'))
+     or (not opuesto and exists (select 1 from public.asistencias where usuario_id = u and materia_id = p_materia and componente = 'teoria'))
+     or exists (select 1 from public.examenes_finales where usuario_id = u and materia_id = p_materia and not cursada_anterior
+                  and id not in (select (x #>> '{}')::uuid from jsonb_array_elements(r->'finales') x)) then
+    raise exception 'Ya cargaste parciales, asistencia o finales de la nueva cursada: no se puede deshacer';
+  end if;
+  perform set_config('ceq.restaurando', 'si', true);
+  if not conserva then
+    insert into public.evaluaciones
+      select * from jsonb_populate_recordset(null::public.evaluaciones, (
+        select jsonb_agg(case when x ? 'nombre' and jsonb_typeof(x->'nombre') = 'string'
+                              then x || jsonb_build_object('nombre', left(x->>'nombre', 120)) else x end)
+        from jsonb_array_elements(case when jsonb_typeof(r->'evaluaciones') = 'array' then r->'evaluaciones' else '[]'::jsonb end) x
+      )) e
+       where e.usuario_id = u and e.materia_id = p_materia and e.componente = 'teoria';
+  end if;
+  perform set_config('ceq.restaurando', '', true);
+  if not opuesto and jsonb_typeof(r->'asistencia') = 'object' then
+    insert into public.asistencias
+      select * from jsonb_populate_record(null::public.asistencias, r->'asistencia') a
+       where a.usuario_id = u and a.materia_id = p_materia and a.componente = 'teoria';
+  end if;
+  update public.examenes_finales set cursada_anterior = false
+   where usuario_id = u and materia_id = p_materia
+     and id in (select (x #>> '{}')::uuid from jsonb_array_elements(r->'finales') x);
+
+  update public.materias_estudiante
+     set estado = (r->>'estado')::public.estado_materia,
+         nota_final = (r->>'nota_final')::numeric,
+         nota_desde_final = coalesce((r->>'nota_desde_final')::boolean, false),
+         promedio_firma = (r->>'promedio_firma')::numeric,
+         semestre_opuesto = coalesce((r->>'semestre_opuesto')::boolean, false),
+         respaldo_recursada = null
+   where usuario_id = u and materia_id = p_materia;
+end;
+$$;
+revoke execute on function public.deshacer_recursada(uuid) from public, anon;
+grant execute on function public.deshacer_recursada(uuid) to authenticated;
 
 -- N2-B5: fotos de carnet, hasta 5 por persona y bucket en 24 horas ----------
 -- Se cuentan solo las del último día: la app no borra la foto de una

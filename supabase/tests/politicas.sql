@@ -1188,8 +1188,8 @@ select pg_temp.debe_fallar('evaluación con nombre gigante',
   $$insert into public.evaluaciones (materia_id, nombre, ponderacion) values ('30000000-0000-0000-0000-000000000002', repeat('x', 5000), 1)$$);
 insert into public.evaluaciones (materia_id, nombre, ponderacion)
   select '30000000-0000-0000-0000-000000000002', 'Parcial ' || g, 1
-  from generate_series(1, 40 - (select count(*) from public.evaluaciones where usuario_id = auth.uid() and materia_id = '30000000-0000-0000-0000-000000000002')) g;
-select pg_temp.debe_fallar('más de 40 evaluaciones en una materia',
+  from generate_series(1, 40 - (select count(*) from public.evaluaciones where usuario_id = auth.uid() and materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria')) g;
+select pg_temp.debe_fallar('más de 40 evaluaciones de teoría en una materia',
   $$insert into public.evaluaciones (materia_id, nombre, ponderacion) values ('30000000-0000-0000-0000-000000000002', 'Una más', 1)$$);
 reset role;
 delete from public.evaluaciones where nombre like 'Parcial %' and materia_id = '30000000-0000-0000-0000-000000000002'
@@ -1207,6 +1207,57 @@ select pg_temp.debe_ser('respaldo de 15 KB guardado',
   (select count(*) from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b'
      and materia_id = '30000000-0000-0000-0000-000000000002' and octet_length(respaldo_recursada::text) > 12000), 1);
 delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+-- Deshacer una recursada no lo frenan las reglas nuevas.
+-- Caso 1: 35 de teoría y 5 de laboratorio, recursa, carga 3 de laboratorio y deshace.
+delete from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+insert into public.evaluaciones (usuario_id, materia_id, nombre, componente, ponderacion, porcentaje)
+  select '00000000-0000-0000-0000-00000000000b'::uuid, '30000000-0000-0000-0000-000000000002'::uuid, 'Teórico ' || g, 'teoria'::public.componente_eval, 1, 40 from generate_series(1, 35) g
+  union all
+  select '00000000-0000-0000-0000-00000000000b'::uuid, '30000000-0000-0000-0000-000000000002'::uuid, 'Lab ' || g, 'laboratorio'::public.componente_eval, 1, 70 from generate_series(1, 5) g;
+insert into public.materias_estudiante (usuario_id, materia_id, estado, promedio_firma, periodo)
+  values ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-000000000002', 'firmada', 55, '2026-1');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+insert into public.evaluaciones (materia_id, nombre, componente, ponderacion, porcentaje)
+  select '30000000-0000-0000-0000-000000000002', 'Lab nuevo ' || g, 'laboratorio', 1, 80 from generate_series(1, 3) g;
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+reset role;
+select pg_temp.debe_ser('deshacer devuelve las 35 de teoría',
+  (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'), 35);
+select pg_temp.debe_ser('y la materia vuelve a firmada',
+  (select count(*) from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'firmada' and respaldo_recursada is null), 1);
+-- Caso 2: respaldo viejo con más de 40 de teoría y un nombre de 200 caracteres.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+reset role;
+update public.materias_estudiante
+   set respaldo_recursada = jsonb_set(respaldo_recursada, '{evaluaciones}',
+         (select jsonb_agg(case when n = 1 then x || jsonb_build_object('nombre', repeat('n', 200)) else x end)
+          from jsonb_array_elements(respaldo_recursada->'evaluaciones') with ordinality as t(x, n))
+         || (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'usuario_id', '00000000-0000-0000-0000-00000000000b',
+                'materia_id', '30000000-0000-0000-0000-000000000002', 'nombre', 'Viejo ' || g, 'componente', 'teoria',
+                'ponderacion', 1, 'porcentaje', 50, 'rendida', true, 'falto', false, 'orden', 0, 'created_at', now()))
+             from generate_series(1, 10) g))
+ where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+reset role;
+select pg_temp.debe_ser('deshacer devuelve las 45 de teoría de un respaldo viejo',
+  (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'), 45);
+select pg_temp.debe_ser('con el nombre largo recortado a 120',
+  (select max(char_length(nombre)) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002'), 120);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('fuera de deshacer, el tope de 40 por componente sigue',
+  $$insert into public.evaluaciones (materia_id, nombre, componente, ponderacion) values ('30000000-0000-0000-0000-000000000002', 'Una más', 'teoria', 1)$$);
+reset role;
+delete from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.examenes_finales where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
 -- N2-I2
 select pg_temp.debe_ser('anon no tiene permisos en textos_app ni reglamento_ajustes',
   (select count(*) from information_schema.role_table_grants
