@@ -21,6 +21,15 @@ test('los mensajes propios en castellano quedan igual', () => {
   assert.equal(textoError(42), 'Algo salió mal. Probá de nuevo.');
 });
 
+test('un error técnico en inglés sin traducción no se muestra tal cual (N-B17)', () => {
+  assert.equal(textoError({ message: 'JSON object requested, multiple (or no) rows returned' }, 'No pudimos cargar tu perfil.'), 'No pudimos cargar tu perfil.');
+  assert.equal(textoError({ message: 'Cannot read property x of undefined' }), 'Algo salió mal. Probá de nuevo.');
+  // Los mensajes propios de la base, aunque no lleven tildes, quedan igual.
+  for (const m of ['Solo admin', 'Solo un admin puede cambiar roles', 'Ese horario ya no existe', 'No hay nada para deshacer en esta materia', 'Ya votaste en esta encuesta']) {
+    assert.equal(textoError({ message: m }), m);
+  }
+});
+
 test('lanzar no hace nada sin error y lanza el texto claro con error', () => {
   lanzar(null);
   assert.throws(() => lanzar({ message: 'TypeError: Network request failed' }), { message: SIN_CONEXION });

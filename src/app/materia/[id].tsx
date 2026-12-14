@@ -35,7 +35,7 @@ export default function DetalleMateria() {
   const { id, vista: vistaPedida } = useLocalSearchParams<{ id: string; vista?: string }>();
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
-  const { datos: malla, cargando, error, setDatos, recargar, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId], { cache: `malla:${planId}` });
+  const { datos: malla, cargando, error, setDatos, recargar, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
 
   const materia = malla?.materiasDb.find((m) => m.id === id);
   const actual = malla?.estados.get(id ?? '');

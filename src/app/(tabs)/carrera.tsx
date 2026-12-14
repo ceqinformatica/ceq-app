@@ -388,7 +388,7 @@ export default function Carrera() {
               <Text style={[s.filaDetalle, { marginTop: 2 }]}>
                 {paraCursar.size
                   ? 'Tocá cada materia que cursás este semestre. Solo se pueden elegir las que todavía no tienen estado y tienen sus correlativas cumplidas.'
-                  : 'No hay materias para elegir: las que te faltan tienen correlativas sin aprobar. Si ya aprobaste materias, marcalas primero.'}
+                  : 'No hay materias para elegir: las que te faltan tienen correlativas que todavía no cumplís. Si ya aprobaste o firmaste materias, marcalas primero.'}
               </Text>
               <Text style={[s.filaDetalle, { marginTop: espacio.s }]} accessibilityLiveRegion="polite">
                 {seleccion.size ? `${seleccion.size} ${seleccion.size === 1 ? 'materia elegida' : 'materias elegidas'}.` : 'Todavía no elegiste ninguna.'}

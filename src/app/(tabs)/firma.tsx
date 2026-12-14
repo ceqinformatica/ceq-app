@@ -64,7 +64,7 @@ export default function Parciales() {
   useTema();
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
-  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargar(planId, perfil?.carrera_id), [planId], { cache: `firmas:${planId}` });
+  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargar(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `firmas:${planId}` });
 
 
   return (
