@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASISTENCIA_CUMPLIDA, conParcialesMinimos, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, idPredefinido } from '../firma-carga.ts';
+import { ASISTENCIA_CUMPLIDA, conParcialesMinimos, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, esSoloLaboratorio, idPredefinido } from '../firma-carga.ts';
 import { periodosParaFinales, promedios, recuReguDespuesDeFinal } from '../finales.ts';
 import { evaluarAsistencia } from '../firma.ts';
 import type { EstadoEstudiante } from '../progreso.ts';
@@ -107,4 +107,18 @@ test('la asistencia sin marcar se da por cumplida, la contada se respeta', async
   const contada = { clasesDictadas: 10, clasesAsistidas: 5, clasesTotales: null };
   assert.equal(asistenciaSinMarcar(contada), false);
   assert.deepEqual(conAsistenciaSupuesta(contada), contada);
+});
+
+test('materia solo de laboratorio (Art. 35): no se agregan parciales teóricos', () => {
+  const lab = [{ id: 'l', nombre: 'Laboratorio', componente: 'laboratorio', rendida: true }];
+  assert.deepEqual(conParcialesMinimos<E>(lab, crear, true), lab);
+  assert.equal(conParcialesMinimos<E>(lab, crear).length, 3);
+});
+
+test('esSoloLaboratorio: laboratorio y 0 horas de teoría; sin horas cargadas no se supone', () => {
+  assert.equal(esSoloLaboratorio({ tiene_laboratorio: true, horas_teoria: 0 }), true);
+  assert.equal(esSoloLaboratorio({ tiene_laboratorio: true, horas_teoria: null }), false);
+  assert.equal(esSoloLaboratorio({ tiene_laboratorio: false, horas_teoria: 0 }), false);
+  assert.equal(esSoloLaboratorio({ tiene_laboratorio: true, horas_teoria: 2 }), false);
+  assert.equal(esSoloLaboratorio(undefined), false);
 });

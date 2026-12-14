@@ -22,7 +22,8 @@ export default function Onboarding() {
   const [carreraId, setCarreraId] = useState<string | null>(null);
   const [planId, setPlanId] = useState<string | null>(null);
   const [nombre, setNombre] = useState(perfil?.nombre ?? '');
-  const [anio, setAnio] = useState('');
+  // Al cambiar de carrera o plan desde el perfil, el año ya cargado no se pierde.
+  const [anio, setAnio] = useState(perfil?.anio_ingreso != null ? String(perfil.anio_ingreso) : '');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Errores de carga, aparte del de guardar: cada lista ofrece Reintentar.

@@ -41,7 +41,7 @@ async function cargar(planId: string, carreraId?: string | null) {
     const regla = reglaDe(malla.reglas, m.id);
     const resultado = evaluarFirma({
       regla: regla ?? REGLA_POR_DEFECTO,
-      recuperado: f.recuperado,
+      recuperado: f.recuperado, soloLaboratorio: f.soloLaboratorio,
       tieneLaboratorio: usaLaboratorio(f.evaluacionesDb, m.tiene_laboratorio),
       evaluaciones: f.evaluaciones,
       asistencia: aAsistencia(f.asistencia),
@@ -136,7 +136,7 @@ export default function Parciales() {
                 ) : null}
                 {cargadas > 0 || !firmada ? (
                   <View style={{ gap: espacio.s, marginTop: espacio.m }}>
-                    <Medidor titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} marca={resultado.teoria.minimoReglamento} />
+                    {!resultado.teoria.noAplica && <Medidor titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} marca={resultado.teoria.minimoReglamento} />}
                     {resultado.laboratorio && <Medidor titulo="Laboratorio" valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
                     <Medidor titulo="Asistencia" valor={resultado.asistencia.porcentaje} minimo={resultado.asistencia.minimo} />
                   </View>

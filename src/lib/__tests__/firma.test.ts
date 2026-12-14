@@ -199,3 +199,25 @@ test('M7: laboratorio combinado sin su nota no llega a la firma ni queda en verd
   assert.equal(r.firma, false);
   assert.equal(r.faltaNotaLab, true);
 });
+
+test('solo laboratorio (Art. 35): firma con el laboratorio, sin parciales teóricos', () => {
+  const regla: ReglaFirma = { minimoTeoria: 50, minimoLaboratorio: 60, minimoAsistencia: 75, modoLaboratorio: 'separado' };
+  const lab90 = [ev({ nombre: 'Laboratorio', componente: 'laboratorio', ponderacion: 1, porcentaje: 90 })];
+  const asistencia = { clasesDictadas: 1, clasesAsistidas: 1, clasesTotales: 0 };
+  const r = evaluarFirma({ regla, tieneLaboratorio: true, soloLaboratorio: true, evaluaciones: lab90, asistencia });
+  assert.equal(r.firma, true);
+  assert.equal(r.teoria.noAplica, true);
+  assert.equal(promedioFirma(r), 90);
+  // Antes del arreglo: la teoría vacía impedía la firma.
+  assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, evaluaciones: lab90, asistencia }).firma, false);
+  // Laboratorio por debajo del mínimo: no firma.
+  const lab50 = [ev({ nombre: 'Laboratorio', componente: 'laboratorio', ponderacion: 1, porcentaje: 50 })];
+  const bajo = evaluarFirma({ regla, tieneLaboratorio: true, soloLaboratorio: true, evaluaciones: lab50, asistencia });
+  assert.equal(bajo.firma, false);
+  assert.equal(promedioFirma(bajo), null);
+  // Sin la nota del laboratorio tampoco.
+  assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, soloLaboratorio: true, evaluaciones: [], asistencia }).firma, false);
+  // Si igual cargó parciales de teoría, cuentan como siempre.
+  const conTeoria = [...lab90, ev({ nombre: 'Primer parcial', ponderacion: 1, porcentaje: 30 })];
+  assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, soloLaboratorio: true, evaluaciones: conTeoria, asistencia }).firma, false);
+});
