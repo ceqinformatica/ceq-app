@@ -32,9 +32,10 @@ end $previa$;
 --   formato), con hasta 10 por persona. Si Expo rechaza un lote por mezclar
 --   celulares de otra app, se borran los ajenos y el lote se reenvía una vez;
 --   cualquier otra respuesta que no sea 200 deja la notificación en 'error'.
--- N2-B4: topes de largo en el resto de los textos libres y hasta 40
+-- N2-B4: topes de largo en el resto de los textos libres (no en el respaldo de
+--   una recursada, que guarda cada evaluación entera) y hasta 40
 --   evaluaciones por materia.
--- N2-B5: hasta 5 fotos por persona en los buckets de carnets.
+-- N2-B5: hasta 5 fotos por persona y por día en los buckets de carnets.
 -- N2-I2: anon no tiene permisos en textos_app ni reglamento_ajustes.
 
 -- N2-B2 ----------------------------------------------------------------
@@ -196,18 +197,17 @@ begin
         if not r.reintento and jsonb_typeof(errores) = 'array' and exists (
              select 1 from jsonb_array_elements(errores) x where x ->> 'code' = 'PUSH_TOO_MANY_EXPERIENCE_IDS') then
           -- El lote mezcla celulares de varias apps de Expo y se rechazó entero.
-          -- La app con más celulares del lote es la del CEQ: los demás se borran
-          -- y el lote se reenvía una sola vez con los que quedan.
+          -- Se quedan solo los de la app del CEQ (@ceq-una/ceq-app, el dueño y el
+          -- slug de app.json), los demás se borran y el lote se reenvía una sola
+          -- vez con los que quedan.
           select array_agg(t) into propios
           from (
             select x.key, array_agg(tok) as toks
             from jsonb_array_elements(errores) e2,
                  jsonb_each(e2 -> 'details') x,
                  jsonb_array_elements_text(case when jsonb_typeof(x.value) = 'array' then x.value else '[]'::jsonb end) tok
-            where e2 ->> 'code' = 'PUSH_TOO_MANY_EXPERIENCE_IDS'
+            where e2 ->> 'code' = 'PUSH_TOO_MANY_EXPERIENCE_IDS' and x.key = '@ceq-una/ceq-app'
             group by x.key
-            order by count(*) desc, x.key
-            limit 1
           ) mayor, unnest(mayor.toks) t
           where t = any (r.tokens);
           if propios is not null then
@@ -305,9 +305,6 @@ update public.perfiles set avatar_url = null where char_length(avatar_url) > 100
 update public.evaluaciones set nombre = left(nombre, 120) where char_length(nombre) > 120;
 update public.materias_estudiante set periodo = left(periodo, 20) where char_length(periodo) > 20;
 update public.examenes_finales set periodo = left(periodo, 20) where char_length(periodo) > 20;
--- Un respaldo de recursada normal ocupa unos cientos de bytes: uno enorme solo
--- puede venir de cargarlo a mano.
-update public.materias_estudiante set respaldo_recursada = null where octet_length(respaldo_recursada::text) > 4000;
 alter table public.perfiles drop constraint if exists perfiles_ci_largo;
 alter table public.perfiles add constraint perfiles_ci_largo check (char_length(ci) <= 20);
 alter table public.perfiles drop constraint if exists perfiles_avatar_largo;
@@ -316,9 +313,6 @@ alter table public.evaluaciones drop constraint if exists evaluaciones_nombre_la
 alter table public.evaluaciones add constraint evaluaciones_nombre_largo check (char_length(nombre) <= 120);
 alter table public.materias_estudiante drop constraint if exists materias_estudiante_periodo_largo;
 alter table public.materias_estudiante add constraint materias_estudiante_periodo_largo check (char_length(periodo) <= 20);
-alter table public.materias_estudiante drop constraint if exists materias_estudiante_respaldo_largo;
-alter table public.materias_estudiante add constraint materias_estudiante_respaldo_largo
-  check (octet_length(respaldo_recursada::text) <= 4000);
 alter table public.examenes_finales drop constraint if exists examenes_finales_periodo_largo;
 alter table public.examenes_finales add constraint examenes_finales_periodo_largo check (char_length(periodo) <= 20);
 
@@ -341,15 +335,17 @@ drop trigger if exists evaluaciones_tope on public.evaluaciones;
 create trigger evaluaciones_tope before insert on public.evaluaciones
   for each row execute function public.tope_evaluaciones();
 
--- N2-B5: fotos de carnet, hasta 5 por persona y bucket ---------------------
--- La política no puede contar en storage.objects directamente (Postgres lo
--- toma como recursión): cuenta esta función.
+-- N2-B5: fotos de carnet, hasta 5 por persona y bucket en 24 horas ----------
+-- Se cuentan solo las del último día: la app no borra la foto de una
+-- solicitud aprobada o rechazada, así que un tope total terminaría trabando a
+-- quien reenvía varias veces. La política no puede contar en storage.objects
+-- directamente (Postgres lo toma como recursión): cuenta esta función.
 create or replace function public.fotos_propias(p_bucket text)
 returns integer language plpgsql stable security definer set search_path = public as $$
 declare n integer := 0;
 begin
   if auth.uid() is null or to_regclass('storage.objects') is null then return 0; end if;
-  execute 'select count(*)::int from storage.objects where bucket_id = $1 and name like $2'
+  execute 'select count(*)::int from storage.objects where bucket_id = $1 and name like $2 and created_at > now() - interval ''1 day'''
     into n using p_bucket, auth.uid()::text || '/%';
   return n;
 end;

@@ -1136,12 +1136,15 @@ reset role;
 select pg_temp.debe_fallar('la tabla no acepta tokens sin formato',
   $$insert into public.dispositivos (token, usuario_id) values ('basura', '00000000-0000-0000-0000-00000000000a')$$);
 delete from public.dispositivos;
--- Expo rechaza un lote que mezcla celulares de dos apps: se borran los ajenos y se reenvía una vez.
+-- Expo rechaza un lote que mezcla celulares de dos apps: se borran los ajenos y se reenvía una vez,
+-- aunque la otra app tenga más celulares en el lote: se queda siempre la del CEQ.
 update public.perfiles set notif_avisos = true;
 insert into public.dispositivos (token, usuario_id) values
   ('ExponentPushToken[ceqPropio000001]', '00000000-0000-0000-0000-00000000000a'),
   ('ExponentPushToken[ceqPropio000002]', '00000000-0000-0000-0000-0000000000ad'),
-  ('ExponentPushToken[otraAppAjena0001]', '00000000-0000-0000-0000-00000000000b');
+  ('ExponentPushToken[otraAppAjena0001]', '00000000-0000-0000-0000-00000000000b'),
+  ('ExponentPushToken[otraAppAjena0002]', '00000000-0000-0000-0000-00000000000b'),
+  ('ExponentPushToken[otraAppAjena0003]', '00000000-0000-0000-0000-00000000000b');
 insert into public.notificaciones (id, tipo, titulo, cuerpo, programada_para)
   values ('71000000-0000-0000-0000-000000000001', 'mensaje', 'Aviso general', 'Hola', now());
 select public.procesar_notificaciones();
@@ -1149,12 +1152,14 @@ insert into net._http_response (id, status_code, content)
   select request_id, 400, jsonb_build_object('errors', jsonb_build_array(jsonb_build_object(
     'code', 'PUSH_TOO_MANY_EXPERIENCE_IDS', 'message', 'mezcla',
     'details', jsonb_build_object(
-      '@ceq/portal', jsonb_build_array('ExponentPushToken[ceqPropio000001]', 'ExponentPushToken[ceqPropio000002]'),
-      '@otro/app', jsonb_build_array('ExponentPushToken[otraAppAjena0001]')))))::text
+      '@ceq-una/ceq-app', jsonb_build_array('ExponentPushToken[ceqPropio000001]', 'ExponentPushToken[ceqPropio000002]'),
+      '@otro/app', jsonb_build_array('ExponentPushToken[otraAppAjena0001]', 'ExponentPushToken[otraAppAjena0002]', 'ExponentPushToken[otraAppAjena0003]')))))::text
   from public.envios_push where notificacion_id = '71000000-0000-0000-0000-000000000001';
 select public.procesar_notificaciones();
-select pg_temp.debe_ser('se borra el celular de la otra app',
-  (select count(*) from public.dispositivos where token = 'ExponentPushToken[otraAppAjena0001]'), 0);
+select pg_temp.debe_ser('se borran los celulares de la otra app',
+  (select count(*) from public.dispositivos where token like 'ExponentPushToken[otraAppAjena%'), 0);
+select pg_temp.debe_ser('quedan los del CEQ',
+  (select count(*) from public.dispositivos where token like 'ExponentPushToken[ceqPropio%'), 2);
 select pg_temp.debe_ser('el lote se reenvía una vez solo con los del CEQ',
   (select count(*) from public.envios_push where reintento and tokens = array['ExponentPushToken[ceqPropio000001]', 'ExponentPushToken[ceqPropio000002]']), 1);
 -- Si el reenvío también falla, queda en error (no se reintenta para siempre).
@@ -1192,8 +1197,16 @@ delete from public.evaluaciones where nombre like 'Parcial %' and materia_id = '
 select pg_temp.debe_ser('los topes nuevos quedan validados sobre todas las filas',
   (select count(*) from pg_constraint where convalidated and conname in
     ('dispositivos_token_formato', 'dispositivos_plataforma_largo', 'perfiles_ci_largo', 'perfiles_avatar_largo',
-     'evaluaciones_nombre_largo', 'materias_estudiante_periodo_largo', 'materias_estudiante_respaldo_largo',
-     'examenes_finales_periodo_largo')), 8);
+     'evaluaciones_nombre_largo', 'materias_estudiante_periodo_largo', 'examenes_finales_periodo_largo')), 7);
+-- Un respaldo de recursada grande (cada evaluación entera) se guarda sin tope.
+insert into public.materias_estudiante (usuario_id, materia_id, estado, respaldo_recursada)
+  values ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-000000000002', 'cursando',
+          jsonb_build_object('evaluaciones', (select jsonb_agg(jsonb_build_object('nombre', 'Parcial ' || g, 'porcentaje', 70, 'detalle', repeat('x', 400))) from generate_series(1, 30) g)))
+  on conflict (usuario_id, materia_id) do update set respaldo_recursada = excluded.respaldo_recursada;
+select pg_temp.debe_ser('respaldo de 15 KB guardado',
+  (select count(*) from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and octet_length(respaldo_recursada::text) > 12000), 1);
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
 -- N2-I2
 select pg_temp.debe_ser('anon no tiene permisos en textos_app ni reglamento_ajustes',
   (select count(*) from information_schema.role_table_grants
