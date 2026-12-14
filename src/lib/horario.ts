@@ -123,6 +123,25 @@ export function textoAvisoDeFecha(
   return `Te avisamos ${cuando}`;
 }
 
+/**
+ * Lo mismo que hace la base (reactivar_recordatorio) al cambiar una fecha:
+ * ¿sigue marcada como ya avisada? Mover la fecha a una futura la vuelve a
+ * programar; cambiar solo el aviso, si el momento nuevo todavía no pasó.
+ * Lo usa el modo demo para no mostrar "Te avisamos…" de algo ya avisado.
+ */
+export function sigueAvisado(
+  antes: { fecha: string; aviso_minutos: number; notificado: boolean },
+  despues: { fecha: string; aviso_minutos?: number | null },
+  ahora: number = Date.now(),
+): boolean {
+  if (!antes.notificado) return false;
+  const fecha = new Date(despues.fecha).getTime();
+  const aviso = despues.aviso_minutos ?? antes.aviso_minutos;
+  if (new Date(antes.fecha).getTime() !== fecha) return !(fecha > ahora);
+  if (antes.aviso_minutos !== aviso) return !(fecha - Math.max(aviso, 0) * 60_000 > ahora);
+  return true;
+}
+
 export function textoAviso(min: number | null | undefined): string {
   if (min == null) return 'Sin aviso';
   if (min % 60 === 0) return min === 60 ? '1 hora antes' : `${min / 60} horas antes`;
