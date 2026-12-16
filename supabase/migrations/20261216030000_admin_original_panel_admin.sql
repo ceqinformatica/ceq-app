@@ -21,6 +21,9 @@ end $control$;
 --  * Se frena en la base, no solo en la pantalla: en cambiar_rol() y en el
 --    disparador que protege perfiles.rol (por si alguien edita la fila
 --    directo con la API).
+--  * Si algún día no queda ningún admin original, nadie puede quitar admins
+--    desde la app: se arregla cargando el correo en admins_por_correo desde
+--    el SQL Editor.
 -- Se puede volver a ejecutar sin romper nada.
 -- =============================================================
 
@@ -85,7 +88,7 @@ begin
     if not public.es_admin() then
       raise exception 'Solo un admin puede cambiar roles';
     end if;
-    if old.rol = 'admin' and new.id <> auth.uid() and not public.es_admin_original() then
+    if old.rol = 'admin' and old.id <> auth.uid() and not public.es_admin_original() then
       raise exception 'Solo un admin original puede quitarle el rol a otro admin';
     end if;
   end if;

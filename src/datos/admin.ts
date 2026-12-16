@@ -270,8 +270,10 @@ export async function cargarAdminsOriginales(): Promise<{ soyOriginal: boolean; 
     return { soyOriginal: true, originales: new Set(['demo-e4']) };
   }
   const [yo, lista] = await Promise.all([supabase.rpc('es_admin_original'), supabase.rpc('listar_admins_originales')]);
-  lanzar(yo.error);
-  lanzar(lista.error);
+  // Si la base todavía no tiene estas funciones (app nueva antes que la
+  // migración) o fallan, la pantalla igual carga: sin "Original" y sin
+  // "Quitar admin". La base es la que decide de verdad.
+  if (yo.error || lista.error) return { soyOriginal: false, originales: new Set() };
   return { soyOriginal: yo.data === true, originales: new Set(((lista.data as { id: string }[] | null) ?? []).map((f) => f.id)) };
 }
 
