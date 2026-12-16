@@ -208,13 +208,13 @@ export function Bloqueo() {
         ? `Escribí tu PIN o usá tu ${metodos.nombreBio}.`
         : 'Escribí tu PIN para entrar.'
       : metodos?.sinBio
-        ? `Tu celular ya no tiene ${metodos.nombreBio === 'reconocimiento facial' ? 'reconocimiento facial' : 'huella'} ni bloqueo de pantalla. Confirmá tu cuenta para entrar.`
+        ? `No encontramos ${metodos.nombreBio === 'reconocimiento facial' ? 'tu rostro' : 'tu huella'} registrad${metodos.nombreBio === 'reconocimiento facial' ? 'o' : 'a'} en el celular. Probá desbloquear con el código de tu celular o confirmá tu cuenta.`
         : 'Usá tu huella o tu rostro para entrar.';
 
   const pie = (
         <View style={est.abajo}>
           <Mensaje texto={error} forma="linea" />
-          {metodos && !conPinActivo && !metodos.sinBio && <Boton texto="Desbloquear" onPress={conBiometria} />}
+          {metodos && !conPinActivo && <Boton texto="Desbloquear" onPress={conBiometria} />}
           {metodos?.sinBio && !conPinActivo && <Boton texto="Confirmar mi cuenta" icono="key-outline" onPress={() => { setError(null); setVista('recuperar'); }} />}
           {conPinActivo && bloqueoTotal && <Boton texto="Crear un PIN nuevo" onPress={() => { setError(null); setVista('recuperar'); }} />}
           {conPinActivo && !bloqueoTotal && (

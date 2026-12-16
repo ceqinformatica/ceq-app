@@ -125,8 +125,9 @@ export function canjearCodigo(code: string, flowId: string | null = null): Promi
       (e: unknown) => (e instanceof Error ? e.message : String(e)),
     );
     canjes.set(code, canje);
-    // Si falló (por ejemplo, sin conexión), se olvida: al volver a tocar el
-    // enlace se intenta de nuevo sin tener que cerrar la app (N-C1).
+    // Si falló, se olvida del mapa. Ojo: supabase-js borra la clave PKCE ante
+    // cualquier fallo, así que ese mismo enlace no se puede reintentar; la
+    // persona tiene que iniciar sesión o pedir otro correo (N-C1).
     void canje.then((e) => {
       if (e && canjes.get(code) === canje) canjes.delete(code);
     });

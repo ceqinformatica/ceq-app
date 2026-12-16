@@ -42,10 +42,10 @@ export function traducirErrorAcceso(msg: string): string {
  */
 export function traducirErrorEnlace(msg: string): string {
   const m = msg.toLowerCase();
-  if (esErrorDeRed(msg)) return `${SIN_CONEXION} Volvé a tocar el enlace cuando tengas conexión.`;
+  if (esErrorDeRed(msg)) return `${SIN_CONEXION} Si ya confirmaste tu cuenta, iniciá sesión cuando tengas conexión; si no, pedí que te mandemos otro correo.`;
   if (m.includes('code verifier') || m.includes('code_verifier') || m.includes('flow state'))
     return 'Este enlace se abrió en otro dispositivo o ya se usó. Si ya confirmaste tu cuenta, iniciá sesión.';
-  if (m.includes('expired') || m.includes('otp') || m.includes('access_denied') || m.includes('access denied') || (m.includes('invalid') && m.includes('link')))
+  if (m.includes('expired') || /\botp\b/.test(m) || m.includes('access_denied') || m.includes('access denied') || (m.includes('invalid') && m.includes('link')))
     return 'El enlace venció o ya se usó. Si ya confirmaste tu cuenta, iniciá sesión; si no, pedí que te mandemos otro correo.';
   return traducirErrorAcceso(msg);
 }
