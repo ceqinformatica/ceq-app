@@ -21,19 +21,9 @@ export const REGLA_FCQ: ReglaFirma = {
   pesoLaboratorio: null,
 };
 
-/** Recuperación (Art. 46): teórico entre 30 % y 49,99 %. */
-/** Valores por defecto: lo vigente sale de ajustes() (editable desde el panel). */
-export const RECUPERACION_DESDE = 30;
-/** Nota mínima en la recuperación para que cuente. */
-export const RECUPERACION_MINIMO = 60;
-/** PG mínimo después de recuperar. */
-export const PG_MINIMO_TRAS_RECUPERAR = 50;
-/** El examen final debe ser ≥ 60 % para ponderarse (Art. 57). */
-export const FINAL_MINIMO = 60;
-/** Vigencia de la firma en periodos académicos (Art. 49). */
-export const VIGENCIA_FIRMA_PERIODOS = 2;
-/** Máximo de asignaturas por semestre (Art. 9). */
-export const MAX_MATERIAS_SEMESTRE = 7;
+// Los valores del reglamento (recuperación desde 30 %, mínimo 60 %, PG 50 %,
+// final 60 %) salen de ajustes(), que el CEQ edita desde el panel. Ya no hay
+// constantes sueltas que podrían contradecirlo (N-B20).
 
 /** ¿Puede rendir recuperación con este promedio teórico? */
 export function puedeRecuperar(teoria: Pick<ResultadoComponente, 'actual' | 'minimo'> | null | undefined): boolean {

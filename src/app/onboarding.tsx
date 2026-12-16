@@ -8,6 +8,7 @@ import { listarCarreras, listarPlanes } from '../lib/catalogo';
 import type { Carrera, Plan } from '../lib/tipos-db';
 import { colores, espacio, fondos, fuentes } from '../tema';
 import { textoError } from '../lib/errores';
+import { olvidarPlanAnterior, planAnterior } from '../lib/plan-anterior';
 import { useTema } from '../context/TemaProvider';
 
 const carreras$ = () => (MODO_DEMO ? Promise.resolve(db.carreras) : listarCarreras());
@@ -19,7 +20,9 @@ export default function Onboarding() {
   const { perfil, actualizarPerfil } = useSesion();
   const [carreras, setCarreras] = useState<Carrera[] | null>(null);
   const [planes, setPlanes] = useState<Plan[] | null>(null);
-  const [carreraId, setCarreraId] = useState<string | null>(null);
+  // Si llegó desde "Cambiar carrera o plan", arranca con lo que tenía marcado.
+  const [anterior] = useState(planAnterior);
+  const [carreraId, setCarreraId] = useState<string | null>(anterior?.carreraId ?? null);
   const [planId, setPlanId] = useState<string | null>(null);
   const [nombre, setNombre] = useState(perfil?.nombre ?? '');
   // Al cambiar de carrera o plan desde el perfil, el año ya cargado no se pierde.
@@ -57,12 +60,15 @@ export default function Onboarding() {
         const propios = ps.filter((p) => p.carrera_id === carreraId);
         setPlanes(propios);
         const v = propios.find((p) => p.vigente);
-        if (propios.length === 1 || v) setPlanId((v ?? propios[0]).id);
+        const previo = anterior && propios.find((p) => p.id === anterior.planId);
+        if (previo) setPlanId(previo.id);
+        else if (propios.length === 1 || v) setPlanId((v ?? propios[0]).id);
       })
       .catch((e) => vigente && setErrorPlanes(textoError(e, 'Probá de nuevo.')));
     return () => {
       vigente = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carreraId, intentoPlanes]);
 
   // El plan elegido tiene que ser de la carrera elegida.
@@ -78,6 +84,17 @@ export default function Onboarding() {
     const e = await actualizarPerfil({ nombre: nombre.trim() || null, carrera_id: carreraId, plan_id: planId, anio_ingreso: anio ? anioNum : null });
     setGuardando(false);
     setError(e);
+    if (!e) olvidarPlanAnterior();
+  };
+
+  // Volver a la carrera y el plan de antes, sin tocar nada más.
+  const volverAlAnterior = async () => {
+    if (!anterior) return;
+    setGuardando(true);
+    const e = await actualizarPerfil({ carrera_id: anterior.carreraId, plan_id: anterior.planId });
+    setGuardando(false);
+    setError(e);
+    if (!e) olvidarPlanAnterior();
   };
 
   return (
@@ -131,7 +148,8 @@ export default function Onboarding() {
       )}
 
       <Mensaje texto={error} />
-      <Boton texto="Empezar" icono="arrow-forward" onPress={guardar} cargando={guardando} deshabilitado={!planValido || !anioValido} estilo={{ marginTop: espacio.l }} />
+      <Boton texto={anterior ? 'Guardar' : 'Empezar'} icono="arrow-forward" onPress={guardar} cargando={guardando} deshabilitado={!planValido || !anioValido} estilo={{ marginTop: espacio.l }} />
+      {anterior && <Boton texto="Volver a mi plan de antes" icono="arrow-undo" variante="secundario" onPress={volverAlAnterior} deshabilitado={guardando} />}
       <Boton texto="Cerrar sesión" variante="fantasma" onPress={async () => setError(await salir())} />
       <Text style={{ fontFamily: fuentes.regular, fontSize: 11, color: colores.textoTenue, textAlign: 'center', marginTop: espacio.m }}>CEQ · FCQ</Text>
     </Pantalla>

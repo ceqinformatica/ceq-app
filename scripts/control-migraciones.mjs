@@ -66,7 +66,9 @@ export function problemaNombreNuevo(nombre, existentes = readdirSync(dir).filter
   if (!/^\d{14}_[a-z0-9_]+$/.test(nombre ?? '')) return 'El nombre tiene que ser AAAAMMDDhhmmss_descripcion (ej.: 20270110120000_tramites_2027).';
   if (existentes.includes(`${nombre}.sql`)) return `Ya existe ${nombre}.sql: las migraciones aplicadas no se reescriben.`;
   const ultima = existentes.map((f) => f.replace('.sql', '')).sort().at(-1);
-  if (ultima && nombre <= ultima) return `Tiene que ser posterior a la última (${ultima}).`;
+  // Se comparan los 14 dígitos: el mismo momento con otro nombre ("_tramites_2027"
+  // después de "_recordatorios") también duplicaría el timestamp (NC-2).
+  if (ultima && nombre.slice(0, 14) <= ultima.slice(0, 14)) return `Tiene que ser posterior a la última (${ultima}).`;
   return null;
 }
 

@@ -425,9 +425,10 @@ export default function Carrera() {
           ) : (
             <>
               <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-                <Fila simple icono="book-outline" titulo="Marcar las que curso" onPress={() => empezarSeleccion('cursando')} />
+                {/* Mismo orden que el recorrido y los primeros pasos de Inicio: sin aprobadas cargadas, "las que curso" casi no deja elegir nada (IDIOTA D). */}
+                <Fila simple icono="document-text-outline" titulo="Importar extracto del EALU" onPress={() => router.push('/extracto')} />
                 <Fila simple icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={() => empezarSeleccion('aprobadas')} />
-                <Fila simple icono="document-text-outline" titulo="Importar extracto del EALU" onPress={() => router.push('/extracto')} ultima />
+                <Fila simple icono="book-outline" titulo="Marcar las que curso" onPress={() => empezarSeleccion('cursando')} ultima />
               </Tarjeta>
               <Text ref={refMaterias} style={est.misMaterias} accessibilityRole="header">Mis materias</Text>
               <Campo

@@ -8,11 +8,15 @@ type Fecha = { materia: string; materiaId: string | null; estado: string | null;
 
 export type AvisoFinales<T extends Fecha> = { materiaId: string; materia: string; fechas: T[]; primera: string };
 
-/** Momento del final (hora del celular; sin hora, 07:00, como en la agenda). */
+/**
+ * Momento del final en hora de Paraguay (UTC-3 todo el año desde 2024; sin
+ * hora, 07:00, como en la agenda). Un celular en otra zona horaria no deja de
+ * mostrar el aviso antes de tiempo (B20).
+ */
 function momento(f: Pick<Fecha, 'fecha' | 'hora'>): number {
   const [a, m, d] = f.fecha.split('-').map(Number);
   const [h, min] = (f.hora ?? '07:00').split(':').map(Number);
-  return new Date(a, m - 1, d, h, min).getTime();
+  return Date.UTC(a, m - 1, d, h + 3, min);
 }
 
 /**

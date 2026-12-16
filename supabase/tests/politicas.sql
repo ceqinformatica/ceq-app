@@ -998,6 +998,189 @@ end $$;
 reset role;
 delete from public.verificaciones_carnet; delete from public.socios where ci = '8181';
 
+-- Invitaciones de admin -------------------------------------------
+delete from public.notificaciones;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000a2', 'admin2@ejemplo.com', '{"full_name":"Admin Dos"}');
+update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-0000000000a2';
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no invita admins', $$select public.invitar_admin('nuevo@ejemplo.com')$$);
+select pg_temp.debe_fallar('anon no ve su invitación', $$select * from public.mi_invitacion_admin()$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('un estudiante no invita admins', $$select public.invitar_admin('beto@ejemplo.com')$$);
+select pg_temp.debe_fallar('un estudiante no crea invitaciones directo', $$insert into public.invitaciones_admin (email) values ('ana@ejemplo.com')$$);
+select pg_temp.debe_fallar('un estudiante no ve la lista de invitaciones', $$select * from public.listar_invitaciones_admin()$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_fallar('correo inválido', $$select public.invitar_admin('no es un correo')$$);
+select pg_temp.debe_fallar('correo vacío', $$select public.invitar_admin('   ')$$);
+select pg_temp.debe_fallar('invitar a quien ya es admin', $$select public.invitar_admin('ADMIN2@ejemplo.com')$$);
+select public.invitar_admin('  Ana@Ejemplo.COM ');
+select pg_temp.debe_fallar('dos invitaciones pendientes al mismo correo', $$select public.invitar_admin('ana@ejemplo.com')$$);
+select pg_temp.debe_fallar('reenviar enseguida', $$select public.reenviar_invitacion_admin((select id from public.invitaciones_admin where email = 'ana@ejemplo.com'))$$);
+select pg_temp.debe_ser('el admin ve la invitación', (select count(*) from public.listar_invitaciones_admin() where email = 'ana@ejemplo.com' and estado = 'pendiente'), 1);
+select pg_temp.debe_fallar('el admin tampoco escribe directo en la tabla', $$update public.invitaciones_admin set estado = 'aceptada'$$);
+reset role;
+select pg_temp.debe_ser('el correo se guarda en minúsculas y sin espacios', (select count(*) from public.invitaciones_admin where email = 'ana@ejemplo.com'), 1);
+select pg_temp.debe_ser('sin clave de envío el correo queda sin configurar', (select count(*) from public.invitaciones_admin where email = 'ana@ejemplo.com' and correo_estado = 'sin_configurar'), 1);
+select pg_temp.debe_ser('a Ana, que ya tiene cuenta, le llega la notificación',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0000-00000000000a' and ruta = '/invitacion-admin'), 1);
+
+-- Ana ve su invitación; Beto no, y no la puede responder.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('Beto no ve la invitación de Ana', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_ser('Beto no ve la tabla de invitaciones', (select count(*) from public.invitaciones_admin), 0);
+select pg_temp.debe_fallar('Beto no acepta la invitación de Ana', $$select public.responder_invitacion_admin((select id from public.mi_invitacion_admin()), true)$$);
+reset role;
+create temp table inv_ana as select id from public.invitaciones_admin where email = 'ana@ejemplo.com';
+grant select on inv_ana to authenticated;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('Beto no acepta la invitación de Ana con su id', $$select public.responder_invitacion_admin((select id from inv_ana), true)$$);
+select pg_temp.debe_fallar('Beto no rechaza la invitación de Ana', $$select public.responder_invitacion_admin((select id from inv_ana), false)$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana ve su invitación', (select count(*) from public.mi_invitacion_admin()), 1);
+select pg_temp.debe_fallar('Ana no se pone admin sola', $$update public.perfiles set rol = 'admin' where id = auth.uid()$$);
+select pg_temp.debe_fallar('Ana no cambia la invitación directo', $$update public.invitaciones_admin set estado = 'aceptada'$$);
+select pg_temp.debe_fallar('Ana no revoca', $$select public.revocar_invitacion_admin((select id from inv_ana))$$);
+select pg_temp.debe_fallar('Ana no reenvía', $$select public.reenviar_invitacion_admin((select id from inv_ana))$$);
+reset role;
+
+-- Sin el correo confirmado no se acepta.
+update auth.users set email_confirmed_at = null where id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('sin correo confirmado no ve la invitación', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_fallar('sin correo confirmado no acepta', $$select public.responder_invitacion_admin((select id from inv_ana), true)$$);
+reset role;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-00000000000a';
+
+-- Vencida: no se acepta, la lista la muestra vencida, se puede reenviar (renueva) o invitar de nuevo.
+update public.invitaciones_admin set vence_en = now() - interval '1 minute', ultimo_envio = now() - interval '1 hour' where email = 'ana@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('vencida no se ve', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_fallar('vencida no se acepta', $$select public.responder_invitacion_admin((select id from inv_ana), true)$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('la lista la trae pendiente con el plazo pasado', (select count(*) from public.listar_invitaciones_admin() where email = 'ana@ejemplo.com' and estado = 'pendiente' and vence_en <= now()), 1);
+select public.reenviar_invitacion_admin((select id from inv_ana));
+reset role;
+select pg_temp.debe_ser('reenviar renueva el plazo y cuenta el envío',
+  (select count(*) from public.invitaciones_admin where email = 'ana@ejemplo.com' and estado = 'pendiente' and envios = 2 and vence_en > now() + interval '6 days'), 1);
+select pg_temp.debe_ser('reenviar vuelve a notificar a Ana',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0000-00000000000a' and ruta = '/invitacion-admin'), 2);
+update public.invitaciones_admin set envios = 5, ultimo_envio = now() - interval '1 hour' where email = 'ana@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_fallar('más de 5 envíos', $$select public.reenviar_invitacion_admin((select id from inv_ana))$$);
+reset role;
+update public.invitaciones_admin set envios = 2 where email = 'ana@ejemplo.com';
+
+-- Si quien invitó ya no es admin, la invitación no vale.
+select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
+select public.invitar_admin('beto@ejemplo.com');
+reset role;
+update public.perfiles set rol = 'estudiante' where id = '00000000-0000-0000-0000-0000000000a2';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('sin quien invitó como admin, no se ve', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_fallar('sin quien invitó como admin, no se acepta',
+  $$select public.responder_invitacion_admin((select id from public.invitaciones_admin where email = 'beto@ejemplo.com'), true)$$);
+reset role;
+-- Otro admin la reenvía: queda a su nombre y vuelve a valer.
+update public.invitaciones_admin set ultimo_envio = now() - interval '1 hour' where email = 'beto@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.reenviar_invitacion_admin((select id from public.invitaciones_admin where email = 'beto@ejemplo.com'));
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('reenviada por un admin actual, vuelve a valer', (select count(*) from public.mi_invitacion_admin()), 1);
+reset role;
+select pg_temp.debe_ser('la reenviada queda a nombre de quien la reenvió',
+  (select count(*) from public.invitaciones_admin where email = 'beto@ejemplo.com' and invitada_por = '00000000-0000-0000-0000-0000000000ad'), 1);
+update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-0000000000a2';
+-- Beto la rechaza: sigue estudiante.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.responder_invitacion_admin((select i.id from public.mi_invitacion_admin() i), false);
+reset role;
+select pg_temp.debe_ser('Beto rechazó y sigue con su rol (validador)',
+  (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000b' and rol = 'validador'), 1);
+select pg_temp.debe_ser('la invitación de Beto queda rechazada',
+  (select count(*) from public.invitaciones_admin where email = 'beto@ejemplo.com' and estado = 'rechazada'), 1);
+
+-- Revocada: no se acepta.
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.invitar_admin('beto@ejemplo.com');
+select public.revocar_invitacion_admin((select id from public.listar_invitaciones_admin() where email = 'beto@ejemplo.com' and estado = 'pendiente'));
+select pg_temp.debe_fallar('revocar dos veces', $$select public.revocar_invitacion_admin((select id from public.listar_invitaciones_admin() where email = 'beto@ejemplo.com' and estado = 'revocada'))$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('revocada no se ve', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_fallar('revocada no se acepta', $$select public.responder_invitacion_admin((select id from public.invitaciones_admin where email = 'beto@ejemplo.com' and estado = 'revocada' limit 1), true)$$);
+reset role;
+
+-- Ana acepta: queda admin y se avisa a quien invitó.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select public.responder_invitacion_admin((select id from inv_ana), true);
+select pg_temp.debe_fallar('aceptar dos veces', $$select public.responder_invitacion_admin((select id from inv_ana), true)$$);
+select pg_temp.debe_ser('ya admin, no ve invitaciones propias', (select count(*) from public.mi_invitacion_admin()), 0);
+reset role;
+select pg_temp.debe_ser('Ana quedó admin', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000a' and rol = 'admin'), 1);
+select pg_temp.debe_ser('la invitación de Ana queda aceptada', (select count(*) from public.invitaciones_admin where email = 'ana@ejemplo.com' and estado = 'aceptada' and respondida_por = '00000000-0000-0000-0000-00000000000a'), 1);
+select pg_temp.debe_ser('a quien invitó le llega el aviso',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0000-0000000000ad' and ruta = '/admin/admins'), 1);
+-- Ana, ahora admin, no puede quitarse el rol a sí misma; quitarle el rol a otro solo con cambiar_rol.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('no se cambia el rol propio', $$select public.cambiar_rol(auth.uid(), 'estudiante')$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('un estudiante no le quita el rol a un admin', $$select public.cambiar_rol('00000000-0000-0000-0000-00000000000a', 'estudiante')$$);
+select pg_temp.debe_ser('un estudiante no le quita el rol a un admin directo', pg_temp.filas($$update public.perfiles set rol = 'estudiante' where id = '00000000-0000-0000-0000-00000000000a'$$), 0);
+reset role;
+select pg_temp.debe_ser('Ana sigue admin', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000a' and rol = 'admin'), 1);
+
+-- Hasta 10 invitaciones por día por admin.
+select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
+-- (la de Beto pasó a nombre del otro admin al reenviarla)
+select public.invitar_admin('persona' || g || '@ejemplo.com') from generate_series(1, 10) g;
+select pg_temp.debe_fallar('más de 10 invitaciones por día', $$select public.invitar_admin('once@ejemplo.com')$$);
+reset role;
+update public.invitaciones_admin set ultimo_envio = now() - interval '1 hour' where email = 'persona1@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.debe_fallar('los reenvíos también cuentan para el tope diario',
+  $$select public.reenviar_invitacion_admin((select id from public.invitaciones_admin where email = 'persona1@ejemplo.com'))$$);
+reset role;
+
+-- Correo por Brevo: con los secretos cargados se pide el envío, con el nombre escapado.
+delete from public.invitaciones_admin;
+create schema if not exists vault;
+create table vault.decrypted_secrets (name text, decrypted_secret text);
+insert into vault.decrypted_secrets values ('brevo_api_key', 'clave-prueba'), ('correo_remitente', 'ceq@ejemplo.com');
+update public.perfiles set nombre = '<b>Admin</b>' where id = '00000000-0000-0000-0000-0000000000ad';
+delete from net.pedidos;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.invitar_admin('nueva@ejemplo.com');
+select pg_temp.debe_ser('la lista muestra el correo enviado', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'enviado'), 1);
+reset role;
+select pg_temp.debe_ser('se pide el correo a Brevo con la clave',
+  (select count(*) from net.pedidos where url = 'https://api.brevo.com/v3/smtp/email' and headers ->> 'api-key' = 'clave-prueba'
+     and body -> 'to' -> 0 ->> 'email' = 'nueva@ejemplo.com' and body -> 'sender' ->> 'email' = 'ceq@ejemplo.com'), 1);
+select pg_temp.debe_ser('el correo trae el link para aceptar',
+  (select count(*) from net.pedidos where body ->> 'htmlContent' like '%abrir.html?ruta=invitacion-admin%' and body ->> 'textContent' like '%abrir.html?ruta=invitacion-admin%'), 1);
+select pg_temp.debe_ser('el nombre de quien invita va escapado en el HTML',
+  (select count(*) from net.pedidos where body ->> 'htmlContent' like '%&lt;b&gt;Admin&lt;/b&gt;%' and body ->> 'htmlContent' not like '%<b>Admin%'), 1);
+select pg_temp.debe_ser('la invitación guarda el pedido', (select count(*) from public.invitaciones_admin where email = 'nueva@ejemplo.com' and correo_pedido is not null), 1);
+insert into net._http_response (id, status_code, content)
+  select correo_pedido, 401, '{"message":"Key not found"}' from public.invitaciones_admin where email = 'nueva@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('si Brevo lo rechaza, la lista muestra el error', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'error'), 1);
+reset role;
+update net._http_response set status_code = null;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('si el pedido a Brevo venció sin respuesta, también es error', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'error'), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('ninguna cuenta llama directo al envío del correo', $$select public.enviar_correo_invitacion_admin((select id from public.mi_invitacion_admin()))$$);
+select pg_temp.debe_fallar('ninguna cuenta llama directo al aviso', $$select public.avisar_invitacion_admin(gen_random_uuid())$$);
+reset role;
+delete from net._http_response; delete from net.pedidos;
+drop schema vault cascade;
+update public.perfiles set nombre = 'Admin' where id = '00000000-0000-0000-0000-0000000000ad';
+
+update public.perfiles set rol = 'estudiante' where id = '00000000-0000-0000-0000-00000000000a';
+delete from public.invitaciones_admin; delete from public.notificaciones;
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000a2';
+drop table inv_ana;
+
 -- Cola de recordatorios (auditoría 13/12, N-M1) ---------------------
 -- Una cuenta con 300 fechas que vencen a la vez no deja sin aviso a otra.
 reset role;

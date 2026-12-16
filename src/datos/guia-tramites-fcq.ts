@@ -17,7 +17,9 @@
  * Esta lista se carga una sola vez en Supabase (migración
  * 20261122190000_guia_tramites.sql). Después, el CEQ la edita desde el
  * panel de admin; la migración nunca pisa lo que se editó ahí.
- * La migración se regenera con: node scripts/seed-tramites.ts
+ * Para pasar cambios de esta lista a la base: node scripts/seed-tramites.ts
+ * AAAAMMDDhhmmss_nombre, que escribe una migración nueva (las aplicadas no se
+ * reescriben).
  */
 import type { TramiteNuevo } from '../lib/tramites';
 

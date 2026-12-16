@@ -34,3 +34,15 @@ test('lanzar no hace nada sin error y lanza el texto claro con error', () => {
   lanzar(null);
   assert.throws(() => lanzar({ message: 'TypeError: Network request failed' }), { message: SIN_CONEXION });
 });
+
+test('N-B17: respuestas HTTP y técnicas en inglés que se colaban', () => {
+  assert.match(textoError({ message: 'Internal Server Error' }), /servidor tuvo un problema/);
+  assert.equal(textoError({ message: 'Bad Request' }), 'No se pudo completar. Probá de nuevo.');
+  assert.match(textoError({ message: 'Invalid API key' }), /no se pudo conectar con el servidor/);
+  assert.match(textoError({ message: 'numeric field overflow' }), /no es válido/);
+  assert.match(textoError({ message: 'value too long for type character varying(20)' }), /no es válido/);
+  assert.match(textoError({ message: 'Token has expired or is invalid' }), /sesión venció/);
+  assert.equal(textoError({ message: 'Request entity too large' }, 'No se pudo guardar.'), 'No se pudo guardar.');
+  // Un mensaje propio en castellano sin tildes sigue igual.
+  assert.equal(textoError({ message: 'Hubo un error con la foto' }), 'Hubo un error con la foto');
+});

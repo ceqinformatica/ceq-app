@@ -28,17 +28,19 @@ export default function CalculadoraFirma() {
   const [casilleros, setCasilleros] = useState(2);
   const [parcialesTodos, setParciales] = useState(['', '', '', '']);
   const parciales = parcialesTodos.slice(0, casilleros).filter((t) => leer(t) != null);
-  const [conLab, setConLab] = useState<'si' | 'no'>('no');
+  // 'solo': materia solo de laboratorio (Art. 35), sin parciales de teoría.
+  const [conLab, setConLab] = useState<'si' | 'no' | 'solo'>('no');
+  const soloLab = conLab === 'solo';
   const [lab, setLab] = useState('');
   const [asistencia, setAsistencia] = useState('');
   const [asistenciaLab, setAsistenciaLab] = useState('');
 
   const r = useMemo(() => {
-    const evaluaciones: Evaluacion[] = parciales.map((t, i) => {
+    const evaluaciones: Evaluacion[] = soloLab ? [] : parciales.map((t, i) => {
       const p = leer(t);
       return { nombre: `Parcial ${i + 1}`, componente: 'teoria', ponderacion: 100 / parciales.length, porcentaje: p, rendida: p != null };
     });
-    const tieneLab = conLab === 'si';
+    const tieneLab = conLab !== 'no';
     if (tieneLab) {
       const p = leer(lab);
       evaluaciones.push({ nombre: 'Laboratorio', componente: 'laboratorio', ponderacion: 100, porcentaje: p, rendida: p != null });
@@ -48,19 +50,20 @@ export default function CalculadoraFirma() {
     const resultado = evaluarFirma({
       regla: REGLA_POR_DEFECTO,
       tieneLaboratorio: tieneLab,
+      soloLaboratorio: soloLab,
       evaluaciones,
       // Solo para evaluar las notas: si no escribió la asistencia, el resultado queda "a confirmar" (faltaAsis).
       asistencia: { clasesDictadas: 100, clasesAsistidas: asis ?? 100 },
       asistenciaLab: tieneLab && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? { clasesDictadas: 100, clasesAsistidas: asisLab ?? 100 } : null,
     });
-    const todasCargadas = parciales.length > 0 && evaluaciones.every((e) => e.rendida);
+    const todasCargadas = (soloLab || parciales.length > 0) && evaluaciones.length > 0 && evaluaciones.every((e) => e.rendida);
     const prom = todasCargadas ? promedioFirma(resultado, { pesoLabPromedio: REGLA_POR_DEFECTO.pesoLabPromedio }) : null;
     const hayDatos = evaluaciones.some((e) => e.rendida);
     return { resultado, prom, hayDatos, todasCargadas };
-  }, [parcialesTodos, casilleros, conLab, lab, asistencia, asistenciaLab]);
+  }, [parcialesTodos, casilleros, conLab, soloLab, lab, asistencia, asistenciaLab]);
 
   const { resultado, prom, hayDatos } = r;
-  const faltaAsis = leer(asistencia) == null || (conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && leer(asistenciaLab) == null);
+  const faltaAsis = (!soloLab && leer(asistencia) == null) || (conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && leer(asistenciaLab) == null);
   const llegaPorNotas = resultado.firma && prom != null;
   const llega = llegaPorNotas && !faltaAsis;
   const sinLlegar = hayDatos && r.todasCargadas && !resultado.firma;
@@ -70,17 +73,21 @@ export default function CalculadoraFirma() {
   const detalle = !hayDatos
     ? 'Escribí las notas en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
     : llegaPorNotas && faltaAsis
-      ? `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos` : ''}.`
+      ? soloLab
+        ? `Con esta nota firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos.`
+        : `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos` : ''}.`
     : llega
       ? `Con lo que cargaste firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
-      : (sinLlegar ? 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
+      : (sinLlegar
+        ? soloLab ? 'Con esta nota no llegás al mínimo del laboratorio.' : 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.'
+        : soloLab ? 'Escribí tu nota de laboratorio para ver el promedio.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
 
   // Lo escrito que no es un porcentaje no se cuenta: se avisa en vez de tratarlo como "Sin rendir".
   const malEscritos = [
-    ...parcialesTodos.slice(0, casilleros).map((t, i) => (invalido(t) ? `Parcial ${i + 1}` : null)),
-    invalido(asistencia) ? 'Asistencia a teoría' : null,
-    conLab === 'si' && invalido(lab) ? 'Nota del laboratorio' : null,
-    conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a prácticos' : null,
+    ...(soloLab ? [] : parcialesTodos.slice(0, casilleros).map((t, i) => (invalido(t) ? `Parcial ${i + 1}` : null))),
+    !soloLab && invalido(asistencia) ? 'Asistencia a teoría' : null,
+    conLab !== 'no' && invalido(lab) ? 'Nota del laboratorio' : null,
+    conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a prácticos' : null,
   ].filter((x): x is string => x != null);
 
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
@@ -91,6 +98,7 @@ export default function CalculadoraFirma() {
         <BarraSuperior titulo="Calculadora" onVolver={volver} />
         <Titulo sub="Probá cualquier materia, la tuya o la de otra persona. No se guarda nada. Usa el reglamento general de la FCQ.">Calculá una firma</Titulo>
 
+        {!soloLab && (<>
         <Seccion icono="document-text-outline">Parciales de teoría</Seccion>
         <Tarjeta>
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Escribí solo los parciales que ya rendiste. No hace falta completar todos.</Text>
@@ -104,11 +112,13 @@ export default function CalculadoraFirma() {
           )}
           <Campo etiqueta="Asistencia a teoría (%)" ayuda="Si no la escribís, el resultado queda a confirmar con tu asistencia." value={asistencia} onChangeText={setAsistencia} keyboardType="decimal-pad" placeholder="Ej. 85" maxLength={5} />
         </Tarjeta>
+        </>)}
 
         <Seccion icono="flask-outline">Laboratorio</Seccion>
         <Tarjeta>
-          <Segmentado opciones={[{ valor: 'no', texto: 'No tiene' }, { valor: 'si', texto: 'Tiene' }]} valor={conLab} onCambio={setConLab} />
-          {conLab === 'si' && (
+          <Segmentado opciones={[{ valor: 'no', texto: 'No tiene' }, { valor: 'si', texto: 'Tiene' }, { valor: 'solo', texto: 'Solo lab' }]} valor={conLab} onCambio={setConLab} />
+          {soloLab && <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>Materia solo de laboratorio (sin horas de teoría): no lleva parciales de teoría (Art. 35).</Text>}
+          {conLab !== 'no' && (
             <View style={{ marginTop: espacio.m }}>
               <Campo etiqueta="Nota del laboratorio (%)" value={lab} onChangeText={setLab} keyboardType="decimal-pad" placeholder="Sin rendir" maxLength={5} />
               {REGLA_POR_DEFECTO.minimoAsistenciaLab != null && (
@@ -120,7 +130,7 @@ export default function CalculadoraFirma() {
 
         <Seccion icono="ribbon-outline">Resultado</Seccion>
         {malEscritos.length > 0 && (
-          <Mensaje texto={`Revisá ${malEscritos.join(', ')}: las notas van de 0 a 100. Mientras tanto ${malEscritos.length === 1 ? 'no se cuenta' : 'no se cuentan'}.`} />
+          <Mensaje texto={`Revisá ${malEscritos.join(', ')}: ${malEscritos.every((m) => m.startsWith('Asistencia')) ? 'la asistencia va' : malEscritos.some((m) => m.startsWith('Asistencia')) ? 'las notas y la asistencia van' : 'las notas van'} de 0 a 100. Mientras tanto ${malEscritos.length === 1 ? 'no se cuenta' : 'no se cuentan'}.`} />
         )}
         <View style={[est.resultado, { backgroundColor: fondo }]}>
           <View style={[est.icono, { backgroundColor: llega ? fondos.marino : sinLlegar ? fondos.rojo : fondos.gris }]}>
@@ -133,9 +143,9 @@ export default function CalculadoraFirma() {
         </View>
         {hayDatos && (
           <Tarjeta estilo={{ marginTop: espacio.m, gap: espacio.m }}>
-            <Barra titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} />
+            {!soloLab && <Barra titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} />}
             {resultado.laboratorio && <Barra titulo="Laboratorio" valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
-            <Barra titulo="Asistencia" valor={leer(asistencia)} minimo={resultado.asistencia.minimo} />
+            {!soloLab && <Barra titulo="Asistencia" valor={leer(asistencia)} minimo={resultado.asistencia.minimo} />}
           </Tarjeta>
         )}
         {llegaPorNotas && prom != null && (

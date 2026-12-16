@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ZONA_HORIZONTAL } from '../../lib/deslizar-pestanas';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
 import { CompartirHorario } from '../../components/ImagenHorario';
@@ -26,7 +26,8 @@ import { detalleFinSemestre, isoDesdeTexto, semestreTerminado, textoDesdeIso } f
 import { infoTipoClase, nombreConTipo, TIPOS_CLASE, type TipoClase } from '../../lib/tipo-clase';
 
 /** Tonos para distinguir materias en el horario: celestes y grises del CEQ (sin verdes ni naranjas). */
-const TONOS = ['#0F5F94', '#2A8FCC', '#3F5168', '#1677B0', '#4F7FA0', '#55687A', '#2C6E8F'];
+// Con texto blanco chico encima: todos llegan a 4,5:1 (UX-4: #2A8FCC → #1E7CB6 y #4F7FA0 → #457393).
+const TONOS = ['#0F5F94', '#1E7CB6', '#3F5168', '#1677B0', '#457393', '#55687A', '#2C6E8F'];
 const tonoDe = (clave: string) => TONOS[[...clave].reduce((a, ch) => a + ch.charCodeAt(0), 0) % TONOS.length];
 
 const TIPOS: { valor: TipoEvento; texto: string; icono: 'school' | 'document-text' | 'notifications' }[] = [
@@ -68,20 +69,32 @@ export default function Agenda() {
   const [eventoElegido, setEventoElegido] = useState<EventoDb | null>(null);
   // Desde Inicio: tocar una clase de "Hoy" o una de "Próximas fechas" abre su detalle acá.
   const { evento: eventoPedido, clase: clasePedida } = useLocalSearchParams<{ evento?: string; clase?: string }>();
+  // Si lo pedido no está en lo guardado (por ejemplo, una fecha recién
+  // agregada), se recarga una vez antes de soltar el pedido (UX-1).
+  const pedidoRecargado = useRef<string | null>(null);
   useEffect(() => {
     if (!datos || (!eventoPedido && !clasePedida)) return;
+    const e = eventoPedido ? datos.eventos.find((x) => x.id === eventoPedido) : undefined;
+    const h = clasePedida ? datos.horario.find((x) => x.id === clasePedida) : undefined;
     if (eventoPedido) {
-      const e = datos.eventos.find((x) => x.id === eventoPedido);
       setVista('fechas');
       if (e) setEventoElegido(e);
     }
     if (clasePedida) {
-      const h = datos.horario.find((x) => x.id === clasePedida);
       setVista('horario');
       if (h) setClaseElegida(h);
     }
+    const falta = (!!eventoPedido && !e) || (!!clasePedida && !h);
+    const clave = `${eventoPedido ?? ''}|${clasePedida ?? ''}`;
+    if (falta && pedidoRecargado.current !== clave) {
+      pedidoRecargado.current = clave;
+      recargar();
+      return;
+    }
+    if (falta && refrescando) return;
     router.setParams({ evento: undefined, clase: undefined });
-  }, [datos, eventoPedido, clasePedida]);
+  }, [datos, eventoPedido, clasePedida, refrescando, recargar]);
+  const [hayOficial, setHayOficial] = useState<boolean | null>(null);
 
   const clasesDelDia = useMemo(() => datos?.horario.filter((h) => h.dia_semana === dia) ?? [], [datos, dia]);
   const marcarCursando = (ids: string[]) => {
@@ -104,7 +117,11 @@ export default function Agenda() {
         {cargando && !datos ? (
           <Cargando />
         ) : error && !datos ? (
-          <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar tu agenda" texto={error} accion={{ texto: 'Reintentar', onPress: recargar }} />
+          <>
+            <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar tu agenda" texto={error} accion={{ texto: 'Reintentar', onPress: recargar, cargando: refrescando }} />
+            {/* Sin agenda igual se puede abrir el PDF del horario de la facultad (NC-5). */}
+            {vista === 'horario' && <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={null} onCargadas={recargar} />}
+          </>
         ) : vista === 'horario' ? (
           <>
             <View style={{ flexDirection: 'row', gap: espacio.s, paddingBottom: espacio.m }}>
@@ -119,7 +136,7 @@ export default function Agenda() {
             {/* Sin clases: el atajo del horario oficial va primero (cargar todas de una), antes que + Clase. */}
             {datos && datos.horario.length === 0 ? (
               <View style={{ marginTop: -espacio.m, marginBottom: espacio.m }}>
-                <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} onCargadas={recargar} />
+                <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} onCargadas={recargar} onPublicado={setHayOficial} />
               </View>
             ) : null}
             {modoHorario === 'semana' ? (
@@ -127,7 +144,13 @@ export default function Agenda() {
                 <GrillaSemana clases={datos.horario} nombre={nombreClase} onElegir={setClaseElegida} onDia={(n) => { setDia(n); setModoHorario('dia'); }} />
               ) : (
                 <Tarjeta>
-                  <EstadoVacio icono="calendar-outline" titulo="Tu semana está vacía" texto="Si arriba aparece el horario oficial, cargá tus clases de una desde ahí. Si no, tocá + Clase, abajo a la derecha, para cargarlas con día, hora y aula." />
+                  <EstadoVacio
+                    icono="calendar-outline"
+                    titulo="Tu semana está vacía"
+                    texto={hayOficial
+                      ? 'Cargá tus clases de una desde el horario oficial, arriba. También podés tocar + Clase, abajo a la derecha, para cargar una con día, hora y aula.'
+                      : 'Tocá + Clase, abajo a la derecha, para cargar tus clases con día, hora y aula. Arriba tenés el PDF del horario para copiarlas.'}
+                  />
                 </Tarjeta>
               )
             ) : (
