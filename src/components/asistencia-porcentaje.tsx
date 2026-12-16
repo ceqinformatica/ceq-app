@@ -76,12 +76,12 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
     : leido == null
       ? esAsistenciaCumplida(valor)
         ? 'Marcaste que cumpliste la asistencia mínima.'
-        : `Si la dejás vacía, damos por cumplido el mínimo (${minimo} %).`
+        : `Si la dejás vacía, damos por cumplido el mínimo de ${minimo}\u00a0%.`
       : !tocado && esAsistenciaContada(valor)
         ? 'Sale de las clases que contaste. Si escribís otro porcentaje, reemplaza ese conteo.'
         : leido < minimo
-          ? `Con ${pct(leido)} no llegás al mínimo de ${minimo} %.`
-          : `Llegás al mínimo de ${minimo} %.`;
+          ? `Con ${pct(leido)} no llegás al mínimo de ${minimo}\u00a0%.`
+          : `Llegás al mínimo de ${minimo}\u00a0%.`;
 
   return (
     <View>
@@ -91,7 +91,7 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
         onChangeText={(t) => { escrito.current = t; setEditando(t); }}
         onBlur={() => { if (temporizador.current) clearTimeout(temporizador.current); if (editando != null) guardar(editando); }}
         keyboardType="decimal-pad"
-        placeholder={`Mínimo ${minimo} %`}
+        placeholder={`Mínimo ${minimo}\u00a0%`}
         maxLength={5}
         ayuda={ayuda}
         estilo={{ marginBottom: error ? espacio.xs : espacio.m }}
