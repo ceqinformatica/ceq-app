@@ -29,7 +29,7 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/carr
 
 const TEXTO_PIERDE_FIRMA = 'Al guardar como Pendiente se borra la firma que tenés cargada (el % y el semestre en que firmaste). Para volver a marcarla vas a tener que cargarla de nuevo.';
 const TEXTO_PIERDE_RESPALDO = 'Al guardar se borra la firma de tu cursada anterior, la que guardamos cuando marcaste que la volvías a cursar. Si querés recuperarla, tocá Deshacer en vez de cambiar el estado.';
-const TEXTO_PIERDE_SEMESTRE = 'Al guardar como Cursando se borra el semestre en que firmaste. Si la vas a volver a cursar, usá la opción de volver a cursar en Finales: guarda tu firma y lo podés deshacer.';
+const TEXTO_PIERDE_SEMESTRE = 'Al guardar como Cursando se borra el semestre en que firmaste. Si la volvés a cursar, tu firma anterior no se guarda.';
 const TEXTOS_PIERDE = { firma: TEXTO_PIERDE_FIRMA, respaldo: TEXTO_PIERDE_RESPALDO, semestre: TEXTO_PIERDE_SEMESTRE } as const;
 
 export default function DetalleMateria() {
@@ -364,7 +364,7 @@ export default function DetalleMateria() {
                   };
                   // Si se borra una firma (el % o el semestre), se pide confirmación.
                   if (pierde) {
-                    const a = borrador === 'pendiente' ? 'Pendiente' : 'Cursando';
+                    const a = ({ pendiente: 'Pendiente', cursando: 'Cursando', firmada: 'Firmada', aprobada: 'Aprobada' } as const)[borrador];
                     confirmarAccion(`¿Pasar la materia a ${a}?`, TEXTOS_PIERDE[pierde], `Pasar a ${a}`, () => { void hacer(); });
                   } else void hacer();
                 }}

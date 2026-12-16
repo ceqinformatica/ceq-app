@@ -56,7 +56,7 @@ export const esSinClases = (m: { tiene_laboratorio?: boolean | null; horas_teori
 /**
  * Qué se pierde al cambiar el estado de una materia a mano (null si nada):
  * - 'respaldo': la volvió a cursar y la firma de antes quedó guardada para
- *   Deshacer; pasarla a Pendiente o a Cursando la borra.
+ *   Deshacer; cualquier cambio de estado la borra.
  * - 'firma': está (o quedó guardada) firmada o aprobada y pasa a Pendiente.
  * - 'semestre': pasa de firmada o aprobada a Cursando: se borra el semestre
  *   en que firmó.
@@ -67,8 +67,10 @@ export function loQueSePierde(
   actual: { estado: EstadoMateria; estadoGuardado?: EstadoMateria; puedeDeshacerRecursada?: boolean } | null | undefined,
   nuevo: EstadoMateria,
 ): 'respaldo' | 'firma' | 'semestre' | null {
-  if (!actual || (nuevo !== 'pendiente' && nuevo !== 'cursando')) return null;
-  if (actual.puedeDeshacerRecursada && (nuevo === 'pendiente' || actual.estado !== 'cursando')) return 'respaldo';
+  if (!actual) return null;
+  // Cualquier cambio de estado borra la firma de antes guardada para Deshacer.
+  if (actual.puedeDeshacerRecursada && nuevo !== actual.estado) return 'respaldo';
+  if (nuevo !== 'pendiente' && nuevo !== 'cursando') return null;
   const firmada = (e?: EstadoMateria) => e === 'firmada' || e === 'aprobada';
   const guardadaFirmada = firmada(actual.estado) || firmada(actual.estadoGuardado);
   if (nuevo === 'pendiente') return guardadaFirmada ? 'firma' : null;

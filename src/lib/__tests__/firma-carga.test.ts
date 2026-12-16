@@ -153,3 +153,9 @@ test('NL-1 y firmada a cursando: qué se pierde al cambiar el estado a mano', ()
   // Subir de estado no borra nada.
   assert.equal(loQueSePierde({ estado: 'firmada' }, 'aprobada'), null);
 });
+
+test('recursada con respaldo: cualquier cambio de estado avisa que se borra la firma anterior', () => {
+  assert.equal(loQueSePierde({ estado: 'cursando', puedeDeshacerRecursada: true }, 'firmada'), 'respaldo');
+  assert.equal(loQueSePierde({ estado: 'cursando', puedeDeshacerRecursada: true }, 'aprobada'), 'respaldo');
+  assert.equal(loQueSePierde({ estado: 'cursando', puedeDeshacerRecursada: true }, 'cursando'), null);
+});
