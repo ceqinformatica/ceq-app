@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { avisosDeFinales, clavesDeAviso, cuantosLlamados } from '../finales-publicados.ts';
 
-const AHORA = new Date(2026, 11, 1, 9, 0);
+const AHORA = new Date(Date.UTC(2026, 11, 1, 9 + 3, 0));
 const f = (materia: string, materiaId: string | null, estado: string | null, fecha: string, llamado: number) => ({ materia, materiaId, estado, fecha, llamado, hora: null });
 
 test('agrupa por materia firmada, la más próxima primero', () => {
@@ -36,7 +36,7 @@ test('a lo sumo tres materias', () => {
 });
 
 test('no avisa finales que ya pasaron ni lo que se ocultó', () => {
-  const ahora = new Date(2026, 11, 15, 12, 0);
+  const ahora = new Date(Date.UTC(2026, 11, 15, 12 + 3, 0));
   const lista = [f('A', 'a', 'firmada', '2026-12-14', 1), f('A', 'a', 'firmada', '2026-12-20', 2), f('B', 'b', 'firmada', '2026-12-16', 1)];
   const r = avisosDeFinales(lista, () => false, 3, ahora);
   assert.deepEqual(r.map((a) => [a.materia, a.primera]), [['B', '2026-12-16'], ['A', '2026-12-20']]);
@@ -46,9 +46,9 @@ test('no avisa finales que ya pasaron ni lo que se ocultó', () => {
   const oculto = new Set(clavesDeAviso(r[0]));
   assert.deepEqual(avisosDeFinales(lista, () => false, 3, ahora, oculto).map((a) => a.materia), ['A']);
   // Aunque pase el primer llamado, lo ocultado sigue oculto.
-  const despues = new Date(2026, 11, 21, 12, 0);
-  const ocultaA = new Set(clavesDeAviso(avisosDeFinales(lista, () => false, 3, new Date(2026, 11, 10, 9, 0)).find((a) => a.materia === 'A')!));
-  assert.equal(avisosDeFinales(lista, () => false, 3, new Date(2026, 11, 15, 12, 0), ocultaA).some((a) => a.materia === 'A'), false);
+  const despues = new Date(Date.UTC(2026, 11, 21, 12 + 3, 0));
+  const ocultaA = new Set(clavesDeAviso(avisosDeFinales(lista, () => false, 3, new Date(Date.UTC(2026, 11, 10, 9 + 3, 0))).find((a) => a.materia === 'A')!));
+  assert.equal(avisosDeFinales(lista, () => false, 3, new Date(Date.UTC(2026, 11, 15, 12 + 3, 0)), ocultaA).some((a) => a.materia === 'A'), false);
   assert.equal(avisosDeFinales(lista, () => false, 3, despues, ocultaA).length, 0);
   // Si el CEQ cambia una fecha, la clave cambia y vuelve a avisar.
   const cambiada = avisosDeFinales([f('B', 'b', 'firmada', '2026-12-17', 1)], () => false, 3, ahora, oculto);
