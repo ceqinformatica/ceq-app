@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { Boton, BotonIcono, CabeceraMarca, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
@@ -42,28 +42,52 @@ export default function Perfil() {
   const [glosario, setGlosario] = useState(false);
   const [preguntaSalir, setPreguntaSalir] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
+  const [preguntaBorrar, setPreguntaBorrar] = useState(false);
+  const enCursoBorrar = useRef(false);
   // Solo las cuentas creadas con correo tienen contraseña propia (las de Google usan la de Google).
   const conClave = MODO_DEMO || metodosDeCuenta(sesion?.user).clave;
 
   const borrarDeVerdad = async () => {
+    if (enCursoBorrar.current) return;
+    enCursoBorrar.current = true;
     setBorrando(true);
-    const err = await eliminarCuenta();
-    setBorrando(false);
+    let err: string | null = null;
+    try {
+      err = await eliminarCuenta();
+    } catch {
+      err = 'No se pudo borrar la cuenta. Probá de nuevo o escribí a informatica@ceq-una.com.';
+    } finally {
+      enCursoBorrar.current = false;
+      setBorrando(false);
+      setPreguntaBorrar(false);
+    }
     if (err) setError(err);
   };
 
   // La ventana queda abierta (con el botón girando) hasta que termina: si falla, se cierra y aparece el error.
+  // `enCurso` frena un segundo toque antes de que el botón llegue a mostrarse girando.
+  const enCurso = useRef(false);
   const cerrarSesion = async () => {
+    if (enCurso.current) return;
+    enCurso.current = true;
     setSaliendo(true);
-    const err = await salir();
-    setSaliendo(false);
-    setPreguntaSalir(false);
+    let err: string | null = null;
+    try {
+      err = await salir();
+    } catch {
+      err = 'No pudimos cerrar la sesión: revisá tu conexión e intentá de nuevo.';
+    } finally {
+      enCurso.current = false;
+      setSaliendo(false);
+      setPreguntaSalir(false);
+    }
     setErrorSalir(err);
   };
 
   const pedirBorrarCuenta = () => {
     if (MODO_DEMO) return;
-    confirmarAccion('¿Eliminar tu cuenta?', 'Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer.', 'Eliminar', borrarDeVerdad);
+    setError(null);
+    setPreguntaBorrar(true);
   };
 
   // Sin pedir permiso: solo saber si este celular ya recibe notificaciones.
@@ -319,6 +343,17 @@ export default function Perfil() {
 
       <Mensaje texto={error} />
       {!MODO_DEMO && <Boton texto="Eliminar mi cuenta" variante="fantasma" icono="trash-outline" onPress={pedirBorrarCuenta} cargando={borrando} estilo={{ marginTop: espacio.xl }} />}
+      <Confirmacion
+        visible={preguntaBorrar}
+        icono="trash-outline"
+        tono="peligro"
+        titulo="¿Eliminar tu cuenta?"
+        detalle="Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer."
+        textoBoton="Eliminar"
+        cargando={borrando}
+        onCancelar={() => setPreguntaBorrar(false)}
+        onConfirmar={borrarDeVerdad}
+      />
       <Text style={{ fontFamily: fuentes.regular, fontSize: 11.5, color: colores.textoTenue, textAlign: 'center', marginTop: espacio.l }}>
         Portal CEQ · Centro de Estudiantes de Química{VERSION_APP ? `\nVersión ${VERSION_APP}` : ''}
       </Text>

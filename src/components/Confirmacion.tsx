@@ -49,16 +49,19 @@ export function Confirmacion({ visible, titulo, detalle, textoBoton, icono, tono
       supportedOrientations={['portrait', 'portrait-upside-down', 'landscape', 'landscape-left', 'landscape-right']}
     >
       <Animated.View style={[StyleSheet.absoluteFill, s.veloFondo, { opacity: opacidad }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={cancelar} accessibilityLabel="Cancelar" />
+        {/* Solo para tocar afuera: el lector de pantalla y el teclado usan "Cancelar" y la cruz. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={cancelar} accessible={false} tabIndex={-1} />
       </Animated.View>
       <View pointerEvents="box-none" style={[e.centro, { paddingTop: insets.top + espacio.l, paddingBottom: insets.bottom + espacio.l }]}>
         <Animated.View
           pointerEvents={visible ? 'auto' : 'none'}
           accessibilityViewIsModal
-          accessibilityRole="alert"
+          role="dialog"
+          aria-modal
+          aria-label={titulo}
           style={[e.tarjeta, { width: Math.min(360, width - espacio.xl * 2), opacity: opacidad, transform: movimiento }]}
         >
-          <Pressable onPress={cancelar} disabled={cargando} accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={10} style={({ pressed }) => [e.cerrar, pressed && { opacity: 0.5 }]}>
+          <Pressable onPress={cancelar} disabled={cargando} accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={10} style={({ pressed }) => [e.cerrar, (pressed || cargando) && { opacity: 0.4 }]}>
             <Ionicons name="close" size={18} color={colores.textoSuave} />
           </Pressable>
           {icono && (
