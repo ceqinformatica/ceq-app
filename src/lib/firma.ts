@@ -363,5 +363,5 @@ export function textoFirmaSinRespaldo(parcialesPendientes: number, faltaLaborato
   if (faltaLaboratorio) partes.push('la nota del laboratorio');
   if (!partes.length) return null;
   if (bloqueo) return `Todavía no podés marcarla como firmada: tus notas no lo respaldan. Falta cargar ${partes.join(' y ')}. Cargalas y probá de nuevo.`;
-  return `La marcaste como firmada, pero tus notas todavía no lo respaldan: falta cargar ${partes.join(' y ')}. Mientras tanto figura como cursando; cuando las cargues, se confirma sola.`;
+  return `La marcaste como firmada, pero tus notas todavía no lo respaldan: falta cargar ${partes.join(' y ')}. Mientras tanto figura como cursando. Cuando cargues lo que falta, vuelve a figurar como firmada.`;
 }
