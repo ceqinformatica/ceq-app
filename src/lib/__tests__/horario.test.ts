@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abreviar, acomodarDia, chocan, choquesCon, horaParaBase, minutos, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../horario.ts';
+import { abreviar, acomodarDia, chocan, choquesCon, horaParaBase, minutos, OPCIONES_AVISO_FECHA, rangoSemana, sigueAvisado, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../horario.ts';
 
 const c = (id: string, dia: number, ini: string, fin: string) => ({ id, dia_semana: dia, hora_inicio: ini, hora_fin: fin });
 
@@ -88,4 +88,20 @@ test('textoAvisoDeFecha: fecha de hoy que ya pasó y recordatorios apagados', ()
   // Recordatorios apagados: nunca "Te avisamos" ni "Ya te avisamos".
   assert.equal(textoAvisoDeFecha('2026-12-15T12:00:00Z', 1440, false, false, ahora), 'Tenés los recordatorios apagados en Perfil');
   assert.equal(textoAvisoDeFecha('2026-12-12T20:00:00Z', 1440, true, false, ahora), 'Tenés los recordatorios apagados en Perfil');
+});
+
+test('sigueAvisado: igual que reactivar_recordatorio en la base', () => {
+  const ahora = Date.parse('2026-12-14T12:00:00Z');
+  const ya = { fecha: '2026-12-17T12:00:00Z', aviso_minutos: 10080, notificado: true };
+  // N2-B2: posponer una fecha ya avisada la vuelve a programar.
+  assert.equal(sigueAvisado(ya, { fecha: '2026-12-19T12:00:00Z', aviso_minutos: 10080 }, ahora), false);
+  // Cambiar solo el título no.
+  assert.equal(sigueAvisado(ya, { fecha: ya.fecha, aviso_minutos: 10080 }, ahora), true);
+  // Pasarla a una fecha que ya pasó no.
+  assert.equal(sigueAvisado(ya, { fecha: '2026-12-13T12:00:00Z', aviso_minutos: 10080 }, ahora), true);
+  // Cambiar el aviso: solo si el momento nuevo todavía no pasó.
+  assert.equal(sigueAvisado(ya, { fecha: ya.fecha, aviso_minutos: 1440 }, ahora), false);
+  assert.equal(sigueAvisado(ya, { fecha: ya.fecha, aviso_minutos: 5760 }, ahora), true);
+  // Lo que no se avisó sigue sin avisar.
+  assert.equal(sigueAvisado({ ...ya, notificado: false }, { fecha: ya.fecha, aviso_minutos: 60 }, ahora), false);
 });

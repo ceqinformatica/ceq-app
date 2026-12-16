@@ -266,6 +266,7 @@ alter table public.avisos enable trigger avisos_notificar;
 -- La migración vieja dejó el cartero de noviembre: se vuelve a poner el actual
 -- para que lo que sigue pruebe la versión que corre en producción.
 \ir ../migrations/20261213010000_recordatorios_y_limites.sql
+\ir ../migrations/20261214010000_avisos_y_celulares.sql
 update public.avisos set titulo = 'Aviso viejo (corregido)' where id = '60000000-0000-0000-0000-0000000000ff';
 select pg_temp.debe_ser('editar un aviso viejo no lo notifica',
   (select count(*) from public.notificaciones where aviso_id = '60000000-0000-0000-0000-0000000000ff' and estado = 'pendiente'), 0);
@@ -1047,6 +1048,255 @@ select pg_temp.debe_ser('una cuenta con nombre larguísimo igual se crea, con el
   (select char_length(nombre) from public.perfiles where id = '00000000-0000-0000-0000-0000000000e1'), 120);
 delete from public.perfiles where id = '00000000-0000-0000-0000-0000000000e1';
 delete from auth.users where id = '00000000-0000-0000-0000-0000000000e1';
+
+-- Segunda auditoría (14/12): avisos y celulares ---------------------
+reset role;
+delete from public.notificaciones; delete from public.eventos; delete from public.envios_push; delete from net._http_response;
+-- N2-B2: posponer una fecha que ya se avisó vuelve a avisar.
+insert into public.eventos (id, usuario_id, titulo, fecha, aviso_minutos)
+  values ('70000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'Parcial pospuesto', now() + interval '3 days', 10080);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el aviso de 1 semana sale enseguida',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-000000000001' and notificado), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.eventos set fecha = fecha + interval '2 days' where id = '70000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.debe_ser('posponerla la vuelve a programar aunque el momento del aviso ya pasó',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-000000000001' and not notificado), 1);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('sale un aviso para la fecha nueva',
+  (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-000000000001'), 2);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.eventos set titulo = 'Parcial pospuesto (aula 3)' where id = '70000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.debe_ser('cambiar solo el título no lo reenvía',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-000000000001' and notificado), 1);
+update public.eventos set fecha = now() - interval '1 hour' where id = '70000000-0000-0000-0000-000000000001';
+select pg_temp.debe_ser('pasarla a una fecha que ya pasó no la reprograma',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-000000000001' and notificado), 1);
+delete from public.notificaciones; delete from public.eventos;
+
+-- N2-M1: 60 cuentas con la cola llena no atrasan el aviso de otra.
+insert into auth.users (id, email)
+  select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 'spam' || g || '@ejemplo.com' from generate_series(1, 60) g;
+insert into public.eventos (usuario_id, titulo, fecha, aviso_minutos)
+  select ('00000000-0000-0000-0001-' || lpad(c::text, 12, '0'))::uuid, 'Spam ' || g, now() + interval '2 days', 10080
+  from generate_series(1, 60) c, generate_series(1, 40) g;
+select public.procesar_notificaciones(); select public.procesar_notificaciones(); select public.procesar_notificaciones();
+select pg_temp.debe_ser('ninguna cuenta pasa de 10 pendientes en la cola',
+  (select count(*) from (select usuario_id from public.notificaciones where estado = 'pendiente'
+                         group by usuario_id having count(*) > 10) x), 0);
+insert into public.eventos (usuario_id, titulo, fecha, aviso_minutos)
+  values ('00000000-0000-0000-0000-00000000000a', 'Parcial de Ana', now() + interval '30 minutes', 60);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el recordatorio de Ana sale en la primera pasada aunque haya 60 cuentas llenando la cola',
+  (select count(*) from public.notificaciones where titulo = 'Parcial de Ana' and estado <> 'pendiente'), 1);
+-- Tope diario: una cuenta no recibe más de 100 recordatorios de fechas por día.
+delete from public.notificaciones; delete from public.eventos;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, evento_id, programada_para, estado, enviada_en)
+  select 'recordatorio', 'Hoy ' || g, 'x', '00000000-0000-0000-0001-000000000001', null, now(), 'enviada', now() from generate_series(1, 5) g;
+insert into public.eventos (id, usuario_id, titulo, fecha, aviso_minutos)
+  select gen_random_uuid(), '00000000-0000-0000-0001-000000000001', 'Movida ' || g, now() + interval '1 day', 10080 from generate_series(1, 150) g;
+do $$ begin for i in 1 .. 20 loop
+  perform public.procesar_notificaciones();
+  update public.notificaciones set estado = 'enviada', enviada_en = now() where estado = 'pendiente';
+end loop; end $$;
+select pg_temp.debe_ser('hasta 100 recordatorios de fechas por día por cuenta',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0001-000000000001' and evento_id is not null), 100);
+delete from public.notificaciones; delete from public.eventos;
+delete from auth.users where email like 'spam%@ejemplo.com';
+
+-- N2-B1: las personales ya enviadas se borran a los 2 días; las pendientes y las generales, no.
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, programada_para, estado, created_at) values
+  ('recordatorio', 'Vieja enviada', 'x', '00000000-0000-0000-0000-00000000000a', now() - interval '3 days', 'enviada', now() - interval '3 days'),
+  ('recordatorio', 'Reciente enviada', 'x', '00000000-0000-0000-0000-00000000000a', now() - interval '1 day', 'enviada', now() - interval '1 day'),
+  ('mensaje', 'General vieja', 'x', null, now() - interval '3 days', 'enviada', now() - interval '3 days');
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('se borra solo la personal enviada hace más de 2 días',
+  (select count(*) from public.notificaciones where titulo in ('Reciente enviada', 'General vieja')), 2);
+select pg_temp.debe_ser('la personal vieja ya no está',
+  (select count(*) from public.notificaciones where titulo = 'Vieja enviada'), 0);
+delete from public.notificaciones;
+
+-- N2-M2: celulares solo por la función, con formato y con tope.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('Ana no carga un celular directo en la tabla',
+  $$insert into public.dispositivos (token) values ('no-es-un-token')$$);
+select pg_temp.debe_fallar('Ana no carga un token válido directo en la tabla',
+  $$insert into public.dispositivos (token) values ('ExponentPushToken[directoEnTabla01]')$$);
+select pg_temp.debe_fallar('Ana no cambia sus celulares directo en la tabla',
+  $$update public.dispositivos set plataforma = repeat('x', 2000)$$);
+select public.registrar_dispositivo('ExponentPushToken[celuAnaNumero' || lpad(g::text, 2, '0') || ']', 'android') from generate_series(1, 12) g;
+select pg_temp.debe_ser('Ana tiene hasta 10 celulares', (select count(*) from public.dispositivos), 10);
+select pg_temp.debe_ser('quedan los 10 más nuevos',
+  (select count(*) from public.dispositivos where token = 'ExponentPushToken[celuAnaNumero12]'), 1);
+select pg_temp.debe_ser('Ana borra un celular suyo (al cerrar sesión)',
+  pg_temp.filas($$delete from public.dispositivos where token = 'ExponentPushToken[celuAnaNumero12]'$$), 1);
+reset role;
+select pg_temp.debe_fallar('la tabla no acepta tokens sin formato',
+  $$insert into public.dispositivos (token, usuario_id) values ('basura', '00000000-0000-0000-0000-00000000000a')$$);
+delete from public.dispositivos;
+-- Expo rechaza un lote que mezcla celulares de dos apps: se borran los ajenos y se reenvía una vez,
+-- aunque la otra app tenga más celulares en el lote: se queda siempre la del CEQ.
+update public.perfiles set notif_avisos = true;
+insert into public.dispositivos (token, usuario_id) values
+  ('ExponentPushToken[ceqPropio000001]', '00000000-0000-0000-0000-00000000000a'),
+  ('ExponentPushToken[ceqPropio000002]', '00000000-0000-0000-0000-0000000000ad'),
+  ('ExponentPushToken[otraAppAjena0001]', '00000000-0000-0000-0000-00000000000b'),
+  ('ExponentPushToken[otraAppAjena0002]', '00000000-0000-0000-0000-00000000000b'),
+  ('ExponentPushToken[otraAppAjena0003]', '00000000-0000-0000-0000-00000000000b');
+insert into public.notificaciones (id, tipo, titulo, cuerpo, programada_para)
+  values ('71000000-0000-0000-0000-000000000001', 'mensaje', 'Aviso general', 'Hola', now());
+select public.procesar_notificaciones();
+insert into net._http_response (id, status_code, content)
+  select request_id, 400, jsonb_build_object('errors', jsonb_build_array(jsonb_build_object(
+    'code', 'PUSH_TOO_MANY_EXPERIENCE_IDS', 'message', 'mezcla',
+    'details', jsonb_build_object(
+      '@ceq-una/ceq-app', jsonb_build_array('ExponentPushToken[ceqPropio000001]', 'ExponentPushToken[ceqPropio000002]'),
+      '@otro/app', jsonb_build_array('ExponentPushToken[otraAppAjena0001]', 'ExponentPushToken[otraAppAjena0002]', 'ExponentPushToken[otraAppAjena0003]')))))::text
+  from public.envios_push where notificacion_id = '71000000-0000-0000-0000-000000000001';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('se borran los celulares de la otra app',
+  (select count(*) from public.dispositivos where token like 'ExponentPushToken[otraAppAjena%'), 0);
+select pg_temp.debe_ser('quedan los del CEQ',
+  (select count(*) from public.dispositivos where token like 'ExponentPushToken[ceqPropio%'), 2);
+select pg_temp.debe_ser('el lote se reenvía una vez solo con los del CEQ',
+  (select count(*) from public.envios_push where reintento and tokens = array['ExponentPushToken[ceqPropio000001]', 'ExponentPushToken[ceqPropio000002]']), 1);
+-- Si el reenvío también falla, queda en error (no se reintenta para siempre).
+insert into net._http_response (id, status_code, content)
+  select request_id, 400, '{"errors":[{"code":"PUSH_TOO_MANY_EXPERIENCE_IDS","details":{}}]}' from public.envios_push where reintento;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el reenvío fallido deja la notificación en error y no se reenvía otra vez',
+  (select count(*) from public.notificaciones where id = '71000000-0000-0000-0000-000000000001' and estado = 'error')
+  + (select count(*) from public.envios_push where reintento), 2);
+-- Otro rechazo de Expo también queda en error en el panel.
+insert into public.notificaciones (id, tipo, titulo, cuerpo, programada_para)
+  values ('71000000-0000-0000-0000-000000000002', 'mensaje', 'Otro aviso', 'Hola', now());
+select public.procesar_notificaciones();
+insert into net._http_response (id, status_code, content)
+  select request_id, 500, 'Internal Server Error' from public.envios_push where notificacion_id = '71000000-0000-0000-0000-000000000002';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('un 500 de Expo deja la notificación en error',
+  (select count(*) from public.notificaciones where id = '71000000-0000-0000-0000-000000000002' and estado = 'error'), 1);
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from public.dispositivos;
+
+-- N2-B4: topes de largo y de evaluaciones.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('cédula gigante', $$update public.perfiles set ci = repeat('1', 5000) where id = auth.uid()$$);
+select pg_temp.debe_fallar('foto de perfil gigante', $$update public.perfiles set avatar_url = repeat('x', 5000) where id = auth.uid()$$);
+select pg_temp.debe_fallar('evaluación con nombre gigante',
+  $$insert into public.evaluaciones (materia_id, nombre, ponderacion) values ('30000000-0000-0000-0000-000000000002', repeat('x', 5000), 1)$$);
+insert into public.evaluaciones (materia_id, nombre, ponderacion)
+  select '30000000-0000-0000-0000-000000000002', 'Parcial ' || g, 1
+  from generate_series(1, 40 - (select count(*) from public.evaluaciones where usuario_id = auth.uid() and materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria')) g;
+select pg_temp.debe_fallar('más de 40 evaluaciones de teoría en una materia',
+  $$insert into public.evaluaciones (materia_id, nombre, ponderacion) values ('30000000-0000-0000-0000-000000000002', 'Una más', 1)$$);
+reset role;
+delete from public.evaluaciones where nombre like 'Parcial %' and materia_id = '30000000-0000-0000-0000-000000000002'
+  and usuario_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.debe_ser('los topes nuevos quedan validados sobre todas las filas',
+  (select count(*) from pg_constraint where convalidated and conname in
+    ('dispositivos_token_formato', 'dispositivos_plataforma_largo', 'perfiles_ci_largo', 'perfiles_avatar_largo',
+     'evaluaciones_nombre_largo', 'materias_estudiante_periodo_largo', 'examenes_finales_periodo_largo')), 7);
+-- Un respaldo de recursada grande (cada evaluación entera) se guarda sin tope.
+insert into public.materias_estudiante (usuario_id, materia_id, estado, respaldo_recursada)
+  values ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-000000000002', 'cursando',
+          jsonb_build_object('evaluaciones', (select jsonb_agg(jsonb_build_object('nombre', 'Parcial ' || g, 'porcentaje', 70, 'detalle', repeat('x', 400))) from generate_series(1, 30) g)))
+  on conflict (usuario_id, materia_id) do update set respaldo_recursada = excluded.respaldo_recursada;
+select pg_temp.debe_ser('respaldo de 15 KB guardado',
+  (select count(*) from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and octet_length(respaldo_recursada::text) > 12000), 1);
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+-- Deshacer una recursada no lo frenan las reglas nuevas.
+-- Caso 1: 35 de teoría y 5 de laboratorio, recursa, carga 3 de laboratorio y deshace.
+delete from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+insert into public.evaluaciones (usuario_id, materia_id, nombre, componente, ponderacion, porcentaje)
+  select '00000000-0000-0000-0000-00000000000b'::uuid, '30000000-0000-0000-0000-000000000002'::uuid, 'Teórico ' || g, 'teoria'::public.componente_eval, 1, 40 from generate_series(1, 35) g
+  union all
+  select '00000000-0000-0000-0000-00000000000b'::uuid, '30000000-0000-0000-0000-000000000002'::uuid, 'Lab ' || g, 'laboratorio'::public.componente_eval, 1, 70 from generate_series(1, 5) g;
+insert into public.materias_estudiante (usuario_id, materia_id, estado, promedio_firma, periodo)
+  values ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-000000000002', 'firmada', 55, '2026-1');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+insert into public.evaluaciones (materia_id, nombre, componente, ponderacion, porcentaje)
+  select '30000000-0000-0000-0000-000000000002', 'Lab nuevo ' || g, 'laboratorio', 1, 80 from generate_series(1, 3) g;
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+reset role;
+select pg_temp.debe_ser('deshacer devuelve las 35 de teoría',
+  (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'), 35);
+select pg_temp.debe_ser('y la materia vuelve a firmada',
+  (select count(*) from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'firmada' and respaldo_recursada is null), 1);
+-- Caso 2: respaldo viejo con más de 40 de teoría y un nombre de 200 caracteres.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+reset role;
+update public.materias_estudiante
+   set respaldo_recursada = jsonb_set(respaldo_recursada, '{evaluaciones}',
+         (select jsonb_agg(case when n = 1 then x || jsonb_build_object('nombre', repeat('n', 200)) else x end)
+          from jsonb_array_elements(respaldo_recursada->'evaluaciones') with ordinality as t(x, n))
+         || (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'usuario_id', '00000000-0000-0000-0000-00000000000b',
+                'materia_id', '30000000-0000-0000-0000-000000000002', 'nombre', 'Viejo ' || g, 'componente', 'teoria',
+                'ponderacion', 1, 'porcentaje', 50, 'rendida', true, 'falto', false, 'orden', 0, 'created_at', now()))
+             from generate_series(1, 10) g))
+ where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+reset role;
+select pg_temp.debe_ser('deshacer devuelve las 45 de teoría de un respaldo viejo',
+  (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'), 45);
+select pg_temp.debe_ser('con el nombre largo recortado a 120',
+  (select max(char_length(nombre)) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002'), 120);
+-- El respaldo lo puede escribir el estudiante: deshacer no sirve para saltear el tope (hasta 200).
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+delete from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002';
+update public.materias_estudiante
+   set estado = 'cursando',
+       respaldo_recursada = jsonb_build_object('estado', 'firmada', 'promedio_firma', 55, 'evaluaciones',
+         (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'usuario_id', auth.uid(),
+                'materia_id', '30000000-0000-0000-0000-000000000002', 'nombre', 'Truchada ' || g, 'componente', 'teoria',
+                'ponderacion', 1, 'porcentaje', 100, 'rendida', true, 'falto', false, 'orden', 0, 'created_at', now()))
+          from generate_series(1, 500) g))
+ where materia_id = '30000000-0000-0000-0000-000000000002';
+select pg_temp.debe_fallar('deshacer con un respaldo cambiado a 500 evaluaciones',
+  $$select public.deshacer_recursada('30000000-0000-0000-0000-000000000002')$$);
+reset role;
+select pg_temp.debe_ser('no se insertó ninguna',
+  (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002'), 0);
+-- Se vuelve a dejar como estaba (45 de teoría) para la prueba que sigue.
+insert into public.evaluaciones (usuario_id, materia_id, nombre, componente, ponderacion)
+  select '00000000-0000-0000-0000-00000000000b'::uuid, '30000000-0000-0000-0000-000000000002'::uuid, 'Otra ' || g, 'teoria'::public.componente_eval, 1 from generate_series(1, 45) g;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('fuera de deshacer, el tope de 40 por componente sigue',
+  $$insert into public.evaluaciones (materia_id, nombre, componente, ponderacion) values ('30000000-0000-0000-0000-000000000002', 'Una más', 'teoria', 1)$$);
+-- Con las 45 de teoría, editar una que ya existe (guardar_parcial: insert … on conflict do update) funciona.
+select public.guardar_parcial('30000000-0000-0000-0000-000000000002',
+  (select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria' order by nombre limit 1),
+  '{"nombre": "Primer parcial (corregido)", "componente": "teoria", "porcentaje": 77, "rendida": true}'::jsonb, null);
+select pg_temp.debe_ser('guardar_parcial edita una evaluación existente con 45 en el componente',
+  (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and nombre = 'Primer parcial (corregido)' and porcentaje = 77), 1);
+select pg_temp.debe_ser('editar sin cambiar de componente no lo frena',
+  pg_temp.filas($$update public.evaluaciones set porcentaje = 60 where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'$$), 45);
+-- Cambiar de componente por PATCH cuenta para el tope del componente nuevo.
+select pg_temp.debe_ser('pasar 40 de teoría a laboratorio entra justo',
+  pg_temp.filas($$update public.evaluaciones set componente = 'laboratorio' where id in (
+     select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria' order by nombre limit 40)$$), 40);
+select pg_temp.debe_fallar('pasar una más a laboratorio supera el tope de 40',
+  $$update public.evaluaciones set componente = 'laboratorio' where id = (
+     select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria' limit 1)$$);
+reset role;
+delete from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.examenes_finales where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+-- N2-I2
+select pg_temp.debe_ser('anon no tiene permisos en textos_app ni reglamento_ajustes',
+  (select count(*) from information_schema.role_table_grants
+   where grantee = 'anon' and table_schema = 'public' and table_name in ('textos_app', 'reglamento_ajustes')), 0);
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',

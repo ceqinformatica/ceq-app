@@ -6,6 +6,7 @@ import { lanzar } from '../lib/errores';
 import { claveRecordatorio } from '../lib/recordatorio-calendario';
 import { hoyPy } from '../lib/calendario';
 import { semestreTerminado } from '../lib/fin-semestre';
+import { sigueAvisado } from '../lib/horario';
 import type { ExamenPasado } from '../lib/como-te-fue';
 import { actualizarWidget, generacionWidget } from './widget';
 
@@ -202,10 +203,14 @@ export async function existeRecordatorio(titulo: string, fechaIso: string): Prom
   return (data ?? []).length > 0;
 }
 
-/** Cambia una fecha propia. Si cambia la fecha o el aviso, la base vuelve a programar el recordatorio. */
+/** Cambia una fecha propia. Si la pasa a otra fecha futura (o el aviso a un momento que no pasó), la base vuelve a programar el recordatorio. */
 export async function actualizarEvento(id: string, cambios: DatosEvento) {
   if (MODO_DEMO) {
-    db.eventos = db.eventos.map((e) => (e.id === id ? { ...e, ...cambios, notificado: false } : e));
+    db.eventos = db.eventos.map((e) => {
+      if (e.id !== id) return e;
+      const nuevo = { ...e, ...cambios };
+      return { ...nuevo, notificado: sigueAvisado(e, nuevo) };
+    });
     return;
   }
   const { error } = await supabase.from('eventos').update(cambios).eq('id', id);
