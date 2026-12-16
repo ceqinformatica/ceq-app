@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { faltaLaboratorio, avisoFirmaSinRespaldo, textoFirmaSinRespaldo, evaluarAsistencia, evaluarComponente, evaluarFirma, pesosIguales, porcentajeEvaluacion, promedioFirma, promedioPonderado, type Evaluacion, type ReglaFirma } from '../firma.ts';
+import { faltaLaboratorio, avisoFirmaSinRespaldo, textoFirmaSinRespaldo, evaluarAsistencia, evaluarComponente, evaluarFirma, pesosIguales, porcentajeEvaluacion, promedioFirma, promedioPonderado, requisitosIncumplidos, type Evaluacion, type ReglaFirma } from '../firma.ts';
 
 const ev = (o: Partial<Evaluacion>): Evaluacion => ({ nombre: 'x', componente: 'teoria', ponderacion: 0, rendida: true, ...o });
 
@@ -235,4 +235,21 @@ test('NL-3: solo laboratorio, una asistencia de teoría contada bajo el mínimo 
   const comun = [...lab90, ev({ nombre: 'Primer parcial', ponderacion: 1, porcentaje: 90 }), ev({ nombre: 'Segundo parcial', ponderacion: 1, porcentaje: 90 })];
   assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, evaluaciones: comun, asistencia: pocas }).firma, false);
   assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, evaluaciones: comun, asistencia: pocas }).asistencia.noAplica, undefined);
+});
+
+test('requisitos incumplidos: dice cuál falla (asistencia a prácticos, caso de Codex)', () => {
+  const fcq: ReglaFirma = { minimoTeoria: 50, minimoLaboratorio: 60, minimoAsistencia: 60, minimoAsistenciaLab: 100, modoLaboratorio: 'separado' };
+  const evaluaciones = [ev({ ponderacion: 50, porcentaje: 40 }), ev({ ponderacion: 50, porcentaje: 60 }), ev({ componente: 'laboratorio', ponderacion: 100, porcentaje: 60 })];
+  const r = evaluarFirma({ regla: fcq, tieneLaboratorio: true, evaluaciones, asistencia: { clasesDictadas: 100, clasesAsistidas: 60 }, asistenciaLab: { clasesDictadas: 100, clasesAsistidas: 99 } });
+  assert.equal(r.firma, false);
+  assert.deepEqual(requisitosIncumplidos(r), ['asistenciaLab']);
+  const ok = evaluarFirma({ regla: fcq, tieneLaboratorio: true, evaluaciones, asistencia: { clasesDictadas: 100, clasesAsistidas: 60 }, asistenciaLab: { clasesDictadas: 100, clasesAsistidas: 100 } });
+  assert.equal(ok.firma, true);
+  assert.deepEqual(requisitosIncumplidos(ok), []);
+});
+
+test('requisitos incumplidos: teoría y asistencia a teoría', () => {
+  const fcq: ReglaFirma = { minimoTeoria: 50, minimoLaboratorio: 60, minimoAsistencia: 60, minimoAsistenciaLab: 100, modoLaboratorio: 'separado' };
+  const r = evaluarFirma({ regla: fcq, tieneLaboratorio: false, evaluaciones: [ev({ ponderacion: 50, porcentaje: 30 }), ev({ ponderacion: 50, porcentaje: 40 })], asistencia: { clasesDictadas: 100, clasesAsistidas: 59 } });
+  assert.deepEqual(requisitosIncumplidos(r), ['teoria', 'asistencia']);
 });
