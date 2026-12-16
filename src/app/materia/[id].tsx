@@ -132,7 +132,8 @@ export default function DetalleMateria() {
   const estimar = verParciales || (vista === 'finales' && !seminario);
   // Las evaluaciones cargadas, para la lista de la pestaña Parciales.
   // Estados explícitos: cargando (null o de otra materia), lista, o error con reintento.
-  const [evaluaciones, setEvaluaciones] = useState<{ id: string; lista: EvaluacionDb[] | null; error?: string; asistencia?: AsistenciaDb | null; asistenciaLab?: AsistenciaDb | null } | null>(null);
+  // desactualizada: la última relectura falló y esto es lo de antes (se ve, pero no se usa para escribir).
+  const [evaluaciones, setEvaluaciones] = useState<{ id: string; lista: EvaluacionDb[] | null; error?: string; desactualizada?: string; asistencia?: AsistenciaDb | null; asistenciaLab?: AsistenciaDb | null } | null>(null);
   const [intentoEvaluaciones, setIntentoEvaluaciones] = useState(0);
   // Hoja de evaluación abierta: una para editar o 'nueva'.
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
@@ -182,6 +183,8 @@ export default function DetalleMateria() {
   const copiaActual = copiaGuardada && firmaRespaldo != null && malla && Math.abs(copiaGuardada.firma - firmaRespaldo) < 0.5 ? copiaGuardada : null;
   const antesDeCambiar = async () => {
     if (!id || firmaRespaldo == null || copiaActual) return;
+    // Con la lista desactualizada no se arma la copia: Deshacer restauraría algo que no es lo de antes.
+    if (evaluaciones?.id === id && evaluaciones.desactualizada) return;
     // Siempre se mira lo guardado antes de pisarlo: puede haber una copia hecha desde el detalle
     // de la firma, o desde un render anterior que esta función todavía no ve (la memoria se
     // actualiza en el acto al guardar la copia).
@@ -195,7 +198,7 @@ export default function DetalleMateria() {
     setCopia({ id, valor: nueva });
     await guardarCopiaFirma(id, nueva);
   };
-  const plan = copiaActual && evaluaciones?.id === id && evaluaciones.lista
+  const plan = copiaActual && evaluaciones?.id === id && evaluaciones.lista && !evaluaciones.desactualizada
     ? planDeshacer(copiaActual, { evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null })
     : null;
   const [confirmarDeshacerCambios, setConfirmarDeshacerCambios] = useState(false);
@@ -290,8 +293,9 @@ export default function DetalleMateria() {
         // Si ya había notas cargadas de esta materia (una relectura tras guardar o deshacer,
         // por ejemplo sin conexión), se dejan como están: no se desmontan los campos ni se
         // pierde lo escrito. El error con Reintentar es solo para la primera carga.
-        setEvaluaciones((prev) => trasErrorDeLectura(prev, id, (p) => p.lista != null, { id, lista: null, error: textoError(e, 'No pudimos cargar tus evaluaciones.') }));
-        if (estimar) setFirmaEstimada((prev) => trasErrorDeLectura(prev, id, (p) => !p.error, { id, valor: null, error: true }));
+        setEvaluaciones((prev) => trasErrorDeLectura(prev, id, (p) => p.lista != null, { id, lista: null, error: textoError(e, 'No pudimos cargar tus evaluaciones.') }, textoError(e, 'No pudimos actualizar tus notas.')));
+        // La firma calculada sí se descarta: con datos que pueden no estar al día no se ofrece guardarla.
+        if (estimar) setFirmaEstimada({ id, valor: null, error: true });
       });
     return () => {
       vivo = false;
@@ -616,6 +620,13 @@ export default function DetalleMateria() {
       {verParciales && (
         <>
           <Seccion icono="document-text-outline" accion={evaluaciones?.id === materia.id && evaluaciones.lista ? { texto: '+ Agregar', onPress: () => agregar() } : undefined}>Firma</Seccion>
+          {/* La última relectura falló: lo que se ve puede no estar al día, y la firma no se ofrece hasta releer. */}
+          {evaluaciones?.id === materia.id && evaluaciones.desactualizada ? (
+            <View style={{ marginBottom: espacio.s }}>
+              <Mensaje tipo="info" texto={`${evaluaciones.desactualizada} Lo que ves puede no estar al día: hasta que se actualice no se puede guardar la firma ni deshacer cambios.`} />
+              <Boton texto="Reintentar" variante="fantasma" compacto icono="refresh" onPress={() => setIntentoEvaluaciones((n) => n + 1)} estilo={{ alignSelf: 'flex-start' }} />
+            </View>
+          ) : null}
           {/* Resumen en una línea: qué está cargado y si la firma ya está. */}
           {evaluaciones?.id === materia.id && evaluaciones.lista != null && evaluaciones.lista.length > 0 && (() => {
             const parciales = evaluaciones.lista!.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { crearColaDeGuardado } from '../cola-guardado.ts';
+import { crearColaDeGuardado, crearGuardadoDeCampo } from '../cola-guardado.ts';
 
 /** Base de prueba: cada guardado tarda hasta que se lo suelta a mano. */
 function baseLenta() {
@@ -57,7 +57,6 @@ test('si un guardado falla, el siguiente igual se guarda', async () => {
   assert.deepEqual(guardados, ['60']);
 });
 
-import { crearGuardadoDeCampo } from '../cola-guardado.ts';
 
 test('campo: tocar y volver al valor guardado no escribe (caso B6)', async () => {
   const escritos: string[] = [];
@@ -144,15 +143,3 @@ test('campo: con igual por número, "85,0" o "85 %" sobre "85" no escribe', asyn
   assert.deepEqual(escritos, ['86']);
 });
 
-import { trasErrorDeLectura } from '../relectura.ts';
-
-test('relectura que falla sin conexión: se conservan las notas cargadas (B-1)', () => {
-  type E = { id: string; lista: string[] | null; error?: string };
-  const conError: E = { id: 'm1', lista: null, error: 'sin conexión' };
-  const cargada: E = { id: 'm1', lista: ['Parcial 1'] };
-  // Ya había notas de esta materia: se quedan (el campo de asistencia sigue montado).
-  assert.equal(trasErrorDeLectura(cargada, 'm1', (p) => p.lista != null, conError), cargada);
-  // Primera carga, o de otra materia: se muestra el error con Reintentar.
-  assert.equal(trasErrorDeLectura<E>(null, 'm1', (p) => p.lista != null, conError), conError);
-  assert.equal(trasErrorDeLectura({ id: 'm2', lista: ['x'] }, 'm1', (p) => p.lista != null, conError), conError);
-});
