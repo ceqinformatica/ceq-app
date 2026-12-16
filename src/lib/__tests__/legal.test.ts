@@ -48,6 +48,10 @@ test('la política nombra los servicios externos y a quién valida carnets', () 
   assert.ok(!/al instante/i.test(texto), 'el borrado de fotos depende del celular: no prometer "al instante"');
   assert.ok(!/ningún dato que te identifique/i.test(texto), 'la administración ve quién manda cada sugerencia mientras hay cuenta');
   assert.match(texto, /quién envió cada una/);
+  for (const frase of ['cambiarte el rol', 'si tenés cuenta en la app', 'recuperar el PIN', 'fecha de pago', 'registro de las verificaciones', '2 días']) {
+    assert.ok(texto.includes(frase), frase);
+  }
+  assert.ok(!/Se borra al cerrar sesión\./.test(texto), 'el identificador queda hasta 2 días en el registro de envíos');
 });
 
 test('los términos dicen que se aceptan al crear la cuenta y qué ley se aplica', () => {

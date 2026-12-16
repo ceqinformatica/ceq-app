@@ -46,7 +46,7 @@ export const PRIVACIDAD: DocumentoLegal = {
         'Si sos socio del CEQ: los datos de tu carnet (nombre, cédula, número de socio, vigencia y foto), más la fecha de pago y alguna observación que anote el CEQ, y el registro de cada vez que se verifica tu carnet.',
         'Si pedís tu carnet desde la app: el nombre, la cédula, la vigencia y la foto del carnet físico que mandás para que el CEQ la revise. La foto se guarda hasta que borres tu cuenta.',
         'Si importás tu extracto de notas: el archivo se lee en tu celular una sola vez para cargar tus materias y no se guarda.',
-        'Si activás las notificaciones: un identificador de tu celular para enviarte avisos y recordatorios. Se borra al cerrar sesión.',
+        'Si activás las notificaciones: un identificador de tu celular para enviarte avisos y recordatorios. Se borra al cerrar sesión o al borrar tu cuenta, salvo una copia en el registro de envíos recientes, que se borra sola en 2 días.',
         'Si mandás una sugerencia o votás en una encuesta: el texto de la sugerencia y tu voto.',
       ],
     },
@@ -77,7 +77,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       parrafos: [
         'Podés borrar tu cuenta en cualquier momento desde la app: en Perfil, bajá hasta el final y tocá Eliminar mi cuenta. Se borran tu perfil, tus materias, notas, evaluaciones, finales, horario, agenda y recordatorios, y los celulares registrados para notificaciones. No se pueden recuperar.',
         'Las fotos de carnet que subiste las borra la app desde tu celular en ese mismo momento. Si eso falla (por ejemplo, sin conexión), pueden quedar guardadas: escribinos y las borramos. El registro de los últimos envíos de notificaciones guarda una copia del identificador de tu celular hasta 2 días, y después se borra solo.',
-        'Las sugerencias que enviaste quedan con lo que escribiste, pero sin tu nombre. Los votos quedan sin unirse a nadie. Si sos socio, el CEQ conserva tus datos en su padrón de socios (nombre, cédula, número de socio, vigencia, fecha de pago y observación) y el registro de las verificaciones de tu carnet, ya sin unirlos a ninguna cuenta.',
+        'Las sugerencias que enviaste quedan con lo que escribiste, ya sin unirse a tu cuenta. Los votos quedan sin unirse a nadie. Si sos socio, el CEQ conserva tus datos en su padrón de socios (nombre, cédula, número de socio, vigencia, fecha de pago y observación) y el registro de las verificaciones de tu carnet, ya sin unirlos a ninguna cuenta.',
         `Si ya no tenés la app, escribí a ${CORREO_CONTACTO} desde el mismo correo con el que entrás, con el asunto "Eliminar mi cuenta". La borramos dentro de los 30 días y te avisamos por correo.`,
       ],
     },
