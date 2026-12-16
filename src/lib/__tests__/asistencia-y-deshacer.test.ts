@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ASISTENCIA_CUMPLIDA, asistenciaDePorcentaje, estadoSinRespaldo, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaPorcentaje, idPredefinido, leerPorcentajeAsistencia, porcentajeEscrito } from '../firma-carga.ts';
 import { evaluarAsistencia, evaluarFirma, requisitosFirma } from '../firma.ts';
 import { REGLA_FCQ } from '../reglamento-fcq.ts';
-import { planDeshacer, type CopiaFirma } from '../deshacer-firma.ts';
+import { pasoAntesDeCambiar, planDeshacer, type CopiaFirma } from '../deshacer-firma.ts';
 import type { EvaluacionDb } from '../tipos-db.ts';
 
 test('requisitos de la firma: teoría, laboratorio, asistencia a teoría y a laboratorio por separado', () => {
@@ -135,4 +135,15 @@ test('firma sin respaldo: se muestra cursando pero se conserva el promedio guard
   assert.equal(e.avisoFirmaSinRespaldo, 'aviso');
   // Firmada sin promedio (marcada a mano): no inventa uno.
   assert.equal(estadoSinRespaldo({ estado: 'firmada' as const, promedioFirma: null }, 'x').promedioFirmaGuardado, null);
+});
+
+test('antes del primer cambio: con la lista desactualizada se relee la base (B-3)', () => {
+  const c = { firma: 75, evaluaciones: [], asistencia: null, asistenciaLab: null };
+  assert.equal(pasoAntesDeCambiar({ firma: null, copia: null, listaAlDia: true }), 'nada');
+  assert.equal(pasoAntesDeCambiar({ firma: 75, copia: c, listaAlDia: false }), 'usar-copia');
+  assert.equal(pasoAntesDeCambiar({ firma: 75, copia: null, listaAlDia: true }), 'armar-con-lista');
+  // Falló una relectura: la copia no sale de la pantalla, sale de la base.
+  assert.equal(pasoAntesDeCambiar({ firma: 75, copia: null, listaAlDia: false }), 'releer-y-armar');
+  // Una copia de otra firma no sirve.
+  assert.equal(pasoAntesDeCambiar({ firma: 80, copia: c, listaAlDia: false }), 'releer-y-armar');
 });
