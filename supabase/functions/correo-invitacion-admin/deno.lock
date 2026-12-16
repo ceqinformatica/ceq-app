@@ -1,11 +1,11 @@
 {
   "version": "5",
   "specifiers": {
-    "npm:nodemailer@6.10.1": "6.10.1"
+    "npm:nodemailer@10.6.7": "10.6.7"
   },
   "npm": {
-    "nodemailer@6.10.1": {
-      "integrity": "sha512-Z+iLaBGVaSjbIzQ4pX6XV41HrooLsQ10ZWPUehGmuantvzWoDVBnmsdUcOIDM1t+yPor5pDhVlDESgOMEGxhHA=="
+    "nodemailer@10.6.7": {
+      "integrity": "sha512-oM3qCUHeOdWD7Y88IymeI/zl33dbg585hKl49e1inGhb5Z9fSOGSdrXXTCkbw6389t6Dhwf369nyF1z2tGnvLQ=="
     }
   }
 }

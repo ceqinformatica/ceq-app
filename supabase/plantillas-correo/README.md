@@ -69,8 +69,11 @@ Pasos, una sola vez:
    - `BREVO_SMTP_CLAVE`: una clave SMTP de Brevo (no la clave de API).
    - `CORREO_REMITENTE`: un remitente verificado en Brevo.
    - `CORREO_FUNCION_SECRETO`: un texto largo al azar (16 caracteres o más).
-   Supabase no deja salir por los puertos 25 ni 587: la función usa el **465**.
-   Si alguna vez no conecta, se puede agregar `BREVO_SMTP_PUERTO` = `2525`.
+   Supabase no deja salir por los puertos 25 ni 587: la función usa el **465**
+   de `smtp-relay.brevo.com`. Si alguna vez no conecta, se puede agregar
+   `BREVO_SMTP_PUERTO` = `2525` (con STARTTLS). Otro puerto no se acepta.
+   `supabase/config.toml` ya deja la función con Verify JWT apagado para la
+   consola.
 3. **Dos secretos en Vault** (SQL Editor), para que la base sepa adónde avisar:
 
 ```sql
@@ -91,9 +94,10 @@ confirmado**, así que en Authentication hay que dejar activo **Confirm email**
 no verifiquen el correo: con cualquiera de las dos cosas, alguien podría crear
 una cuenta con el correo de otra persona y aceptar su invitación.
 
-Conviene que `anon` y `authenticated` no tengan permisos sobre el esquema `net`
-(podrían usar pg_net para mandar pedidos HTTP). En el SQL Editor tiene que dar
-todo `false`:
+**Antes de aplicar la migración** hay que confirmar que `anon` y
+`authenticated` no tienen permisos sobre el esquema `net`: si los tienen,
+podrían usar pg_net para mandar pedidos HTTP desde la base. En el SQL Editor
+tiene que dar todo `false`; si algo da `true`, primero hay que cerrarlo:
 
 ```sql
 select r, has_schema_privilege(r, 'net', 'USAGE') as usa_net,

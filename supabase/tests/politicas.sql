@@ -1168,8 +1168,10 @@ select pg_temp.debe_ser('la invitación guarda el pedido', (select count(*) from
 -- Solo la clave de servicio toma y marca el correo.
 select pg_temp.como(null);
 select pg_temp.debe_fallar('anon no toma el correo', $$select * from public.tomar_correo_invitacion_admin((select id from inv_nueva))$$);
+select pg_temp.debe_fallar('anon no marca el correo', $$select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'enviado')$$);
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select pg_temp.debe_fallar('un estudiante no toma el correo', $$select * from public.tomar_correo_invitacion_admin((select id from inv_nueva))$$);
+select pg_temp.debe_fallar('un estudiante no marca el correo', $$select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'enviado')$$);
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.debe_fallar('un admin no toma el correo', $$select * from public.tomar_correo_invitacion_admin((select id from inv_nueva))$$);
 select pg_temp.debe_fallar('un admin no marca el correo', $$select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'enviado')$$);
