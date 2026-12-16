@@ -64,12 +64,15 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     // ejemplo, un final desde otra pantalla): se muestra que se está
     // actualizando, para que no parezcan los números de ahora.
     if (!manual && guardadoEl.current != null && guardadoEl.current < ultimaEscritura() && id === ultimo.current) setRefrescando(true);
+    // Se toma el momento en que empieza la carga: si algo se guarda mientras
+    // tanto, lo cargado queda como anterior a ese cambio y la próxima vuelta avisa.
+    const inicio = Date.now();
     try {
       const d = await cargar();
       if (id !== ultimo.current) return;
       desdeCache.current = false;
       claveDeDatos.current = k;
-      guardadoEl.current = Date.now();
+      guardadoEl.current = inicio;
       setDatos(d);
       setError(null);
       setSinConexion(false);
