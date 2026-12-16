@@ -259,7 +259,24 @@ export async function cargarEstudiantes(): Promise<EstudianteRegistrado[]> {
   return (data as EstudianteRegistrado[] | null) ?? [];
 }
 
-/** Da o quita el rol de administración o de validación de carnets. Solo admin; no sirve para el rol propio. */
+/**
+ * Quién puede quitarle el rol a otro admin: solo un admin original (su correo
+ * confirmado está en la lista admins_por_correo de la base). Devuelve si la
+ * cuenta de la sesión lo es y qué admins lo son. La base lo vuelve a controlar.
+ */
+export async function cargarAdminsOriginales(): Promise<{ soyOriginal: boolean; originales: Set<string> }> {
+  if (MODO_DEMO) {
+    await esperar(100);
+    return { soyOriginal: true, originales: new Set(['demo-e4']) };
+  }
+  const [yo, lista] = await Promise.all([supabase.rpc('es_admin_original'), supabase.rpc('listar_admins_originales')]);
+  lanzar(yo.error);
+  lanzar(lista.error);
+  return { soyOriginal: yo.data === true, originales: new Set(((lista.data as { id: string }[] | null) ?? []).map((f) => f.id)) };
+}
+
+/** Da o quita el rol de administración o de validación de carnets. Solo admin; no sirve para el rol propio, y
+ * quitarle el rol a otro admin solo lo puede un admin original. */
 export async function cambiarRol(usuarioId: string, rol: 'estudiante' | 'validador' | 'admin'): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
