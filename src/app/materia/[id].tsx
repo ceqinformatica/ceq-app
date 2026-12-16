@@ -15,7 +15,7 @@ import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, aEvaluacion, cargarFirmas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
 import { evaluarFirma, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
 import type { EvaluacionDb } from '../../lib/tipos-db';
-import { ASISTENCIA_CUMPLIDA, asistenciaSinMarcar, conAsistenciaSupuesta, esSoloLaboratorio } from '../../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, asistenciaSinMarcar, conAsistenciaSupuesta, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
@@ -28,6 +28,9 @@ import { confirmarAccion } from '../../lib/confirmar';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
 
 const TEXTO_PIERDE_FIRMA = 'Al guardar como Pendiente se borra la firma que tenés cargada (el % y el semestre en que firmaste). Para volver a marcarla vas a tener que cargarla de nuevo.';
+const TEXTO_PIERDE_RESPALDO = 'Al guardar se borra la firma de tu cursada anterior, la que guardamos cuando marcaste que la volvías a cursar. Si querés recuperarla, tocá Deshacer en vez de cambiar el estado.';
+const TEXTO_PIERDE_SEMESTRE = 'Al guardar como Cursando se borra el semestre en que firmaste. Si la volvés a cursar, tu firma anterior no se guarda.';
+const TEXTOS_PIERDE = { firma: TEXTO_PIERDE_FIRMA, respaldo: TEXTO_PIERDE_RESPALDO, semestre: TEXTO_PIERDE_SEMESTRE } as const;
 
 export default function DetalleMateria() {
   useTema();
@@ -129,7 +132,9 @@ export default function DetalleMateria() {
   }, [id]);
   useEffect(() => setConfirmarFirmaManual(false), [vista]);
   const agregar = (tipo?: 'regularizacion' | 'recuperatorio' | 'laboratorio') => {
-    setTipoNuevo(tipo);
+    // Solo de laboratorio (Art. 35): lo que se agrega es el laboratorio. Un
+    // "Parcial" se guardaría como teoría y la materia volvería a pedirla.
+    setTipoNuevo(tipo ?? (esSoloLaboratorio(materia) ? 'laboratorio' : undefined));
     setEditando('nueva');
   };
 
@@ -137,7 +142,7 @@ export default function DetalleMateria() {
     if (!estimar || !malla || !id) return;
     let vivo = true;
     setEvaluaciones((e) => (e?.id === id && e.error ? null : e));
-    cargarFirmas([id])
+    cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })
       .then((firmas) => {
         if (!vivo) return;
         const f = firmas.get(id);
@@ -175,7 +180,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (${[r.teoria.noAplica ? null : `teoría ${r.teoria.minimo} %`, r.laboratorio ? `laboratorio ${r.laboratorio.minimo} %` : null].filter(Boolean).join(', ')}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: r.firma && prom != null && !faltaLaboratorio(f.evaluacionesDb, materia?.tiene_laboratorio ?? false), faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: r.firma && prom != null && !faltaLaboratorio(f.evaluacionesDb, materia?.tiene_laboratorio ?? false), faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || !!a.noAplica || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -193,8 +198,9 @@ export default function DetalleMateria() {
   const finalesAprobados = actual?.estado === 'aprobada' && estado !== 'aprobada'
     ? (malla?.intentos ?? []).filter((i) => i.materiaId === id && i.nota >= 2)
     : [];
-  // Volver a Pendiente desde una materia firmada o aprobada borra la firma guardada.
-  const pierdeFirma = borrador === 'pendiente' && (actual?.estado === 'firmada' || actual?.estado === 'aprobada');
+  // Pasar a Pendiente o a Cursando puede borrar una firma: la que se ve, la
+  // guardada detrás de "cursando" o la que quedó de respaldo al recursar.
+  const pierde = loQueSePierde(actual, borrador);
   const cambio = estado !== (actual?.estado ?? 'pendiente') || (estado === 'aprobada' && notaNum !== (actual?.notaFinal ?? null));
 
   // Guarda la firma (desde el botón de Parciales o desde la tabla de nota necesaria).
@@ -356,9 +362,11 @@ export default function DetalleMateria() {
                   const hacer = async () => {
                     if (await guardar({ estado: borrador, nota: borrador === 'aprobada' ? actual?.notaFinal ?? null : null })) setCambiandoEstado(false);
                   };
-                  // Pasar a Pendiente borra la firma (el % y el semestre): se pide confirmación.
-                  if (pierdeFirma) confirmarAccion('¿Pasar la materia a Pendiente?', TEXTO_PIERDE_FIRMA, 'Pasar a Pendiente', () => { void hacer(); });
-                  else void hacer();
+                  // Si se borra una firma (el % o el semestre), se pide confirmación.
+                  if (pierde) {
+                    const a = ({ pendiente: 'Pendiente', cursando: 'Cursando', firmada: 'Firmada', aprobada: 'Aprobada' } as const)[borrador];
+                    confirmarAccion(`¿Pasar la materia a ${a}?`, TEXTOS_PIERDE[pierde], `Pasar a ${a}`, () => { void hacer(); });
+                  } else void hacer();
                 }}
               />
             )}
@@ -377,7 +385,7 @@ export default function DetalleMateria() {
                 />
               </>
             )}
-            {pierdeFirma && <Mensaje tipo="info" texto={TEXTO_PIERDE_FIRMA} />}
+            {pierde && <Mensaje tipo="info" texto={TEXTOS_PIERDE[pierde]} />}
             {actual?.estado === 'aprobada' && borrador !== 'aprobada' && (malla?.intentos ?? []).some((i) => i.materiaId === id && i.nota >= 2) && (
               <Mensaje tipo="info" texto="Al guardar se borran los finales aprobados que cargaste y dejan de contar en tu promedio. Los aplazos se conservan." />
             )}
@@ -493,6 +501,13 @@ export default function DetalleMateria() {
             const parciales = evaluaciones.lista!.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
             const cargados = parciales.filter((e) => e.rendida && porcentajeEvaluacion(aEvaluacion(e)) != null).length;
             const firma = firmaGuardada != null ? `firmada con ${pct(firmaGuardada)}` : actual?.estado === 'firmada' ? 'ya firmada' : 'todavía no guardada';
+            // Solo de laboratorio (o sin parciales cargados en una con laboratorio): se habla del laboratorio.
+            if (!parciales.length && materia.tiene_laboratorio) {
+              const labs = evaluaciones.lista!.filter((e) => e.componente === 'laboratorio');
+              const labCargados = labs.filter((e) => e.rendida && porcentajeEvaluacion(aEvaluacion(e)) != null).length;
+              return <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Laboratorio: {labCargados ? 'nota cargada' : 'sin nota todavía'}. Firma: {firma}.</Text>;
+            }
+            if (!parciales.length) return <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Firma: {firma}.</Text>;
             return <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Parciales: {cargados} de {parciales.length} cargados. Firma: {firma}.</Text>;
           })()}
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
@@ -503,9 +518,17 @@ export default function DetalleMateria() {
                 <Text style={s.filaDetalle}>{evaluaciones.error ?? 'No pudimos cargar tus evaluaciones.'}</Text>
                 <Boton texto="Reintentar" variante="fantasma" compacto icono="refresh" onPress={() => setIntentoEvaluaciones((n) => n + 1)} estilo={{ marginTop: espacio.s }} />
               </View>
+            ) : evaluaciones.lista.length === 0 && esSoloLaboratorio(materia) ? (
+              // Solo de laboratorio (Art. 35): no lleva parciales de teoría.
+              <View style={{ paddingVertical: espacio.m }}>
+                <Text style={s.filaDetalle}>Esta materia es solo de laboratorio: cargá tu nota de laboratorio para la firma.</Text>
+                <Boton texto="Agregar mi laboratorio" variante="secundario" compacto icono="flask-outline" onPress={() => agregar('laboratorio')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+              </View>
             ) : evaluaciones.lista.length === 0 ? (
               <View style={{ paddingVertical: espacio.m }}>
-                <Text style={s.filaDetalle}>Todavía no cargaste parciales{materia.tiene_laboratorio ? ' ni el laboratorio' : ''}.</Text>
+                <Text style={s.filaDetalle}>{esSinClases(materia)
+                  ? 'Esta materia no tiene parciales en el plan. Si te toman alguna evaluación, cargala acá.'
+                  : `Todavía no cargaste parciales${materia.tiene_laboratorio ? ' ni el laboratorio' : ''}.`}</Text>
                 <Boton texto="Agregar evaluación" variante="fantasma" compacto icono="add" onPress={() => agregar()} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
               </View>
             ) : (
