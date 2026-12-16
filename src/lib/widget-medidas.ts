@@ -12,8 +12,13 @@
 export const LADO_BASE = 190;
 /** Hasta cuánto se agranda (más que esto ya se ve desproporcionado). */
 export const ESCALA_MAXIMA = 1.6;
-/** Lado menor de la pantalla, en dp, desde el que se considera tablet (el mismo corte que usa Android). */
-export const PANTALLA_TABLET = 600;
+/**
+ * Lado menor de la pantalla, en dp, desde el que se considera tablet. Android
+ * usa 600, pero el alto que llega no cuenta las barras del sistema: una tablet
+ * de 800x1280 a densidad 1,33 en horizontal informa unos 528. Los celulares en
+ * vertical no pasan de unos 480.
+ */
+export const PANTALLA_TABLET = 520;
 /**
  * Qué tanto acompaña la letra al tamaño: con 1 un widget del doble de lado
  * tendría letra del doble (y mostraría lo mismo que en el celular); con 0.6
@@ -29,16 +34,20 @@ export const ALTO_LINEA = 1.33;
  * rellenos; lo que va multiplicado por la letra son las líneas de texto.
  */
 const BORDE = 28; // relleno de 14 arriba y abajo
-const ENCABEZADO = 16; // una línea de 12
 const MARGEN = 4; // por si la fuente del celular es más alta
-/** Una clase de la lista: margen de 8 y dos líneas (14 + 11,5) a 1,33. */
-export const altoFila = (letra: number) => 8 + 34 * letra;
+/** El encabezado: una línea de 12 (16 con letra normal; crece con la letra del sistema). */
+export const altoEncabezado = (letra: number) => Math.max(16, 16 * letra);
+/**
+ * Una clase de la lista: margen de 8, dos líneas (14 + 11,5) a 1,33 y 2 dp
+ * para el redondeo a píxeles de cada texto (cada uno puede medir 1 o 2 px más).
+ */
+export const altoFila = (letra: number) => 10 + 34 * letra;
 /** El examen debajo de la lista: margen 6, relleno 14 y dos líneas (13 + 11). */
 export const altoExamen = (letra: number) => 20 + 32 * letra;
 /** El "Y 2 más hoy": margen 6 y una línea de 11. */
 export const altoNota = (letra: number) => 6 + 15 * letra;
 /** Lo de arriba del modo chico: encabezado, margen, título en dos líneas de 15, horario y aula de 11,5. */
-const altoChico = (letra: number) => BORDE + ENCABEZADO + MARGEN + 3 + (40 + 31) * letra;
+const altoChico = (letra: number) => BORDE + altoEncabezado(letra) + MARGEN + 3 + (40 + 31) * letra;
 /** Cada clase de más en el modo chico: margen de 6 (promedio) y una línea de 12. */
 export const altoLineaChica = (letra: number) => 6 + 16 * letra;
 
@@ -74,7 +83,7 @@ export interface OpcionesMedida {
   pantalla?: { ancho?: number; alto?: number };
 }
 
-/** Es pantalla de tablet: el lado menor mide 600 dp o más. */
+/** Es pantalla de tablet: el lado menor mide 520 dp o más (ver PANTALLA_TABLET). */
 export const esTablet = (pantalla?: { ancho?: number; alto?: number }) =>
   !!pantalla && Math.min(numero(pantalla.ancho, 0), numero(pantalla.alto, 0)) >= PANTALLA_TABLET;
 
@@ -94,7 +103,7 @@ export function medirWidget(ancho: number, alto: number, opciones: OpcionesMedid
 
   // En el modo ancho el examen va al costado, así que no le quita lugar a la lista.
   const examenAbajo = !!opciones.conExamen && modo === 'normal';
-  const libre = altoBase - BORDE - ENCABEZADO - MARGEN - (examenAbajo ? altoExamen(letra) : 0);
+  const libre = altoBase - BORDE - altoEncabezado(letra) - MARGEN - (examenAbajo ? altoExamen(letra) : 0);
   let filas = Math.floor(libre / altoFila(letra));
   // Si no entra ni una clase entera, mejor la versión chica.
   if (modo !== 'chico' && filas < 1) modo = 'chico';

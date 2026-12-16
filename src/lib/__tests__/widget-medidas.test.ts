@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALTO_LINEA, altoExamen, altoFila, altoNota, ESCALA_MAXIMA, esTablet, medirWidget, repartir } from '../widget-medidas.ts';
+import { ALTO_LINEA, altoEncabezado, altoExamen, altoFila, altoNota, ESCALA_MAXIMA, esTablet, medirWidget, repartir } from '../widget-medidas.ts';
 
 const celular = { ancho: 360, alto: 780 };
 const tablet = { ancho: 1280, alto: 800 };
@@ -34,14 +34,20 @@ test('sin dato de pantalla se toma como celular', () => {
   assert.equal(esTablet(undefined), false);
   assert.equal(esTablet({ ancho: 1280, alto: 0 }), false);
   assert.equal(esTablet({ ancho: 600, alto: 960 }), true);
+  // Tablet de 800x1280 a densidad 1,33 en horizontal: el alto llega sin las barras del sistema.
+  assert.equal(esTablet({ ancho: 960, alto: 528 }), true);
+  // Celulares en vertical y en horizontal (incluido uno con el tamaño de pantalla achicado).
+  assert.equal(esTablet({ ancho: 412, alto: 915 }), false);
+  assert.equal(esTablet({ ancho: 915, alto: 380 }), false);
+  assert.equal(esTablet({ ancho: 480, alto: 900 }), false);
 });
 
-test('el modo ancho nunca se activa en celulares (horizontal, pantalla achicada, plegable)', () => {
+test('el modo ancho nunca se activa en celulares (horizontal y con la pantalla achicada)', () => {
   for (const [a, h, pantalla] of [
     [460, 220, { ancho: 411, alto: 731 }],
     [640, 170, { ancho: 780, alto: 360 }],
     [720, 150, { ancho: 800, alto: 360 }],
-    [560, 220, { ancho: 590, alto: 700 }],
+    [470, 220, { ancho: 480, alto: 900 }],
   ] as const) {
     assert.notEqual(medirWidget(a, h, { conExamen: true, pantalla }).modo, 'ancho', `${a}x${h}`);
   }
@@ -74,7 +80,9 @@ test('las filas que se cuentan entran de verdad con líneas de 1,33 veces la let
   assert.equal(ALTO_LINEA, 1.33);
   // Alto real de cada parte con 1,33 por línea (mismas letras y márgenes que el widget).
   const real = {
-    fila: (l: number) => 8 + (14 + 11.5) * 1.33 * l,
+    // Margen de 8, dos líneas y 2 dp de redondeo a píxeles (hasta 2 px por texto en densidad 1,33).
+    fila: (l: number) => 8 + 2 + (14 + 11.5) * 1.33 * l,
+    encabezado: (l: number) => 12 * 1.33 * l,
     examen: (l: number) => 6 + 14 + (13 + 11) * 1.33 * l,
     nota: (l: number) => 6 + 11 * 1.33 * l,
   };
@@ -83,6 +91,7 @@ test('las filas que se cuentan entran de verdad con líneas de 1,33 veces la let
     assert.ok(altoExamen(l) >= real.examen(l), `examen ${l}`);
     assert.ok(altoNota(l) >= real.nota(l), `nota ${l}`);
     assert.ok(altoNota(l) <= altoFila(l), 'la nota entra en el lugar de una fila');
+    assert.ok(altoEncabezado(l) >= real.encabezado(l), `encabezado ${l}`);
   }
   // Barrido de tamaños: borde + encabezado + filas (+ examen) nunca pasa el alto del widget.
   for (const pantalla of [celular, tablet]) {
@@ -92,7 +101,7 @@ test('las filas que se cuentan entran de verdad con líneas de 1,33 veces la let
           for (const conExamen of [false, true]) {
             const m = medirWidget(a, h, { conExamen, tamañoLetra: l, pantalla });
             if (m.modo === 'chico') continue;
-            const usado = 28 + 12 * 1.33 + m.filas * real.fila(m.letra) + (conExamen && m.modo === 'normal' ? real.examen(m.letra) : 0);
+            const usado = 28 + real.encabezado(m.letra) + m.filas * real.fila(m.letra) + (conExamen && m.modo === 'normal' ? real.examen(m.letra) : 0);
             assert.ok(usado <= m.altoBase, `${a}x${h} letra ${l} examen ${conExamen}: ${usado.toFixed(1)} > ${m.altoBase.toFixed(1)}`);
           }
         }
