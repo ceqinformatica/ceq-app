@@ -9,6 +9,7 @@ import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
 import { almacenSeguro } from '../lib/almacenSeguro';
 import { borrarPin, comprobarPin, fijarCuentaPin, guardarPin, pinActivo, reiniciarIntentosPin, type ResultadoPin } from '../lib/pinGuardado';
 import { reiniciarTutorial } from '../lib/tutorial-diagrama';
+import { haySelectorAbierto } from '../lib/selector-propio';
 import { supabase } from '../lib/supabase';
 import type { Perfil } from '../lib/tipos-db';
 
@@ -43,6 +44,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const [errorPerfil, setErrorPerfil] = useState<string | null>(null);
   const [bloqueado, setBloqueado] = useState(false);
   const enFondoDesde = useRef<number | null>(null);
+  const fondoPorSelector = useRef(false);
   const sinConexionAlEmpezar = useRef(false);
   const usuarioActual = useRef<string | null>(null);
   // La cuenta con sesión, para saber cuándo alguien recién entra.
@@ -151,10 +153,16 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   // Vuelve a bloquear si la app estuvo en segundo plano un rato.
   useEffect(() => {
     const sub = AppState.addEventListener('change', async (estado) => {
-      if (estado === 'background') enFondoDesde.current = Date.now();
+      if (estado === 'background') {
+        enFondoDesde.current = Date.now();
+        // Salió a un selector de la app (un PDF, una foto): no se bloquea al volver.
+        fondoPorSelector.current = haySelectorAbierto();
+      }
       if (estado === 'active' && enFondoDesde.current) {
         const segundos = (Date.now() - enFondoDesde.current) / 1000;
         enFondoDesde.current = null;
+        // Hasta 3 minutos en el selector: más que eso, se pide el PIN igual.
+        if (fondoPorSelector.current && segundos < 180) return;
         if (sesion && segundos > BLOQUEO_TRAS_SEGUNDOS && (await hayBloqueo())) setBloqueado(true);
       }
     });

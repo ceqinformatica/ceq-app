@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
+import { conSelectorPropio } from '../lib/selector-propio';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -85,7 +86,7 @@ export default function ImportarExtracto() {
     eligiendoPdf.current = true;
     setError(null);
     try {
-      const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
+      const r = await conSelectorPropio(() => DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false }));
       if (r.canceled || !r.assets?.[0]) return;
       setPaso({ tipo: 'leyendo' });
       const texto = textoDePdf(await bytesDelPdf(r.assets[0]));

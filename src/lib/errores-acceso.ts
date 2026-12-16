@@ -35,3 +35,17 @@ export function traducirErrorAcceso(msg: string): string {
   const t = textoError(msg, GENERICO);
   return t === msg.trim() ? GENERICO : t;
 }
+
+/**
+ * Error de un enlace que vuelve a la app (confirmar la cuenta, entrar con
+ * Google): viene en la dirección (?error_description=…) o del canje del código.
+ */
+export function traducirErrorEnlace(msg: string): string {
+  const m = msg.toLowerCase();
+  if (esErrorDeRed(msg)) return `${SIN_CONEXION} Si ya confirmaste tu cuenta, iniciá sesión cuando tengas conexión; si no, pedí que te mandemos otro correo.`;
+  if (m.includes('code verifier') || m.includes('code_verifier') || m.includes('flow state'))
+    return 'Este enlace se abrió en otro dispositivo o ya se usó. Si ya confirmaste tu cuenta, iniciá sesión.';
+  if (m.includes('expired') || /\botp\b/.test(m) || m.includes('access_denied') || m.includes('access denied') || (m.includes('invalid') && m.includes('link')))
+    return 'El enlace venció o ya se usó. Si ya confirmaste tu cuenta, iniciá sesión; si no, pedí que te mandemos otro correo.';
+  return traducirErrorAcceso(msg);
+}

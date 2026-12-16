@@ -610,7 +610,7 @@ export function AvisoSinConexion({ texto: t }: { texto: string | null | undefine
   );
 }
 
-export function EstadoVacio({ icono, titulo, texto: t, accion }: { icono: NombreIcono; titulo: string; texto?: string; accion?: { texto: string; onPress: () => void } }) {
+export function EstadoVacio({ icono, titulo, texto: t, accion }: { icono: NombreIcono; titulo: string; texto?: string; accion?: { texto: string; onPress: () => void; cargando?: boolean } }) {
   return (
     <View style={s.vacio}>
       <View style={s.vacioIcono}>
@@ -618,7 +618,7 @@ export function EstadoVacio({ icono, titulo, texto: t, accion }: { icono: Nombre
       </View>
       <Text style={s.vacioTitulo}>{titulo}</Text>
       {t ? <Text style={s.vacioTexto}>{t}</Text> : null}
-      {accion && <Boton texto={accion.texto} onPress={accion.onPress} variante="secundario" compacto estilo={{ marginTop: espacio.l, alignSelf: 'center' }} />}
+      {accion && <Boton texto={accion.texto} onPress={accion.onPress} cargando={accion.cargando} variante="secundario" compacto estilo={{ marginTop: espacio.l, alignSelf: 'center' }} />}
     </View>
   );
 }

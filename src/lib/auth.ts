@@ -120,8 +120,17 @@ const canjes = new Map<string, Promise<string | null>>();
 export function canjearCodigo(code: string, flowId: string | null = null): Promise<string | null> {
   let canje = canjes.get(code);
   if (!canje) {
-    canje = supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined).then(({ error }) => (error ? error.message : null));
+    canje = supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined).then(
+      ({ error }) => (error ? error.message : null),
+      (e: unknown) => (e instanceof Error ? e.message : String(e)),
+    );
     canjes.set(code, canje);
+    // Si falló, se olvida del mapa. Ojo: supabase-js borra la clave PKCE ante
+    // cualquier fallo, así que ese mismo enlace no se puede reintentar; la
+    // persona tiene que iniciar sesión o pedir otro correo (N-C1).
+    void canje.then((e) => {
+      if (e && canjes.get(code) === canje) canjes.delete(code);
+    });
   }
   return canje;
 }
