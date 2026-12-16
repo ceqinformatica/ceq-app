@@ -6,7 +6,7 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { conAsistenciaSupuesta, conParcialesMinimos, esSinClases, esSoloLaboratorio, idPredefinido } from '../lib/firma-carga';
+import { conAsistenciaSupuesta, conParcialesMinimos, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, evaluarFirma, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
@@ -151,8 +151,8 @@ export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaborato
   const faltaAsistencia = [r.asistencia, r.asistenciaLab].some((x) => x != null && x.porcentaje != null && x.porcentaje < x.minimo);
   if (!r.firma && cumpleNotas && !sinLab && faltaAsistencia) {
     return bloqueo
-      ? 'Todavía no podés marcarla como firmada: la asistencia que contaste no llega al mínimo. Revisala en el detalle de la materia.'
-      : 'La marcaste como firmada, pero la asistencia que contaste no llega al mínimo. Mientras tanto figura como cursando: revisala en el detalle de la materia.';
+      ? 'Todavía no podés marcarla como firmada: la asistencia que cargaste no llega al mínimo. Revisala en el detalle de la materia.'
+      : 'La marcaste como firmada, pero la asistencia que cargaste no llega al mínimo. Mientras tanto figura como cursando: revisala en el detalle de la materia.';
   }
   return avisoFirmaSinRespaldo(f.evaluacionesDb, tieneLaboratorio, (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e), bloqueo)
     ?? (bloqueo
@@ -208,7 +208,7 @@ async function bajarFirmasSinRespaldo(estados: Map<string, EstadoEstudiante>, ma
       const m = materiasDb.find((x) => x.id === id);
       if (!f || !m) continue;
       const aviso = firmaSinRespaldo(f, reglaDe(reglas, id) ?? REGLA_POR_DEFECTO, m.tiene_laboratorio);
-      if (aviso) estados.set(id, { ...estados.get(id)!, estado: 'cursando', promedioFirma: null, avisoFirmaSinRespaldo: aviso, estadoGuardado: 'firmada' });
+      if (aviso) estados.set(id, estadoSinRespaldo(estados.get(id)!, aviso));
     }
   } catch {
     // Sin poder leer las notas se deja la firma como está guardada.

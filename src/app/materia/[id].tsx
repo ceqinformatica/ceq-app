@@ -1,12 +1,16 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { nombreEstadoMateria, nombreNivel, pct, SelectorEstado, type VistaMateria } from '../../components/academico';
 import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { BotonGlosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
+import { CampoAsistencia, type EstadoPendiente } from '../../components/asistencia-porcentaje';
+import { Confirmacion } from '../../components/Confirmacion';
+import { aplicarDeshacer, borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
+import { planDeshacer, type CopiaFirma } from '../../lib/deshacer-firma';
 import { faltaLaboratorio } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
@@ -14,7 +18,7 @@ import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, Estado
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, aEvaluacion, cargarFirmas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
 import { evaluarFirma, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
-import type { EvaluacionDb } from '../../lib/tipos-db';
+import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
 import { ASISTENCIA_CUMPLIDA, asistenciaSinMarcar, conAsistenciaSupuesta, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { usarDatos } from '../../datos/usarDatos';
@@ -111,6 +115,13 @@ export default function DetalleMateria() {
   }, [malla, id]);
 
   const firmaGuardada = actual?.promedioFirma ?? null;
+  // La firma guardada aunque hoy se muestre como cursando (una nota bajó del mínimo):
+  // con esa se ofrece Actualizar o Deshacer.
+  // Solo si la materia figura firmada (o aprobada), o está como cursando porque las notas
+  // dejaron de respaldar la firma: puesta a mano en Cursando no ofrece Actualizar.
+  const conFirma = actual?.estado === 'firmada' || actual?.estado === 'aprobada' || actual?.estadoGuardado === 'firmada';
+  const firmaRespaldo = conFirma ? firmaGuardada ?? actual?.promedioFirmaGuardado ?? null : null;
+  const sinRespaldoHoy = firmaRespaldo != null && actual?.estado !== 'firmada' && actual?.estado !== 'aprobada';
   const llegaAFirma = firmaGuardada != null || actual?.estado === 'firmada' || (firmaEstimada?.id === id && !!firmaEstimada.puede);
   // Cursando y Firma muestran lo mismo: las evaluaciones y la firma, sin un paso extra.
   const [verTablaFinal, setVerTablaFinal] = useState(false);
@@ -120,7 +131,7 @@ export default function DetalleMateria() {
   const estimar = verParciales || (vista === 'finales' && !seminario);
   // Las evaluaciones cargadas, para la lista de la pestaña Parciales.
   // Estados explícitos: cargando (null o de otra materia), lista, o error con reintento.
-  const [evaluaciones, setEvaluaciones] = useState<{ id: string; lista: EvaluacionDb[] | null; error?: string } | null>(null);
+  const [evaluaciones, setEvaluaciones] = useState<{ id: string; lista: EvaluacionDb[] | null; error?: string; asistencia?: AsistenciaDb | null; asistenciaLab?: AsistenciaDb | null } | null>(null);
   const [intentoEvaluaciones, setIntentoEvaluaciones] = useState(0);
   // Hoja de evaluación abierta: una para editar o 'nueva'.
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
@@ -138,6 +149,90 @@ export default function DetalleMateria() {
     setEditando('nueva');
   };
 
+  // Con la firma guardada: copia de cómo estaban las notas y la asistencia antes
+  // del primer cambio, para habilitar "Actualizar firma" y poder deshacer.
+  // Queda en el celular: sigue ahí aunque se salga de la app.
+  const [copia, setCopiaEstado] = useState<{ id: string; valor: CopiaFirma | null } | null>(null);
+  // Cada cambio local de la copia sube la versión: una lectura del almacenamiento que empezó
+  // antes no la pisa al llegar tarde.
+  const versionCopia = useRef(0);
+  const setCopia = (c: { id: string; valor: CopiaFirma | null }) => {
+    versionCopia.current += 1;
+    setCopiaEstado(c);
+  };
+  // Se vuelve a leer al volver a la pantalla: la copia también se hace desde el detalle de la firma.
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      let vivo = true;
+      const version = versionCopia.current;
+      const poner = (v: CopiaFirma | null) => {
+        if (vivo && versionCopia.current === version) setCopiaEstado({ id, valor: v });
+      };
+      leerCopiaFirma(id).then(poner).catch(() => poner(null));
+      return () => {
+        vivo = false;
+      };
+    }, [id]),
+  );
+  // Si la firma guardada cambió (o se borró) por otro lado, la copia ya no sirve:
+  // no se usa, y el próximo cambio la reemplaza.
+  const copiaGuardada = copia?.id === id ? copia.valor : null;
+  const copiaActual = copiaGuardada && firmaRespaldo != null && malla && Math.abs(copiaGuardada.firma - firmaRespaldo) < 0.5 ? copiaGuardada : null;
+  const antesDeCambiar = async () => {
+    if (!id || firmaRespaldo == null || copiaActual) return;
+    // Siempre se mira lo guardado antes de pisarlo: puede haber una copia hecha desde el detalle
+    // de la firma, o desde un render anterior que esta función todavía no ve (la memoria se
+    // actualiza en el acto al guardar la copia).
+    const hay = await leerCopiaFirma(id).catch(() => null);
+    if (hay && Math.abs(hay.firma - firmaRespaldo) < 0.5) {
+      setCopia({ id, valor: hay });
+      return;
+    }
+    if (evaluaciones?.id !== id || !evaluaciones.lista) return;
+    const nueva: CopiaFirma = { firma: firmaRespaldo, evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null };
+    setCopia({ id, valor: nueva });
+    await guardarCopiaFirma(id, nueva);
+  };
+  const plan = copiaActual && evaluaciones?.id === id && evaluaciones.lista
+    ? planDeshacer(copiaActual, { evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null })
+    : null;
+  const [confirmarDeshacerCambios, setConfirmarDeshacerCambios] = useState(false);
+  // Asistencia escrita que todavía no se guardó: mientras tanto no se guarda ni se deshace la firma.
+  const [pendientes, setPendientes] = useState<Record<string, EstadoPendiente>>({});
+  const asistenciaPendiente = Object.values(pendientes).some((p) => p != null);
+  const textoPendiente = Object.values(pendientes).includes('revisar') ? 'Tenés asistencia sin guardar: revisala arriba.' : 'Guardando tu asistencia…';
+  const marcarPendiente = (comp: string) => (p: EstadoPendiente) => setPendientes((x) => ((x[comp] ?? null) === p ? x : { ...x, [comp]: p }));
+  const [deshaciendo, setDeshaciendo] = useState(false);
+  const [msgDeshacer, setMsgDeshacer] = useState<string | null>(null);
+  const deshacerCambios = async () => {
+    if (!id || !plan) return;
+    setDeshaciendo(true);
+    setMsgDeshacer(null);
+    try {
+      await aplicarDeshacer(id, plan);
+      await borrarCopiaFirma(id);
+      setCopia({ id, valor: null });
+      // Lo deshecho se lee antes de volver a habilitar los campos: si no, un cambio en ese
+      // momento armaría la copia con la asistencia de antes de deshacer.
+      if (malla) {
+        const f = (await cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })).get(id);
+        if (f) setEvaluaciones({ id, lista: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null });
+      }
+      vibrar('exito');
+      setConfirmarDeshacerCambios(false);
+      setIntentoEvaluaciones((n) => n + 1);
+      recargar();
+    } catch (e) {
+      setConfirmarDeshacerCambios(false);
+      setMsgDeshacer(textoError(e, 'No se pudieron deshacer los cambios.'));
+      // Pudo quedar a medias: se vuelve a leer lo que hay.
+      setIntentoEvaluaciones((n) => n + 1);
+    } finally {
+      setDeshaciendo(false);
+    }
+  };
+
   useEffect(() => {
     if (!estimar || !malla || !id) return;
     let vivo = true;
@@ -146,7 +241,7 @@ export default function DetalleMateria() {
       .then((firmas) => {
         if (!vivo) return;
         const f = firmas.get(id);
-        setEvaluaciones({ id, lista: f?.evaluacionesDb ?? [] });
+        setEvaluaciones({ id, lista: f?.evaluacionesDb ?? [], asistencia: f?.asistencia ?? null, asistenciaLab: f?.asistenciaLab ?? null });
         if (!f) {
           if (estimar) setFirmaEstimada({ id, valor: null });
           return;
@@ -207,9 +302,14 @@ export default function DetalleMateria() {
   const guardarFirmaAhora = async (f: number) => {
     const yaFirmada = actual?.estado === 'firmada';
     // Con notas cargadas que no alcanzan, no se puede firmar a mano: se dice qué falta.
+    // También desde la tabla del final: con asistencia sin guardar se espera.
+    if (asistenciaPendiente) throw new Error('Esperá a que se guarde tu asistencia y probá de nuevo.');
     const motivo = malla ? await motivoNoPuedeFirmar(id!, malla.reglas, materia?.tiene_laboratorio ?? false) : null;
     if (motivo) throw new Error(motivo);
     await guardarFirma(id!, f);
+    // Firma nueva guardada: lo de antes ya no se deshace.
+    setCopia({ id: id!, valor: null });
+    await borrarCopiaFirma(id!).catch(() => {});
     recargar();
     // Recién firmada: si tiene clases en la agenda, preguntar si ya terminaron.
     if (!yaFirmada && actual?.estado !== 'aprobada') {
@@ -224,7 +324,16 @@ export default function DetalleMateria() {
     setGuardandoFirmaDirecta(true);
     setMsgFirmaDirecta(null);
     try {
-      for (const comp of sinMarcar) await guardarAsistencia(id!, comp, { ...ASISTENCIA_CUMPLIDA });
+      if (sinMarcar.length && malla) {
+        // Se vuelve a leer: si la asistencia se escribió recién, no se pisa con la cumplida.
+        const hoy = (await cargarFirmas([id!], { materias: malla.materiasDb, reglas: malla.reglas })).get(id!);
+        const cambio = sinMarcar.some((comp) => !asistenciaSinMarcar(aAsistencia((comp === 'teoria' ? hoy?.asistencia : hoy?.asistenciaLab) ?? null)));
+        if (cambio) {
+          setIntentoEvaluaciones((n) => n + 1);
+          throw new Error('Tu asistencia cambió recién. Revisá el resultado y volvé a tocar el botón.');
+        }
+        for (const comp of sinMarcar) await guardarAsistencia(id!, comp, { ...ASISTENCIA_CUMPLIDA });
+      }
       await guardarFirmaAhora(f);
       vibrar('exito');
     } catch (e) {
@@ -325,7 +434,7 @@ export default function DetalleMateria() {
         </View>
         <Text style={[texto.titulo, { color: colores.marino }]} accessibilityRole="header">{materia.nombre}</Text>
         <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-          {[nombreNivel(materia.semestre), materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' · ')}
+          {[nombreNivel(materia.semestre), materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' - ')}
         </Text>
       </Tarjeta>
 
@@ -570,6 +679,30 @@ export default function DetalleMateria() {
               <Boton texto="Agregar mi laboratorio" variante="secundario" compacto icono="flask-outline" onPress={() => agregar('laboratorio')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
             </Tarjeta>
           )}
+          {/* Asistencia a teoría y a laboratorio: se escribe el porcentaje; vacía = se da por cumplido el mínimo. */}
+          {evaluaciones?.id === materia.id && evaluaciones.lista && malla && (() => {
+            const regla = reglaDe(malla.reglas, materia.id) ?? REGLA_POR_DEFECTO;
+            const soloLab = esSoloLaboratorio(materia);
+            const conLab = usaLaboratorio(evaluaciones.lista, materia.tiene_laboratorio) && regla.minimoAsistenciaLab != null;
+            if (soloLab && !conLab) return null;
+            const alGuardar = (a: AsistenciaDb) => {
+              setEvaluaciones((e) => (e?.id === materia.id ? { ...e, ...(a.componente === 'teoria' ? { asistencia: a } : { asistenciaLab: a }) } : e));
+              setIntentoEvaluaciones((n) => n + 1);
+              // El estado de la materia (firma con o sin respaldo) depende de la asistencia: se recarga.
+              recargar();
+            };
+            return (
+              <Tarjeta estilo={{ marginTop: espacio.m, paddingBottom: 0 }}>
+                <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, marginBottom: espacio.s }]}>Asistencia</Text>
+                {!soloLab && (
+                  <CampoAsistencia key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('teoria')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
+                )}
+                {conLab && (
+                  <CampoAsistencia key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('laboratorio')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
+                )}
+              </Tarjeta>
+            );
+          })()}
           {/* Regu y Recu directos: sin pasar por Agregar y elegir el tipo. */}
           {evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
             const lista = evaluaciones.lista!;
@@ -605,13 +738,14 @@ export default function DetalleMateria() {
             );
           })()}
           {/* Guardar firma se ve siempre (sin firma guardada): activo cuando se puede, y si no, dice qué falta. */}
-          {firmaGuardada == null && (() => {
+          {firmaRespaldo == null && (() => {
             const f = firmaEstimada?.id === materia.id ? firmaEstimada : null;
-            const puede = !!f && !f.error && f.valor != null && !!f.puede;
-            const motivo = !f ? 'Calculando tu firma…'
+            const puede = !!f && !f.error && f.valor != null && !!f.puede && !asistenciaPendiente;
+            const motivo = asistenciaPendiente ? textoPendiente
+              : !f ? 'Calculando tu firma…'
               : f.error ? 'No pudimos calcular tu firma ahora. Revisá tu conexión y volvé a entrar.'
               : f.valor == null ? `Cargá todas tus notas${esSoloLaboratorio(materia) ? ' del laboratorio' : materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`
-              : f.faltaAsistencia ? 'Tus notas alcanzan, pero la asistencia que cargaste no llega al mínimo. Revisala para poder guardar la firma.'
+              : f.faltaAsistencia ? 'Tus notas alcanzan, pero la asistencia que pusiste no llega al mínimo. Revisala arriba para poder guardar la firma.'
               : f.completa ? 'Con estas notas todavía no llegás al mínimo para la firma.'
               : `Cargá todas tus notas${esSoloLaboratorio(materia) ? ' del laboratorio' : materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`;
             const hastaAhora = !puede && !!f && !f.error && f.valor != null && !f.completa && !f.faltaAsistencia;
@@ -636,34 +770,78 @@ export default function DetalleMateria() {
                   <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Damos por cumplida la asistencia mínima.</Text>
                 )}
                 {!puede && motivo ? <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{motivo}</Text> : null}
-                {!puede && f?.faltaAsistencia ? <Enlace texto="Revisar mi asistencia" onPress={() => router.push(`/firma/${materia.id}`)} /> : null}
               </>
             );
           })()}
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
-          {/* Con firma ya guardada: si los parciales cambiaron, se avisa en vez de dejar un número viejo. */}
-          {(firmaGuardada != null || actual?.estado === 'firmada') && firmaEstimada?.id === materia.id && !firmaEstimada.error && evaluaciones?.id === materia.id && evaluaciones.lista && (() => {
-            const f = firmaEstimada;
-            // Firmada pero con parciales o laboratorio sin cargar: la firma no tiene respaldo en las notas.
-            // Solo se compara con todos los parciales cargados: con alguno pendiente el promedio es parcial.
-            const distinta = firmaGuardada != null && !!f.completa && f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
-            if (distinta && f.puede && firmaGuardada != null) {
-              return (
-                <Tarjeta estilo={{ marginTop: espacio.m }}>
-                  <Text style={s.cuerpo}>Tu firma guardada ya no coincide</Text>
-                  <Text style={[s.filaDetalle, { marginTop: 4 }]}>Con tus parciales de hoy la firma da {pct(f.valor!)}, pero tenés guardada {pct(firmaGuardada)}.</Text>
-                  <Boton texto={`Actualizar a ${pct(f.valor!)}`} icono="refresh" compacto cargando={guardandoFirmaDirecta} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} onPress={() => guardarFirmaDirecta(f.valor!, f.sinMarcar)} />
-                </Tarjeta>
-              );
-            }
-            if (distinta && firmaGuardada != null) {
-              return <Mensaje tipo="info" texto={`Con tus parciales de hoy no llegás a la firma, pero tenés guardada ${pct(firmaGuardada)}. Si cambiaste una nota por error, corregila.`} />;
-            }
-            if (evaluaciones.lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !evaluaciones.lista.some(esRegularizacion)) {
-              return <Mensaje tipo="info" texto={`Marcaste que faltaste a un parcial: tu firma guardada${firmaGuardada != null ? ` (${pct(firmaGuardada)})` : ''} puede no ser la actual. Cargá tu Regu para actualizarla.`} />;
-            }
-            return null;
+          {/* Con firma guardada el botón sigue a la vista: bloqueado mientras no cambies nada, y
+              "Actualizar firma" cuando cambiaste una nota o tu asistencia (con Deshacer al lado). */}
+          {firmaRespaldo != null && (() => {
+            const f = firmaEstimada?.id === materia.id && !firmaEstimada.error ? firmaEstimada : null;
+            const distinta = !!f && !!f.completa && f.valor != null && Math.abs(f.valor - firmaRespaldo) >= 0.5;
+            const cambio = !!plan?.hayCambios || distinta;
+            const puede = cambio && !!f && f.valor != null && !!f.puede && !asistenciaPendiente;
+            const textoBoton = !cambio && !sinRespaldoHoy ? `Firma guardada (${pct(firmaRespaldo)})` : puede ? `Actualizar firma (${pct(f!.valor)})` : 'Actualizar firma';
+            const detalle = asistenciaPendiente
+              ? textoPendiente
+              : !cambio && sinRespaldoHoy
+              ? `Tenés guardada ${pct(firmaRespaldo)}, pero hoy no la respaldan tus notas.`
+              : !cambio
+              ? 'Si cambiás una nota o tu asistencia, se habilita para actualizarla.'
+              : puede
+                ? `Tenés guardada ${pct(firmaRespaldo)}.`
+                : !f
+                  ? `Tenés guardada ${pct(firmaRespaldo)}. Calculando tu firma con los cambios…`
+                  : f.faltaAsistencia
+                    ? `Tenés guardada ${pct(firmaRespaldo)}, pero con la asistencia que pusiste no llegás al mínimo.`
+                    : f.valor == null || !f.completa
+                      ? `Tenés guardada ${pct(firmaRespaldo)}. Para actualizarla, cargá todas tus notas.`
+                      : `Tenés guardada ${pct(firmaRespaldo)}, pero con tus notas de hoy no llegás a la firma.`;
+            return (
+              <>
+                <Boton
+                  texto={textoBoton}
+                  icono="ribbon-outline"
+                  onPress={() => { if (puede) guardarFirmaDirecta(f!.valor!, f!.sinMarcar); }}
+                  cargando={guardandoFirmaDirecta}
+                  deshabilitado={!puede}
+                  estilo={{ marginTop: espacio.m }}
+                />
+                <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{detalle}</Text>
+                {puede && !!f!.sinMarcar?.length && (
+                  <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Damos por cumplida la asistencia mínima.</Text>
+                )}
+                {plan?.hayCambios && (plan.deshacible ? (
+                  <Boton
+                    texto="Deshacer cambios"
+                    icono="arrow-undo"
+                    variante="secundario"
+                    onPress={() => setConfirmarDeshacerCambios(true)}
+                    deshabilitado={guardandoFirmaDirecta || deshaciendo || asistenciaPendiente}
+                    estilo={{ marginTop: espacio.s }}
+                  />
+                ) : (
+                  <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Este cambio incluye tu Recu o tu Regu: para deshacerlo, editá esa evaluación.</Text>
+                ))}
+                {msgDeshacer && <Mensaje tipo="error" texto={msgDeshacer} />}
+                <Confirmacion
+                  visible={confirmarDeshacerCambios}
+                  titulo="¿Deshacer los cambios?"
+                  detalle={`Tus notas y tu asistencia vuelven a como estaban cuando guardaste tu firma de ${pct(copiaActual?.firma ?? firmaRespaldo)}.`}
+                  textoBoton="Deshacer"
+                  icono="arrow-undo"
+                  cargando={deshaciendo}
+                  onConfirmar={deshacerCambios}
+                  onCancelar={() => setConfirmarDeshacerCambios(false)}
+                />
+              </>
+            );
           })()}
+          {/* Faltó a un parcial y no cargó la Regu: la firma guardada puede no ser la actual. */}
+          {(firmaGuardada != null || actual?.estado === 'firmada') && evaluaciones?.id === materia.id && evaluaciones.lista
+            && evaluaciones.lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !evaluaciones.lista.some(esRegularizacion) && (
+            <Mensaje tipo="info" texto={`Marcaste que faltaste a un parcial: tu firma guardada${firmaGuardada != null ? ` (${pct(firmaGuardada)})` : ''} puede no ser la actual. Cargá tu Regu para actualizarla.`} />
+          )}
           <FormEvaluacion
             visible={editando != null}
             evaluacion={editando === 'nueva' ? null : editando}
@@ -672,6 +850,7 @@ export default function DetalleMateria() {
             onCerrar={() => setEditando(null)}
             tipoNuevo={tipoNuevo}
             permiteFalte
+            antesDeGuardar={antesDeCambiar}
             onGuardado={(op) => {
               vibrar('exito');
               setIntentoEvaluaciones((n) => n + 1);

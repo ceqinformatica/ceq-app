@@ -383,3 +383,18 @@ export function requisitosIncumplidos(r: ResultadoFirma): RequisitoFirma[] {
   if (sinAsistencia(r.asistenciaLab)) res.push('asistenciaLab');
   return res;
 }
+
+/**
+ * Lo que pide la firma según la regla (Art. 43), un requisito por cuadro:
+ * teoría, laboratorio, asistencia a teoría y asistencia a laboratorio. Los
+ * de laboratorio solo aparecen si la regla los pide.
+ */
+export function requisitosFirma(r: ReglaFirma): { clave: RequisitoFirma; titulo: string; minimo: number; detalle: string }[] {
+  const lista: { clave: RequisitoFirma; titulo: string; minimo: number; detalle: string }[] = [
+    { clave: 'teoria', titulo: 'Teoría', minimo: r.minimoTeoria, detalle: 'promedio de tus parciales' },
+  ];
+  if (r.minimoLaboratorio != null) lista.push({ clave: 'laboratorio', titulo: 'Laboratorio', minimo: r.minimoLaboratorio, detalle: 'si la materia lo tiene' });
+  lista.push({ clave: 'asistencia', titulo: 'Asistencia a teoría', minimo: r.minimoAsistencia, detalle: 'de las clases de teoría' });
+  if (r.minimoAsistenciaLab != null) lista.push({ clave: 'asistenciaLab', titulo: 'Asistencia a laboratorio', minimo: r.minimoAsistenciaLab, detalle: 'si la materia lo tiene' });
+  return lista;
+}

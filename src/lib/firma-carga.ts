@@ -33,9 +33,43 @@ export const asistenciaSinMarcar = (a: AsistenciaNum | null | undefined): boolea
 export const conAsistenciaSupuesta = (a: AsistenciaNum | null | undefined): AsistenciaNum | null =>
   asistenciaSinMarcar(a) ? { clasesDictadas: 1, clasesAsistidas: 1, clasesTotales: 0 } : (a ?? null);
 
-/** Asistencia contada a mano (clases dictadas y asistidas), no con la casilla. */
-export function esAsistenciaContada(a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null } | null | undefined): boolean {
-  return !!a && a.clases_dictadas > 0 && !esAsistenciaCumplida(a);
+type AsistenciaFila = { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null };
+
+/**
+ * Asistencia escrita como porcentaje en la pantalla de la materia (ej. 85,5 %).
+ * Se guarda como décimas sobre 1000 (855 de 1000) con total 0: igual que la
+ * casilla, el total 0 la separa de una asistencia contada a mano.
+ */
+export const ESCALA_PORCENTAJE = 1000;
+
+export function asistenciaDePorcentaje(p: number): AsistenciaFila {
+  const acotado = Math.min(100, Math.max(0, p));
+  return { clases_dictadas: ESCALA_PORCENTAJE, clases_asistidas: Math.round(acotado * (ESCALA_PORCENTAJE / 100)), clases_totales: 0 };
+}
+
+export function esAsistenciaPorcentaje(a: AsistenciaFila | null | undefined): boolean {
+  return !!a && a.clases_dictadas === ESCALA_PORCENTAJE && a.clases_totales === 0;
+}
+
+/** El porcentaje escrito (con un decimal), o null si la asistencia no se guardó como porcentaje. */
+export function porcentajeEscrito(a: AsistenciaFila | null | undefined): number | null {
+  return esAsistenciaPorcentaje(a) ? Math.round(a!.clases_asistidas) / (ESCALA_PORCENTAJE / 100) : null;
+}
+
+/**
+ * "85", "85,5" o "85.5" → 85.5. Vacío → null (se da por cumplido el mínimo).
+ * Lo que no es un número de 0 a 100 → 'invalido'.
+ */
+export function leerPorcentajeAsistencia(t: string): number | null | 'invalido' {
+  const limpio = t.trim().replace('%', '').trim().replace(',', '.');
+  if (limpio === '') return null;
+  const n = Number(limpio);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : 'invalido';
+}
+
+/** Asistencia contada a mano (clases dictadas y asistidas), no con la casilla ni como porcentaje. */
+export function esAsistenciaContada(a: AsistenciaFila | null | undefined): boolean {
+  return !!a && a.clases_dictadas > 0 && !esAsistenciaCumplida(a) && !esAsistenciaPorcentaje(a);
 }
 
 /**
@@ -116,3 +150,11 @@ export function conParcialesMinimos<T extends { id: string; nombre: string; comp
 
 /** Id de un parcial predefinido (no existe en la base). */
 export const idPredefinido = (orden: number) => `${PREFIJO}${orden}`;
+
+/**
+ * Firma guardada que las notas ya no respaldan: se muestra como cursando, pero se
+ * conserva lo guardado (estado y promedio) para Deshacer, Actualizar y el aviso.
+ */
+export function estadoSinRespaldo<E extends { estado: EstadoMateria; promedioFirma?: number | null }>(e: E, aviso: string): E & { avisoFirmaSinRespaldo: string; estadoGuardado: EstadoMateria; promedioFirmaGuardado: number | null } {
+  return { ...e, estado: 'cursando', promedioFirma: null, avisoFirmaSinRespaldo: aviso, estadoGuardado: 'firmada', promedioFirmaGuardado: e.promedioFirma ?? null };
+}
