@@ -6,6 +6,7 @@ import { Boton, BotonIcono, CabeceraMarca, Fila, Mensaje, Pantalla, s, Seccion, 
 import { useSesion } from '../context/SesionProvider';
 import { db, MODO_DEMO } from '../datos/demo';
 import { eliminarCuenta, salir } from '../lib/auth';
+import { CORREO_CONTACTO } from '../lib/legal';
 import { confirmarAccion } from '../lib/confirmar';
 import { HojaGlosario } from '../components/Glosario';
 import { registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
@@ -20,7 +21,8 @@ import { useRecorrido } from '../context/RecorridoProvider';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** El mismo correo que ya aparece en los mensajes de error de la app. */
-const CORREO_SOPORTE = 'informatica@ceq-una.com';
+/** Mismo correo que la política y los términos. */
+const CORREO_SOPORTE = CORREO_CONTACTO;
 const VERSION_APP = Constants.expoConfig?.version ?? '';
 
 export default function Perfil() {

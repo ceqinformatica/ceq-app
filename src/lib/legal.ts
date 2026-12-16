@@ -41,10 +41,10 @@ export const PRIVACIDAD: DocumentoLegal = {
     {
       titulo: 'Qué datos usamos',
       puntos: [
-        'Al iniciar sesión con Google o con correo: tu nombre, tu correo electrónico y tu foto de perfil. No accedemos a tu Gmail, tu Drive ni a ningún otro dato de tu cuenta de Google.',
+        'Al iniciar sesión con correo, con Google o con Microsoft (si está habilitado): tu nombre, tu correo electrónico y tu foto de perfil. No accedemos a tu Gmail, tu Drive, tu Outlook ni a ningún otro dato de esas cuentas.',
         'Lo que cargás vos en la app: carrera y plan, año de ingreso, materias aprobadas y sus notas, evaluaciones, asistencia, horario, eventos y recordatorios.',
         'Si sos socio del CEQ: los datos de tu carnet (nombre, cédula, número de socio, vigencia y foto).',
-        'Si pedís tu carnet desde la app: el nombre, la cédula, la vigencia y la foto del carnet físico que mandás para que el CEQ la revise.',
+        'Si pedís tu carnet desde la app: el nombre, la cédula, la vigencia y la foto del carnet físico que mandás para que el CEQ la revise. La foto se guarda hasta que borres tu cuenta.',
         'Si importás tu extracto de notas: el archivo se lee en tu celular una sola vez para cargar tus materias y no se guarda.',
         'Si activás las notificaciones: un identificador de tu celular para enviarte avisos y recordatorios. Se borra al cerrar sesión.',
         'Si mandás una sugerencia o votás en una encuesta: el texto de la sugerencia y tu voto.',
@@ -53,31 +53,38 @@ export const PRIVACIDAD: DocumentoLegal = {
     {
       titulo: 'Para qué los usamos',
       parrafos: [
-        'Solo para que la app funcione para vos: mostrar tu progreso, calcular tu firma y tus promedios, y avisarte de fechas importantes. No vendemos ni compartimos tus datos con terceros, no los usamos para publicidad y no los mostramos a otros estudiantes.',
+        'Solo para que la app funcione para vos: mostrar tu progreso, calcular tu firma y tus promedios, y avisarte de fechas importantes. No vendemos tus datos, no los usamos para publicidad y no los mostramos a otros estudiantes. Solo los ven las personas y los servicios que se explican abajo.',
       ],
     },
     {
       titulo: 'Quién puede verlos',
       parrafos: [
         'Tus datos académicos (notas, evaluaciones, asistencia, horario y agenda) solo los ves vos.',
-        'Las personas que administran la app en el CEQ pueden ver los datos de tu cuenta para dar soporte: nombre, correo, cédula, carrera, plan, año de ingreso, fecha de registro, último ingreso y si tu carnet está vigente. No ven tus notas.',
-        'Las solicitudes de carnet, con su foto, las revisa la administración del CEQ. Quien verifica carnets para el CEQ ve, al escanear el tuyo, tu nombre, número de socio, cédula, carrera, vigencia y foto.',
-        'Las sugerencias que envíes las lee la comisión del CEQ. Las encuestas son anónimas: se guarda que votaste, pero no qué votaste.',
+        'Las personas que administran la app en el CEQ pueden ver los datos de tu cuenta para dar soporte: nombre, correo, cédula, carrera, plan, año de ingreso, fecha de registro, último ingreso y si tu carnet está vigente. Si sos socio, también ven tus datos de socio y la foto de tu carnet, y revisan las solicitudes de carnet con su foto. No ven tus notas.',
+        'Para verificar carnets, el CEQ habilita cuentas de validación: personas del CEQ y también comercios. Quien valida puede escanear tu QR o buscarte por número de socio o por cédula, y ve tu nombre, número de socio, cédula, carrera, vigencia y foto. Cada consulta queda registrada, y las búsquedas a mano tienen un límite por hora.',
+        'Las sugerencias que envíes las lee la comisión del CEQ. En las encuestas, nadie en la app puede ver qué votaste: la app guarda por separado que votaste y el voto.',
       ],
     },
     {
       titulo: 'Dónde se guardan',
       parrafos: [
-        'En servidores de Supabase, con acceso protegido por usuario. Las notificaciones se envían con el servicio de notificaciones de Expo, y los correos de la app (confirmar la cuenta o recuperar la contraseña) salen por un servicio de envío de correos.',
+        'En servidores de Supabase, con acceso protegido por usuario. Para funcionar, la app usa además estos servicios: Google o Microsoft, si entrás con esas cuentas; el servicio de notificaciones de Expo, que las entrega a través de Google (Android) o Apple (iPhone); y Brevo, que envía los correos de la app, como confirmar la cuenta o recuperar la contraseña. Estos servicios pueden guardar los datos en servidores fuera de Paraguay.',
         'El PIN y el desbloqueo con huella o rostro funcionan en tu propio teléfono y no se envían a ningún servidor.',
       ],
     },
     {
       titulo: 'Borrar tus datos',
       parrafos: [
-        'Podés borrar tu cuenta en cualquier momento desde la app: en Perfil, bajá hasta el final y tocá Eliminar mi cuenta. Se borran al instante tu perfil, tus materias, notas, evaluaciones, finales, horario, agenda y recordatorios, los celulares registrados para notificaciones y las fotos de carnet que subiste. No se pueden recuperar.',
+        'Podés borrar tu cuenta en cualquier momento desde la app: en Perfil, bajá hasta el final y tocá Eliminar mi cuenta. Se borran tu perfil, tus materias, notas, evaluaciones, finales, horario, agenda y recordatorios, y los celulares registrados para notificaciones. No se pueden recuperar.',
+        'Las fotos de carnet que subiste las borra la app desde tu celular en ese mismo momento. Si eso falla (por ejemplo, sin conexión), pueden quedar guardadas: escribinos y las borramos. El registro de los últimos envíos de notificaciones se borra solo en 2 días.',
         'Las sugerencias que enviaste y tus votos quedan, pero sin ningún dato que te identifique. Si sos socio, el CEQ conserva tus datos en su padrón de socios (nombre, cédula, número de socio y vigencia), ya sin unirlos a ninguna cuenta.',
         `Si ya no tenés la app, escribí a ${CORREO_CONTACTO} desde el mismo correo con el que entrás, con el asunto "Eliminar mi cuenta". La borramos dentro de los 30 días y te avisamos por correo.`,
+      ],
+    },
+    {
+      titulo: 'Ver y corregir tus datos',
+      parrafos: [
+        `Casi todo lo que guardamos lo cargaste vos y lo podés ver y cambiar en la app. Para ver o corregir algo que no puedas cambiar vos, como tus datos de socio, escribí a ${CORREO_CONTACTO}.`,
       ],
     },
     {
@@ -92,7 +99,7 @@ export const TERMINOS: DocumentoLegal = {
   actualizado: '16 de diciembre de 2026',
   revisado: false,
   intro:
-    'Estos términos explican cómo se usa Portal CEQ, la app del Centro de Estudiantes de Química (CEQ) de la Facultad de Ciencias Químicas de la Universidad Nacional de Asunción, y qué podés esperar de ella.',
+    'Estos términos explican cómo se usa Portal CEQ, la app del Centro de Estudiantes de Química (CEQ) de la Facultad de Ciencias Químicas de la Universidad Nacional de Asunción, y qué podés esperar de ella. Al crear tu cuenta, aceptás estos términos.',
   secciones: [
     {
       titulo: 'Qué es Portal CEQ',
@@ -137,12 +144,22 @@ export const TERMINOS: DocumentoLegal = {
       ],
     },
     {
+      titulo: 'Responsabilidad',
+      parrafos: [
+        'El CEQ no se hace responsable por decisiones que tomes solo a partir de los cálculos o las fechas de la app, ni por los datos que cargues mal, ni por los momentos en que la app no funcione. Antes de un trámite o un examen, confirmá en la Facultad.',
+      ],
+    },
+    {
       titulo: 'Tus datos',
       parrafos: ['Cómo usamos y cuidamos tus datos está en la Política de privacidad, que podés leer desde la pantalla de inicio de sesión o desde tu Perfil.'],
     },
     {
       titulo: 'Cambios en estos términos',
       parrafos: ['Si cambiamos estos términos, lo avisamos en la app y actualizamos la fecha de arriba.'],
+    },
+    {
+      titulo: 'Ley aplicable',
+      parrafos: ['Estos términos se rigen por las leyes de la República del Paraguay.'],
     },
     {
       titulo: 'Contacto',

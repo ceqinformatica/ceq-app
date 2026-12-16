@@ -39,3 +39,17 @@ test('la política cuenta qué se borra y qué se conserva al eliminar la cuenta
   assert.match(texto, /fotos de carnet/);
   assert.match(texto, /padrón de socios/);
 });
+
+test('la política nombra los servicios externos y a quién valida carnets', () => {
+  const texto = textosDe(PRIVACIDAD).join(' ');
+  for (const palabra of ['Supabase', 'Expo', 'Google', 'Apple', 'Microsoft', 'Brevo', 'fuera de Paraguay', 'comercios', 'cédula', 'queda registrada']) {
+    assert.ok(texto.includes(palabra), palabra);
+  }
+  assert.ok(!/al instante/i.test(texto), 'el borrado de fotos depende del celular: no prometer "al instante"');
+});
+
+test('los términos dicen que se aceptan al crear la cuenta y qué ley se aplica', () => {
+  const texto = textosDe(TERMINOS).join(' ');
+  assert.match(texto, /Al crear tu cuenta, aceptás/);
+  assert.match(texto, /República del Paraguay/);
+});

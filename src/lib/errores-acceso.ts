@@ -4,11 +4,12 @@
  * los de red y los técnicos. Sin dependencias de Supabase, para probarlo.
  */
 import { esErrorDeRed, SIN_CONEXION, textoError } from './errores.ts';
+import { CORREO_CONTACTO } from './legal.ts';
 
 export const CORREO_SIN_CONFIRMAR = 'Confirmá tu correo antes de entrar. Revisá tu bandeja y la carpeta de spam.';
 
 const GENERICO = 'No se pudo completar. Probá de nuevo.';
-const CONTACTO = 'informatica@ceq-una.com';
+const CONTACTO = CORREO_CONTACTO;
 
 export function traducirErrorAcceso(msg: string): string {
   const m = msg.toLowerCase();

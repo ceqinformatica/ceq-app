@@ -9,6 +9,7 @@ import { biometriaActiva, biometriaDisponible, verificarIdentidad } from '../lib
 import { correoValido, metodosDeCuenta, mismoCorreo } from '../lib/recuperacion';
 import { colores, crearEstilos, espacio, fondos, fuentes } from '../tema';
 import { Boton, Campo, Mensaje, s } from './ui';
+import { CORREO_CONTACTO } from '../lib/legal';
 
 /**
  * "Olvidé mi PIN": la persona confirma que es la dueña de la cuenta (con la
@@ -212,7 +213,7 @@ export function ConfirmarCuenta({ onConfirmado, onCancelar }: { onConfirmado: ()
         </View>
       )}
 
-      {ninguno && <Mensaje tipo="info" texto="No encontramos otra forma de confirmar tu cuenta. Escribinos a informatica@ceq-una.com y te ayudamos a crear un PIN nuevo." />}
+      {ninguno && <Mensaje tipo="info" texto={`No encontramos otra forma de confirmar tu cuenta. Escribinos a ${CORREO_CONTACTO} y te ayudamos a crear un PIN nuevo.`} />}
       <Mensaje texto={error} />
 
       <Boton texto="Volver al PIN" variante="fantasma" onPress={onCancelar} deshabilitado={cargando != null && cargando !== 'enlace'} estilo={{ marginTop: espacio.s }} />
