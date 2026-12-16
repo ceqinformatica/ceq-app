@@ -1,3 +1,4 @@
+import { CORREO_CONTACTO } from './legal.ts';
 /**
  * Mensajes de error para mostrar: los fallos de red y los errores técnicos
  * de la base (en inglés) se pasan a un texto claro en castellano. Los
@@ -17,7 +18,7 @@ const TECNICOS: [RegExp, string][] = [
   // Respuestas HTTP sin detalle (N-B17): el servidor falló o no aceptó el pedido.
   [/^(internal server error|bad gateway|service unavailable|gateway time-?out)$|\b(500|502|503|504)\b.*error/i, 'El servidor tuvo un problema. Probá de nuevo en un rato.'],
   [/^bad request$|^not acceptable$|^unprocessable entity$/i, 'No se pudo completar. Probá de nuevo.'],
-  [/invalid api key|no api key/i, 'La app no se pudo conectar con el servidor. Actualizala o escribí a informatica@ceq-una.com.'],
+  [/invalid api key|no api key/i, `La app no se pudo conectar con el servidor. Actualizala o escribí a ${CORREO_CONTACTO}.`],
 ];
 
 /**
