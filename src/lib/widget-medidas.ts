@@ -1,9 +1,10 @@
 /**
  * Medidas del widget de la pantalla de inicio según el tamaño que le da
- * Android. El diseño está pensado para un widget de 2x2 en un celular (unos
- * 190 dp de lado): en una tablet el mismo widget mide el doble o más, así que
- * todo (letra, márgenes, íconos) se agranda en proporción en vez de quedar
- * chiquito en una esquina. Cuando sobra ancho se usan dos columnas.
+ * Android. El diseño está pensado para un celular. En una tablet el mismo
+ * widget mide el doble o más, así que ahí todo (letra, márgenes, íconos) se
+ * agranda en proporción en vez de quedar chiquito en una esquina, y cuando
+ * sobra ancho se usan dos columnas. En un celular nada se agranda, aunque el
+ * widget sea grande (un 4x4 sigue mostrando la lista).
  * Sin dependencias para poder probarlo con node --test.
  */
 
@@ -11,6 +12,8 @@
 export const LADO_BASE = 190;
 /** Hasta cuánto se agranda (más que esto ya se ve desproporcionado). */
 export const ESCALA_MAXIMA = 1.6;
+/** Lado menor de la pantalla, en dp, desde el que se considera tablet (el mismo corte que usa Android). */
+export const PANTALLA_TABLET = 600;
 /**
  * Qué tanto acompaña la letra al tamaño: con 1 un widget del doble de lado
  * tendría letra del doble (y mostraría lo mismo que en el celular); con 0.6
@@ -18,16 +21,26 @@ export const ESCALA_MAXIMA = 1.6;
  */
 const CRECIMIENTO = 0.6;
 
-/**
- * Alto de cada clase de la lista y lo que ocupan el borde, el encabezado y el
- * examen (en dp del diseño base, con la letra a 1.17 de alto por línea como
- * Android), más un margen chico por si la fuente del celular es más alta.
+/** Alto de una línea de texto en Android: unas 1,33 veces el tamaño de la letra. */
+export const ALTO_LINEA = 1.33;
+
+/*
+ * Lo que ocupa cada parte, en dp del diseño base. Lo fijo son márgenes y
+ * rellenos; lo que va multiplicado por la letra son las líneas de texto.
  */
-const FILA = 38;
-const BORDE = 28;
-const ENCABEZADO = 15;
-const EXAMEN = 48;
-const MARGEN = 4;
+const BORDE = 28; // relleno de 14 arriba y abajo
+const ENCABEZADO = 16; // una línea de 12
+const MARGEN = 4; // por si la fuente del celular es más alta
+/** Una clase de la lista: margen de 8 y dos líneas (14 + 11,5) a 1,33. */
+export const altoFila = (letra: number) => 8 + 34 * letra;
+/** El examen debajo de la lista: margen 6, relleno 14 y dos líneas (13 + 11). */
+export const altoExamen = (letra: number) => 20 + 32 * letra;
+/** El "Y 2 más hoy": margen 6 y una línea de 11. */
+export const altoNota = (letra: number) => 6 + 15 * letra;
+/** Lo de arriba del modo chico: encabezado, margen, título en dos líneas de 15, horario y aula de 11,5. */
+const altoChico = (letra: number) => BORDE + ENCABEZADO + MARGEN + 3 + (40 + 31) * letra;
+/** Cada clase de más en el modo chico: margen de 6 (promedio) y una línea de 12. */
+export const altoLineaChica = (letra: number) => 6 + 16 * letra;
 
 export type ModoWidget = 'chico' | 'normal' | 'ancho';
 
@@ -36,35 +49,70 @@ export interface MedidasWidget {
   escala: number;
   /** Por cuánto se multiplica cada letra: la escala y el tamaño de letra del sistema (con tope). */
   escalaLetra: number;
+  /** El tamaño de letra del sistema ya acotado (1 a 1,2). */
+  letra: number;
   /** Tamaño del widget medido en dp del diseño base (ancho / escala). */
   anchoBase: number;
   altoBase: number;
-  /** chico: una sola clase; normal: lista; ancho: lista a la izquierda y el examen a la derecha. */
+  /** chico: una clase grande; normal: lista; ancho: lista a la izquierda y el examen a la derecha. */
   modo: ModoWidget;
-  /** Cuántas clases entran en la lista (al menos 1). */
+  /** Lugares para clases en la lista (modos normal y ancho); la nota "Y N más" usa uno. */
   filas: number;
+  /** Modo chico: lugares para clases cortas debajo de la clase grande. */
+  lineasChico: number;
 }
 
 const acotar = (x: number, min: number, max: number) => Math.min(max, Math.max(min, x));
-const numero = (x: number, porDefecto: number) => (Number.isFinite(x) && x > 0 ? x : porDefecto);
+const numero = (x: number | undefined, porDefecto: number) => (typeof x === 'number' && Number.isFinite(x) && x > 0 ? x : porDefecto);
 
-export function medirWidget(ancho: number, alto: number, opciones: { tamañoLetra?: number; conExamen?: boolean } = {}): MedidasWidget {
+export interface OpcionesMedida {
+  /** Tamaño de letra elegido en el sistema (1 = normal). */
+  tamañoLetra?: number;
+  /** Hay un examen para mostrar. */
+  conExamen?: boolean;
+  /** Tamaño de la pantalla en dp: decide si es tablet. Sin dato, se toma como celular. */
+  pantalla?: { ancho?: number; alto?: number };
+}
+
+/** Es pantalla de tablet: el lado menor mide 600 dp o más. */
+export const esTablet = (pantalla?: { ancho?: number; alto?: number }) =>
+  !!pantalla && Math.min(numero(pantalla.ancho, 0), numero(pantalla.alto, 0)) >= PANTALLA_TABLET;
+
+export function medirWidget(ancho: number, alto: number, opciones: OpcionesMedida = {}): MedidasWidget {
   const a = numero(ancho, LADO_BASE);
   const h = numero(alto, LADO_BASE);
-  const escala = Math.round(acotar(Math.pow(Math.min(a, h) / LADO_BASE, CRECIMIENTO), 1, ESCALA_MAXIMA) * 100) / 100;
+  const tablet = esTablet(opciones.pantalla);
+  const escala = tablet ? Math.round(acotar(Math.pow(Math.min(a, h) / LADO_BASE, CRECIMIENTO), 1, ESCALA_MAXIMA) * 100) / 100 : 1;
   // La letra del sistema se respeta un poco (hasta 20 % más) sin que el texto se salga del widget.
-  const letra = acotar(numero(opciones.tamañoLetra ?? 1, 1), 1, 1.2);
+  const letra = acotar(numero(opciones.tamañoLetra, 1), 1, 1.2);
   const anchoBase = a / escala;
   const altoBase = h / escala;
 
   let modo: ModoWidget = 'normal';
   if (anchoBase < 250 || altoBase < 150) modo = 'chico';
-  else if (anchoBase >= 420 && anchoBase >= altoBase * 1.9) modo = 'ancho';
+  else if (tablet && anchoBase >= 420 && altoBase >= 180 && anchoBase >= altoBase * 1.9) modo = 'ancho';
 
   // En el modo ancho el examen va al costado, así que no le quita lugar a la lista.
-  const examenAbajo = opciones.conExamen && modo === 'normal';
-  const libre = altoBase - BORDE - ENCABEZADO - MARGEN - (examenAbajo ? EXAMEN : 0);
-  const filas = Math.max(1, Math.floor(libre / (FILA * letra)));
+  const examenAbajo = !!opciones.conExamen && modo === 'normal';
+  const libre = altoBase - BORDE - ENCABEZADO - MARGEN - (examenAbajo ? altoExamen(letra) : 0);
+  let filas = Math.floor(libre / altoFila(letra));
+  // Si no entra ni una clase entera, mejor la versión chica.
+  if (modo !== 'chico' && filas < 1) modo = 'chico';
+  filas = Math.max(1, filas);
 
-  return { escala, escalaLetra: Math.round(escala * letra * 100) / 100, anchoBase, altoBase, modo, filas };
+  const libreChico = altoBase - altoChico(letra) - (opciones.conExamen ? altoExamen(letra) : 0);
+  const lineasChico = Math.max(0, Math.min(4, Math.floor(libreChico / altoLineaChica(letra))));
+
+  return { escala, escalaLetra: Math.round(escala * letra * 100) / 100, letra, anchoBase, altoBase, modo, filas, lineasChico };
+}
+
+/**
+ * Cuántas clases mostrar y si va la nota "Y N más hoy", cuando hay `total`
+ * clases y `lugar` lugares. La nota ocupa el lugar de una clase; con lugar
+ * para una sola (o ninguna), se muestran las que entran y no va la nota.
+ */
+export function repartir(total: number, lugar: number): { mostrar: number; resto: number } {
+  if (total <= lugar) return { mostrar: Math.max(0, total), resto: 0 };
+  if (lugar <= 1) return { mostrar: Math.max(0, lugar), resto: 0 };
+  return { mostrar: lugar - 1, resto: total - (lugar - 1) };
 }

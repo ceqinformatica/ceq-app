@@ -3,10 +3,11 @@ import { registerWidgetTaskHandler, requestWidgetUpdate, type WidgetInfo } from 
 import { armarVista, CLAVE_WIDGET, leerInstantanea } from '../lib/widget-datos';
 import { dibujarProximas, NOMBRE_WIDGET } from './ProximasWidget';
 
-/** Arma el dibujo para el tamaño que tiene el widget en la pantalla (y la letra elegida en el sistema). */
+/** Arma el dibujo para el tamaño que tiene el widget, la letra elegida en el sistema y el tamaño de la pantalla. */
 async function dibujo(info: WidgetInfo) {
   const snap = leerInstantanea(await AsyncStorage.getItem(CLAVE_WIDGET).catch(() => null));
-  return dibujarProximas({ vista: armarVista(snap), ancho: info.width, alto: info.height, letra: info.screenInfo?.fontScale ?? 1 });
+  const pantalla = { ancho: info.screenInfo?.screenWidthDp, alto: info.screenInfo?.screenHeightDp };
+  return dibujarProximas({ vista: armarVista(snap), ancho: info.width, alto: info.height, letra: info.screenInfo?.fontScale ?? 1, pantalla });
 }
 
 /** Android pide dibujar el widget (al agregarlo, al estirarlo o cada tanto): se arma con lo guardado. */

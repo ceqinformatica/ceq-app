@@ -1,6 +1,6 @@
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { paletas } from '../tema';
-import { medirWidget, type MedidasWidget } from '../lib/widget-medidas';
+import { medirWidget, repartir, type MedidasWidget } from '../lib/widget-medidas';
 import type { ClaseVista, ClaseWidget, ExamenVisto, VistaWidget } from '../lib/widget-datos';
 
 /** Nombre del widget: el mismo en app.json (plugin) y acá. */
@@ -8,6 +8,7 @@ export const NOMBRE_WIDGET = 'ProximasClases';
 
 type Esquema = 'claro' | 'oscuro';
 type Hex = `#${string}`;
+type Pantalla = { ancho?: number; alto?: number };
 const color = (e: Esquema) => {
   const p = e === 'oscuro' ? paletas.oscuro : paletas.claro;
   return {
@@ -110,11 +111,11 @@ function FilaClase({ p, c }: { p: Pincel; c: ClaseVista }) {
 }
 
 /** Cuando ya no quedan clases hoy. */
-function SinClases({ p, v, lineas }: { p: Pincel; v: VistaWidget; lineas: number }) {
+function SinClases({ p, v, lineas, conSiguiente = true }: { p: Pincel; v: VistaWidget; lineas: number; conSiguiente?: boolean }) {
   return (
     <FlexWidget style={{ width: 'match_parent', marginTop: p.d(6) }}>
       <Texto p={p} texto="Sin más clases hoy" tam={15} peso="700" c={p.k.texto} />
-      {v.siguiente ? (
+      {v.siguiente && conSiguiente ? (
         <Texto p={p} texto={`${v.siguiente.etiqueta}: ${v.siguiente.clase.titulo}, ${v.siguiente.clase.inicio}`} tam={11.5} c={p.k.suave} lineas={lineas} arriba={2} />
       ) : null}
     </FlexWidget>
@@ -152,10 +153,12 @@ function ExamenColumna({ p, x }: { p: Pincel; x: ExamenVisto }) {
 function ColumnaSinExamen({ p, v }: { p: Pincel; v: VistaWidget }) {
   const sig = v.hoy.length > 0 ? null : v.siguiente;
   return (
-    <FlexWidget style={{ width: 'match_parent', height: 'match_parent', backgroundColor: p.k.tinte, borderRadius: p.d(18), padding: p.d(12), justifyContent: 'center' }}>
-      <Texto p={p} texto={sig ? `Próxima clase - ${sig.etiqueta}` : 'Exámenes'} tam={12} peso="600" c={p.k.marca} />
-      <Texto p={p} texto={sig ? sig.clase.titulo : 'Sin exámenes por delante'} tam={15} peso="700" c={p.k.texto} lineas={2} arriba={3} />
-      <Texto p={p} texto={sig ? `${sig.clase.inicio} - ${sig.clase.fin}` : 'Los que cargues en la agenda aparecen acá'} tam={11.5} c={p.k.suave} lineas={2} arriba={2} />
+    <FlexWidget style={{ width: 'match_parent', height: 'match_parent', backgroundColor: p.k.tinte, borderRadius: p.d(18), padding: p.d(12), justifyContent: 'space-between' }}>
+      <Encabezado p={p} icono={sig ? 'reloj' : 'documento'} texto={sig ? `Próxima clase - ${sig.etiqueta}` : 'Exámenes'} />
+      <FlexWidget style={{ width: 'match_parent' }}>
+        <Texto p={p} texto={sig ? sig.clase.titulo : 'Sin exámenes por delante'} tam={15} peso="700" c={p.k.texto} lineas={2} />
+        <Texto p={p} texto={sig ? unir([`${sig.clase.inicio} - ${sig.clase.fin}`, sig.clase.aula]) : 'Los que cargues en la agenda aparecen acá'} tam={11.5} c={p.k.suave} lineas={2} arriba={2} />
+      </FlexWidget>
     </FlexWidget>
   );
 }
@@ -163,8 +166,8 @@ function ColumnaSinExamen({ p, v }: { p: Pincel; v: VistaWidget }) {
 /** Relleno que empuja lo que viene después hacia abajo. */
 const Relleno = () => <FlexWidget style={{ flex: 1, width: 'match_parent' }} />;
 
-function Cuerpo({ v, e, ancho, alto, letra }: { v: VistaWidget; e: Esquema; ancho: number; alto: number; letra: number }) {
-  const m = medirWidget(ancho, alto, { tamañoLetra: letra, conExamen: !!v.examen });
+function Cuerpo({ v, e, ancho, alto, letra, pantalla }: { v: VistaWidget; e: Esquema; ancho: number; alto: number; letra: number; pantalla?: Pantalla }) {
+  const m = medirWidget(ancho, alto, { tamañoLetra: letra, conExamen: !!v.examen, pantalla });
   const p = pincel(e, m);
   const { k, d } = p;
   const raiz = { width: 'match_parent' as const, height: 'match_parent' as const, backgroundColor: k.fondo, borderRadius: d(26), padding: d(14) };
@@ -181,8 +184,8 @@ function Cuerpo({ v, e, ancho, alto, letra }: { v: VistaWidget; e: Esquema; anch
   if (m.modo === 'chico') {
     const c = v.hoy[0] ?? null;
     // Si el widget es alto (por ejemplo 2x4), las clases que siguen entran en una línea cada una.
-    const mas = Math.max(0, Math.min(3, Math.floor((m.altoBase - 150 - (v.examen ? 48 : 0)) / 34)));
-    const despues = v.hoy.slice(1, 1 + mas);
+    const reparto = c ? repartir(v.hoy.length - 1, m.lineasChico) : { mostrar: 0, resto: 0 };
+    const despues = v.hoy.slice(1, 1 + reparto.mostrar);
     return (
       <FlexWidget style={raiz} {...toque}>
         <Encabezado p={p} icono={c ? 'reloj' : 'calendario'} texto={c ? (c.enCurso ? 'Clase en curso' : 'Próxima clase') : 'Hoy'} />
@@ -205,6 +208,7 @@ function Cuerpo({ v, e, ancho, alto, letra }: { v: VistaWidget; e: Esquema; anch
             </FlexWidget>
           </FlexWidget>
         ))}
+        {reparto.resto > 0 ? <Texto p={p} texto={`Y ${reparto.resto} más hoy`} tam={11} c={k.suave} arriba={6} /> : null}
         <Relleno />
         {v.examen ? <ExamenFila p={p} x={v.examen} corto /> : null}
       </FlexWidget>
@@ -212,13 +216,15 @@ function Cuerpo({ v, e, ancho, alto, letra }: { v: VistaWidget; e: Esquema; anch
   }
 
   // Si no entran todas, la última fila se cambia por un "Y 2 más hoy".
-  const sobran = v.hoy.length > m.filas;
-  const clases = v.hoy.slice(0, sobran ? Math.max(1, m.filas - 1) : m.filas);
+  const reparto = repartir(v.hoy.length, m.filas);
+  const clases = v.hoy.slice(0, reparto.mostrar);
+  // En el modo ancho sin examen, la próxima clase ya va en la columna de la derecha.
+  const siguienteALaDerecha = m.modo === 'ancho' && !v.examen;
   const lista = (
     <FlexWidget style={{ flex: 1, width: 'match_parent' }}>
       <Encabezado p={p} icono="calendario" texto={`Hoy - ${v.fecha}`} />
       {clases.length === 0 ? (
-        <SinClases p={p} v={v} lineas={1} />
+        <SinClases p={p} v={v} lineas={1} conSiguiente={!siguienteALaDerecha} />
       ) : (
         clases.map((c, i) => (
           <FlexWidget key={`${c.inicio}-${i}`} style={{ width: 'match_parent' }}>
@@ -226,15 +232,15 @@ function Cuerpo({ v, e, ancho, alto, letra }: { v: VistaWidget; e: Esquema; anch
           </FlexWidget>
         ))
       )}
-      {v.hoy.length > clases.length ? <Texto p={p} texto={`Y ${v.hoy.length - clases.length} más hoy`} tam={11} c={k.suave} arriba={6} /> : null}
+      {reparto.resto > 0 ? <Texto p={p} texto={`Y ${reparto.resto} más hoy`} tam={11} c={k.suave} arriba={6} /> : null}
     </FlexWidget>
   );
 
   if (m.modo === 'ancho') {
     return (
       <FlexWidget style={{ ...raiz, flexDirection: 'row' }} {...toque}>
-        <FlexWidget style={{ flex: 3, height: 'match_parent' }}>{lista}</FlexWidget>
-        <FlexWidget style={{ flex: 2, height: 'match_parent', marginLeft: d(14) }}>
+        <FlexWidget style={{ flex: 3, width: 0, height: 'match_parent' }}>{lista}</FlexWidget>
+        <FlexWidget style={{ flex: 2, width: 0, height: 'match_parent', marginLeft: d(14) }}>
           {v.examen ? <ExamenColumna p={p} x={v.examen} /> : <ColumnaSinExamen p={p} v={v} />}
         </FlexWidget>
       </FlexWidget>
@@ -251,11 +257,12 @@ function Cuerpo({ v, e, ancho, alto, letra }: { v: VistaWidget; e: Esquema; anch
 
 /**
  * Lo que se dibuja: una versión para el tema claro y otra para el oscuro (Android elige según el celular).
- * `letra` es el tamaño de letra elegido en el sistema (1 = normal).
+ * `letra` es el tamaño de letra elegido en el sistema (1 = normal) y `pantalla` el tamaño de la
+ * pantalla en dp, que decide si es tablet (solo ahí se agranda).
  */
-export function dibujarProximas({ vista, ancho, alto, letra = 1 }: { vista: VistaWidget; ancho: number; alto: number; letra?: number }) {
+export function dibujarProximas({ vista, ancho, alto, letra = 1, pantalla }: { vista: VistaWidget; ancho: number; alto: number; letra?: number; pantalla?: Pantalla }) {
   return {
-    light: <Cuerpo v={vista} e="claro" ancho={ancho} alto={alto} letra={letra} />,
-    dark: <Cuerpo v={vista} e="oscuro" ancho={ancho} alto={alto} letra={letra} />,
+    light: <Cuerpo v={vista} e="claro" ancho={ancho} alto={alto} letra={letra} pantalla={pantalla} />,
+    dark: <Cuerpo v={vista} e="oscuro" ancho={ancho} alto={alto} letra={letra} pantalla={pantalla} />,
   };
 }
