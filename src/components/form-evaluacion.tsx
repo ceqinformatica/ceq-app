@@ -34,12 +34,14 @@ const TIPOS: { valor: TipoEvaluacion; texto: string; nombre: string }[] = [
   { valor: 'regularizacion', texto: 'Regularización (Regu)', nombre: 'Regularización' },
 ];
 
-export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGuardado, sinRecuperatorio, otrasRecuRegu, cursaOpuesto, tipoNuevo, permiteFalte, nivel }: {
+export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGuardado, sinRecuperatorio, otrasRecuRegu, cursaOpuesto, tipoNuevo, permiteFalte, nivel, antesDeGuardar }: {
   /** Nivel de la materia: con él, normal u opuesto sale del semestre elegido. */
   nivel?: number | null;
   visible: boolean; evaluacion: EvaluacionDb | null; materiaId: string; onCerrar: () => void;
   /** `falto`: marcó que faltó a un parcial (el que sigue es cargar la Regu). */
   onGuardado: (opciones?: { falto?: boolean }) => void;
+  /** Antes de guardar o borrar (con la firma guardada, deja una copia para poder deshacer). */
+  antesDeGuardar?: () => Promise<void>;
   /** Tipo con el que arranca una evaluación nueva (por ejemplo, la Regu o el Recu directos). */
   tipoNuevo?: TipoEvaluacion;
   /** Ofrece "Falté" (solo donde quien abre la hoja sigue con la Regu). */
@@ -150,6 +152,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
       fecha: evaluacion?.fecha ?? null,
     };
     try {
+      await antesDeGuardar?.();
       // La nota y el llamado en Finales van juntos (una transacción): si algo
       // falla no queda ninguno de los dos a medias.
       await guardarParcial(
@@ -172,6 +175,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
     if (!evaluacion) return;
     setGuardando(true);
     try {
+      await antesDeGuardar?.();
       // Sin Recu ni Regu cargado, el llamado deja de estar en Finales (en la misma transacción).
       await borrarParcial(materiaId, evaluacion.id, eraRecuORegu && otrasRecuRegu === 0);
       onGuardado();

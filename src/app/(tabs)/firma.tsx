@@ -7,13 +7,13 @@ import { CabeceraMarca, Cargando, EstadoVacio, Fila, Pantalla, s, Seccion, Tarje
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
-import { evaluarFirma } from '../../lib/firma';
+import { evaluarFirma, requisitosFirma, type RequisitoFirma } from '../../lib/firma';
 import { esSeminario } from '../../lib/progreso';
 import { colores, coloresEstado, coloresSemaforo, espacio, fondos, fuentes, radio } from '../../tema';
 import { finalNecesario } from '../../lib/reglamento-fcq';
 import { periodoDe } from '../../lib/finales';
 import { useTema } from '../../context/TemaProvider';
-import { Grilla } from '../../components/disposicion';
+import { Grilla, useDisposicion } from '../../components/disposicion';
 import { EnlaceGlosario } from '../../components/Glosario';
 
 async function cargar(planId: string, carreraId?: string | null) {
@@ -138,7 +138,8 @@ export default function Parciales() {
                   <View style={{ gap: espacio.s, marginTop: espacio.m }}>
                     {!resultado.teoria.noAplica && <Medidor titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} marca={resultado.teoria.minimoReglamento} />}
                     {resultado.laboratorio && <Medidor titulo="Laboratorio" valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
-                    {!resultado.asistencia.noAplica && <Medidor titulo="Asistencia" valor={resultado.asistencia.porcentaje} minimo={resultado.asistencia.minimo} />}
+                    {!resultado.asistencia.noAplica && <Medidor titulo="Asistencia a teoría" valor={resultado.asistencia.porcentaje} minimo={resultado.asistencia.minimo} vacio="Sin dato" />}
+                    {resultado.asistenciaLab && <Medidor titulo="Asistencia a laboratorio" valor={resultado.asistenciaLab.porcentaje} minimo={resultado.asistenciaLab.minimo} vacio="Sin dato" />}
                   </View>
                 ) : null}
               </Tarjeta>
@@ -164,8 +165,8 @@ export default function Parciales() {
                   titulo={materia.nombre}
                   detalle={[
                     nombrePeriodo(periodo),
-                    promedioFirma == null ? 'Falta el final' : `Firma ${pct(promedioFirma)}${necesario != null ? ` · necesitás ${pct(necesario)} en el final` : ''}`,
-                  ].filter(Boolean).join(' · ')}
+                    promedioFirma == null ? 'Falta el final' : `Firma ${pct(promedioFirma)}${necesario != null ? ` - necesitás ${pct(necesario)} en el final` : ''}`,
+                  ].filter(Boolean).join(' - ')}
                   onPress={() => router.push(`/materia/${materia.id}`)}
                   ultima={i === datos.anteriores.length - 1}
                 />
@@ -182,7 +183,7 @@ export default function Parciales() {
             <View style={{ flexDirection: 'row', gap: espacio.s }}>
               <Ionicons name="information-circle" size={20} color={colores.marino} />
               <Text style={[s.cuerpo, { flex: 1, fontSize: 14 }]}>
-                Promediamos tus parciales (todos pesan lo mismo) y tu laboratorio, y lo comparamos con el mínimo de tu plan. Si tu materia no tiene una regla propia, usamos el reglamento general de la FCQ: 50 % en teoría, 60 % en prácticos, 60 % de asistencia a teoría y 100 % de las prácticas.
+                Promediamos tus parciales (todos pesan lo mismo) y tu laboratorio, y lo comparamos con el mínimo de tu plan. Si tu materia no tiene una regla propia, usamos el reglamento general de la FCQ: 50 % en teoría, 60 % en laboratorio, 60 % de asistencia a teoría y 100 % de asistencia a laboratorio.
               </Text>
             </View>
           </Tarjeta>
@@ -206,25 +207,36 @@ function grupos(items: Item[]) {
   return defs.map((d) => ({ ...d, items: orden.filter((i) => d.ok(nivel(i))) })).filter((g) => g.items.length > 0);
 }
 
-/** Qué pide la firma, ordenado y con íconos (reglamento general de la FCQ). */
+/** Qué pide la firma, un cuadro por requisito (reglamento general de la FCQ). */
+const ICONO_REQUISITO: Record<RequisitoFirma, 'document-text-outline' | 'flask-outline' | 'people-outline' | 'checkmark-done-outline'> = {
+  teoria: 'document-text-outline',
+  laboratorio: 'flask-outline',
+  asistencia: 'people-outline',
+  asistenciaLab: 'checkmark-done-outline',
+};
+
 function Requisitos() {
-  const r = REGLA_POR_DEFECTO;
-  const filas = [
-    { icono: 'document-text-outline' as const, titulo: 'Teoría', valor: `${r.minimoTeoria} %`, detalle: 'promedio de tus parciales' },
-    ...(r.minimoLaboratorio != null ? [{ icono: 'flask-outline' as const, titulo: 'Laboratorio', valor: `${r.minimoLaboratorio} %`, detalle: 'si la materia lo tiene' }] : []),
-    { icono: 'people-outline' as const, titulo: 'Asistencia', valor: `${r.minimoAsistencia} %`, detalle: r.minimoAsistenciaLab != null ? 'teoría; prácticos 100 %' : 'a las clases de teoría' },
-  ];
+  const filas = requisitosFirma(REGLA_POR_DEFECTO);
+  // En el celular, de a 2 por fila (4 no entran cómodos); en tablet, todos en una fila.
+  const porFila = useDisposicion().dosColumnas ? filas.length : 2;
+  const grupos: (typeof filas)[] = [];
+  filas.forEach((f, i) => (i % porFila === 0 ? grupos.push([f]) : grupos[grupos.length - 1].push(f)));
   return (
     <Tarjeta estilo={{ marginBottom: espacio.m }}>
       <Text style={[s.filaTitulo, { fontSize: 17, color: colores.texto }]}>La firma te habilita para rendir el final</Text>
       <Text style={[s.filaDetalle, { marginTop: 2 }]}>Para conseguirla pide:</Text>
-      <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.m }}>
-        {filas.map((f) => (
-          <View key={f.titulo} style={{ flex: 1, backgroundColor: fondos.tarjeta, borderRadius: radio.l, padding: espacio.m, alignItems: 'center', gap: 2 }}>
-            <Ionicons name={f.icono} size={22} color={colores.marino} />
-            <Text style={{ fontFamily: fuentes.bold, fontSize: 20, color: colores.marino }}>{f.valor}</Text>
-            <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.texto }}>{f.titulo}</Text>
-            <Text style={{ fontFamily: fuentes.regular, fontSize: 11.5, color: colores.textoSuave, textAlign: 'center' }}>{f.detalle}</Text>
+      <View style={{ gap: espacio.s, marginTop: espacio.m }}>
+        {grupos.map((g, i) => (
+          <View key={i} style={{ flexDirection: 'row', gap: espacio.s }}>
+            {g.map((f) => (
+              <View key={f.clave} style={{ flex: 1, backgroundColor: fondos.tarjeta, borderRadius: radio.l, padding: espacio.m, alignItems: 'center', gap: 2 }}>
+                <Ionicons name={ICONO_REQUISITO[f.clave]} size={22} color={colores.marino} />
+                <Text style={{ fontFamily: fuentes.bold, fontSize: 20, color: colores.marino }}>{f.minimo} %</Text>
+                <Text style={{ fontFamily: fuentes.semibold, fontSize: 13, color: colores.texto, textAlign: 'center' }}>{f.titulo}</Text>
+                <Text style={{ fontFamily: fuentes.regular, fontSize: 11.5, color: colores.textoSuave, textAlign: 'center' }}>{f.detalle}</Text>
+              </View>
+            ))}
+            {Array.from({ length: porFila - g.length }, (_, k) => <View key={`v${k}`} style={{ flex: 1 }} />)}
           </View>
         ))}
       </View>
@@ -251,7 +263,7 @@ function estadoFicha(a: { firmada: boolean; firmaOk: boolean; semaforo: keyof ty
   return { titulo: 'Vas bien', detalle: a.resumen, color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
 }
 
-function Medidor({ titulo, valor, minimo, marca }: { titulo: string; valor: number | null; minimo: number; marca?: number }) {
+function Medidor({ titulo, valor, minimo, marca, vacio = 'Sin nota' }: { titulo: string; valor: number | null; minimo: number; marca?: number; vacio?: string }) {
   const ok = valor != null && valor >= minimo;
   const color = valor == null ? colores.linea : ok ? colores.marino : colores.alerta;
   return (
@@ -259,8 +271,8 @@ function Medidor({ titulo, valor, minimo, marca }: { titulo: string; valor: numb
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto }}>{titulo}</Text>
         <Text style={{ fontFamily: fuentes.regular, fontSize: 13, color: colores.textoSuave }}>
-          <Text style={{ fontFamily: fuentes.bold, color: valor == null ? colores.textoSuave : color }}>{valor == null ? 'Sin nota' : pct(valor)}</Text>
-          {` · pide ${pct(minimo)}`}
+          <Text style={{ fontFamily: fuentes.bold, color: valor == null ? colores.textoSuave : color }}>{valor == null ? vacio : pct(valor)}</Text>
+          {` - pide ${pct(minimo)}`}
         </Text>
       </View>
       <BarraProgreso valor={valor} marca={marca ?? minimo} color={color} fondo={fondos.relleno} alto={9} />

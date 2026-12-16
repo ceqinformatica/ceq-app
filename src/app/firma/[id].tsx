@@ -24,7 +24,7 @@ import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, asistenciaSinMarcar, conAsistenciaSupuesta, esAsistenciaContada, esAsistenciaCumplida, esPredefinida } from '../../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, asistenciaSinMarcar, conAsistenciaSupuesta, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -178,8 +178,10 @@ export default function Parciales() {
           <View style={{ flexDirection: 'row', gap: 6, marginTop: espacio.m, alignItems: 'center' }}>
             <Ionicons name="information-circle-outline" size={15} color={colores.blanco} />
             <Text style={{ ...texto.chico, color: colores.blanco, flex: 1 }}>{resultado.teoria.noAplica
-              ? `Materia solo de laboratorio (Art. 35): ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en prácticos${regla.minimoAsistenciaLab != null ? ` y ${regla.minimoAsistenciaLab} % de asistencia a prácticos` : ''}.`
-              : `Reglamento general de la FCQ: ${regla.minimoTeoria} % en teoría${conLab ? `, ${regla.minimoLaboratorio} % en prácticos` : ''} y ${regla.minimoAsistencia} % de asistencia.`}</Text>
+              ? `Materia solo de laboratorio (Art. 35): ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio${regla.minimoAsistenciaLab != null ? ` y ${regla.minimoAsistenciaLab} % de asistencia a laboratorio` : ''}.`
+              : conLab
+                ? `Reglamento general de la FCQ: ${regla.minimoTeoria} % en teoría, ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio, ${regla.minimoAsistencia} % de asistencia a teoría${regla.minimoAsistenciaLab != null ? ` y ${regla.minimoAsistenciaLab} % de asistencia a laboratorio` : ''}.`
+                : `Reglamento general de la FCQ: ${regla.minimoTeoria} % en teoría y ${regla.minimoAsistencia} % de asistencia a teoría.`}</Text>
           </View>
         )}
       </View>
@@ -452,7 +454,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: espacio.m }}>
         <Text style={s.filaTitulo}>{titulo}</Text>
         {contando ? (
-          <Insignia texto={r.porcentaje == null ? 'Sin datos' : `${pct(r.porcentaje)} · mín. ${r.minimo} %`} color={sem.texto} fondo={sem.fondo} />
+          <Insignia texto={r.porcentaje == null ? 'Sin datos' : `${pct(r.porcentaje)} - mín. ${r.minimo} %`} color={sem.texto} fondo={sem.fondo} />
         ) : (
           <Insignia texto={`Mínimo ${r.minimo} %`} color={colores.gris} fondo={fondos.grisFondo} />
         )}
@@ -471,6 +473,9 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
             </View>
             <Text style={[s.cuerpo, { flex: 1 }]}>Cumplí la asistencia mínima</Text>
           </Pressable>
+          {porcentajeEscrito(valor) != null && (
+            <Text style={[s.filaDetalle, { marginTop: 4 }]}>Pusiste {pct(porcentajeEscrito(valor))} de asistencia en la pantalla de la materia.</Text>
+          )}
           {ayuda ? <Text style={[s.filaDetalle, { marginTop: 4 }]}>{ayuda}</Text> : null}
           <Enlace texto="Prefiero contar mis clases" onPress={() => cambiarModo(true)} />
         </>

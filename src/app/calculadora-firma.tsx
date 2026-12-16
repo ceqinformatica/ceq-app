@@ -73,7 +73,7 @@ export default function CalculadoraFirma() {
     teoria: `teoría (pide ${pct(resultado.teoria.minimo)})`,
     laboratorio: `laboratorio (pide ${pct(resultado.laboratorio?.minimo ?? null)})`,
     asistencia: `asistencia a teoría (pide ${pct(resultado.asistencia.minimo)})`,
-    asistenciaLab: `asistencia a prácticos (pide ${pct(resultado.asistenciaLab?.minimo ?? null)})`,
+    asistenciaLab: `asistencia a laboratorio (pide ${pct(resultado.asistenciaLab?.minimo ?? null)})`,
   };
   const textoSinLlegar = incumplidos.length
     ? `No llegás en ${incumplidos.map((k) => NOMBRE_REQUISITO[k]).join(' y ')}.${incumplidos.includes('teoria') && !soloLab ? ' Si todavía te queda algún parcial, agregalo y se recalcula.' : ''}`
@@ -85,8 +85,8 @@ export default function CalculadoraFirma() {
     ? 'Escribí las notas en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
     : llegaPorNotas && faltaAsis
       ? soloLab
-        ? `Con esta nota firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos.`
-        : `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en prácticos` : ''}.`
+        ? `Con esta nota firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % de asistencia a laboratorio.`
+        : `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en laboratorio` : ''}.`
     : llega
       ? `Con lo que cargaste firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
       : (sinLlegar
@@ -98,7 +98,7 @@ export default function CalculadoraFirma() {
     ...(soloLab ? [] : parcialesTodos.slice(0, casilleros).map((t, i) => (invalido(t) ? `Parcial ${i + 1}` : null))),
     !soloLab && invalido(asistencia) ? 'Asistencia a teoría' : null,
     conLab !== 'no' && invalido(lab) ? 'Nota del laboratorio' : null,
-    conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a prácticos' : null,
+    conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a laboratorio' : null,
   ].filter((x): x is string => x != null);
 
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
@@ -133,7 +133,7 @@ export default function CalculadoraFirma() {
             <View style={{ marginTop: espacio.m }}>
               <Campo etiqueta="Nota del laboratorio (%)" value={lab} onChangeText={setLab} keyboardType="decimal-pad" placeholder="Sin rendir" maxLength={5} />
               {REGLA_POR_DEFECTO.minimoAsistenciaLab != null && (
-                <Campo etiqueta="Asistencia a prácticos (%)" ayuda="Si no la escribís, queda a confirmar." value={asistenciaLab} onChangeText={setAsistenciaLab} keyboardType="decimal-pad" placeholder="Ej. 100" maxLength={5} />
+                <Campo etiqueta="Asistencia a laboratorio (%)" ayuda="Si no la escribís, queda a confirmar." value={asistenciaLab} onChangeText={setAsistenciaLab} keyboardType="decimal-pad" placeholder="Ej. 100" maxLength={5} />
               )}
             </View>
           )}
@@ -156,8 +156,8 @@ export default function CalculadoraFirma() {
           <Tarjeta estilo={{ marginTop: espacio.m, gap: espacio.m }}>
             {!soloLab && <Barra titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} />}
             {resultado.laboratorio && <Barra titulo="Laboratorio" valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
-            {!soloLab && <Barra titulo={resultado.asistenciaLab ? 'Asistencia a teoría' : 'Asistencia'} valor={leer(asistencia)} minimo={resultado.asistencia.minimo} />}
-            {resultado.asistenciaLab && <Barra titulo="Asistencia a prácticos" valor={leer(asistenciaLab)} minimo={resultado.asistenciaLab.minimo} />}
+            {!soloLab && <Barra titulo="Asistencia a teoría" valor={leer(asistencia)} minimo={resultado.asistencia.minimo} />}
+            {resultado.asistenciaLab && <Barra titulo="Asistencia a laboratorio" valor={leer(asistenciaLab)} minimo={resultado.asistenciaLab.minimo} />}
           </Tarjeta>
         )}
         {llegaPorNotas && prom != null && (
@@ -180,7 +180,7 @@ function Barra({ titulo, valor, minimo }: { titulo: string; valor: number | null
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto }}>{titulo}</Text>
         <Text style={{ fontFamily: fuentes.regular, fontSize: 13, color: colores.textoSuave }}>
           <Text style={{ fontFamily: fuentes.bold, color: valor == null ? colores.textoSuave : color }}>{valor == null ? 'Sin dato' : pct(valor)}</Text>
-          {` · pide ${pct(minimo)}`}
+          {` - pide ${pct(minimo)}`}
         </Text>
       </View>
       <BarraProgreso valor={valor} marca={minimo} color={color} fondo={fondos.relleno} alto={9} />
