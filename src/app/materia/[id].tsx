@@ -170,13 +170,13 @@ export default function DetalleMateria() {
   const copiaActual = copiaGuardada && firmaRespaldo != null && malla && Math.abs(copiaGuardada.firma - firmaRespaldo) < 0.5 ? copiaGuardada : null;
   const antesDeCambiar = async () => {
     if (!id || firmaRespaldo == null || copiaActual) return;
-    // Si todavía no se leyó la copia guardada (recién se volvió a la pantalla), se mira antes de pisarla.
-    if (copia?.id !== id) {
-      const hay = await leerCopiaFirma(id).catch(() => null);
-      if (hay && Math.abs(hay.firma - firmaRespaldo) < 0.5) {
-        setCopia({ id, valor: hay });
-        return;
-      }
+    // Siempre se mira lo guardado antes de pisarlo: puede haber una copia hecha desde el detalle
+    // de la firma, o desde un render anterior que esta función todavía no ve (la memoria se
+    // actualiza en el acto al guardar la copia).
+    const hay = await leerCopiaFirma(id).catch(() => null);
+    if (hay && Math.abs(hay.firma - firmaRespaldo) < 0.5) {
+      setCopia({ id, valor: hay });
+      return;
     }
     if (evaluaciones?.id !== id || !evaluaciones.lista) return;
     const nueva: CopiaFirma = { firma: firmaRespaldo, evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null };

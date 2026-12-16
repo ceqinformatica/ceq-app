@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { guardarAsistencia } from '../datos/academico';
+import { crearColaDeGuardado } from '../lib/cola-guardado';
 import { textoError } from '../lib/errores';
 import { ASISTENCIA_VACIA, asistenciaDePorcentaje, esAsistenciaContada, esAsistenciaCumplida, leerPorcentajeAsistencia, porcentajeEscrito } from '../lib/firma-carga';
 import type { AsistenciaDb, ComponenteDb } from '../lib/tipos-db';
@@ -49,64 +50,52 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
   // Lo escrito que todavía no se guardó (null = nada pendiente). Si siguió escribiendo
   // mientras se guardaba, no se pisa; al salir de la pantalla se guarda solo esto.
   const escrito = useRef<string | null>(null);
-  // Un solo guardado a la vez: si llega otro mientras tanto, se guarda después lo último escrito.
-  const enVuelo = useRef(false);
-  const otraVez = useRef(false);
   const montado = useRef(true);
-  const guardarRef = useRef<(t: string) => Promise<void>>(async () => {});
+  // Lo último de las props, para que un guardado encolado no use un render viejo.
+  const props = useRef({ valor, antesDeCambiar, onGuardado, materiaId, componente });
+  useEffect(() => {
+    props.current = { valor, antesDeCambiar, onGuardado, materiaId, componente };
+  });
   const tocado = editando != null;
   const txt = editando ?? textoInicial(valor);
   const leido = leerPorcentajeAsistencia(txt);
 
-  const guardar = async (t: string): Promise<void> => {
+  // Un solo guardado a la vez; si se escribe otra cosa mientras viaja, se guarda después
+  // lo último escrito, tal cual (ver crearColaDeGuardado).
+  const guardarUno = async (t: string) => {
     const p = leerPorcentajeAsistencia(t);
     if (p === 'invalido') return;
-    if (enVuelo.current) {
-      otraVez.current = true;
-      return;
-    }
-    if (t === textoInicial(valor)) {
-      if (escrito.current === t) {
-        escrito.current = null;
-        if (montado.current) setEditando(null);
-      }
-      return;
-    }
+    const { valor: v, antesDeCambiar: antes, onGuardado: alGuardar, materiaId: mid, componente: comp } = props.current;
     const a: Fila = p == null ? { ...ASISTENCIA_VACIA } : asistenciaDePorcentaje(p);
-    enVuelo.current = true;
     if (montado.current) setGuardando(true);
     try {
-      await antesDeCambiar?.();
-      await guardarAsistencia(materiaId, componente, a);
+      await antes?.();
+      await guardarAsistencia(mid, comp, a);
       if (escrito.current === t) escrito.current = null;
       if (!montado.current) return;
       setError(null);
       if (escrito.current == null) setEditando(null);
-      onGuardado({ usuario_id: valor?.usuario_id ?? '', materia_id: materiaId, componente, ...a });
+      alGuardar({ usuario_id: v?.usuario_id ?? '', materia_id: mid, componente: comp, ...a });
     } catch (e) {
       if (montado.current) setError(textoError(e, 'No se pudo guardar la asistencia.'));
     } finally {
-      enVuelo.current = false;
       if (montado.current) setGuardando(false);
-      if (otraVez.current) {
-        otraVez.current = false;
-        // Con la versión de este momento (la de este render puede tener un valor viejo).
-        if (escrito.current != null) await guardarRef.current(escrito.current);
-      }
     }
   };
-  useEffect(() => {
-    guardarRef.current = guardar;
+  // Se crea en el primer guardado (fuera del render); guardarUno solo lee refs y setters, que no cambian.
+  const cola = useRef<ReturnType<typeof crearColaDeGuardado<string>> | null>(null);
+  const guardar = useRef((t: string) => {
+    cola.current ??= crearColaDeGuardado(guardarUno);
+    return cola.current.pedir(t);
   });
 
   useEffect(() => {
     if (editando == null) return;
     if (temporizador.current) clearTimeout(temporizador.current);
-    temporizador.current = setTimeout(() => guardar(editando), 700);
+    temporizador.current = setTimeout(() => guardar.current(editando), 700);
     return () => {
       if (temporizador.current) clearTimeout(temporizador.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editando]);
 
   // Avisa si hay algo sin guardar; al salir de la pantalla antes de tiempo, guarda lo escrito.
@@ -117,11 +106,13 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
   }, [pendiente]);
   useEffect(() => {
     montado.current = true;
+    // La función de guardar no cambia nunca (lee las props de props.current).
+    const guardarAlSalir = guardar.current;
     return () => {
       montado.current = false;
       onPendiente?.(null);
       // Solo si quedó algo escrito sin guardar (no lo ya guardado ni lo que se deshizo después).
-      if (escrito.current != null) guardarRef.current(escrito.current).catch(() => {});
+      if (escrito.current != null) guardarAlSalir(escrito.current).catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -144,13 +135,13 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
         etiqueta={`${titulo} (%)`}
         value={txt}
         onChangeText={(t) => { escrito.current = t; setEditando(t); }}
-        onBlur={() => { if (temporizador.current) clearTimeout(temporizador.current); if (editando != null) guardar(editando); }}
+        onBlur={() => { if (temporizador.current) clearTimeout(temporizador.current); if (editando != null) guardar.current(editando); }}
         keyboardType="decimal-pad"
         placeholder={`Mínimo ${minimo}\u00a0%`}
         maxLength={5}
         editable={!deshabilitado}
         ayuda={ayuda}
-        estilo={{ marginBottom: error ? espacio.xs : espacio.m }}
+        estilo={{ marginBottom: error ? espacio.xs : espacio.m, opacity: deshabilitado ? 0.5 : 1 }}
       />
       {error ? <View style={{ marginBottom: espacio.m }}><Mensaje tipo="error" texto={error} /></View> : null}
     </View>
