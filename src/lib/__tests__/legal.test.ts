@@ -49,8 +49,8 @@ test('la política nombra los servicios externos y a quién valida carnets', () 
   assert.ok(!/al instante/i.test(texto), 'el borrado de fotos depende del celular: no prometer "al instante"');
   assert.ok(!/ningún dato que te identifique/i.test(texto), 'la administración ve quién manda cada sugerencia mientras hay cuenta');
   assert.match(texto, /quién envió cada una/);
-  for (const frase of ['cambiarte el rol', 'si tenés cuenta en la app', 'recuperar el PIN', 'fecha de pago', 'registro de las verificaciones', '2 días']) {
-    assert.ok(texto.toLowerCase().includes(frase.toLowerCase()), frase);
+  for (const frase of ['cambiarte el rol', 'Si tenés cuenta en la app', 'recuperar el PIN', 'fecha de pago', 'registro de las verificaciones', '2 días']) {
+    assert.ok(texto.includes(frase), frase);
   }
   assert.ok(!/Se borra al cerrar sesión\./.test(texto), 'el identificador queda hasta 2 días en el registro de envíos');
 });
@@ -70,7 +70,7 @@ test('las secciones se arman con bloques, no todo en párrafos', () => {
     assert.ok(parrafos * 2 < total, `${d.titulo}: demasiados párrafos sueltos`);
   }
   const tiposPrivacidad = new Set(PRIVACIDAD.secciones.flatMap((s) => s.bloques.map((b) => b.tipo)));
-  for (const t of ['datos', 'servicios', 'pasos', 'nota']) assert.ok(tiposPrivacidad.has(t as never), t);
+  for (const t of ['datos', 'servicios', 'pasos', 'nota'] as const) assert.ok(tiposPrivacidad.has(t), t);
 });
 
 test('las citas nombran su fuente y las que llevan a otro documento apuntan a una pantalla de la app', () => {
@@ -79,4 +79,9 @@ test('las citas nombran su fuente y las que llevan a otro documento apuntan a un
     assert.ok(b.fuente.length > 3, `${s.titulo}: cita sin fuente`);
     if (b.destino) assert.ok(['/privacidad', '/terminos'].includes(b.destino));
   }
+});
+
+test('Brevo figura con ejemplos de correos, no como lista cerrada', () => {
+  const texto = textosDe(PRIVACIDAD).join(' ');
+  assert.match(texto, /Correos de la app, como confirmar la cuenta/);
 });

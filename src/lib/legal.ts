@@ -17,6 +17,12 @@
 /** Correo de contacto de la Secretaría de Informática del CEQ. */
 export const CORREO_CONTACTO = 'informatica@ceq-una.com';
 
+import type { ComponentProps } from 'react';
+import type Ionicons from '@expo/vector-icons/Ionicons';
+
+/** Nombre de un ícono de Ionicons. */
+export type IconoLegal = ComponentProps<typeof Ionicons>['name'];
+
 /** Ítem de una lista: un título corto opcional (en negrita) y su texto. */
 export type ItemLegal = { titulo?: string; texto: string };
 
@@ -38,15 +44,13 @@ export type BloqueLegal =
 
 export type SeccionLegal = {
   titulo: string;
-  /** Nombre de un ícono de Ionicons. */
-  icono: string;
+  icono: IconoLegal;
   bloques: BloqueLegal[];
 };
 
 export type DocumentoLegal = {
   titulo: string;
-  /** Nombre de un ícono de Ionicons. */
-  icono: string;
+  icono: IconoLegal;
   /** Fecha de la última actualización, como se muestra ("16 de diciembre de 2026"). */
   actualizado: string;
   /** false mientras el CEQ no lo haya aprobado: la pantalla muestra un aviso de borrador. */
@@ -110,7 +114,7 @@ export const PRIVACIDAD: DocumentoLegal = {
         { tipo: 'lista', items: [{ titulo: 'Vos', texto: 'Tus datos académicos (notas, evaluaciones, asistencia, horario y agenda) solo los ves vos.' }] },
         {
           tipo: 'datos',
-          titulo: 'La administración del CEQ ve, para dar soporte',
+          titulo: 'Quienes administran la app en el CEQ pueden ver, para dar soporte',
           items: ['Nombre', 'Correo', 'Cédula', 'Carrera', 'Plan', 'Año de ingreso', 'Tu rol en la app', 'Fecha de registro', 'Último ingreso', 'Si tu carnet está vigente'],
         },
         {
@@ -154,7 +158,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { nombre: 'Supabase', uso: 'Guarda los datos de la app, con acceso protegido por usuario.' },
             { nombre: 'Google o Microsoft', uso: 'Inicio de sesión, si entrás con esas cuentas.' },
             { nombre: 'Expo', uso: 'Notificaciones, que entrega a través de Google (Android) o Apple (iPhone).' },
-            { nombre: 'Brevo', uso: 'Correos de la app: confirmar la cuenta, recuperar la contraseña o recuperar el PIN.' },
+            { nombre: 'Brevo', uso: 'Correos de la app, como confirmar la cuenta, recuperar la contraseña o recuperar el PIN.' },
           ],
         },
         { tipo: 'nota', texto: 'Supabase y estos servicios pueden guardar los datos en servidores fuera de Paraguay.' },
@@ -281,7 +285,7 @@ export const TERMINOS: DocumentoLegal = {
         {
           tipo: 'lista',
           items: [
-            { titulo: 'El CEQ no se hace responsable por', texto: 'Decisiones que tomes solo a partir de los cálculos o las fechas de la app, los datos que cargues mal y los momentos en que la app no funcione.' },
+            { titulo: 'El CEQ no se hace responsable por', texto: 'decisiones que tomes solo a partir de los cálculos o las fechas de la app, los datos que cargues mal y los momentos en que la app no funcione.' },
           ],
         },
         { tipo: 'nota', texto: 'Antes de un trámite o un examen, confirmá en la Facultad.' },
@@ -302,7 +306,7 @@ export const TERMINOS: DocumentoLegal = {
     {
       titulo: 'Ley aplicable',
       icono: 'library-outline',
-      bloques: [{ tipo: 'cita', texto: 'Estos términos se rigen por las leyes de la República del Paraguay.', fuente: 'Leyes de la República del Paraguay' }],
+      bloques: [{ tipo: 'parrafo', texto: 'Estos términos se rigen por las leyes de la República del Paraguay.' }],
     },
     CONTACTO,
   ],
