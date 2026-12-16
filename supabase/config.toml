@@ -1,0 +1,5 @@
+# Solo para la consola de Supabase (supabase functions deploy).
+# La función del correo de invitación la llama la base sin sesión, así que no
+# verifica JWT; se protege con el secreto compartido x-ceq-secreto.
+[functions.correo-invitacion-admin]
+verify_jwt = false

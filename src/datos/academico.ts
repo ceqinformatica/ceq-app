@@ -6,7 +6,7 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { conAsistenciaSupuesta, conParcialesMinimos, esSoloLaboratorio, idPredefinido } from '../lib/firma-carga';
+import { conAsistenciaSupuesta, conParcialesMinimos, esSinClases, esSoloLaboratorio, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, evaluarFirma, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
@@ -202,7 +202,7 @@ async function bajarFirmasSinRespaldo(estados: Map<string, EstadoEstudiante>, ma
     .map((m) => m.id);
   if (!ids.length) return;
   try {
-    const firmas = await cargarFirmas(ids);
+    const firmas = await cargarFirmas(ids, { materias: materiasDb, reglas });
     for (const id of ids) {
       const f = firmas.get(id);
       const m = materiasDb.find((x) => x.id === id);
@@ -819,8 +819,15 @@ export const aEvaluacion = (e: EvaluacionDb): Evaluacion => ({
 export const aAsistencia = (a: AsistenciaDb | null): Asistencia | null =>
   a ? { clasesDictadas: a.clases_dictadas, clasesAsistidas: a.clases_asistidas, clasesTotales: a.clases_totales } : null;
 
-/** Evaluaciones y asistencia de varias materias a la vez (para listas). */
-export async function cargarFirmas(materiaIds: string[]): Promise<Map<string, DatosFirma>> {
+/** Lo que cargarFirmas necesita del catálogo y ya trae cargarMalla. */
+export type CatalogoFirmas = { materias: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[]; reglas: ReglaFirmaDb[] };
+
+/**
+ * Evaluaciones y asistencia de varias materias a la vez (para listas). Con
+ * `catalogo` (las materias y las reglas que ya trajo cargarMalla) no los
+ * vuelve a pedir: son dos consultas menos en serie (NC-1).
+ */
+export async function cargarFirmas(materiaIds: string[], catalogo?: CatalogoFirmas): Promise<Map<string, DatosFirma>> {
   let evals: EvaluacionDb[];
   let asis: AsistenciaDb[];
   let mats: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[];
@@ -833,18 +840,21 @@ export async function cargarFirmas(materiaIds: string[]): Promise<Map<string, Da
     mats = db.materias.filter((m) => materiaIds.includes(m.id));
     reglas = db.reglas;
   } else {
+    const deCatalogo = catalogo && materiaIds.every((id) => catalogo.materias.some((m) => m.id === id));
     const [rE, rA, rM] = await Promise.all([
       supabase.from('evaluaciones').select('*').in('materia_id', materiaIds).order('orden').order('created_at'),
       supabase.from('asistencias').select('*').in('materia_id', materiaIds),
-      supabase.from('materias').select('id, plan_id, tiene_laboratorio, horas_teoria').in('id', materiaIds),
+      deCatalogo ? null : supabase.from('materias').select('id, plan_id, tiene_laboratorio, horas_teoria').in('id', materiaIds),
     ]);
-    lanzar(rE.error); lanzar(rA.error); lanzar(rM.error);
+    lanzar(rE.error); lanzar(rA.error); lanzar(rM?.error ?? null);
     evals = rE.data ?? [];
     asis = rA.data ?? [];
-    mats = (rM.data ?? []) as typeof mats;
+    mats = deCatalogo ? catalogo!.materias.filter((m) => materiaIds.includes(m.id)) : ((rM?.data ?? []) as typeof mats);
     // Reglas de firma de esos planes: el recuperatorio usa el mínimo de teoría de la materia (B13b).
     const planes = [...new Set(mats.map((m) => m.plan_id))];
-    if (planes.length) {
+    if (deCatalogo) {
+      reglas = catalogo!.reglas;
+    } else if (planes.length) {
       const rR = await supabase.from('reglas_firma').select('*').in('plan_id', planes);
       lanzar(rR.error);
       reglas = (rR.data ?? []) as ReglaFirmaDb[];
@@ -852,13 +862,15 @@ export async function cargarFirmas(materiaIds: string[]): Promise<Map<string, Da
   }
   const mapa = new Map<string, DatosFirma>();
   for (const id of materiaIds) {
-    const soloLaboratorio = esSoloLaboratorio(mats.find((m) => m.id === id));
+    const mat = mats.find((m) => m.id === id);
+    const soloLaboratorio = esSoloLaboratorio(mat);
     // Toda cátedra toma al menos dos parciales: si faltan, aparecen pendientes
-    // (salvo en las materias solo de laboratorio, Art. 35).
+    // (salvo en las materias solo de laboratorio, Art. 35, y en las que no
+    // tienen teoría ni laboratorio, como la Pasantía o el Trabajo de Grado).
     const evaluacionesDb = conParcialesMinimos(evals.filter((e) => e.materia_id === id), (nombre, orden) => ({
       id: idPredefinido(orden), usuario_id: '', materia_id: id, nombre, componente: 'teoria' as const, ponderacion: 1,
       porcentaje: null, puntaje_obtenido: null, puntaje_total: null, rendida: false, fecha: null, orden, created_at: '',
-    }), soloLaboratorio);
+    }), soloLaboratorio || esSinClases(mat));
     // Regularización (ocupa el parcial faltado), recuperatorio (reemplaza el
     // parcial más bajo) y pesos automáticos.
     const reg = aplicarRegularizacion(evaluacionesDb.map(aEvaluacion));

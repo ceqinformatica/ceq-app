@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
+import { conSelectorPropio } from '../../lib/selector-propio';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -57,7 +58,7 @@ export default function CalendarioPdf() {
   const elegirPdf = async () => {
     setError(null);
     setAviso(null);
-    const r = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false });
+    const r = await conSelectorPropio(() => DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false }));
     if (r.canceled || !r.assets?.[0]) return;
     const a = r.assets[0];
     if (a.size && a.size > 20 * 1024 * 1024) return setError('El PDF pesa más de 20 MB.');

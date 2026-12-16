@@ -9,7 +9,9 @@ import { borrarPin } from './pinGuardado';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { estadoAlPedir, leerEnlacePin, leerEstadoEnlace, olvidarEnlacePin, procesarEnlacePin, type MemoriaEnlace } from './enlace-pin';
 import { traducirErrorClave } from './recuperacion';
+import { olvidarPlanAnterior } from './plan-anterior';
 import { NOMBRE_PROVEEDOR, proveedoresVisibles, resultadoRegistro, urlParaCorreo, type Proveedor } from './acceso';
+import { CORREO_CONTACTO } from './legal';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -120,8 +122,17 @@ const canjes = new Map<string, Promise<string | null>>();
 export function canjearCodigo(code: string, flowId: string | null = null): Promise<string | null> {
   let canje = canjes.get(code);
   if (!canje) {
-    canje = supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined).then(({ error }) => (error ? error.message : null));
+    canje = supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined).then(
+      ({ error }) => (error ? error.message : null),
+      (e: unknown) => (e instanceof Error ? e.message : String(e)),
+    );
     canjes.set(code, canje);
+    // Si falló, se olvida del mapa. Ojo: supabase-js borra la clave PKCE ante
+    // cualquier fallo, así que ese mismo enlace no se puede reintentar; la
+    // persona tiene que iniciar sesión o pedir otro correo (N-C1).
+    void canje.then((e) => {
+      if (e && canjes.get(code) === canje) canjes.delete(code);
+    });
   }
   return canje;
 }
@@ -291,6 +302,8 @@ export async function salir(): Promise<string | null> {
   }
   await cerrarGoogleNativo();
   olvidarEnlacePin();
+  // El plan de antes de "Cambiar carrera o plan" era de esta cuenta: otra no lo ve.
+  olvidarPlanAnterior();
   // Un enlace pedido por esta cuenta no se espera más (los ya usados se siguen recordando).
   await memoriaEnlace.leer().then((e) => memoriaEnlace.guardar({ ...e, pedido: null })).catch(() => {});
   // El PIN NO se borra al salir: si no, cualquiera con el celular cerraba
@@ -331,7 +344,7 @@ export async function eliminarCuenta(): Promise<string | null> {
   await borrarFotosPropias().catch(() => {});
   // Los celulares registrados se borran en cascada con la cuenta.
   const { error } = await supabase.rpc('eliminar_mi_cuenta');
-  if (error) return 'No se pudo borrar la cuenta. Probá de nuevo o escribí a informatica@ceq-una.com.';
+  if (error) return `No se pudo borrar la cuenta. Probá de nuevo o escribí a ${CORREO_CONTACTO}.`;
   await desactivarBiometria().catch(() => {});
   await borrarPin().catch(() => {});
   await cerrarGoogleNativo();

@@ -98,6 +98,23 @@ export type VerificacionCarnet = {
   resultado: ResultadoVerificacion; socio_id?: string; nombre?: string; numero_socio?: string; ci?: string;
   carrera?: string | null; vigente_hasta?: string | null; foto_path?: string | null; con_cuenta?: boolean;
 }
+/** Invitación para ser admin, como la devuelve listar_invitaciones_admin. Una pendiente vencida sigue en "pendiente" (ver estadoVisible). */
+export type InvitacionAdmin = {
+  id: string;
+  email: string;
+  estado: 'pendiente' | 'aceptada' | 'rechazada' | 'revocada' | 'vencida';
+  invitada_por: string | null;
+  creada_en: string;
+  vence_en: string;
+  envios: number;
+  ultimo_envio: string;
+  correo_estado: 'pendiente' | 'enviando' | 'enviado' | 'sin_configurar' | 'error';
+  respondida_en: string | null;
+};
+
+/** La invitación vigente de la cuenta que entró (mi_invitacion_admin). */
+export type MiInvitacionAdmin = { id: string; invitada_por: string; vence_en: string };
+
 /** Una cuenta registrada en la app, para la lista del panel (solo admins). */
 export type EstudianteRegistrado = {
   id: string; nombre: string | null; ci: string | null; correo: string | null; carrera: string | null; plan: string | null;
@@ -244,7 +261,15 @@ export type Database = {
       renovar_codigo_carnet: { Args: { p_socio: string }; Returns: string };
       poner_foto_carnet: { Args: { p_socio: string; p_path: string | null }; Returns: undefined };
       cambiar_rol: { Args: { p_usuario: string; p_rol: string }; Returns: undefined };
+      es_admin_original: { Args: Record<string, never>; Returns: boolean };
+      listar_admins_originales: { Args: Record<string, never>; Returns: { id: string }[] };
       listar_estudiantes: { Args: Record<string, never>; Returns: EstudianteRegistrado[] };
+      invitar_admin: { Args: { p_email: string }; Returns: string };
+      reenviar_invitacion_admin: { Args: { p_id: string }; Returns: undefined };
+      revocar_invitacion_admin: { Args: { p_id: string }; Returns: undefined };
+      listar_invitaciones_admin: { Args: Record<string, never>; Returns: InvitacionAdmin[] };
+      mi_invitacion_admin: { Args: Record<string, never>; Returns: MiInvitacionAdmin[] };
+      responder_invitacion_admin: { Args: { p_id: string; p_acepta: boolean }; Returns: undefined };
       buscar_estudiantes: { Args: { p_texto: string }; Returns: EstudianteEncontrado[] };
       solicitar_carnet: { Args: { p_nombre: string; p_ci: string; p_numero: string | null; p_vence: string; p_foto: string }; Returns: string };
       aprobar_solicitud_carnet: { Args: { p_id: string; p_version: string }; Returns: string };

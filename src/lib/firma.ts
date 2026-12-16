@@ -73,6 +73,8 @@ export interface ResultadoAsistencia {
   /** Faltas que todavía puede tener sin perder la firma (si se conoce el total de clases). */
   faltasDisponibles: number | null;
   semaforo: Semaforo;
+  /** Materia solo de laboratorio: no hay clases de teoría, así que no se exige su asistencia. */
+  noAplica?: boolean;
 }
 
 export interface ResultadoFirma {
@@ -250,7 +252,11 @@ export function evaluarFirma(params: {
     }
   }
 
-  const asistencia = evaluarAsistencia(params.asistencia, regla.minimoAsistencia);
+  // Sin teoría (Art. 35) tampoco hay asistencia a teoría que cumplir: aunque se
+  // haya contado alguna, no baja la firma.
+  const asistencia: ResultadoAsistencia = sinTeoria
+    ? { porcentaje: null, minimo: regla.minimoAsistencia, faltasDisponibles: null, semaforo: 'verde', noAplica: true }
+    : evaluarAsistencia(params.asistencia, regla.minimoAsistencia);
   const asistenciaLab =
     tieneLaboratorio && regla.minimoAsistenciaLab != null
       ? evaluarAsistencia(params.asistenciaLab, regla.minimoAsistenciaLab)
@@ -263,7 +269,7 @@ export function evaluarFirma(params: {
 
   const cumple = (c: ResultadoComponente | null) =>
     c == null || c.asegurado || (c.necesario == null && c.actual != null && c.actual >= c.minimo);
-  const cumpleAsis = (a: ResultadoAsistencia | null) => a == null || (a.porcentaje != null && a.porcentaje >= a.minimo);
+  const cumpleAsis = (a: ResultadoAsistencia | null) => a == null || !!a.noAplica || (a.porcentaje != null && a.porcentaje >= a.minimo);
   let firma = cumple(teoria) && cumple(laboratorio) && cumpleAsis(asistencia) && cumpleAsis(asistenciaLab);
   let sem = semaforo;
   if (recuperado) {

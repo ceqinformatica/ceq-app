@@ -26,3 +26,10 @@ create function net.http_post(url text, body jsonb default '{}', params jsonb de
 returns bigint language sql as $$
   insert into net.pedidos (url, body, headers) values (url, body, headers) returning id;
 $$;
+
+-- Rol de la clave de servicio (la usan las funciones de Supabase).
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role nologin bypassrls; end if;
+end $$;
+grant usage on schema public to service_role;
+grant usage on schema auth to service_role;

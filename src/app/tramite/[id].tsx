@@ -14,7 +14,7 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/tram
 export default function Tramite() {
   useTema();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { datos: t, cargando, error, sinConexion } = usarDatos(() => cargarTramite(id ?? ''), [id], { cache: `tramite:${id}` });
+  const { datos: t, cargando, refrescando, error, sinConexion, recargar } = usarDatos(() => cargarTramite(id ?? ''), [id], { cache: `tramite:${id}` });
 
   if (cargando && !t) {
     return (
@@ -28,7 +28,12 @@ export default function Tramite() {
     return (
       <Pantalla>
         <BarraSuperior titulo="Trámite" onVolver={volver} />
-        <EstadoVacio icono="document-text-outline" titulo="Este trámite ya no está disponible" texto={error ?? undefined} />
+        {/* Con error no se sabe si el trámite existe (por ejemplo, sin conexión): se ofrece reintentar (UX-6). */}
+        {error ? (
+          <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar el trámite" texto={error} accion={{ texto: 'Reintentar', onPress: recargar, cargando: refrescando }} />
+        ) : (
+          <EstadoVacio icono="document-text-outline" titulo="Este trámite ya no está disponible" />
+        )}
       </Pantalla>
     );
   }

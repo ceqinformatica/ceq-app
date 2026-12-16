@@ -266,6 +266,7 @@ alter table public.avisos enable trigger avisos_notificar;
 -- La migración vieja dejó el cartero de noviembre: se vuelve a poner el actual
 -- para que lo que sigue pruebe la versión que corre en producción.
 \ir ../migrations/20261213010000_recordatorios_y_limites.sql
+\ir ../migrations/20261214010000_avisos_y_celulares.sql
 update public.avisos set titulo = 'Aviso viejo (corregido)' where id = '60000000-0000-0000-0000-0000000000ff';
 select pg_temp.debe_ser('editar un aviso viejo no lo notifica',
   (select count(*) from public.notificaciones where aviso_id = '60000000-0000-0000-0000-0000000000ff' and estado = 'pendiente'), 0);
@@ -997,6 +998,286 @@ end $$;
 reset role;
 delete from public.verificaciones_carnet; delete from public.socios where ci = '8181';
 
+-- Invitaciones de admin -------------------------------------------
+delete from public.notificaciones;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000a2', 'admin2@ejemplo.com', '{"full_name":"Admin Dos"}');
+update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-0000000000a2';
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no invita admins', $$select public.invitar_admin('nuevo@ejemplo.com')$$);
+select pg_temp.debe_fallar('anon no ve su invitación', $$select * from public.mi_invitacion_admin()$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('un estudiante no invita admins', $$select public.invitar_admin('beto@ejemplo.com')$$);
+select pg_temp.debe_fallar('un estudiante no crea invitaciones directo', $$insert into public.invitaciones_admin (email) values ('ana@ejemplo.com')$$);
+select pg_temp.debe_fallar('un estudiante no ve la lista de invitaciones', $$select * from public.listar_invitaciones_admin()$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_fallar('correo inválido', $$select public.invitar_admin('no es un correo')$$);
+select pg_temp.debe_fallar('correo vacío', $$select public.invitar_admin('   ')$$);
+select pg_temp.debe_fallar('invitar a quien ya es admin', $$select public.invitar_admin('ADMIN2@ejemplo.com')$$);
+select public.invitar_admin('  Ana@Ejemplo.COM ');
+select pg_temp.debe_fallar('dos invitaciones pendientes al mismo correo', $$select public.invitar_admin('ana@ejemplo.com')$$);
+select pg_temp.debe_fallar('reenviar enseguida', $$select public.reenviar_invitacion_admin((select id from public.invitaciones_admin where email = 'ana@ejemplo.com'))$$);
+select pg_temp.debe_ser('el admin ve la invitación', (select count(*) from public.listar_invitaciones_admin() where email = 'ana@ejemplo.com' and estado = 'pendiente'), 1);
+select pg_temp.debe_fallar('el admin tampoco escribe directo en la tabla', $$update public.invitaciones_admin set estado = 'aceptada'$$);
+reset role;
+select pg_temp.debe_ser('el correo se guarda en minúsculas y sin espacios', (select count(*) from public.invitaciones_admin where email = 'ana@ejemplo.com'), 1);
+select pg_temp.debe_ser('sin clave de envío el correo queda sin configurar', (select count(*) from public.invitaciones_admin where email = 'ana@ejemplo.com' and correo_estado = 'sin_configurar'), 1);
+select pg_temp.debe_ser('a Ana, que ya tiene cuenta, le llega la notificación',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0000-00000000000a' and ruta = '/invitacion-admin'), 1);
+
+-- Ana ve su invitación; Beto no, y no la puede responder.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('Beto no ve la invitación de Ana', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_ser('Beto no ve la tabla de invitaciones', (select count(*) from public.invitaciones_admin), 0);
+select pg_temp.debe_fallar('Beto no acepta la invitación de Ana', $$select public.responder_invitacion_admin((select id from public.mi_invitacion_admin()), true)$$);
+reset role;
+create temp table inv_ana as select id from public.invitaciones_admin where email = 'ana@ejemplo.com';
+grant select on inv_ana to authenticated;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('Beto no acepta la invitación de Ana con su id', $$select public.responder_invitacion_admin((select id from inv_ana), true)$$);
+select pg_temp.debe_fallar('Beto no rechaza la invitación de Ana', $$select public.responder_invitacion_admin((select id from inv_ana), false)$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana ve su invitación', (select count(*) from public.mi_invitacion_admin()), 1);
+select pg_temp.debe_fallar('Ana no se pone admin sola', $$update public.perfiles set rol = 'admin' where id = auth.uid()$$);
+select pg_temp.debe_fallar('Ana no cambia la invitación directo', $$update public.invitaciones_admin set estado = 'aceptada'$$);
+select pg_temp.debe_fallar('Ana no revoca', $$select public.revocar_invitacion_admin((select id from inv_ana))$$);
+select pg_temp.debe_fallar('Ana no reenvía', $$select public.reenviar_invitacion_admin((select id from inv_ana))$$);
+reset role;
+
+-- Sin el correo confirmado no se acepta.
+update auth.users set email_confirmed_at = null where id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('sin correo confirmado no ve la invitación', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_fallar('sin correo confirmado no acepta', $$select public.responder_invitacion_admin((select id from inv_ana), true)$$);
+reset role;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-00000000000a';
+
+-- Vencida: no se acepta, la lista la muestra vencida, se puede reenviar (renueva) o invitar de nuevo.
+update public.invitaciones_admin set vence_en = now() - interval '1 minute', ultimo_envio = now() - interval '1 hour' where email = 'ana@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('vencida no se ve', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_fallar('vencida no se acepta', $$select public.responder_invitacion_admin((select id from inv_ana), true)$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('la lista la trae pendiente con el plazo pasado', (select count(*) from public.listar_invitaciones_admin() where email = 'ana@ejemplo.com' and estado = 'pendiente' and vence_en <= now()), 1);
+select public.reenviar_invitacion_admin((select id from inv_ana));
+reset role;
+select pg_temp.debe_ser('reenviar renueva el plazo y cuenta el envío',
+  (select count(*) from public.invitaciones_admin where email = 'ana@ejemplo.com' and estado = 'pendiente' and envios = 2 and vence_en > now() + interval '6 days'), 1);
+select pg_temp.debe_ser('reenviar vuelve a notificar a Ana',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0000-00000000000a' and ruta = '/invitacion-admin'), 2);
+update public.invitaciones_admin set envios = 5, ultimo_envio = now() - interval '1 hour' where email = 'ana@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_fallar('más de 5 envíos', $$select public.reenviar_invitacion_admin((select id from inv_ana))$$);
+reset role;
+update public.invitaciones_admin set envios = 2 where email = 'ana@ejemplo.com';
+
+-- Si quien invitó ya no es admin, la invitación no vale.
+select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
+select public.invitar_admin('beto@ejemplo.com');
+reset role;
+update public.perfiles set rol = 'estudiante' where id = '00000000-0000-0000-0000-0000000000a2';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('sin quien invitó como admin, no se ve', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_fallar('sin quien invitó como admin, no se acepta',
+  $$select public.responder_invitacion_admin((select id from public.invitaciones_admin where email = 'beto@ejemplo.com'), true)$$);
+reset role;
+-- Otro admin la reenvía: queda a su nombre y vuelve a valer.
+update public.invitaciones_admin set ultimo_envio = now() - interval '1 hour' where email = 'beto@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.reenviar_invitacion_admin((select id from public.invitaciones_admin where email = 'beto@ejemplo.com'));
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('reenviada por un admin actual, vuelve a valer', (select count(*) from public.mi_invitacion_admin()), 1);
+reset role;
+select pg_temp.debe_ser('la reenviada queda a nombre de quien la reenvió',
+  (select count(*) from public.invitaciones_admin where email = 'beto@ejemplo.com' and invitada_por = '00000000-0000-0000-0000-0000000000ad'), 1);
+update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-0000000000a2';
+-- Beto la rechaza: sigue estudiante.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.responder_invitacion_admin((select i.id from public.mi_invitacion_admin() i), false);
+reset role;
+select pg_temp.debe_ser('Beto rechazó y sigue con su rol (validador)',
+  (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000b' and rol = 'validador'), 1);
+select pg_temp.debe_ser('la invitación de Beto queda rechazada',
+  (select count(*) from public.invitaciones_admin where email = 'beto@ejemplo.com' and estado = 'rechazada'), 1);
+
+-- Revocada: no se acepta.
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.invitar_admin('beto@ejemplo.com');
+select public.revocar_invitacion_admin((select id from public.listar_invitaciones_admin() where email = 'beto@ejemplo.com' and estado = 'pendiente'));
+select pg_temp.debe_fallar('revocar dos veces', $$select public.revocar_invitacion_admin((select id from public.listar_invitaciones_admin() where email = 'beto@ejemplo.com' and estado = 'revocada'))$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('revocada no se ve', (select count(*) from public.mi_invitacion_admin()), 0);
+select pg_temp.debe_fallar('revocada no se acepta', $$select public.responder_invitacion_admin((select id from public.invitaciones_admin where email = 'beto@ejemplo.com' and estado = 'revocada' limit 1), true)$$);
+reset role;
+
+-- Ana acepta: queda admin y se avisa a quien invitó.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select public.responder_invitacion_admin((select id from inv_ana), true);
+select pg_temp.debe_fallar('aceptar dos veces', $$select public.responder_invitacion_admin((select id from inv_ana), true)$$);
+select pg_temp.debe_ser('ya admin, no ve invitaciones propias', (select count(*) from public.mi_invitacion_admin()), 0);
+reset role;
+select pg_temp.debe_ser('Ana quedó admin', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000a' and rol = 'admin'), 1);
+select pg_temp.debe_ser('la invitación de Ana queda aceptada', (select count(*) from public.invitaciones_admin where email = 'ana@ejemplo.com' and estado = 'aceptada' and respondida_por = '00000000-0000-0000-0000-00000000000a'), 1);
+select pg_temp.debe_ser('a quien invitó le llega el aviso',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0000-0000000000ad' and ruta = '/admin/admins'), 1);
+-- Ana, ahora admin, no puede quitarse el rol a sí misma; quitarle el rol a otro solo con cambiar_rol.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('no se cambia el rol propio', $$select public.cambiar_rol(auth.uid(), 'estudiante')$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('un estudiante no le quita el rol a un admin', $$select public.cambiar_rol('00000000-0000-0000-0000-00000000000a', 'estudiante')$$);
+select pg_temp.debe_ser('un estudiante no le quita el rol a un admin directo', pg_temp.filas($$update public.perfiles set rol = 'estudiante' where id = '00000000-0000-0000-0000-00000000000a'$$), 0);
+reset role;
+select pg_temp.debe_ser('Ana sigue admin', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000a' and rol = 'admin'), 1);
+
+-- Solo un admin original (correo confirmado en admins_por_correo) le quita el rol a otro admin.
+insert into public.admins_por_correo (email) values ('admin@ejemplo.com') on conflict do nothing;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana (invitada) no es admin original', (select count(*) from (select 1 where public.es_admin_original()) x), 0);
+select pg_temp.debe_ser('Ana ve qué admins son originales', (select count(*) from public.listar_admins_originales() where id = '00000000-0000-0000-0000-0000000000ad'), 1);
+select pg_temp.debe_fallar('una admin invitada no le quita el rol a otro admin', $$select public.cambiar_rol('00000000-0000-0000-0000-0000000000ad', 'estudiante')$$);
+select pg_temp.debe_fallar('una admin invitada no pasa a validador a otro admin', $$select public.cambiar_rol('00000000-0000-0000-0000-0000000000ad', 'validador')$$);
+select pg_temp.debe_fallar('una admin invitada no le quita el rol a otro admin directo', $$update public.perfiles set rol = 'estudiante' where id = '00000000-0000-0000-0000-0000000000ad'$$);
+select public.cambiar_rol('00000000-0000-0000-0000-00000000000b', 'validador');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('un validador no ve los admins originales', $$select * from public.listar_admins_originales()$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el admin de la lista es original', (select count(*) from (select 1 where public.es_admin_original()) x), 1);
+select public.cambiar_rol('00000000-0000-0000-0000-00000000000a', 'estudiante');
+reset role;
+select pg_temp.debe_ser('el admin original le quitó el rol a Ana', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000a' and rol = 'estudiante'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.cambiar_rol('00000000-0000-0000-0000-00000000000a', 'admin');
+reset role;
+update auth.users set email_confirmed_at = null where id = '00000000-0000-0000-0000-0000000000ad';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('sin el correo confirmado no es original', (select count(*) from (select 1 where public.es_admin_original()) x), 0);
+select pg_temp.debe_fallar('sin el correo confirmado no le quita el rol a otro admin', $$select public.cambiar_rol('00000000-0000-0000-0000-00000000000a', 'estudiante')$$);
+reset role;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000ad';
+-- La invitada sí puede subir a otro a admin; bajarlo después le toca al original.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select public.cambiar_rol('00000000-0000-0000-0000-00000000000b', 'admin');
+select pg_temp.debe_fallar('la invitada no baja a validador a otro admin directo', $$update public.perfiles set rol = 'validador' where id = '00000000-0000-0000-0000-00000000000b'$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el original baja a otro admin directo', pg_temp.filas($$update public.perfiles set rol = 'validador' where id = '00000000-0000-0000-0000-00000000000b'$$), 1);
+reset role;
+select pg_temp.debe_ser('Beto volvió a validador', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000b' and rol = 'validador'), 1);
+-- El correo de la cuenta con mayúsculas igual cuenta como original.
+update auth.users set email = 'Admin@Ejemplo.com' where id = '00000000-0000-0000-0000-0000000000ad';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('con mayúsculas en el correo sigue siendo original', (select count(*) from (select 1 where public.es_admin_original()) x), 1);
+reset role;
+update auth.users set email = 'admin@ejemplo.com' where id = '00000000-0000-0000-0000-0000000000ad';
+-- Un correo de la lista cuya cuenta no es admin no es original.
+insert into public.admins_por_correo (email) values ('beto@ejemplo.com') on conflict do nothing;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('en la lista pero sin rol admin no es original', (select count(*) from (select 1 where public.es_admin_original()) x), 0);
+reset role;
+delete from public.admins_por_correo where email in ('admin@ejemplo.com', 'beto@ejemplo.com');
+select pg_temp.debe_ser('Ana sigue admin al final', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000a' and rol = 'admin'), 1);
+
+-- Hasta 10 invitaciones por día por admin.
+select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
+-- (la de Beto pasó a nombre del otro admin al reenviarla)
+select public.invitar_admin('persona' || g || '@ejemplo.com') from generate_series(1, 10) g;
+select pg_temp.debe_fallar('más de 10 invitaciones por día', $$select public.invitar_admin('once@ejemplo.com')$$);
+reset role;
+update public.invitaciones_admin set ultimo_envio = now() - interval '1 hour' where email = 'persona1@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.debe_fallar('los reenvíos también cuentan para el tope diario',
+  $$select public.reenviar_invitacion_admin((select id from public.invitaciones_admin where email = 'persona1@ejemplo.com'))$$);
+reset role;
+
+-- Correo por SMTP: la base solo avisa a la función (id + secreto); la función
+-- toma el correo armado con la clave de servicio y anota cómo salió.
+delete from public.invitaciones_admin;
+create schema if not exists vault;
+create table vault.decrypted_secrets (name text, decrypted_secret text);
+insert into vault.decrypted_secrets values
+  ('url_funcion_correo', 'https://prueba.supabase.co/functions/v1/correo-invitacion-admin'),
+  ('secreto_funcion_correo', 'secreto-de-prueba-largo');
+update public.perfiles set nombre = '<b>Admin</b>' where id = '00000000-0000-0000-0000-0000000000ad';
+delete from net.pedidos;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.invitar_admin('nueva@ejemplo.com');
+select pg_temp.debe_ser('la lista muestra el correo mandándose', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'pendiente'), 1);
+reset role;
+create temp table inv_nueva as select id from public.invitaciones_admin where email = 'nueva@ejemplo.com';
+grant select on inv_nueva to anon, authenticated, service_role;
+select pg_temp.debe_ser('la base avisa a la función con el secreto',
+  (select count(*) from net.pedidos p, inv_nueva i
+    where p.url = 'https://prueba.supabase.co/functions/v1/correo-invitacion-admin'
+      and p.headers ->> 'x-ceq-secreto' = 'secreto-de-prueba-largo'
+      and p.body = jsonb_build_object('id', i.id)), 1);
+select pg_temp.debe_ser('el aviso no lleva el correo ni el texto', (select count(*) from net.pedidos where body ? 'email' or body ? 'html' or body::text like '%nueva@%'), 0);
+select pg_temp.debe_ser('la invitación guarda el pedido', (select count(*) from public.invitaciones_admin where email = 'nueva@ejemplo.com' and correo_pedido is not null), 1);
+
+-- Solo la clave de servicio toma y marca el correo.
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no toma el correo', $$select * from public.tomar_correo_invitacion_admin((select id from inv_nueva))$$);
+select pg_temp.debe_fallar('anon no marca el correo', $$select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'enviado')$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('un estudiante no toma el correo', $$select * from public.tomar_correo_invitacion_admin((select id from inv_nueva))$$);
+select pg_temp.debe_fallar('un estudiante no marca el correo', $$select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'enviado')$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_fallar('un admin no toma el correo', $$select * from public.tomar_correo_invitacion_admin((select id from inv_nueva))$$);
+select pg_temp.debe_fallar('un admin no marca el correo', $$select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'enviado')$$);
+reset role;
+set role service_role;
+create temp table correo_tomado as select * from public.tomar_correo_invitacion_admin((select id from inv_nueva));
+select pg_temp.debe_ser('la función toma el correo una vez', (select count(*) from correo_tomado where destinatario = 'nueva@ejemplo.com'), 1);
+select pg_temp.debe_ser('el correo trae el link', (select count(*) from correo_tomado where html like '%abrir.html?ruta=invitacion-admin%' and texto like '%abrir.html?ruta=invitacion-admin%'), 1);
+select pg_temp.debe_ser('el nombre de quien invita va escapado', (select count(*) from correo_tomado where html like '%&lt;b&gt;Admin&lt;/b&gt;%' and html not like '%<b>Admin%'), 1);
+select pg_temp.debe_ser('tomarlo de nuevo no devuelve nada', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 0);
+select pg_temp.debe_ser('un id que no existe no devuelve nada', (select count(*) from public.tomar_correo_invitacion_admin(gen_random_uuid())), 0);
+select pg_temp.debe_fallar('estado de correo inválido', $$select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'aceptada')$$);
+select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'enviado');
+select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'error');
+reset role;
+select pg_temp.debe_ser('queda enviado (marcar solo cambia uno que se está enviando)', (select count(*) from public.invitaciones_admin where email = 'nueva@ejemplo.com' and correo_estado = 'enviado'), 1);
+-- Uno que quedó "enviando" se retoma a los 5 minutos; antes no.
+update public.invitaciones_admin set correo_estado = 'enviando', correo_tomado_en = now() - interval '1 minute' where email = 'nueva@ejemplo.com';
+set role service_role;
+select pg_temp.debe_ser('enviando hace 1 minuto no se retoma', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 0);
+reset role;
+update public.invitaciones_admin set correo_tomado_en = now() - interval '6 minutes' where email = 'nueva@ejemplo.com';
+set role service_role;
+select pg_temp.debe_ser('enviando hace 6 minutos se retoma', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 1);
+reset role;
+-- Sin anotar nada a los 10 minutos, la lista lo muestra como error.
+update public.invitaciones_admin set correo_estado = 'pendiente', ultimo_envio = now() - interval '11 minutes' where email = 'nueva@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('sin respuesta de la función, la lista muestra error', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'error'), 1);
+reset role;
+-- Revocada o vencida: la función no la toma.
+update public.invitaciones_admin set correo_estado = 'pendiente', estado = 'revocada' where email = 'nueva@ejemplo.com';
+set role service_role;
+select pg_temp.debe_ser('revocada no se toma', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 0);
+reset role;
+update public.invitaciones_admin set estado = 'pendiente', vence_en = now() - interval '1 minute' where email = 'nueva@ejemplo.com';
+set role service_role;
+select pg_temp.debe_ser('vencida no se toma', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 0);
+reset role;
+-- Sin la dirección https de la función, queda sin configurar.
+update vault.decrypted_secrets set decrypted_secret = 'http://prueba' where name = 'url_funcion_correo';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.invitar_admin('otra@ejemplo.com');
+reset role;
+select pg_temp.debe_ser('sin dirección https queda sin configurar', (select count(*) from public.invitaciones_admin where email = 'otra@ejemplo.com' and correo_estado = 'sin_configurar'), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('ninguna cuenta llama directo al envío del correo', $$select public.enviar_correo_invitacion_admin((select id from inv_nueva))$$);
+select pg_temp.debe_fallar('ninguna cuenta llama directo al aviso', $$select public.avisar_invitacion_admin(gen_random_uuid())$$);
+reset role;
+delete from net._http_response; delete from net.pedidos;
+drop table correo_tomado; drop table inv_nueva;
+drop schema vault cascade;
+update public.perfiles set nombre = 'Admin' where id = '00000000-0000-0000-0000-0000000000ad';
+
+update public.perfiles set rol = 'estudiante' where id = '00000000-0000-0000-0000-00000000000a';
+delete from public.invitaciones_admin; delete from public.notificaciones;
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000a2';
+drop table inv_ana;
+
 -- Cola de recordatorios (auditoría 13/12, N-M1) ---------------------
 -- Una cuenta con 300 fechas que vencen a la vez no deja sin aviso a otra.
 reset role;
@@ -1047,6 +1328,255 @@ select pg_temp.debe_ser('una cuenta con nombre larguísimo igual se crea, con el
   (select char_length(nombre) from public.perfiles where id = '00000000-0000-0000-0000-0000000000e1'), 120);
 delete from public.perfiles where id = '00000000-0000-0000-0000-0000000000e1';
 delete from auth.users where id = '00000000-0000-0000-0000-0000000000e1';
+
+-- Segunda auditoría (14/12): avisos y celulares ---------------------
+reset role;
+delete from public.notificaciones; delete from public.eventos; delete from public.envios_push; delete from net._http_response;
+-- N2-B2: posponer una fecha que ya se avisó vuelve a avisar.
+insert into public.eventos (id, usuario_id, titulo, fecha, aviso_minutos)
+  values ('70000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'Parcial pospuesto', now() + interval '3 days', 10080);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el aviso de 1 semana sale enseguida',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-000000000001' and notificado), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.eventos set fecha = fecha + interval '2 days' where id = '70000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.debe_ser('posponerla la vuelve a programar aunque el momento del aviso ya pasó',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-000000000001' and not notificado), 1);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('sale un aviso para la fecha nueva',
+  (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-000000000001'), 2);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.eventos set titulo = 'Parcial pospuesto (aula 3)' where id = '70000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.debe_ser('cambiar solo el título no lo reenvía',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-000000000001' and notificado), 1);
+update public.eventos set fecha = now() - interval '1 hour' where id = '70000000-0000-0000-0000-000000000001';
+select pg_temp.debe_ser('pasarla a una fecha que ya pasó no la reprograma',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-000000000001' and notificado), 1);
+delete from public.notificaciones; delete from public.eventos;
+
+-- N2-M1: 60 cuentas con la cola llena no atrasan el aviso de otra.
+insert into auth.users (id, email)
+  select ('00000000-0000-0000-0001-' || lpad(g::text, 12, '0'))::uuid, 'spam' || g || '@ejemplo.com' from generate_series(1, 60) g;
+insert into public.eventos (usuario_id, titulo, fecha, aviso_minutos)
+  select ('00000000-0000-0000-0001-' || lpad(c::text, 12, '0'))::uuid, 'Spam ' || g, now() + interval '2 days', 10080
+  from generate_series(1, 60) c, generate_series(1, 40) g;
+select public.procesar_notificaciones(); select public.procesar_notificaciones(); select public.procesar_notificaciones();
+select pg_temp.debe_ser('ninguna cuenta pasa de 10 pendientes en la cola',
+  (select count(*) from (select usuario_id from public.notificaciones where estado = 'pendiente'
+                         group by usuario_id having count(*) > 10) x), 0);
+insert into public.eventos (usuario_id, titulo, fecha, aviso_minutos)
+  values ('00000000-0000-0000-0000-00000000000a', 'Parcial de Ana', now() + interval '30 minutes', 60);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el recordatorio de Ana sale en la primera pasada aunque haya 60 cuentas llenando la cola',
+  (select count(*) from public.notificaciones where titulo = 'Parcial de Ana' and estado <> 'pendiente'), 1);
+-- Tope diario: una cuenta no recibe más de 100 recordatorios de fechas por día.
+delete from public.notificaciones; delete from public.eventos;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, evento_id, programada_para, estado, enviada_en)
+  select 'recordatorio', 'Hoy ' || g, 'x', '00000000-0000-0000-0001-000000000001', null, now(), 'enviada', now() from generate_series(1, 5) g;
+insert into public.eventos (id, usuario_id, titulo, fecha, aviso_minutos)
+  select gen_random_uuid(), '00000000-0000-0000-0001-000000000001', 'Movida ' || g, now() + interval '1 day', 10080 from generate_series(1, 150) g;
+do $$ begin for i in 1 .. 20 loop
+  perform public.procesar_notificaciones();
+  update public.notificaciones set estado = 'enviada', enviada_en = now() where estado = 'pendiente';
+end loop; end $$;
+select pg_temp.debe_ser('hasta 100 recordatorios de fechas por día por cuenta',
+  (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0001-000000000001' and evento_id is not null), 100);
+delete from public.notificaciones; delete from public.eventos;
+delete from auth.users where email like 'spam%@ejemplo.com';
+
+-- N2-B1: las personales ya enviadas se borran a los 2 días; las pendientes y las generales, no.
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, programada_para, estado, created_at) values
+  ('recordatorio', 'Vieja enviada', 'x', '00000000-0000-0000-0000-00000000000a', now() - interval '3 days', 'enviada', now() - interval '3 days'),
+  ('recordatorio', 'Reciente enviada', 'x', '00000000-0000-0000-0000-00000000000a', now() - interval '1 day', 'enviada', now() - interval '1 day'),
+  ('mensaje', 'General vieja', 'x', null, now() - interval '3 days', 'enviada', now() - interval '3 days');
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('se borra solo la personal enviada hace más de 2 días',
+  (select count(*) from public.notificaciones where titulo in ('Reciente enviada', 'General vieja')), 2);
+select pg_temp.debe_ser('la personal vieja ya no está',
+  (select count(*) from public.notificaciones where titulo = 'Vieja enviada'), 0);
+delete from public.notificaciones;
+
+-- N2-M2: celulares solo por la función, con formato y con tope.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('Ana no carga un celular directo en la tabla',
+  $$insert into public.dispositivos (token) values ('no-es-un-token')$$);
+select pg_temp.debe_fallar('Ana no carga un token válido directo en la tabla',
+  $$insert into public.dispositivos (token) values ('ExponentPushToken[directoEnTabla01]')$$);
+select pg_temp.debe_fallar('Ana no cambia sus celulares directo en la tabla',
+  $$update public.dispositivos set plataforma = repeat('x', 2000)$$);
+select public.registrar_dispositivo('ExponentPushToken[celuAnaNumero' || lpad(g::text, 2, '0') || ']', 'android') from generate_series(1, 12) g;
+select pg_temp.debe_ser('Ana tiene hasta 10 celulares', (select count(*) from public.dispositivos), 10);
+select pg_temp.debe_ser('quedan los 10 más nuevos',
+  (select count(*) from public.dispositivos where token = 'ExponentPushToken[celuAnaNumero12]'), 1);
+select pg_temp.debe_ser('Ana borra un celular suyo (al cerrar sesión)',
+  pg_temp.filas($$delete from public.dispositivos where token = 'ExponentPushToken[celuAnaNumero12]'$$), 1);
+reset role;
+select pg_temp.debe_fallar('la tabla no acepta tokens sin formato',
+  $$insert into public.dispositivos (token, usuario_id) values ('basura', '00000000-0000-0000-0000-00000000000a')$$);
+delete from public.dispositivos;
+-- Expo rechaza un lote que mezcla celulares de dos apps: se borran los ajenos y se reenvía una vez,
+-- aunque la otra app tenga más celulares en el lote: se queda siempre la del CEQ.
+update public.perfiles set notif_avisos = true;
+insert into public.dispositivos (token, usuario_id) values
+  ('ExponentPushToken[ceqPropio000001]', '00000000-0000-0000-0000-00000000000a'),
+  ('ExponentPushToken[ceqPropio000002]', '00000000-0000-0000-0000-0000000000ad'),
+  ('ExponentPushToken[otraAppAjena0001]', '00000000-0000-0000-0000-00000000000b'),
+  ('ExponentPushToken[otraAppAjena0002]', '00000000-0000-0000-0000-00000000000b'),
+  ('ExponentPushToken[otraAppAjena0003]', '00000000-0000-0000-0000-00000000000b');
+insert into public.notificaciones (id, tipo, titulo, cuerpo, programada_para)
+  values ('71000000-0000-0000-0000-000000000001', 'mensaje', 'Aviso general', 'Hola', now());
+select public.procesar_notificaciones();
+insert into net._http_response (id, status_code, content)
+  select request_id, 400, jsonb_build_object('errors', jsonb_build_array(jsonb_build_object(
+    'code', 'PUSH_TOO_MANY_EXPERIENCE_IDS', 'message', 'mezcla',
+    'details', jsonb_build_object(
+      '@ceq-una/ceq-app', jsonb_build_array('ExponentPushToken[ceqPropio000001]', 'ExponentPushToken[ceqPropio000002]'),
+      '@otro/app', jsonb_build_array('ExponentPushToken[otraAppAjena0001]', 'ExponentPushToken[otraAppAjena0002]', 'ExponentPushToken[otraAppAjena0003]')))))::text
+  from public.envios_push where notificacion_id = '71000000-0000-0000-0000-000000000001';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('se borran los celulares de la otra app',
+  (select count(*) from public.dispositivos where token like 'ExponentPushToken[otraAppAjena%'), 0);
+select pg_temp.debe_ser('quedan los del CEQ',
+  (select count(*) from public.dispositivos where token like 'ExponentPushToken[ceqPropio%'), 2);
+select pg_temp.debe_ser('el lote se reenvía una vez solo con los del CEQ',
+  (select count(*) from public.envios_push where reintento and tokens = array['ExponentPushToken[ceqPropio000001]', 'ExponentPushToken[ceqPropio000002]']), 1);
+-- Si el reenvío también falla, queda en error (no se reintenta para siempre).
+insert into net._http_response (id, status_code, content)
+  select request_id, 400, '{"errors":[{"code":"PUSH_TOO_MANY_EXPERIENCE_IDS","details":{}}]}' from public.envios_push where reintento;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el reenvío fallido deja la notificación en error y no se reenvía otra vez',
+  (select count(*) from public.notificaciones where id = '71000000-0000-0000-0000-000000000001' and estado = 'error')
+  + (select count(*) from public.envios_push where reintento), 2);
+-- Otro rechazo de Expo también queda en error en el panel.
+insert into public.notificaciones (id, tipo, titulo, cuerpo, programada_para)
+  values ('71000000-0000-0000-0000-000000000002', 'mensaje', 'Otro aviso', 'Hola', now());
+select public.procesar_notificaciones();
+insert into net._http_response (id, status_code, content)
+  select request_id, 500, 'Internal Server Error' from public.envios_push where notificacion_id = '71000000-0000-0000-0000-000000000002';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('un 500 de Expo deja la notificación en error',
+  (select count(*) from public.notificaciones where id = '71000000-0000-0000-0000-000000000002' and estado = 'error'), 1);
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from public.dispositivos;
+
+-- N2-B4: topes de largo y de evaluaciones.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('cédula gigante', $$update public.perfiles set ci = repeat('1', 5000) where id = auth.uid()$$);
+select pg_temp.debe_fallar('foto de perfil gigante', $$update public.perfiles set avatar_url = repeat('x', 5000) where id = auth.uid()$$);
+select pg_temp.debe_fallar('evaluación con nombre gigante',
+  $$insert into public.evaluaciones (materia_id, nombre, ponderacion) values ('30000000-0000-0000-0000-000000000002', repeat('x', 5000), 1)$$);
+insert into public.evaluaciones (materia_id, nombre, ponderacion)
+  select '30000000-0000-0000-0000-000000000002', 'Parcial ' || g, 1
+  from generate_series(1, 40 - (select count(*) from public.evaluaciones where usuario_id = auth.uid() and materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria')) g;
+select pg_temp.debe_fallar('más de 40 evaluaciones de teoría en una materia',
+  $$insert into public.evaluaciones (materia_id, nombre, ponderacion) values ('30000000-0000-0000-0000-000000000002', 'Una más', 1)$$);
+reset role;
+delete from public.evaluaciones where nombre like 'Parcial %' and materia_id = '30000000-0000-0000-0000-000000000002'
+  and usuario_id = '00000000-0000-0000-0000-00000000000a';
+select pg_temp.debe_ser('los topes nuevos quedan validados sobre todas las filas',
+  (select count(*) from pg_constraint where convalidated and conname in
+    ('dispositivos_token_formato', 'dispositivos_plataforma_largo', 'perfiles_ci_largo', 'perfiles_avatar_largo',
+     'evaluaciones_nombre_largo', 'materias_estudiante_periodo_largo', 'examenes_finales_periodo_largo')), 7);
+-- Un respaldo de recursada grande (cada evaluación entera) se guarda sin tope.
+insert into public.materias_estudiante (usuario_id, materia_id, estado, respaldo_recursada)
+  values ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-000000000002', 'cursando',
+          jsonb_build_object('evaluaciones', (select jsonb_agg(jsonb_build_object('nombre', 'Parcial ' || g, 'porcentaje', 70, 'detalle', repeat('x', 400))) from generate_series(1, 30) g)))
+  on conflict (usuario_id, materia_id) do update set respaldo_recursada = excluded.respaldo_recursada;
+select pg_temp.debe_ser('respaldo de 15 KB guardado',
+  (select count(*) from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and octet_length(respaldo_recursada::text) > 12000), 1);
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+-- Deshacer una recursada no lo frenan las reglas nuevas.
+-- Caso 1: 35 de teoría y 5 de laboratorio, recursa, carga 3 de laboratorio y deshace.
+delete from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+insert into public.evaluaciones (usuario_id, materia_id, nombre, componente, ponderacion, porcentaje)
+  select '00000000-0000-0000-0000-00000000000b'::uuid, '30000000-0000-0000-0000-000000000002'::uuid, 'Teórico ' || g, 'teoria'::public.componente_eval, 1, 40 from generate_series(1, 35) g
+  union all
+  select '00000000-0000-0000-0000-00000000000b'::uuid, '30000000-0000-0000-0000-000000000002'::uuid, 'Lab ' || g, 'laboratorio'::public.componente_eval, 1, 70 from generate_series(1, 5) g;
+insert into public.materias_estudiante (usuario_id, materia_id, estado, promedio_firma, periodo)
+  values ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-000000000002', 'firmada', 55, '2026-1');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+insert into public.evaluaciones (materia_id, nombre, componente, ponderacion, porcentaje)
+  select '30000000-0000-0000-0000-000000000002', 'Lab nuevo ' || g, 'laboratorio', 1, 80 from generate_series(1, 3) g;
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+reset role;
+select pg_temp.debe_ser('deshacer devuelve las 35 de teoría',
+  (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'), 35);
+select pg_temp.debe_ser('y la materia vuelve a firmada',
+  (select count(*) from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'firmada' and respaldo_recursada is null), 1);
+-- Caso 2: respaldo viejo con más de 40 de teoría y un nombre de 200 caracteres.
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+reset role;
+update public.materias_estudiante
+   set respaldo_recursada = jsonb_set(respaldo_recursada, '{evaluaciones}',
+         (select jsonb_agg(case when n = 1 then x || jsonb_build_object('nombre', repeat('n', 200)) else x end)
+          from jsonb_array_elements(respaldo_recursada->'evaluaciones') with ordinality as t(x, n))
+         || (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'usuario_id', '00000000-0000-0000-0000-00000000000b',
+                'materia_id', '30000000-0000-0000-0000-000000000002', 'nombre', 'Viejo ' || g, 'componente', 'teoria',
+                'ponderacion', 1, 'porcentaje', 50, 'rendida', true, 'falto', false, 'orden', 0, 'created_at', now()))
+             from generate_series(1, 10) g))
+ where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+reset role;
+select pg_temp.debe_ser('deshacer devuelve las 45 de teoría de un respaldo viejo',
+  (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'), 45);
+select pg_temp.debe_ser('con el nombre largo recortado a 120',
+  (select max(char_length(nombre)) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002'), 120);
+-- El respaldo lo puede escribir el estudiante: deshacer no sirve para saltear el tope (hasta 200).
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+delete from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002';
+update public.materias_estudiante
+   set estado = 'cursando',
+       respaldo_recursada = jsonb_build_object('estado', 'firmada', 'promedio_firma', 55, 'evaluaciones',
+         (select jsonb_agg(jsonb_build_object('id', gen_random_uuid(), 'usuario_id', auth.uid(),
+                'materia_id', '30000000-0000-0000-0000-000000000002', 'nombre', 'Truchada ' || g, 'componente', 'teoria',
+                'ponderacion', 1, 'porcentaje', 100, 'rendida', true, 'falto', false, 'orden', 0, 'created_at', now()))
+          from generate_series(1, 500) g))
+ where materia_id = '30000000-0000-0000-0000-000000000002';
+select pg_temp.debe_fallar('deshacer con un respaldo cambiado a 500 evaluaciones',
+  $$select public.deshacer_recursada('30000000-0000-0000-0000-000000000002')$$);
+reset role;
+select pg_temp.debe_ser('no se insertó ninguna',
+  (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b'
+     and materia_id = '30000000-0000-0000-0000-000000000002'), 0);
+-- Se vuelve a dejar como estaba (45 de teoría) para la prueba que sigue.
+insert into public.evaluaciones (usuario_id, materia_id, nombre, componente, ponderacion)
+  select '00000000-0000-0000-0000-00000000000b'::uuid, '30000000-0000-0000-0000-000000000002'::uuid, 'Otra ' || g, 'teoria'::public.componente_eval, 1 from generate_series(1, 45) g;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('fuera de deshacer, el tope de 40 por componente sigue',
+  $$insert into public.evaluaciones (materia_id, nombre, componente, ponderacion) values ('30000000-0000-0000-0000-000000000002', 'Una más', 'teoria', 1)$$);
+-- Con las 45 de teoría, editar una que ya existe (guardar_parcial: insert … on conflict do update) funciona.
+select public.guardar_parcial('30000000-0000-0000-0000-000000000002',
+  (select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria' order by nombre limit 1),
+  '{"nombre": "Primer parcial (corregido)", "componente": "teoria", "porcentaje": 77, "rendida": true}'::jsonb, null);
+select pg_temp.debe_ser('guardar_parcial edita una evaluación existente con 45 en el componente',
+  (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and nombre = 'Primer parcial (corregido)' and porcentaje = 77), 1);
+select pg_temp.debe_ser('editar sin cambiar de componente no lo frena',
+  pg_temp.filas($$update public.evaluaciones set porcentaje = 60 where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'$$), 45);
+-- Cambiar de componente por PATCH cuenta para el tope del componente nuevo.
+select pg_temp.debe_ser('pasar 40 de teoría a laboratorio entra justo',
+  pg_temp.filas($$update public.evaluaciones set componente = 'laboratorio' where id in (
+     select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria' order by nombre limit 40)$$), 40);
+select pg_temp.debe_fallar('pasar una más a laboratorio supera el tope de 40',
+  $$update public.evaluaciones set componente = 'laboratorio' where id = (
+     select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria' limit 1)$$);
+reset role;
+delete from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.examenes_finales where usuario_id = '00000000-0000-0000-0000-00000000000b' and materia_id = '30000000-0000-0000-0000-000000000002';
+-- N2-I2
+select pg_temp.debe_ser('anon no tiene permisos en textos_app ni reglamento_ajustes',
+  (select count(*) from information_schema.role_table_grants
+   where grantee = 'anon' and table_schema = 'public' and table_name in ('textos_app', 'reglamento_ajustes')), 0);
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',

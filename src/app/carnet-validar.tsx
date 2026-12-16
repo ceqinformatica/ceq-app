@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
+import { conSelectorPropio } from '../lib/selector-propio';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
@@ -130,7 +131,7 @@ export default function ValidarCarnet() {
 
   async function elegirDeGaleria() {
     setError(null);
-    const r = await DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png'], copyToCacheDirectory: true, multiple: false });
+    const r = await conSelectorPropio(() => DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png'], copyToCacheDirectory: true, multiple: false }));
     if (r.canceled || !r.assets?.[0]) return;
     const a = r.assets[0];
     if (a.size && a.size > 8 * 1024 * 1024) return setError('La foto pesa más de 8 MB. Elegí una más liviana.');

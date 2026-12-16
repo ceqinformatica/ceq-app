@@ -151,10 +151,14 @@ function Navegacion() {
         <Stack.Screen name="tramite/[id]" />
         <Stack.Screen name="finales-fechas" />
         <Stack.Screen name="finales-restantes" />
+        <Stack.Screen name="invitacion-admin" />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && esAdmin} redirectTo={inicio}>
         <Stack.Screen name="admin" />
       </Stack.Protected>
+      {/* Política y términos: se leen con o sin sesión (desde el acceso y desde Perfil). */}
+      <Stack.Screen name="privacidad" />
+      <Stack.Screen name="terminos" />
       <Stack.Screen name="auth/callback" />
       {/* Enlace del correo "¿Olvidaste tu contraseña?" (con o sin sesión) y Cambiar contraseña. */}
       <Stack.Screen name="auth/restablecer" />

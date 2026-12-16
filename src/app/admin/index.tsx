@@ -27,6 +27,7 @@ const GRUPOS: { titulo: string; filas: Entrada[] }[] = [
     titulo: 'Estudiantes y socios',
     filas: [
       { icono: 'people-outline', titulo: 'Estudiantes registrados', ruta: '/admin/estudiantes', detalle: (d) => (d?.usuarios != null ? `${d.usuarios} ${d.usuarios === 1 ? 'cuenta' : 'cuentas'}: buscar y ver sus datos` : 'Ver quién se registró en la app') },
+      { icono: 'shield-checkmark-outline', titulo: 'Admins', ruta: '/admin/admins', detalle: () => 'Invitar por correo y ver quién administra' },
       { icono: 'card-outline', titulo: 'Socios y carnets', ruta: '/admin/socios', detalle: () => 'Dar de alta a quien pagó, renovar o dar de baja' },
       { icono: 'camera-outline', titulo: 'Validar carnets', ruta: '/admin/solicitudes-carnet', detalle: (d) => (d?.pendientes?.carnets_pendientes ? `${d.pendientes.carnets_pendientes} por revisar` : 'Fotos de carnets físicos que mandaron') },
       { icono: 'qr-code-outline', titulo: 'Verificar carnet', ruta: '/verificar', detalle: () => 'Escanear el QR de un socio' },

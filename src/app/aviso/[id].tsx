@@ -13,7 +13,7 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/avis
 export default function Aviso() {
   useTema();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { datos: aviso, cargando, error, sinConexion } = usarDatos(() => cargarAviso(id ?? ''), [id], { cache: `aviso:${id}` });
+  const { datos: aviso, cargando, refrescando, error, sinConexion, recargar } = usarDatos(() => cargarAviso(id ?? ''), [id], { cache: `aviso:${id}` });
   return (
     <Pantalla>
       <BarraSuperior titulo="Aviso" onVolver={volver} />
@@ -21,7 +21,12 @@ export default function Aviso() {
       {cargando && !aviso ? (
         <Cargando />
       ) : !aviso ? (
-        <EstadoVacio icono="megaphone-outline" titulo="Este aviso ya no está disponible" texto={error ?? undefined} />
+        // Con error no se sabe si el aviso existe (por ejemplo, sin conexión): se ofrece reintentar (UX-6).
+        error ? (
+          <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar el aviso" texto={error} accion={{ texto: 'Reintentar', onPress: recargar, cargando: refrescando }} />
+        ) : (
+          <EstadoVacio icono="megaphone-outline" titulo="Este aviso ya no está disponible" />
+        )
       ) : (
         <View>
           <Text style={{ fontFamily: fuentes.semibold, fontSize: 12, color: colores.azul, letterSpacing: 0.6, textTransform: 'uppercase' }}>{haceCuanto(aviso.publicar_en ?? aviso.created_at)}</Text>

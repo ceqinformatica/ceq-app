@@ -1,12 +1,14 @@
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { Boton, BotonIcono, CabeceraMarca, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { db, MODO_DEMO } from '../datos/demo';
 import { eliminarCuenta, salir } from '../lib/auth';
+import { CORREO_CONTACTO } from '../lib/legal';
 import { confirmarAccion } from '../lib/confirmar';
+import { Confirmacion } from '../components/Confirmacion';
 import { HojaGlosario } from '../components/Glosario';
 import { registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
 import { activarBiometria, biometriaActiva, biometriaDisponible, desactivarBiometria } from '../lib/biometria';
@@ -16,11 +18,13 @@ import { supabase } from '../lib/supabase';
 import { colores, espacio, fondos, fuentes } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { useRecorrido } from '../context/RecorridoProvider';
+import { recordarPlanAnterior } from '../lib/plan-anterior';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** El mismo correo que ya aparece en los mensajes de error de la app. */
-const CORREO_SOPORTE = 'informatica@ceq-una.com';
+/** Mismo correo que la política y los términos. */
+const CORREO_SOPORTE = CORREO_CONTACTO;
 const VERSION_APP = Constants.expoConfig?.version ?? '';
 
 export default function Perfil() {
@@ -36,19 +40,54 @@ export default function Perfil() {
   const [push, setPush] = useState<EstadoRegistro | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [glosario, setGlosario] = useState(false);
+  const [preguntaSalir, setPreguntaSalir] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
+  const [preguntaBorrar, setPreguntaBorrar] = useState(false);
+  const enCursoBorrar = useRef(false);
   // Solo las cuentas creadas con correo tienen contraseña propia (las de Google usan la de Google).
   const conClave = MODO_DEMO || metodosDeCuenta(sesion?.user).clave;
 
   const borrarDeVerdad = async () => {
+    if (enCursoBorrar.current) return;
+    enCursoBorrar.current = true;
     setBorrando(true);
-    const err = await eliminarCuenta();
-    setBorrando(false);
+    let err: string | null = null;
+    try {
+      err = await eliminarCuenta();
+    } catch {
+      err = 'No se pudo borrar la cuenta. Probá de nuevo o escribí a informatica@ceq-una.com.';
+    } finally {
+      enCursoBorrar.current = false;
+      setBorrando(false);
+      setPreguntaBorrar(false);
+    }
     if (err) setError(err);
+  };
+
+  // La ventana queda abierta (con el botón girando) hasta que termina: si falla, se cierra y aparece el error.
+  // `enCurso` frena un segundo toque antes de que el botón llegue a mostrarse girando.
+  const enCurso = useRef(false);
+  const cerrarSesion = async () => {
+    if (enCurso.current) return;
+    enCurso.current = true;
+    setSaliendo(true);
+    let err: string | null = null;
+    try {
+      err = await salir();
+    } catch {
+      err = 'No pudimos cerrar la sesión: revisá tu conexión e intentá de nuevo.';
+    } finally {
+      enCurso.current = false;
+      setSaliendo(false);
+      setPreguntaSalir(false);
+    }
+    setErrorSalir(err);
   };
 
   const pedirBorrarCuenta = () => {
     if (MODO_DEMO) return;
-    confirmarAccion('¿Eliminar tu cuenta?', 'Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer.', 'Eliminar', borrarDeVerdad);
+    setError(null);
+    setPreguntaBorrar(true);
   };
 
   // Sin pedir permiso: solo saber si este celular ya recibe notificaciones.
@@ -159,16 +198,28 @@ export default function Perfil() {
           detalle={`Dudas o problemas con la app: ${CORREO_SOPORTE}`}
           onPress={() => Linking.openURL(`mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent(`Portal CEQ ${VERSION_APP}`)}`).catch(() => setErrorSalir(`Escribinos a ${CORREO_SOPORTE}.`))}
         />
+        <Fila simple icono="shield-checkmark-outline" titulo="Política de privacidad" detalle="Qué datos usa la app y quién los ve" onPress={() => router.push('/privacidad')} />
+        <Fila simple icono="document-text-outline" titulo="Términos y condiciones" detalle="Las reglas para usar Portal CEQ" onPress={() => router.push('/terminos')} />
         <Fila
           simple
           icono="log-out-outline"
           titulo="Cerrar sesión"
-          onPress={() => confirmarAccion('¿Cerrar sesión?', 'Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google.', 'Cerrar sesión', async () => setErrorSalir(await salir()))}
+          onPress={() => { setErrorSalir(null); setPreguntaSalir(true); }}
           ultima
         />
       </Tarjeta>
       <Mensaje texto={errorSalir} />
       <HojaGlosario visible={glosario} onCerrar={() => setGlosario(false)} />
+      <Confirmacion
+        visible={preguntaSalir}
+        icono="log-out-outline"
+        titulo="¿Cerrar sesión?"
+        detalle="Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google."
+        textoBoton="Cerrar sesión"
+        cargando={saliendo}
+        onCancelar={() => setPreguntaSalir(false)}
+        onConfirmar={cerrarSesion}
+      />
 
       <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Situación académica</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
@@ -188,7 +239,10 @@ export default function Perfil() {
             '¿Cambiar de carrera o plan?',
             'Vas a elegir otra carrera o plan. Lo que ya cargaste de tu carrera actual (materias, notas y finales) queda guardado pero no lo vas a ver con otro plan.',
             'Cambiar',
-            async () => setError(await actualizarPerfil({ carrera_id: null, plan_id: null })),
+            async () => {
+              recordarPlanAnterior(perfil?.carrera_id, perfil?.plan_id);
+              setError(await actualizarPerfil({ carrera_id: null, plan_id: null }));
+            },
           )
         }
       />
@@ -289,6 +343,17 @@ export default function Perfil() {
 
       <Mensaje texto={error} />
       {!MODO_DEMO && <Boton texto="Eliminar mi cuenta" variante="fantasma" icono="trash-outline" onPress={pedirBorrarCuenta} cargando={borrando} estilo={{ marginTop: espacio.xl }} />}
+      <Confirmacion
+        visible={preguntaBorrar}
+        icono="trash-outline"
+        tono="peligro"
+        titulo="¿Eliminar tu cuenta?"
+        detalle="Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer."
+        textoBoton="Eliminar"
+        cargando={borrando}
+        onCancelar={() => setPreguntaBorrar(false)}
+        onConfirmar={borrarDeVerdad}
+      />
       <Text style={{ fontFamily: fuentes.regular, fontSize: 11.5, color: colores.textoTenue, textAlign: 'center', marginTop: espacio.l }}>
         Portal CEQ · Centro de Estudiantes de Química{VERSION_APP ? `\nVersión ${VERSION_APP}` : ''}
       </Text>

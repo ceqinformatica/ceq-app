@@ -34,7 +34,7 @@ async function cargar(planId: string, carreraId?: string | null) {
     .filter((m) => firmadaAntes(m.id))
     .map((m) => ({ materia: m, promedioFirma: malla.estados.get(m.id)?.promedioFirma ?? null, periodo: malla.estados.get(m.id)?.periodo ?? null }))
     .sort((a, b) => (b.periodo ?? '').localeCompare(a.periodo ?? '') || a.materia.nombre.localeCompare(b.materia.nombre));
-  const firmas = await cargarFirmas(materias.map((m) => m.id));
+  const firmas = await cargarFirmas(materias.map((m) => m.id), { materias: malla.materiasDb, reglas: malla.reglas });
   const actuales = materias.flatMap((m) => {
     const f = firmas.get(m.id);
     if (!f) return [];
@@ -138,7 +138,7 @@ export default function Parciales() {
                   <View style={{ gap: espacio.s, marginTop: espacio.m }}>
                     {!resultado.teoria.noAplica && <Medidor titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} marca={resultado.teoria.minimoReglamento} />}
                     {resultado.laboratorio && <Medidor titulo="Laboratorio" valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
-                    <Medidor titulo="Asistencia" valor={resultado.asistencia.porcentaje} minimo={resultado.asistencia.minimo} />
+                    {!resultado.asistencia.noAplica && <Medidor titulo="Asistencia" valor={resultado.asistencia.porcentaje} minimo={resultado.asistencia.minimo} />}
                   </View>
                 ) : null}
               </Tarjeta>

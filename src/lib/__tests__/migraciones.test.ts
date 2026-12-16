@@ -31,5 +31,8 @@ test('los scripts de datos solo escriben migraciones nuevas, nunca una vieja', (
   assert.equal(problemaNombreNuevo('20270101000000_tramites_2027', existentes), null);
   assert.match(problemaNombreNuevo('20261122190000_guia_tramites', existentes) ?? '', /Ya existe/);
   assert.match(problemaNombreNuevo('20261201000000_tarde', existentes) ?? '', /posterior/);
+  // NC-2: mismo timestamp que la última, con un nombre que ordena después.
+  const ultima = existentes.map((f) => f.replace('.sql', '')).sort().at(-1)!;
+  assert.match(problemaNombreNuevo(`${ultima.slice(0, 14)}_zzz_otra`, existentes) ?? '', /posterior/);
   assert.match(problemaNombreNuevo('tramites', existentes) ?? '', /AAAAMMDDhhmmss/);
 });
