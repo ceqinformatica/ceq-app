@@ -8,7 +8,7 @@ import { Boton, Mensaje } from './ui';
  * true si este celular tiene bloqueadas las notificaciones de la app. Se
  * revisa al entrar a la pantalla y al volver de los ajustes del teléfono.
  */
-export function usarNotificacionesBloqueadas(): boolean {
+export function useNotificacionesBloqueadas(): boolean {
   const [bloqueadas, setBloqueadas] = useState(false);
   const revisar = useCallback(() => {
     notificacionesBloqueadas().then(setBloqueadas).catch(() => setBloqueadas(false));

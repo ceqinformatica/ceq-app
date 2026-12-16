@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSesion } from '../context/SesionProvider';
-import { usarNotificacionesBloqueadas } from './aviso-permiso';
+import { useNotificacionesBloqueadas } from './aviso-permiso';
 import { agregarFinalesAAgenda, cargarMisFinales, estaEnAgenda } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
 import { rango } from '../lib/calendario';
@@ -68,7 +68,7 @@ export function AvisoFinalesPublicados({ onAgregado }: { onAgregado?: () => void
     return () => clearTimeout(t);
   }, [aviso]);
   // Sin el permiso del celular no se promete el aviso (auditoría de Codex, A3).
-  const celularBloquea = usarNotificacionesBloqueadas();
+  const celularBloquea = useNotificacionesBloqueadas();
 
   if (!avisos.length && !aviso) return null;
 

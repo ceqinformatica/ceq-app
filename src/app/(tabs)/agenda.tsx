@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
-import { AvisoNotificacionesBloqueadas, usarNotificacionesBloqueadas } from '../../components/aviso-permiso';
+import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../../components/aviso-permiso';
 import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
@@ -517,7 +517,7 @@ type PropsForm = { visible: boolean; datos?: DatosAgenda | null; onCursando: (id
 function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, onCursando, onCerrar, onListo }: PropsForm & {
   clase: HorarioDb | null; diaInicial: number; recordatoriosApagados: boolean;
 }) {
-  const celularBloquea = usarNotificacionesBloqueadas();
+  const celularBloquea = useNotificacionesBloqueadas();
   // Las que cursás, y también las que ya firmaste (o aprobaste) en este
   // semestre o que siguen en tu horario: el semestre puede no haber terminado.
   const cursando = useMemo(() => {
@@ -771,7 +771,7 @@ function FormEvento({ visible, evento, uid, datos, onCursando, onCerrar, onListo
   const [fecha, setFecha] = useState('');
   const [horaTxt, setHoraTxt] = useState('');
   const [aviso, setAviso] = useState<number>(AVISO_FECHA_POR_DEFECTO);
-  const celularBloquea = usarNotificacionesBloqueadas();
+  const celularBloquea = useNotificacionesBloqueadas();
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

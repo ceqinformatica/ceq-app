@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import { ScrollView, Text, View } from 'react-native';
 import { FilaCalendario } from '../components/calendario';
-import { AvisoNotificacionesBloqueadas, usarNotificacionesBloqueadas } from '../components/aviso-permiso';
+import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../components/aviso-permiso';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Chip, EstadoVacio, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { cargarRecordatoriosPropios, crearEvento, existeRecordatorio } from '../datos/agenda';
@@ -35,7 +35,7 @@ export default function Calendario() {
   const { sesion, perfil } = useSesion();
   const recordatoriosActivos = perfil?.notif_recordatorios ?? true;
   // El permiso del celular manda: sin él no llega ningún aviso (auditoría de Codex, A3).
-  const celularBloquea = usarNotificacionesBloqueadas();
+  const celularBloquea = useNotificacionesBloqueadas();
   // "Recordame": la fecha elegida, los recordatorios que ya tenés y el resultado.
   const [elegido, setElegido] = useState<EventoCalendario | null>(null);
   const [guardados, setGuardados] = useState<Set<string> | null>(null);
@@ -62,7 +62,7 @@ export default function Calendario() {
       const fecha = fechaRecordatorio(o.dia).toISOString();
       if (!(await existeRecordatorio(o.titulo, fecha))) {
         await crearEvento(sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
-        setResultado({ tipo: 'exito', texto: textoGuardado(fecha, recordatoriosActivos, Date.now(), celularBloquea) });
+        setResultado({ tipo: 'exito', texto: textoGuardado(fecha, recordatoriosActivos, undefined, celularBloquea) });
       } else {
         setResultado({ tipo: 'exito', texto: 'Ya estaba en tu Agenda.' });
       }
