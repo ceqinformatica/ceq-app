@@ -45,3 +45,24 @@ Authentication → Emails → Templates:
 
 El "Magic link" solo lo usa "¿Olvidaste tu PIN?" (la app no inicia sesión
 con enlace), por eso habla del PIN.
+
+## 4. Correo de invitación para ser admin (API de Brevo)
+
+Desde el panel (Admins) un admin invita a otra persona por correo. Ese correo
+no es de Supabase Auth: lo manda la base por la **API de Brevo** (con pg_net,
+como las notificaciones), así que necesita una **clave de API** de Brevo
+(SMTP & API → API Keys; no es la clave SMTP) y un remitente verificado.
+Se guardan una sola vez en Supabase Vault, desde el SQL Editor:
+
+```sql
+select vault.create_secret('xkeysib-…', 'brevo_api_key');
+select vault.create_secret('remitente@verificado.en.brevo', 'correo_remitente');
+```
+
+Para cambiarlas después: `select vault.update_secret(id, 'nuevo valor') from vault.secrets where name = 'brevo_api_key';`.
+Sin esas dos, la invitación igual se crea (la persona la ve en Inicio y, si ya
+tiene cuenta, le llega una notificación), pero el panel muestra "El correo no
+salió: falta la clave de Brevo en Supabase".
+
+El botón del correo lleva a `abrir.html?ruta=invitacion-admin` (en
+ceqinformatica.github.io), que abre la app en la invitación.

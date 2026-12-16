@@ -16,6 +16,7 @@ import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
 import { destacados, hoyPy, type EventoCalendario } from '../../lib/calendario';
 import { FilaCalendario } from '../../components/calendario';
+import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
 import { usarDatos } from '../../datos/usarDatos';
 import { evaluarFirma } from '../../lib/firma';
@@ -121,6 +122,9 @@ export default function Inicio() {
           </>
         )}
       </Tarjeta>
+
+      {/* Invitación para ser admin (si la cuenta tiene una vigente) */}
+      <AvisoInvitacionAdmin />
 
       {/* Primeros pasos: todavía no cargó ninguna materia */}
       {datos?.progreso?.sinHistorial && (
