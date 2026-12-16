@@ -159,6 +159,8 @@ export default function Perfil() {
           detalle={`Dudas o problemas con la app: ${CORREO_SOPORTE}`}
           onPress={() => Linking.openURL(`mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent(`Portal CEQ ${VERSION_APP}`)}`).catch(() => setErrorSalir(`Escribinos a ${CORREO_SOPORTE}.`))}
         />
+        <Fila simple icono="shield-checkmark-outline" titulo="Política de privacidad" detalle="Qué datos usa la app y quién los ve" onPress={() => router.push('/privacidad')} />
+        <Fila simple icono="document-text-outline" titulo="Términos y condiciones" detalle="Las reglas para usar Portal CEQ" onPress={() => router.push('/terminos')} />
         <Fila
           simple
           icono="log-out-outline"

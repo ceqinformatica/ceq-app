@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, BackHandler, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BotonProveedor } from '../components/BotonProveedor';
+import { EnlacesLegales } from '../components/EnlacesLegales';
 import { movimientoReducido } from '../components/movimiento';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
@@ -180,6 +181,7 @@ export default function Login() {
                 {avisoConfig}
                 <Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} />
                 <Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} />
+                <EnlacesLegales />
               </View>
             </View>
           </View>
@@ -341,6 +343,7 @@ export default function Login() {
               <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
                 {avisoConfig}
                 {cuerpo}
+                <EnlacesLegales />
               </View>
             </View>
           </View>
