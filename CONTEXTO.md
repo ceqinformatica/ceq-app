@@ -273,6 +273,7 @@ Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya rev
 
 ### Cómo se trabaja
 
+- La configuración de los paneles de Supabase y Expo la maneja Josie.
 - Los arreglos los hace un agente en ramas `claude/...`. El auditor del proyecto CEQ (otro agente) las revisa y aprueba antes de abrir el PR.
 - Nadie une PRs salvo Josie. Después de unir, Josie corre a mano la migración nueva en Supabase.
 - Cada auditoría separa **comprobado** de **sospecha**, y descarta lo que es decisión de diseño o no puede pasar en la interfaz real.
@@ -301,7 +302,7 @@ Desde el 5/12 la app pasó por cinco rondas de auditoría completas y varias pru
 - **M8:** borrar un final aprobado devuelve el estado anterior (`estado_antes_final`).
 - **M9:** nota final entera de 2 a 5 (trigger).
 - **M10, M13, M17, M18:** explicación de la firma, confirmaciones y glosario completo.
-- **N-M1 (13/12):** un estudiante podía trabar la cola de recordatorios de todos; corregido en parte por #166 (CHECK de `aviso_minutos`, permisos por columna, 10 por persona por pasada) y en el código por #171.
+- **N-M1 (13/12):** un estudiante podía trabar la cola de recordatorios de todos; corregido en parte por #166 (CHECK de `aviso_minutos`, permisos por columna, 10 por persona por pasada) y por #171.
 - **N-M2:** pasar una materia firmada a "Pendiente" pide confirmación.
 - **N-M3 y M23:** el seed y los scripts ya no pisan lo editado en el panel ni reescriben migraciones viejas.
 
@@ -309,7 +310,7 @@ Los informes completos de cada ronda están fuera del repo; si necesitás el det
 
 ## Pendiente y abierto
 
-En `main` no hay nada crítico ni alto. Lo que sigue abierto se divide en PRs sin unir, pasos de Josie en Supabase y decisiones de producto.
+En `main` no hay nada crítico ni alto. Lo que sigue abierto se divide en PRs sin unir, decisiones de producto.
 
 ### PRs de esa ronda (a `c250aae` eran abiertos; #171 ya se unió, el #173 "Invitar admins por correo" toca `admins_por_correo`)
 
@@ -324,10 +325,6 @@ En `main` no hay nada crítico ni alto. Lo que sigue abierto se divide en PRs si
 ### Migraciones
 
 - `20261213010000_recordatorios_y_limites.sql` (PR #166) y `20261214010000_avisos_y_celulares.sql` (PR #171): migraciones de Supabase aplicadas a mano por Josie, en ese orden; la segunda se frena sola si falta la primera. El estado en producción no se documenta acá.
-
-### Pasos fuera del código
-
-Hay pasos de configuración en los paneles de Supabase y Expo que maneja Josie; el detalle no está en este repo público.
 
 ### Pendientes de decisión de Josie (no son errores)
 
@@ -347,7 +344,7 @@ Lo más valioso es contrastar la lógica académica con el reglamento; la seguri
 
 1. **Reglas de la facultad:** recorré la sección central fila por fila contra `src/lib/firma.ts`, `reglamento-fcq.ts`, `finales.ts`, `progreso.ts` y las funciones SQL que las repiten (`recalcular_final`, `guardar_final`, `recursar_materia`, `cursar_semestre_opuesto`). Buscá casos donde la app y la base calculen distinto.
 2. **Artículos sin confirmar:** si tenés el texto del reglamento, confirmá los Art. 7, 9, 11, 23, 50 y 62 y la resolución que abre el semestre opuesto al plan 2018.
-3. **PRs #167 a #170 y #173:** que no rompan una regla académica y que la migración `20261214010000` se pueda correr dos veces y después de la `20261213010000`.
+3. **PRs #167 a #170 y #173:** que no rompan una regla académica. Además, que la migración `20261214010000` (#171) se pueda correr dos veces y después de la `20261213010000`.
 4. **Coherencia entre las tres copias de las reglas:** SQL, `src/lib` y el modo demo (M20).
 5. **Seguridad nueva:** cualquier tabla o función agregada desde el 14/12, con RLS y su prueba en `politicas.sql`.
 
