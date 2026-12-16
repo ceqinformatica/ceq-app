@@ -577,9 +577,21 @@ export default function DetalleMateria() {
             const pendientes = teoricos.filter((e) => !e.rendida);
             const hayRegu = lista.some(esRegularizacion);
             const hayRecu = lista.some(esRecuperatorio);
+            // Recu y Regu: uno solo por cursada. Con un Recu rendido no se ofrece agregar la Regu
+            // (la base la rechaza): si faltó a un parcial, se ofrece cambiar ese Recu a Regu.
+            const recuRendido = lista.find((e) => esRecuperatorio(e) && e.rendida) ?? null;
+            const falto = teoricos.some((e) => e.falto && !e.rendida);
             // Faltó a un parcial (guardado), o queda uno solo sin rendir.
-            const regu = !hayRegu && (teoricos.some((e) => e.falto && !e.rendida) || (pendientes.length === 1 && teoricos.length > 1));
+            const regu = !hayRegu && !recuRendido && (falto || (pendientes.length === 1 && teoricos.length > 1));
             const recu = !regu && !hayRecu && !hayRegu && !pendientes.length && !actual?.semestreOpuesto && firmaEstimada?.id === materia.id && !!firmaEstimada.puedeRecu;
+            if (!hayRegu && recuRendido && falto) {
+              return (
+                <Tarjeta estilo={{ marginTop: espacio.m }}>
+                  <Text style={s.filaDetalle}>Faltaste a un parcial y ya cargaste un Recu. Se usa uno solo de los dos por cursada: si lo que rendiste fue la Regu, cambiá el tipo de esa evaluación.</Text>
+                  <Boton texto="Cambiar mi Recu a Regu" variante="secundario" compacto icono="swap-horizontal-outline" onPress={() => { setTipoNuevo(undefined); setEditando(recuRendido); }} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+                </Tarjeta>
+              );
+            }
             if (!regu && !recu) return null;
             return (
               <Tarjeta estilo={{ marginTop: espacio.m }}>
