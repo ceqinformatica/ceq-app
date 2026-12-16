@@ -26,8 +26,10 @@ propio se puede; 30 alcanza).
 Authentication → URL Configuration → Redirect URLs: tienen que estar
 **`ceqapp://**`**, **`https://ceqinformatica.github.io/abrir.html**`** (la
 página que reciben los enlaces de los correos con la app instalada: Gmail no
-deja saltar solo a ceqapp:// y quedaba en blanco) y, para probar con Expo Go,
-**`exp://**`**.
+deja saltar solo a ceqapp:// y quedaba en blanco). **No** agregar `exp://**`
+en producción: con ese comodín un enlace de acceso puede volver a cualquier
+app abierta en Expo Go, también la de otra persona. Para probar con Expo Go,
+usar un proyecto de Supabase de pruebas.
 Tienen que ser con comodín: la app agrega `?sb_flow_id=…` a cada dirección de
 retorno, y Supabase compara también esa parte, así que direcciones exactas
 (`ceqapp://auth/pin`) dejarían de coincidir y fallarían el registro, la

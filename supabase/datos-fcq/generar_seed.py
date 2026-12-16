@@ -43,6 +43,30 @@ REGLA_GENERAL = dict(
 )
 
 
+# Correcciones de horas por tipo y de "tiene laboratorio" del plan 2018 que
+# hizo reconciliar.py (ver AUDITORIA.md). Están en una migración vieja, que ya
+# no se puede volver a correr después del seed en una base nueva: se aplican
+# acá, así el seed deja el catálogo igual que producción (N2-B3).
+CORRECCIONES_MIGRACION = AQUI.parent / "migrations" / "20261204040000_catalogo_horas_y_laboratorios.sql"
+
+
+def correcciones():
+    texto = CORRECCIONES_MIGRACION.read_text(encoding="utf-8")
+    patron = re.compile(
+        r"update public\.materias set horas_teoria = (\d+), horas_rp = (\d+), horas_lab = (\d+)"
+        r"(?:, tiene_laboratorio = (true|false))? where id = '([0-9a-f-]+)';"
+    )
+    res = {
+        m.group(5): (int(m.group(1)), int(m.group(2)), int(m.group(3)), None if m.group(4) is None else m.group(4) == "true")
+        for m in patron.finditer(texto)
+    }
+    # Si el formato de la migración cambia, la regex no encontraría nada y el seed
+    # volvería a salir con las horas viejas sin avisar.
+    if len(res) < 800:
+        raise SystemExit(f"Se esperaban unas 844 correcciones en {CORRECCIONES_MIGRACION.name} y se leyeron {len(res)}")
+    return res
+
+
 def uid(*partes):
     return str(uuid.uuid5(NS, "|".join(partes)))
 
@@ -58,6 +82,7 @@ def q(texto):
 
 
 def main():
+    arreglos = correcciones()
     planes = sorted(p for p in AQUI.glob("*-20*.json") if not p.name.startswith(("calendario", "homologacion")))
     out = [
         "-- =============================================================",
@@ -141,6 +166,10 @@ def main():
             filas.append((mid, nombre, nivel, (t + rp + p) * 15, cred, p > 0, g["_id"], orden, (t + rp, 0, p) if d.get('columnas', [None] * 4)[2] == 'T+RP' else (t, rp, p)))
 
         for mid, nombre, nivel, horas, cred, lab, gid, ordn, (hT, hRP, hL) in filas:
+            if mid in arreglos:
+                hT, hRP, hL, lab_corregido = arreglos[mid]
+                if lab_corregido is not None:
+                    lab = lab_corregido
             out.append(
                 "insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values "
                 f"({q(mid)}, {q(pid)}, {q(nombre)}, {nivel}, {horas}, {num(cred)}, {str(lab).lower()}, {q(gid)}, {ordn}, {hT}, {hRP}, {hL})"
