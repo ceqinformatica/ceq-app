@@ -82,8 +82,8 @@
               "minHeight": "110dp",
               "targetCellWidth": 2,
               "targetCellHeight": 2,
-              "maxResizeWidth": "400dp",
-              "maxResizeHeight": "300dp",
+              "maxResizeWidth": "900dp",
+              "maxResizeHeight": "700dp",
               "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 1800000
             }
