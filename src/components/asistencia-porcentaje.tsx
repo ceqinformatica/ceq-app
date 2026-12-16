@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { guardarAsistencia } from '../datos/academico';
-import { crearColaDeGuardado } from '../lib/cola-guardado';
+import { crearGuardadoDeCampo } from '../lib/cola-guardado';
 import { textoError } from '../lib/errores';
 import { ASISTENCIA_VACIA, asistenciaDePorcentaje, esAsistenciaContada, esAsistenciaCumplida, leerPorcentajeAsistencia, porcentajeEscrito } from '../lib/firma-carga';
 import type { AsistenciaDb, ComponenteDb } from '../lib/tipos-db';
@@ -62,7 +62,9 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
 
   // Un solo guardado a la vez; si se escribe otra cosa mientras viaja, se guarda después
   // lo último escrito, tal cual (ver crearColaDeGuardado).
-  const guardarUno = async (t: string) => {
+  // Escribe en la base (solo lo que cambió: ver crearGuardadoDeCampo). Si falla, avisa y
+  // lanza el error, así la base del campo no se mueve y se puede reintentar.
+  const escribir = async (t: string) => {
     const p = leerPorcentajeAsistencia(t);
     if (p === 'invalido') return;
     const { valor: v, antesDeCambiar: antes, onGuardado: alGuardar, materiaId: mid, componente: comp } = props.current;
@@ -78,16 +80,34 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
       alGuardar({ usuario_id: v?.usuario_id ?? '', materia_id: mid, componente: comp, ...a });
     } catch (e) {
       if (montado.current) setError(textoError(e, 'No se pudo guardar la asistencia.'));
+      throw e;
     } finally {
       if (montado.current) setGuardando(false);
     }
   };
-  // Se crea en el primer guardado (fuera del render); guardarUno solo lee refs y setters, que no cambian.
-  const cola = useRef<ReturnType<typeof crearColaDeGuardado<string>> | null>(null);
-  const guardar = useRef((t: string) => {
-    cola.current ??= crearColaDeGuardado(guardarUno);
-    return cola.current.pedir(t);
+  // Volvió a lo que ya estaba: no se escribe nada y se deja de editar.
+  const saltear = (t: string) => {
+    if (escrito.current !== t) return;
+    escrito.current = null;
+    if (!montado.current) return;
+    setEditando(null);
+    setError(null);
+  };
+  // Se crea en el primer uso (fuera del render); escribir y saltear solo leen refs y setters.
+  const campo = useRef<ReturnType<typeof crearGuardadoDeCampo> | null>(null);
+  const usarCampo = useRef(() => {
+    campo.current ??= crearGuardadoDeCampo(textoInicial(props.current.valor), escribir, {
+      esValido: (t) => leerPorcentajeAsistencia(t) !== 'invalido',
+      alSaltear: saltear,
+    });
+    return campo.current;
   });
+  const guardar = useRef((t: string) => usarCampo.current().pedir(t).catch(() => {}));
+  // Lo guardado cambió por otro lado (Deshacer, otra pantalla): es la nueva base, si no hay nada en curso.
+  useEffect(() => {
+    if (escrito.current == null) usarCampo.current().fijarBase(textoInicial(valor));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [valor?.clases_dictadas, valor?.clases_asistidas, valor?.clases_totales]);
 
   useEffect(() => {
     if (editando == null) return;
@@ -112,7 +132,7 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
       montado.current = false;
       onPendiente?.(null);
       // Solo si quedó algo escrito sin guardar (no lo ya guardado ni lo que se deshizo después).
-      if (escrito.current != null) guardarAlSalir(escrito.current).catch(() => {});
+      if (escrito.current != null) guardarAlSalir(escrito.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

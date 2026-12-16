@@ -152,13 +152,24 @@ export default function DetalleMateria() {
   // Con la firma guardada: copia de cómo estaban las notas y la asistencia antes
   // del primer cambio, para habilitar "Actualizar firma" y poder deshacer.
   // Queda en el celular: sigue ahí aunque se salga de la app.
-  const [copia, setCopia] = useState<{ id: string; valor: CopiaFirma | null } | null>(null);
+  const [copia, setCopiaEstado] = useState<{ id: string; valor: CopiaFirma | null } | null>(null);
+  // Cada cambio local de la copia sube la versión: una lectura del almacenamiento que empezó
+  // antes no la pisa al llegar tarde.
+  const versionCopia = useRef(0);
+  const setCopia = (c: { id: string; valor: CopiaFirma | null }) => {
+    versionCopia.current += 1;
+    setCopiaEstado(c);
+  };
   // Se vuelve a leer al volver a la pantalla: la copia también se hace desde el detalle de la firma.
   useFocusEffect(
     useCallback(() => {
       if (!id) return;
       let vivo = true;
-      leerCopiaFirma(id).then((v) => vivo && setCopia({ id, valor: v })).catch(() => vivo && setCopia({ id, valor: null }));
+      const version = versionCopia.current;
+      const poner = (v: CopiaFirma | null) => {
+        if (vivo && versionCopia.current === version) setCopiaEstado({ id, valor: v });
+      };
+      leerCopiaFirma(id).then(poner).catch(() => poner(null));
       return () => {
         vivo = false;
       };
@@ -202,6 +213,12 @@ export default function DetalleMateria() {
       await aplicarDeshacer(id, plan);
       await borrarCopiaFirma(id);
       setCopia({ id, valor: null });
+      // Lo deshecho se lee antes de volver a habilitar los campos: si no, un cambio en ese
+      // momento armaría la copia con la asistencia de antes de deshacer.
+      if (malla) {
+        const f = (await cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })).get(id);
+        if (f) setEvaluaciones({ id, lista: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null });
+      }
       vibrar('exito');
       setConfirmarDeshacerCambios(false);
       setIntentoEvaluaciones((n) => n + 1);

@@ -1,8 +1,6 @@
 /**
  * Un guardado a la vez. Si piden otro mientras viaja uno, se guarda después el
- * último pedido (los del medio se saltean). No compara con lo que ya está
- * guardado: lo de la pantalla puede estar atrasado mientras viaja otro
- * guardado, y volver a escribir el mismo valor no hace daño.
+ * último pedido (los del medio se saltean).
  */
 export function crearColaDeGuardado<T>(guardarUno: (valor: T) => Promise<void>) {
   let enVuelo = false;
@@ -23,4 +21,34 @@ export function crearColaDeGuardado<T>(guardarUno: (valor: T) => Promise<void>) 
     }
   }
   return { pedir, ocupado: () => enVuelo };
+}
+
+/**
+ * Guardado de un campo de texto contra la base, en cola. `base` es el texto de
+ * lo que está en la base según este campo: si lo pedido es igual, no se
+ * escribe (el texto del campo es una vista con pérdida de la fila: reescribirlo
+ * pisaría un conteo de clases o la casilla de "cumplí"). Se actualiza sola al
+ * guardar bien; desde afuera (un Deshacer, otra pantalla) solo con la cola
+ * libre, así una vista atrasada no la pisa mientras viaja un guardado.
+ */
+export function crearGuardadoDeCampo(baseInicial: string, guardar: (texto: string) => Promise<void>, opciones: { esValido?: (texto: string) => boolean; alSaltear?: (texto: string) => void } = {}) {
+  let base = baseInicial;
+  const cola = crearColaDeGuardado<string>(async (t) => {
+    if (opciones.esValido && !opciones.esValido(t)) return;
+    if (t === base) {
+      opciones.alSaltear?.(t);
+      return;
+    }
+    await guardar(t);
+    base = t;
+  });
+  return {
+    pedir: cola.pedir,
+    ocupado: cola.ocupado,
+    base: () => base,
+    /** Lo que hay en la base cambió por otro lado: se toma solo si no hay un guardado en curso. */
+    fijarBase: (t: string) => {
+      if (!cola.ocupado()) base = t;
+    },
+  };
 }
