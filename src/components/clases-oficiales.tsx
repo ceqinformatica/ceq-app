@@ -17,8 +17,24 @@ import { Boton, Chip, Fila, Hoja, Mensaje, s, Tarjeta } from './ui';
  * publicó el horario de clases, te deja cargar las de tus materias con un
  * toque; si no, abre el PDF de la facultad para copiarlas a mano.
  */
-export function HorarioOficial({ carreraId, planId, datos, onCargadas }: {
+// La misma consulta no se repite cada vez que la tarjeta aparece (NC-5): se
+// guarda por carrera y plan durante 5 minutos.
+const consultas = new Map<string, { cuando: number; promesa: ReturnType<typeof cargarHorarioClasesPublicado> }>();
+function horarioPublicado(carreraId: string | null | undefined, planId: string | null | undefined) {
+  const clave = `${carreraId ?? ''}|${planId ?? ''}`;
+  const previa = consultas.get(clave);
+  if (previa && Date.now() - previa.cuando < 5 * 60_000) return previa.promesa;
+  const promesa = cargarHorarioClasesPublicado(carreraId, planId);
+  consultas.set(clave, { cuando: Date.now(), promesa });
+  // Si falla (sin conexión), la próxima vez se vuelve a intentar.
+  promesa.catch(() => consultas.delete(clave));
+  return promesa;
+}
+
+export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublicado }: {
   carreraId: string | null | undefined; planId: string | null | undefined; datos: Agenda | null | undefined; onCargadas: () => void;
+  /** Avisa si el CEQ publicó el horario de clases (para el texto de la Agenda vacía). */
+  onPublicado?: (hay: boolean) => void;
 }) {
   const [oficial, setOficial] = useState<{ horario: HorarioClasesDb; clases: ClaseOficialDb[]; general: boolean } | null>(null);
   const [abierta, setAbierta] = useState(false);
@@ -27,12 +43,21 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas }: {
 
   useEffect(() => {
     let activo = true;
-    cargarHorarioClasesPublicado(carreraId, planId)
-      .then((r) => activo && setOficial(r))
-      .catch(() => activo && setOficial(null));
+    horarioPublicado(carreraId, planId)
+      .then((r) => {
+        if (!activo) return;
+        setOficial(r);
+        onPublicado?.(!!r);
+      })
+      .catch(() => {
+        if (!activo) return;
+        setOficial(null);
+        onPublicado?.(false);
+      });
     return () => {
       activo = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carreraId, planId]);
 
   // Con un horario publicado que trae su PDF, se abre ese (y se nombra su

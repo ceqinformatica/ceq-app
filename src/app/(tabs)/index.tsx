@@ -11,7 +11,7 @@ import { BarraProgreso } from '../../components/graficos';
 import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
-import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diaSemanaHoy, diasHasta, hora, horaDe, partesFecha } from '../../datos/agenda';
+import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diaSemanaHoy, diasHasta, fechaCorta, hora, horaDe, partesFecha } from '../../datos/agenda';
 import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
 import { destacados, hoyPy, type EventoCalendario } from '../../lib/calendario';
@@ -23,7 +23,7 @@ import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '.
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { AvisoFinalesPublicados } from '../../components/aviso-finales';
-import { infoTipoClase } from '../../lib/tipo-clase';
+import { infoTipoClase, nombreConTipo } from '../../lib/tipo-clase';
 import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type NotasMateria } from '../../lib/como-te-fue';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -60,7 +60,9 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
     });
   }
   const hoy = diaSemanaHoy();
-  return { progreso, firmas, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horario.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
+  // Firmas guardadas que las notas no respaldan: la app las muestra como cursando (N-B9).
+  const firmasSinRespaldo = malla ? [...malla.estados].filter(([, e]) => e.avisoFirmaSinRespaldo).map(([id]) => id) : [];
+  return { progreso, firmas, firmasSinRespaldo, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horario.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
 }
 
 export default function Inicio() {
@@ -158,7 +160,7 @@ export default function Inicio() {
               key={h.id}
               onPress={() => router.navigate(`/agenda?clase=${h.id}`)}
               accessibilityRole="button"
-              accessibilityLabel={`${h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}. Ver detalle`}
+              accessibilityLabel={`${nombreConTipo(h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase', h.tipo_clase)}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}. Ver detalle`}
               style={({ pressed }) => pressed && { opacity: 0.85 }}
             >
             <Aparecer retraso={250 + i * 90} distancia={10} estilo={est.clase}>
@@ -222,7 +224,7 @@ export default function Inicio() {
                 key={e.id}
                 onPress={() => router.navigate(`/agenda?evento=${e.id}`)}
                 accessibilityRole="button"
-                accessibilityLabel={`${e.titulo}, ${cuentaRegresiva(e.fecha)}. Ver detalle`}
+                accessibilityLabel={`${[e.titulo, e.materia_id ? datos.nombres.get(e.materia_id) : null, fechaCorta(e.fecha), horaDe(e.fecha) ? `a las ${horaDe(e.fecha)}` : null, cuentaRegresiva(e.fecha)].filter(Boolean).join(', ')}. Ver detalle`}
                 style={({ pressed }) => [est.evento, i < datos.eventos.length - 1 && s.filaLinea, pressed && { opacity: 0.85 }]}
               >
                 <View style={[est.fechaCaja, urgente && { backgroundColor: fondos.marino }]}>
@@ -272,7 +274,7 @@ export default function Inicio() {
       )}
 
       {/* El CEQ publicó fechas de final de materias firmadas */}
-      <AvisoFinalesPublicados onAgregado={recargar} />
+      <AvisoFinalesPublicados onAgregado={recargar} noFirmadas={datos?.firmasSinRespaldo} />
 
       {/* Calendario de la facultad */}
       {!!datos?.facultad?.length && (
