@@ -310,7 +310,7 @@ Los informes completos de cada ronda están fuera del repo; si necesitás el det
 
 ## Pendiente y abierto
 
-En `main` no hay nada crítico ni alto. Lo que sigue abierto se divide en PRs sin unir, decisiones de producto.
+En `main` no hay nada crítico ni alto. Lo que sigue abierto se divide en PRs sin unir y decisiones de producto.
 
 ### PRs de esa ronda (a `c250aae` eran abiertos; #171 ya se unió, el #173 "Invitar admins por correo" toca `admins_por_correo`)
 
