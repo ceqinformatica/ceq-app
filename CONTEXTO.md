@@ -1,6 +1,6 @@
 # Contexto de la app del CEQ para auditoría
 
-Actualizado al 14/12/2026, sobre `main` en `c250aae`.
+Foto del 14/12/2026, sobre `main` en `c250aae`. Lo que dice sobre PRs y migraciones es de esa fecha y puede haber cambiado.
 
 ## Cómo usar este documento
 
@@ -12,7 +12,7 @@ Pedidos para el auditor:
 
 - Escribí en español rioplatense, breve y concreto (igual que la guía de `.gemini/styleguide.md` del repo).
 - Antes de reportar algo como error, revisá la sección **Decisiones de diseño tomadas a propósito**. Lo que figura ahí no es un error; si igual te parece un riesgo, marcalo como "nota sobre una decisión de diseño", no como bug.
-- No reportes algo que no puede pasar en la interfaz real (por ejemplo, un tipo de evaluación que la app no deja crear). Si depende de llamar a la API a mano, decilo.
+- No reportes fallas de uso que no pueden pasar en la interfaz real (por ejemplo, un tipo de evaluación que la app no deja crear). En seguridad e integridad de datos es al revés: la clave publicable permite llamar a la API a mano, así que lo que se logre así sí se reporta (decí que depende de llamar a la API).
 - Si un hallazgo depende de una regla académica, contrastalo con el Reglamento del Régimen Académico de la FCQ-UNA (Res. CSU 0108-00-2024) y decí si el reglamento lo confirma, lo contradice o no tiene regla.
 - Para cada punto, decí si está **comprobado** (leído en el código final o reproducido) o es **sospecha**, y dónde (`archivo:línea`).
 - Los PRs se abren y se unen con un flujo propio (ver **Cómo se trabaja**). No unas nada a `main` ni apliques migraciones a la base: hay un solo proyecto de Supabase y es producción.
@@ -164,7 +164,7 @@ La app es Expo (React Native) con TypeScript estricto y un único proyecto de Su
 - `src/datos/` lectura y escritura en Supabase, y el **modo demo** (`EXPO_PUBLIC_DEMO=1`) con datos en memoria.
 - `src/lib/` lógica pura sin React ni Supabase, con pruebas en `src/lib/__tests__/` (`node --test`, unas 418 en `main`).
 - `src/tema.ts` colores y estilos; las pantallas usan `crearEstilos` y `useTema` para el modo oscuro.
-- `supabase/migrations/` 47 migraciones en `main`; `supabase/tests/politicas.sql` pruebas de seguridad; `supabase/seed_fcq.sql` catálogo de carreras, planes y materias.
+- `supabase/migrations/` 47 migraciones en `c250aae` (48 con #171); `supabase/tests/politicas.sql` pruebas de seguridad; `supabase/seed_fcq.sql` catálogo de carreras, planes y materias.
 
 ### Convenciones (de `AGENTS.md`)
 
@@ -229,7 +229,7 @@ La base tiene 37 tablas, todas con RLS, y la seguridad real está en el servidor
 
 ## Decisiones de diseño tomadas a propósito
 
-Nada de esta lista es un error: son decisiones de Josie o del CEQ, ya revisadas en auditorías anteriores. Si ves un riesgo real en alguna, reportalo como nota sobre la decisión, no como bug.
+Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya revisadas en auditorías anteriores. Si ves un riesgo real en alguna, reportalo como nota sobre la decisión, no como bug.
 
 ### Interfaz y textos
 
@@ -252,7 +252,7 @@ Nada de esta lista es un error: son decisiones de Josie o del CEQ, ya revisadas 
 | --- | --- |
 | Solo existen los tipos Parcial, Laboratorio, Recuperación y Regularización. No hay "TP" en la interfaz | Toda evaluación de teoría que no es Recu ni Regu es un parcial, así que reemplazar la más baja cumple el Art. 46. El tipo "TP" que queda en `academico.ts` es código muerto (B38) |
 | Recu y Regu: uno solo de los dos por cursada | Decisión del proyecto (migración `20261123050000`), no del reglamento |
-| "Firma de raíz": una materia figura firmada solo si las notas lo respaldan | PR #123; si faltan notas, se ve como cursando |
+| "Firma de raíz": una materia figura firmada solo si las notas cargadas no la contradicen | PR #123; si hay notas que no la respaldan se ve como cursando; sin ninguna nota cargada se respeta la firma marcada a mano (B18) |
 | Semestre opuesto: con firma se conserva; sin firma se anulan los parciales | PR #108 |
 | Al importar el extracto, el EALU manda y la app consulta ante diferencias | PR #112 |
 | La app no afirma que una firma venció | El Art. 49 depende de datos que la app no tiene con certeza; pendiente de decisión (N-I5) |
@@ -261,7 +261,7 @@ Nada de esta lista es un error: son decisiones de Josie o del CEQ, ya revisadas 
 
 | Decisión | Por qué / origen |
 | --- | --- |
-| Las claves que aparecen en el repo (clave publicable de Supabase, `google-services.json`, client\_id de Google) son públicas por diseño | No hay `service_role` ni claves privadas en ningún commit |
+| Las claves que aparecen en el repo (clave publicable de Supabase, `google-services.json`, client\_id de Google) son públicas por diseño | Hasta `c250aae` no hay `service_role` ni claves privadas en ningún commit; cualquier clave o secreto nuevo se reporta siempre |
 | Migraciones aplicadas a mano desde el SQL Editor, un solo proyecto de Supabase (producción) | Forma de trabajo elegida; el riesgo de re-correr una vieja lo cubre la guarda |
 | App solo para Android; la web de Expo es solo para desarrollo | `README.md` |
 | La huella acepta también el patrón o PIN del celular | Comportamiento normal de Android (N-B1) |
@@ -276,7 +276,7 @@ Nada de esta lista es un error: son decisiones de Josie o del CEQ, ya revisadas 
 - Los arreglos los hace un agente en ramas `claude/...`. El auditor del proyecto CEQ (otro agente) las revisa y aprueba antes de abrir el PR.
 - Nadie une PRs salvo Josie. Después de unir, Josie corre a mano la migración nueva en Supabase.
 - Cada auditoría separa **comprobado** de **sospecha**, y descarta lo que es decisión de diseño o no puede pasar en la interfaz real.
-- "IDIOTA" es el nombre de un revisor que prueba la app como estudiante nuevo; sus puntos de gusto quedan para que decida Josie.
+- El "revisor de estudiante nuevo" prueba la app como una persona que la usa por primera vez; sus puntos de gusto quedan para que decida Josie.
 
 ## Historia de auditorías y lo ya corregido
 
@@ -284,8 +284,8 @@ Desde el 5/12 la app pasó por cinco rondas de auditoría completas y varias pru
 
 | Fecha | Auditoría | Resultado | PRs |
 | --- | --- | --- | --- |
-| 14/12 | Segunda auditoría completa sobre `c250aae` + segunda revisión de IDIOTA | 0 crítico, 0 alto, 7 medios (2 nuevos), 1 regresión del #166 | #167 a #171 (abiertos, aprobados por el auditor del CEQ) |
-| 13/12 | Auditoría completa + revisión de IDIOTA | 0 crítico, 0 alto, 11 medios (13 de los 21 del 11/12 ya corregidos) | #162 a #166 (unidos el 14/12) |
+| 14/12 | Segunda auditoría completa sobre `c250aae` + segunda revisión del revisor de estudiante nuevo | 0 crítico, 0 alto, 7 medios (2 nuevos), 1 regresión del #166 | #167 a #171 (abiertos, aprobados por el auditor del CEQ) |
+| 13/12 | Auditoría completa + revisión del revisor de estudiante nuevo | 0 crítico, 0 alto, 11 medios (13 de los 21 del 11/12 ya corregidos) | #162 a #166 (unidos el 14/12) |
 | 11/12 | Auditoría de código 2 | 3 medios nuevos; verificó lo dicho en #124 a #127 | #128 a #138 (unidos el 11/12) |
 | 11/12 | Auditoría independiente | 0 crítico, 1 alto (A3), 21 medios | #124 a #127 |
 | 5/12 a 6/12 | Auditoría externa, Antigravity y compilación 7 | Correcciones de firma, textos y Atrás | #115, #117, #119 |
@@ -305,13 +305,13 @@ Desde el 5/12 la app pasó por cinco rondas de auditoría completas y varias pru
 - **N-M2:** pasar una materia firmada a "Pendiente" pide confirmación.
 - **N-M3 y M23:** el seed y los scripts ya no pisan lo editado en el panel ni reescriben migraciones viejas.
 
-Los informes completos de cada ronda están fuera del repo; si necesitás el detalle de un código de hallazgo (por ejemplo N2-M1), pedíselo a Josie.
+Los informes completos de cada ronda están fuera del repo; si necesitás el detalle de un código de hallazgo (por ejemplo N-M1), pedíselo a Josie.
 
 ## Pendiente y abierto
 
 En `main` no hay nada crítico ni alto. Lo que sigue abierto se divide en PRs sin unir, pasos de Josie en Supabase y decisiones de producto.
 
-### PRs abiertos, aprobados por el auditor del CEQ, sin unir
+### PRs de esa ronda (a `c250aae` eran abiertos; #171 ya se unió, el #173 "Invitar admins por correo" toca `admins_por_correo`)
 
 | PR | Rama | Qué cierra |
 | --- | --- | --- |
@@ -324,17 +324,15 @@ En `main` no hay nada crítico ni alto. Lo que sigue abierto se divide en PRs si
 ### Migraciones
 
 - `20261213010000_recordatorios_y_limites.sql` (PR #166): según el chat del proyecto, Josie la aplicó en producción el 14/12 a las 02:18 UTC. No se comprobó contra la base.
-- `20261214010000_avisos_y_celulares.sql` (PR #171): **sin unir y sin aplicar**. Se corre después de la anterior; si la anterior no está, se frena sola sin cambiar nada. Mientras no se aplique, en producción sigue la regresión N2-B2 y siguen abiertos N2-M1 y N2-M2.
+- `20261214010000_avisos_y_celulares.sql` (PR #171): unido a `main` (92579e1), pero **no se comprobó que esté aplicada**. Se corre después de la anterior; si la anterior no está, se frena sola sin cambiar nada. Mientras no se aplique, sus arreglos de base no rigen.
 
-### Pasos en paneles, fuera del código
+### Pasos fuera del código
 
-- Sacar `exp://**` de las direcciones de retorno de Supabase Auth (M1).
-- Usar el token de acceso de Expo para el push (B6).
-- Revisar la cuota real de Storage (N2-B5) y que Microsoft ("azure") no marque como confirmados correos sin verificar (N-I2).
+Hay pasos de configuración en los paneles de Supabase y Expo que maneja Josie; el detalle no está en este repo público.
 
 ### Pendientes de decisión de Josie (no son errores)
 
-M4 (foto del carnet sin aprobación del CEQ), N-B10 (Recu en "¿Cómo te fue?"), N-I5 (vigencia de la firma), B18 (firma a mano de 0 a 100), B22 (Listo gris con Aprobada), B25 (paso "Tu perfil" del recorrido), B29 ("Finales que me quedan" solo desde Estadísticas), B33 (versión 0.1.0 en todos los builds), N-C8 (títulos de recordatorios en la pantalla bloqueada), N-C3 (borrar fotos solo después de borrar la cuenta) y varios puntos de uso de IDIOTA (orden de Firma e Inicio, editar nombre y año, simplificar la ficha).
+M4 (foto del carnet sin aprobación del CEQ), N-B10 (Recu en "¿Cómo te fue?"), N-I5 (vigencia de la firma), B18 (firma a mano de 0 a 100), B22 (Listo gris con Aprobada), B25 (paso "Tu perfil" del recorrido), B29 ("Finales que me quedan" solo desde Estadísticas), B33 (versión 0.1.0 en todos los builds), N-C8 (títulos de recordatorios en la pantalla bloqueada), N-C3 (borrar fotos solo después de borrar la cuenta) y varios puntos de uso del revisor de estudiante nuevo (orden de Firma e Inicio, editar nombre y año, simplificar la ficha).
 
 ### Deuda conocida, sin error concreto
 
@@ -346,7 +344,7 @@ M4 (foto del carnet sin aprobación del CEQ), N-B10 (Recu en "¿Cómo te fue?"),
 
 ## Qué conviene revisar
 
-Lo más valioso es contrastar la lógica académica con el reglamento; la seguridad ya pasó por cinco rondas.
+Lo más valioso es contrastar la lógica académica con el reglamento; la seguridad ya pasó por varias rondas, pero no la des por cerrada.
 
 1. **Reglas de la facultad:** recorré la sección central fila por fila contra `src/lib/firma.ts`, `reglamento-fcq.ts`, `finales.ts`, `progreso.ts` y las funciones SQL que las repiten (`recalcular_final`, `guardar_final`, `recursar_materia`, `cursar_semestre_opuesto`). Buscá casos donde la app y la base calculen distinto.
 2. **Artículos sin confirmar:** si tenés el texto del reglamento, confirmá los Art. 7, 9, 11, 23, 50 y 62 y la resolución que abre el semestre opuesto al plan 2018.
