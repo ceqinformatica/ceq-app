@@ -1129,6 +1129,53 @@ select pg_temp.debe_ser('un estudiante no le quita el rol a un admin directo', p
 reset role;
 select pg_temp.debe_ser('Ana sigue admin', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000a' and rol = 'admin'), 1);
 
+-- Solo un admin original (correo confirmado en admins_por_correo) le quita el rol a otro admin.
+insert into public.admins_por_correo (email) values ('admin@ejemplo.com') on conflict do nothing;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana (invitada) no es admin original', (select count(*) from (select 1 where public.es_admin_original()) x), 0);
+select pg_temp.debe_ser('Ana ve qué admins son originales', (select count(*) from public.listar_admins_originales() where id = '00000000-0000-0000-0000-0000000000ad'), 1);
+select pg_temp.debe_fallar('una admin invitada no le quita el rol a otro admin', $$select public.cambiar_rol('00000000-0000-0000-0000-0000000000ad', 'estudiante')$$);
+select pg_temp.debe_fallar('una admin invitada no pasa a validador a otro admin', $$select public.cambiar_rol('00000000-0000-0000-0000-0000000000ad', 'validador')$$);
+select pg_temp.debe_fallar('una admin invitada no le quita el rol a otro admin directo', $$update public.perfiles set rol = 'estudiante' where id = '00000000-0000-0000-0000-0000000000ad'$$);
+select public.cambiar_rol('00000000-0000-0000-0000-00000000000b', 'validador');
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('un validador no ve los admins originales', $$select * from public.listar_admins_originales()$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el admin de la lista es original', (select count(*) from (select 1 where public.es_admin_original()) x), 1);
+select public.cambiar_rol('00000000-0000-0000-0000-00000000000a', 'estudiante');
+reset role;
+select pg_temp.debe_ser('el admin original le quitó el rol a Ana', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000a' and rol = 'estudiante'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.cambiar_rol('00000000-0000-0000-0000-00000000000a', 'admin');
+reset role;
+update auth.users set email_confirmed_at = null where id = '00000000-0000-0000-0000-0000000000ad';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('sin el correo confirmado no es original', (select count(*) from (select 1 where public.es_admin_original()) x), 0);
+select pg_temp.debe_fallar('sin el correo confirmado no le quita el rol a otro admin', $$select public.cambiar_rol('00000000-0000-0000-0000-00000000000a', 'estudiante')$$);
+reset role;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-0000000000ad';
+-- La invitada sí puede subir a otro a admin; bajarlo después le toca al original.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select public.cambiar_rol('00000000-0000-0000-0000-00000000000b', 'admin');
+select pg_temp.debe_fallar('la invitada no baja a validador a otro admin directo', $$update public.perfiles set rol = 'validador' where id = '00000000-0000-0000-0000-00000000000b'$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el original baja a otro admin directo', pg_temp.filas($$update public.perfiles set rol = 'validador' where id = '00000000-0000-0000-0000-00000000000b'$$), 1);
+reset role;
+select pg_temp.debe_ser('Beto volvió a validador', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000b' and rol = 'validador'), 1);
+-- El correo de la cuenta con mayúsculas igual cuenta como original.
+update auth.users set email = 'Admin@Ejemplo.com' where id = '00000000-0000-0000-0000-0000000000ad';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('con mayúsculas en el correo sigue siendo original', (select count(*) from (select 1 where public.es_admin_original()) x), 1);
+reset role;
+update auth.users set email = 'admin@ejemplo.com' where id = '00000000-0000-0000-0000-0000000000ad';
+-- Un correo de la lista cuya cuenta no es admin no es original.
+insert into public.admins_por_correo (email) values ('beto@ejemplo.com') on conflict do nothing;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('en la lista pero sin rol admin no es original', (select count(*) from (select 1 where public.es_admin_original()) x), 0);
+reset role;
+delete from public.admins_por_correo where email in ('admin@ejemplo.com', 'beto@ejemplo.com');
+select pg_temp.debe_ser('Ana sigue admin al final', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-00000000000a' and rol = 'admin'), 1);
+
 -- Hasta 10 invitaciones por día por admin.
 select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
 -- (la de Beto pasó a nombre del otro admin al reenviarla)

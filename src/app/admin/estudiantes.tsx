@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
-import { cambiarRol, cargarEstudiantes } from '../../datos/admin';
+import { cambiarRol, cargarAdminsOriginales, cargarEstudiantes } from '../../datos/admin';
 import { textoError } from '../../lib/errores';
 import { useSesion } from '../../context/SesionProvider';
 import { usarDatos } from '../../datos/usarDatos';
@@ -26,10 +26,15 @@ const fecha = (iso: string) => {
   return `${f.getDate()}/${f.getMonth() + 1}/${f.getFullYear()}`;
 };
 
+async function cargar() {
+  const [cuentas, originales] = await Promise.all([cargarEstudiantes(), cargarAdminsOriginales()]);
+  return { cuentas, soyOriginal: originales.soyOriginal };
+}
+
 /** Todas las cuentas registradas en la app. Solo para admins: la base rechaza a cualquier otra cuenta. */
 export default function EstudiantesAdmin() {
   useTema();
-  const { datos, cargando, error, refrescando, recargar } = usarDatos(cargarEstudiantes, []);
+  const { datos, cargando, error, refrescando, recargar } = usarDatos(cargar, []);
   const [busqueda, setBusqueda] = useState('');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [cuantos, setCuantos] = useState(PAGINA);
@@ -37,7 +42,7 @@ export default function EstudiantesAdmin() {
 
   // Se toma una vez al abrir la pantalla: alcanza para "registrados esta semana".
   const [ahora] = useState(() => Date.now());
-  const todos = useMemo(() => datos ?? [], [datos]);
+  const todos = useMemo(() => datos?.cuentas ?? [], [datos]);
   const esNuevo = useCallback((e: EstudianteRegistrado) => ahora - new Date(e.registrado_en).getTime() < SEMANA, [ahora]);
   const nuevos = todos.filter(esNuevo).length;
   const socios = todos.filter((e) => e.socio_vigente).length;
@@ -130,14 +135,14 @@ export default function EstudiantesAdmin() {
         )}
         <View style={{ height: espacio.xl }} />
       </Pantalla>
-      <Detalle e={elegido} onCerrar={() => setElegido(null)} onRolCambiado={() => { setElegido(null); recargar(); }} />
+      <Detalle e={elegido} puedeQuitarAdmin={!!datos?.soyOriginal} onCerrar={() => setElegido(null)} onRolCambiado={() => { setElegido(null); recargar(); }} />
     </View>
   );
 }
 
 const ROLES: Record<EstudianteRegistrado['rol'], string> = { estudiante: 'Estudiante', validador: 'Valida carnets', admin: 'Administración' };
 
-function Detalle({ e, onCerrar, onRolCambiado }: { e: EstudianteRegistrado | null; onCerrar: () => void; onRolCambiado: () => void }) {
+function Detalle({ e, puedeQuitarAdmin, onCerrar, onRolCambiado }: { e: EstudianteRegistrado | null; puedeQuitarAdmin: boolean; onCerrar: () => void; onRolCambiado: () => void }) {
   const { sesion } = useSesion();
   const [rol, setRol] = useState<EstudianteRegistrado['rol']>('estudiante');
   const [guardando, setGuardando] = useState(false);
@@ -189,6 +194,8 @@ function Detalle({ e, onCerrar, onRolCambiado }: { e: EstudianteRegistrado | nul
       <Seccion>Rol en la app</Seccion>
       {esYo ? (
         <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Es tu cuenta: tu propio rol no se puede cambiar, para que el panel nunca se quede sin administración.</Text>
+      ) : e?.rol === 'admin' && !puedeQuitarAdmin ? (
+        <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Solo un admin original puede quitarle el rol a otro admin.</Text>
       ) : (
         <>
           <Segmentado<EstudianteRegistrado['rol']>

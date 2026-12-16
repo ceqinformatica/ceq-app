@@ -261,6 +261,8 @@ export type Database = {
       renovar_codigo_carnet: { Args: { p_socio: string }; Returns: string };
       poner_foto_carnet: { Args: { p_socio: string; p_path: string | null }; Returns: undefined };
       cambiar_rol: { Args: { p_usuario: string; p_rol: string }; Returns: undefined };
+      es_admin_original: { Args: Record<string, never>; Returns: boolean };
+      listar_admins_originales: { Args: Record<string, never>; Returns: { id: string }[] };
       listar_estudiantes: { Args: Record<string, never>; Returns: EstudianteRegistrado[] };
       invitar_admin: { Args: { p_email: string }; Returns: string };
       reenviar_invitacion_admin: { Args: { p_id: string }; Returns: undefined };

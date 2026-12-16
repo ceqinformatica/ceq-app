@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Share, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
-import { cambiarRol, cargarEstudiantes, cargarInvitacionesAdmin, invitarAdmin, reenviarInvitacionAdmin, revocarInvitacionAdmin } from '../../datos/admin';
+import { cambiarRol, cargarAdminsOriginales, cargarEstudiantes, cargarInvitacionesAdmin, invitarAdmin, reenviarInvitacionAdmin, revocarInvitacionAdmin } from '../../datos/admin';
 import { usarDatos } from '../../datos/usarDatos';
 import { useSesion } from '../../context/SesionProvider';
 import { confirmarAccion } from '../../lib/confirmar';
@@ -16,13 +16,15 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/admi
 const nombreDe = (e: EstudianteRegistrado) => e.nombre?.trim() || e.correo || 'Sin nombre';
 
 async function cargar() {
-  const [invitaciones, cuentas] = await Promise.all([cargarInvitacionesAdmin(), cargarEstudiantes()]);
+  const [invitaciones, cuentas, originales] = await Promise.all([cargarInvitacionesAdmin(), cargarEstudiantes(), cargarAdminsOriginales()]);
   // Primero las que esperan respuesta.
   const orden = (i: InvitacionAdmin) => (i.estado === 'pendiente' ? 0 : 1);
   return {
     ahora: Date.now(),
     invitaciones: [...invitaciones].sort((a, b) => orden(a) - orden(b)),
     admins: cuentas.filter((c) => c.rol === 'admin'),
+    soyOriginal: originales.soyOriginal,
+    originales: originales.originales,
   };
 }
 
@@ -120,6 +122,7 @@ export default function AdminsAdmin() {
                   icono="shield-checkmark-outline"
                   titulo={a.id === sesion?.user.id ? `${nombreDe(a)} (vos)` : nombreDe(a)}
                   detalle={a.correo ?? undefined}
+                  derecha={datos.originales.has(a.id) ? <Insignia texto="Original" /> : undefined}
                   onPress={() => setAdmin(a)}
                   ultima={n === arr.length - 1}
                 />
@@ -130,7 +133,7 @@ export default function AdminsAdmin() {
         <View style={{ height: espacio.xl }} />
       </Pantalla>
       <DetalleInvitacion inv={invitacion} ahora={datos?.ahora ?? 0} onCerrar={() => setInvitacion(null)} onCambio={() => { setInvitacion(null); recargar(); }} />
-      <DetalleAdmin a={admin} esYo={!!admin && admin.id === sesion?.user.id} onCerrar={() => setAdmin(null)} onCambio={() => { setAdmin(null); recargar(); }} />
+      <DetalleAdmin a={admin} esYo={!!admin && admin.id === sesion?.user.id} puedeQuitar={!!datos?.soyOriginal} onCerrar={() => setAdmin(null)} onCambio={() => { setAdmin(null); recargar(); }} />
     </View>
   );
 }
@@ -218,7 +221,7 @@ function DetalleInvitacion({ inv, ahora, onCerrar, onCambio }: { inv: Invitacion
   );
 }
 
-function DetalleAdmin({ a, esYo, onCerrar, onCambio }: { a: EstudianteRegistrado | null; esYo: boolean; onCerrar: () => void; onCambio: () => void }) {
+function DetalleAdmin({ a, esYo, puedeQuitar, onCerrar, onCambio }: { a: EstudianteRegistrado | null; esYo: boolean; puedeQuitar: boolean; onCerrar: () => void; onCambio: () => void }) {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [visto, setVisto] = useState<string | undefined>(undefined);
@@ -244,6 +247,8 @@ function DetalleAdmin({ a, esYo, onCerrar, onCambio }: { a: EstudianteRegistrado
       {a?.correo ? <Text style={[s.cuerpo, { marginBottom: espacio.m }]} selectable>{a.correo}</Text> : null}
       {esYo ? (
         <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Es tu cuenta: tu propio rol no se puede cambiar, para que el panel nunca se quede sin administración.</Text>
+      ) : !puedeQuitar ? (
+        <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Solo un admin original puede quitarle el rol a otro admin.</Text>
       ) : (
         <>
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Si le quitás el rol, sigue usando la app como estudiante y deja de ver el panel.</Text>
