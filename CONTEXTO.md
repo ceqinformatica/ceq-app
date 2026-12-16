@@ -4,7 +4,7 @@ Foto del 14/12/2026, sobre `main` en `c250aae`. Lo que dice sobre PRs y migracio
 
 ## Cómo usar este documento
 
-Este es el contexto de **Portal CEQ** (repo `ceqinformatica/ceq-app`) para quien lo audite: leelo antes de reportar hallazgos. Describe el estado de `main` en el commit `c250aae` (merge del PR #166, 14/12/2026) y de los PRs abiertos #167 a #171.
+Este es el contexto de **Portal CEQ** (repo `ceqinformatica/ceq-app`) para quien lo audite: leelo antes de reportar hallazgos. Describe el estado de `main` en el commit `c250aae` (merge del PR #166, 14/12/2026) y de los PRs #167 a #171 (el #171 ya se unió).
 
 Lo crucial es la sección **Reglas de la facultad: cómo debería funcionar la app**. Explica, regla por regla, qué dice el reglamento de la FCQ, qué tiene que hacer la app y dónde está en el código, para que compares lo que hace con lo que debería hacer.
 
@@ -229,7 +229,7 @@ La base tiene 37 tablas, todas con RLS, y la seguridad real está en el servidor
 
 ## Decisiones de diseño tomadas a propósito
 
-Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya revisadas en auditorías anteriores. Si ves un riesgo real en alguna, reportalo como nota sobre la decisión, no como bug.
+Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya revisadas en auditorías anteriores. Si ves un riesgo real en alguna, reportalo como nota sobre la decisión, no como bug; pero en la tabla de **Seguridad y operación** un riesgo real se reporta con su gravedad.
 
 ### Interfaz y textos
 
@@ -284,7 +284,7 @@ Desde el 5/12 la app pasó por cinco rondas de auditoría completas y varias pru
 
 | Fecha | Auditoría | Resultado | PRs |
 | --- | --- | --- | --- |
-| 14/12 | Segunda auditoría completa sobre `c250aae` + segunda revisión del revisor de estudiante nuevo | 0 crítico, 0 alto, 7 medios (2 nuevos), 1 regresión del #166 | #167 a #171 (abiertos, aprobados por el auditor del CEQ) |
+| 14/12 | Segunda auditoría completa sobre `c250aae` + segunda revisión del revisor de estudiante nuevo | 0 crítico, 0 alto, 7 medios (2 nuevos), 1 regresión del #166 | #167 a #171 (aprobados por el auditor del CEQ; #171 unido) |
 | 13/12 | Auditoría completa + revisión del revisor de estudiante nuevo | 0 crítico, 0 alto, 11 medios (13 de los 21 del 11/12 ya corregidos) | #162 a #166 (unidos el 14/12) |
 | 11/12 | Auditoría de código 2 | 3 medios nuevos; verificó lo dicho en #124 a #127 | #128 a #138 (unidos el 11/12) |
 | 11/12 | Auditoría independiente | 0 crítico, 1 alto (A3), 21 medios | #124 a #127 |
@@ -301,7 +301,7 @@ Desde el 5/12 la app pasó por cinco rondas de auditoría completas y varias pru
 - **M8:** borrar un final aprobado devuelve el estado anterior (`estado_antes_final`).
 - **M9:** nota final entera de 2 a 5 (trigger).
 - **M10, M13, M17, M18:** explicación de la firma, confirmaciones y glosario completo.
-- **N-M1 (13/12):** un estudiante podía trabar la cola de recordatorios de todos; corregido en parte por #166 (CHECK de `aviso_minutos`, permisos por columna, 10 por persona por pasada) y del todo por #171.
+- **N-M1 (13/12):** un estudiante podía trabar la cola de recordatorios de todos; corregido en parte por #166 (CHECK de `aviso_minutos`, permisos por columna, 10 por persona por pasada) y en el código por #171.
 - **N-M2:** pasar una materia firmada a "Pendiente" pide confirmación.
 - **N-M3 y M23:** el seed y los scripts ya no pisan lo editado en el panel ni reescriben migraciones viejas.
 
@@ -323,8 +323,7 @@ En `main` no hay nada crítico ni alto. Lo que sigue abierto se divide en PRs si
 
 ### Migraciones
 
-- `20261213010000_recordatorios_y_limites.sql` (PR #166): según el chat del proyecto, Josie la aplicó en producción el 14/12 a las 02:18 UTC. No se comprobó contra la base.
-- `20261214010000_avisos_y_celulares.sql` (PR #171): unido a `main` (92579e1), pero **no se comprobó que esté aplicada**. Se corre después de la anterior; si la anterior no está, se frena sola sin cambiar nada. Mientras no se aplique, sus arreglos de base no rigen.
+- `20261213010000_recordatorios_y_limites.sql` (PR #166) y `20261214010000_avisos_y_celulares.sql` (PR #171): migraciones de Supabase aplicadas a mano por Josie, en ese orden; la segunda se frena sola si falta la primera. El estado en producción no se documenta acá.
 
 ### Pasos fuera del código
 
@@ -332,7 +331,7 @@ Hay pasos de configuración en los paneles de Supabase y Expo que maneja Josie; 
 
 ### Pendientes de decisión de Josie (no son errores)
 
-M4 (foto del carnet sin aprobación del CEQ), N-B10 (Recu en "¿Cómo te fue?"), N-I5 (vigencia de la firma), B18 (firma a mano de 0 a 100), B22 (Listo gris con Aprobada), B25 (paso "Tu perfil" del recorrido), B29 ("Finales que me quedan" solo desde Estadísticas), B33 (versión 0.1.0 en todos los builds), N-C8 (títulos de recordatorios en la pantalla bloqueada), N-C3 (borrar fotos solo después de borrar la cuenta) y varios puntos de uso del revisor de estudiante nuevo (orden de Firma e Inicio, editar nombre y año, simplificar la ficha).
+M4 (aprobación de fotos del carnet), N-B10 (Recu en "¿Cómo te fue?"), N-I5 (vigencia de la firma), B18 (firma a mano de 0 a 100), B22 (Listo gris con Aprobada), B25 (paso "Tu perfil" del recorrido), B29 ("Finales que me quedan" solo desde Estadísticas), B33 (versión 0.1.0 en todos los builds), N-C8 (títulos de recordatorios en la pantalla bloqueada), N-C3 (borrar fotos solo después de borrar la cuenta) y varios puntos de uso del revisor de estudiante nuevo (orden de Firma e Inicio, editar nombre y año, simplificar la ficha).
 
 ### Deuda conocida, sin error concreto
 
@@ -348,7 +347,7 @@ Lo más valioso es contrastar la lógica académica con el reglamento; la seguri
 
 1. **Reglas de la facultad:** recorré la sección central fila por fila contra `src/lib/firma.ts`, `reglamento-fcq.ts`, `finales.ts`, `progreso.ts` y las funciones SQL que las repiten (`recalcular_final`, `guardar_final`, `recursar_materia`, `cursar_semestre_opuesto`). Buscá casos donde la app y la base calculen distinto.
 2. **Artículos sin confirmar:** si tenés el texto del reglamento, confirmá los Art. 7, 9, 11, 23, 50 y 62 y la resolución que abre el semestre opuesto al plan 2018.
-3. **PRs #167 a #171:** que no rompan una regla académica y que la migración `20261214010000` se pueda correr dos veces y después de la `20261213010000`.
+3. **PRs #167 a #170 y #173:** que no rompan una regla académica y que la migración `20261214010000` se pueda correr dos veces y después de la `20261213010000`.
 4. **Coherencia entre las tres copias de las reglas:** SQL, `src/lib` y el modo demo (M20).
 5. **Seguridad nueva:** cualquier tabla o función agregada desde el 14/12, con RLS y su prueba en `politicas.sql`.
 
