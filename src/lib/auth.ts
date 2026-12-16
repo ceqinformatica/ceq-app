@@ -11,6 +11,7 @@ import { estadoAlPedir, leerEnlacePin, leerEstadoEnlace, olvidarEnlacePin, proce
 import { traducirErrorClave } from './recuperacion';
 import { olvidarPlanAnterior } from './plan-anterior';
 import { NOMBRE_PROVEEDOR, proveedoresVisibles, resultadoRegistro, urlParaCorreo, type Proveedor } from './acceso';
+import { CORREO_CONTACTO } from './legal';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -343,7 +344,7 @@ export async function eliminarCuenta(): Promise<string | null> {
   await borrarFotosPropias().catch(() => {});
   // Los celulares registrados se borran en cascada con la cuenta.
   const { error } = await supabase.rpc('eliminar_mi_cuenta');
-  if (error) return 'No se pudo borrar la cuenta. Probá de nuevo o escribí a informatica@ceq-una.com.';
+  if (error) return `No se pudo borrar la cuenta. Probá de nuevo o escribí a ${CORREO_CONTACTO}.`;
   await desactivarBiometria().catch(() => {});
   await borrarPin().catch(() => {});
   await cerrarGoogleNativo();

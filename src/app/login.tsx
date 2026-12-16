@@ -1,8 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, BackHandler, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BotonProveedor } from '../components/BotonProveedor';
+import { EnlacesLegales } from '../components/EnlacesLegales';
 import { movimientoReducido } from '../components/movimiento';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
@@ -123,15 +125,21 @@ export default function Login() {
   };
 
   // Botón Atrás de Android: vuelve a la pantalla anterior del acceso en vez de cerrar la app.
-  useEffect(() => {
-    if (modo === 'portada') return;
-    const destino: ModoAcceso = modo === 'recuperar' ? 'entrar' : 'portada';
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      cambiarModo(destino);
-      return true;
-    });
-    return () => sub.remove();
-  }, [modo]);
+  // Solo mientras el acceso está a la vista: con la política o los términos abiertos encima,
+  // Atrás los cierra a ellos y no cambia el formulario que quedó debajo.
+  useFocusEffect(
+    useCallback(() => {
+      if (modo === 'portada') return;
+      const destino: ModoAcceso = modo === 'recuperar' ? 'entrar' : 'portada';
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        cambiarModo(destino);
+        return true;
+      });
+      return () => sub.remove();
+      // cambiarModo cambia en cada dibujo; lo que importa es el modo actual.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [modo]),
+  );
 
   const problema = problemaRegistro({ nombre, apellido, correoOk: correoValido(correo), clave, repetida }, CLAVE_MINIMA);
   // La diferencia entre las dos contraseñas ya se avisa debajo del campo.
@@ -180,6 +188,7 @@ export default function Login() {
                 {avisoConfig}
                 <Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} />
                 <Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} />
+                <EnlacesLegales />
               </View>
             </View>
           </View>
@@ -282,6 +291,11 @@ export default function Login() {
         <Boton texto="¿Olvidaste tu contraseña?" icono="key-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.m }} onPress={() => cambiarModo('recuperar')} />
         {mensajes}
         {otrasCuentas}
+        {conOtras ? (
+          <Text style={[s.filaDetalle, { color: colores.marinoOscuro, marginTop: espacio.m, textAlign: 'center' }]}>
+            Si es tu primera vez con {conOtras}, al continuar se crea tu cuenta y aceptás los Términos y condiciones y la Política de privacidad. Los podés leer abajo.
+          </Text>
+        ) : null}
       </>
     );
   } else {
@@ -316,6 +330,9 @@ export default function Login() {
           textContentType="newPassword"
           ayuda={noCoinciden ? 'Las dos contraseñas no coinciden.' : undefined}
         />
+        <Text style={[s.filaDetalle, { color: colores.marinoOscuro, marginBottom: espacio.s }]}>
+          Al crear tu cuenta aceptás los Términos y condiciones y la Política de privacidad. Los podés leer abajo.
+        </Text>
         {/* Activo aunque falten datos: al tocarlo dice qué falta. */}
         <Boton texto="Crear cuenta" cargando={cargando === 'correo'} deshabilitado={ocupado} onPress={crearCuenta} />
         {mensajes}
@@ -341,6 +358,7 @@ export default function Login() {
               <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
                 {avisoConfig}
                 {cuerpo}
+                <EnlacesLegales sobre="celeste" />
               </View>
             </View>
           </View>

@@ -6,6 +6,7 @@ import { Boton, BotonIcono, CabeceraMarca, Fila, Mensaje, Pantalla, s, Seccion, 
 import { useSesion } from '../context/SesionProvider';
 import { db, MODO_DEMO } from '../datos/demo';
 import { eliminarCuenta, salir } from '../lib/auth';
+import { CORREO_CONTACTO } from '../lib/legal';
 import { confirmarAccion } from '../lib/confirmar';
 import { Confirmacion } from '../components/Confirmacion';
 import { HojaGlosario } from '../components/Glosario';
@@ -22,7 +23,8 @@ import { recordarPlanAnterior } from '../lib/plan-anterior';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** El mismo correo que ya aparece en los mensajes de error de la app. */
-const CORREO_SOPORTE = 'informatica@ceq-una.com';
+/** Mismo correo que la política y los términos. */
+const CORREO_SOPORTE = CORREO_CONTACTO;
 const VERSION_APP = Constants.expoConfig?.version ?? '';
 
 export default function Perfil() {
@@ -172,6 +174,8 @@ export default function Perfil() {
           detalle={`Dudas o problemas con la app: ${CORREO_SOPORTE}`}
           onPress={() => Linking.openURL(`mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent(`Portal CEQ ${VERSION_APP}`)}`).catch(() => setErrorSalir(`Escribinos a ${CORREO_SOPORTE}.`))}
         />
+        <Fila simple icono="shield-checkmark-outline" titulo="Política de privacidad" detalle="Qué datos usa la app y quién los ve" onPress={() => router.push('/privacidad')} />
+        <Fila simple icono="document-text-outline" titulo="Términos y condiciones" detalle="Las reglas para usar Portal CEQ" onPress={() => router.push('/terminos')} />
         <Fila
           simple
           icono="log-out-outline"
