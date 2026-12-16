@@ -150,3 +150,11 @@ export function conParcialesMinimos<T extends { id: string; nombre: string; comp
 
 /** Id de un parcial predefinido (no existe en la base). */
 export const idPredefinido = (orden: number) => `${PREFIJO}${orden}`;
+
+/**
+ * Firma guardada que las notas ya no respaldan: se muestra como cursando, pero se
+ * conserva lo guardado (estado y promedio) para Deshacer, Actualizar y el aviso.
+ */
+export function estadoSinRespaldo<E extends { estado: EstadoMateria; promedioFirma?: number | null }>(e: E, aviso: string): E & { avisoFirmaSinRespaldo: string; estadoGuardado: EstadoMateria; promedioFirmaGuardado: number | null } {
+  return { ...e, estado: 'cursando', promedioFirma: null, avisoFirmaSinRespaldo: aviso, estadoGuardado: 'firmada', promedioFirmaGuardado: e.promedioFirma ?? null };
+}

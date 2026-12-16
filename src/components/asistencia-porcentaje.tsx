@@ -22,7 +22,9 @@ const textoInicial = (v: AsistenciaDb | null) => {
  * materia (junto a los parciales). Vacía = se da por cumplido el mínimo.
  * Se guarda sola, un momento después de escribir.
  */
-export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, antesDeCambiar, onGuardado, onPendiente }: {
+export type EstadoPendiente = 'guardando' | 'revisar' | null;
+
+export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, antesDeCambiar, onGuardado, onPendiente, deshabilitado }: {
   titulo: string;
   materiaId: string;
   componente: ComponenteDb;
@@ -31,20 +33,27 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
   /** Antes del primer cambio (para poder deshacerlo si la firma ya está guardada). */
   antesDeCambiar?: () => Promise<void>;
   onGuardado: (a: AsistenciaDb) => void;
-  /** true mientras hay algo escrito sin guardar o guardándose (para no guardar la firma con datos viejos). */
-  onPendiente?: (pendiente: boolean) => void;
+  /**
+   * Si hay algo sin guardar (para no guardar la firma con datos viejos): 'guardando' mientras se
+   * guarda o está por guardarse, 'revisar' si lo escrito no es válido o no se pudo guardar.
+   */
+  onPendiente?: (estado: EstadoPendiente) => void;
+  /** Mientras se guarda la firma o se deshace: no se puede escribir. */
+  deshabilitado?: boolean;
 }) {
   // null = no está escribiendo: se muestra lo guardado (así un Deshacer o un cambio en otra pantalla se ve solo).
   const [editando, setEditando] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Lo último escrito: si siguió escribiendo mientras se guardaba, no se pisa.
+  // Lo escrito que todavía no se guardó (null = nada pendiente). Si siguió escribiendo
+  // mientras se guardaba, no se pisa; al salir de la pantalla se guarda solo esto.
   const escrito = useRef<string | null>(null);
   // Un solo guardado a la vez: si llega otro mientras tanto, se guarda después lo último escrito.
   const enVuelo = useRef(false);
   const otraVez = useRef(false);
   const montado = useRef(true);
+  const guardarRef = useRef<(t: string) => Promise<void>>(async () => {});
   const tocado = editando != null;
   const txt = editando ?? textoInicial(valor);
   const leido = leerPorcentajeAsistencia(txt);
@@ -57,7 +66,10 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
       return;
     }
     if (t === textoInicial(valor)) {
-      if (escrito.current === t && montado.current) setEditando(null);
+      if (escrito.current === t) {
+        escrito.current = null;
+        if (montado.current) setEditando(null);
+      }
       return;
     }
     const a: Fila = p == null ? { ...ASISTENCIA_VACIA } : asistenciaDePorcentaje(p);
@@ -66,9 +78,10 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
     try {
       await antesDeCambiar?.();
       await guardarAsistencia(materiaId, componente, a);
+      if (escrito.current === t) escrito.current = null;
       if (!montado.current) return;
       setError(null);
-      if (escrito.current === t) setEditando(null);
+      if (escrito.current == null) setEditando(null);
       onGuardado({ usuario_id: valor?.usuario_id ?? '', materia_id: materiaId, componente, ...a });
     } catch (e) {
       if (montado.current) setError(textoError(e, 'No se pudo guardar la asistencia.'));
@@ -77,11 +90,11 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
       if (montado.current) setGuardando(false);
       if (otraVez.current) {
         otraVez.current = false;
-        if (escrito.current != null && escrito.current !== t) await guardar(escrito.current);
+        // Con la versión de este momento (la de este render puede tener un valor viejo).
+        if (escrito.current != null) await guardarRef.current(escrito.current);
       }
     }
   };
-  const guardarRef = useRef(guardar);
   useEffect(() => {
     guardarRef.current = guardar;
   });
@@ -97,15 +110,17 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
   }, [editando]);
 
   // Avisa si hay algo sin guardar; al salir de la pantalla antes de tiempo, guarda lo escrito.
+  const pendiente: EstadoPendiente = guardando || (editando != null && leido !== 'invalido' && !error) ? 'guardando' : editando != null ? 'revisar' : null;
   useEffect(() => {
-    onPendiente?.(editando != null || guardando);
+    onPendiente?.(pendiente);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editando, guardando]);
+  }, [pendiente]);
   useEffect(() => {
     montado.current = true;
     return () => {
       montado.current = false;
-      onPendiente?.(false);
+      onPendiente?.(null);
+      // Solo si quedó algo escrito sin guardar (no lo ya guardado ni lo que se deshizo después).
       if (escrito.current != null) guardarRef.current(escrito.current).catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -133,6 +148,7 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
         keyboardType="decimal-pad"
         placeholder={`Mínimo ${minimo}\u00a0%`}
         maxLength={5}
+        editable={!deshabilitado}
         ayuda={ayuda}
         estilo={{ marginBottom: error ? espacio.xs : espacio.m }}
       />

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASISTENCIA_CUMPLIDA, asistenciaDePorcentaje, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaPorcentaje, idPredefinido, leerPorcentajeAsistencia, porcentajeEscrito } from '../firma-carga.ts';
+import { ASISTENCIA_CUMPLIDA, asistenciaDePorcentaje, estadoSinRespaldo, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaPorcentaje, idPredefinido, leerPorcentajeAsistencia, porcentajeEscrito } from '../firma-carga.ts';
 import { evaluarAsistencia, evaluarFirma, requisitosFirma } from '../firma.ts';
 import { REGLA_FCQ } from '../reglamento-fcq.ts';
 import { planDeshacer, type CopiaFirma } from '../deshacer-firma.ts';
@@ -124,4 +124,15 @@ test('deshacer: un cambio en el Recu o la Regu no se deshace desde acá', () => 
   // Una Regu nueva tampoco.
   const conRegu = planDeshacer(copia(antes), { evaluaciones: [...antes, ev('g', 'Regularización', 60)], asistencia: null, asistenciaLab: null });
   assert.equal(conRegu.deshacible, false);
+});
+
+test('firma sin respaldo: se muestra cursando pero se conserva el promedio guardado', () => {
+  const e = estadoSinRespaldo({ estado: 'firmada' as const, promedioFirma: 72, notaFinal: null }, 'aviso');
+  assert.equal(e.estado, 'cursando');
+  assert.equal(e.promedioFirma, null);
+  assert.equal(e.promedioFirmaGuardado, 72);
+  assert.equal(e.estadoGuardado, 'firmada');
+  assert.equal(e.avisoFirmaSinRespaldo, 'aviso');
+  // Firmada sin promedio (marcada a mano): no inventa uno.
+  assert.equal(estadoSinRespaldo({ estado: 'firmada' as const, promedioFirma: null }, 'x').promedioFirmaGuardado, null);
 });

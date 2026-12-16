@@ -6,7 +6,7 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { conAsistenciaSupuesta, conParcialesMinimos, esSinClases, esSoloLaboratorio, idPredefinido } from '../lib/firma-carga';
+import { conAsistenciaSupuesta, conParcialesMinimos, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, evaluarFirma, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
@@ -208,10 +208,7 @@ async function bajarFirmasSinRespaldo(estados: Map<string, EstadoEstudiante>, ma
       const m = materiasDb.find((x) => x.id === id);
       if (!f || !m) continue;
       const aviso = firmaSinRespaldo(f, reglaDe(reglas, id) ?? REGLA_POR_DEFECTO, m.tiene_laboratorio);
-      if (aviso) {
-        const previo = estados.get(id)!;
-        estados.set(id, { ...previo, estado: 'cursando', promedioFirma: null, avisoFirmaSinRespaldo: aviso, estadoGuardado: 'firmada', promedioFirmaGuardado: previo.promedioFirma ?? null });
-      }
+      if (aviso) estados.set(id, estadoSinRespaldo(estados.get(id)!, aviso));
     }
   } catch {
     // Sin poder leer las notas se deja la firma como está guardada.

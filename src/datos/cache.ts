@@ -11,10 +11,10 @@ let usuario: string | null = null;
 /** Sube con cada borrado: una escritura que empezó antes no se guarda. */
 let generacion = 0;
 
-/** Lo llama la sesión: sin usuario no se lee ni se guarda nada. */
 /** De quién es el caché ahora (para separar lo que se guarda en memoria). */
 export const usuarioCache = () => usuario;
 
+/** Lo llama la sesión: sin usuario no se lee ni se guarda nada. */
 export function fijarUsuarioCache(uid: string | null) {
   usuario = uid;
 }

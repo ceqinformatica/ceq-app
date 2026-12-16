@@ -208,11 +208,11 @@ function grupos(items: Item[]) {
 }
 
 /** Qué pide la firma, un cuadro por requisito (reglamento general de la FCQ). */
-const ICONO_REQUISITO: Record<RequisitoFirma, 'document-text-outline' | 'flask-outline' | 'people-outline' | 'checkmark-done-outline'> = {
+const ICONO_REQUISITO: Record<RequisitoFirma, 'document-text-outline' | 'flask-outline' | 'people-outline'> = {
   teoria: 'document-text-outline',
   laboratorio: 'flask-outline',
   asistencia: 'people-outline',
-  asistenciaLab: 'checkmark-done-outline',
+  asistenciaLab: 'people-outline',
 };
 
 function Requisitos() {
