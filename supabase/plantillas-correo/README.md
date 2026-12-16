@@ -66,3 +66,20 @@ salió: falta la clave de Brevo en Supabase".
 
 El botón del correo lleva a `abrir.html?ruta=invitacion-admin` (en
 ceqinformatica.github.io), que abre la app en la invitación.
+
+La invitación solo se puede aceptar con una cuenta que tenga **ese correo
+confirmado**, así que en Authentication hay que dejar activo **Confirm email**
+(Sign In / Providers → Email) y no habilitar proveedores de acceso (OAuth) que
+no verifiquen el correo: con cualquiera de las dos cosas, alguien podría crear
+una cuenta con el correo de otra persona y aceptar su invitación.
+
+Antes de correr la migración en producción, conviene confirmar que `anon` y
+`authenticated` no tienen permisos sobre el esquema `net` (si los tuvieran,
+podrían usar pg_net para mandar pedidos HTTP). En el SQL Editor tiene que dar
+todo `false`:
+
+```sql
+select r, has_schema_privilege(r, 'net', 'USAGE') as usa_net,
+       has_function_privilege(r, 'net.http_post(text, jsonb, jsonb, jsonb, integer)', 'EXECUTE') as manda_pedidos
+  from unnest(array['anon', 'authenticated']) r;
+```

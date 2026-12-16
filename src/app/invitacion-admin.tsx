@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, Cargando, EstadoVacio, Mensaje, Pantalla, s, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
@@ -31,6 +31,12 @@ export default function InvitacionAdmin() {
   const [ocupado, setOcupado] = useState<'aceptar' | 'rechazar' | null>(null);
   const [errorAccion, setErrorAccion] = useState<string | null>(null);
   const [rechazada, setRechazada] = useState(false);
+  const [aceptada, setAceptada] = useState(false);
+  // Al panel recién cuando el perfil ya trae el rol nuevo: antes, la pantalla
+  // del panel está cerrada para esta cuenta y volvería a Inicio.
+  useEffect(() => {
+    if (aceptada && yaAdmin) router.replace('/admin');
+  }, [aceptada, yaAdmin]);
   const inv = datos?.inv ?? null;
 
   const responder = async (acepta: boolean) => {
@@ -40,8 +46,8 @@ export default function InvitacionAdmin() {
     try {
       await responderInvitacionAdmin(inv.id, acepta);
       if (acepta) {
+        setAceptada(true);
         await recargarPerfil();
-        router.replace('/admin');
       } else {
         setRechazada(true);
       }
@@ -58,6 +64,13 @@ export default function InvitacionAdmin() {
     cuerpo = (
       <Tarjeta>
         <EstadoVacio icono="shield-checkmark-outline" titulo="Ya sos admin" texto="Tu cuenta ya tiene acceso al panel del CEQ." accion={{ texto: 'Ir al panel', onPress: () => router.replace('/admin') }} />
+      </Tarjeta>
+    );
+  } else if (aceptada) {
+    // Se aceptó pero el perfil todavía no trae el rol (por ejemplo, sin red al recargarlo).
+    cuerpo = (
+      <Tarjeta>
+        <EstadoVacio icono="shield-checkmark-outline" titulo="Listo, ya sos admin" texto="Falta actualizar tu cuenta en este celular para abrir el panel." accion={{ texto: 'Actualizar y abrir el panel', onPress: () => { recargarPerfil(); } }} />
       </Tarjeta>
     );
   } else if (rechazada) {

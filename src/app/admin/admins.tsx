@@ -184,7 +184,7 @@ function DetalleInvitacion({ inv, ahora, onCerrar, onCambio }: { inv: Invitacion
       {inv.estado === 'pendiente' && (
         <>
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
-            {sinReenvio ?? 'Reenviarla vuelve a mandar el correo y le da 7 días más para aceptar.'}
+            {sinReenvio ?? 'Reenviarla vuelve a mandar el correo, le da 7 días más para aceptar y queda a tu nombre.'}
           </Text>
           <Mensaje texto={error} />
           <Boton texto="Reenviar invitación" icono="refresh" variante="secundario" onPress={() => hacer('reenviar')} cargando={ocupado === 'reenviar'} deshabilitado={!!sinReenvio || !!ocupado} />

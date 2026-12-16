@@ -1081,6 +1081,15 @@ select pg_temp.debe_ser('sin quien invitó como admin, no se ve', (select count(
 select pg_temp.debe_fallar('sin quien invitó como admin, no se acepta',
   $$select public.responder_invitacion_admin((select id from public.invitaciones_admin where email = 'beto@ejemplo.com'), true)$$);
 reset role;
+-- Otro admin la reenvía: queda a su nombre y vuelve a valer.
+update public.invitaciones_admin set ultimo_envio = now() - interval '1 hour' where email = 'beto@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.reenviar_invitacion_admin((select id from public.invitaciones_admin where email = 'beto@ejemplo.com'));
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('reenviada por un admin actual, vuelve a valer', (select count(*) from public.mi_invitacion_admin()), 1);
+reset role;
+select pg_temp.debe_ser('la reenviada queda a nombre de quien la reenvió',
+  (select count(*) from public.invitaciones_admin where email = 'beto@ejemplo.com' and invitada_por = '00000000-0000-0000-0000-0000000000ad'), 1);
 update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-0000000000a2';
 -- Beto la rechaza: sigue estudiante.
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
@@ -1122,9 +1131,14 @@ select pg_temp.debe_ser('Ana sigue admin', (select count(*) from public.perfiles
 
 -- Hasta 10 invitaciones por día por admin.
 select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
--- (ya invitó a Beto una vez hoy)
-select public.invitar_admin('persona' || g || '@ejemplo.com') from generate_series(1, 9) g;
+-- (la de Beto pasó a nombre del otro admin al reenviarla)
+select public.invitar_admin('persona' || g || '@ejemplo.com') from generate_series(1, 10) g;
 select pg_temp.debe_fallar('más de 10 invitaciones por día', $$select public.invitar_admin('once@ejemplo.com')$$);
+reset role;
+update public.invitaciones_admin set ultimo_envio = now() - interval '1 hour' where email = 'persona1@ejemplo.com';
+select pg_temp.como('00000000-0000-0000-0000-0000000000a2');
+select pg_temp.debe_fallar('los reenvíos también cuentan para el tope diario',
+  $$select public.reenviar_invitacion_admin((select id from public.invitaciones_admin where email = 'persona1@ejemplo.com'))$$);
 reset role;
 
 -- Correo por Brevo: con los secretos cargados se pide el envío, con el nombre escapado.
@@ -1150,6 +1164,10 @@ insert into net._http_response (id, status_code, content)
   select correo_pedido, 401, '{"message":"Key not found"}' from public.invitaciones_admin where email = 'nueva@ejemplo.com';
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.debe_ser('si Brevo lo rechaza, la lista muestra el error', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'error'), 1);
+reset role;
+update net._http_response set status_code = null;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('si el pedido a Brevo venció sin respuesta, también es error', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'error'), 1);
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 select pg_temp.debe_fallar('ninguna cuenta llama directo al envío del correo', $$select public.enviar_correo_invitacion_admin((select id from public.mi_invitacion_admin()))$$);
 select pg_temp.debe_fallar('ninguna cuenta llama directo al aviso', $$select public.avisar_invitacion_admin(gen_random_uuid())$$);

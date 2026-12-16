@@ -162,6 +162,18 @@ revoke all on function public.avisar_invitacion_admin(uuid) from public, anon, a
 -- ---------------------------------------------------------------
 -- Funciones para el panel (solo admins).
 -- ---------------------------------------------------------------
+-- Tope por admin: hasta 10 invitaciones mandadas (nuevas o reenviadas) en 24 h.
+-- El candado por admin hace que dos pedidos a la vez no lo pasen.
+create or replace function public.puede_mandar_invitacion()
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  perform pg_advisory_xact_lock(hashtext('invitaciones_admin_por:' || coalesce(auth.uid()::text, '')));
+  return (select count(*) from public.invitaciones_admin
+           where invitada_por = auth.uid() and ultimo_envio > now() - interval '1 day') < 10;
+end;
+$$;
+revoke all on function public.puede_mandar_invitacion() from public, anon, authenticated;
+
 create or replace function public.invitar_admin(p_email text)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
@@ -183,8 +195,7 @@ begin
   if exists (select 1 from public.invitaciones_admin where email = v_email and estado = 'pendiente') then
     raise exception 'Ya hay una invitación pendiente para ese correo. Podés reenviarla desde la lista';
   end if;
-  if (select count(*) from public.invitaciones_admin
-       where invitada_por = auth.uid() and created_at > now() - interval '1 day') >= 10 then
+  if not public.puede_mandar_invitacion() then
     raise exception 'Ya mandaste muchas invitaciones hoy. Probá de nuevo mañana';
   end if;
   insert into public.invitaciones_admin (email, invitada_por) values (v_email, auth.uid())
@@ -196,7 +207,8 @@ $$;
 revoke all on function public.invitar_admin(text) from public, anon;
 grant execute on function public.invitar_admin(text) to authenticated;
 
--- Reenviar: vuelve a mandar el aviso y renueva los 7 días (aunque ya haya vencido).
+-- Reenviar: vuelve a mandar el aviso, renueva los 7 días (aunque ya haya vencido)
+-- y la deja a nombre de quien la reenvía.
 create or replace function public.reenviar_invitacion_admin(p_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 declare
@@ -217,8 +229,14 @@ begin
   if inv.envios >= 5 then
     raise exception 'Ya la reenviaste muchas veces. Revocala si hace falta';
   end if;
+  if not public.puede_mandar_invitacion() then
+    raise exception 'Ya mandaste muchas invitaciones hoy. Probá de nuevo mañana';
+  end if;
+  -- Queda a nombre de quien la reenvía: si quien invitó dejó de ser admin, la
+  -- invitación vuelve a valer con un admin actual.
   update public.invitaciones_admin
-     set envios = envios + 1, ultimo_envio = now(), vence_en = now() + interval '7 days', correo_estado = 'pendiente'
+     set envios = envios + 1, ultimo_envio = now(), vence_en = now() + interval '7 days',
+         correo_estado = 'pendiente', invitada_por = auth.uid()
    where id = p_id;
   perform public.avisar_invitacion_admin(p_id);
 end;
@@ -254,9 +272,10 @@ begin
     select i.id, i.email, i.estado,
            coalesce(nullif(btrim(p.nombre), ''), u.email::text),
            i.created_at, i.vence_en, i.envios, i.ultimo_envio,
-           case when i.correo_estado = 'enviado' and coalesce((
-                       select h.status_code not between 200 and 299
-                         from net._http_response h where h.id = i.correo_pedido), false)
+           case when i.correo_estado = 'enviado' and exists (
+                       select 1 from net._http_response h
+                        where h.id = i.correo_pedido
+                          and (h.status_code is null or h.status_code not between 200 and 299))
                 then 'error' else i.correo_estado end,
            i.respondida_en
       from public.invitaciones_admin i
@@ -304,18 +323,22 @@ begin
   if p_acepta is null then raise exception 'Falta la respuesta'; end if;
   select lower(u.email), u.email_confirmed_at into v_email, v_confirmado
     from auth.users u where u.id = auth.uid();
-  -- Al aceptar se bloquean primero los admins (como cambiar_rol), para que
-  -- quitarle el rol a quien invitó y aceptar a la vez no se crucen.
-  if p_acepta then
-    perform 1 from public.perfiles where rol = 'admin' for update;
-  end if;
-  select * into inv from public.invitaciones_admin where id = p_id for update;
+  -- Primero se valida sin bloquear nada: quien no es el invitado no llega a
+  -- tocar los candados de los admins.
+  select * into inv from public.invitaciones_admin where id = p_id;
   if not found or inv.email is distinct from v_email then
     raise exception 'Esta invitación no es para tu cuenta';
   end if;
   if v_confirmado is null then
     raise exception 'Confirmá tu correo antes de responder la invitación';
   end if;
+  -- Recién ahora los candados: al aceptar, primero los admins (como
+  -- cambiar_rol), para que quitarle el rol a quien invitó y aceptar a la vez
+  -- no se crucen; después la invitación, y se vuelve a mirar su estado.
+  if p_acepta then
+    perform 1 from public.perfiles where rol = 'admin' for update;
+  end if;
+  select * into inv from public.invitaciones_admin where id = p_id for update;
   if inv.estado <> 'pendiente' then
     raise exception 'Esta invitación ya no está vigente';
   end if;
