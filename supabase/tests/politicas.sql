@@ -1141,38 +1141,86 @@ select pg_temp.debe_fallar('los reenvíos también cuentan para el tope diario',
   $$select public.reenviar_invitacion_admin((select id from public.invitaciones_admin where email = 'persona1@ejemplo.com'))$$);
 reset role;
 
--- Correo por Brevo: con los secretos cargados se pide el envío, con el nombre escapado.
+-- Correo por SMTP: la base solo avisa a la función (id + secreto); la función
+-- toma el correo armado con la clave de servicio y anota cómo salió.
 delete from public.invitaciones_admin;
 create schema if not exists vault;
 create table vault.decrypted_secrets (name text, decrypted_secret text);
-insert into vault.decrypted_secrets values ('brevo_api_key', 'clave-prueba'), ('correo_remitente', 'ceq@ejemplo.com');
+insert into vault.decrypted_secrets values
+  ('url_funcion_correo', 'https://prueba.supabase.co/functions/v1/correo-invitacion-admin'),
+  ('secreto_funcion_correo', 'secreto-de-prueba-largo');
 update public.perfiles set nombre = '<b>Admin</b>' where id = '00000000-0000-0000-0000-0000000000ad';
 delete from net.pedidos;
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select public.invitar_admin('nueva@ejemplo.com');
-select pg_temp.debe_ser('la lista muestra el correo enviado', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'enviado'), 1);
+select pg_temp.debe_ser('la lista muestra el correo mandándose', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'pendiente'), 1);
 reset role;
-select pg_temp.debe_ser('se pide el correo a Brevo con la clave',
-  (select count(*) from net.pedidos where url = 'https://api.brevo.com/v3/smtp/email' and headers ->> 'api-key' = 'clave-prueba'
-     and body -> 'to' -> 0 ->> 'email' = 'nueva@ejemplo.com' and body -> 'sender' ->> 'email' = 'ceq@ejemplo.com'), 1);
-select pg_temp.debe_ser('el correo trae el link para aceptar',
-  (select count(*) from net.pedidos where body ->> 'htmlContent' like '%abrir.html?ruta=invitacion-admin%' and body ->> 'textContent' like '%abrir.html?ruta=invitacion-admin%'), 1);
-select pg_temp.debe_ser('el nombre de quien invita va escapado en el HTML',
-  (select count(*) from net.pedidos where body ->> 'htmlContent' like '%&lt;b&gt;Admin&lt;/b&gt;%' and body ->> 'htmlContent' not like '%<b>Admin%'), 1);
+create temp table inv_nueva as select id from public.invitaciones_admin where email = 'nueva@ejemplo.com';
+grant select on inv_nueva to anon, authenticated, service_role;
+select pg_temp.debe_ser('la base avisa a la función con el secreto',
+  (select count(*) from net.pedidos p, inv_nueva i
+    where p.url = 'https://prueba.supabase.co/functions/v1/correo-invitacion-admin'
+      and p.headers ->> 'x-ceq-secreto' = 'secreto-de-prueba-largo'
+      and p.body = jsonb_build_object('id', i.id)), 1);
+select pg_temp.debe_ser('el aviso no lleva el correo ni el texto', (select count(*) from net.pedidos where body ? 'email' or body ? 'html' or body::text like '%nueva@%'), 0);
 select pg_temp.debe_ser('la invitación guarda el pedido', (select count(*) from public.invitaciones_admin where email = 'nueva@ejemplo.com' and correo_pedido is not null), 1);
-insert into net._http_response (id, status_code, content)
-  select correo_pedido, 401, '{"message":"Key not found"}' from public.invitaciones_admin where email = 'nueva@ejemplo.com';
+
+-- Solo la clave de servicio toma y marca el correo.
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no toma el correo', $$select * from public.tomar_correo_invitacion_admin((select id from inv_nueva))$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('un estudiante no toma el correo', $$select * from public.tomar_correo_invitacion_admin((select id from inv_nueva))$$);
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
-select pg_temp.debe_ser('si Brevo lo rechaza, la lista muestra el error', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'error'), 1);
+select pg_temp.debe_fallar('un admin no toma el correo', $$select * from public.tomar_correo_invitacion_admin((select id from inv_nueva))$$);
+select pg_temp.debe_fallar('un admin no marca el correo', $$select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'enviado')$$);
 reset role;
-update net._http_response set status_code = null;
+set role service_role;
+create temp table correo_tomado as select * from public.tomar_correo_invitacion_admin((select id from inv_nueva));
+select pg_temp.debe_ser('la función toma el correo una vez', (select count(*) from correo_tomado where destinatario = 'nueva@ejemplo.com'), 1);
+select pg_temp.debe_ser('el correo trae el link', (select count(*) from correo_tomado where html like '%abrir.html?ruta=invitacion-admin%' and texto like '%abrir.html?ruta=invitacion-admin%'), 1);
+select pg_temp.debe_ser('el nombre de quien invita va escapado', (select count(*) from correo_tomado where html like '%&lt;b&gt;Admin&lt;/b&gt;%' and html not like '%<b>Admin%'), 1);
+select pg_temp.debe_ser('tomarlo de nuevo no devuelve nada', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 0);
+select pg_temp.debe_ser('un id que no existe no devuelve nada', (select count(*) from public.tomar_correo_invitacion_admin(gen_random_uuid())), 0);
+select pg_temp.debe_fallar('estado de correo inválido', $$select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'aceptada')$$);
+select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'enviado');
+select public.marcar_correo_invitacion_admin((select id from inv_nueva), 'error');
+reset role;
+select pg_temp.debe_ser('queda enviado (marcar solo cambia uno que se está enviando)', (select count(*) from public.invitaciones_admin where email = 'nueva@ejemplo.com' and correo_estado = 'enviado'), 1);
+-- Uno que quedó "enviando" se retoma a los 5 minutos; antes no.
+update public.invitaciones_admin set correo_estado = 'enviando', correo_tomado_en = now() - interval '1 minute' where email = 'nueva@ejemplo.com';
+set role service_role;
+select pg_temp.debe_ser('enviando hace 1 minuto no se retoma', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 0);
+reset role;
+update public.invitaciones_admin set correo_tomado_en = now() - interval '6 minutes' where email = 'nueva@ejemplo.com';
+set role service_role;
+select pg_temp.debe_ser('enviando hace 6 minutos se retoma', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 1);
+reset role;
+-- Sin anotar nada a los 10 minutos, la lista lo muestra como error.
+update public.invitaciones_admin set correo_estado = 'pendiente', ultimo_envio = now() - interval '11 minutes' where email = 'nueva@ejemplo.com';
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
-select pg_temp.debe_ser('si el pedido a Brevo venció sin respuesta, también es error', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'error'), 1);
+select pg_temp.debe_ser('sin respuesta de la función, la lista muestra error', (select count(*) from public.listar_invitaciones_admin() where email = 'nueva@ejemplo.com' and correo_estado = 'error'), 1);
+reset role;
+-- Revocada o vencida: la función no la toma.
+update public.invitaciones_admin set correo_estado = 'pendiente', estado = 'revocada' where email = 'nueva@ejemplo.com';
+set role service_role;
+select pg_temp.debe_ser('revocada no se toma', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 0);
+reset role;
+update public.invitaciones_admin set estado = 'pendiente', vence_en = now() - interval '1 minute' where email = 'nueva@ejemplo.com';
+set role service_role;
+select pg_temp.debe_ser('vencida no se toma', (select count(*) from public.tomar_correo_invitacion_admin((select id from inv_nueva))), 0);
+reset role;
+-- Sin la dirección https de la función, queda sin configurar.
+update vault.decrypted_secrets set decrypted_secret = 'http://prueba' where name = 'url_funcion_correo';
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.invitar_admin('otra@ejemplo.com');
+reset role;
+select pg_temp.debe_ser('sin dirección https queda sin configurar', (select count(*) from public.invitaciones_admin where email = 'otra@ejemplo.com' and correo_estado = 'sin_configurar'), 1);
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
-select pg_temp.debe_fallar('ninguna cuenta llama directo al envío del correo', $$select public.enviar_correo_invitacion_admin((select id from public.mi_invitacion_admin()))$$);
+select pg_temp.debe_fallar('ninguna cuenta llama directo al envío del correo', $$select public.enviar_correo_invitacion_admin((select id from inv_nueva))$$);
 select pg_temp.debe_fallar('ninguna cuenta llama directo al aviso', $$select public.avisar_invitacion_admin(gen_random_uuid())$$);
 reset role;
 delete from net._http_response; delete from net.pedidos;
+drop table correo_tomado; drop table inv_nueva;
 drop schema vault cascade;
 update public.perfiles set nombre = 'Admin' where id = '00000000-0000-0000-0000-0000000000ad';
 

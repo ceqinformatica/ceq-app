@@ -108,7 +108,7 @@ export type InvitacionAdmin = {
   vence_en: string;
   envios: number;
   ultimo_envio: string;
-  correo_estado: 'pendiente' | 'enviado' | 'sin_configurar' | 'error';
+  correo_estado: 'pendiente' | 'enviando' | 'enviado' | 'sin_configurar' | 'error';
   respondida_en: string | null;
 };
 
