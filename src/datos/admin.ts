@@ -4,7 +4,8 @@
  * llegue a estas pantallas.
  */
 import { supabase } from '../lib/supabase';
-import type { AvisoDb, Carrera, EncuestaDb, EstudianteRegistrado, NotificacionDb, PendientesPanel, ResumenAdmin, SugerenciaDb } from '../lib/tipos-db';
+import type { AvisoDb, Carrera, EncuestaDb, EstudianteRegistrado, InvitacionAdmin, MiInvitacionAdmin, NotificacionDb, PendientesPanel, ResumenAdmin, SugerenciaDb } from '../lib/tipos-db';
+import { normalizarCorreo } from '../lib/invitaciones-admin';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 
@@ -265,5 +266,90 @@ export async function cambiarRol(usuarioId: string, rol: 'estudiante' | 'validad
     return; // En la demo no se guarda: no hay base.
   }
   const { error } = await supabase.rpc('cambiar_rol', { p_usuario: usuarioId, p_rol: rol });
+  lanzar(error);
+}
+
+// ---------------------------------------------------------------
+// Invitaciones para ser admin. La base valida todo (solo admins invitan,
+// solo la cuenta con ese correo confirmado acepta); acá solo se llama.
+// ---------------------------------------------------------------
+
+/** En la demo las invitaciones viven en memoria mientras la app está abierta. */
+const invitacionesDemo: InvitacionAdmin[] = [];
+
+export async function cargarInvitacionesAdmin(): Promise<InvitacionAdmin[]> {
+  if (MODO_DEMO) {
+    await esperar(150);
+    return [...invitacionesDemo];
+  }
+  const { data, error } = await supabase.rpc('listar_invitaciones_admin');
+  lanzar(error);
+  return (data as InvitacionAdmin[] | null) ?? [];
+}
+
+/** Invita a un correo a ser admin: le llega un correo con el link y, si ya tiene cuenta, una notificación. */
+export async function invitarAdmin(correo: string): Promise<void> {
+  const email = normalizarCorreo(correo);
+  if (MODO_DEMO) {
+    await esperar(200);
+    if (invitacionesDemo.some((i) => i.email === email && i.estado === 'pendiente')) {
+      throw new Error('Ya hay una invitación pendiente para ese correo. Podés reenviarla desde la lista');
+    }
+    const ahora = new Date();
+    invitacionesDemo.unshift({
+      id: idDemo(), email, estado: 'pendiente', invitada_por: 'Vos (demo)', creada_en: ahora.toISOString(),
+      vence_en: new Date(ahora.getTime() + 7 * 86400000).toISOString(), envios: 1, ultimo_envio: ahora.toISOString(),
+      correo_estado: 'sin_configurar', respondida_en: null,
+    });
+    return;
+  }
+  const { error } = await supabase.rpc('invitar_admin', { p_email: email });
+  lanzar(error);
+}
+
+export async function reenviarInvitacionAdmin(id: string): Promise<void> {
+  if (MODO_DEMO) {
+    await esperar(150);
+    const i = invitacionesDemo.find((x) => x.id === id);
+    if (i) Object.assign(i, { estado: 'pendiente', envios: i.envios + 1, ultimo_envio: new Date().toISOString(), vence_en: new Date(Date.now() + 7 * 86400000).toISOString() });
+    return;
+  }
+  const { error } = await supabase.rpc('reenviar_invitacion_admin', { p_id: id });
+  lanzar(error);
+}
+
+export async function revocarInvitacionAdmin(id: string): Promise<void> {
+  if (MODO_DEMO) {
+    await esperar(150);
+    const i = invitacionesDemo.find((x) => x.id === id);
+    if (i) Object.assign(i, { estado: 'revocada', respondida_en: new Date().toISOString() });
+    return;
+  }
+  const { error } = await supabase.rpc('revocar_invitacion_admin', { p_id: id });
+  lanzar(error);
+}
+
+/** La invitación vigente de la cuenta que entró, o null. Si falla (sin red, migración sin aplicar), null. */
+export async function cargarMiInvitacionAdmin(): Promise<MiInvitacionAdmin | null> {
+  if (MODO_DEMO) return null;
+  const { data, error } = await supabase.rpc('mi_invitacion_admin');
+  if (error) return null;
+  return ((data as MiInvitacionAdmin[] | null) ?? [])[0] ?? null;
+}
+
+/** Igual que cargarMiInvitacionAdmin, pero lanza el error (para la pantalla de la invitación, que muestra Reintentar). */
+export async function buscarMiInvitacionAdmin(): Promise<MiInvitacionAdmin | null> {
+  if (MODO_DEMO) return null;
+  const { data, error } = await supabase.rpc('mi_invitacion_admin');
+  lanzar(error);
+  return ((data as MiInvitacionAdmin[] | null) ?? [])[0] ?? null;
+}
+
+export async function responderInvitacionAdmin(id: string, acepta: boolean): Promise<void> {
+  if (MODO_DEMO) {
+    await esperar(150);
+    return;
+  }
+  const { error } = await supabase.rpc('responder_invitacion_admin', { p_id: id, p_acepta: acepta });
   lanzar(error);
 }

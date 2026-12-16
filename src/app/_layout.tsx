@@ -151,6 +151,7 @@ function Navegacion() {
         <Stack.Screen name="tramite/[id]" />
         <Stack.Screen name="finales-fechas" />
         <Stack.Screen name="finales-restantes" />
+        <Stack.Screen name="invitacion-admin" />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && esAdmin} redirectTo={inicio}>
         <Stack.Screen name="admin" />
