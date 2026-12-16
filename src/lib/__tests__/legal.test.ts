@@ -46,6 +46,8 @@ test('la política nombra los servicios externos y a quién valida carnets', () 
     assert.ok(texto.includes(palabra), palabra);
   }
   assert.ok(!/al instante/i.test(texto), 'el borrado de fotos depende del celular: no prometer "al instante"');
+  assert.ok(!/ningún dato que te identifique/i.test(texto), 'la administración ve quién manda cada sugerencia mientras hay cuenta');
+  assert.match(texto, /quién envió cada una/);
 });
 
 test('los términos dicen que se aceptan al crear la cuenta y qué ley se aplica', () => {

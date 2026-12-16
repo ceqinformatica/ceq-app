@@ -291,6 +291,11 @@ export default function Login() {
         <Boton texto="¿Olvidaste tu contraseña?" icono="key-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.m }} onPress={() => cambiarModo('recuperar')} />
         {mensajes}
         {otrasCuentas}
+        {conOtras ? (
+          <Text style={[s.filaDetalle, { color: colores.marinoOscuro, marginTop: espacio.m, textAlign: 'center' }]}>
+            Si es tu primera vez con {conOtras}, al continuar se crea tu cuenta y aceptás los Términos y condiciones y la Política de privacidad.
+          </Text>
+        ) : null}
       </>
     );
   } else {
