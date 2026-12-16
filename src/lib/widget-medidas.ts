@@ -15,10 +15,18 @@ export const ESCALA_MAXIMA = 1.6;
 /**
  * Lado menor de la pantalla, en dp, desde el que se considera tablet. Android
  * usa 600, pero el alto que llega no cuenta las barras del sistema: una tablet
- * de 800x1280 a densidad 1,33 en horizontal informa unos 528. Los celulares en
- * vertical no pasan de unos 480.
+ * de 800x1280 a densidad 1,33 en horizontal informa unos 528. Un celular grande
+ * con el tamaño de pantalla al mínimo puede informar de 480 a 530, así que el
+ * corte firme es 540 y entre 500 y 540 decide la forma de la pantalla.
  */
-export const PANTALLA_TABLET = 520;
+export const PANTALLA_TABLET = 540;
+/** Desde este lado menor, una pantalla de forma de tablet (no alargada) también cuenta. */
+export const PANTALLA_TABLET_MINIMA = 500;
+/**
+ * Proporción máxima (lado mayor / lado menor) de una tablet: las tablets van de
+ * 1,33 a 1,82 aun sin las barras del sistema; los celulares, de 2 para arriba.
+ */
+export const PROPORCION_TABLET = 1.9;
 /**
  * Qué tanto acompaña la letra al tamaño: con 1 un widget del doble de lado
  * tendría letra del doble (y mostraría lo mismo que en el celular); con 0.6
@@ -48,8 +56,8 @@ export const altoExamen = (letra: number) => 20 + 32 * letra;
 export const altoNota = (letra: number) => 6 + 15 * letra;
 /** Lo de arriba del modo chico: encabezado, margen, título en dos líneas de 15, horario y aula de 11,5. */
 const altoChico = (letra: number) => BORDE + altoEncabezado(letra) + MARGEN + 3 + (40 + 31) * letra;
-/** Cada clase de más en el modo chico: margen de 6 (promedio) y una línea de 12. */
-export const altoLineaChica = (letra: number) => 6 + 16 * letra;
+/** Cada clase de más en el modo chico: margen de 6 (promedio), una línea de 12 y 1 dp de redondeo. */
+export const altoLineaChica = (letra: number) => 7 + 16 * letra;
 
 export type ModoWidget = 'chico' | 'normal' | 'ancho';
 
@@ -83,9 +91,18 @@ export interface OpcionesMedida {
   pantalla?: { ancho?: number; alto?: number };
 }
 
-/** Es pantalla de tablet: el lado menor mide 520 dp o más (ver PANTALLA_TABLET). */
-export const esTablet = (pantalla?: { ancho?: number; alto?: number }) =>
-  !!pantalla && Math.min(numero(pantalla.ancho, 0), numero(pantalla.alto, 0)) >= PANTALLA_TABLET;
+/**
+ * Es pantalla de tablet: el lado menor mide 540 dp o más, o mide 500 o más y
+ * la pantalla no es alargada como la de un celular (ver PANTALLA_TABLET).
+ */
+export function esTablet(pantalla?: { ancho?: number; alto?: number }): boolean {
+  if (!pantalla) return false;
+  const a = numero(pantalla.ancho, 0);
+  const h = numero(pantalla.alto, 0);
+  const menor = Math.min(a, h);
+  if (menor >= PANTALLA_TABLET) return true;
+  return menor >= PANTALLA_TABLET_MINIMA && Math.max(a, h) / menor <= PROPORCION_TABLET;
+}
 
 export function medirWidget(ancho: number, alto: number, opciones: OpcionesMedida = {}): MedidasWidget {
   const a = numero(ancho, LADO_BASE);

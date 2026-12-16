@@ -40,6 +40,12 @@ test('sin dato de pantalla se toma como celular', () => {
   assert.equal(esTablet({ ancho: 412, alto: 915 }), false);
   assert.equal(esTablet({ ancho: 915, alto: 380 }), false);
   assert.equal(esTablet({ ancho: 480, alto: 900 }), false);
+  // Celular grande con el tamaño de pantalla al mínimo: lado menor de 500 a 530, pero alargado.
+  assert.equal(esTablet({ ancho: 530, alto: 1150 }), false);
+  assert.equal(esTablet({ ancho: 1150, alto: 505 }), false);
+  // Tablets de 10 a 11,5 pulgadas en horizontal y vertical.
+  assert.equal(esTablet({ ancho: 1280, alto: 752 }), true);
+  assert.equal(esTablet({ ancho: 528, alto: 960 }), true);
 });
 
 test('el modo ancho nunca se activa en celulares (horizontal y con la pantalla achicada)', () => {
