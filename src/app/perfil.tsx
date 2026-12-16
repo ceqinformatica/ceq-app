@@ -7,6 +7,7 @@ import { useSesion } from '../context/SesionProvider';
 import { db, MODO_DEMO } from '../datos/demo';
 import { eliminarCuenta, salir } from '../lib/auth';
 import { confirmarAccion } from '../lib/confirmar';
+import { Confirmacion } from '../components/Confirmacion';
 import { HojaGlosario } from '../components/Glosario';
 import { registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
 import { activarBiometria, biometriaActiva, biometriaDisponible, desactivarBiometria } from '../lib/biometria';
@@ -36,6 +37,8 @@ export default function Perfil() {
   const [push, setPush] = useState<EstadoRegistro | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [glosario, setGlosario] = useState(false);
+  const [preguntaSalir, setPreguntaSalir] = useState(false);
+  const [saliendo, setSaliendo] = useState(false);
   // Solo las cuentas creadas con correo tienen contraseña propia (las de Google usan la de Google).
   const conClave = MODO_DEMO || metodosDeCuenta(sesion?.user).clave;
 
@@ -44,6 +47,15 @@ export default function Perfil() {
     const err = await eliminarCuenta();
     setBorrando(false);
     if (err) setError(err);
+  };
+
+  // La ventana queda abierta (con el botón girando) hasta que termina: si falla, se cierra y aparece el error.
+  const cerrarSesion = async () => {
+    setSaliendo(true);
+    const err = await salir();
+    setSaliendo(false);
+    setPreguntaSalir(false);
+    setErrorSalir(err);
   };
 
   const pedirBorrarCuenta = () => {
@@ -163,12 +175,22 @@ export default function Perfil() {
           simple
           icono="log-out-outline"
           titulo="Cerrar sesión"
-          onPress={() => confirmarAccion('¿Cerrar sesión?', 'Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google.', 'Cerrar sesión', async () => setErrorSalir(await salir()))}
+          onPress={() => { setErrorSalir(null); setPreguntaSalir(true); }}
           ultima
         />
       </Tarjeta>
       <Mensaje texto={errorSalir} />
       <HojaGlosario visible={glosario} onCerrar={() => setGlosario(false)} />
+      <Confirmacion
+        visible={preguntaSalir}
+        icono="log-out-outline"
+        titulo="¿Cerrar sesión?"
+        detalle="Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google."
+        textoBoton="Cerrar sesión"
+        cargando={saliendo}
+        onCancelar={() => setPreguntaSalir(false)}
+        onConfirmar={cerrarSesion}
+      />
 
       <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Situación académica</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
