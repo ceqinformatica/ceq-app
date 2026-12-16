@@ -65,7 +65,10 @@ tiene cuenta, le llega una notificación), pero el panel muestra "El correo no
 salió: falta la clave de Brevo en Supabase".
 
 El botón del correo lleva a `abrir.html?ruta=invitacion-admin` (en
-ceqinformatica.github.io), que abre la app en la invitación.
+ceqinformatica.github.io), que abre la app en la invitación. **Antes de cargar la
+clave de Brevo hay que publicar ese cambio de `abrir.html`** (PR
+ceqinformatica.github.io#4): con la página vieja, el link se abre como una
+confirmación de correo y no lleva a la invitación.
 
 La invitación solo se puede aceptar con una cuenta que tenga **ese correo
 confirmado**, así que en Authentication hay que dejar activo **Confirm email**

@@ -162,7 +162,7 @@ revoke all on function public.avisar_invitacion_admin(uuid) from public, anon, a
 -- ---------------------------------------------------------------
 -- Funciones para el panel (solo admins).
 -- ---------------------------------------------------------------
--- Tope por admin: hasta 10 invitaciones mandadas (nuevas o reenviadas) en 24 h.
+-- Tope por admin: hasta 10 invitaciones distintas con envío en las últimas 24 h (cada una admite unos pocos reenvíos).
 -- El candado por admin hace que dos pedidos a la vez no lo pasen.
 create or replace function public.puede_mandar_invitacion()
 returns boolean language plpgsql security definer set search_path = public as $$
@@ -331,6 +331,12 @@ begin
   end if;
   if v_confirmado is null then
     raise exception 'Confirmá tu correo antes de responder la invitación';
+  end if;
+  if inv.estado <> 'pendiente' then
+    raise exception 'Esta invitación ya no está vigente';
+  end if;
+  if inv.vence_en <= now() then
+    raise exception 'La invitación venció. Pedile a un admin que te la reenvíe';
   end if;
   -- Recién ahora los candados: al aceptar, primero los admins (como
   -- cambiar_rol), para que quitarle el rol a quien invitó y aceptar a la vez
