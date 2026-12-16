@@ -56,10 +56,15 @@ def correcciones():
         r"update public\.materias set horas_teoria = (\d+), horas_rp = (\d+), horas_lab = (\d+)"
         r"(?:, tiene_laboratorio = (true|false))? where id = '([0-9a-f-]+)';"
     )
-    return {
+    res = {
         m.group(5): (int(m.group(1)), int(m.group(2)), int(m.group(3)), None if m.group(4) is None else m.group(4) == "true")
         for m in patron.finditer(texto)
     }
+    # Si el formato de la migración cambia, la regex no encontraría nada y el seed
+    # volvería a salir con las horas viejas sin avisar.
+    if len(res) < 800:
+        raise SystemExit(f"Se esperaban unas 844 correcciones en {CORRECCIONES_MIGRACION.name} y se leyeron {len(res)}")
+    return res
 
 
 def uid(*partes):

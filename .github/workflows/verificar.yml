@@ -68,7 +68,8 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/tests/stub_supabase.sql
           for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f"; done
           psql -v ON_ERROR_STOP=1 -q -f supabase/seed_fcq.sql
-          test "$(psql -tAc 'select count(*) from public.materias')" -gt 0
-          if psql -v ON_ERROR_STOP=1 -q -f supabase/seed_fcq.sql 2>/dev/null; then
+          test "$(psql -tAc 'select count(*) from public.materias')" -eq 844
+          if psql -v ON_ERROR_STOP=1 -q -f supabase/seed_fcq.sql 2>seed_err.txt; then
             echo 'La segunda vez el seed tenía que frenarse'; exit 1
           fi
+          grep -q 'El catálogo ya está cargado' seed_err.txt || { echo 'El seed se frenó por otro motivo:'; cat seed_err.txt; exit 1; }
