@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
+import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../../components/aviso-permiso';
 import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
@@ -539,6 +540,7 @@ type PropsForm = { visible: boolean; datos?: DatosAgenda | null; onCursando: (id
 function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, onCursando, onCerrar, onListo }: PropsForm & {
   clase: HorarioDb | null; diaInicial: number; recordatoriosApagados: boolean;
 }) {
+  const celularBloquea = useNotificacionesBloqueadas();
   // Las que cursás, y también las que ya firmaste (o aprobaste) en este
   // semestre o que siguen en tu horario: el semestre puede no haber terminado.
   const cursando = useMemo(() => {
@@ -655,7 +657,9 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
           <Chip key={m ?? 'no'} texto={m == null ? 'No' : textoAviso(m).replace(' antes', '')} icono={m == null ? undefined : 'notifications-outline'} elegido={aviso === m} onPress={() => setAviso(m)} />
         ))}
       </View>
-      {aviso != null && recordatoriosApagados && (
+      {aviso != null && celularBloquea ? (
+        <AvisoNotificacionesBloqueadas />
+      ) : aviso != null && recordatoriosApagados && (
         <Mensaje tipo="info" texto="Tenés apagados los recordatorios en Mi perfil. Prendelos para que te llegue este aviso." />
       )}
       {choques.length > 0 && (
@@ -790,6 +794,7 @@ function FormEvento({ visible, evento, uid, datos, onCursando, onCerrar, onListo
   const [fecha, setFecha] = useState('');
   const [horaTxt, setHoraTxt] = useState('');
   const [aviso, setAviso] = useState<number>(AVISO_FECHA_POR_DEFECTO);
+  const celularBloquea = useNotificacionesBloqueadas();
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -875,6 +880,7 @@ function FormEvento({ visible, evento, uid, datos, onCursando, onCerrar, onListo
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
         {opcionesAviso.map((m) => <Chip key={m} texto={textoAvisoFecha(m)} elegido={aviso === m} onPress={() => setAviso(m)} />)}
       </View>
+      {celularBloquea && <AvisoNotificacionesBloqueadas />}
       {!valido && Boolean(titulo.trim() || fechaIso) && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Falta {[!titulo.trim() && 'escribir qué es', !fechaIso && 'elegir la fecha'].filter(Boolean).join(' y ')}.</Text>}
       </>
       )}

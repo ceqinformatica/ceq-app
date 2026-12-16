@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import { ScrollView, Text, View } from 'react-native';
 import { FilaCalendario } from '../components/calendario';
+import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../components/aviso-permiso';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Chip, EstadoVacio, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { cargarRecordatoriosPropios, crearEvento, existeRecordatorio } from '../datos/agenda';
@@ -33,6 +34,8 @@ export default function Calendario() {
   );
   const { sesion, perfil } = useSesion();
   const recordatoriosActivos = perfil?.notif_recordatorios ?? true;
+  // El permiso del celular manda: sin él no llega ningún aviso (auditoría de Codex, A3).
+  const celularBloquea = useNotificacionesBloqueadas();
   // "Recordame": la fecha elegida, los recordatorios que ya tenés y el resultado.
   const [elegido, setElegido] = useState<EventoCalendario | null>(null);
   const [guardados, setGuardados] = useState<Set<string> | null>(null);
@@ -59,7 +62,7 @@ export default function Calendario() {
       const fecha = fechaRecordatorio(o.dia).toISOString();
       if (!(await existeRecordatorio(o.titulo, fecha))) {
         await crearEvento(sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
-        setResultado({ tipo: 'exito', texto: textoGuardado(fecha, recordatoriosActivos) });
+        setResultado({ tipo: 'exito', texto: textoGuardado(fecha, recordatoriosActivos, undefined, celularBloquea) });
       } else {
         setResultado({ tipo: 'exito', texto: 'Ya estaba en tu Agenda.' });
       }
@@ -136,8 +139,9 @@ export default function Calendario() {
             <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{rango(elegido.desde, elegido.hasta)}</Text>
             {elegido.detalle ? <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{elegido.detalle}</Text> : null}
             <Text style={[s.cuerpo, { marginTop: espacio.s, marginBottom: espacio.m }]}>
-              {recordatoriosActivos ? 'Guardalo en tu Agenda y te avisamos antes de la fecha.' : 'Guardalo en tu Agenda. Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.'}
+              {celularBloquea ? 'Guardalo en tu Agenda.' : recordatoriosActivos ? 'Guardalo en tu Agenda y te avisamos antes de la fecha.' : 'Guardalo en tu Agenda. Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.'}
             </Text>
+            {celularBloquea && <AvisoNotificacionesBloqueadas />}
             {sinGuardados ? <Mensaje tipo="info" texto="No pudimos revisar tus recordatorios guardados. Igual podés guardar: si ya lo tenías, no se repite." /> : null}
             {opciones.map((o) => (yaGuardado(o) ? (
               <Boton key={o.clave} texto={`${o.texto}: ya está en tu Agenda`} variante="secundario" icono="checkmark" deshabilitado onPress={() => {}} estilo={{ marginBottom: espacio.s }} />

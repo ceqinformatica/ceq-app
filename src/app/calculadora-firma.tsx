@@ -7,7 +7,7 @@ import { BarraProgreso } from '../components/graficos';
 import { BarraSuperior, Campo, Enlace, EvitaTeclado, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta, Titulo } from '../components/ui';
 import { useTema } from '../context/TemaProvider';
 import { REGLA_POR_DEFECTO } from '../datos/academico';
-import { evaluarFirma, promedioFirma, type Evaluacion } from '../lib/firma';
+import { evaluarFirma, promedioFirma, requisitosIncumplidos, type Evaluacion, type RequisitoFirma } from '../lib/firma';
 import { TarjetaNotaNecesaria } from '../components/finales';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 
@@ -67,6 +67,17 @@ export default function CalculadoraFirma() {
   const llegaPorNotas = resultado.firma && prom != null;
   const llega = llegaPorNotas && !faltaAsis;
   const sinLlegar = hayDatos && r.todasCargadas && !resultado.firma;
+  // Qué requisito falla, para no aconsejar "agregá un parcial" cuando lo que falta es asistencia.
+  const incumplidos = sinLlegar ? requisitosIncumplidos(resultado) : [];
+  const NOMBRE_REQUISITO: Record<RequisitoFirma, string> = {
+    teoria: `teoría (pide ${pct(resultado.teoria.minimo)})`,
+    laboratorio: `laboratorio (pide ${pct(resultado.laboratorio?.minimo ?? null)})`,
+    asistencia: `asistencia a teoría (pide ${pct(resultado.asistencia.minimo)})`,
+    asistenciaLab: `asistencia a prácticos (pide ${pct(resultado.asistenciaLab?.minimo ?? null)})`,
+  };
+  const textoSinLlegar = incumplidos.length
+    ? `No llegás en ${incumplidos.map((k) => NOMBRE_REQUISITO[k]).join(' y ')}.${incumplidos.includes('teoria') && !soloLab ? ' Si todavía te queda algún parcial, agregalo y se recalcula.' : ''}`
+    : soloLab ? 'Con esta nota no llegás al mínimo del laboratorio.' : 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.';
   const color = llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
   const fondo = llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
   const titulo = !hayDatos ? 'Cargá algunas notas' : llegaPorNotas && faltaAsis ? 'Llegás por notas: falta tu asistencia' : llega ? '¡Llegás a la firma!' : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
@@ -79,7 +90,7 @@ export default function CalculadoraFirma() {
     : llega
       ? `Con lo que cargaste firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
       : (sinLlegar
-        ? soloLab ? 'Con esta nota no llegás al mínimo del laboratorio.' : 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.'
+        ? textoSinLlegar
         : soloLab ? 'Escribí tu nota de laboratorio para ver el promedio.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
 
   // Lo escrito que no es un porcentaje no se cuenta: se avisa en vez de tratarlo como "Sin rendir".
@@ -145,7 +156,8 @@ export default function CalculadoraFirma() {
           <Tarjeta estilo={{ marginTop: espacio.m, gap: espacio.m }}>
             {!soloLab && <Barra titulo="Teoría" valor={resultado.teoria.actual} minimo={resultado.teoria.minimo} />}
             {resultado.laboratorio && <Barra titulo="Laboratorio" valor={resultado.laboratorio.actual} minimo={resultado.laboratorio.minimo} />}
-            {!soloLab && <Barra titulo="Asistencia" valor={leer(asistencia)} minimo={resultado.asistencia.minimo} />}
+            {!soloLab && <Barra titulo={resultado.asistenciaLab ? 'Asistencia a teoría' : 'Asistencia'} valor={leer(asistencia)} minimo={resultado.asistencia.minimo} />}
+            {resultado.asistenciaLab && <Barra titulo="Asistencia a prácticos" valor={leer(asistenciaLab)} minimo={resultado.asistenciaLab.minimo} />}
           </Tarjeta>
         )}
         {llegaPorNotas && prom != null && (

@@ -363,5 +363,23 @@ export function textoFirmaSinRespaldo(parcialesPendientes: number, faltaLaborato
   if (faltaLaboratorio) partes.push('la nota del laboratorio');
   if (!partes.length) return null;
   if (bloqueo) return `Todavía no podés marcarla como firmada: tus notas no lo respaldan. Falta cargar ${partes.join(' y ')}. Cargalas y probá de nuevo.`;
-  return `La marcaste como firmada, pero tus notas todavía no lo respaldan: falta cargar ${partes.join(' y ')}. Mientras tanto figura como cursando; cuando las cargues, se confirma sola.`;
+  return `La marcaste como firmada, pero tus notas todavía no lo respaldan: falta cargar ${partes.join(' y ')}. Mientras tanto figura como cursando. Cuando cargues lo que falta, vuelve a figurar como firmada.`;
+}
+
+export type RequisitoFirma = 'teoria' | 'laboratorio' | 'asistencia' | 'asistenciaLab';
+
+/**
+ * Qué requisitos de la firma no se cumplen con lo cargado (Art. 43), para
+ * decir cuál falla en vez de un consejo general. Solo cuenta lo que tiene
+ * dato: lo vacío no se da por incumplido.
+ */
+export function requisitosIncumplidos(r: ResultadoFirma): RequisitoFirma[] {
+  const res: RequisitoFirma[] = [];
+  const bajo = (c: ResultadoComponente | null) => c != null && !c.noAplica && !c.asegurado && (c.imposible || (c.necesario == null && c.actual != null && c.actual < c.minimo));
+  const sinAsistencia = (a: ResultadoAsistencia | null) => a != null && !a.noAplica && a.porcentaje != null && a.porcentaje < a.minimo;
+  if (bajo(r.teoria)) res.push('teoria');
+  if (bajo(r.laboratorio)) res.push('laboratorio');
+  if (sinAsistencia(r.asistencia)) res.push('asistencia');
+  if (sinAsistencia(r.asistenciaLab)) res.push('asistenciaLab');
+  return res;
 }
