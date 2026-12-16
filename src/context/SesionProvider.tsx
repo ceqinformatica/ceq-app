@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from 'react-native';
 import { vaciarWidget } from '../datos/widget';
 import { borrarCache, fijarUsuarioCache, guardarCache, leerCache } from '../datos/cache';
+import { olvidarCopiasEnMemoria } from '../datos/deshacer-firma';
 import { db as demo, MODO_DEMO, UID_DEMO } from '../datos/demo';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
@@ -121,6 +122,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         reiniciarTutorial();
         olvidarPlanAnterior();
         borrarCache();
+        olvidarCopiasEnMemoria();
         void vaciarWidget();
         // El PIN NO se borra: es de esa cuenta en este celular y se vuelve a
         // pedir cuando entre de nuevo (ver pinGuardado).

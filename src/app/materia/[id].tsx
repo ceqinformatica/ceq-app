@@ -215,9 +215,14 @@ export default function DetalleMateria() {
       setCopia({ id, valor: null });
       // Lo deshecho se lee antes de volver a habilitar los campos: si no, un cambio en ese
       // momento armaría la copia con la asistencia de antes de deshacer.
+      // Va aparte: si solo falla la relectura, lo deshecho ya quedó y no se avisa como error de Deshacer.
       if (malla) {
-        const f = (await cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })).get(id);
-        if (f) setEvaluaciones({ id, lista: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null });
+        try {
+          const f = (await cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })).get(id);
+          if (f) setEvaluaciones({ id, lista: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null });
+        } catch {
+          setIntentoEvaluaciones((n) => n + 1);
+        }
       }
       vibrar('exito');
       setConfirmarDeshacerCambios(false);
@@ -695,10 +700,10 @@ export default function DetalleMateria() {
               <Tarjeta estilo={{ marginTop: espacio.m, paddingBottom: 0 }}>
                 <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, marginBottom: espacio.s }]}>Asistencia</Text>
                 {!soloLab && (
-                  <CampoAsistencia key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('teoria')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
+                  <CampoAsistencia key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onFallo={() => setIntentoEvaluaciones((n) => n + 1)} onPendiente={marcarPendiente('teoria')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
                 )}
                 {conLab && (
-                  <CampoAsistencia key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('laboratorio')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
+                  <CampoAsistencia key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onFallo={() => setIntentoEvaluaciones((n) => n + 1)} onPendiente={marcarPendiente('laboratorio')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
                 )}
               </Tarjeta>
             );

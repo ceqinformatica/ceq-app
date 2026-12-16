@@ -104,7 +104,7 @@ test('campo: lo inválido no se escribe ni mueve la base', async () => {
   assert.equal(campo.base(), '70');
 });
 
-test('campo: si falla el guardado, la base no cambia y se puede reintentar', async () => {
+test('campo: si falla el guardado, la base queda desconocida y se puede reintentar', async () => {
   let falla = true;
   const escritos: string[] = [];
   const campo = crearGuardadoDeCampo('70', async (t) => {
@@ -112,7 +112,34 @@ test('campo: si falla el guardado, la base no cambia y se puede reintentar', asy
     escritos.push(t);
   });
   await assert.rejects(campo.pedir('80'));
-  assert.equal(campo.base(), '70');
+  assert.equal(campo.base(), null);
   await campo.pedir('80');
   assert.deepEqual(escritos, ['80']);
+  assert.equal(campo.base(), '80');
+});
+
+test('campo: tras un error la base queda desconocida y volver al valor viejo sí escribe', async () => {
+  // El servidor guardó 80 pero se cortó la respuesta: no se sabe qué quedó.
+  let falla = true;
+  const escritos: string[] = [];
+  const campo = crearGuardadoDeCampo('70', async (t) => {
+    escritos.push(t);
+    if (falla) { falla = false; throw new Error('se cortó'); }
+  });
+  await assert.rejects(campo.pedir('80'));
+  assert.equal(campo.base(), null);
+  await campo.pedir('70');
+  assert.deepEqual(escritos, ['80', '70']);
+  assert.equal(campo.base(), '70');
+});
+
+test('campo: con igual por número, "85,0" o "85 %" sobre "85" no escribe', async () => {
+  const escritos: string[] = [];
+  const num = (t: string) => Number(t.replace('%', '').trim().replace(',', '.'));
+  const campo = crearGuardadoDeCampo('85', async (t) => { escritos.push(t); }, { igual: (a, b) => num(a) === num(b) });
+  await campo.pedir('85,0');
+  await campo.pedir(' 85 %');
+  assert.deepEqual(escritos, []);
+  await campo.pedir('86');
+  assert.deepEqual(escritos, ['86']);
 });
