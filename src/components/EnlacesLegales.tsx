@@ -1,40 +1,42 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
+import { colores, crearEstilos, espacio, fuentes } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
 /**
- * "Política de privacidad" y "Términos y condiciones", al pie del acceso. Abren pantallas
- * de la app, no la web. Cápsulas de 44 px de alto para que se toquen bien con el dedo.
- * `sobre`: color de lo que queda detrás (la portada es blanca y los formularios, celestes).
+ * "Política de privacidad - Términos y condiciones", al pie del acceso, como enlaces de
+ * texto subrayados (no botones). Abren pantallas de la app, no la web. Sin fondo, pero
+ * cada enlace conserva 44 px de alto tocable para que se toque bien con el dedo.
  */
-export function EnlacesLegales({ sobre = 'blanco' }: { sobre?: 'blanco' | 'celeste' }) {
+export function EnlacesLegales() {
   useTema();
-  const fondo = sobre === 'blanco' ? fondos.cabeceraAcceso : fondos.superficieBlanca;
   return (
     <View style={est.fila}>
-      <Capsula texto="Política de privacidad" fondo={fondo} onPress={() => router.push('/privacidad')} />
-      <Capsula texto="Términos y condiciones" fondo={fondo} onPress={() => router.push('/terminos')} />
+      <Enlace texto="Política de privacidad" onPress={() => router.push('/privacidad')} />
+      <Text style={est.separador} accessible={false} importantForAccessibility="no">-</Text>
+      <Enlace texto="Términos y condiciones" onPress={() => router.push('/terminos')} />
     </View>
   );
 }
 
-function Capsula({ texto, fondo, onPress }: { texto: string; fondo: string; onPress: () => void }) {
+function Enlace({ texto, onPress }: { texto: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="link"
       accessibilityLabel={texto}
       accessibilityHint="Se abre dentro de la app"
-      style={({ pressed }) => [est.capsula, { backgroundColor: fondo }, pressed && { opacity: 0.6 }]}
+      hitSlop={{ left: 4, right: 4 }}
+      style={({ pressed }) => [est.zona, pressed && { opacity: 0.55 }]}
     >
-      <Text style={est.texto}>{texto}</Text>
+      <Text style={est.enlace}>{texto}</Text>
     </Pressable>
   );
 }
 
 const est = crearEstilos(() => ({
-  fila: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: espacio.s, marginTop: espacio.l },
-  capsula: { minHeight: 44, paddingHorizontal: espacio.l, borderRadius: radio.pill, alignItems: 'center', justifyContent: 'center' },
-  texto: { fontFamily: fuentes.medium, fontSize: 13, color: colores.marinoOscuro },
+  fila: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: espacio.s, marginTop: espacio.s },
+  zona: { minHeight: 44, justifyContent: 'center' },
+  enlace: { fontFamily: fuentes.medium, fontSize: 13, color: colores.marinoOscuro, textDecorationLine: 'underline' },
+  separador: { fontFamily: fuentes.regular, fontSize: 13, color: colores.marinoOscuro },
 }));
