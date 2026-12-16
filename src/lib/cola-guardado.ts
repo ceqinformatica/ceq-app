@@ -30,7 +30,9 @@ export function crearColaDeGuardado<T>(guardarUno: (valor: T) => Promise<void>) 
  * pisaría un conteo de clases o la casilla de "cumplí"). Se actualiza sola al
  * guardar bien; desde afuera (un Deshacer, otra pantalla, una relectura) solo
  * con la cola libre, así una vista atrasada no la pisa mientras viaja un
- * guardado. Si un guardado falla, la base queda desconocida hasta la relectura.
+ * guardado. Si un guardado falla, la base queda desconocida (pudo haberse
+ * escrito igual) hasta el próximo guardado bueno o un fijarBase: mientras tanto
+ * todo pedido se escribe, aunque sea el valor de antes.
  */
 export function crearGuardadoDeCampo(baseInicial: string, guardar: (texto: string) => Promise<void>, opciones: {
   esValido?: (texto: string) => boolean;

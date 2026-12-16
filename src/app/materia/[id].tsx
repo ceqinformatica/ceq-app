@@ -11,6 +11,7 @@ import { CampoAsistencia, type EstadoPendiente } from '../../components/asistenc
 import { Confirmacion } from '../../components/Confirmacion';
 import { aplicarDeshacer, borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { planDeshacer, type CopiaFirma } from '../../lib/deshacer-firma';
+import { trasErrorDeLectura } from '../../lib/relectura';
 import { faltaLaboratorio } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
@@ -217,11 +218,13 @@ export default function DetalleMateria() {
       // momento armaría la copia con la asistencia de antes de deshacer.
       // Va aparte: si solo falla la relectura, lo deshecho ya quedó y no se avisa como error de Deshacer.
       if (malla) {
+        const deshecho = copiaActual;
         try {
           const f = (await cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })).get(id);
           if (f) setEvaluaciones({ id, lista: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null });
         } catch {
-          setIntentoEvaluaciones((n) => n + 1);
+          // Sin poder releer: lo que quedó en la base es lo de la copia que se acaba de restaurar.
+          if (deshecho) setEvaluaciones({ id, lista: deshecho.evaluaciones, asistencia: deshecho.asistencia, asistenciaLab: deshecho.asistenciaLab });
         }
       }
       vibrar('exito');
@@ -284,8 +287,11 @@ export default function DetalleMateria() {
       })
       .catch((e) => {
         if (!vivo) return;
-        setEvaluaciones({ id, lista: null, error: textoError(e, 'No pudimos cargar tus evaluaciones.') });
-        if (estimar) setFirmaEstimada({ id, valor: null, error: true });
+        // Si ya había notas cargadas de esta materia (una relectura tras guardar o deshacer,
+        // por ejemplo sin conexión), se dejan como están: no se desmontan los campos ni se
+        // pierde lo escrito. El error con Reintentar es solo para la primera carga.
+        setEvaluaciones((prev) => trasErrorDeLectura(prev, id, (p) => p.lista != null, { id, lista: null, error: textoError(e, 'No pudimos cargar tus evaluaciones.') }));
+        if (estimar) setFirmaEstimada((prev) => trasErrorDeLectura(prev, id, (p) => !p.error, { id, valor: null, error: true }));
       });
     return () => {
       vivo = false;
@@ -700,10 +706,10 @@ export default function DetalleMateria() {
               <Tarjeta estilo={{ marginTop: espacio.m, paddingBottom: 0 }}>
                 <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, marginBottom: espacio.s }]}>Asistencia</Text>
                 {!soloLab && (
-                  <CampoAsistencia key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onFallo={() => setIntentoEvaluaciones((n) => n + 1)} onPendiente={marcarPendiente('teoria')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
+                  <CampoAsistencia key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('teoria')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
                 )}
                 {conLab && (
-                  <CampoAsistencia key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onFallo={() => setIntentoEvaluaciones((n) => n + 1)} onPendiente={marcarPendiente('laboratorio')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
+                  <CampoAsistencia key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('laboratorio')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
                 )}
               </Tarjeta>
             );

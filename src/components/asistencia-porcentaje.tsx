@@ -25,7 +25,7 @@ const textoInicial = (v: AsistenciaDb | null) => {
  */
 export type EstadoPendiente = 'guardando' | 'revisar' | null;
 
-export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, antesDeCambiar, onGuardado, onFallo, onPendiente, deshabilitado }: {
+export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, antesDeCambiar, onGuardado, onPendiente, deshabilitado }: {
   titulo: string;
   materiaId: string;
   componente: ComponenteDb;
@@ -34,8 +34,6 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
   /** Antes del primer cambio (para poder deshacerlo si la firma ya está guardada). */
   antesDeCambiar?: () => Promise<void>;
   onGuardado: (a: AsistenciaDb) => void;
-  /** No se pudo guardar: para volver a leer lo que quedó en la base. */
-  onFallo?: () => void;
   /**
    * Si hay algo sin guardar (para no guardar la firma con datos viejos): 'guardando' mientras se
    * guarda o está por guardarse, 'revisar' si lo escrito no es válido o no se pudo guardar.
@@ -54,9 +52,9 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
   const escrito = useRef<string | null>(null);
   const montado = useRef(true);
   // Lo último de las props, para que un guardado encolado no use un render viejo.
-  const props = useRef({ valor, antesDeCambiar, onGuardado, onFallo, materiaId, componente });
+  const props = useRef({ valor, antesDeCambiar, onGuardado, materiaId, componente });
   useEffect(() => {
-    props.current = { valor, antesDeCambiar, onGuardado, onFallo, materiaId, componente };
+    props.current = { valor, antesDeCambiar, onGuardado, materiaId, componente };
   });
   const tocado = editando != null;
   const txt = editando ?? textoInicial(valor);
@@ -65,7 +63,7 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
   // Un solo guardado a la vez; si se escribe otra cosa mientras viaja, se guarda después
   // lo último escrito, tal cual (ver crearColaDeGuardado).
   // Escribe en la base (solo lo que cambió: ver crearGuardadoDeCampo). Si falla, avisa y
-  // lanza el error, así la base del campo no se mueve y se puede reintentar.
+  // lanza el error: la base del campo queda desconocida, así el reintento se escribe sí o sí.
   const escribir = async (t: string) => {
     const p = leerPorcentajeAsistencia(t);
     if (p === 'invalido') return;
@@ -82,8 +80,6 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
       alGuardar({ usuario_id: v?.usuario_id ?? '', materia_id: mid, componente: comp, ...a });
     } catch (e) {
       if (montado.current) setError(textoError(e, 'No se pudo guardar la asistencia.'));
-      // Pudo haberse guardado igual (se cortó la respuesta): se vuelve a leer lo que hay.
-      props.current.onFallo?.();
       throw e;
     } finally {
       if (montado.current) setGuardando(false);
