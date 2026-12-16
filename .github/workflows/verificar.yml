@@ -32,6 +32,20 @@ jobs:
       - run: npm run lint
       - run: npm test
 
+  funciones:
+    name: Tipos de las funciones de Supabase
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: deno check
+        run: |
+          for d in supabase/functions/*/; do
+            (cd "$d" && deno check --frozen index.ts)
+          done
+
   base:
     name: Seguridad de la base (RLS)
     runs-on: ubuntu-latest

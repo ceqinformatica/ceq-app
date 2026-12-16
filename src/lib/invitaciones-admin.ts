@@ -4,7 +4,7 @@
  */
 
 export type EstadoInvitacion = 'pendiente' | 'aceptada' | 'rechazada' | 'revocada' | 'vencida';
-export type EstadoCorreo = 'pendiente' | 'enviado' | 'sin_configurar' | 'error';
+export type EstadoCorreo = 'pendiente' | 'enviando' | 'enviado' | 'sin_configurar' | 'error';
 
 export interface InvitacionParaMostrar {
   estado: EstadoInvitacion;
@@ -49,10 +49,19 @@ export const TEXTO_ESTADO: Record<EstadoInvitacion, string> = {
 
 export const TEXTO_CORREO: Record<EstadoCorreo, string> = {
   pendiente: 'Mandando el correo',
+  enviando: 'Mandando el correo',
   enviado: 'Correo enviado',
-  sin_configurar: 'El correo no salió: falta la clave de Brevo en Supabase',
-  error: 'El correo no salió: Brevo lo rechazó',
+  sin_configurar: 'El correo no salió: falta configurar el envío por SMTP en Supabase. Podés compartirle la invitación.',
+  error: 'El correo no salió. Podés reenviarlo o compartirle la invitación.',
 };
+
+/** Link de la invitación: la página de enlaces abre la app en la invitación. */
+export const ENLACE_INVITACION = 'https://ceqinformatica.github.io/abrir.html?ruta=invitacion-admin';
+
+/** Mensaje para mandar la invitación a mano (WhatsApp u otra app), por si el correo no llega. */
+export function textoParaCompartir(correo: string): string {
+  return `Te invité a ser admin del Portal CEQ. Abrí este link y entrá con ${normalizarCorreo(correo)} para aceptar: ${ENLACE_INVITACION}`;
+}
 
 /**
  * Si se puede reenviar ahora: solo las que siguen abiertas (pendientes o

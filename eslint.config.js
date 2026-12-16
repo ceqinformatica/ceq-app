@@ -5,7 +5,7 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['dist/*', 'shots/*', 'android/*', 'ios/*', '.expo/*'],
+    ignores: ['dist/*', 'shots/*', 'android/*', 'ios/*', '.expo/*', 'supabase/functions/*'],
   },
   {
     rules: {

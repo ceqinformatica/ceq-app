@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Share, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { cambiarRol, cargarEstudiantes, cargarInvitacionesAdmin, invitarAdmin, reenviarInvitacionAdmin, revocarInvitacionAdmin } from '../../datos/admin';
 import { usarDatos } from '../../datos/usarDatos';
 import { useSesion } from '../../context/SesionProvider';
 import { confirmarAccion } from '../../lib/confirmar';
 import { textoError } from '../../lib/errores';
-import { estadoVisible, motivoSinReenvio, problemaCorreo, TEXTO_CORREO, TEXTO_ESTADO, textoVencimiento } from '../../lib/invitaciones-admin';
+import { estadoVisible, motivoSinReenvio, problemaCorreo, TEXTO_CORREO, TEXTO_ESTADO, textoParaCompartir, textoVencimiento } from '../../lib/invitaciones-admin';
 import type { EstudianteRegistrado, InvitacionAdmin } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
@@ -47,7 +47,7 @@ export default function AdminsAdmin() {
     setAviso(null);
     try {
       await invitarAdmin(correo);
-      setAviso({ tipo: 'exito', texto: `Listo: invitamos a ${correo.trim().toLowerCase()}. Le llega un correo con el link para aceptar.` });
+      setAviso({ tipo: 'exito', texto: `Listo: invitamos a ${correo.trim().toLowerCase()}. Le llega un correo con el link para aceptar; si no le llega, tocá la invitación en la lista y compartila.` });
       setCorreo('');
       recargar();
     } catch (x) {
@@ -138,10 +138,13 @@ export default function AdminsAdmin() {
 function DetalleInvitacion({ inv, ahora, onCerrar, onCambio }: { inv: InvitacionAdmin | null; ahora: number; onCerrar: () => void; onCambio: () => void }) {
   const [ocupado, setOcupado] = useState<'reenviar' | 'revocar' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Texto a la vista cuando el navegador no deja compartir (web). */
+  const [paraCopiar, setParaCopiar] = useState<string | null>(null);
   const [visto, setVisto] = useState<string | undefined>(undefined);
   if (inv?.id !== visto) {
     setVisto(inv?.id);
     setError(null);
+    setParaCopiar(null);
   }
   if (!inv) return <Hoja visible={false} titulo="" onCerrar={onCerrar}>{null}</Hoja>;
   const sinReenvio = motivoSinReenvio(inv, ahora);
@@ -159,6 +162,16 @@ function DetalleInvitacion({ inv, ahora, onCerrar, onCambio }: { inv: Invitacion
     }
   };
   const visible = estadoVisible(inv, ahora);
+  const compartir = async () => {
+    const texto = textoParaCompartir(inv.email);
+    try {
+      await Share.share({ message: texto });
+    } catch {
+      // En la web, si el navegador no deja compartir, se muestra para copiar.
+      setParaCopiar(texto);
+    }
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && !('share' in navigator)) setParaCopiar(texto);
+  };
   const filas: [string, string][] = [
     ['Estado', TEXTO_ESTADO[visible]],
     ['Invitó', inv.invitada_por ?? 'Una cuenta borrada'],
@@ -187,6 +200,8 @@ function DetalleInvitacion({ inv, ahora, onCerrar, onCambio }: { inv: Invitacion
             {sinReenvio ?? 'Reenviarla vuelve a mandar el correo, le da 7 días más para aceptar y queda a tu nombre.'}
           </Text>
           <Mensaje texto={error} />
+          <Boton texto="Compartir invitación" icono="share-social-outline" onPress={compartir} deshabilitado={visible !== 'pendiente' || !!ocupado} />
+          {paraCopiar && <Text style={[s.cuerpo, { marginBottom: espacio.m }]} selectable>{paraCopiar}</Text>}
           <Boton texto="Reenviar invitación" icono="refresh" variante="secundario" onPress={() => hacer('reenviar')} cargando={ocupado === 'reenviar'} deshabilitado={!!sinReenvio || !!ocupado} />
           <Boton
             texto="Revocar invitación"

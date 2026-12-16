@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { estadoVisible, motivoSinReenvio, normalizarCorreo, problemaCorreo, textoVencimiento, type InvitacionParaMostrar } from '../invitaciones-admin.ts';
+import { ENLACE_INVITACION, estadoVisible, motivoSinReenvio, normalizarCorreo, problemaCorreo, textoParaCompartir, textoVencimiento, type InvitacionParaMostrar } from '../invitaciones-admin.ts';
 
 const AHORA = Date.parse('2026-12-16T12:00:00Z');
 const hace = (min: number) => new Date(AHORA - min * 60000).toISOString();
@@ -37,4 +37,12 @@ test('reenviar: espera de 10 minutos, hasta 5 envíos y solo pendientes', () => 
 test('vencimiento en hora de Paraguay', () => {
   assert.equal(textoVencimiento('2026-12-23T02:00:00Z', AHORA), 'vence el 22/12');
   assert.equal(textoVencimiento(hace(60), AHORA), 'venció el 16/12');
+});
+
+test('texto para compartir la invitación a mano', () => {
+  const t = textoParaCompartir('  Ana@Ejemplo.com ');
+  assert.ok(t.includes('ana@ejemplo.com'));
+  assert.ok(t.endsWith(ENLACE_INVITACION));
+  assert.equal(ENLACE_INVITACION, 'https://ceqinformatica.github.io/abrir.html?ruta=invitacion-admin');
+  assert.ok(!/[·•]/.test(t), 'sin punto centrado ni viñeta');
 });
