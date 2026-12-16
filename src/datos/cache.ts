@@ -12,6 +12,9 @@ let usuario: string | null = null;
 let generacion = 0;
 
 /** Lo llama la sesión: sin usuario no se lee ni se guarda nada. */
+/** De quién es el caché ahora (para separar lo que se guarda en memoria). */
+export const usuarioCache = () => usuario;
+
 export function fijarUsuarioCache(uid: string | null) {
   usuario = uid;
 }

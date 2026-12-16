@@ -44,6 +44,8 @@ export interface EstadoEstudiante {
   avisoFirmaSinRespaldo?: string | null;
   /** Lo que realmente está guardado cuando se muestra otra cosa (para que Deshacer no lo pierda). */
   estadoGuardado?: EstadoMateria;
+  /** El promedio de firma guardado cuando se muestra como cursando por falta de respaldo (para Actualizar y Deshacer). */
+  promedioFirmaGuardado?: number | null;
 }
 
 export type UnidadAvance = 'materias' | 'creditos' | 'horas';

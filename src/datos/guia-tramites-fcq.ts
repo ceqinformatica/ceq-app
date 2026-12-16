@@ -159,7 +159,7 @@ export const GUIA_TRAMITES_FCQ: TramiteNuevo[] = [
     nombre: 'Inscripción a exámenes finales',
     descripcion: 'Hay tres periodos de finales por semestre. Para rendir necesitás la firma (habilitación) de la materia, que dura dos periodos académicos consecutivos en que se oferte (Art. 49).',
     pasos: [
-      'Confirmá que tenés la firma: teoría ≥ 50 %, prácticas ≥ 60 %, 60 % de asistencia a teoría y 100 % de prácticas (Art. 43).',
+      'Confirmá que tenés la firma: teoría ≥ 50 %, laboratorio ≥ 60 %, 60 % de asistencia a teoría y 100 % de asistencia a laboratorio (Art. 43).',
       'Inscribite dentro de las fechas de inscripción del periodo.',
       'Revisá el horario de exámenes finales publicado para tu carrera.',
     ],

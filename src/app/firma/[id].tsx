@@ -24,6 +24,7 @@ import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
+import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, asistenciaSinMarcar, conAsistenciaSupuesta, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
@@ -44,7 +45,7 @@ async function cargar(planId: string, materiaId: string) {
   const regla = reglaDe(malla.reglas, materiaId);
   const estado = malla.estados.get(materiaId);
   return {
-    materia, regla: regla ?? REGLA_POR_DEFECTO, reglaOficial: Boolean(regla), firmaGuardada: estado?.promedioFirma ?? null,
+    materia, regla: regla ?? REGLA_POR_DEFECTO, reglaOficial: Boolean(regla), firmaGuardada: estado?.promedioFirma ?? null, firmaRespaldo: estado?.promedioFirma ?? estado?.promedioFirmaGuardado ?? null,
     estadoMateria: estado?.estado ?? 'pendiente', avisoFirmaSinRespaldo: estado?.avisoFirmaSinRespaldo ?? null, semestreOpuesto: estado?.semestreOpuesto ?? false, recienRecursada: estado?.puedeDeshacerRecursada ?? false, anioPlan: malla.plan?.anio ?? null,
     ...firmas.get(materiaId)!,
   };
@@ -133,6 +134,15 @@ export default function Parciales() {
     && (resultado.teoria.imposible || (resultado.laboratorio?.imposible ?? false))
     && !(!combinado && !datos.semestreOpuesto && !datos.recuperado && !tieneRecuperatorio && puedeRecuperar(resultado.teoria) && sinFaltaDeAsistencia);
 
+  // Con la firma guardada: copia de cómo estaba todo antes del primer cambio (para Actualizar y Deshacer en la materia).
+  const antesDeCambiar = async () => {
+    const firma = datos.firmaRespaldo;
+    if (firma == null) return;
+    const hay = await leerCopiaFirma(materia.id).catch(() => null);
+    if (hay && Math.abs(hay.firma - firma) < 0.5) return;
+    await guardarCopiaFirma(materia.id, { firma, evaluaciones: datos.evaluacionesDb, asistencia: datos.asistencia ?? null, asistenciaLab: datos.asistenciaLab ?? null });
+  };
+
   const guardarMiFirma = async () => {
     if (promedio == null) return;
     setGuardandoFirma(true);
@@ -141,6 +151,7 @@ export default function Parciales() {
       if (sinMarcarTeoria) await guardarAsistencia(materia.id, 'teoria', { ...ASISTENCIA_CUMPLIDA });
       if (sinMarcarLab) await guardarAsistencia(materia.id, 'laboratorio', { ...ASISTENCIA_CUMPLIDA });
       await guardarFirma(materia.id, promedio);
+      await borrarCopiaFirma(materia.id).catch(() => {});
       setDatos({
         ...datos,
         firmaGuardada: promedio,
@@ -325,11 +336,12 @@ export default function Parciales() {
           valor={datos.asistencia}
           r={resultado.asistencia}
           onGuardado={(a) => actualizarAsistencia('teoria', a)}
+          antesDeCambiar={antesDeCambiar}
           ayuda="¿Recursás en el semestre opuesto? Ya cumpliste la asistencia en tu cursada anterior: marcala."
         />
       )}
       {resultado.asistenciaLab && (
-        <TarjetaAsistencia titulo="Laboratorio" materiaId={materia.id} componente="laboratorio" valor={datos.asistenciaLab} r={resultado.asistenciaLab} onGuardado={(a) => actualizarAsistencia('laboratorio', a)} />
+        <TarjetaAsistencia titulo="Laboratorio" materiaId={materia.id} componente="laboratorio" valor={datos.asistenciaLab} r={resultado.asistenciaLab} onGuardado={(a) => actualizarAsistencia('laboratorio', a)} antesDeCambiar={antesDeCambiar} />
       )}
 
       <FormEvaluacion
@@ -346,6 +358,7 @@ export default function Parciales() {
         cursaOpuesto={datos.semestreOpuesto}
         nivel={materia.semestre}
         permiteFalte
+        antesDeGuardar={antesDeCambiar}
         otrasRecuRegu={datos.evaluacionesDb.filter((e) => (esRecuperatorio(e) || esRegularizacion(e)) && e.rendida && (editando === 'nueva' || e.id !== editando?.id)).length}
       />
 
@@ -371,7 +384,7 @@ function BloqueComponente({ titulo, r, yaFirmada }: { titulo: string; r: Resulta
       </View>
       <BarraProgreso valor={r.actual} marca={r.minimoReglamento ?? r.minimo} color={r.actual == null ? colores.linea : color} fondo={fondos.lineaSuave} alto={10} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
-        <Text style={s.filaDetalle}>Mínimo {pct(r.minimoReglamento ?? r.minimo)}{r.minimoReglamento != null ? ` · con recuperatorio alcanza un promedio general de ${ajustes().pgMinimoRecuperado} %` : ''}</Text>
+        <Text style={s.filaDetalle}>Mínimo {pct(r.minimoReglamento ?? r.minimo)}{r.minimoReglamento != null ? ` - con recuperatorio alcanza un promedio general de ${ajustes().pgMinimoRecuperado} %` : ''}</Text>
         <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color }]}>
           {r.asegurado ? 'Asegurado' : yaFirmada ? '' : r.imposible ? 'Ya no alcanza' : r.necesario != null ? `Necesitás ${pct(r.necesario)} en lo que falta` : ''}
         </Text>
@@ -380,8 +393,9 @@ function BloqueComponente({ titulo, r, yaFirmada }: { titulo: string; r: Resulta
   );
 }
 
-function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado, ayuda }: {
+function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado, ayuda, antesDeCambiar }: {
   titulo: string; materiaId: string; componente: ComponenteDb; valor: AsistenciaDb | null; r: ResultadoAsistencia; onGuardado: (a: AsistenciaDb) => void; ayuda?: string;
+  antesDeCambiar?: () => Promise<void>;
 }) {
   // Casilla "Cumplí la asistencia mínima" por defecto; contar las clases es opcional.
   const [contando, setContando] = useState(esAsistenciaContada(valor));
@@ -398,6 +412,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
   const cumplida = esAsistenciaCumplida(valor);
 
   const guardar = async (a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null }) => {
+    await antesDeCambiar?.();
     await guardarAsistencia(materiaId, componente, a);
     setError(null);
     onGuardado({ usuario_id: valor?.usuario_id ?? '', materia_id: materiaId, componente, ...a });
@@ -453,7 +468,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
     <Tarjeta>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: espacio.m }}>
         <Text style={s.filaTitulo}>{titulo}</Text>
-        {contando ? (
+        {contando || porcentajeEscrito(valor) != null ? (
           <Insignia texto={r.porcentaje == null ? 'Sin datos' : `${pct(r.porcentaje)} - mín. ${r.minimo} %`} color={sem.texto} fondo={sem.fondo} />
         ) : (
           <Insignia texto={`Mínimo ${r.minimo} %`} color={colores.gris} fondo={fondos.grisFondo} />

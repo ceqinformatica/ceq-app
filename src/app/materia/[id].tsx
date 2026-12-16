@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { nombreEstadoMateria, nombreNivel, pct, SelectorEstado, type VistaMateria } from '../../components/academico';
 import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
@@ -115,6 +115,9 @@ export default function DetalleMateria() {
   }, [malla, id]);
 
   const firmaGuardada = actual?.promedioFirma ?? null;
+  // La firma guardada aunque hoy se muestre como cursando (una nota bajó del mínimo):
+  // con esa se ofrece Actualizar o Deshacer.
+  const firmaRespaldo = firmaGuardada ?? actual?.promedioFirmaGuardado ?? null;
   const llegaAFirma = firmaGuardada != null || actual?.estado === 'firmada' || (firmaEstimada?.id === id && !!firmaEstimada.puede);
   // Cursando y Firma muestran lo mismo: las evaluaciones y la firma, sin un paso extra.
   const [verTablaFinal, setVerTablaFinal] = useState(false);
@@ -146,22 +149,25 @@ export default function DetalleMateria() {
   // del primer cambio, para habilitar "Actualizar firma" y poder deshacer.
   // Queda en el celular: sigue ahí aunque se salga de la app.
   const [copia, setCopia] = useState<{ id: string; valor: CopiaFirma | null } | null>(null);
-  useEffect(() => {
-    if (!id) return;
-    let vivo = true;
-    leerCopiaFirma(id).then((v) => vivo && setCopia({ id, valor: v })).catch(() => vivo && setCopia({ id, valor: null }));
-    return () => {
-      vivo = false;
-    };
-  }, [id]);
+  // Se vuelve a leer al volver a la pantalla: la copia también se hace desde el detalle de la firma.
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return;
+      let vivo = true;
+      leerCopiaFirma(id).then((v) => vivo && setCopia({ id, valor: v })).catch(() => vivo && setCopia({ id, valor: null }));
+      return () => {
+        vivo = false;
+      };
+    }, [id]),
+  );
   // Si la firma guardada cambió (o se borró) por otro lado, la copia ya no sirve:
   // no se usa, y el próximo cambio la reemplaza.
   const copiaGuardada = copia?.id === id ? copia.valor : null;
-  const copiaActual = copiaGuardada && firmaGuardada != null && malla && Math.abs(copiaGuardada.firma - firmaGuardada) < 0.5 ? copiaGuardada : null;
+  const copiaActual = copiaGuardada && firmaRespaldo != null && malla && Math.abs(copiaGuardada.firma - firmaRespaldo) < 0.5 ? copiaGuardada : null;
   const antesDeCambiar = async () => {
-    if (!id || firmaGuardada == null || copiaActual) return;
+    if (!id || firmaRespaldo == null || copiaActual) return;
     if (evaluaciones?.id !== id || !evaluaciones.lista) return;
-    const nueva: CopiaFirma = { firma: firmaGuardada, evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null };
+    const nueva: CopiaFirma = { firma: firmaRespaldo, evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null };
     setCopia({ id, valor: nueva });
     await guardarCopiaFirma(id, nueva);
   };
@@ -169,6 +175,10 @@ export default function DetalleMateria() {
     ? planDeshacer(copiaActual, { evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null })
     : null;
   const [confirmarDeshacerCambios, setConfirmarDeshacerCambios] = useState(false);
+  // Asistencia escrita que todavía no se guardó: mientras tanto no se guarda ni se deshace la firma.
+  const [pendientes, setPendientes] = useState<Record<string, boolean>>({});
+  const asistenciaPendiente = Object.values(pendientes).some(Boolean);
+  const marcarPendiente = (comp: string) => (p: boolean) => setPendientes((x) => (!!x[comp] === p ? x : { ...x, [comp]: p }));
   const [deshaciendo, setDeshaciendo] = useState(false);
   const [msgDeshacer, setMsgDeshacer] = useState<string | null>(null);
   const deshacerCambios = async () => {
@@ -279,7 +289,16 @@ export default function DetalleMateria() {
     setGuardandoFirmaDirecta(true);
     setMsgFirmaDirecta(null);
     try {
-      for (const comp of sinMarcar) await guardarAsistencia(id!, comp, { ...ASISTENCIA_CUMPLIDA });
+      if (sinMarcar.length && malla) {
+        // Se vuelve a leer: si la asistencia se escribió recién, no se pisa con la cumplida.
+        const hoy = (await cargarFirmas([id!], { materias: malla.materiasDb, reglas: malla.reglas })).get(id!);
+        const cambio = sinMarcar.some((comp) => !asistenciaSinMarcar(aAsistencia((comp === 'teoria' ? hoy?.asistencia : hoy?.asistenciaLab) ?? null)));
+        if (cambio) {
+          setIntentoEvaluaciones((n) => n + 1);
+          throw new Error('Tu asistencia cambió recién. Revisá el resultado y volvé a tocar el botón.');
+        }
+        for (const comp of sinMarcar) await guardarAsistencia(id!, comp, { ...ASISTENCIA_CUMPLIDA });
+      }
       await guardarFirmaAhora(f);
       // Firma nueva guardada: lo de antes ya no se deshace.
       if (copiaActual) {
@@ -385,7 +404,7 @@ export default function DetalleMateria() {
         </View>
         <Text style={[texto.titulo, { color: colores.marino }]} accessibilityRole="header">{materia.nombre}</Text>
         <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-          {[nombreNivel(materia.semestre), materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' · ')}
+          {[nombreNivel(materia.semestre), materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' - ')}
         </Text>
       </Tarjeta>
 
@@ -639,15 +658,17 @@ export default function DetalleMateria() {
             const alGuardar = (a: AsistenciaDb) => {
               setEvaluaciones((e) => (e?.id === materia.id ? { ...e, ...(a.componente === 'teoria' ? { asistencia: a } : { asistenciaLab: a }) } : e));
               setIntentoEvaluaciones((n) => n + 1);
+              // El estado de la materia (firma con o sin respaldo) depende de la asistencia: se recarga.
+              recargar();
             };
             return (
               <Tarjeta estilo={{ marginTop: espacio.m, paddingBottom: 0 }}>
                 <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, marginBottom: espacio.s }]}>Asistencia</Text>
                 {!soloLab && (
-                  <CampoAsistencia key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} />
+                  <CampoAsistencia key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('teoria')} />
                 )}
                 {conLab && (
-                  <CampoAsistencia key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} />
+                  <CampoAsistencia key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('laboratorio')} />
                 )}
               </Tarjeta>
             );
@@ -687,10 +708,11 @@ export default function DetalleMateria() {
             );
           })()}
           {/* Guardar firma se ve siempre (sin firma guardada): activo cuando se puede, y si no, dice qué falta. */}
-          {firmaGuardada == null && (() => {
+          {firmaRespaldo == null && (() => {
             const f = firmaEstimada?.id === materia.id ? firmaEstimada : null;
-            const puede = !!f && !f.error && f.valor != null && !!f.puede;
-            const motivo = !f ? 'Calculando tu firma…'
+            const puede = !!f && !f.error && f.valor != null && !!f.puede && !asistenciaPendiente;
+            const motivo = asistenciaPendiente ? 'Guardando tu asistencia…'
+              : !f ? 'Calculando tu firma…'
               : f.error ? 'No pudimos calcular tu firma ahora. Revisá tu conexión y volvé a entrar.'
               : f.valor == null ? `Cargá todas tus notas${esSoloLaboratorio(materia) ? ' del laboratorio' : materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`
               : f.faltaAsistencia ? 'Tus notas alcanzan, pero la asistencia que pusiste no llega al mínimo. Revisala arriba para poder guardar la firma.'
@@ -724,23 +746,25 @@ export default function DetalleMateria() {
           {msgFirmaDirecta && <Mensaje tipo="error" texto={msgFirmaDirecta} />}
           {/* Con firma guardada el botón sigue a la vista: bloqueado mientras no cambies nada, y
               "Actualizar firma" cuando cambiaste una nota o tu asistencia (con Deshacer al lado). */}
-          {firmaGuardada != null && (() => {
+          {firmaRespaldo != null && (() => {
             const f = firmaEstimada?.id === materia.id && !firmaEstimada.error ? firmaEstimada : null;
-            const distinta = !!f && !!f.completa && f.valor != null && Math.abs(f.valor - firmaGuardada) >= 0.5;
+            const distinta = !!f && !!f.completa && f.valor != null && Math.abs(f.valor - firmaRespaldo) >= 0.5;
             const cambio = !!plan?.hayCambios || distinta;
-            const puede = cambio && !!f && f.valor != null && !!f.puede;
-            const textoBoton = !cambio ? `Firma guardada (${pct(firmaGuardada)})` : puede ? `Actualizar firma (${pct(f!.valor)})` : 'Actualizar firma';
-            const detalle = !cambio
+            const puede = cambio && !!f && f.valor != null && !!f.puede && !asistenciaPendiente;
+            const textoBoton = !cambio ? `Firma guardada (${pct(firmaRespaldo)})` : puede ? `Actualizar firma (${pct(f!.valor)})` : 'Actualizar firma';
+            const detalle = asistenciaPendiente
+              ? 'Guardando tu asistencia…'
+              : !cambio
               ? 'Si cambiás una nota o tu asistencia, se habilita para actualizarla.'
               : puede
-                ? `Tenés guardada ${pct(firmaGuardada)}.`
+                ? `Tenés guardada ${pct(firmaRespaldo)}.`
                 : !f
-                  ? `Tenés guardada ${pct(firmaGuardada)}. Calculando tu firma con los cambios…`
+                  ? `Tenés guardada ${pct(firmaRespaldo)}. Calculando tu firma con los cambios…`
                   : f.faltaAsistencia
-                    ? `Tenés guardada ${pct(firmaGuardada)}, pero con la asistencia que pusiste no llegás al mínimo.`
+                    ? `Tenés guardada ${pct(firmaRespaldo)}, pero con la asistencia que pusiste no llegás al mínimo.`
                     : f.valor == null || !f.completa
-                      ? `Tenés guardada ${pct(firmaGuardada)}. Para actualizarla, cargá todas tus notas.`
-                      : `Tenés guardada ${pct(firmaGuardada)}, pero con tus notas de hoy no llegás a la firma.`;
+                      ? `Tenés guardada ${pct(firmaRespaldo)}. Para actualizarla, cargá todas tus notas.`
+                      : `Tenés guardada ${pct(firmaRespaldo)}, pero con tus notas de hoy no llegás a la firma.`;
             return (
               <>
                 <Boton
@@ -761,7 +785,7 @@ export default function DetalleMateria() {
                     icono="arrow-undo"
                     variante="secundario"
                     onPress={() => setConfirmarDeshacerCambios(true)}
-                    deshabilitado={guardandoFirmaDirecta || deshaciendo}
+                    deshabilitado={guardandoFirmaDirecta || deshaciendo || asistenciaPendiente}
                     estilo={{ marginTop: espacio.s }}
                   />
                 ) : (
@@ -771,7 +795,7 @@ export default function DetalleMateria() {
                 <Confirmacion
                   visible={confirmarDeshacerCambios}
                   titulo="¿Deshacer los cambios?"
-                  detalle={`Tus notas y tu asistencia vuelven a como estaban cuando guardaste tu firma de ${pct(copiaActual?.firma ?? firmaGuardada)}.`}
+                  detalle={`Tus notas y tu asistencia vuelven a como estaban cuando guardaste tu firma de ${pct(copiaActual?.firma ?? firmaRespaldo)}.`}
                   textoBoton="Deshacer"
                   icono="arrow-undo"
                   cargando={deshaciendo}

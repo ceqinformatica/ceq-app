@@ -151,8 +151,8 @@ export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaborato
   const faltaAsistencia = [r.asistencia, r.asistenciaLab].some((x) => x != null && x.porcentaje != null && x.porcentaje < x.minimo);
   if (!r.firma && cumpleNotas && !sinLab && faltaAsistencia) {
     return bloqueo
-      ? 'Todavía no podés marcarla como firmada: la asistencia que contaste no llega al mínimo. Revisala en el detalle de la materia.'
-      : 'La marcaste como firmada, pero la asistencia que contaste no llega al mínimo. Mientras tanto figura como cursando: revisala en el detalle de la materia.';
+      ? 'Todavía no podés marcarla como firmada: la asistencia que cargaste no llega al mínimo. Revisala en el detalle de la materia.'
+      : 'La marcaste como firmada, pero la asistencia que cargaste no llega al mínimo. Mientras tanto figura como cursando: revisala en el detalle de la materia.';
   }
   return avisoFirmaSinRespaldo(f.evaluacionesDb, tieneLaboratorio, (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e), bloqueo)
     ?? (bloqueo
@@ -208,7 +208,10 @@ async function bajarFirmasSinRespaldo(estados: Map<string, EstadoEstudiante>, ma
       const m = materiasDb.find((x) => x.id === id);
       if (!f || !m) continue;
       const aviso = firmaSinRespaldo(f, reglaDe(reglas, id) ?? REGLA_POR_DEFECTO, m.tiene_laboratorio);
-      if (aviso) estados.set(id, { ...estados.get(id)!, estado: 'cursando', promedioFirma: null, avisoFirmaSinRespaldo: aviso, estadoGuardado: 'firmada' });
+      if (aviso) {
+        const previo = estados.get(id)!;
+        estados.set(id, { ...previo, estado: 'cursando', promedioFirma: null, avisoFirmaSinRespaldo: aviso, estadoGuardado: 'firmada', promedioFirmaGuardado: previo.promedioFirma ?? null });
+      }
     }
   } catch {
     // Sin poder leer las notas se deja la firma como está guardada.
