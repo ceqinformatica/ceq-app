@@ -358,7 +358,7 @@ export default function Login() {
               <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
                 {avisoConfig}
                 {cuerpo}
-                <EnlacesLegales sobre="celeste" />
+                <EnlacesLegales />
               </View>
             </View>
           </View>
