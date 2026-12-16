@@ -266,6 +266,13 @@ export default function Perfil() {
       )}
 
       <Seccion icono="notifications-outline" estilo={{ marginTop: espacio.xl }}>Notificaciones</Seccion>
+      {/* Arriba de los interruptores: con el permiso bloqueado no llega nada aunque estén prendidos (auditoría de Codex, T5). */}
+      {push === 'sin_permiso' && (
+        <Mensaje tipo="info" texto="Este celular tiene las notificaciones de la app apagadas: aunque prendas estas opciones, no te llega nada. Activalas en los ajustes del teléfono." />
+      )}
+      {push === 'sin_permiso' && Platform.OS !== 'web' && (
+        <Boton texto="Abrir ajustes" variante="fantasma" compacto icono="settings-outline" onPress={() => Linking.openSettings()} />
+      )}
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila
           simple
@@ -283,12 +290,6 @@ export default function Perfil() {
           ultima
         />
       </Tarjeta>
-      {push === 'sin_permiso' && (
-        <Mensaje tipo="info" texto="Este celular tiene las notificaciones de la app apagadas. Activalas en los ajustes del teléfono." />
-      )}
-      {push === 'sin_permiso' && Platform.OS !== 'web' && (
-        <Boton texto="Abrir ajustes" variante="fantasma" compacto icono="settings-outline" onPress={() => Linking.openSettings()} />
-      )}
       {push === 'sin_servicios' && (
         <Mensaje tipo="info" texto="Este celular no tiene los servicios de Google, así que no puede recibir notificaciones. Los avisos y tus fechas siguen apareciendo en la app." />
       )}

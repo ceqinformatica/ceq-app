@@ -44,7 +44,8 @@ export const claveRecordatorio = (titulo: string, fechaIso: string) => `${titulo
  * están prendidos y todavía falta más de un día (si falta menos, el servidor
  * lo manda en la próxima vuelta, cada minuto).
  */
-export function textoGuardado(fechaIso: string, recordatoriosActivos: boolean, ahora: number = Date.now()): string {
+export function textoGuardado(fechaIso: string, recordatoriosActivos: boolean, ahora: number = Date.now(), celularBloquea = false): string {
+  if (celularBloquea) return 'Listo: quedó en tu Agenda. Este celular tiene las notificaciones de la app apagadas, así que no te va a llegar aviso hasta que las actives en los ajustes del teléfono.';
   if (!recordatoriosActivos) return 'Listo: quedó en tu Agenda. Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.';
   const momento = new Date(fechaIso).getTime() - AVISO_RECORDATORIO * 60_000;
   if (momento <= ahora) return 'Listo: quedó en tu Agenda. Como falta menos de un día, te avisamos en unos minutos.';

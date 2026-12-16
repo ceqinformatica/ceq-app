@@ -55,6 +55,16 @@ export function configurarNotificaciones() {
 }
 
 /**
+ * true si el celular no deja mostrar las notificaciones de la app (sin pedir
+ * permiso). Igual que Perfil: en la web, el modo demo o sin un celular real, false.
+ */
+export async function notificacionesBloqueadas(): Promise<boolean> {
+  if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return false;
+  const { status } = await Notifications.getPermissionsAsync();
+  return status !== 'granted';
+}
+
+/**
  * Pide permiso (solo la primera vez muestra el cartel del sistema) y
  * guarda el token del celular a nombre del usuario actual.
  */
