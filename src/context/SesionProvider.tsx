@@ -247,9 +247,11 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       if (AppState.currentState === 'active' && (desde == null || Date.now() - desde > LECTURA_VENCIDA_MS)) {
         const propio = Date.now();
         reintentoDesde.current = propio;
-        void cargarPerfil(uidConSesion).finally(() => {
-          if (reintentoDesde.current === propio) reintentoDesde.current = null;
-        });
+        void cargarPerfil(uidConSesion)
+          .catch(() => {})
+          .finally(() => {
+            if (reintentoDesde.current === propio) reintentoDesde.current = null;
+          });
       }
       programar();
     };
@@ -278,6 +280,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       }
       const { data, error } = await supabase.from('perfiles').update(cambios).eq('id', sesion.user.id).select('*').single();
       if (error) return textoError(error, 'No se pudo guardar.');
+      // Si mientras tanto se cambió de cuenta, esto ya no es de la cuenta abierta.
+      if (usuarioActual.current !== sesion.user.id) return null;
       // Una lectura del perfil que empezó antes de este cambio ya no lo pisa.
       generacionPerfil.current++;
       setPerfil(data);

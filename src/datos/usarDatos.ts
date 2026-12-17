@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { avisoSinConexion } from '../lib/cache';
-import { esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
+import { conLimite, esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { guardarCache, leerCache } from './cache';
 
@@ -72,7 +72,8 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
       }
     }
     try {
-      const d = await cargar();
+      // Una carga colgada (red que no responde) se corta a los 30 s y cuenta como sin conexión.
+      const d = await conLimite(cargar(), CARGA_VENCIDA_MS);
       if (id !== ultimo.current) return;
       desdeCache.current = false;
       claveDeDatos.current = k;

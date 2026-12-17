@@ -13,3 +13,23 @@ export function esperaReintento(intento: number, baseMs: number, topeMs: number,
 
 /** Tope de espera entre reintentos automáticos: 5 minutos. */
 export const TOPE_REINTENTO_MS = 5 * 60 * 1000;
+
+/**
+ * Corta una espera que nunca termina: si `p` no responde en `ms`, falla con un
+ * error de red ("timeout"). El pedido de fondo puede seguir; solo se deja de esperarlo.
+ */
+export function conLimite<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
+}
