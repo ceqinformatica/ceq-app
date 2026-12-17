@@ -14,6 +14,10 @@ import { guardarCache, leerCache } from './cache';
  * celular: al abrir la pantalla se muestra enseguida y, si no hay internet,
  * se sigue mostrando con un aviso de cuándo se guardó.
  */
+/** Una carga que lleva más que esto se da por vencida para los reintentos automáticos. */
+const CARGA_VENCIDA_MS = 30000;
+/** Al volver a la app sin conexión, se vuelve a probar después de esta espera. */
+const VOLVER_A_LA_APP_MS = 1500;
 /** Primera espera antes de volver a probar sin conexión (después crece hasta 5 min). */
 const REINTENTO_SIN_CONEXION_MS = 15000;
 
@@ -25,8 +29,8 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   /** true mientras lo que se ve viene de lo guardado y no se pudo actualizar. */
   const [sinConexion, setSinConexion] = useState(false);
   const ultimo = useRef(0);
-  /** Hay una carga sin terminar (la última pedida). */
-  const enCurso = useRef(false);
+  /** Desde cuándo hay una carga sin terminar (la última pedida), o null. */
+  const enCursoDesde = useRef<number | null>(null);
   const clave = opciones?.cache ?? null;
   const claveRef = useRef(clave);
   claveRef.current = clave;
@@ -42,7 +46,7 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ejecutar = useCallback(async (manual = false) => {
     const id = ++ultimo.current;
-    enCurso.current = true;
+    enCursoDesde.current = Date.now();
     const k = claveRef.current;
     if (manual) setRefrescando(true);
     // Cambió la clave (por ejemplo, otro plan): lo de antes no sirve.
@@ -88,7 +92,7 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
       }
     } finally {
       if (id === ultimo.current) {
-        enCurso.current = false;
+        enCursoDesde.current = null;
         setCargando(false);
         setRefrescando(false);
       }
@@ -130,16 +134,27 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     const programar = () => {
       t = setTimeout(tic, esperaReintento(intento++, REINTENTO_SIN_CONEXION_MS, TOPE_REINTENTO_MS));
     };
-    const tic = async () => {
+    const tic = () => {
       if (!vivo) return;
-      // No se pide de nuevo mientras sigue una carga (la del foco o una anterior).
-      if (enfocada.current && AppState.currentState === 'active' && !enCurso.current) await ejecutar();
-      if (vivo) programar();
+      // No se pide de nuevo mientras sigue una carga (la del foco o una anterior), salvo que
+      // esa lleve más de 30 s: una que nunca termina no traba los reintentos.
+      const desde = enCursoDesde.current;
+      const libre = desde == null || Date.now() - desde > CARGA_VENCIDA_MS;
+      if (enfocada.current && AppState.currentState === 'active' && libre) void ejecutar();
+      programar();
     };
     programar();
+    // Al volver a la app se prueba enseguida y la espera vuelve a empezar.
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado !== 'active' || !vivo) return;
+      if (t) clearTimeout(t);
+      intento = 0;
+      t = setTimeout(tic, VOLVER_A_LA_APP_MS);
+    });
     return () => {
       vivo = false;
       if (t) clearTimeout(t);
+      sub.remove();
     };
   }, [sinConexion, ejecutar]);
 

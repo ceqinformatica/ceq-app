@@ -18,6 +18,10 @@ import type { Perfil } from '../lib/tipos-db';
 
 /** Cuánto se espera la lectura del perfil antes de usar el guardado en el celular. */
 const LIMITE_PERFIL_MS = 15000;
+/** Una lectura del perfil que lleva más que esto se da por vencida para los reintentos. */
+const LECTURA_VENCIDA_MS = 30000;
+/** Al volver a la app sin perfil al día, se vuelve a leer después de esta espera. */
+const VOLVER_A_LA_APP_MS = 1500;
 /** Primera espera antes de volver a leer el perfil mientras no se pudo (después crece). */
 const REINTENTO_PERFIL_MS = 10000;
 
@@ -57,6 +61,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const fondoPorSelector = useRef(false);
   const sinConexionAlEmpezar = useRef(false);
   const usuarioActual = useRef<string | null>(null);
+  /** Sube con cada cambio guardado del perfil: una lectura anterior no lo pisa. */
+  const generacionPerfil = useRef(0);
   // La cuenta con sesión, para saber cuándo alguien recién entra.
   const uidSesion = useRef<string | null>(null);
   const comprobandoEntrada = useRef<Promise<void> | null>(null);
@@ -70,6 +76,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       setPerfilSinActualizar(false);
       return;
     }
+    // Si mientras se lee se guarda un cambio (por ejemplo otro plan), esta lectura ya es vieja.
+    const generacion = generacionPerfil.current;
     // Cambió la cuenta: el perfil de la anterior no se muestra mientras llega el nuevo.
     setPerfil((p) => (p && p.id === uid ? p : null));
     // Con una red que no responde (Android cree que hay red pero no llega nada) no se espera para siempre.
@@ -77,14 +85,14 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       Promise.resolve(supabase.from('perfiles').select('*').eq('id', uid).maybeSingle()),
       new Promise<{ data: null; error: { message: string } }>((r) => setTimeout(() => r({ data: null, error: { message: 'timeout' } }), LIMITE_PERFIL_MS)),
     ]);
-    // Si mientras tanto cambió la cuenta, esta respuesta ya no corresponde.
-    if (usuarioActual.current !== uid) return;
+    // Si mientras tanto cambió la cuenta o se guardó un cambio, esta respuesta ya no corresponde.
+    if (usuarioActual.current !== uid || generacionPerfil.current !== generacion) return;
     if (error) {
       // Sin conexión (o con cualquier otro error al leerlo) no hay que confundir "no se pudo
       // leer" con "no tiene carrera": se usa el perfil guardado en el celular de esta cuenta
       // (o el que ya estaba) para poder ver lo guardado, y se vuelve a probar solo.
       const guardado = await leerCache<Perfil>('perfil');
-      if (usuarioActual.current !== uid) return;
+      if (usuarioActual.current !== uid || generacionPerfil.current !== generacion) return;
       if (guardado && guardado.valor.id === uid) {
         setPerfil((p) => (p && p.id === uid ? p : guardado.valor));
         setErrorPerfil(null);
@@ -222,7 +230,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   // abierta, así al volver la conexión no hace falta tocar Reintentar. La espera crece
   // (10, 20, 40 s… hasta 5 min, con algo de azar) y no se pide otra vez mientras una sigue.
   const uidConSesion = sesion?.user.id;
-  const reintentoEnCurso = useRef(false);
+  const reintentoDesde = useRef<number | null>(null);
   useEffect(() => {
     if (!uidConSesion || MODO_DEMO || !(errorPerfil || perfilSinActualizar)) return;
     let vivo = true;
@@ -231,23 +239,32 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     const programar = () => {
       t = setTimeout(tic, esperaReintento(intento++, REINTENTO_PERFIL_MS, TOPE_REINTENTO_MS));
     };
-    const tic = async () => {
+    const tic = () => {
       // Cambió la cuenta mientras tanto: este reintento ya no corresponde.
       if (!vivo || usuarioActual.current !== uidConSesion) return;
-      if (AppState.currentState === 'active' && !reintentoEnCurso.current) {
-        reintentoEnCurso.current = true;
-        try {
-          await cargarPerfil(uidConSesion);
-        } finally {
-          reintentoEnCurso.current = false;
-        }
+      // Una lectura anterior que no termina (más de 30 s) no traba los reintentos.
+      const desde = reintentoDesde.current;
+      if (AppState.currentState === 'active' && (desde == null || Date.now() - desde > LECTURA_VENCIDA_MS)) {
+        const propio = Date.now();
+        reintentoDesde.current = propio;
+        void cargarPerfil(uidConSesion).finally(() => {
+          if (reintentoDesde.current === propio) reintentoDesde.current = null;
+        });
       }
-      if (vivo) programar();
+      programar();
     };
     programar();
+    // Al volver a la app se prueba enseguida y la espera vuelve a empezar.
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado !== 'active' || !vivo) return;
+      if (t) clearTimeout(t);
+      intento = 0;
+      t = setTimeout(tic, VOLVER_A_LA_APP_MS);
+    });
     return () => {
       vivo = false;
       if (t) clearTimeout(t);
+      sub.remove();
     };
   }, [uidConSesion, errorPerfil, perfilSinActualizar, cargarPerfil]);
 
@@ -261,7 +278,10 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       }
       const { data, error } = await supabase.from('perfiles').update(cambios).eq('id', sesion.user.id).select('*').single();
       if (error) return textoError(error, 'No se pudo guardar.');
+      // Una lectura del perfil que empezó antes de este cambio ya no lo pisa.
+      generacionPerfil.current++;
       setPerfil(data);
+      setPerfilSinActualizar(false);
       guardarCache('perfil', data);
       return null;
     },
