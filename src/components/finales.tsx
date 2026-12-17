@@ -32,7 +32,9 @@ import { pct } from './academico';
 import { Boton, Campo, Enlace, Hoja, Insignia, Mensaje, Opcion, s, Seccion, Segmentado, Tarjeta } from './ui';
 import { vibrar } from './movimiento';
 import { CampoFechaHora, leerTextoFecha, textoFecha } from './fecha';
-import { textoError } from '../lib/errores';
+import { esErrorDeRed, textoError } from '../lib/errores';
+import { avisoSinConexion } from '../lib/cache';
+import { guardarCache, leerCache } from '../datos/cache';
 
 /** Porcentaje con dos decimales: junto al límite de aprobación, uno solo engaña (65,84 se vería 65,8). */
 const pct2 = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',').replace(/0$/, '')} %`;
@@ -62,8 +64,10 @@ type QuePaso = 'nota' | 'aplazo' | 'espera' | 'ausente';
 /** Hoja de resultado: null cerrada; `fila` null para uno nuevo. */
 type HojaAbierta = { fila: ExamenFinalDb | null } | null;
 
-export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria, firmaEstimada, aprobada, firmada, onGuardado, onSoloNota, onIrAParciales, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
+export function TarjetaFinales({ materiaId, conLaboratorio = true, nivel, firma: firmaGuardadaEnMateria, firmaEstimada, aprobada, firmada, onGuardado, onSoloNota, onIrAParciales, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
   materiaId: string;
+  /** La materia tiene laboratorio: si no, al recursar no se habla de conservarlo. */
+  conLaboratorio?: boolean;
   /** Antes de guardar una firma: por qué no se puede (notas que no la respaldan) o null. */
   validarFirma?: () => Promise<string | null>;
   /** Nivel de la materia: define si un semestre es el normal (el suyo) o el opuesto. */
@@ -105,10 +109,29 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
   // Un final de antes de recursar: no se edita, pero sí se puede eliminar.
   const [anteriorAbierto, setAnteriorAbierto] = useState<ExamenFinalDb | null>(null);
 
-  const recargar = useCallback(
-    () => cargarFinales(materiaId).then(setTodos).catch((e) => setMsg({ tipo: 'error', texto: textoError(e, 'No se pudieron cargar los finales.') })),
-    [materiaId],
-  );
+  // Error al leer los finales: un solo estado con Reintentar (no "Cargando…" junto a un error).
+  // Sin conexión se muestra lo último guardado en el celular, con su fecha, y no se registra nada nuevo.
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
+  const [reintentando, setReintentando] = useState(false);
+  const recargar = useCallback(async () => {
+    try {
+      const f = await cargarFinales(materiaId);
+      setTodos(f);
+      setErrorCarga(null);
+      void guardarCache(`finales:${materiaId}`, f);
+    } catch (e) {
+      const guardado = esErrorDeRed(e) ? await leerCache<ExamenFinalDb[]>(`finales:${materiaId}`) : null;
+      if (guardado) {
+        setTodos((t) => t ?? guardado.valor);
+        setErrorCarga(avisoSinConexion(guardado.guardado));
+      } else setErrorCarga(textoError(e, 'No se pudieron cargar los finales.'));
+    }
+  }, [materiaId]);
+  const reintentar = async () => {
+    setReintentando(true);
+    await recargar();
+    setReintentando(false);
+  };
   useEffect(() => {
     recargar();
   }, [recargar]);
@@ -167,13 +190,30 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
     onGuardado(firma);
   };
 
-  const puedeRegistrar = todos != null && !aprobada && !recursar && !pendiente;
+  const puedeRegistrar = todos != null && !errorCarga && !aprobada && !recursar && !pendiente;
   // Sin firma no se rinde el final (Art. 43): no se muestran "3 de 3 disponibles"
   // como si ya estuviera habilitado. Registrar sirve para un final de antes (historial).
   const sinFirma = todos != null && !aprobada && !recursar && !firmada && firma == null && usados === 0 && sinUbicar.length === 0 && !pendiente;
 
+  // Sin datos para mostrar: solo el error y Reintentar.
+  if (todos == null && errorCarga) {
+    return (
+      <Tarjeta>
+        <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>No pudimos cargar tus finales</Text>
+        <Mensaje tipo="error" texto={errorCarga} />
+        <Boton texto="Reintentar" icono="refresh" variante="secundario" compacto cargando={reintentando} onPress={reintentar} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+      </Tarjeta>
+    );
+  }
+
   return (
     <>
+      {todos != null && errorCarga && (
+        <View style={{ marginBottom: espacio.s }}>
+          <Mensaje tipo="info" texto={`${errorCarga} Hasta que vuelva la conexión no se pueden registrar finales.`} />
+          <Boton texto="Reintentar" icono="refresh" variante="fantasma" compacto cargando={reintentando} onPress={reintentar} estilo={{ alignSelf: 'flex-start' }} />
+        </View>
+      )}
       {(aprobada || recursar || porConfirmar || pendiente || (cursada.aplazos > 0 && opuesto.puede)) && <Seccion icono="school-outline">{titulo}</Seccion>}
       <Tarjeta>
         {aprobada ? (
@@ -382,6 +422,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
       <Hoja visible={hojaRecursar === 'obligatoria'} titulo="¿Recursar materia?" onCerrar={() => setHojaRecursar(null)}>
         <ConfirmarRecursada
           materiaId={materiaId}
+          conLaboratorio={conLaboratorio}
           onCancelar={() => setHojaRecursar(null)}
           onHecho={() => {
             setHojaRecursar(null);
@@ -393,6 +434,7 @@ export function TarjetaFinales({ materiaId, nivel, firma: firmaGuardadaEnMateria
       <Hoja visible={hojaRecursar === 'elegir'} titulo="Volver a cursar" onCerrar={() => setHojaRecursar(null)}>
         <VolverACursar
           materiaId={materiaId}
+          conLaboratorio={conLaboratorio}
           anioPlan={anioPlan}
           conFirma={firmada}
           enOpuesto={!!semestreOpuesto}
@@ -874,13 +916,13 @@ function HojaFirma({ visible, materiaId, firma, onCerrar, onGuardada, validar }:
 }
 
 /** Con 3 aplazos o la firma vencida: volver a cursar (Art. 45 y 62). */
-function ConfirmarRecursada({ materiaId, onCancelar, onHecho }: { materiaId: string; onCancelar: () => void; onHecho: () => void }) {
+function ConfirmarRecursada({ materiaId, conLaboratorio, onCancelar, onHecho }: { materiaId: string; conLaboratorio: boolean; onCancelar: () => void; onHecho: () => void }) {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
     <View>
       <Text style={[s.cuerpo, { marginBottom: espacio.l }]}>
-        Empezás una nueva cursada de teoría: se borran tus parciales, tu asistencia de teoría y tu firma. Tu laboratorio se conserva (Art. 45). Tus finales anteriores quedan en el historial y los aplazos siguen contando en tu promedio. Si te equivocás, lo podés deshacer desde la materia.
+        Empezás una nueva cursada de teoría: se borran tus parciales, tu asistencia de teoría y tu firma.{conLaboratorio ? ' Tu laboratorio se conserva (Art. 45).' : ''} Tus finales anteriores quedan en el historial y los aplazos siguen contando en tu promedio. Si te equivocás, lo podés deshacer desde la materia.
       </Text>
       <Mensaje texto={error} />
       <Boton

@@ -27,8 +27,9 @@ import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria
 import { colores, coloresEstado, espacio, fondos, fuentes, texto } from '../../tema';
 import { vibrar } from '../../components/movimiento';
 import { useTema } from '../../context/TemaProvider';
-import { textoError } from '../../lib/errores';
+import { esErrorDeRed, textoError } from '../../lib/errores';
 import { confirmarAccion } from '../../lib/confirmar';
+import { conLimiteDeTiempo, muestraDeshacerRecursada, textoAlDejarAprobada, vistaDeParciales } from '../../lib/ficha-avisos';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
 
@@ -51,6 +52,8 @@ export default function DetalleMateria() {
   const [notaTxt, setNotaTxt] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [confirmarDeshacer, setConfirmarDeshacer] = useState(false);
+  // Cómo quedó "Deshacer" la recursada. Va aparte de `msg` para que no se pierda al cambiar de pestaña.
+  const [estadoDeshacer, setEstadoDeshacer] = useState<{ fase: 'guardando' | 'revisando' } | { fase: 'error' | 'hecho'; texto: string } | null>(null);
   // Después de registrar la firma: clases de la materia en la agenda (para preguntar si terminaron).
   const [clasesEnAgenda, setClasesEnAgenda] = useState(0);
   // Lo que se avisa al quitarla de la agenda (las materias que se desbloquearon).
@@ -319,12 +322,66 @@ export default function DetalleMateria() {
   // Art. 58: la calificación final es un número entero de 2 a 5.
   const notaValida = notaNum == null || (Number.isInteger(notaNum) && notaNum >= 2 && notaNum <= 5);
   // Deja de estar aprobada con un final aprobado cargado: ese final se borra al guardar.
+  // Deshacer la recursada. Sin conexión el pedido puede quedar colgado: a los 20 s se avisa
+  // que no sabemos si se guardó, y "Reintentar" primero relee la materia (si ya se deshizo, no se repite).
+  const LIMITE_DESHACER_MS = 20000;
+  const hacerDeshacer = async () => {
+    if (!materia) return;
+    setEstadoDeshacer({ fase: 'guardando' });
+    try {
+      await conLimiteDeTiempo(deshacerRecursada(materia.id), LIMITE_DESHACER_MS);
+      setConfirmarDeshacer(false);
+      setEstadoDeshacer({ fase: 'hecho', texto: 'Listo, la materia volvió a como estaba.' });
+      vibrar('exito');
+      recargar();
+    } catch (e) {
+      setConfirmarDeshacer(false);
+      const red = esErrorDeRed(e);
+      setEstadoDeshacer({
+        fase: 'error',
+        texto: red
+          ? 'No sabemos si se deshizo: se cortó la conexión. Cuando vuelva, tocá Reintentar: primero revisamos cómo quedó la materia.'
+          : textoError(e, 'No se pudo deshacer.'),
+      });
+    }
+  };
+  // Si vuelve a marcar la recursada, el "Listo" de la vez anterior ya no corresponde.
+  const hayRespaldo = !!actual?.puedeDeshacerRecursada;
+  useEffect(() => {
+    if (hayRespaldo) setEstadoDeshacer((e) => (e?.fase === 'hecho' ? null : e));
+  }, [hayRespaldo]);
+  const reintentarDeshacer = async () => {
+    setEstadoDeshacer({ fase: 'revisando' });
+    try {
+      const m = await conLimiteDeTiempo(cargarMalla(planId, perfil?.carrera_id), LIMITE_DESHACER_MS);
+      setDatos(m);
+      if (!muestraDeshacerRecursada(m.estados.get(id ?? ''))) {
+        setEstadoDeshacer({ fase: 'hecho', texto: 'Ya estaba deshecho: el cambio se había guardado. La materia volvió a como estaba.' });
+        return;
+      }
+    } catch (e) {
+      setEstadoDeshacer({ fase: 'error', texto: esErrorDeRed(e) ? 'Seguimos sin conexión. Probá de nuevo cuando vuelva.' : textoError(e, 'No pudimos revisar cómo quedó la materia.') });
+      return;
+    }
+    await hacerDeshacer();
+  };
+
   const finalesAprobados = actual?.estado === 'aprobada' && estado !== 'aprobada'
     ? (malla?.intentos ?? []).filter((i) => i.materiaId === id && i.nota >= 2)
     : [];
   // Pasar a Pendiente o a Cursando puede borrar una firma: la que se ve, la
   // guardada detrás de "cursando" o la que quedó de respaldo al recursar.
   const pierde = loQueSePierde(actual, borrador);
+  // Sacarla de Aprobada: la nota deja de contar (aunque no haya firma). Ese aviso reemplaza al de la firma.
+  const avisoDejarAprobada = actual?.estado === 'aprobada' && borrador !== 'aprobada'
+    ? textoAlDejarAprobada({
+        nuevo: borrador,
+        notaFinal: actual.notaFinal,
+        finalesAprobados: (malla?.intentos ?? []).filter((i) => i.materiaId === id && i.nota >= 2).length,
+        conFirma: actual.promedioFirma != null || !!actual.periodo,
+      })
+    : null;
+  const avisoCambioEstado = [avisoDejarAprobada ?? (pierde && pierde !== 'respaldo' ? TEXTOS_PIERDE[pierde] : null), pierde === 'respaldo' ? TEXTOS_PIERDE.respaldo : null].filter(Boolean).join(' ') || null;
   const cambio = estado !== (actual?.estado ?? 'pendiente') || (estado === 'aprobada' && notaNum !== (actual?.notaFinal ?? null));
 
   // Guarda la firma (desde el botón de Parciales o desde la tabla de nota necesaria).
@@ -483,7 +540,11 @@ export default function DetalleMateria() {
               <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} />
             </View>
           </Tarjeta>
-          <SelectorEstado valor={vista === 'cursando' ? 'firmada' : vista} onCambio={(v) => { if (!(v === 'firmada' && vista === 'cursando')) cambiarVista(v); }} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
+          <SelectorEstado valor={vista === 'cursando' ? 'firmada' : vista} onCambio={(v) => {
+            // Parciales de una materia cursando sigue siendo "cursando": así Deshacer y los avisos no cambian al volver de Finales.
+            const destino = v === 'firmada' ? vistaDeParciales(actual?.estado) : v;
+            if (destino !== vista && !(destino === 'firmada' && vista === 'cursando')) cambiarVista(destino);
+          }} opciones={['firmada', 'finales']} bloqueada={info.faltan > 0 && (actual?.estado ?? 'pendiente') === 'pendiente'} />
           {/* Ventana desde abajo: el estado solo cambia al tocar "Listo" (cerrar sin Listo lo descarta). */}
           <Hoja
             visible={cambiandoEstado}
@@ -500,10 +561,10 @@ export default function DetalleMateria() {
                   const hacer = async () => {
                     if (await guardar({ estado: borrador, nota: borrador === 'aprobada' ? actual?.notaFinal ?? null : null })) setCambiandoEstado(false);
                   };
-                  // Si se borra una firma (el % o el semestre), se pide confirmación.
-                  if (pierde) {
+                  // Si se borra una firma (el % o el semestre) o deja de contar una nota, se pide confirmación.
+                  if (avisoCambioEstado) {
                     const a = ({ pendiente: 'Pendiente', cursando: 'Cursando', firmada: 'Firmada', aprobada: 'Aprobada' } as const)[borrador];
-                    confirmarAccion(`¿Pasar la materia a ${a}?`, TEXTOS_PIERDE[pierde], `Pasar a ${a}`, () => { void hacer(); });
+                    confirmarAccion(`¿Pasar la materia a ${a}?`, avisoCambioEstado, `Pasar a ${a}`, () => { void hacer(); });
                   } else void hacer();
                 }}
               />
@@ -523,10 +584,7 @@ export default function DetalleMateria() {
                 />
               </>
             )}
-            {pierde && <Mensaje tipo="info" texto={TEXTOS_PIERDE[pierde]} />}
-            {actual?.estado === 'aprobada' && borrador !== 'aprobada' && (malla?.intentos ?? []).some((i) => i.materiaId === id && i.nota >= 2) && (
-              <Mensaje tipo="info" texto="Al guardar se borran los finales aprobados que cargaste y dejan de contar en tu promedio. Los aplazos se conservan." />
-            )}
+            {avisoCambioEstado && <Mensaje tipo="info" texto={avisoCambioEstado} />}
             {msg?.tipo === 'error' && <Mensaje texto={msg.texto} tipo="error" />}
           </Hoja>
         </>
@@ -540,6 +598,7 @@ export default function DetalleMateria() {
       {vista === 'finales' && !soloNota && (
         <>
           <TarjetaFinales
+            conLaboratorio={usaLaboratorio(evaluaciones?.id === materia.id ? evaluaciones.lista ?? [] : [], materia.tiene_laboratorio)}
             validarFirma={() => (malla ? motivoNoPuedeFirmar(id!, malla.reglas, materia.tiene_laboratorio) : Promise.resolve(null))}
             key={versionFinales}
             materiaId={materia.id}
@@ -588,47 +647,52 @@ export default function DetalleMateria() {
       )}
       {msg && <Mensaje texto={msg.texto} tipo={msg.tipo} />}
 
-      {actual?.puedeDeshacerRecursada && (vista === 'cursando' || (actual.estado === 'firmada' && (vista === 'firmada' || vista === 'finales'))) && (
+      {muestraDeshacerRecursada(actual) && actual && (
         <Tarjeta estilo={{ marginTop: espacio.m }}>
           <Text style={s.cuerpo}>{actual.estado === 'firmada'
               ? 'Quedaste en el semestre opuesto con tu firma conservada: no rendís parciales, vas directo a los finales.'
               : `Marcaste que volvés a cursar esta materia${actual.semestreOpuesto ? ' en el semestre opuesto' : ''}.`}</Text>
           <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-            {confirmarDeshacer
-              ? '¿Seguro? La materia vuelve a como estaba antes, con tu firma, tus parciales y tus finales.'
-              : actual.estado === 'firmada'
-                ? '¿Fue un error? Lo podés deshacer mientras no cargues finales nuevos.'
-                : '¿Fue un error? Lo podés deshacer mientras no cargues parciales, asistencia ni finales nuevos.'}
+            {actual.estado === 'firmada'
+              ? '¿Fue un error? Lo podés deshacer mientras no cargues finales nuevos.'
+              : '¿Fue un error? Lo podés deshacer mientras no cargues parciales, asistencia ni finales nuevos.'}
           </Text>
-          <Boton
-            texto={confirmarDeshacer ? 'Sí, deshacer' : 'Deshacer'}
+          {estadoDeshacer?.fase === 'error' ? (
+            <>
+              <Mensaje tipo="error" texto={estadoDeshacer.texto} />
+              <Boton
+                texto="Reintentar"
+                icono="refresh"
+                variante="secundario"
+                compacto
+                estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }}
+                onPress={reintentarDeshacer}
+              />
+            </>
+          ) : (
+            <Boton
+              texto={estadoDeshacer?.fase === 'revisando' ? 'Revisando cómo quedó…' : 'Deshacer'}
+              icono="arrow-undo"
+              variante="secundario"
+              compacto
+              cargando={estadoDeshacer?.fase === 'guardando' || estadoDeshacer?.fase === 'revisando'}
+              estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }}
+              onPress={() => setConfirmarDeshacer(true)}
+            />
+          )}
+          <Confirmacion
+            visible={confirmarDeshacer}
+            titulo="¿Deshacer la recursada?"
+            detalle="La materia vuelve a como estaba antes, con tu firma, tus parciales y tus finales."
+            textoBoton="Deshacer"
             icono="arrow-undo"
-            variante="secundario"
-            compacto
-            cargando={guardando}
-            estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }}
-            onPress={async () => {
-              if (!confirmarDeshacer) {
-                setConfirmarDeshacer(true);
-                return;
-              }
-              setConfirmarDeshacer(false);
-              setGuardando(true);
-              setMsg(null);
-              try {
-                await deshacerRecursada(materia.id);
-                recargar();
-                setMsg({ tipo: 'exito', texto: 'Listo, la materia volvió a como estaba.' });
-              } catch (e) {
-                setMsg({ tipo: 'error', texto: textoError(e, 'No se pudo deshacer.') });
-              } finally {
-                setGuardando(false);
-              }
-            }}
+            cargando={estadoDeshacer?.fase === 'guardando'}
+            onConfirmar={() => { void hacerDeshacer(); }}
+            onCancelar={() => setConfirmarDeshacer(false)}
           />
         </Tarjeta>
       )}
-
+      {estadoDeshacer?.fase === 'hecho' && <Mensaje tipo="exito" texto={estadoDeshacer.texto} />}
 
       {/* Firma: las evaluaciones, calcular y guardar la firma, y cuánto necesita en el final (sin pantalla de detalle de asistencia). */}
       {verParciales && (
