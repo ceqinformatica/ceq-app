@@ -180,9 +180,12 @@ export default function EditarAviso() {
         texto={textoBoton}
         icono={cuando.modo === 'programar' ? 'time' : 'send'}
         onPress={() => {
-          // Con notificación que sale al guardar (nuevo o editado, si todavía no se mandó ni
-          // había una en espera) se confirma; antes se revisan los datos para no confirmar en vano.
-          const sale = notificar && visible && !yaEnviada && cuando.modo === 'ahora' && notif?.estado !== 'pendiente';
+          // Con notificación que sale al guardar (nuevo o editado: sin notificación, con una
+          // cancelada o con una programada para después) se confirma; antes se revisan los datos.
+          // Una pendiente programada para más adelante también sale ya si se pasa a "Ahora".
+          const pendienteFutura = notif?.estado === 'pendiente' && !!notif.programada_para && new Date(notif.programada_para) > new Date();
+          const reenviable = !notif || notif.estado === 'cancelada' || pendienteFutura;
+          const sale = notificar && visible && cuando.modo === 'ahora' && reenviable;
           if (!sale) return void guardar();
           if (validar()) setConfirmarPublicar(true);
         }}
