@@ -80,7 +80,16 @@ export default function CalculadoraFirma() {
     : soloLab ? 'Con esta nota no llegás al mínimo del laboratorio.' : 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.';
   const color = llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
   const fondo = llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
-  const titulo = !hayDatos ? 'Cargá algunas notas' : llegaPorNotas && faltaAsis ? 'Llegás por notas: falta tu asistencia' : llega ? '¡Llegás a la firma!' : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
+  // Lo escrito que no es un porcentaje no se cuenta: se avisa en vez de tratarlo como "Sin rendir".
+  const malEscritos = [
+    ...(soloLab ? [] : parcialesTodos.slice(0, casilleros).map((t, i) => (invalido(t) ? `Parcial ${i + 1}` : null))),
+    !soloLab && invalido(asistencia) ? 'Asistencia a teoría' : null,
+    conLab !== 'no' && invalido(lab) ? 'Nota del laboratorio' : null,
+    conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a laboratorio' : null,
+  ].filter((x): x is string => x != null);
+  // Con un dato mal escrito el resultado es provisional: no se dice "¡Llegás a la firma!" como si fuera seguro.
+  const provisional = hayDatos && malEscritos.length > 0;
+  const titulo = !hayDatos ? 'Cargá algunas notas' : llegaPorNotas && faltaAsis ? 'Llegás por notas: falta tu asistencia' : llega ? (provisional ? 'Llegarías, pero revisá los datos' : '¡Llegás a la firma!') : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
   const detalle = !hayDatos
     ? 'Escribí las notas en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
     : llegaPorNotas && faltaAsis
@@ -93,13 +102,6 @@ export default function CalculadoraFirma() {
         ? textoSinLlegar
         : soloLab ? 'Escribí tu nota de laboratorio para ver el promedio.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
 
-  // Lo escrito que no es un porcentaje no se cuenta: se avisa en vez de tratarlo como "Sin rendir".
-  const malEscritos = [
-    ...(soloLab ? [] : parcialesTodos.slice(0, casilleros).map((t, i) => (invalido(t) ? `Parcial ${i + 1}` : null))),
-    !soloLab && invalido(asistencia) ? 'Asistencia a teoría' : null,
-    conLab !== 'no' && invalido(lab) ? 'Nota del laboratorio' : null,
-    conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a laboratorio' : null,
-  ].filter((x): x is string => x != null);
 
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
 
