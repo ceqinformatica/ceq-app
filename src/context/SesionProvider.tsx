@@ -1,4 +1,3 @@
-import { olvidarPlanAnterior } from '../lib/plan-anterior';
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
@@ -120,7 +119,6 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       if (evento === 'SIGNED_OUT') {
         sinConexionAlEmpezar.current = false;
         reiniciarTutorial();
-        olvidarPlanAnterior();
         borrarCache();
         olvidarCopiasEnMemoria();
         void vaciarWidget();
