@@ -113,20 +113,28 @@ export function TarjetaFinales({ materiaId, conLaboratorio = true, nivel, firma:
   // Sin conexión se muestra lo último guardado en el celular, con su fecha, y no se registra nada nuevo.
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [reintentando, setReintentando] = useState(false);
-  const recargar = useCallback(async () => {
-    try {
-      const f = await cargarFinales(materiaId);
-      setTodos(f);
-      setErrorCarga(null);
-      void guardarCache(`finales:${materiaId}`, f);
-    } catch (e) {
-      const guardado = esErrorDeRed(e) ? await leerCache<ExamenFinalDb[]>(`finales:${materiaId}`) : null;
-      if (guardado) {
-        setTodos((t) => t ?? guardado.valor);
-        setErrorCarga(avisoSinConexion(guardado.guardado));
-      } else setErrorCarga(textoError(e, 'No se pudieron cargar los finales.'));
-    }
-  }, [materiaId]);
+  const [errorDeRed, setErrorDeRed] = useState(false);
+  const recargar = useCallback(
+    () =>
+      cargarFinales(materiaId).then(
+        (f) => {
+          setTodos(f);
+          setErrorCarga(null);
+          setErrorDeRed(false);
+          void guardarCache(`finales:${materiaId}`, f);
+        },
+        async (e) => {
+          const red = esErrorDeRed(e);
+          const guardado = red ? await leerCache<ExamenFinalDb[]>(`finales:${materiaId}`) : null;
+          setErrorDeRed(red);
+          if (guardado) {
+            setTodos((t) => t ?? guardado.valor);
+            setErrorCarga(avisoSinConexion(guardado.guardado));
+          } else setErrorCarga(textoError(e, 'No se pudieron cargar los finales.'));
+        },
+      ),
+    [materiaId],
+  );
   const reintentar = async () => {
     setReintentando(true);
     await recargar();
@@ -210,7 +218,7 @@ export function TarjetaFinales({ materiaId, conLaboratorio = true, nivel, firma:
     <>
       {todos != null && errorCarga && (
         <View style={{ marginBottom: espacio.s }}>
-          <Mensaje tipo="info" texto={`${errorCarga} Hasta que vuelva la conexión no se pueden registrar finales.`} />
+          <Mensaje tipo="info" texto={errorDeRed ? `${errorCarga} Hasta que vuelva la conexión no se pueden registrar finales.` : `No pudimos actualizar tus finales: ${errorCarga} Hasta actualizarlos no se pueden registrar finales.`} />
           <Boton texto="Reintentar" icono="refresh" variante="fantasma" compacto cargando={reintentando} onPress={reintentar} estilo={{ alignSelf: 'flex-start' }} />
         </View>
       )}

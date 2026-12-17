@@ -336,6 +336,12 @@ export default function DetalleMateria() {
       recargar();
     } catch (e) {
       setConfirmarDeshacer(false);
+      // Un primer intento que llegó aunque no lo supimos: el servidor ya no tiene respaldo.
+      if (/no hay nada para deshacer/i.test(textoError(e, ''))) {
+        setEstadoDeshacer({ fase: 'hecho', texto: 'Ya estaba deshecho: el cambio se había guardado. La materia volvió a como estaba.' });
+        recargar();
+        return;
+      }
       const red = esErrorDeRed(e);
       setEstadoDeshacer({
         fase: 'error',
@@ -345,17 +351,12 @@ export default function DetalleMateria() {
       });
     }
   };
-  // Si vuelve a marcar la recursada, el "Listo" de la vez anterior ya no corresponde.
-  const hayRespaldo = !!actual?.puedeDeshacerRecursada;
-  useEffect(() => {
-    if (hayRespaldo) setEstadoDeshacer((e) => (e?.fase === 'hecho' ? null : e));
-  }, [hayRespaldo]);
   const reintentarDeshacer = async () => {
     setEstadoDeshacer({ fase: 'revisando' });
     try {
       const m = await conLimiteDeTiempo(cargarMalla(planId, perfil?.carrera_id), LIMITE_DESHACER_MS);
       setDatos(m);
-      if (!muestraDeshacerRecursada(m.estados.get(id ?? ''))) {
+      if (!m.estados.get(id ?? '')?.puedeDeshacerRecursada) {
         setEstadoDeshacer({ fase: 'hecho', texto: 'Ya estaba deshecho: el cambio se había guardado. La materia volvió a como estaba.' });
         return;
       }
@@ -610,7 +611,7 @@ export default function DetalleMateria() {
             firmaEstimada={firmaEstimada?.id === materia.id && !firmaEstimada.error && firmaEstimada.puede ? firmaEstimada.valor : null}
             aprobada={actual?.estado === 'aprobada'}
             firmada={actual?.estado === 'firmada'}
-            onGuardado={() => recargar()}
+            onGuardado={() => { setEstadoDeshacer(null); recargar(); }}
             onSoloNota={sinFinalesCargados ? () => elegirSoloNota(true) : undefined}
             onIrAParciales={() => cambiarVista(actual?.estado === 'cursando' || actual?.estado == null || actual?.estado === 'pendiente' ? 'cursando' : 'firmada')}
           />
