@@ -9,7 +9,6 @@ import { borrarPin } from './pinGuardado';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { estadoAlPedir, leerEnlacePin, leerEstadoEnlace, olvidarEnlacePin, procesarEnlacePin, type MemoriaEnlace } from './enlace-pin';
 import { traducirErrorClave } from './recuperacion';
-import { olvidarPlanAnterior } from './plan-anterior';
 import { NOMBRE_PROVEEDOR, proveedoresVisibles, resultadoRegistro, urlParaCorreo, type Proveedor } from './acceso';
 import { CORREO_CONTACTO } from './legal';
 
@@ -302,8 +301,6 @@ export async function salir(): Promise<string | null> {
   }
   await cerrarGoogleNativo();
   olvidarEnlacePin();
-  // El plan de antes de "Cambiar carrera o plan" era de esta cuenta: otra no lo ve.
-  olvidarPlanAnterior();
   // Un enlace pedido por esta cuenta no se espera más (los ya usados se siguen recordando).
   await memoriaEnlace.leer().then((e) => memoriaEnlace.guardar({ ...e, pedido: null })).catch(() => {});
   // El PIN NO se borra al salir: si no, cualquiera con el celular cerraba

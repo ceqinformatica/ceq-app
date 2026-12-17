@@ -135,6 +135,7 @@ function Navegacion() {
       <Stack.Protected guard={Boolean(sesion) && conCarrera} redirectTo={inicio}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="perfil" />
+        <Stack.Screen name="cambiar-plan" />
         <Stack.Screen name="pin" />
         <Stack.Screen name="materia/[id]" />
         <Stack.Screen name="firma/[id]" />

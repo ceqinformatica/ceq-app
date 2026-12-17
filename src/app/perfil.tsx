@@ -18,7 +18,6 @@ import { supabase } from '../lib/supabase';
 import { colores, espacio, fondos, fuentes } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { useRecorrido } from '../context/RecorridoProvider';
-import { recordarPlanAnterior } from '../lib/plan-anterior';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -234,17 +233,8 @@ export default function Perfil() {
         texto="Cambiar carrera o plan"
         variante="secundario"
         icono="swap-horizontal"
-        onPress={() =>
-          confirmarAccion(
-            '¿Cambiar de carrera o plan?',
-            'Vas a elegir otra carrera o plan. Lo que ya cargaste de tu carrera actual (materias, notas y finales) queda guardado pero no lo vas a ver con otro plan.',
-            'Cambiar',
-            async () => {
-              recordarPlanAnterior(perfil?.carrera_id, perfil?.plan_id);
-              setError(await actualizarPerfil({ carrera_id: null, plan_id: null }));
-            },
-          )
-        }
+        // Abre la elección aparte: el plan de ahora sigue hasta que se guarde otro.
+        onPress={() => router.push('/cambiar-plan')}
       />
 
       {perfil?.rol === 'validador' && (
