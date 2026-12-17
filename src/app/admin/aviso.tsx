@@ -62,14 +62,31 @@ export default function EditarAviso() {
   const yaEnviada = notif?.estado === 'enviada';
   const yaPublicado = Boolean(original && new Date(original.publicar_en ?? original.created_at) <= new Date());
 
-  const guardar = async () => {
+  // Revisa todo antes de guardar (y antes de pedir confirmación): null si hay un error, que queda a la vista.
+  const validar = () => {
     setError(null);
     const e = validarMensaje(titulo, cuerpo, { limiteCuerpo: LIMITE_AVISO });
-    if (e) return setError(e);
+    if (e) {
+      setError(e);
+      return null;
+    }
     const img = imagen.trim();
-    if (img && !/^https:\/\/\S+$/i.test(img)) return setError('La imagen tiene que ser un enlace que empiece con https://');
+    if (img && !/^https:\/\/\S+$/i.test(img)) {
+      setError('La imagen tiene que ser un enlace que empiece con https://');
+      return null;
+    }
     const r = resolverCuando(cuando);
-    if ('error' in r) return setError(r.error);
+    if ('error' in r) {
+      setError(r.error);
+      return null;
+    }
+    return { img, r };
+  };
+
+  const guardar = async () => {
+    const v = validar();
+    if (!v) return;
+    const { img, r } = v;
     // Un aviso que ya salió conserva su fecha original al editarlo.
     const publicarEn = cuando.modo === 'ahora' && yaPublicado && original ? (original.publicar_en ?? original.created_at) : r.fecha.toISOString();
     setGuardando(true);
@@ -162,14 +179,20 @@ export default function EditarAviso() {
       <Boton
         texto={textoBoton}
         icono={cuando.modo === 'programar' ? 'time' : 'send'}
-        onPress={() => (!editando && notificar && cuando.modo === 'ahora' ? setConfirmarPublicar(true) : guardar())}
+        onPress={() => {
+          // Con notificación que sale al guardar (nuevo o editado, si todavía no se mandó ni
+          // había una en espera) se confirma; antes se revisan los datos para no confirmar en vano.
+          const sale = notificar && visible && !yaEnviada && cuando.modo === 'ahora' && notif?.estado !== 'pendiente';
+          if (!sale) return void guardar();
+          if (validar()) setConfirmarPublicar(true);
+        }}
         cargando={guardando}
       />
       <Confirmacion
         visible={confirmarPublicar}
-        titulo="¿Publicar y notificar ahora?"
-        detalle={`Les llega una notificación al celular a ${carrera ? `quienes estudian ${carreras.find((c) => c.id === carrera)?.nombre ?? 'esa carrera'}` : 'estudiantes de todas las carreras'} apenas lo publiques. La notificación no se puede retirar después.`}
-        textoBoton="Publicar y notificar"
+        titulo={editando ? '¿Guardar y notificar ahora?' : '¿Publicar y notificar ahora?'}
+        detalle={`Les llega una notificación al celular a ${carrera ? `quienes estudian ${carreras.find((c) => c.id === carrera)?.nombre ?? 'esa carrera'}` : 'estudiantes de todas las carreras'} apenas ${editando ? 'lo guardes' : 'lo publiques'}. La notificación no se puede retirar después.`}
+        textoBoton={editando ? 'Guardar y notificar' : 'Publicar y notificar'}
         icono="send"
         cargando={guardando}
         onConfirmar={() => { setConfirmarPublicar(false); void guardar(); }}
