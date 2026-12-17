@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 import { avisoSinConexion } from '../lib/cache';
 import { conLimite, esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
 import { esErrorDeRed, textoError } from '../lib/errores';
+import { ultimaEscritura } from '../lib/escrituras';
 import { guardarCache, leerCache } from './cache';
 
 /**
@@ -71,13 +72,20 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
         setCargando(false);
       }
     }
+    // Lo que está en pantalla es de antes de un cambio que guardaste (por
+    // ejemplo, un final desde otra pantalla): se muestra que se está
+    // actualizando, para que no parezcan los números de ahora.
+    if (!manual && guardadoEl.current != null && guardadoEl.current < ultimaEscritura() && id === ultimo.current) setRefrescando(true);
+    // Se toma el momento en que empieza la carga: si algo se guarda mientras
+    // tanto, lo cargado queda como anterior a ese cambio y la próxima vuelta avisa.
+    const inicio = Date.now();
     try {
       // Una carga colgada (red que no responde) se corta a los 30 s y cuenta como sin conexión.
       const d = await conLimite(cargar(), CARGA_VENCIDA_MS);
       if (id !== ultimo.current) return;
       desdeCache.current = false;
       claveDeDatos.current = k;
-      guardadoEl.current = Date.now();
+      guardadoEl.current = inicio;
       setDatos(d);
       setError(null);
       setSinConexion(false);
