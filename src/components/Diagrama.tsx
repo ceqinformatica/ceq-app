@@ -49,6 +49,15 @@ const MOVIMIENTO_MAXIMO = 10;
 /** Un dedo que se movió menos que esto cuenta como toque. */
 const MOVIMIENTO_TOQUE = MOVIMIENTO_MAXIMO;
 
+/** Lo que abre una materia, por momento: ya, al firmarla y al aprobarla (solo los grupos con materias). */
+function gruposQueAbre(i: { ya: string[]; alFirmar: string[]; alAprobar: string[] }) {
+  return [
+    { titulo: 'Ya te habilitó', ids: i.ya },
+    { titulo: 'Al firmarla podés cursar', ids: i.alFirmar },
+    { titulo: 'Al aprobarla podés cursar', ids: i.alAprobar },
+  ].filter((g) => g.ids.length > 0);
+}
+
 export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (id: string) => void; onAyuda?: () => void }) {
   useTema();
   // El diseño solo se recalcula si cambian las materias o las correlativas (no cada vez que se vuelve a cargar la malla).
@@ -299,7 +308,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     return {
       pide,
       sinAprobar: pide.filter((x) => malla.estados.get(x)?.estado !== 'aprobada').length,
-      aprobada: malla.estados.get(id)?.estado === 'aprobada',
+      ya: ordenar(efecto.ya.filter((x) => abre.has(x))),
+      alFirmar: ordenar(efecto.alFirmar.filter((x) => abre.has(x))),
       alAprobar: ordenar(efecto.alAprobar.filter((x) => abre.has(x))),
       faltanOtras: efecto.faltanOtras.filter((f) => abre.has(f.id)).sort((x, y) => nivelDe(x.id) - nivelDe(y.id)),
       masAdelante: c.despues.size - abre.size,
@@ -311,9 +321,9 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const resumenAccesible = (id: string) => {
     const i = infoDe(id);
     const nombres = (ids: string[]) => ids.map((x) => nombreDe.get(x)).join(', ');
-    const habilita = i.alAprobar.length ? `${i.aprobada ? 'Te habilitó' : 'Al aprobarla podés cursar'}: ${nombres(i.alAprobar)}.` : '';
+    const habilita = gruposQueAbre(i).map((g) => `${g.titulo}: ${nombres(g.ids)}.`).join(' ');
     const otras = i.faltanOtras.length ? `También la piden, junto con otras: ${nombres(i.faltanOtras.map((f) => f.id))}.` : '';
-    const nada = !i.alAprobar.length && !i.faltanOtras.length ? 'No habilita ninguna materia.' : '';
+    const nada = !habilita && !otras ? 'No habilita ninguna materia.' : '';
     return `${nombreDe.get(id) ?? ''}, ${NOMBRES[estadoDe(id)]}. ${i.pide.length ? `Necesitás antes ${i.pide.length} ${i.pide.length === 1 ? 'materia' : 'materias'}, te ${i.sinAprobar === 1 ? 'falta' : 'faltan'} ${i.sinAprobar} sin aprobar: ${nombres(i.pide)}.` : 'No tiene correlativas.'} ${[habilita, otras, nada].filter(Boolean).join(' ')}`;
   };
 
@@ -370,10 +380,18 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
             <Text style={est.panelSub}>{info.sinAprobar ? `Te ${info.sinAprobar === 1 ? 'falta' : 'faltan'} ${info.sinAprobar} sin aprobar.` : 'Ya las aprobaste todas.'}</Text>
           </>
         )}
-        <Text style={[est.seccion, { color: colores.ramaDespues }]}>{info.aprobada ? 'Te habilitó' : 'Al aprobarla podés cursar'}</Text>
-        <Text style={est.panelTexto} numberOfLines={3}>
-          {info.alAprobar.length ? `${info.alAprobar.map((id) => nombreDe.get(id)).join(', ')}.` : info.faltanOtras.length ? 'Ninguna todavía: las que la piden esperan otras materias.' : 'Ninguna materia.'}
-        </Text>
+        {gruposQueAbre(info).map((g) => (
+          <View key={g.titulo}>
+            <Text style={[est.seccion, { color: colores.ramaDespues }]}>{g.titulo}</Text>
+            <Text style={est.panelTexto} numberOfLines={3}>{`${g.ids.map((id) => nombreDe.get(id)).join(', ')}.`}</Text>
+          </View>
+        ))}
+        {gruposQueAbre(info).length === 0 && (
+          <>
+            <Text style={[est.seccion, { color: colores.ramaDespues }]}>Lo que habilita</Text>
+            <Text style={est.panelTexto}>{info.faltanOtras.length ? 'Ninguna todavía: las que la piden esperan otras materias.' : 'Ninguna materia.'}</Text>
+          </>
+        )}
         {info.faltanOtras.length > 0 && (
           <Text style={[est.panelSub, { marginTop: 4 }]} numberOfLines={3}>
             {`También la ${info.faltanOtras.length === 1 ? 'pide' : 'piden'}, pero ${info.faltanOtras.length === 1 ? 'espera' : 'esperan'} otras: ${info.faltanOtras.map((f) => `${nombreDe.get(f.id)} (falta ${f.faltan.map((x) => nombreDe.get(x)).join(', ')})`).join('; ')}.`}

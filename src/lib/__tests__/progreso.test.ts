@@ -69,22 +69,27 @@ test('sinHistorial: solo si no hay nada aprobado, firmado ni en curso', () => {
   assert.equal(sinHistorial([{ estado: 'firmada' }]), false);
 });
 
-test('efectoDeAprobar separa lo que se habilita al aprobar de lo que también pide otras (auditoría 16/12)', () => {
+test('efectoDeAprobar separa lo que se habilita al firmar, al aprobar y lo que también pide otras (auditoría 16/12)', () => {
   // Biología habilita Micro General (solo pide Biología) y Micro de Alimentos (pide Biología y Química).
   const pre: Prerrequisito[] = [
     { materiaId: 'micro-gral', requiereId: 'bio', tipo: 'aprobada' },
     { materiaId: 'micro-alim', requiereId: 'bio', tipo: 'aprobada' },
     { materiaId: 'micro-alim', requiereId: 'quimica', tipo: 'aprobada' },
     { materiaId: 'optativa', requiereId: 'micro-alim', tipo: 'aprobada' },
+    { materiaId: 'lab-bio', requiereId: 'bio', tipo: 'firmada' },
   ];
   const r = efectoDeAprobar('bio', pre, new Map());
   assert.deepEqual(r.alAprobar, ['micro-gral']);
+  assert.deepEqual(r.alFirmar, ['lab-bio']);
+  assert.deepEqual(r.ya, []);
   assert.deepEqual(r.faltanOtras, [{ id: 'micro-alim', faltan: ['quimica'] }]);
-  // Con Química aprobada, las dos quedan habilitadas; la optativa (más adelante) nunca entra.
-  const r2 = efectoDeAprobar('bio', pre, new Map([['quimica', { estado: 'aprobada' as const }]]));
+  // Con Biología firmada, lo que pide la firma ya se puede cursar; con Química aprobada, Micro de Alimentos se habilita al aprobar.
+  const r2 = efectoDeAprobar('bio', pre, new Map([['bio', { estado: 'firmada' as const }], ['quimica', { estado: 'aprobada' as const }]]));
+  assert.deepEqual(r2.ya, ['lab-bio']);
   assert.deepEqual(r2.alAprobar.sort(), ['micro-alim', 'micro-gral']);
   assert.deepEqual(r2.faltanOtras, []);
-  // Una correlativa "firmada" se cumple con la firma.
-  const r3 = efectoDeAprobar('bio', [...pre.slice(0, 2), { materiaId: 'micro-alim', requiereId: 'quimica', tipo: 'firmada' }], new Map([['quimica', { estado: 'firmada' as const }]]));
-  assert.deepEqual(r3.faltanOtras, []);
+  // Ya aprobada: todo lo que pedía solo Biología está en "ya".
+  const r3 = efectoDeAprobar('bio', pre, new Map([['bio', { estado: 'aprobada' as const }]]));
+  assert.deepEqual(r3.ya.sort(), ['lab-bio', 'micro-gral']);
+  assert.deepEqual(r3.alAprobar, []);
 });

@@ -208,26 +208,33 @@ export function materiasContadas(p: Pick<Progreso, 'obligatoriasAprobadas' | 'ob
 }
 
 /**
- * Qué cambia al aprobar una materia, separado de la cadena entera (auditoría
- * externa del 16/12): `alAprobar` son las que la piden directamente y con
- * eso quedan sin requisitos pendientes; `faltanOtras`, las que la piden pero
- * también esperan otras materias (con cuáles). Lo que viene más adelante en
- * la cadena no está acá.
+ * Qué abre una materia, separado de la cadena entera (auditoría externa del
+ * 16/12). De las que la piden directamente:
+ * - `ya`: ya se pueden cursar hoy (no esperan nada de esta materia);
+ * - `alFirmar`: se habilitan apenas esta materia se firma (piden la firma);
+ * - `alAprobar`: se habilitan recién al aprobarla;
+ * - `faltanOtras`: aun aprobándola esperan otras materias (con cuáles).
+ * Lo que viene más adelante en la cadena no está acá.
  */
 export function efectoDeAprobar(
   materiaId: string,
   prerrequisitos: Prerrequisito[],
   estados: Map<string, EstadoEstudiante>,
-): { alAprobar: string[]; faltanOtras: { id: string; faltan: string[] }[] } {
-  const despues = new Map(estados);
-  despues.set(materiaId, { ...(estados.get(materiaId) ?? {}), estado: 'aprobada' });
+): { ya: string[]; alFirmar: string[]; alAprobar: string[]; faltanOtras: { id: string; faltan: string[] }[] } {
+  const con = (estado: EstadoMateria) => {
+    const m = new Map(estados);
+    m.set(materiaId, { ...(estados.get(materiaId) ?? {}), estado });
+    return m;
+  };
+  const firmada = con('firmada');
+  const aprobada = con('aprobada');
   const directas = [...new Set(prerrequisitos.filter((p) => p.requiereId === materiaId).map((p) => p.materiaId))];
-  const alAprobar: string[] = [];
-  const faltanOtras: { id: string; faltan: string[] }[] = [];
+  const r = { ya: [] as string[], alFirmar: [] as string[], alAprobar: [] as string[], faltanOtras: [] as { id: string; faltan: string[] }[] };
   for (const id of directas) {
-    const faltan = [...new Set(requisitosFaltantes(id, prerrequisitos, despues).map((p) => p.requiereId))];
-    if (faltan.length === 0) alAprobar.push(id);
-    else faltanOtras.push({ id, faltan });
+    if (estaDesbloqueada(id, prerrequisitos, estados)) r.ya.push(id);
+    else if (estaDesbloqueada(id, prerrequisitos, firmada)) r.alFirmar.push(id);
+    else if (estaDesbloqueada(id, prerrequisitos, aprobada)) r.alAprobar.push(id);
+    else r.faltanOtras.push({ id, faltan: [...new Set(requisitosFaltantes(id, prerrequisitos, aprobada).map((p) => p.requiereId))] });
   }
-  return { alAprobar, faltanOtras };
+  return r;
 }
