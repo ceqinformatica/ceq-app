@@ -7,6 +7,7 @@ import { borrarCache, fijarUsuarioCache, guardarCache, leerCache } from '../dato
 import { olvidarCopiasEnMemoria } from '../datos/deshacer-firma';
 import { db as demo, MODO_DEMO, UID_DEMO } from '../datos/demo';
 import { esErrorDeRed, textoError } from '../lib/errores';
+import { esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
 import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
 import { almacenSeguro } from '../lib/almacenSeguro';
 import { borrarPin, comprobarPin, fijarCuentaPin, guardarPin, pinActivo, reiniciarIntentosPin, type ResultadoPin } from '../lib/pinGuardado';
@@ -17,7 +18,7 @@ import type { Perfil } from '../lib/tipos-db';
 
 /** Cuánto se espera la lectura del perfil antes de usar el guardado en el celular. */
 const LIMITE_PERFIL_MS = 15000;
-/** Cada cuánto se vuelve a leer el perfil mientras no se pudo. */
+/** Primera espera antes de volver a leer el perfil mientras no se pudo (después crece). */
 const REINTENTO_PERFIL_MS = 10000;
 
 /** Segundos en segundo plano antes de volver a pedir la huella o el PIN. */
@@ -66,6 +67,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     if (!uid) {
       setPerfil(null);
       setErrorPerfil(null);
+      setPerfilSinActualizar(false);
       return;
     }
     // Cambió la cuenta: el perfil de la anterior no se muestra mientras llega el nuevo.
@@ -217,14 +219,36 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const recargarPerfil = useCallback(() => cargarPerfil(sesion?.user.id), [cargarPerfil, sesion]);
 
   // Sin perfil (o con el guardado) por falta de red: se vuelve a probar solo, con la app
-  // abierta, así al volver la conexión no hace falta tocar Reintentar.
+  // abierta, así al volver la conexión no hace falta tocar Reintentar. La espera crece
+  // (10, 20, 40 s… hasta 5 min, con algo de azar) y no se pide otra vez mientras una sigue.
   const uidConSesion = sesion?.user.id;
+  const reintentoEnCurso = useRef(false);
   useEffect(() => {
     if (!uidConSesion || MODO_DEMO || !(errorPerfil || perfilSinActualizar)) return;
-    const t = setInterval(() => {
-      if (AppState.currentState === 'active') void cargarPerfil(uidConSesion);
-    }, REINTENTO_PERFIL_MS);
-    return () => clearInterval(t);
+    let vivo = true;
+    let intento = 0;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const programar = () => {
+      t = setTimeout(tic, esperaReintento(intento++, REINTENTO_PERFIL_MS, TOPE_REINTENTO_MS));
+    };
+    const tic = async () => {
+      // Cambió la cuenta mientras tanto: este reintento ya no corresponde.
+      if (!vivo || usuarioActual.current !== uidConSesion) return;
+      if (AppState.currentState === 'active' && !reintentoEnCurso.current) {
+        reintentoEnCurso.current = true;
+        try {
+          await cargarPerfil(uidConSesion);
+        } finally {
+          reintentoEnCurso.current = false;
+        }
+      }
+      if (vivo) programar();
+    };
+    programar();
+    return () => {
+      vivo = false;
+      if (t) clearTimeout(t);
+    };
   }, [uidConSesion, errorPerfil, perfilSinActualizar, cargarPerfil]);
 
   const actualizarPerfil = useCallback<SesionCtx['actualizarPerfil']>(

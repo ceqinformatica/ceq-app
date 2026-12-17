@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { avisoSinConexion } from '../lib/cache';
+import { esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { guardarCache, leerCache } from './cache';
 
@@ -13,7 +14,7 @@ import { guardarCache, leerCache } from './cache';
  * celular: al abrir la pantalla se muestra enseguida y, si no hay internet,
  * se sigue mostrando con un aviso de cuándo se guardó.
  */
-/** Cada cuánto se vuelve a probar mientras no hay conexión. */
+/** Primera espera antes de volver a probar sin conexión (después crece hasta 5 min). */
 const REINTENTO_SIN_CONEXION_MS = 15000;
 
 export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones?: { cache?: string | null }) {
@@ -24,6 +25,8 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   /** true mientras lo que se ve viene de lo guardado y no se pudo actualizar. */
   const [sinConexion, setSinConexion] = useState(false);
   const ultimo = useRef(0);
+  /** Hay una carga sin terminar (la última pedida). */
+  const enCurso = useRef(false);
   const clave = opciones?.cache ?? null;
   const claveRef = useRef(clave);
   claveRef.current = clave;
@@ -39,6 +42,7 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ejecutar = useCallback(async (manual = false) => {
     const id = ++ultimo.current;
+    enCurso.current = true;
     const k = claveRef.current;
     if (manual) setRefrescando(true);
     // Cambió la clave (por ejemplo, otro plan): lo de antes no sirve.
@@ -84,6 +88,7 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
       }
     } finally {
       if (id === ultimo.current) {
+        enCurso.current = false;
         setCargando(false);
         setRefrescando(false);
       }
@@ -119,10 +124,23 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   );
   useEffect(() => {
     if (!sinConexion) return;
-    const t = setInterval(() => {
-      if (enfocada.current && AppState.currentState === 'active') void ejecutar();
-    }, REINTENTO_SIN_CONEXION_MS);
-    return () => clearInterval(t);
+    let vivo = true;
+    let intento = 0;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const programar = () => {
+      t = setTimeout(tic, esperaReintento(intento++, REINTENTO_SIN_CONEXION_MS, TOPE_REINTENTO_MS));
+    };
+    const tic = async () => {
+      if (!vivo) return;
+      // No se pide de nuevo mientras sigue una carga (la del foco o una anterior).
+      if (enfocada.current && AppState.currentState === 'active' && !enCurso.current) await ejecutar();
+      if (vivo) programar();
+    };
+    programar();
+    return () => {
+      vivo = false;
+      if (t) clearTimeout(t);
+    };
   }, [sinConexion, ejecutar]);
 
   return { datos, setDatos: cambiarDatos, cargando, refrescando, error, sinConexion, recargar: () => ejecutar(true) };
