@@ -206,3 +206,28 @@ export function materiasContadas(p: Pick<Progreso, 'obligatoriasAprobadas' | 'ob
   const aprobadasOpt = p.optativas.reduce((s, o) => s + Math.min(o.aprobadas, o.exigidas), 0);
   return { aprobadas: p.obligatoriasAprobadas + aprobadasOpt, total: p.obligatoriasTotales + exigidas };
 }
+
+/**
+ * Qué cambia al aprobar una materia, separado de la cadena entera (auditoría
+ * externa del 16/12): `alAprobar` son las que la piden directamente y con
+ * eso quedan sin requisitos pendientes; `faltanOtras`, las que la piden pero
+ * también esperan otras materias (con cuáles). Lo que viene más adelante en
+ * la cadena no está acá.
+ */
+export function efectoDeAprobar(
+  materiaId: string,
+  prerrequisitos: Prerrequisito[],
+  estados: Map<string, EstadoEstudiante>,
+): { alAprobar: string[]; faltanOtras: { id: string; faltan: string[] }[] } {
+  const despues = new Map(estados);
+  despues.set(materiaId, { ...(estados.get(materiaId) ?? {}), estado: 'aprobada' });
+  const directas = [...new Set(prerrequisitos.filter((p) => p.requiereId === materiaId).map((p) => p.materiaId))];
+  const alAprobar: string[] = [];
+  const faltanOtras: { id: string; faltan: string[] }[] = [];
+  for (const id of directas) {
+    const faltan = [...new Set(requisitosFaltantes(id, prerrequisitos, despues).map((p) => p.requiereId))];
+    if (faltan.length === 0) alAprobar.push(id);
+    else faltanOtras.push({ id, faltan });
+  }
+  return { alAprobar, faltanOtras };
+}

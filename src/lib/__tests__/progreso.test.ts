@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularProgreso, elegiblesParaCursar, sinHistorial, materiasContadas, estaDesbloqueada, promedioGeneral, seDesbloquean, type EstadoEstudiante, type Materia, type Prerrequisito } from '../progreso.ts';
+import { calcularProgreso, elegiblesParaCursar, sinHistorial, materiasContadas, estaDesbloqueada, promedioGeneral, seDesbloquean, efectoDeAprobar, type EstadoEstudiante, type Materia, type Prerrequisito } from '../progreso.ts';
 
 const materias: Materia[] = [
   { id: 'a', nombre: 'Química General', semestre: 1, horas: 90 },
@@ -67,4 +67,24 @@ test('sinHistorial: solo si no hay nada aprobado, firmado ni en curso', () => {
   assert.equal(sinHistorial(new Map([['a', { estado: 'cursando' }]]).values()), false);
   assert.equal(sinHistorial([{ estado: 'pendiente' }, { estado: 'aprobada' }]), false);
   assert.equal(sinHistorial([{ estado: 'firmada' }]), false);
+});
+
+test('efectoDeAprobar separa lo que se habilita al aprobar de lo que también pide otras (auditoría 16/12)', () => {
+  // Biología habilita Micro General (solo pide Biología) y Micro de Alimentos (pide Biología y Química).
+  const pre: Prerrequisito[] = [
+    { materiaId: 'micro-gral', requiereId: 'bio', tipo: 'aprobada' },
+    { materiaId: 'micro-alim', requiereId: 'bio', tipo: 'aprobada' },
+    { materiaId: 'micro-alim', requiereId: 'quimica', tipo: 'aprobada' },
+    { materiaId: 'optativa', requiereId: 'micro-alim', tipo: 'aprobada' },
+  ];
+  const r = efectoDeAprobar('bio', pre, new Map());
+  assert.deepEqual(r.alAprobar, ['micro-gral']);
+  assert.deepEqual(r.faltanOtras, [{ id: 'micro-alim', faltan: ['quimica'] }]);
+  // Con Química aprobada, las dos quedan habilitadas; la optativa (más adelante) nunca entra.
+  const r2 = efectoDeAprobar('bio', pre, new Map([['quimica', { estado: 'aprobada' as const }]]));
+  assert.deepEqual(r2.alAprobar.sort(), ['micro-alim', 'micro-gral']);
+  assert.deepEqual(r2.faltanOtras, []);
+  // Una correlativa "firmada" se cumple con la firma.
+  const r3 = efectoDeAprobar('bio', [...pre.slice(0, 2), { materiaId: 'micro-alim', requiereId: 'quimica', tipo: 'firmada' }], new Map([['quimica', { estado: 'firmada' as const }]]));
+  assert.deepEqual(r3.faltanOtras, []);
 });
