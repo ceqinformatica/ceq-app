@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Animated, PanResponder, Platform, Pressable, Text, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
 import { ALTO_PUNTA, armarDiagrama, cadenaDe, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
-import { requisitosFaltantes } from '../lib/progreso';
+import { efectoDeAprobar, requisitosFaltantes } from '../lib/progreso';
 import { colores, coloresEstado, crearEstilos, esquemaActual, espacio, fondos, fuentes, radio, sombras } from '../tema';
 import type { EstadoVisual } from './academico';
 import { movimientoReducido, vibrar, CURVA_SALIDA } from './movimiento';
@@ -48,6 +48,15 @@ const MANTENER_MS = 380;
 const MOVIMIENTO_MAXIMO = 10;
 /** Un dedo que se movió menos que esto cuenta como toque. */
 const MOVIMIENTO_TOQUE = MOVIMIENTO_MAXIMO;
+
+/** Lo que abre una materia, por momento: ya, al firmarla y al aprobarla (solo los grupos con materias). */
+function gruposQueAbre(i: { ya: string[]; alFirmar: string[]; alAprobar: string[] }) {
+  return [
+    { titulo: 'Ya te habilitó', ids: i.ya },
+    { titulo: 'Al firmarla podés cursar', ids: i.alFirmar },
+    { titulo: 'Al aprobarla podés cursar', ids: i.alAprobar },
+  ].filter((g) => g.ids.length > 0);
+}
 
 export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (id: string) => void; onAyuda?: () => void }) {
   useTema();
@@ -293,12 +302,17 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     const nivelDe = (x: string) => cajaDe.get(x)?.nivel ?? 0;
     const ordenar = (ids: Iterable<string>) => [...ids].sort((x, y) => nivelDe(x) - nivelDe(y) || (nombreDe.get(x) ?? '').localeCompare(nombreDe.get(y) ?? '', 'es'));
     const pide = ordenar(c.antes);
-    const abre = relaciones.filter((l) => l.desde === id).map((l) => l.hacia);
+    const abre = new Set(relaciones.filter((l) => l.desde === id).map((l) => l.hacia));
+    // Lo inmediato (qué se puede cursar al aprobarla) va aparte de lo que también pide otras y de la cadena entera.
+    const efecto = efectoDeAprobar(id, malla.prerrequisitos, malla.estados);
     return {
       pide,
       sinAprobar: pide.filter((x) => malla.estados.get(x)?.estado !== 'aprobada').length,
-      abre: ordenar(abre),
-      masAdelante: c.despues.size - abre.length,
+      ya: ordenar(efecto.ya.filter((x) => abre.has(x))),
+      alFirmar: ordenar(efecto.alFirmar.filter((x) => abre.has(x))),
+      alAprobar: ordenar(efecto.alAprobar.filter((x) => abre.has(x))),
+      faltanOtras: efecto.faltanOtras.filter((f) => abre.has(f.id)).sort((x, y) => nivelDe(x.id) - nivelDe(y.id)),
+      masAdelante: c.despues.size - abre.size,
     };
   };
   const info = useMemo(() => (retenida ? infoDe(retenida) : null), [retenida, relaciones, cajaDe, nombreDe, malla.estados]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -307,7 +321,10 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const resumenAccesible = (id: string) => {
     const i = infoDe(id);
     const nombres = (ids: string[]) => ids.map((x) => nombreDe.get(x)).join(', ');
-    return `${nombreDe.get(id) ?? ''}, ${NOMBRES[estadoDe(id)]}. ${i.pide.length ? `Necesitás antes ${i.pide.length} ${i.pide.length === 1 ? 'materia' : 'materias'}, te ${i.sinAprobar === 1 ? 'falta' : 'faltan'} ${i.sinAprobar} sin aprobar: ${nombres(i.pide)}.` : 'No tiene correlativas.'} ${i.abre.length ? `Te habilita: ${nombres(i.abre)}.` : 'No habilita ninguna materia.'}`;
+    const habilita = gruposQueAbre(i).map((g) => `${g.titulo}: ${nombres(g.ids)}.`).join(' ');
+    const otras = i.faltanOtras.length ? `También la piden, junto con otras: ${nombres(i.faltanOtras.map((f) => f.id))}.` : '';
+    const nada = !habilita && !otras ? 'No habilita ninguna materia.' : '';
+    return `${nombreDe.get(id) ?? ''}, ${NOMBRES[estadoDe(id)]}. ${i.pide.length ? `Necesitás antes ${i.pide.length} ${i.pide.length === 1 ? 'materia' : 'materias'}, te ${i.sinAprobar === 1 ? 'falta' : 'faltan'} ${i.sinAprobar} sin aprobar: ${nombres(i.pide)}.` : 'No tiene correlativas.'} ${[habilita, otras, nada].filter(Boolean).join(' ')}`;
   };
 
   const botonZoom = (icono: NombreIcono, etiqueta: string, onPress: () => void) => (
@@ -337,8 +354,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     const disponible = Math.max(120, encima ? lugarArriba : lugarAbajo);
     const left = limitar(cx - ancho / 2, 8, Math.max(8, w - ancho - 8));
     const lugar = encima ? { bottom: Math.max(8, h - arriba + 8), maxHeight: disponible } : { top: Math.max(8, abajo + 8), maxHeight: disponible };
-    // Cuántas correlativas entran: el resto del cartel (títulos y "Te habilita") ocupa unos 275 px.
-    const MAX = limitar(Math.floor((disponible - 275) / 24), 2, 9);
+    // Cuántas correlativas entran: el resto del cartel (títulos y lo que habilita) ocupa unos 320 px.
+    const MAX = limitar(Math.floor((disponible - 320) / 24), 2, 9);
     const visibles = info.pide.slice(0, MAX);
     return (
       <View pointerEvents="none" style={[est.ventana, { left, width: ancho }, lugar]}>
@@ -363,11 +380,24 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
             <Text style={est.panelSub}>{info.sinAprobar ? `Te ${info.sinAprobar === 1 ? 'falta' : 'faltan'} ${info.sinAprobar} sin aprobar.` : 'Ya las aprobaste todas.'}</Text>
           </>
         )}
-        <Text style={[est.seccion, { color: colores.ramaDespues }]}>Te habilita</Text>
-        <Text style={est.panelTexto} numberOfLines={4}>
-          {info.abre.length ? `${info.abre.map((id) => nombreDe.get(id)).join(', ')}.` : 'Ninguna materia.'}
-          {info.masAdelante > 0 ? ` Más adelante, abre ${info.masAdelante} más.` : ''}
-        </Text>
+        {gruposQueAbre(info).map((g) => (
+          <View key={g.titulo}>
+            <Text style={[est.seccion, { color: colores.ramaDespues }]}>{g.titulo}</Text>
+            <Text style={est.panelTexto} numberOfLines={3}>{`${g.ids.map((id) => nombreDe.get(id)).join(', ')}.`}</Text>
+          </View>
+        ))}
+        {gruposQueAbre(info).length === 0 && (
+          <>
+            <Text style={[est.seccion, { color: colores.ramaDespues }]}>Lo que habilita</Text>
+            <Text style={est.panelTexto}>{info.faltanOtras.length ? 'Ninguna todavía: las que la piden esperan otras materias.' : 'Ninguna materia.'}</Text>
+          </>
+        )}
+        {info.faltanOtras.length > 0 && (
+          <Text style={[est.panelSub, { marginTop: 4 }]} numberOfLines={3}>
+            {`También la ${info.faltanOtras.length === 1 ? 'pide' : 'piden'}, pero ${info.faltanOtras.length === 1 ? 'espera' : 'esperan'} otras: ${info.faltanOtras.map((f) => `${nombreDe.get(f.id)} (falta ${f.faltan.map((x) => nombreDe.get(x)).join(', ')})`).join('; ')}.`}
+          </Text>
+        )}
+        {info.masAdelante > 0 && <Text style={est.panelSub}>{`Más adelante dependen de esta ${info.masAdelante} más.`}</Text>}
       </View>
     );
   };
@@ -383,6 +413,12 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     <View style={{ flex: 1 }}>
       <View style={est.area}>
         <View ref={marco} onLayout={alMedir} style={est.marco} {...ZONA_HORIZONTAL} {...respondedor.panHandlers}>
+          {/* Hasta que el diagrama queda ubicado, en vez de un lienzo vacío. */}
+          {!lista && (
+            <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]} pointerEvents="none">
+              <Text style={est.panelSub}>Preparando el diagrama…</Text>
+            </View>
+          )}
           <Animated.View
             style={[est.lienzo, { width: diagrama.ancho, height: diagrama.alto, opacity: lista ? 1 : 0, transform: [{ translateX: tx }, { translateY: ty }, { scale: esc }] }]}
           >
@@ -458,7 +494,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
           {cadena ? (
             <>
               {punto(fondos.celesteMarca, 'Necesitás antes')}
-              {punto(fondos.ramaDespues, 'Te habilita')}
+              {punto(fondos.ramaDespues, 'Dependen de esta')}
             </>
           ) : (
             <>

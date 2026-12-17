@@ -30,7 +30,7 @@ export const PASOS_TUTORIAL: readonly PasoTutorial[] = [
     id: 'tocar',
     icono: 'hand-left-outline',
     titulo: 'Tocá una materia',
-    texto: 'Se marca toda la rama: en celeste lo que necesitás desde el inicio y en turquesa lo que te habilita. Si mantenés apretada una materia, aparece una ventana con el detalle; al soltar, se va.',
+    texto: 'Se marca toda la rama: en celeste lo que necesitás antes y en turquesa lo que depende de ella. Si mantenés apretada una materia, la ventana separa lo que podés cursar al firmarla o aprobarla de lo que espera otras materias.',
   },
   {
     id: 'mover',
