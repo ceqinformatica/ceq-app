@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import { avisoSinConexion } from '../lib/cache';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { guardarCache, leerCache } from './cache';
@@ -12,6 +13,9 @@ import { guardarCache, leerCache } from './cache';
  * celular: al abrir la pantalla se muestra enseguida y, si no hay internet,
  * se sigue mostrando con un aviso de cuándo se guardó.
  */
+/** Cada cuánto se vuelve a probar mientras no hay conexión. */
+const REINTENTO_SIN_CONEXION_MS = 15000;
+
 export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones?: { cache?: string | null }) {
   const [datos, setDatos] = useState<T | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -101,11 +105,25 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     setDatos(v);
   }, []);
 
+  // Mientras se muestra lo guardado por falta de red, se vuelve a probar solo cada tanto
+  // (con la pantalla enfocada y la app abierta): al volver la conexión se actualiza sin tocar nada.
+  const enfocada = useRef(false);
   useFocusEffect(
     useCallback(() => {
+      enfocada.current = true;
       ejecutar();
+      return () => {
+        enfocada.current = false;
+      };
     }, [ejecutar]),
   );
+  useEffect(() => {
+    if (!sinConexion) return;
+    const t = setInterval(() => {
+      if (enfocada.current && AppState.currentState === 'active') void ejecutar();
+    }, REINTENTO_SIN_CONEXION_MS);
+    return () => clearInterval(t);
+  }, [sinConexion, ejecutar]);
 
   return { datos, setDatos: cambiarDatos, cargando, refrescando, error, sinConexion, recargar: () => ejecutar(true) };
 }

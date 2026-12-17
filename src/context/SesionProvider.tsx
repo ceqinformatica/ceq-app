@@ -15,6 +15,11 @@ import { haySelectorAbierto } from '../lib/selector-propio';
 import { supabase } from '../lib/supabase';
 import type { Perfil } from '../lib/tipos-db';
 
+/** Cuánto se espera la lectura del perfil antes de usar el guardado en el celular. */
+const LIMITE_PERFIL_MS = 15000;
+/** Cada cuánto se vuelve a leer el perfil mientras no se pudo. */
+const REINTENTO_PERFIL_MS = 10000;
+
 /** Segundos en segundo plano antes de volver a pedir la huella o el PIN. */
 const BLOQUEO_TRAS_SEGUNDOS = 60;
 
@@ -44,6 +49,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const [sesion, setSesion] = useState<Session | null>(null);
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [errorPerfil, setErrorPerfil] = useState<string | null>(null);
+  /** El perfil que se ve es el guardado en el celular: se vuelve a leer solo cada tanto. */
+  const [perfilSinActualizar, setPerfilSinActualizar] = useState(false);
   const [bloqueado, setBloqueado] = useState(false);
   const enFondoDesde = useRef<number | null>(null);
   const fondoPorSelector = useRef(false);
@@ -63,22 +70,30 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     }
     // Cambió la cuenta: el perfil de la anterior no se muestra mientras llega el nuevo.
     setPerfil((p) => (p && p.id === uid ? p : null));
-    const { data, error } = await supabase.from('perfiles').select('*').eq('id', uid).maybeSingle();
+    // Con una red que no responde (Android cree que hay red pero no llega nada) no se espera para siempre.
+    const { data, error } = await Promise.race([
+      Promise.resolve(supabase.from('perfiles').select('*').eq('id', uid).maybeSingle()),
+      new Promise<{ data: null; error: { message: string } }>((r) => setTimeout(() => r({ data: null, error: { message: 'timeout' } }), LIMITE_PERFIL_MS)),
+    ]);
     // Si mientras tanto cambió la cuenta, esta respuesta ya no corresponde.
     if (usuarioActual.current !== uid) return;
     if (error) {
-      // Sin conexión no hay que confundir "no se pudo leer" con "no tiene carrera":
-      // se usa el perfil guardado en el celular (o el anterior) y se avisa.
-      const guardado = esErrorDeRed(error) ? await leerCache<Perfil>('perfil') : null;
-      if (guardado && usuarioActual.current === uid && guardado.valor.id === uid) {
+      // Sin conexión (o con cualquier otro error al leerlo) no hay que confundir "no se pudo
+      // leer" con "no tiene carrera": se usa el perfil guardado en el celular de esta cuenta
+      // (o el que ya estaba) para poder ver lo guardado, y se vuelve a probar solo.
+      const guardado = await leerCache<Perfil>('perfil');
+      if (usuarioActual.current !== uid) return;
+      if (guardado && guardado.valor.id === uid) {
         setPerfil((p) => (p && p.id === uid ? p : guardado.valor));
         setErrorPerfil(null);
+        setPerfilSinActualizar(true);
         return;
       }
-      setErrorPerfil('No pudimos cargar tu perfil. Revisá tu conexión.');
+      setErrorPerfil(esErrorDeRed(error) ? 'No pudimos cargar tu perfil. Revisá tu conexión.' : textoError(error, 'No pudimos cargar tu perfil.'));
       return;
     }
     setErrorPerfil(null);
+    setPerfilSinActualizar(false);
     setPerfil(data ?? null);
     if (data) guardarCache('perfil', data);
   }, []);
@@ -200,6 +215,17 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const recargarPerfil = useCallback(() => cargarPerfil(sesion?.user.id), [cargarPerfil, sesion]);
+
+  // Sin perfil (o con el guardado) por falta de red: se vuelve a probar solo, con la app
+  // abierta, así al volver la conexión no hace falta tocar Reintentar.
+  const uidConSesion = sesion?.user.id;
+  useEffect(() => {
+    if (!uidConSesion || MODO_DEMO || !(errorPerfil || perfilSinActualizar)) return;
+    const t = setInterval(() => {
+      if (AppState.currentState === 'active') void cargarPerfil(uidConSesion);
+    }, REINTENTO_PERFIL_MS);
+    return () => clearInterval(t);
+  }, [uidConSesion, errorPerfil, perfilSinActualizar, cargarPerfil]);
 
   const actualizarPerfil = useCallback<SesionCtx['actualizarPerfil']>(
     async (cambios) => {

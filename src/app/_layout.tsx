@@ -110,7 +110,7 @@ function Navegacion() {
   if (sesion && !perfil && errorPerfil) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: fondos.fondo }}>
-        <EstadoVacio icono="cloud-offline-outline" titulo="Sin conexión" texto="No pudimos cargar tu perfil. Revisá tu internet y probá de nuevo." />
+        <EstadoVacio icono="cloud-offline-outline" titulo="Sin conexión" texto="No pudimos cargar tu perfil y este celular no tiene uno guardado de tu cuenta. Volvemos a probar solo cada unos segundos; también podés tocar Reintentar." />
         <Mensaje texto={errorPerfil} />
         <Boton texto="Reintentar" icono="refresh" onPress={recargarPerfil} />
       </View>
