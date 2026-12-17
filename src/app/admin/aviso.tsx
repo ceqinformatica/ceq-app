@@ -60,6 +60,16 @@ export default function EditarAviso() {
   }, [id]);
 
   const yaEnviada = notif?.estado === 'enviada';
+  // Una que falló o no tenía a quién llegar tampoco se vuelve a mandar al editar (la base solo
+  // reencola las pendientes y las canceladas).
+  const sinReenvio = yaEnviada || notif?.estado === 'error' || notif?.estado === 'sin_destinatarios';
+  const detalleNotificacion = yaEnviada
+    ? 'Ya se envió: editar el aviso no la vuelve a mandar.'
+    : notif?.estado === 'error'
+      ? 'No se pudo enviar. Editar el aviso no la vuelve a mandar: para avisar de nuevo, creá otro aviso.'
+      : notif?.estado === 'sin_destinatarios'
+        ? 'No había celulares a los que mandarla. Editar el aviso no la vuelve a mandar.'
+        : 'Les llega al celular cuando se publica.';
   const yaPublicado = Boolean(original && new Date(original.publicar_en ?? original.created_at) <= new Date());
 
   // Revisa todo antes de guardar (y antes de pedir confirmación): null si hay un error, que queda a la vista.
@@ -158,8 +168,8 @@ export default function EditarAviso() {
         <Fila
           icono="notifications-outline"
           titulo="Enviar notificación"
-          detalle={yaEnviada ? 'Ya se envió: editar el aviso no la vuelve a mandar.' : 'Les llega al celular cuando se publica.'}
-          derecha={<Switch value={notificar} onValueChange={setNotificar} disabled={yaEnviada} accessibilityLabel="Enviar notificación" trackColor={{ true: fondos.marino, false: colores.linea }} thumbColor={colores.blanco} />}
+          detalle={detalleNotificacion}
+          derecha={<Switch value={notificar} onValueChange={setNotificar} disabled={sinReenvio} accessibilityLabel="Enviar notificación" trackColor={{ true: fondos.marino, false: colores.linea }} thumbColor={colores.blanco} />}
           ultima={!editando}
         />
         {editando && (
@@ -173,21 +183,25 @@ export default function EditarAviso() {
         )}
       </Tarjeta>
 
-      {notificar && !yaEnviada && <VistaPrevia titulo={titulo} cuerpo={cuerpo} />}
+      {notificar && !sinReenvio && <VistaPrevia titulo={titulo} cuerpo={cuerpo} />}
 
       <Mensaje texto={error} />
       <Boton
         texto={textoBoton}
         icono={cuando.modo === 'programar' ? 'time' : 'send'}
         onPress={() => {
-          // Con notificación que sale al guardar (nuevo o editado: sin notificación, con una
-          // cancelada o con una programada para después) se confirma; antes se revisan los datos.
-          // Una pendiente programada para más adelante también sale ya si se pasa a "Ahora".
+          // Primero se revisan los datos (texto, imagen y fecha), para no confirmar en vano.
+          const v = validar();
+          if (!v) return;
+          // Sale ya si la fecha resuelta es ahora o dentro de un minuto (también "Programar" con una hora que ya llegó).
+          const publicaYa = v.r.fecha.getTime() <= Date.now() + 60_000;
+          // Se vuelve a encolar si no había notificación, si estaba cancelada o pendiente para después;
+          // con "Ahora" en un aviso que todavía no salió, cualquier pendiente sale ya.
           const pendienteFutura = notif?.estado === 'pendiente' && !!notif.programada_para && new Date(notif.programada_para) > new Date();
-          const reenviable = !notif || notif.estado === 'cancelada' || pendienteFutura;
-          const sale = notificar && visible && cuando.modo === 'ahora' && reenviable;
+          const reenviable = !notif || notif.estado === 'cancelada' || pendienteFutura || (notif.estado === 'pendiente' && cuando.modo === 'ahora' && !yaPublicado);
+          const sale = notificar && visible && publicaYa && reenviable;
           if (!sale) return void guardar();
-          if (validar()) setConfirmarPublicar(true);
+          setConfirmarPublicar(true);
         }}
         cargando={guardando}
       />
