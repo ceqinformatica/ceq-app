@@ -50,7 +50,8 @@ export default function AvisosAdmin() {
         )}
         <View style={{ height: 72 }} />
       </Pantalla>
-      <BotonFlotante etiqueta="Nuevo aviso" onPress={() => router.push('/admin/aviso')} />
+      {/* Con la lista vacía ya está el botón del estado vacío: uno solo. */}
+      {!!datos?.length && <BotonFlotante etiqueta="Nuevo aviso" onPress={() => router.push('/admin/aviso')} />}
     </View>
   );
 }

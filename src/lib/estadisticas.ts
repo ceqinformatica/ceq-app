@@ -253,3 +253,24 @@ export function calcularEstadisticas(
     efectividad: propios.length ? Math.round((finalesAprobados / propios.length) * 100) : null,
   };
 }
+
+/**
+ * Optativas aprobadas por encima de lo que exige cada grupo: cuentan como
+ * aprobadas pero no suman al avance (auditoría del 16/12: "5 aprobadas, 4
+ * cuentan para el plan").
+ */
+export function optativasDeMas(p: Pick<Progreso, 'optativas'>): number {
+  return p.optativas.reduce((a, o) => a + Math.max(0, o.aprobadas - o.exigidas), 0);
+}
+
+/**
+ * Lo que falta de optativas, nombrando cada grupo cuando hay más de uno (por
+ * ejemplo un idioma y dos optativas), para no sumarlos como "3 optativas".
+ */
+export function textoFaltanOptativas(p: Pick<Progreso, 'optativas'>): string | null {
+  const faltan = p.optativas.map((o) => ({ nombre: o.grupo.nombre, n: Math.max(0, o.exigidas - o.aprobadas) })).filter((o) => o.n > 0);
+  if (!faltan.length) return null;
+  if (p.optativas.length === 1) return `${faltan[0].n} ${faltan[0].n === 1 ? 'optativa' : 'optativas'}`;
+  const partes = faltan.map((o) => `${o.n} de ${o.nombre}`);
+  return partes.length === 1 ? partes[0] : `${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}`;
+}

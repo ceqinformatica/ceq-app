@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { nombreNivel } from '../components/academico';
 import { AnilloProgreso, BarraProgreso } from '../components/graficos';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Dato, EstadoVacio, Hoja, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../components/ui';
@@ -11,7 +11,7 @@ import { nombreLlamado, nombreSemestre } from '../lib/finales';
 import { textoError } from '../lib/errores';
 import { usarDatos } from '../datos/usarDatos';
 import { esSeminario } from '../lib/progreso';
-import { calcularEstadisticas } from '../lib/estadisticas';
+import { calcularEstadisticas, optativasDeMas, textoFaltanOptativas } from '../lib/estadisticas';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
@@ -39,6 +39,8 @@ export default function Estadisticas() {
   const columnas = useRef<ScrollViewInstance>(null);
   // Los promedios se muestran con o sin los aplazos (que valen 1).
   const [conAplazos, setConAplazos] = useState(true);
+  const { width } = useWindowDimensions();
+  const angosto = width < 480;
   // Lista de aplazos con opción de eliminar: así ninguno queda contando sin poder verse.
   const [verAplazos, setVerAplazos] = useState(false);
   const [aplazos, setAplazos] = useState<ExamenFinalDb[] | null>(null);
@@ -88,6 +90,10 @@ export default function Estadisticas() {
   const ponderado = verConAplazos || !hayAplazos ? e.promedioPonderado : e.promedioPonderadoSinAplazos;
   const maxDist = Math.max(1, ...e.distribucion.map((d) => d.cantidad));
   const optFaltan = e.progreso.optativas.reduce((a, o) => a + Math.max(0, o.exigidas - o.aprobadas), 0);
+  const textoOptFaltan = textoFaltanOptativas(e.progreso);
+  const optDeMas = optativasDeMas(e.progreso);
+  // En pantallas angostas los datos van de a dos por fila, así los rótulos no se juntan.
+  const anchoDato = angosto ? '50%' : '25%';
   const oblFaltan = e.faltan - optFaltan;
   const optProm = e.optativas ? (verConAplazos ? e.optativas.promedioConAplazos : e.optativas.promedio) : null;
 
@@ -115,7 +121,7 @@ export default function Estadisticas() {
           <Text style={est.promedio} accessibilityLabel={`Promedio general ${!hayAplazos ? '' : verConAplazos ? 'con aplazos ' : 'sin aplazos '}${prom2(general)}`}>{prom2(general)}</Text>
           <Text style={[s.filaDetalle, { color: colores.blanco }]}>
             {general == null
-              ? 'Todavía no cargaste notas.'
+              ? hayAplazos && !verConAplazos ? 'No hay notas para este filtro: todas tus notas son aplazos.' : 'Todavía no cargaste notas.'
               : [
                   !hayAplazos ? 'Sin aplazos' : verConAplazos ? `Incluye ${e.aplazos} ${e.aplazos === 1 ? 'aplazo' : 'aplazos'}` : 'No cuenta los aplazos',
                   ponderado != null ? `${prom2(ponderado)} ponderado por ${unidad}` : null,
@@ -135,17 +141,22 @@ export default function Estadisticas() {
 
       <Tarjeta>
         <View style={est.datos}>
-          <Dato valor={String(e.aprobadas)} etiqueta="Aprobadas" color={colores.verde} estilo={est.dato} />
-          <Dato valor={String(e.firmadas)} etiqueta="Firmadas" color={colores.azulHover} estilo={est.dato} />
-          <Dato valor={String(e.cursando)} etiqueta="Cursando" color={colores.amarillo} estilo={est.dato} />
-          <Dato valor={String(e.faltan)} etiqueta="Faltan" estilo={est.dato} />
+          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.aprobadas)} etiqueta="Aprobadas" color={colores.verde} estilo={est.dato} /></View>
+          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.firmadas)} etiqueta="Firmadas" color={colores.azulHover} estilo={est.dato} /></View>
+          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.cursando)} etiqueta="Cursando" color={colores.amarillo} estilo={est.dato} /></View>
+          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.faltan)} etiqueta="Faltan" estilo={est.dato} /></View>
         </View>
         <View style={[est.datos, { marginTop: espacio.l }]}>
-          <Dato valor={String(e.finalesRendidos)} etiqueta="Finales rendidos" estilo={est.dato} />
-          <Dato valor={e.efectividad == null ? '—' : `${e.efectividad}%`} etiqueta="Aprobados (con nota)" estilo={est.dato} />
-          <Dato valor={String(e.aplazos)} etiqueta="Aplazos" color={e.aplazos ? colores.rojo : colores.marino} estilo={est.dato} />
-          <Dato valor={e.promedioFirma == null ? '—' : `${numero(e.promedioFirma)}%`} etiqueta="Promedio de tus firmas guardadas" estilo={est.dato} />
+          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.finalesRendidos)} etiqueta="Finales rendidos" estilo={est.dato} /></View>
+          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={e.efectividad == null ? '—' : `${e.efectividad}%`} etiqueta="Aprobados (con nota)" estilo={est.dato} /></View>
+          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.aplazos)} etiqueta="Aplazos" color={e.aplazos ? colores.rojo : colores.marino} estilo={est.dato} /></View>
+          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={e.promedioFirma == null ? '—' : `${numero(e.promedioFirma)}%`} etiqueta="Promedio de tus firmas guardadas" estilo={est.dato} /></View>
         </View>
+        {optDeMas > 0 && (
+          <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>
+            {`${e.aprobadas} aprobadas: ${optDeMas === 1 ? '1 optativa de más no cuenta' : `${optDeMas} optativas de más no cuentan`} para tu avance, porque tu plan pide menos.`}
+          </Text>
+        )}
         <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>
           {e.finalesPendientes
             ? `${e.finalesRendidos} rendidos: ${e.finalesCalificados} con nota y ${e.finalesPendientes} ${e.finalesPendientes === 1 ? 'espera' : 'esperan'} la nota. El porcentaje de aprobados es solo sobre los que tienen nota.`
@@ -210,7 +221,7 @@ export default function Estadisticas() {
         ) : (
           <Text style={s.cuerpo}>
             Te {e.faltan === 1 ? 'falta' : 'faltan'} <Text style={est.fuerte}>{e.faltan} {e.faltan === 1 ? 'materia' : 'materias'}</Text>
-            {optFaltan > 0 ? ` (${oblFaltan} ${oblFaltan === 1 ? 'obligatoria' : 'obligatorias'} y ${optFaltan} ${optFaltan === 1 ? 'optativa' : 'optativas'})` : ''}
+            {optFaltan > 0 && textoOptFaltan ? ` (${oblFaltan} ${oblFaltan === 1 ? 'obligatoria' : 'obligatorias'} y ${textoOptFaltan})` : ''}
             {e.nivelesPendientes.length > 0
               ? `. Tenés obligatorias pendientes en ${e.nivelesPendientes.length === 1 ? 'el nivel' : 'los niveles'} ${listaNiveles(e.nivelesPendientes)}.`
               : '.'}
@@ -331,6 +342,7 @@ const est = crearEstilos(() => ({
   promedio: { fontFamily: fuentes.bold, fontSize: 52, lineHeight: 60, color: colores.blanco, letterSpacing: -1 },
   datos: { flexDirection: 'row', flexWrap: 'wrap', rowGap: espacio.l },
   dato: { fontSize: 22, lineHeight: 26 },
+  celdaDato: { paddingRight: espacio.s },
   fuerte: { fontFamily: fuentes.semibold, color: colores.marino },
   filaBarra: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.xs },
   notaChip: { width: 28, height: 28, borderRadius: radio.s, alignItems: 'center', justifyContent: 'center' },

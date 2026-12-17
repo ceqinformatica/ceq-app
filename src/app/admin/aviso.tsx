@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
+import { Confirmacion } from '../../components/Confirmacion';
 import { Switch, Text, View } from 'react-native';
 import { cuandoAhora, cuandoDesde, estadoNotificacion, resolverCuando, SelectorCarrera, SelectorCuando, VistaPrevia, type Cuando } from '../../components/admin';
 import { BarraSuperior, Boton, Campo, Cargando, Fila, Insignia, Mensaje, Pantalla, Seccion, Tarjeta } from '../../components/ui';
@@ -29,6 +30,8 @@ export default function EditarAviso() {
   const [visible, setVisible] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [confirmarBorrar, setConfirmarBorrar] = useState(false);
+  // Publicar ya con notificación le llega a mucha gente: se confirma con el alcance a la vista.
+  const [confirmarPublicar, setConfirmarPublicar] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -156,7 +159,22 @@ export default function EditarAviso() {
       {notificar && !yaEnviada && <VistaPrevia titulo={titulo} cuerpo={cuerpo} />}
 
       <Mensaje texto={error} />
-      <Boton texto={textoBoton} icono={cuando.modo === 'programar' ? 'time' : 'send'} onPress={guardar} cargando={guardando} />
+      <Boton
+        texto={textoBoton}
+        icono={cuando.modo === 'programar' ? 'time' : 'send'}
+        onPress={() => (!editando && notificar && cuando.modo === 'ahora' ? setConfirmarPublicar(true) : guardar())}
+        cargando={guardando}
+      />
+      <Confirmacion
+        visible={confirmarPublicar}
+        titulo="¿Publicar y notificar ahora?"
+        detalle={`Les llega una notificación al celular a ${carrera ? `quienes estudian ${carreras.find((c) => c.id === carrera)?.nombre ?? 'esa carrera'}` : 'estudiantes de todas las carreras'} apenas lo publiques. La notificación no se puede retirar después.`}
+        textoBoton="Publicar y notificar"
+        icono="send"
+        cargando={guardando}
+        onConfirmar={() => { setConfirmarPublicar(false); void guardar(); }}
+        onCancelar={() => setConfirmarPublicar(false)}
+      />
       {editando && (
         <>
           {confirmarBorrar && <Mensaje texto="¿Seguro? El aviso desaparece de la app para todos. Tocá de nuevo para borrarlo." />}

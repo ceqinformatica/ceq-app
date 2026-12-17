@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularEstadisticas, etiquetaPeriodo, notasAprobadas } from '../estadisticas.ts';
+import { calcularEstadisticas, etiquetaPeriodo, notasAprobadas, optativasDeMas, textoFaltanOptativas } from '../estadisticas.ts';
 import type { IntentoFinal } from '../finales.ts';
 import type { EstadoEstudiante, Materia } from '../progreso.ts';
 
@@ -161,4 +161,19 @@ test('solo aplazos: el promedio general ya los cuenta aunque no haya aprobadas',
   const e = calcularEstadisticas(materias, grupos, est({ d: { estado: 'firmada' } }), [{ materiaId: 'd', nota: 1, periodo: '2026-1', llamado: 1 }]);
   assert.equal(e.promedio, 1);
   assert.equal(e.aplazos, 1);
+});
+
+test('Optativas de más y grupos nombrados en lo que falta (auditoría 16/12)', () => {
+  const g = (id: string, nombre: string, n: number) => ({ id, nombre, cantidadExigida: n });
+  // IQ 2018: 5 optativas aprobadas con un cupo de 4.
+  assert.equal(optativasDeMas({ optativas: [{ grupo: g('o', 'Optativas', 4), aprobadas: 5, exigidas: 4 }] }), 1);
+  assert.equal(optativasDeMas({ optativas: [{ grupo: g('o', 'Optativas', 4), aprobadas: 2, exigidas: 4 }] }), 0);
+  // Un solo grupo: como antes.
+  assert.equal(textoFaltanOptativas({ optativas: [{ grupo: g('o', 'Optativas', 3), aprobadas: 1, exigidas: 3 }] }), '2 optativas');
+  // IQ 2026: un idioma y dos optativas, no "3 optativas".
+  assert.equal(textoFaltanOptativas({ optativas: [
+    { grupo: g('i', 'Idioma', 1), aprobadas: 0, exigidas: 1 },
+    { grupo: g('o', 'Optativas', 2), aprobadas: 0, exigidas: 2 },
+  ] }), '1 de Idioma y 2 de Optativas');
+  assert.equal(textoFaltanOptativas({ optativas: [{ grupo: g('o', 'Optativas', 2), aprobadas: 2, exigidas: 2 }] }), null);
 });
