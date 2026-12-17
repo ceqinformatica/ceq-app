@@ -254,6 +254,9 @@ export default function Login() {
     cuerpo = (
       <>
         {campoCorreo}
+        {correo.trim() !== '' && !correoValido(correo) && (
+          <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Escribí tu correo completo, por ejemplo nombre@gmail.com.</Text>
+        )}
         <Boton
           texto="Enviar enlace"
           icono="send-outline"
@@ -263,7 +266,7 @@ export default function Login() {
             ejecutar(
               'recuperar',
               () => pedirRecuperarClave(correo),
-              `Si ${correo.trim()} tiene una cuenta, te llegó un correo. Abrí el enlace desde este mismo celular. Revisá también la carpeta de spam.`,
+              `Si existe una cuenta con ${correo.trim()}, te mandamos un correo con el enlace. Abrilo desde este mismo celular: en otro dispositivo no sirve. Si no aparece en unos minutos, revisá la carpeta de spam o pedí otro.`,
             )
           }
         />

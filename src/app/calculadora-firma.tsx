@@ -78,21 +78,6 @@ export default function CalculadoraFirma() {
   const textoSinLlegar = incumplidos.length
     ? `No llegás en ${incumplidos.map((k) => NOMBRE_REQUISITO[k]).join(' y ')}.${incumplidos.includes('teoria') && !soloLab ? ' Si todavía te queda algún parcial, agregalo y se recalcula.' : ''}`
     : soloLab ? 'Con esta nota no llegás al mínimo del laboratorio.' : 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.';
-  const color = llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
-  const fondo = llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
-  const titulo = !hayDatos ? 'Cargá algunas notas' : llegaPorNotas && faltaAsis ? 'Llegás por notas: falta tu asistencia' : llega ? '¡Llegás a la firma!' : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
-  const detalle = !hayDatos
-    ? 'Escribí las notas en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
-    : llegaPorNotas && faltaAsis
-      ? soloLab
-        ? `Con esta nota firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % de asistencia a laboratorio.`
-        : `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en laboratorio` : ''}.`
-    : llega
-      ? `Con lo que cargaste firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
-      : (sinLlegar
-        ? textoSinLlegar
-        : soloLab ? 'Escribí tu nota de laboratorio para ver el promedio.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
-
   // Lo escrito que no es un porcentaje no se cuenta: se avisa en vez de tratarlo como "Sin rendir".
   const malEscritos = [
     ...(soloLab ? [] : parcialesTodos.slice(0, casilleros).map((t, i) => (invalido(t) ? `Parcial ${i + 1}` : null))),
@@ -100,6 +85,25 @@ export default function CalculadoraFirma() {
     conLab !== 'no' && invalido(lab) ? 'Nota del laboratorio' : null,
     conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a laboratorio' : null,
   ].filter((x): x is string => x != null);
+  // Con un dato mal escrito el resultado es provisional: no se dice "¡Llegás a la firma!" como si fuera seguro.
+  const provisional = hayDatos && malEscritos.length > 0;
+  const color = provisional ? colores.gris : llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
+  const fondo = provisional ? fondos.grisFondo : llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
+  const titulo = !hayDatos ? 'Cargá algunas notas' : provisional ? 'Resultado provisional: revisá los datos' : llegaPorNotas && faltaAsis ? 'Llegás por notas: falta tu asistencia' : llega ? '¡Llegás a la firma!' : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
+  const detalle = !hayDatos
+    ? 'Escribí las notas en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
+    : llegaPorNotas && faltaAsis
+      ? soloLab
+        ? `Con esta nota firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % de asistencia a laboratorio.`
+        : `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en laboratorio` : ''}.`
+    : llega
+      ? provisional
+        ? `Sin contar lo que está mal escrito, firmarías con ${pct(prom)}. Corregilo para ver el resultado real.`
+        : `Con lo que cargaste firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
+      : (sinLlegar
+        ? textoSinLlegar
+        : soloLab ? 'Escribí tu nota de laboratorio para ver el promedio.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
+
 
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
 

@@ -537,6 +537,12 @@ function useEleccion(visible: boolean, mias: MateriaAgenda[], editando = false) 
 
 type PropsForm = { visible: boolean; datos?: DatosAgenda | null; onCursando: (ids: string[]) => void; onCerrar: () => void; onListo: () => void };
 
+/** "el lunes y el domingo", en el orden de la semana (así se ve qué días quedaron marcados). */
+const listaDias = (dias: number[]) => {
+  const n = [...dias].sort((x, y) => x - y).map((d) => DIAS[d - 1].toLowerCase());
+  return n.length === 1 ? `el ${n[0]}` : `el ${n.slice(0, -1).join(', el ')} y el ${n[n.length - 1]}`;
+};
+
 function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, onCursando, onCerrar, onListo }: PropsForm & {
   clase: HorarioDb | null; diaInicial: number; recordatoriosApagados: boolean;
 }) {
@@ -622,7 +628,7 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
       pie={eleccion.mostrar && datos ? undefined : (
         <>
           <Mensaje texto={error} />
-          <Boton texto={clase ? 'Guardar cambios' : dias.length > 1 ? `Agregar en ${dias.length} días` : 'Agregar al horario'} icono={clase ? 'checkmark' : 'add'} onPress={guardar} cargando={guardando} deshabilitado={!valido} />
+          <Boton texto={clase ? 'Guardar cambios' : dias.length > 3 ? `Agregar en ${dias.length} días` : dias.length > 1 ? `Agregar ${listaDias(dias)}` : 'Agregar al horario'} icono={clase ? 'checkmark' : 'add'} onPress={guardar} cargando={guardando} deshabilitado={!valido} />
         </>
       )}
     >
