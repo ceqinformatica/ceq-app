@@ -91,3 +91,18 @@ export function planDeshacer(copia: CopiaFirma, actual: EstadoActual): PlanDesha
     asistencias,
   };
 }
+
+/**
+ * Qué hacer antes del primer cambio de notas o asistencia, para que Deshacer
+ * vuelva de verdad a como estaba todo cuando se guardó la firma:
+ * - 'nada': no hay firma guardada.
+ * - 'usar-copia': ya hay una copia de esa firma.
+ * - 'armar-con-lista': la lista en pantalla está al día: la copia sale de ahí.
+ * - 'releer-y-armar': la lista no está al día (falló una relectura): hay que leer
+ *   la base antes de cambiar nada; si no se puede, el cambio no se hace.
+ */
+export function pasoAntesDeCambiar(a: { firma: number | null; copia: CopiaFirma | null; listaAlDia: boolean }): 'nada' | 'usar-copia' | 'armar-con-lista' | 'releer-y-armar' {
+  if (a.firma == null) return 'nada';
+  if (a.copia && Math.abs(a.copia.firma - a.firma) < 0.5) return 'usar-copia';
+  return a.listaAlDia ? 'armar-con-lista' : 'releer-y-armar';
+}

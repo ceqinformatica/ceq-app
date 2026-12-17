@@ -14,6 +14,11 @@ const clave = (materiaId: string) => `deshacer-firma:${materiaId}`;
 const enMemoria = new Map<string, CopiaFirma | null>();
 const claveMemoria = (materiaId: string) => `${usuarioCache() ?? 'demo'}:${materiaId}`;
 
+/** Al cerrar sesión: no queda nada en memoria de la cuenta anterior. */
+export function olvidarCopiasEnMemoria() {
+  enMemoria.clear();
+}
+
 export async function leerCopiaFirma(materiaId: string): Promise<CopiaFirma | null> {
   if (enMemoria.has(claveMemoria(materiaId))) return enMemoria.get(claveMemoria(materiaId)) ?? null;
   const guardada = await leerCache<CopiaFirma | null>(clave(materiaId));

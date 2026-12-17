@@ -10,7 +10,8 @@ import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-f
 import { CampoAsistencia, type EstadoPendiente } from '../../components/asistencia-porcentaje';
 import { Confirmacion } from '../../components/Confirmacion';
 import { aplicarDeshacer, borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
-import { planDeshacer, type CopiaFirma } from '../../lib/deshacer-firma';
+import { pasoAntesDeCambiar, planDeshacer, type CopiaFirma } from '../../lib/deshacer-firma';
+import { trasErrorDeLectura } from '../../lib/relectura';
 import { faltaLaboratorio } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
@@ -131,8 +132,11 @@ export default function DetalleMateria() {
   const estimar = verParciales || (vista === 'finales' && !seminario);
   // Las evaluaciones cargadas, para la lista de la pestaña Parciales.
   // Estados explícitos: cargando (null o de otra materia), lista, o error con reintento.
-  const [evaluaciones, setEvaluaciones] = useState<{ id: string; lista: EvaluacionDb[] | null; error?: string; asistencia?: AsistenciaDb | null; asistenciaLab?: AsistenciaDb | null } | null>(null);
+  // desactualizada: la última relectura falló y esto es lo de antes (se ve, pero no se usa para escribir).
+  const [evaluaciones, setEvaluaciones] = useState<{ id: string; lista: EvaluacionDb[] | null; error?: string; desactualizada?: string; asistencia?: AsistenciaDb | null; asistenciaLab?: AsistenciaDb | null } | null>(null);
   const [intentoEvaluaciones, setIntentoEvaluaciones] = useState(0);
+  // Reintentar tocado: gira hasta que la relectura termine (bien o mal).
+  const [releyendo, setReleyendo] = useState(false);
   // Hoja de evaluación abierta: una para editar o 'nueva'.
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
   // Con qué tipo arranca la evaluación nueva (Regu o Recu directos).
@@ -185,16 +189,28 @@ export default function DetalleMateria() {
     // de la firma, o desde un render anterior que esta función todavía no ve (la memoria se
     // actualiza en el acto al guardar la copia).
     const hay = await leerCopiaFirma(id).catch(() => null);
-    if (hay && Math.abs(hay.firma - firmaRespaldo) < 0.5) {
+    const listaAlDia = evaluaciones?.id === id && !!evaluaciones.lista && !evaluaciones.desactualizada;
+    const paso = pasoAntesDeCambiar({ firma: firmaRespaldo, copia: hay, listaAlDia });
+    if (paso === 'nada') return;
+    if (paso === 'usar-copia') {
       setCopia({ id, valor: hay });
       return;
     }
-    if (evaluaciones?.id !== id || !evaluaciones.lista) return;
-    const nueva: CopiaFirma = { firma: firmaRespaldo, evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null };
+    let nueva: CopiaFirma;
+    if (paso === 'armar-con-lista') {
+      nueva = { firma: firmaRespaldo, evaluaciones: evaluaciones!.lista!, asistencia: evaluaciones!.asistencia ?? null, asistenciaLab: evaluaciones!.asistenciaLab ?? null };
+    } else {
+      // La lista en pantalla puede no estar al día: la copia sale de la base. Si no se puede
+      // leer, el cambio no se hace (el formulario queda abierto y el campo conserva lo escrito).
+      const f = malla ? await cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas }).then((m) => m.get(id)).catch(() => undefined) : undefined;
+      if (!f) throw new Error('No pudimos leer tus notas para poder deshacer este cambio. Revisá tu conexión y probá de nuevo.');
+      setEvaluaciones({ id, lista: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null });
+      nueva = { firma: firmaRespaldo, evaluaciones: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null };
+    }
     setCopia({ id, valor: nueva });
     await guardarCopiaFirma(id, nueva);
   };
-  const plan = copiaActual && evaluaciones?.id === id && evaluaciones.lista
+  const plan = copiaActual && evaluaciones?.id === id && evaluaciones.lista && !evaluaciones.desactualizada
     ? planDeshacer(copiaActual, { evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null })
     : null;
   const [confirmarDeshacerCambios, setConfirmarDeshacerCambios] = useState(false);
@@ -215,9 +231,16 @@ export default function DetalleMateria() {
       setCopia({ id, valor: null });
       // Lo deshecho se lee antes de volver a habilitar los campos: si no, un cambio en ese
       // momento armaría la copia con la asistencia de antes de deshacer.
+      // Va aparte: si solo falla la relectura, lo deshecho ya quedó y no se avisa como error de Deshacer.
       if (malla) {
-        const f = (await cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })).get(id);
-        if (f) setEvaluaciones({ id, lista: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null });
+        const deshecho = copiaActual;
+        try {
+          const f = (await cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })).get(id);
+          if (f) setEvaluaciones({ id, lista: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null });
+        } catch {
+          // Sin poder releer: lo que quedó en la base es lo de la copia que se acaba de restaurar.
+          if (deshecho) setEvaluaciones({ id, lista: deshecho.evaluaciones, asistencia: deshecho.asistencia, asistenciaLab: deshecho.asistenciaLab });
+        }
       }
       vibrar('exito');
       setConfirmarDeshacerCambios(false);
@@ -240,6 +263,7 @@ export default function DetalleMateria() {
     cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })
       .then((firmas) => {
         if (!vivo) return;
+        setReleyendo(false);
         const f = firmas.get(id);
         setEvaluaciones({ id, lista: f?.evaluacionesDb ?? [], asistencia: f?.asistencia ?? null, asistenciaLab: f?.asistenciaLab ?? null });
         if (!f) {
@@ -279,7 +303,12 @@ export default function DetalleMateria() {
       })
       .catch((e) => {
         if (!vivo) return;
-        setEvaluaciones({ id, lista: null, error: textoError(e, 'No pudimos cargar tus evaluaciones.') });
+        setReleyendo(false);
+        // Si ya había notas cargadas de esta materia (una relectura tras guardar o deshacer,
+        // por ejemplo sin conexión), se dejan como están: no se desmontan los campos ni se
+        // pierde lo escrito. El error con Reintentar es solo para la primera carga.
+        setEvaluaciones((prev) => trasErrorDeLectura(prev, id, (p) => p.lista != null, { id, lista: null, error: textoError(e, 'No pudimos cargar tus evaluaciones.') }, textoError(e, 'No pudimos actualizar tus notas.')));
+        // La firma calculada sí se descarta: con datos que pueden no estar al día no se ofrece guardarla.
         if (estimar) setFirmaEstimada({ id, valor: null, error: true });
       });
     return () => {
@@ -605,6 +634,13 @@ export default function DetalleMateria() {
       {verParciales && (
         <>
           <Seccion icono="document-text-outline" accion={evaluaciones?.id === materia.id && evaluaciones.lista ? { texto: '+ Agregar', onPress: () => agregar() } : undefined}>Firma</Seccion>
+          {/* La última relectura falló: lo que se ve puede no estar al día, y la firma no se ofrece hasta releer. */}
+          {evaluaciones?.id === materia.id && evaluaciones.desactualizada ? (
+            <View style={{ marginBottom: espacio.s }}>
+              <Mensaje tipo="info" texto={`${evaluaciones.desactualizada} Lo que ves puede no estar al día: hasta que se actualice no se puede guardar la firma ni deshacer cambios.`} />
+              <Boton texto="Reintentar" variante="fantasma" compacto icono="refresh" cargando={releyendo} onPress={() => { setReleyendo(true); setIntentoEvaluaciones((n) => n + 1); }} estilo={{ alignSelf: 'flex-start' }} />
+            </View>
+          ) : null}
           {/* Resumen en una línea: qué está cargado y si la firma ya está. */}
           {evaluaciones?.id === materia.id && evaluaciones.lista != null && evaluaciones.lista.length > 0 && (() => {
             const parciales = evaluaciones.lista!.filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
@@ -743,7 +779,7 @@ export default function DetalleMateria() {
             const puede = !!f && !f.error && f.valor != null && !!f.puede && !asistenciaPendiente;
             const motivo = asistenciaPendiente ? textoPendiente
               : !f ? 'Calculando tu firma…'
-              : f.error ? 'No pudimos calcular tu firma ahora. Revisá tu conexión y volvé a entrar.'
+              : f.error ? 'No pudimos calcular tu firma ahora. Revisá tu conexión y probá de nuevo.'
               : f.valor == null ? `Cargá todas tus notas${esSoloLaboratorio(materia) ? ' del laboratorio' : materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`
               : f.faltaAsistencia ? 'Tus notas alcanzan, pero la asistencia que pusiste no llega al mínimo. Revisala arriba para poder guardar la firma.'
               : f.completa ? 'Con estas notas todavía no llegás al mínimo para la firma.'
@@ -895,7 +931,7 @@ export default function DetalleMateria() {
             firma={firmaGuardada ?? (firmaEstimada?.id === materia.id ? firmaEstimada.valor : null)}
             estimada={firmaGuardada == null}
             aviso={firmaGuardada == null && firmaEstimada?.id === materia.id ? firmaEstimada.aviso : undefined}
-            sinDatos={firmaEstimada?.id !== materia.id ? 'Calculando…' : 'No pudimos calcularlo ahora. Revisá tu conexión y volvé a entrar.'}
+            sinDatos={firmaEstimada?.id !== materia.id ? 'Calculando…' : 'No pudimos calcularlo ahora. Revisá tu conexión y probá de nuevo.'}
             // Sin firma guardada ni parciales cargados: deja escribir con cuánto firmó.
             onGuardarFirma={firmaGuardada == null && (firmaEstimada?.id !== materia.id || firmaEstimada.error) ? undefined : guardarFirmaAhora}
           />
