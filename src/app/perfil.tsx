@@ -7,7 +7,6 @@ import { useSesion } from '../context/SesionProvider';
 import { db, MODO_DEMO } from '../datos/demo';
 import { eliminarCuenta, salir } from '../lib/auth';
 import { CORREO_CONTACTO } from '../lib/legal';
-import { confirmarAccion } from '../lib/confirmar';
 import { Confirmacion } from '../components/Confirmacion';
 import { HojaGlosario } from '../components/Glosario';
 import { registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
@@ -346,7 +345,7 @@ export default function Perfil() {
         onConfirmar={borrarDeVerdad}
       />
       <Text style={{ fontFamily: fuentes.regular, fontSize: 11.5, color: colores.textoTenue, textAlign: 'center', marginTop: espacio.l }}>
-        Portal CEQ · Centro de Estudiantes de Química{VERSION_APP ? `\nVersión ${VERSION_APP}` : ''}
+        Portal CEQ - Centro de Estudiantes de Química{VERSION_APP ? `\nVersión ${VERSION_APP}` : ''}
       </Text>
     </Pantalla>
   );
