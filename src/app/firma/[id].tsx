@@ -321,7 +321,7 @@ export default function Parciales() {
         <>
           <Seccion>Volver a cursar</Seccion>
           <Tarjeta>
-            <VolverACursar materiaId={materia.id} anioPlan={datos.anioPlan} motivo="Con estas notas ya no llegás a la firma." onHecho={recargar} />
+            <VolverACursar materiaId={materia.id} conLaboratorio={!!materia.tiene_laboratorio || !!datos.asistenciaLab} anioPlan={datos.anioPlan} motivo="Con estas notas ya no llegás a la firma." onHecho={recargar} />
           </Tarjeta>
         </>
       )}
