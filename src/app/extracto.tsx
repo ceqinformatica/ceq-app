@@ -4,7 +4,7 @@ import { conSelectorPropio } from '../lib/selector-propio';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { nombreNivel, nota as fmtNota } from '../components/academico';
 import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
@@ -91,9 +91,11 @@ export default function ImportarExtracto() {
   const lecturas = useRef(0);
 
   /** Lee lo guardado en la app para comparar el promedio. Si llega una lectura más nueva, la vieja se descarta. */
-  const releerGuardado = async () => {
+  const releerGuardado = async (conservar = false) => {
     const yo = ++lecturas.current;
-    setGuardado(null);
+    // Con `conservar`, lo que se ve queda en pantalla hasta que llega lo nuevo: así el lector de
+    // pantalla no pierde el foco al quitar aplazos.
+    if (!conservar) setGuardado(null);
     setErrorComparar(null);
     setMarcados(new Set());
     setLeyendoGuardado(true);
@@ -193,8 +195,10 @@ export default function ImportarExtracto() {
         } catch (e) {
           fallo = textoError(e, 'No pudimos quitar los aplazos.');
         }
-        await releerGuardado();
-        if (fallo) setErrorComparar(fallo);
+        await releerGuardado(true);
+        // Si además falló la relectura, se muestran los dos errores (no se tapa el segundo).
+        if (fallo) setErrorComparar((relectura) => (relectura ? `${fallo} ${relectura}` : fallo));
+        AccessibilityInfo.announceForAccessibility(fallo ?? (n === 1 ? 'Se quitó el aplazo.' : `Se quitaron ${n} aplazos.`));
         setQuitando(false);
       },
     );
@@ -294,7 +298,7 @@ export default function ImportarExtracto() {
             importando={importando}
             error={error}
             comparacion={comparacionPrevia}
-            comparando={leyendoGuardado}
+            comparando={leyendoGuardado && !comparacionPrevia}
             errorComparar={errorComparar}
             onReintentarComparar={() => void releerGuardado()}
             onSumar={sumarFilas}
@@ -325,7 +329,7 @@ export default function ImportarExtracto() {
                 onQuitar={() => pedirQuitarAplazos(comparacionFinal)}
               />
             )}
-            <EstadoComparacion comparando={leyendoGuardado} error={errorComparar} onReintentar={() => void releerGuardado()} />
+            <EstadoComparacion comparando={leyendoGuardado && !comparacionFinal} error={errorComparar} onReintentar={() => void releerGuardado()} />
           </Listo>
         )}
         {(paso.tipo === 'revision' || paso.tipo === 'conflictos') && <View style={{ height: 150 + insets.bottom }} />}
@@ -729,11 +733,14 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
       : null;
 
   // Quitar aplazos: solo después de importar y solo si el EALU lista aplazos y todos quedaron en una materia.
-  const porQueNoQuitar = !c.aplazosDeMas.length || c.puedeQuitarAplazos
-    ? null
-    : !c.ealuTraeAplazos
-      ? 'Tu extracto no trae aplazos, así que no sabemos si el EALU los lista: no te proponemos quitar ninguno. Si alguno lo cargaste por error, borralo desde Finales.'
-      : 'Hay aplazos del EALU que no quedaron en ninguna materia de tu malla, así que no podemos saber cuáles de los tuyos sobran. Revisalos desde Finales.';
+  const textosNoQuitar: Record<NonNullable<ComparacionPromedio['motivoNoQuitar']>, string> = {
+    ealuSinAplazos: 'Tu extracto no trae aplazos, así que no sabemos si el EALU los lista: no te proponemos quitar ninguno. Si alguno lo cargaste por error, borralo desde Finales.',
+    aplazosSinUbicar: 'Hay aplazos del EALU que no quedaron en ninguna materia de tu malla, así que no podemos saber cuáles de los tuyos sobran. Revisalos desde Finales.',
+    filasSinLeer: 'Hay filas del extracto que no pudimos leer, y alguna puede ser uno de esos aplazos: no te proponemos quitar ninguno. Revisalos desde Finales.',
+    formulaDesconocida: 'El promedio del EALU no cuadra con sus propias filas, así que no podemos saber cuáles de tus aplazos sobran. Revisalos desde Finales.',
+    yaCoincide: 'Tu promedio ya coincide con el del EALU contando esos aplazos: si quitás alguno, dejaría de coincidir. Si igual alguno lo cargaste por error, borralo desde Finales.',
+  };
+  const porQueNoQuitar = c.aplazosDeMas.length && c.motivoNoQuitar ? textosNoQuitar[c.motivoNoQuitar] : null;
   const quitar = final && c.puedeQuitarAplazos && onQuitar && marcados && onMarcar ? (
     <QuitarAplazos aplazos={c.aplazosDeMas} porId={porId} marcados={marcados} onMarcar={onMarcar} onMarcarTodos={onMarcarTodos} onQuitar={onQuitar} quitando={!!quitando} />
   ) : null;
@@ -748,26 +755,30 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
       ? ` ${c.formula === 'sin' ? 'El EALU no cuenta los aplazos' : 'El EALU coincide con tu promedio sin aplazos'}: con tus aplazos cargados, tu promedio con aplazos es ${fmtNota(c.appConAplazos)}.`
       : '';
     return (
-      <View accessibilityLiveRegion="polite">
+      <View>
         <Mensaje
           tipo="exito"
           titulo={final ? 'Tu promedio coincide con el del EALU' : 'Tu promedio va a coincidir con el del EALU'}
           texto={`${fmtNota(c.ealu)} en los dos (${tipoApp}).${extra}`}
         />
+        {final && porQueNoQuitar && c.motivoNoQuitar !== 'ealuSinAplazos' && <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>{porQueNoQuitar}</Text>}
         {quitar}
       </View>
     );
   }
 
   return (
-    <View accessibilityLiveRegion="polite">
+    <View>
       <Seccion>{final ? 'Tu promedio y el del EALU' : 'Cómo va a quedar tu promedio'}</Seccion>
       <Tarjeta>
-        <View style={{ flexDirection: 'row' }}>
-          <Dato valor={fmtNota(c.ealu)} etiqueta="EALU" color={colores.marino} />
-          <Dato valor={fmtNota(c.app)} etiqueta={`App, ${tipoApp}`} />
+        {/* Solo el resumen se anuncia al cambiar: no toda la tarjeta (en Android se releería al marcar cada casilla). */}
+        <View accessibilityLiveRegion="polite">
+          <View style={{ flexDirection: 'row' }}>
+            <Dato valor={fmtNota(c.ealu)} etiqueta="EALU" color={colores.marino} />
+            <Dato valor={fmtNota(c.app)} etiqueta={`App, ${tipoApp}`} />
+          </View>
+          <Text style={[s.filaTitulo, { marginTop: espacio.m }]}>No coinciden. Esto es lo que vemos distinto:</Text>
         </View>
-        <Text style={[s.filaTitulo, { marginTop: espacio.m }]}>No coinciden. Esto es lo que vemos distinto:</Text>
         {(motivos.length ? motivos : ['No encontramos la diferencia en tus materias: puede que el EALU calcule el promedio de otra forma o redondee distinto.']).map((m) => (
           <Text key={m} style={[s.cuerpo, { marginTop: espacio.s }]}>{`- ${m}`}</Text>
         ))}
@@ -808,7 +819,7 @@ function QuitarAplazos({ aplazos, porId, marcados, onMarcar, onMarcarTodos, onQu
     <>
       <Seccion>Aplazos que el EALU no tiene</Seccion>
       <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
-        Marcá solo los que cargaste por error. {hayAnteriores ? 'Los de una cursada anterior pueden ser reales aunque el EALU no los muestre.' : ''}
+        {hayAnteriores ? 'Marcá solo los que cargaste por error. Los de una cursada anterior pueden ser reales aunque el EALU no los muestre.' : 'Marcá solo los que cargaste por error.'}
       </Text>
       {aplazos.map((a) => {
         const marcada = marcados.has(a.id);

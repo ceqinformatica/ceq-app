@@ -463,12 +463,21 @@ export interface ComparacionPromedio {
   /** Filas del PDF que no se pudieron leer, más las que faltan en la numeración de un nivel completo. */
   noLeidas: number;
   /**
-   * Se puede ofrecer quitar los aplazos de más solo si el EALU lista
-   * aplazos y cada aplazo del EALU quedó en una materia del plan: si una
-   * fila de aplazo no tiene materia, el aplazo guardado que le corresponde
-   * parecería "de más" sin serlo.
+   * Se puede ofrecer quitar los aplazos de más solo si no hay ningún motivo
+   * para dudar de que sobran (ver `motivoNoQuitar`).
    */
   puedeQuitarAplazos: boolean;
+  /**
+   * Por qué no se ofrece quitar los aplazos de más (null si se puede, o si no hay):
+   * - 'ealuSinAplazos': el extracto no trae aplazos; no se sabe si el EALU los lista.
+   * - 'aplazosSinUbicar': una fila de aplazo del EALU no quedó en ninguna materia
+   *   del plan, así que el aplazo guardado que le corresponde parecería de más.
+   * - 'filasSinLeer': hay filas que no se pudieron leer o que faltan en la
+   *   numeración; una de ellas puede ser el aplazo que "sobra".
+   * - 'formulaDesconocida': el promedio del EALU no cuadra con sus propias filas.
+   * - 'yaCoincide': el promedio ya coincide contando esos aplazos; quitar uno lo rompería.
+   */
+  motivoNoQuitar: 'ealuSinAplazos' | 'aplazosSinUbicar' | 'filasSinLeer' | 'formulaDesconocida' | 'yaCoincide' | null;
 }
 
 const promedioDe = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null);
@@ -541,14 +550,11 @@ export function compararPromedios(params: {
   // guardados sin fecha y por último cualquiera. Los guardados que sobran no están en el EALU.
   const aplazosDeMas: AplazoDeMas[] = [];
   const aplazosQueFaltan: number[] = [];
-  let aplazosSinMateria = 0;
   const filasAplazo = new Map<string, number[]>();
   renglones.forEach((r, i) => {
     if (r.fila.nota == null || r.fila.nota >= 2) return;
-    if (!r.materiaId || !delPlan.has(r.materiaId)) {
-      aplazosQueFaltan.push(i);
-      aplazosSinMateria++;
-    } else filasAplazo.set(r.materiaId, [...(filasAplazo.get(r.materiaId) ?? []), i]);
+    if (!r.materiaId || !delPlan.has(r.materiaId)) aplazosQueFaltan.push(i);
+    else filasAplazo.set(r.materiaId, [...(filasAplazo.get(r.materiaId) ?? []), i]);
   });
   const conAplazos = new Set([...filasAplazo.keys(), ...despues.filter((f) => f.nota < 2).map((f) => f.materia_id)]);
   for (const m of conAplazos) {
@@ -588,6 +594,16 @@ export function compararPromedios(params: {
     })
     .map((m) => m.id);
 
+  const noLeidas = extracto.noLeidas.length + (extracto.saltos?.length ?? 0);
+  const coincide = mismoPromedio(extracto.promedio, app);
+  const motivoNoQuitar: ComparacionPromedio['motivoNoQuitar'] = !aplazosDeMas.length ? null
+    : !ealuTraeAplazos ? 'ealuSinAplazos'
+      : aplazosQueFaltan.length ? 'aplazosSinUbicar'
+        : noLeidas ? 'filasSinLeer'
+          : formula == null ? 'formulaDesconocida'
+            : coincide && comparaCon === 'con' ? 'yaCoincide'
+              : null;
+
   return {
     ealu: extracto.promedio,
     formula,
@@ -596,13 +612,14 @@ export function compararPromedios(params: {
     appSinAplazos: prom.sinAplazos,
     app,
     comparaCon,
-    coincide: mismoPromedio(extracto.promedio, app),
+    coincide,
     aplazosDeMas,
     aplazosQueFaltan: aplazosQueFaltan.sort((a, b) => a - b),
     aprobadasQueFaltan,
     aprobadasSoloEnApp,
     conservadas: plan?.conservadas ?? 0,
-    noLeidas: extracto.noLeidas.length + (extracto.saltos?.length ?? 0),
-    puedeQuitarAplazos: ealuTraeAplazos && aplazosDeMas.length > 0 && aplazosQueFaltan.length === 0 && aplazosSinMateria === 0,
+    noLeidas,
+    puedeQuitarAplazos: aplazosDeMas.length > 0 && motivoNoQuitar == null,
+    motivoNoQuitar,
   };
 }

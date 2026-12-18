@@ -157,6 +157,8 @@ test('dos aplazos iguales de la misma materia se cargan los dos, y al reimportar
 // ---------------------------------------------------------------- aplazos del EALU
 // Extracto sintético: todavía no hay un extracto real con aplazos (falta probarlo con uno).
 const conAplazos = readFileSync(new URL('./fixtures/extracto-ealu-aplazos.txt', import.meta.url), 'utf8');
+/** El mismo extracto sin la fila que no se entiende (AUS). */
+const sinAus = conAplazos.split('\n').filter((l) => !/AUSENTE/.test(l)).join('\n');
 const MALLA = [
   { id: 's1', nombre: 'Seminario I' },
   { id: 'qg', nombre: 'Química General' },
@@ -272,8 +274,11 @@ test('aplazos cargados a mano que el EALU no tiene: los dice y se pueden quitar'
   const c = compararAntes(conAplazos, finales, []);
   assert.equal(c.coincide, false);
   assert.deepEqual(c.aplazosDeMas.map((a) => a.id).sort(), ['x1', 'x2']);
-  // El EALU lista aplazos y todos tienen materia: se puede ofrecer quitarlos.
-  assert.equal(c.puedeQuitarAplazos, true);
+  // Con la fila AUS sin leer, no se ofrece quitar: podría ser uno de esos aplazos.
+  assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'filasSinLeer']);
+  // Sin filas sin leer, el EALU lista aplazos y todos tienen materia: se puede ofrecer quitarlos.
+  const limpio = compararAntes(sinAus, finales, []);
+  assert.deepEqual([limpio.puedeQuitarAplazos, limpio.motivoNoQuitar], [true, null]);
   // Sin esos dos, vuelve a coincidir.
   const sinEsos = compararAntes(conAplazos, [fin('x3', 'c1', 1)], []);
   assert.equal(sinEsos.coincide, true);
@@ -306,7 +311,7 @@ test('el caso de los 15 aplazos: el EALU sin aplazos coincide con el promedio si
   assert.equal(c.coincide, true);
   assert.equal(c.aplazosDeMas.length, 15);
   // El EALU no trae aplazos: no se sabe si los lista, así que no se ofrece quitar ninguno.
-  assert.equal(c.puedeQuitarAplazos, false);
+  assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'ealuSinAplazos']);
 });
 
 test('el EALU que no cuenta los aplazos se reconoce aunque los liste', () => {
@@ -363,7 +368,7 @@ test('una fila de aplazo sin materia: no se ofrece quitar el aplazo guardado que
   const c = compararPromedios({ extracto: leerExtracto(conAplazos), renglones: r, materias: malla, finales, estados: [], plan });
   assert.deepEqual(c.aplazosDeMas.map((a) => a.id), ['y1']);
   assert.ok(c.aplazosQueFaltan.length > 0);
-  assert.equal(c.puedeQuitarAplazos, false);
+  assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'aplazosSinUbicar']);
 });
 
 test('los aplazos de una cursada anterior se marcan como tales', () => {
@@ -414,4 +419,38 @@ test('empate de fórmula: si la app da lo mismo con y sin aplazos, se compara co
   assert.equal(c.puedeQuitarAplazos, false);
   // Si el EALU trae aplazos y su promedio coincide con el de sus filas con aplazos, gana 'con'.
   assert.equal(compararAntes(conAplazos, [], []).formula, 'con');
+});
+
+test('una fila ilegible en un nivel completo: su aplazo parece de más, pero no se ofrece quitarlo', () => {
+  // Caso del auditor: tres filas de Cálculo I (1, una ilegible y 4) y los tres finales guardados bien.
+  const ealu = [
+    '                 PRIMER NIVEL (COMPLETO)',
+    '1)  Calculo I                          02/03/2024   10001      1   (UNO)',
+    '1)  Calculo I                          02/07/2024   10002      ?   (EN BLANCO)',
+    '1)  Calculo I                          10/12/2024   10003      4   (CUATRO)',
+    '   PROMEDIO: 2.00',
+  ].join('\n');
+  const finales = [fin('g1', 'c1', 1, '2024-03-02', 'extracto'), fin('g2', 'c1', 1, '2024-07-02'), fin('g3', 'c1', 4, '2024-12-10', 'extracto')];
+  const c = compararAntes(ealu, finales, [aprobada('c1', 4)]);
+  assert.equal(c.noLeidas, 1);
+  // El aplazo de la fila ilegible (g2) parece de más y el promedio coincide por casualidad (1, 1, 4 → 2)…
+  assert.deepEqual(c.aplazosDeMas.map((a) => a.id), ['g2']);
+  // …pero no se ofrece quitarlo.
+  assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'filasSinLeer']);
+});
+
+test('si el promedio ya coincide contando los aplazos, no se ofrece quitarlos', () => {
+  // EALU con aplazos (1 y 3 → 2); en la app hay un aplazo más y el promedio igual coincide porque falta otro.
+  const ealu = '1)  Fisica I   20/12/2024   1   1   (UNO)\n2)  Fisica I   20/02/2025   2   3   (TRES)\n   PROMEDIO: 2.00\n';
+  const c = compararAntes(ealu, [fin('h1', 'qg', 1), fin('h2', 'qg', 3)], [aprobada('qg', 3)]);
+  assert.equal(c.coincide, true);
+  assert.deepEqual(c.aplazosDeMas.map((a) => a.id), ['h1']);
+  assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'yaCoincide']);
+});
+
+test('si el promedio del EALU no cuadra con sus filas, no se ofrece quitar', () => {
+  const ealu = '1)  Fisica I   20/12/2024   1   1   (UNO)\n2)  Fisica I   20/02/2025   2   3   (TRES)\n   PROMEDIO: 3.70\n';
+  const c = compararAntes(ealu, [fin('j1', 'qg', 1)], []);
+  assert.equal(c.formula, null);
+  assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'formulaDesconocida']);
 });
