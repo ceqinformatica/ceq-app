@@ -36,7 +36,7 @@ export const PASOS_TUTORIAL: readonly PasoTutorial[] = [
     id: 'mover',
     icono: 'resize-outline',
     titulo: 'Moverte y acercar',
-    texto: 'Arrastrá con un dedo para moverte y pellizcá con dos para acercar o alejar. También tenés los botones + y − y el botón de la esquina para ver toda la carrera.',
+    texto: 'Arrastrá con un dedo para moverte y pellizcá con dos para acercar o alejar. También tenés los botones + y −, el de ver toda la carrera y la lupa para buscar una materia por nombre.',
   },
 ];
 
