@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Text, View } from 'react-native';
-import { cuando, momento, rango, type CategoriaCalendario, type EventoCalendario } from '../lib/calendario';
+import { cuando, esFechaTentativa, momento, rango, type CategoriaCalendario, type EventoCalendario } from '../lib/calendario';
 import { colores, crearEstilos, espacio, fondos, fuentes } from '../tema';
 import { s, type NombreIcono } from './ui';
 
@@ -38,6 +38,7 @@ export function FilaCalendario({ e, hoy, ultima, onPress }: { e: EventoCalendari
           <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={3}>{e.titulo}</Text>
         </View>
         <Text style={[s.filaDetalle, { marginTop: 2 }]}>{detalle}</Text>
+        {esFechaTentativa(e) ? <Text style={[s.filaDetalle, { marginTop: 2, fontFamily: fuentes.semibold, color: colores.amarillo }]}>Fecha tentativa: falta que la facultad la confirme</Text> : null}
         {e.detalle ? <Text style={[s.filaDetalle, { marginTop: 2, color: colores.amarillo }]}>{e.detalle}</Text> : null}
       </View>
       <Text style={[est.cuando, ahora && { color: colores.verde }]}>{cuando(e, hoy)}</Text>
@@ -45,7 +46,7 @@ export function FilaCalendario({ e, hoy, ultima, onPress }: { e: EventoCalendari
     </View>
   );
   return onPress ? (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${e.titulo}, ${detalle}`}>{contenido}</Pressable>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${e.titulo}, ${detalle}${esFechaTentativa(e) ? ', fecha tentativa' : ''}`}>{contenido}</Pressable>
   ) : (
     <View accessible accessibilityLabel={`${e.titulo}, ${detalle}, ${cuando(e, hoy)}`}>{contenido}</View>
   );

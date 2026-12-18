@@ -2,8 +2,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { Animated, Modal, Pressable, Text, View } from 'react-native';
 import { useTema } from '../context/TemaProvider';
-import { PASOS_TUTORIAL } from '../lib/tutorial-diagrama';
-import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../tema';
+import { PASOS_TUTORIAL, type MuestraTutorial } from '../lib/tutorial-diagrama';
+import { colores, coloresEstado, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../tema';
 import { useEntradaFlotante } from './movimiento';
 import { Boton } from './ui';
 
@@ -36,6 +36,16 @@ export function TutorialDiagrama({ visible, onCerrar }: { visible: boolean; onCe
           </View>
           <Text style={est.titulo} accessibilityRole="header">{p.titulo}</Text>
           <Text style={est.texto} accessibilityLiveRegion="polite">{p.texto}</Text>
+          {p.muestras && (
+            <View style={est.muestras}>
+              {p.muestras.map((m) => (
+                <View key={m.tipo} style={est.muestra} accessible accessibilityLabel={m.texto}>
+                  <Muestra tipo={m.tipo} />
+                  <Text style={est.muestraTexto}>{m.texto}</Text>
+                </View>
+              ))}
+            </View>
+          )}
           <View style={est.puntos} accessibilityLabel={`Paso ${paso + 1} de ${PASOS_TUTORIAL.length}`}>
             {PASOS_TUTORIAL.map((x, i) => (
               <View key={x.id} style={[est.punto, i === paso && est.puntoActivo]} />
@@ -55,7 +65,33 @@ export function TutorialDiagrama({ visible, onCerrar }: { visible: boolean; onCe
   );
 }
 
+/** Una caja chiquita con el mismo estilo que en el diagrama. */
+function Muestra({ tipo }: { tipo: MuestraTutorial }) {
+  const base = est.caja;
+  const icono = { aprobada: 'checkmark', firmada: 'create-outline', cursando: 'time-outline', pendiente: 'lock-open-outline', recursar: 'refresh', bloqueada: 'lock-closed', optativa: 'bookmark' } as const;
+  const estilo = {
+    aprobada: { backgroundColor: fondos.celesteMarca },
+    firmada: { backgroundColor: fondos.superficieBlanca, borderWidth: 3, borderColor: coloresEstado.firmada.borde },
+    cursando: { backgroundColor: coloresEstado.cursando.fondo, borderWidth: 2.5, borderColor: coloresEstado.cursando.borde },
+    pendiente: { backgroundColor: fondos.superficieBlanca, borderWidth: 2.5, borderColor: colores.marino, borderStyle: 'dashed' as const },
+    // En el diagrama la caja queda como está y cambia el ícono.
+    recursar: { backgroundColor: fondos.superficieBlanca, borderWidth: 2.5, borderColor: colores.marino, borderStyle: 'dashed' as const },
+    bloqueada: { backgroundColor: fondos.grisFondo },
+    optativa: { backgroundColor: fondos.optativaFondo, borderWidth: 2.5, borderColor: colores.optativa, borderStyle: 'dashed' as const },
+  }[tipo];
+  const color = tipo === 'aprobada' ? colores.blanco : tipo === 'bloqueada' ? colores.textoTenue : tipo === 'optativa' ? colores.optativa : colores.marino;
+  return (
+    <View style={[base, estilo]}>
+      <Ionicons name={icono[tipo]} size={14} color={color} />
+    </View>
+  );
+}
+
 const est = crearEstilos(() => ({
+  muestras: { alignSelf: 'stretch', gap: 6, marginTop: espacio.m },
+  muestra: { flexDirection: 'row', alignItems: 'center', gap: espacio.m },
+  muestraTexto: { fontFamily: fuentes.medium, fontSize: 14, color: colores.texto },
+  caja: { width: 44, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   pantalla: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: espacio.xl },
   velo: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(6, 22, 34, 0.55)' },
   tarjeta: { width: '100%', maxWidth: 380, backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl + 4, padding: espacio.xl, alignItems: 'center', ...sombras.media },

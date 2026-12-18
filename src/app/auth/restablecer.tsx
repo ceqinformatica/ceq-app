@@ -6,7 +6,7 @@ import { BarraSuperior, Boton, Campo, EvitaTeclado, Mensaje, Pantalla, s } from 
 import { useSesion } from '../../context/SesionProvider';
 import { MODO_DEMO } from '../../datos/demo';
 import { cambiarClave, canjearCodigo, confirmarConClave } from '../../lib/auth';
-import { CLAVE_MINIMA, metodosDeCuenta, problemaClaveNueva, traducirErrorClave } from '../../lib/recuperacion';
+import { CLAVE_MINIMA, metodosDeCuenta, avisosClaveEnVivo, problemaClaveNueva, traducirErrorClave } from '../../lib/recuperacion';
 import { colores, espacio, fondos, texto } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
@@ -54,6 +54,8 @@ export default function Restablecer() {
   const fallo = estado === 'error' || (errorInicial != null && estado !== 'listo') || sinCuenta;
   const correo = MODO_DEMO ? 'estudiante@ejemplo.com' : metodosDeCuenta(sesion?.user).correo;
 
+  // Lo que se avisa junto a cada campo antes de tocar Guardar (B6).
+  const enVivo = avisosClaveEnVivo(nueva, repetida);
   const guardar = async () => {
     const problema = problemaClaveNueva(nueva, repetida);
     if (problema) return setError(problema);
@@ -120,19 +122,20 @@ export default function Restablecer() {
                 autoComplete="new-password"
                 textContentType="newPassword"
                 ayuda={`Mínimo ${CLAVE_MINIMA} caracteres.`}
+                error={enVivo.nueva}
               />
               <Pressable onPress={() => setVer((v) => !v)} accessibilityRole="button" accessibilityLabel={ver ? 'Ocultar contraseñas' : 'Mostrar contraseñas'} style={{ position: 'absolute', right: 14, top: 38 }} hitSlop={8}>
                 <Ionicons name={ver ? 'eye-off-outline' : 'eye-outline'} size={20} color={colores.textoSuave} />
               </Pressable>
             </View>
-            <Campo etiqueta="Repetí la contraseña nueva" value={repetida} onChangeText={setRepetida} secureTextEntry={!ver} autoComplete="new-password" textContentType="newPassword" onSubmitEditing={guardar} />
+            <Campo etiqueta="Repetí la contraseña nueva" value={repetida} onChangeText={setRepetida} secureTextEntry={!ver} autoComplete="new-password" textContentType="newPassword" onSubmitEditing={guardar} error={enVivo.repetida} />
             <Mensaje texto={error} />
             <Boton
               texto="Guardar contraseña"
               icono="checkmark"
               onPress={guardar}
               cargando={guardando}
-              deshabilitado={!nueva || !repetida || (cambiar && !actual)}
+              deshabilitado={!nueva || !repetida || (cambiar && !actual) || problemaClaveNueva(nueva, repetida) != null}
               estilo={{ marginTop: espacio.s }}
             />
           </>

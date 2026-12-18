@@ -67,3 +67,14 @@ test('el correo escrito tiene que ser el de la cuenta (sin importar mayúsculas 
   assert.equal(mismoCorreo('  ', null), false);
   assert.equal(mismoCorreo('ana@gmail.com', null), false);
 });
+
+test('B6: avisos junto a cada campo mientras se escribe la contraseña', async () => {
+  const { avisosClaveEnVivo } = await import('../recuperacion.ts');
+  assert.deepEqual(avisosClaveEnVivo('', ''), { nueva: null, repetida: null });
+  assert.equal(avisosClaveEnVivo('abc', '').nueva, 'Te faltan 3 caracteres.');
+  assert.equal(avisosClaveEnVivo('abcde', '').nueva, 'Te falta 1 carácter.');
+  assert.equal(avisosClaveEnVivo('      ', '').nueva, 'No puede ser solo espacios.');
+  assert.equal(avisosClaveEnVivo('abcdef', 'abc').repetida, null);
+  assert.equal(avisosClaveEnVivo('abcdef', 'abcdeg').repetida, 'No coincide con la contraseña nueva.');
+  assert.deepEqual(avisosClaveEnVivo('abcdef', 'abcdef'), { nueva: null, repetida: null });
+});

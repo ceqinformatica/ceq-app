@@ -249,7 +249,7 @@ export default function Perfil() {
         <>
           <Seccion icono="qr-code-outline" estilo={{ marginTop: espacio.xl }}>CEQ</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            <Fila simple icono="qr-code-outline" titulo="Verificar carnet" detalle="Escanear el QR de un socio" onPress={() => router.push('/verificar')} ultima />
+            <Fila simple icono="qr-code-outline" titulo="Consultar vigencia de un carnet" detalle="Escanear el QR de un socio para ver si está al día" onPress={() => router.push('/verificar')} ultima />
           </Tarjeta>
         </>
       )}

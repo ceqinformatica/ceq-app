@@ -111,7 +111,7 @@ export default function InvitacionAdmin() {
             {inv.invitada_por} te invitó a administrar el Portal CEQ.
           </Text>
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
-            Como admin vas a poder publicar avisos, mandar notificaciones, validar carnets y editar carreras, horarios y el reglamento. También vas a poder sumar o quitar a otros admins.
+            Como admin vas a poder publicar avisos, mandar notificaciones, revisar solicitudes de carnet, consultar su vigencia y editar carreras, horarios y el reglamento. También vas a poder invitar a otros admins.
           </Text>
           <Text style={s.filaDetalle}>La invitación {textoVencimiento(inv.vence_en, datos?.ahora ?? 0)}.</Text>
         </Tarjeta>

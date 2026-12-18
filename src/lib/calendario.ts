@@ -132,3 +132,14 @@ export function problemaEvento(e: { titulo: string; desde: string; hasta: string
   if (e.hasta < e.desde) return 'La fecha de fin no puede ser antes del inicio.';
   return null;
 }
+
+/**
+ * La nota dice que la fecha falta confirmar ("Fecha a confirmar", "por
+ * confirmar", "tentativa", "provisoria"), como el tercer período cargado en
+ * enero de 2027 cuando la web de la FCQ lo publica con 2026. Antes bastaba con
+ * que la nota citara otro año, y eso marcaba fechas firmes (quinta revisión).
+ */
+export function esFechaTentativa(e: Pick<EventoCalendario, 'detalle'>): boolean {
+  const nota = (e.detalle ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /\b(a|por|sin) confirmar\b|\btentativ|\bprovisori/.test(nota);
+}
