@@ -407,6 +407,30 @@ export async function importarExtracto(plan: PlanImportacion) {
   }
 }
 
+/**
+ * Quita los aplazos que el estudiante eligió después de comparar con el
+ * EALU. Cada uno se borra con su versión: si otro dispositivo lo cambió, no
+ * se pisa. Si falla a la mitad, dice cuántos se quitaron.
+ */
+export async function quitarAplazos(lista: { id: string; version: number }[]): Promise<void> {
+  if (MODO_DEMO) {
+    await esperar(150);
+    const ids = new Set(lista.map((a) => a.id));
+    db.finales = db.finales.filter((f) => !(ids.has(f.id) && (f.nota ?? 0) < 2));
+    return;
+  }
+  let hechos = 0;
+  for (const a of lista) {
+    const { error } = await supabase.rpc('borrar_final', { p_id: a.id, p_version: a.version });
+    if (error) {
+      throw new Error(hechos
+        ? `Se quitaron ${hechos} de ${lista.length} aplazos, pero no el resto (${textoError(error)}). Probá de nuevo: los que ya se quitaron no se tocan.`
+        : `No pudimos quitar los aplazos (${textoError(error)}).`);
+    }
+    hechos++;
+  }
+}
+
 export interface CambioEstado {
   materiaId: string;
   estado: EstadoMateria;

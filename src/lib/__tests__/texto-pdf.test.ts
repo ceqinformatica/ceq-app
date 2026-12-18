@@ -57,3 +57,32 @@ test('devuelve vacío si no es un PDF o no tiene texto', () => {
   assert.equal(textoDePdf(new Uint8Array([1, 2, 3])), '');
   assert.equal(textoDePdf(pdfDe([])), '');
 });
+
+test('un PDF con aplazos: la misma materia en varias filas y una fila sin acta', () => {
+  const fila = (y: number, num: string, nombre: string, fecha: string, acta: string | null, nota: string, letras: string): [number, number, string][] => [
+    [56.69, y, `${num}\\)`],
+    [76.54, y, nombre],
+    [368.5, y, fecha],
+    ...(acta ? [[425.2, y, acta] as [number, number, string]] : []),
+    [510.24, y, nota],
+    [524.41, y, `\\(${letras}\\)`],
+  ];
+  const pdf = pdfDe([
+    [198.43, 720, 'SEGUNDO NIVEL \\(INCOMPLETO\\)'],
+    ...fila(702.99, '11', 'F\\355sica I', '20/12/2024', '60020', '1', 'UNO'),
+    ...fila(688.82, '11', 'F\\355sica I', '15/07/2025', '61003', '3', 'TRES'),
+    ...fila(674.65, '12', 'Ingl\\351s T\\351cnico', '22/07/2025', null, '1', 'UNO'),
+    [56.69, 600, 'PROMEDIO: 1.67'],
+  ]);
+  const e = leerExtracto(textoDePdf(pdf));
+  assert.deepEqual(
+    e.filas.map((f) => [f.numero, f.nombre, f.fecha, f.acta, f.nota]),
+    [
+      [11, 'Física I', '2024-12-20', '60020', 1],
+      [11, 'Física I', '2025-07-15', '61003', 3],
+      [12, 'Inglés Técnico', '2025-07-22', null, 1],
+    ],
+  );
+  assert.deepEqual(e.noLeidas, []);
+  assert.equal(e.promedio, 1.67);
+});
