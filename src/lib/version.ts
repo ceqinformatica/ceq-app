@@ -4,6 +4,9 @@
  * distinguir). La compilación la pone el flujo de GitHub al armar el APK:
  * EXPO_PUBLIC_COMPILACION = "<número de corrida>-<commit>". Sin ella (en
  * desarrollo o en la web), queda solo la versión.
+ *
+ * "compilación N" es el número de corrida de GitHub Actions (el que se ve en
+ * la pestaña Actions), no el versionCode de Android: ese lo sube EAS aparte.
  */
 export function textoVersion(version: string | null | undefined, compilacion: string | null | undefined): string {
   const v = (version ?? '').trim();
