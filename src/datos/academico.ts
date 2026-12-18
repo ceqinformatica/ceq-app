@@ -6,7 +6,7 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { conAsistenciaSupuesta, conParcialesMinimos, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
+import { calcularFirmaConNotas, conAsistenciaSupuesta, conParcialesMinimos, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, evaluarFirma, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
@@ -138,17 +138,11 @@ export async function cargarMalla(planId: string, carreraId?: string | null): Pr
  * usa laboratorio, sin su nota no hay firma.
  */
 export function firmaConNotas(f: DatosFirma, regla: ReglaFirma, tieneLaboratorio: boolean | null | undefined) {
-  const conLab = usaLaboratorio(f.evaluacionesDb, tieneLaboratorio);
-  const r = evaluarFirma({
-    regla,
-    recuperado: f.recuperado,
-    soloLaboratorio: f.soloLaboratorio,
-    tieneLaboratorio: conLab,
-    evaluaciones: f.evaluaciones,
-    asistencia: conAsistenciaSupuesta(aAsistencia(f.asistencia)),
-    asistenciaLab: conAsistenciaSupuesta(aAsistencia(f.asistenciaLab)),
+  return calcularFirmaConNotas({
+    regla, evaluacionesDb: f.evaluacionesDb, evaluaciones: f.evaluaciones,
+    asistencia: aAsistencia(f.asistencia), asistenciaLab: aAsistencia(f.asistenciaLab),
+    recuperado: f.recuperado, soloLaboratorio: f.soloLaboratorio, tieneLaboratorio,
   });
-  return { r, firma: r.firma && !faltaLaboratorio(f.evaluacionesDb, conLab) };
 }
 
 export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaboratorio: boolean, bloqueo = false): string | null {

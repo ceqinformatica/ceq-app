@@ -9,7 +9,7 @@ import {
 } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
-  aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
+  aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, firmaConNotas, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
   tieneLab, usaLaboratorio, tipoEvaluacion,
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
@@ -107,21 +107,14 @@ export default function Parciales() {
   const pendientesTeoria = !regularizado && datos.evaluacionesDb.some((e) => esParcialTeorico(e) && !e.rendida);
   const cantLab = datos.evaluacionesDb.filter((e) => e.componente === 'laboratorio').length;
   const promedio = combinado ? null : promedioFirma(resultado, { recuperado: datos.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
-  // La asistencia sin marcar se da por cumplida al guardar la firma.
+  // El mismo cálculo que la ficha y el aviso de firma sin respaldo (firmaConNotas):
+  // la asistencia sin marcar se da por cumplida y con laboratorio hace falta su nota.
   const sinMarcarTeoria = asistenciaSinMarcar(aAsistencia(datos.asistencia));
   const sinMarcarLab = conLab && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(datos.asistenciaLab));
-  const firmaConAsistencia = sinMarcarTeoria || sinMarcarLab
-    ? evaluarFirma({
-        regla: datos.regla,
-        recuperado: datos.recuperado, soloLaboratorio: datos.soloLaboratorio,
-        tieneLaboratorio: usaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio),
-        evaluaciones: datos.evaluaciones,
-        asistencia: conAsistenciaSupuesta(aAsistencia(datos.asistencia)),
-        asistenciaLab: conAsistenciaSupuesta(aAsistencia(datos.asistenciaLab)),
-      }).firma
-    : resultado.firma;
-  // Con laboratorio sin nota todavía no se firma: se pide cargarlo.
-  const puedeGuardar = firmaConAsistencia && promedio != null && !faltaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio);
+  const conNotas = firmaConNotas(datos, regla, materia.tiene_laboratorio);
+  // Sin contar el laboratorio que falta cargar: para el aviso de asistencia.
+  const firmaConAsistencia = conNotas.r.firma;
+  const puedeGuardar = conNotas.firma && promedio != null;
   // Asistencia cumplida o todavía sin cargar (no se descarta lo que no se sabe).
   const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(
     (a) => a == null || !!a.noAplica || a.porcentaje == null || a.porcentaje >= a.minimo,

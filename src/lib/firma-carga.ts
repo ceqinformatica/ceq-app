@@ -8,6 +8,7 @@
  */
 import { esRecuperatorio, esRegularizacion } from './reglamento-fcq.ts';
 import type { EstadoMateria } from './progreso.ts';
+import { evaluarFirma, faltaLaboratorio, type Evaluacion, type ReglaFirma } from './firma.ts';
 
 /**
  * Asistencia marcada como cumplida con la casilla. Se guarda como una clase
@@ -43,6 +44,36 @@ export const asistenciaSinMarcar = (a: AsistenciaNum | null | undefined): boolea
  */
 export const conAsistenciaSupuesta = (a: AsistenciaNum | null | undefined): AsistenciaNum | null =>
   asistenciaSinMarcar(a) ? { clasesDictadas: 1, clasesAsistidas: 1, clasesTotales: 0 } : (a ?? null);
+
+/**
+ * La firma con las notas cargadas, como queda al guardarla: la asistencia sin
+ * marcar se da por cumplida y, si la materia lleva laboratorio (o se cargó
+ * alguno), hace falta un laboratorio rendido. Es el único cálculo para el aviso
+ * de firma sin respaldo y para "Guardar firma", en la ficha y en Parciales
+ * (auditoría del CEQ, quinta revisión).
+ */
+export function calcularFirmaConNotas(p: {
+  regla: ReglaFirma;
+  evaluacionesDb: { componente: string; rendida: boolean }[];
+  evaluaciones: Evaluacion[];
+  asistencia: AsistenciaNum | null;
+  asistenciaLab: AsistenciaNum | null;
+  recuperado: boolean;
+  soloLaboratorio: boolean;
+  tieneLaboratorio: boolean | null | undefined;
+}) {
+  const conLab = !!p.tieneLaboratorio || p.evaluacionesDb.some((e) => e.componente === 'laboratorio');
+  const r = evaluarFirma({
+    regla: p.regla,
+    recuperado: p.recuperado,
+    soloLaboratorio: p.soloLaboratorio,
+    tieneLaboratorio: conLab,
+    evaluaciones: p.evaluaciones,
+    asistencia: conAsistenciaSupuesta(p.asistencia),
+    asistenciaLab: conAsistenciaSupuesta(p.asistenciaLab),
+  });
+  return { r, firma: r.firma && !faltaLaboratorio(p.evaluacionesDb, conLab) };
+}
 
 type AsistenciaFila = { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null };
 
