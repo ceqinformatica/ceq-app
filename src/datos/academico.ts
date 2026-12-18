@@ -6,7 +6,7 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { calcularFirmaConNotas, conParcialesMinimos, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
+import { calcularFirmaConNotas, conParcialesMinimos, origenPorValores, sinColumnaOrigen, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
@@ -900,12 +900,21 @@ export async function cargarFirmas(materiaIds: string[], catalogo?: CatalogoFirm
 export type NuevaEvaluacion = Pick<EvaluacionDb, 'nombre' | 'componente' | 'ponderacion' | 'porcentaje' | 'puntaje_obtenido' | 'puntaje_total' | 'rendida' | 'falto' | 'fecha'>;
 
 export async function guardarAsistencia(materiaId: string, componente: ComponenteDb, a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null }) {
+  // De dónde sale queda escrito (A8). Los valores siguen siendo los de siempre.
+  const fila = { materia_id: materiaId, componente, ...a, origen: origenPorValores(a) };
   if (MODO_DEMO) {
     db.asistencias = db.asistencias.filter((x) => !(x.materia_id === materiaId && x.componente === componente));
-    db.asistencias.push({ usuario_id: UID_DEMO, materia_id: materiaId, componente, ...a });
+    db.asistencias.push({ usuario_id: UID_DEMO, ...fila });
     return;
   }
-  const { error } = await supabase.from('asistencias').upsert({ materia_id: materiaId, componente, ...a }, { onConflict: 'usuario_id,materia_id,componente' });
+  const { error } = await supabase.from('asistencias').upsert(fila, { onConflict: 'usuario_id,materia_id,componente' });
+  // Base sin la migración 20261218030000 todavía: se guarda como antes, la base calcula el origen después.
+  if (error && sinColumnaOrigen(error)) {
+    const { origen: _sinOrigen, ...vieja } = fila;
+    const r = await supabase.from('asistencias').upsert(vieja, { onConflict: 'usuario_id,materia_id,componente' });
+    lanzar(r.error);
+    return;
+  }
   lanzar(error);
 }
 

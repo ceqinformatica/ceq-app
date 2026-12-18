@@ -1625,6 +1625,31 @@ select pg_temp.debe_ser('el admin desmarca',
   pg_temp.filas($$delete from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);
 reset role;
 
+-- A8: de dónde sale cada asistencia -----------------------------------
+insert into public.materias (id, plan_id, nombre, semestre) values ('30000000-0000-0000-0000-0000000000a8', '20000000-0000-0000-0000-000000000001', 'Materia A8', 1);
+create or replace function pg_temp.origen_ana() returns text language sql as $$
+  select origen from public.asistencias where materia_id = '30000000-0000-0000-0000-0000000000a8' and componente = 'teoria'
+$$;
+grant execute on all functions in schema pg_temp to anon, authenticated;
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into public.asistencias (materia_id, componente, clases_dictadas, clases_asistidas, clases_totales)
+  values ('30000000-0000-0000-0000-0000000000a8', 'teoria', 2, 2, 0);
+select pg_temp.debe_ser('A8: 2 de 2 sin origen queda como supuesta', (select count(*) from public.asistencias where origen = 'supuesta' and materia_id = '30000000-0000-0000-0000-0000000000a8'), 1);
+update public.asistencias set clases_dictadas = 1, clases_asistidas = 1 where materia_id = '30000000-0000-0000-0000-0000000000a8';
+select pg_temp.debe_ser('A8: la casilla sin origen queda como cumplida', (select count(*) from public.asistencias where origen = 'cumplida' and materia_id = '30000000-0000-0000-0000-0000000000a8'), 1);
+update public.asistencias set clases_dictadas = 20, clases_asistidas = 15, clases_totales = 30 where materia_id = '30000000-0000-0000-0000-0000000000a8';
+select pg_temp.debe_ser('A8: contada a mano', (select count(*) from public.asistencias where origen = 'contada' and materia_id = '30000000-0000-0000-0000-0000000000a8'), 1);
+update public.asistencias set clases_dictadas = 1000, clases_asistidas = 855, clases_totales = 0, origen = 'porcentaje' where materia_id = '30000000-0000-0000-0000-0000000000a8';
+select pg_temp.debe_ser('A8: el origen que manda la app se respeta', (select count(*) from public.asistencias where origen = 'porcentaje' and materia_id = '30000000-0000-0000-0000-0000000000a8'), 1);
+update public.asistencias set clases_dictadas = 0, clases_asistidas = 0, clases_totales = null where materia_id = '30000000-0000-0000-0000-0000000000a8';
+select pg_temp.debe_ser('A8: vacía queda sin origen', (select count(*) from public.asistencias where origen is null and materia_id = '30000000-0000-0000-0000-0000000000a8'), 1);
+select pg_temp.debe_fallar('A8: un origen inventado no se acepta',
+  $$update public.asistencias set origen = 'trucha', clases_dictadas = 3, clases_asistidas = 3 where materia_id = '30000000-0000-0000-0000-0000000000a8'$$);
+select pg_temp.debe_fallar('A8: el estudiante no llama al trigger', $$select public.asistencias_origen()$$);
+reset role;
+delete from public.asistencias where materia_id = '30000000-0000-0000-0000-0000000000a8';
+delete from public.materias where id = '30000000-0000-0000-0000-0000000000a8';
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
