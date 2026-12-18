@@ -102,8 +102,7 @@ export async function registrarEsteCelular({ pedirPermiso = true } = {}): Promis
  */
 export async function pedirPermisoAlActivar(): Promise<EstadoRegistro> {
   if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return 'no_disponible';
-  // Con el permiso ya dado, el registro lo hace la app al abrir: no hace falta otra vuelta al servidor.
-  if ((await estadoPermiso()) === 'concedido') return 'activo';
+  // También con el permiso ya dado se registra: si el registro al abrir falló, recién así llega el aviso.
   return registrarEsteCelular({ pedirPermiso: true });
 }
 
