@@ -91,7 +91,8 @@ export default function ImportarExtracto() {
   const lecturas = useRef(0);
 
   /** Lee lo guardado en la app para comparar el promedio. Si llega una lectura más nueva, la vieja se descarta. */
-  const releerGuardado = async (conservar = false) => {
+  /** Devuelve el error de la lectura, o null si salió bien. */
+  const releerGuardado = async (conservar = false): Promise<string | null> => {
     const yo = ++lecturas.current;
     // Con `conservar`, lo que se ve queda en pantalla hasta que llega lo nuevo: así el lector de
     // pantalla no pierde el foco al quitar aplazos.
@@ -102,8 +103,16 @@ export default function ImportarExtracto() {
     try {
       const g = await cargarParaImportar();
       if (yo === lecturas.current) setGuardado(g);
+      return null;
     } catch (e) {
-      if (yo === lecturas.current) setErrorComparar(textoError(e, 'No pudimos leer lo que ya cargaste para comparar el promedio.'));
+      const error = textoError(e, 'No pudimos leer lo que ya cargaste para comparar el promedio.');
+      if (yo === lecturas.current) {
+        // Lo que se veía ya no es seguro (por ejemplo, aplazos que se acaban de quitar): se saca
+        // de la pantalla y queda el error con "Volver a comparar".
+        setGuardado(null);
+        setErrorComparar(error);
+      }
+      return error;
     } finally {
       if (yo === lecturas.current) setLeyendoGuardado(false);
     }
@@ -195,10 +204,11 @@ export default function ImportarExtracto() {
         } catch (e) {
           fallo = textoError(e, 'No pudimos quitar los aplazos.');
         }
-        await releerGuardado(true);
+        const relectura = await releerGuardado(true);
         // Si además falló la relectura, se muestran los dos errores (no se tapa el segundo).
-        if (fallo) setErrorComparar((relectura) => (relectura ? `${fallo} ${relectura}` : fallo));
-        AccessibilityInfo.announceForAccessibility(fallo ?? (n === 1 ? 'Se quitó el aplazo.' : `Se quitaron ${n} aplazos.`));
+        if (fallo) setErrorComparar(relectura ? `${fallo} ${relectura}` : fallo);
+        const hecho = fallo ?? (n === 1 ? 'Se quitó el aplazo.' : `Se quitaron ${n} aplazos.`);
+        AccessibilityInfo.announceForAccessibility(relectura && !fallo ? `${hecho} ${relectura}` : fallo && relectura ? `${fallo} ${relectura}` : hecho);
         setQuitando(false);
       },
     );
@@ -683,8 +693,11 @@ function EstadoComparacion({ comparando, error, onReintentar }: { comparando: bo
  * Compara el promedio del EALU con el de la app (con la fórmula de
  * Estadísticas) y dice en palabras simples por qué no coinciden. Antes de
  * importar ofrece sumar las filas del EALU que quedaron afuera. Después,
- * si el EALU lista aplazos y todos quedaron en una materia, deja elegir con
- * una casilla qué aplazos de más quitar (ninguno marcado de entrada).
+ * deja elegir con una casilla qué aplazos de más quitar (ninguno marcado de
+ * entrada), solo si no hay motivo para dudar de que sobran: el EALU lista
+ * aplazos, todos quedaron en una materia, no hay filas sin leer ni saltos,
+ * el promedio del EALU cuadra con sus filas y no coincide ya contando esos
+ * aplazos (`motivoNoQuitar`). Si hay motivo, lo explica.
  */
 function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quitando, marcados, onMarcar, onMarcarTodos }: {
   c: ComparacionPromedio; final?: boolean; renglones: Renglon[]; porId: Map<string, MateriaDb>;
@@ -732,7 +745,9 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
       ? 'El EALU no cuenta los aplazos, así que lo comparamos con tu promedio sin aplazos.'
       : null;
 
-  // Quitar aplazos: solo después de importar y solo si el EALU lista aplazos y todos quedaron en una materia.
+  // Quitar aplazos: solo después de importar y solo si `motivoNoQuitar` es null (el EALU lista aplazos,
+  // todos quedaron en una materia, no hay filas sin leer ni saltos, la fórmula del EALU se sabe y el
+  // promedio no coincide ya contando esos aplazos). Si no, se explica el motivo.
   const textosNoQuitar: Record<NonNullable<ComparacionPromedio['motivoNoQuitar']>, string> = {
     ealuSinAplazos: 'Tu extracto no trae aplazos, así que no sabemos si el EALU los lista: no te proponemos quitar ninguno. Si alguno lo cargaste por error, borralo desde Finales.',
     aplazosSinUbicar: 'Hay aplazos del EALU que no quedaron en ninguna materia de tu malla, así que no podemos saber cuáles de los tuyos sobran. Revisalos desde Finales.',

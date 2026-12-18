@@ -440,7 +440,8 @@ test('una fila ilegible en un nivel completo: su aplazo parece de más, pero no 
 });
 
 test('si el promedio ya coincide contando los aplazos, no se ofrece quitarlos', () => {
-  // EALU con aplazos (1 y 3 → 2); en la app hay un aplazo más y el promedio igual coincide porque falta otro.
+  // EALU con aplazos (1 y 3 → 2). En la app hay un aplazo de más en Química General (h1), pero el
+  // promedio igual coincide porque lo equilibra h2 = 3 en esa misma otra materia: 1, 3, 1, 3 → 2.
   const ealu = '1)  Fisica I   20/12/2024   1   1   (UNO)\n2)  Fisica I   20/02/2025   2   3   (TRES)\n   PROMEDIO: 2.00\n';
   const c = compararAntes(ealu, [fin('h1', 'qg', 1), fin('h2', 'qg', 3)], [aprobada('qg', 3)]);
   assert.equal(c.coincide, true);
