@@ -9,11 +9,12 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { MODO_DEMO } from '../datos/demo';
+import { clasificarPermiso, debePedirAlAbrirAvisos, type EstadoPermiso } from './permiso-notificaciones';
 import { rutaSegura } from './programacion';
 import { supabase } from './supabase';
 
 const CLAVE_TOKEN = 'ceq.push.token';
-const CLAVE_PERMISO_PEDIDO = 'ceq.push.permiso-pedido';
+const CLAVE_PERMISO_AVISOS = 'ceq.permiso.avisos.v1';
 
 /** 'sin_servicios': celular sin servicios de Google (p. ej. Huawei nuevos), no puede recibir push. */
 export type EstadoRegistro = 'activo' | 'sin_permiso' | 'no_disponible' | 'sin_servicios' | 'error';
@@ -54,14 +55,19 @@ export function configurarNotificaciones() {
   }
 }
 
+/** Cómo está el permiso en este celular. En la web, el modo demo o sin un celular real, 'concedido' (no hay nada que pedir). */
+export async function estadoPermiso(): Promise<EstadoPermiso> {
+  if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return 'concedido';
+  return clasificarPermiso(await Notifications.getPermissionsAsync());
+}
+
 /**
- * true si el celular no deja mostrar las notificaciones de la app (sin pedir
- * permiso). Igual que Perfil: en la web, el modo demo o sin un celular real, false.
+ * true si el celular ya no deja mostrar las notificaciones de la app y solo
+ * se activan desde los ajustes del teléfono. Si todavía no se pidió el
+ * permiso, false: se pide al activar un recordatorio (B5).
  */
 export async function notificacionesBloqueadas(): Promise<boolean> {
-  if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return false;
-  const { status } = await Notifications.getPermissionsAsync();
-  return status !== 'granted';
+  return (await estadoPermiso()) === 'bloqueado';
 }
 
 /**
@@ -90,16 +96,34 @@ export async function registrarEsteCelular({ pedirPermiso = true } = {}): Promis
 }
 
 /**
- * Pide el permiso de notificaciones una sola vez por celular (con la app ya explicada).
- * Si falla por red no se da por pedido y se reintenta la próxima vez.
+ * Al activar un recordatorio (o las notificaciones en Perfil): si el permiso
+ * todavía no se pidió, ahora sale el cartel del sistema y se registra el
+ * celular. Antes se pedía apenas se entraba a la app (auditoría externa, B5).
+ * Devuelve cómo quedó: 'activo' si va a llegar el aviso.
  */
-export async function pedirPermisoUnaVez(): Promise<EstadoRegistro | null> {
-  if (MODO_DEMO || Platform.OS === 'web') return null;
-  const ya = await AsyncStorage.getItem(CLAVE_PERMISO_PEDIDO).catch(() => null);
-  if (ya) return null;
-  const r = await registrarEsteCelular();
-  if (r !== 'error') await AsyncStorage.setItem(CLAVE_PERMISO_PEDIDO, '1').catch(() => {});
-  return r;
+export async function pedirPermisoAlActivar(): Promise<EstadoRegistro> {
+  if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return 'no_disponible';
+  // Ya se le preguntó: al abrir Avisos no se repite el cartel (en Android, tras un "no" se podría volver a pedir).
+  await AsyncStorage.setItem(CLAVE_PERMISO_AVISOS, '1').catch(() => {});
+  // También con el permiso ya dado se registra: si el registro al abrir falló, recién así llega el aviso.
+  return registrarEsteCelular({ pedirPermiso: true });
+}
+
+/**
+ * La primera vez que alguien con sesión abre Avisos: si el permiso todavía no
+ * se pidió, sale el cartel del sistema y se registra el celular. Se anota en
+ * el celular para no volver a preguntar al entrar. Devuelve null si no hizo nada.
+ */
+export async function pedirPermisoAlAbrirAvisos(conSesion: boolean): Promise<EstadoRegistro | null> {
+  if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return null;
+  try {
+    const yaSePidio = (await AsyncStorage.getItem(CLAVE_PERMISO_AVISOS).catch(() => null)) != null;
+    if (!debePedirAlAbrirAvisos(await estadoPermiso(), yaSePidio, conSesion)) return null;
+    await AsyncStorage.setItem(CLAVE_PERMISO_AVISOS, '1').catch(() => {});
+    return await registrarEsteCelular({ pedirPermiso: true });
+  } catch {
+    return null;
+  }
 }
 
 /**

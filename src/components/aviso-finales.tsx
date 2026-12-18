@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSesion } from '../context/SesionProvider';
 import { useNotificacionesBloqueadas } from './aviso-permiso';
+import { pedirPermisoAlActivar } from '../lib/notificaciones';
 import { agregarFinalesAAgenda, cargarMisFinales, estaEnAgenda } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
 import { rango } from '../lib/calendario';
@@ -88,11 +89,14 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
       const n = await agregarFinalesAAgenda(a.fechas, datos.enAgenda);
       setAgregadas((antes) => new Set(antes).add(materiaId));
       const llamados = cuantosLlamados(a);
+      // Recién al activar un recordatorio se pide el permiso de notificaciones (B5).
+      const permiso = n > 0 && perfil?.notif_recordatorios !== false ? await pedirPermisoAlActivar().catch(() => 'error' as const) : null;
+      const sinPermiso = celularBloquea || permiso === 'sin_permiso';
       setAviso({
         tipo: 'exito',
         texto: n === 0
           ? `${llamados === 1 ? 'El final de' : 'Los finales de'} ${a.materia} ya ${llamados === 1 ? 'estaba' : 'estaban'} en tu agenda.`
-          : `Listo: ${llamados === 1 ? 'el final de' : `los ${llamados} llamados de`} ${a.materia} ${llamados === 1 ? 'quedó' : 'quedaron'} en tu agenda. ${celularBloquea ? 'Este celular tiene las notificaciones de la app apagadas, así que no te va a llegar aviso hasta que las actives en los ajustes del teléfono.' : perfil?.notif_recordatorios === false ? 'Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.' : 'Te avisamos antes de la fecha.'}`,
+          : `Listo: ${llamados === 1 ? 'el final de' : `los ${llamados} llamados de`} ${a.materia} ${llamados === 1 ? 'quedó' : 'quedaron'} en tu agenda. ${sinPermiso ? 'Este celular tiene las notificaciones de la app apagadas, así que no te va a llegar aviso hasta que las actives en los ajustes del teléfono.' : perfil?.notif_recordatorios === false ? 'Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.' : 'Te avisamos antes de la fecha.'}`,
       });
       // Inicio vuelve a cargar: "Próximas fechas" y el widget se enteran del alta.
       onAgregado?.();

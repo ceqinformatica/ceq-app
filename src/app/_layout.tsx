@@ -39,7 +39,7 @@ function useNotificaciones(uid: string | null, lista: boolean) {
     if (!uid || !lista || registrado.current === uid) return;
     let activo = true;
     const intentar = () =>
-      // Sin cartel de permiso al entrar: se pide al terminar el recorrido de bienvenida.
+      // Sin cartel de permiso al entrar: se pide al activar un recordatorio o las notificaciones en Perfil (B5).
       registrarEsteCelular({ pedirPermiso: false })
         .catch(() => 'error' as const)
         .then((r) => {

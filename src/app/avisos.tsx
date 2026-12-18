@@ -1,15 +1,24 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { Text } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Cargando, EstadoVacio, Pantalla, s, Tarjeta } from '../components/ui';
 import { cargarAvisos, haceCuanto } from '../datos/ceq';
 import { usarDatos } from '../datos/usarDatos';
 import { colores, fuentes } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { useSesion } from '../context/SesionProvider';
+import { pedirPermisoAlAbrirAvisos } from '../lib/notificaciones';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
 
 export default function Avisos() {
   useTema();
+  const { sesion } = useSesion();
+  const conSesion = !!sesion;
+  // La primera vez que se entra con sesión, se pide el permiso de notificaciones (B5).
+  useEffect(() => {
+    pedirPermisoAlAbrirAvisos(conSesion).catch(() => {});
+  }, [conSesion]);
   const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarAvisos(50), [], { cache: 'avisos' });
   return (
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>

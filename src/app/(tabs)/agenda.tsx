@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
 import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../../components/aviso-permiso';
+import { pedirPermisoAlActivar, type EstadoRegistro } from '../../lib/notificaciones';
 import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
@@ -102,6 +103,14 @@ export default function Agenda() {
     setDatos((d) => (d ? { ...d, estados: new Map([...d.estados, ...ids.map((id) => [id, 'cursando'] as const)]) } : d));
     recargar(); // por si alguna ya tenía otro estado y no se pisó
   };
+  // Si al guardar un aviso el permiso queda negado o no se pudo registrar el celular, se dice (no se promete el aviso).
+  const [avisoPermiso, setAvisoPermiso] = useState<string | null>(null);
+  const alPedirPermiso = (r: EstadoRegistro) => setAvisoPermiso(
+    r === 'sin_permiso' ? 'Quedó guardado, pero sin el permiso de notificaciones el aviso no te va a llegar. Podés activarlo en Perfil.'
+      : r === 'sin_servicios' ? 'Quedó guardado. Este celular no tiene los servicios de Google, así que no puede recibir el aviso.'
+      : r === 'error' ? 'Quedó guardado, pero no pudimos registrar este celular para el aviso. Probá desde Perfil más tarde.'
+      : null,
+  );
   const nombreClase = (h: HorarioDb) => h.titulo || (h.materia_id && datos?.nombres.get(h.materia_id)) || 'Clase';
 
   return (
@@ -111,6 +120,12 @@ export default function Agenda() {
         refrescando={refrescando}
         onRefrescar={recargar}
       >
+        {avisoPermiso ? (
+          <View style={{ marginTop: espacio.m }} accessibilityLiveRegion="polite">
+            <Mensaje tipo="info" texto={avisoPermiso} />
+            <Boton texto="Cerrar" variante="fantasma" compacto onPress={() => setAvisoPermiso(null)} />
+          </View>
+        ) : null}
         <View style={{ marginTop: espacio.m }}>
           <Segmentado opciones={[{ valor: 'horario', texto: 'Horario' }, { valor: 'fechas', texto: 'Fechas' }]} valor={vista} onCambio={setVista} />
         </View>
@@ -266,6 +281,7 @@ export default function Agenda() {
         diaInicial={dia}
         datos={datos}
         recordatoriosApagados={perfil?.notif_recordatorios === false}
+        onPermiso={alPedirPermiso}
         onCursando={marcarCursando}
         onCerrar={() => { setNuevaClase(false); setEditando(null); }}
         onListo={() => { setNuevaClase(false); setEditando(null); recargar(); }}
@@ -277,6 +293,8 @@ export default function Agenda() {
         evento={editandoEvento}
         uid={sesion?.user.id ?? ''}
         datos={datos}
+        recordatoriosApagados={perfil?.notif_recordatorios === false}
+        onPermiso={alPedirPermiso}
         onCursando={marcarCursando}
         onCerrar={() => { setNuevoEvento(false); setEditandoEvento(null); }}
         onListo={() => { setNuevoEvento(false); setEditandoEvento(null); recargar(); }}
@@ -543,8 +561,8 @@ const listaDias = (dias: number[]) => {
   return n.length === 1 ? `el ${n[0]}` : `el ${n.slice(0, -1).join(', el ')} y el ${n[n.length - 1]}`;
 };
 
-function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, onCursando, onCerrar, onListo }: PropsForm & {
-  clase: HorarioDb | null; diaInicial: number; recordatoriosApagados: boolean;
+function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, onPermiso, onCursando, onCerrar, onListo }: PropsForm & {
+  clase: HorarioDb | null; diaInicial: number; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void;
 }) {
   const celularBloquea = useNotificacionesBloqueadas();
   // Las que cursás, y también las que ya firmaste (o aprobaste) en este
@@ -612,6 +630,8 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
       if (clase) await actualizarClase(clase.id, { ...base, dia_semana: dias[0] });
       else await crearClases(dias.map((d) => ({ ...base, dia_semana: d })));
       onListo();
+      // Recién al activar un aviso se pide el permiso de notificaciones (B5).
+      if (aviso != null && !recordatoriosApagados) pedirPermisoAlActivar().then(onPermiso, () => onPermiso('error'));
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
     } finally {
@@ -793,7 +813,7 @@ function FormFinSemestre({ visible, onCerrar }: { visible: boolean; onCerrar: ()
   );
 }
 
-function FormEvento({ visible, evento, uid, datos, onCursando, onCerrar, onListo }: PropsForm & { uid: string; evento?: EventoDb | null }) {
+function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onPermiso, onCursando, onCerrar, onListo }: PropsForm & { uid: string; evento?: EventoDb | null; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void }) {
   const [titulo, setTitulo] = useState('');
   const [tipo, setTipo] = useState<TipoEvento>('examen');
   const [materia, setMateria] = useState<string | null>(null);
@@ -845,6 +865,8 @@ function FormEvento({ visible, evento, uid, datos, onCursando, onCerrar, onListo
       if (evento) await actualizarEvento(evento.id, datosEvento);
       else await crearEvento(uid, datosEvento);
       onListo();
+      // Recién al activar un aviso se pide el permiso de notificaciones (B5).
+      if (aviso != null && !recordatoriosApagados) pedirPermisoAlActivar().then(onPermiso, () => onPermiso('error'));
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
     } finally {
