@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CORREO_CONTACTO, PRIVACIDAD, TERMINOS, encabezadoArticulo, letraInciso, numerosDeApartados, textosDe, textosDeSeccion } from '../legal.ts';
+import { CORREO_CONTACTO, DOMICILIO_CEQ, PRIVACIDAD, TERMINOS, encabezadoArticulo, letraInciso, numerosDeApartados, textosDe, textosDeSeccion } from '../legal.ts';
 
 const DOCUMENTOS = [PRIVACIDAD, TERMINOS];
 
@@ -76,7 +76,7 @@ test('redacción formal e impersonal: sin voseo ni primera persona', () => {
 });
 
 test('los artículos se numeran como en reservas: "Artículo N.", apartados N.M. e incisos a)', () => {
-  assert.equal(encabezadoArticulo(3, PRIVACIDAD.secciones[2]), 'Artículo 3. Destinatarios y acceso');
+  assert.equal(encabezadoArticulo(5, PRIVACIDAD.secciones[4]), 'Artículo 5. Destinatarios y acceso');
   const eliminar = PRIVACIDAD.secciones.findIndex((s) => s.titulo === 'Eliminación de la cuenta y de los datos');
   const numeros = numerosDeApartados(eliminar + 1, PRIVACIDAD.secciones[eliminar]);
   assert.deepEqual(numeros.filter(Boolean).slice(0, 2), [`${eliminar + 1}.1.`, `${eliminar + 1}.2.`]);
@@ -97,4 +97,27 @@ test('la remisión entre documentos lleva a una pantalla de la app', () => {
 test('Brevo figura con ejemplos de correos, no como lista cerrada', () => {
   const texto = textosDe(PRIVACIDAD).join(' ');
   assert.match(texto, /correos de la App, como la confirmación de la cuenta/);
+});
+
+test('las remisiones a otros artículos apuntan al artículo correcto', () => {
+  const n = (titulo: string) => PRIVACIDAD.secciones.findIndex((s) => s.titulo === titulo) + 1;
+  const texto = textosDe(PRIVACIDAD).join(' ');
+  assert.ok(texto.includes(`artículos ${n('Destinatarios y acceso')} y ${n('Almacenamiento y proveedores de servicios')}`));
+  assert.ok(texto.includes(`lo indicado en el artículo ${n('Destinatarios y acceso')};`));
+  assert.ok(texto.includes(`como se indica en el artículo ${n('Eliminación de la cuenta y de los datos')}`));
+});
+
+test('las partes sumadas de reservas: leyes, responsable, derechos, seguridad, menores, jurisdicción y versión', () => {
+  const p = textosDe(PRIVACIDAD).join(' ');
+  for (const frase of ['Ley N° 1682/2001', 'Ley N° 7593/2025', 'habeas data', 'San Lorenzo', 'quince (15) días hábiles', 'menores de dieciocho (18) años', 'Medidas de seguridad', 'número de versión']) {
+    assert.ok(p.includes(frase), frase);
+  }
+  const t = textosDe(TERMINOS).join(' ');
+  for (const frase of ['menores de dieciocho (18) años', 'juzgados y tribunales de la República del Paraguay', 'número de versión']) assert.ok(t.includes(frase), frase);
+  for (const d of DOCUMENTOS) {
+    assert.match(d.version, /^\d+\.\d+$/);
+    assert.ok(textosDeSeccion(d.secciones[d.secciones.length - 1]).includes(DOMICILIO_CEQ));
+  }
+  // La seguridad solo nombra medidas que la app tiene: nada de copias de seguridad.
+  assert.ok(!/copias de seguridad/i.test(p));
 });

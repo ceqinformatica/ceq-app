@@ -16,6 +16,10 @@
 /** Correo de contacto de la Secretaría de Informática del CEQ. */
 export const CORREO_CONTACTO = 'informatica@ceq-una.com';
 
+/** Domicilio del CEQ, el mismo que figura en los documentos de la página de reservas. */
+export const DOMICILIO_CEQ =
+  'Centro de Estudiantes de Química, Facultad de Ciencias Químicas, Universidad Nacional de Asunción, Campus Universitario, San Lorenzo, Paraguay';
+
 /** Ítem de una lista: un término o título corto opcional (en negrita) y su texto. */
 export type ItemLegal = { titulo?: string; texto: string };
 
@@ -45,6 +49,8 @@ export type SeccionLegal = {
 
 export type DocumentoLegal = {
   titulo: string;
+  /** Número de versión, como en reservas ("1.0"). Cambia con cada modificación aprobada. */
+  version: string;
   /** Fecha de la última actualización, como se muestra ("16 de diciembre de 2026"). */
   actualizado: string;
   /** false mientras el CEQ no lo haya aprobado: la pantalla muestra un aviso de borrador. */
@@ -77,11 +83,24 @@ const CEQ_COMPLETO =
 
 export const PRIVACIDAD: DocumentoLegal = {
   titulo: 'Política de privacidad',
+  version: '1.0',
   actualizado: '18 de diciembre de 2026',
   revisado: false,
   intro:
     `La presente Política de Privacidad (en adelante, la «Política») informa de qué manera el ${CEQ_COMPLETO} trata los datos personales de quienes utilizan Portal CEQ (en adelante, la «App»), su aplicación para ayudar a los estudiantes a organizar su vida académica: malla de la carrera, cálculo de firma, notas, horario, calendario, carnet de socio y comunicados del CEQ. Los términos con mayúscula inicial tienen el significado que les asignan los Términos y Condiciones.`,
   secciones: [
+    {
+      titulo: 'Marco normativo',
+      bloques: [
+        { tipo: 'parrafo', texto: 'El tratamiento de datos personales se realiza conforme a la Constitución Nacional, en particular sus artículos 33 (derecho a la intimidad) y 135 (habeas data); a la Ley N° 1682/2001 «Que reglamenta la información de carácter privado» y sus modificaciones; y a la Ley N° 7593/2025 «De Protección de Datos Personales», a cuyos principios el CEQ se adecua desde la vigencia de esta Política, así como a las demás normas aplicables y a las que las modifiquen o reglamenten.' },
+      ],
+    },
+    {
+      titulo: 'Responsable del tratamiento',
+      bloques: [
+        { tipo: 'parrafo', texto: `El responsable del tratamiento es el Centro de Estudiantes de Química, con domicilio en la Facultad de Ciencias Químicas, Universidad Nacional de Asunción, Campus Universitario, San Lorenzo, Paraguay. El tratamiento es gestionado por su Secretaría de Informática. Canal de contacto para cualquier asunto relativo a datos personales: ${CORREO_CONTACTO}.` },
+      ],
+    },
     {
       titulo: 'Datos personales que se tratan',
       bloques: [
@@ -104,7 +123,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       titulo: 'Finalidades',
       bloques: [
         { tipo: 'apartado', texto: 'Los datos se tratan exclusivamente para el funcionamiento de la App para el propio Usuario: mostrar su progreso, calcular su firma y sus promedios, y avisarle de fechas importantes.' },
-        { tipo: 'apartado', texto: 'Los datos no se venden, no se utilizan con fines publicitarios y no se muestran a otros estudiantes. Solo acceden a ellos las personas y los proveedores de servicios que se indican en los artículos 3 y 4.' },
+        { tipo: 'apartado', texto: 'Los datos no se venden, no se utilizan con fines publicitarios y no se muestran a otros estudiantes. Solo acceden a ellos las personas y los proveedores de servicios que se indican en los artículos 5 y 6.' },
       ],
     },
     {
@@ -149,10 +168,41 @@ export const PRIVACIDAD: DocumentoLegal = {
       ],
     },
     {
-      titulo: 'Acceso y rectificación',
+      titulo: 'Derechos del titular',
       bloques: [
-        { tipo: 'apartado', texto: 'Casi todos los datos que guarda la App los carga el propio Usuario, quien puede consultarlos y modificarlos en la App.' },
-        { tipo: 'apartado', texto: `Para consultar o corregir datos que no pueda modificar por sí mismo, como sus datos de socio, el Usuario puede escribir a ${CORREO_CONTACTO}.` },
+        { tipo: 'apartado', texto: 'El titular de los datos puede ejercer, en forma gratuita, los derechos de acceso, rectificación, actualización, supresión y oposición al tratamiento, así como revocar su consentimiento y ejercer los demás derechos que le reconozca la legislación vigente, incluida la garantía constitucional de habeas data.' },
+        { tipo: 'apartado', texto: 'Casi todos los datos que guarda la App los carga el propio Usuario, quien puede consultarlos y modificarlos en la App, y eliminarlos como se indica en el artículo 7.' },
+        { tipo: 'apartado', texto: `Para consultar o corregir datos que no pueda modificar por sí mismo, como sus datos de socio, o para ejercer cualquier otro derecho, el Usuario puede escribir a ${CORREO_CONTACTO}, preferentemente desde el correo con el que ingresa a la App, indicando el derecho que ejerce y los datos a los que se refiere. El CEQ podrá solicitar información adicional razonable para verificar la identidad del solicitante y responderá en un plazo máximo de quince (15) días hábiles desde la recepción de la solicitud.` },
+        { tipo: 'apartado', texto: 'Si el titular considera que su solicitud no fue debidamente atendida, podrá recurrir ante la autoridad de control competente o ante los órganos jurisdiccionales de la República del Paraguay.' },
+      ],
+    },
+    {
+      titulo: 'Medidas de seguridad',
+      bloques: [
+        { tipo: 'apartado', texto: 'El CEQ aplica medidas técnicas y organizativas razonables para proteger los datos contra su pérdida, alteración, acceso no autorizado o divulgación, entre ellas:' },
+        {
+          tipo: 'incisos',
+          items: [
+            { texto: 'cifrado de las comunicaciones entre la App y sus servidores (HTTPS);' },
+            { texto: 'contraseñas almacenadas de forma cifrada por el servicio de inicio de sesión;' },
+            { texto: 'acceso a los datos protegido por usuario, de modo que cada Usuario solo accede a los suyos y quienes administran la App solo a lo indicado en el artículo 5;' },
+            { texto: 'registro de cada consulta de carnet y límite por hora a las búsquedas manuales;' },
+            { texto: 'PIN y desbloqueo con huella o rostro que funcionan solo en el celular del Usuario.' },
+          ],
+        },
+        { tipo: 'apartado', texto: 'Ningún sistema es completamente invulnerable. En caso de un incidente de seguridad que afecte datos personales, el CEQ adoptará sin demora las medidas necesarias para mitigarlo, lo comunicará a los titulares afectados y, cuando corresponda, a la autoridad competente.' },
+      ],
+    },
+    {
+      titulo: 'Menores de edad',
+      bloques: [
+        { tipo: 'parrafo', texto: 'La App está dirigida a los estudiantes de la Facultad de Ciencias Químicas. Los datos de personas menores de dieciocho (18) años solo podrán proporcionarse con la autorización de su padre, madre o tutor.' },
+      ],
+    },
+    {
+      titulo: 'Modificaciones',
+      bloques: [
+        { tipo: 'parrafo', texto: 'El CEQ podrá modificar esta Política para adecuarla a cambios normativos o de la App. La versión vigente se publica en la App, con indicación de su número de versión y su fecha de actualización. Cuando los cambios sean sustanciales, se informarán de manera visible en la App.' },
       ],
     },
     {
@@ -167,6 +217,7 @@ export const PRIVACIDAD: DocumentoLegal = {
 
 export const TERMINOS: DocumentoLegal = {
   titulo: 'Términos y condiciones',
+  version: '1.0',
   actualizado: '18 de diciembre de 2026',
   revisado: false,
   intro:
@@ -183,6 +234,7 @@ export const TERMINOS: DocumentoLegal = {
             { titulo: 'Usuario', texto: 'toda persona que crea una cuenta en la App y la utiliza.' },
             { titulo: 'Socio', texto: 'el Usuario que figura en el padrón de socios del CEQ.' },
             { titulo: 'Facultad', texto: 'la Facultad de Ciencias Químicas de la Universidad Nacional de Asunción.' },
+            { titulo: 'Comisión Directiva', texto: 'el órgano de conducción del CEQ.' },
           ],
         },
       ],
@@ -196,6 +248,12 @@ export const TERMINOS: DocumentoLegal = {
       bloques: [
         { tipo: 'apartado', texto: 'La App es un servicio gratuito del CEQ, administrado por su Secretaría de Informática, para ayudar al Usuario a organizar su vida académica.' },
         { tipo: 'apartado', texto: 'La App no reemplaza los sistemas ni los trámites oficiales de la Facultad.' },
+      ],
+    },
+    {
+      titulo: 'Capacidad del Usuario',
+      bloques: [
+        { tipo: 'apartado', texto: 'El Usuario declara ser mayor de edad. Las personas menores de dieciocho (18) años solo podrán utilizar la App con la autorización de su padre, madre o tutor, quien será responsable del cumplimiento de estos Términos.' },
       ],
     },
     {
@@ -266,11 +324,14 @@ export const TERMINOS: DocumentoLegal = {
     },
     {
       titulo: 'Modificaciones',
-      bloques: [{ tipo: 'apartado', texto: 'Si el CEQ modifica estos Términos, lo informará en la App y actualizará la fecha indicada al inicio.' }],
+      bloques: [{ tipo: 'apartado', texto: 'Si el CEQ modifica estos Términos, lo informará en la App y actualizará el número de versión y la fecha indicados al inicio.' }],
     },
     {
-      titulo: 'Ley aplicable',
-      bloques: [{ tipo: 'apartado', texto: 'Estos Términos se rigen por las leyes de la República del Paraguay.' }],
+      titulo: 'Ley aplicable y jurisdicción',
+      bloques: [
+        { tipo: 'apartado', texto: 'Estos Términos se rigen por las leyes de la República del Paraguay.' },
+        { tipo: 'apartado', texto: 'Las partes procurarán resolver de buena fe cualquier controversia, en primer lugar, mediante comunicación con el CEQ y, de ser necesario, ante la Comisión Directiva. De no lograrse una solución, serán competentes los juzgados y tribunales de la República del Paraguay.' },
+      ],
     },
     {
       titulo: 'Contacto',
@@ -297,7 +358,7 @@ function textosDeBloque(b: BloqueLegal): string[] {
     case 'pasos':
       return b.items;
     case 'contacto':
-      return [`Secretaría de Informática del CEQ - ${CORREO_CONTACTO}`];
+      return [`Secretaría de Informática del CEQ - ${CORREO_CONTACTO}`, DOMICILIO_CEQ];
   }
 }
 
@@ -308,5 +369,5 @@ export function textosDeSeccion(s: SeccionLegal): string[] {
 
 /** Todos los textos de un documento, para revisarlos de una vez (pruebas). */
 export function textosDe(d: DocumentoLegal): string[] {
-  return [d.titulo, d.actualizado, d.intro, ...d.secciones.flatMap(textosDeSeccion)];
+  return [d.titulo, d.version, d.actualizado, d.intro, ...d.secciones.flatMap(textosDeSeccion)];
 }

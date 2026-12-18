@@ -5,6 +5,7 @@ import { AccessibilityInfo, Linking, Platform, Pressable, ScrollView, Text, View
 import { BarraSuperior, Mensaje, Pantalla } from './ui';
 import {
   CORREO_CONTACTO,
+  DOMICILIO_CEQ,
   encabezadoArticulo,
   letraInciso,
   numerosDeApartados,
@@ -74,7 +75,7 @@ export function PantallaLegal({ documento: d }: { documento: DocumentoLegal }) {
           hoja.current = e.nativeEvent.layout.y;
         }}
       >
-        <Text style={est.fecha}>Última actualización: {d.actualizado}</Text>
+        <Text style={est.fecha}>Versión {d.version} - Última actualización: {d.actualizado}</Text>
         <Texto>{d.intro}</Texto>
 
         {d.secciones.map((sec, i) => (
@@ -160,6 +161,7 @@ function Bloque({ bloque: b, numero }: { bloque: BloqueLegal; numero: string | n
               {CORREO_CONTACTO}
             </Text>
           </Text>
+          <Text style={est.domicilio} selectable>{DOMICILIO_CEQ}.</Text>
           <Pressable
             onPress={escribir}
             accessibilityRole="link"
@@ -236,6 +238,7 @@ const est = crearEstilos(() => ({
   nota: { backgroundColor: fondos.superficieBlanca, borderLeftWidth: 4, borderLeftColor: colores.azul, borderRadius: radio.s, paddingVertical: espacio.m, paddingHorizontal: espacio.m + 2, gap: espacio.m, marginVertical: espacio.xs },
   enlaceFila: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs, minHeight: 36, alignSelf: 'flex-start' },
   enlace: { fontFamily: fuentes.semibold, fontSize: 15, color: colores.marino, textDecorationLine: 'underline' },
+  domicilio: { fontFamily: fuentes.regular, fontSize: 14, lineHeight: 20, color: colores.textoSuave },
   botonCorreo: { alignItems: 'center', justifyContent: 'center', minHeight: 44, borderRadius: radio.s, borderWidth: 1, borderColor: colores.linea, backgroundColor: fondos.superficieBlanca },
   botonCorreoTexto: { fontFamily: fuentes.semibold, fontSize: 15, color: colores.marino },
   correo: { color: colores.marino, fontFamily: fuentes.semibold, textDecorationLine: 'underline' },
