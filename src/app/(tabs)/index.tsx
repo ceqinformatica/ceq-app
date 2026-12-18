@@ -63,7 +63,7 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
   const hoy = diaSemanaHoy();
   // Firmas guardadas que las notas no respaldan: la app las muestra como cursando (N-B9).
   const firmasSinRespaldo = malla ? [...malla.estados].filter(([, e]) => e.avisoFirmaSinRespaldo).map(([id]) => id) : [];
-  return { progreso, firmas, firmasSinRespaldo, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horario.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
+  return { progreso, firmas, firmasSinRespaldo, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
 }
 
 export default function Inicio() {

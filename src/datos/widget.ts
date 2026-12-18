@@ -18,7 +18,7 @@ const hhmm = (t: string) => t.slice(0, 5);
 export function instantaneaDe(agenda: Agenda, ahora = Date.now()): InstantaneaWidget {
   return {
     guardada: ahora,
-    clases: agenda.horario.map((h) => ({
+    clases: agenda.horarioDelPlan.map((h) => ({
       dia: h.dia_semana,
       inicio: hhmm(h.hora_inicio),
       fin: hhmm(h.hora_fin),

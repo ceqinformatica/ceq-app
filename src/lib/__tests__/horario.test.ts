@@ -121,3 +121,10 @@ test('M20: en el celular las clases que se pisan van en un solo bloque', async (
   assert.ok(separadas.every((x) => x.tipo === 'clase'));
   assert.equal(bloquesDelDia([], true).length, 0);
 });
+
+test('A3: las clases de otro plan no cuentan para Inicio, widget ni choques', async () => {
+  const { clasesDelPlan } = await import('../horario.ts');
+  const cl = [{ id: '1', materia_id: 'fis' }, { id: '2', materia_id: 'otra' }, { id: '3', materia_id: null }];
+  assert.deepEqual(clasesDelPlan(cl, new Set(['fis'])).map((c) => c.id), ['1', '3']);
+  assert.deepEqual(clasesDelPlan(cl, new Set()).map((c) => c.id), ['3']);
+});

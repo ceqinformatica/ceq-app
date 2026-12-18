@@ -135,6 +135,10 @@ export default function Agenda() {
                 </View>
               ) : null}
             </View>
+            {/* Clases de una carrera o plan anterior: se ven con su carrera, pero no cuentan en Inicio, el widget ni los choques (A3). */}
+            {datos?.horarioDelPlan && datos.horario.length > datos.horarioDelPlan.length ? (
+              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de otra carrera o plan: no cuentan en Inicio, el widget ni los choques. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} si la querés quitar.`} />
+            ) : null}
             {/* Sin clases: el atajo del horario oficial va primero (cargar todas de una), antes que + Clase. */}
             {datos && datos.horario.length === 0 ? (
               <View style={{ marginTop: -espacio.m, marginBottom: espacio.m }}>
@@ -602,7 +606,7 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
   const valido = (materia || titulo.trim()) && horasOk && dias.length > 0;
   const nombreDe = (h: HorarioDb) => h.titulo || (h.materia_id && datos?.nombres.get(h.materia_id)) || 'otra clase';
   const choques = horasOk
-    ? dias.flatMap((d) => choquesCon({ id: clase?.id ?? '', dia_semana: d, hora_inicio: hi!, hora_fin: hf! }, datos?.horario ?? []))
+    ? dias.flatMap((d) => choquesCon({ id: clase?.id ?? '', dia_semana: d, hora_inicio: hi!, hora_fin: hf! }, datos?.horarioDelPlan ?? datos?.horario ?? []))
     : [];
 
   const guardar = async () => {
