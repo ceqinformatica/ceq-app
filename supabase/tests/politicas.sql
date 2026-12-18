@@ -1578,6 +1578,32 @@ select pg_temp.debe_ser('anon no tiene permisos en textos_app ni reglamento_ajus
   (select count(*) from information_schema.role_table_grants
    where grantee = 'anon' and table_schema = 'public' and table_name in ('textos_app', 'reglamento_ajustes')), 0);
 
+-- M21 (auditoría externa 16/12): revisión de materias compartida entre admins -------
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+insert into public.revision_materias (materia_id) values ('30000000-0000-0000-0000-000000000001');
+select pg_temp.debe_ser('el admin marca una materia y queda a su nombre',
+  (select count(*) from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001' and revisada_por = '00000000-0000-0000-0000-0000000000ad'), 1);
+select pg_temp.debe_ser('marcarla de nuevo no duplica ni falla',
+  pg_temp.filas($$insert into public.revision_materias (materia_id) values ('30000000-0000-0000-0000-000000000001') on conflict (materia_id) do nothing$$), 0);
+select pg_temp.debe_fallar('el admin no puede poner a otro como autor',
+  $$insert into public.revision_materias (materia_id, revisada_por) values ('30000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000a')$$);
+select pg_temp.debe_fallar('el admin no puede inventar la fecha',
+  $$insert into public.revision_materias (materia_id, revisada_en) values ('30000000-0000-0000-0000-000000000002', now() - interval '1 year')$$);
+select pg_temp.debe_fallar('nadie edita una marca (se marca o se desmarca)',
+  $$update public.revision_materias set revisada_en = now() where materia_id = '30000000-0000-0000-0000-000000000001'$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('un estudiante no ve las marcas', (select count(*) from public.revision_materias), 0);
+select pg_temp.debe_fallar('un estudiante no marca',
+  $$insert into public.revision_materias (materia_id) values ('30000000-0000-0000-0000-000000000002')$$);
+select pg_temp.debe_ser('un estudiante no desmarca',
+  pg_temp.filas($$delete from public.revision_materias$$), 0);
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee las marcas', $$select * from public.revision_materias$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el admin desmarca',
+  pg_temp.filas($$delete from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);
+reset role;
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

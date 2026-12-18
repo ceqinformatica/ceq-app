@@ -98,6 +98,9 @@ export type VerificacionCarnet = {
   resultado: ResultadoVerificacion; socio_id?: string; nombre?: string; numero_socio?: string; ci?: string;
   carrera?: string | null; vigente_hasta?: string | null; foto_path?: string | null; con_cuenta?: boolean;
 }
+/** Materia del plan 2018 que un admin marcó como revisada (la ven todos los admins). */
+export type RevisionMateriaDb = { materia_id: string; revisada_por: string | null; revisada_en: string };
+
 /** Invitación para ser admin, como la devuelve listar_invitaciones_admin. Una pendiente vencida sigue en "pendiente" (ver estadoVisible). */
 export type InvitacionAdmin = {
   id: string;
@@ -236,6 +239,7 @@ export type Database = {
       fechas_finales: Tabla<FechaFinalDb, 'id' | 'hora' | 'aula' | 'created_at'>;
       horarios_clases: Tabla<HorarioClasesDb, 'id' | 'avisado_en' | 'plan_anio' | 'pdf_path' | 'publicado' | 'publicado_en' | 'creado_por' | 'created_at' | 'updated_at'>;
       clases_oficiales: Tabla<ClaseOficialDb, 'id' | 'nivel' | 'seccion' | 'aula' | 'tipo_clase' | 'created_at'>;
+      revision_materias: Tabla<RevisionMateriaDb, 'revisada_por' | 'revisada_en'>;
       ventanas: Tabla<VentanaDb, 'id' | 'cuerpo' | 'imagen_url' | 'icono' | 'boton_texto' | 'boton_destino' | 'color' | 'forma' | 'alineacion' | 'donde' | 'frecuencia' | 'cerrable' | 'carrera_id' | 'desde' | 'hasta' | 'activa' | 'prioridad' | 'creada_por' | 'created_at' | 'updated_at'>;
     };
     Views: {

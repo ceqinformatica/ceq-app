@@ -41,3 +41,24 @@ export function aRevisar(sigla: string | null | undefined, nombre: string): Mate
   const s = (sigla ?? '').toUpperCase();
   return MATERIAS_A_REVISAR.find((m) => m.sigla === s && normalizar(m.nombre) === n);
 }
+
+/** Marca de "revisada" que comparten los admins (tabla revision_materias). */
+export interface MarcaRevision { materiaId: string; porId: string | null; porNombre: string | null; en: string }
+
+/**
+ * Las marcas que un admin tenía guardadas solo en su celular (antes de que se
+ * compartieran) y que hay que subir: las de materias que siguen en la lista y
+ * que ningún otro admin marcó ya.
+ */
+export function marcasLocalesParaSubir(locales: unknown, remotas: Set<string>, visibles: Set<string>): string[] {
+  if (!Array.isArray(locales)) return [];
+  return [...new Set(locales.filter((id): id is string => typeof id === 'string'))].filter((id) => visibles.has(id) && !remotas.has(id));
+}
+
+/** "Revisada por vos el 18/12", "Revisada por Ana el 18/12" o "Revisada el 18/12" si no se sabe quién. */
+export function textoRevisada(m: Pick<MarcaRevision, 'porId' | 'porNombre' | 'en'>, yo: string | null | undefined): string {
+  const d = new Date(m.en);
+  const fecha = Number.isNaN(d.getTime()) ? '' : ` el ${d.getDate()}/${d.getMonth() + 1}`;
+  const quien = m.porId && yo && m.porId === yo ? ' por vos' : m.porNombre?.trim() ? ` por ${m.porNombre.trim()}` : '';
+  return `Revisada${quien}${fecha}`;
+}
