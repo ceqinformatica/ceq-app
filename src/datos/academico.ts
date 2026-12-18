@@ -13,6 +13,7 @@ import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion }
 import type { IntentoFinal } from '../lib/finales';
 import { aplicarRecuperatorio, aplicarRegularizacion, esRecuperatorio, esRegularizacion, REGLA_FCQ } from '../lib/reglamento-fcq';
 import { supabase } from '../lib/supabase';
+import { conLimite } from '../lib/reintento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb, ExamenFinalDb, GrupoOptativasDb, MateriaDb, Plan, PrerrequisitoDb, ReglaFirmaDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar, textoError } from '../lib/errores';
@@ -508,10 +509,13 @@ export async function cargarFinales(materiaId: string): Promise<ExamenFinalDb[]>
     await esperar(100);
     return db.finales.filter((f) => f.materia_id === materiaId);
   }
-  const { data, error } = await supabase.from('examenes_finales').select('*').eq('materia_id', materiaId).order('periodo').order('llamado');
+  // Con la red trabada no se queda "Cargando…" para siempre: a los 20 s falla como error de red y la pantalla ofrece Reintentar.
+  const { data, error } = await conLimite(Promise.resolve(supabase.from('examenes_finales').select('*').eq('materia_id', materiaId).order('periodo').order('llamado')), LIMITE_FINALES_MS);
   lanzar(error);
   return (data ?? []) as ExamenFinalDb[];
 }
+/** Cuánto se espera la lista de finales de una materia antes de darla por perdida. */
+export const LIMITE_FINALES_MS = 20_000;
 
 /** Todos los finales con nota 1 de la cuenta, de cualquier materia (para verlos y quitarlos desde Estadísticas). */
 export async function cargarAplazos(): Promise<ExamenFinalDb[]> {

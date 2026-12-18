@@ -137,3 +137,19 @@ test('una fecha imposible (31/02) no se guarda: la fila queda sin fecha', () => 
   assert.equal(e.filas[0].fecha, null);
   assert.equal(e.filas[0].nota, 3);
 });
+
+test('dos aplazos iguales de la misma materia se cargan los dos, y al reimportar no se duplican', () => {
+  const fila = (fecha: string, nota: number) => ({ fila: { nombre: 'Física I', nota, fecha, acta: null, semestre: null } as never, materia: { id: 'fis' } });
+  const filas = [fila('2026-02-10', 1), fila('2026-07-15', 1), fila('2026-12-05', 4)];
+  const primera = planDeImportacion(filas, [], new Set());
+  assert.equal(primera.intentos.length, 3);
+  assert.equal(primera.repetidas, 0);
+  // Ya guardados los tres: reimportar no agrega nada.
+  const guardados = primera.intentos.map((i) => ({ materia_id: i.materia_id, fecha: i.fecha, nota: i.nota }));
+  const segunda = planDeImportacion(filas, guardados, new Set());
+  assert.equal(segunda.intentos.length, 0);
+  assert.equal(segunda.repetidas, 3);
+  // Con un aplazo cargado a mano sin fecha, cubre uno y el otro se carga.
+  const mano = planDeImportacion(filas, [{ materia_id: 'fis', fecha: null, nota: 1 }], new Set());
+  assert.deepEqual(mano.intentos.map((i) => `${i.fecha}:${i.nota}`), ['2026-07-15:1', '2026-12-05:4']);
+});

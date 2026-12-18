@@ -132,3 +132,13 @@ test('periodoDelOpuesto: el primer semestre distinto al de la materia', async ()
   assert.equal(periodoDelOpuesto(3, '2026-2'), '2026-2');
   assert.equal(periodoDelOpuesto(null, '2026-2'), '2026-2');
 });
+
+test('M17: "otro semestre" no vuelve a abrir el semestre lleno', async () => {
+  const { otroPeriodoConLugar } = await import('../finales.ts');
+  const f = (periodo: string, llamado: number) => ({ periodo, llamado });
+  const lleno = [f('2026-2', 1), f('2026-2', 2), f('2026-2', 3)];
+  assert.equal(otroPeriodoConLugar(['2026-2', '2026-1', '2025-2'], '2026-2', lleno), '2026-1');
+  // El anterior también lleno: el siguiente con lugar.
+  assert.equal(otroPeriodoConLugar(['2026-2', '2026-1', '2025-2'], '2026-2', [...lleno, f('2026-1', 1), f('2026-1', 2), f('2026-1', 3)]), '2025-2');
+  assert.equal(otroPeriodoConLugar(['2026-2'], '2026-2', lleno), null);
+});

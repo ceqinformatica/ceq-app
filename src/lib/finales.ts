@@ -372,3 +372,19 @@ export function periodoDelOpuesto(nivel: number | null | undefined, actual: stri
 export function numeroSemestre(periodo: string): string {
   return periodo.split('-')[1] === '1' ? '1.er semestre' : '2.º semestre';
 }
+
+/**
+ * "Cargar un resultado en otro semestre" (M17, auditoría externa): el semestre
+ * con algún llamado libre, sin contar el que ya está lleno. Los más nuevos
+ * primero. null si ninguno tiene lugar: se abre el selector de semestre.
+ */
+export function otroPeriodoConLugar(
+  periodos: string[],
+  lleno: string,
+  finales: { periodo: string | null; llamado: number | null }[],
+  llamados = 3,
+): string | null {
+  // Mismo criterio que la hoja al elegir el primer llamado libre.
+  const libre = (p: string) => Array.from({ length: llamados }, (_, i) => i + 1).some((n) => !finales.some((f) => f.periodo === p && f.llamado === n));
+  return [...periodos].sort().reverse().find((p) => p !== lleno && libre(p)) ?? null;
+}
