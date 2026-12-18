@@ -126,7 +126,7 @@ export default function RevisionMaterias() {
                   titulo={i.nombre}
                   detalle={`Plan 2018: ${i.revisar.plan2018.replace(/^2018: /, '')}\nPlan 2026: ${i.revisar.plan2026.replace(/^2026: /, '')}${revisiones.has(i.materiaId) ? `\n${textoRevisada(revisiones.get(i.materiaId)!, yo)}` : ''}`}
                   derecha={
-                    <Pressable onPress={() => alternar(i.materiaId)} disabled={enCamino.has(i.materiaId) || !!datos?.errorRevisiones} hitSlop={10} accessibilityRole="checkbox" accessibilityState={{ checked: hechas.has(i.materiaId) }} accessibilityLabel={`Marcar ${i.nombre} como revisada`}>
+                    <Pressable onPress={() => alternar(i.materiaId)} disabled={enCamino.has(i.materiaId) || !!datos?.errorRevisiones} hitSlop={10} style={{ opacity: enCamino.has(i.materiaId) || datos?.errorRevisiones ? 0.4 : 1 }} accessibilityRole="checkbox" accessibilityState={{ checked: hechas.has(i.materiaId), disabled: enCamino.has(i.materiaId) || !!datos?.errorRevisiones }} accessibilityLabel={`Marcar ${i.nombre} como revisada`}>
                       <Ionicons name={hechas.has(i.materiaId) ? 'checkbox' : 'square-outline'} size={26} color={hechas.has(i.materiaId) ? colores.verde : colores.textoSuave} />
                     </Pressable>
                   }
