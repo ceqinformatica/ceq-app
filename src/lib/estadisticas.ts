@@ -61,6 +61,8 @@ export interface Estadisticas {
   finalesSinSemestre: number;
   /** Finales rendidos: calificados + los que esperan la nota. */
   finalesRendidos: number;
+  /** Materias aprobadas sin un final aprobado cargado (solo la nota, o marcadas a mano): cuentan en el avance pero no suman intentos. */
+  aprobadasSinFinal: number;
   /** Finales con nota (aprobados o aplazos). */
   finalesCalificados: number;
   /** Rendidos que todavía esperan la nota. */
@@ -249,6 +251,9 @@ export function calcularEstadisticas(
     porPeriodo,
     finalesSinSemestre: propios.filter((i) => !i.periodo).length,
     finalesRendidos: propios.length + finalesPendientes,
+    // Contadas una por una: comparar el total de aprobadas con el de intentos falla con aplazos (sexta revisión).
+    // Los seminarios no tienen final: no entran (sexta revisión).
+    aprobadasSinFinal: materias.filter((m) => !esSeminario(m.nombre) && estado(m.id) === 'aprobada' && !propios.some((i) => i.materiaId === m.id && i.nota >= 2)).length,
     finalesCalificados: propios.length,
     finalesPendientes,
     finalesAprobados,

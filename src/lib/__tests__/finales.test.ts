@@ -156,3 +156,11 @@ test('M17: "otro semestre" no vuelve a abrir el semestre lleno', async () => {
   assert.equal(otroPeriodoConLugar(['2026-2', '2026-1', '2025-2'], '2026-2', [...lleno, f('2026-1', 1), f('2026-1', 2), f('2026-1', 3)]), '2025-2');
   assert.equal(otroPeriodoConLugar(['2026-2'], '2026-2', lleno), null);
 });
+
+test('"otro semestre": la hoja dice cuál eligió la app (sexta revisión)', async () => {
+  const { textoSemestreElegido } = await import('../finales.ts');
+  assert.equal(
+    textoSemestreElegido('2026-1', '2026-2'),
+    'Lo pusimos en el primer semestre de 2026, porque el segundo semestre de 2026 ya tiene sus llamados ocupados. Si no es ese, tocá el semestre para cambiarlo.',
+  );
+});

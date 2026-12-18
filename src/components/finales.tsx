@@ -22,7 +22,7 @@ import { borrarResultadoFinal, cargarFinales, guardarFirma, guardarResultadoFina
 import { sinOpuestoEnPlan, VolverACursar } from './volver-a-cursar';
 import {
   APLAZOS_PARA_RECURSAR, aplazosDeLaCursada, finalesSinUbicar, LLAMADOS_POR_MATERIA, llamadosRestantes, llamadosUsados, nombreLlamado, nombreSemestre, notaDelLlamado, periodoDe,
-  esFinalRendido, esSemestreOpuesto, otroPeriodoConLugar, periodoDelOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
+  esFinalRendido, esSemestreOpuesto, otroPeriodoConLugar, textoSemestreElegido, periodoDelOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
 } from '../lib/finales';
 import { ajustes } from '../lib/ajustes-reglamento';
 import { calificacionFinal, CONCEPTO, finalesNecesarios, finalNecesario, type Nota } from '../lib/reglamento-fcq';
@@ -601,6 +601,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   const [conNota, setConNota] = useState(false);
   const [fecha, setFecha] = useState('');
   const [eligiendoSemestre, setEligiendoSemestre] = useState(false);
+  // "Otro semestre": el que eligió la app sola, para decirlo (sexta revisión).
+  const [elegidoSolo, setElegidoSolo] = useState<string | null>(null);
   // "No recuerdo el llamado": se guarda la nota sin semestre ni llamado.
   const [noRecuerdo, setNoRecuerdo] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -628,6 +630,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setValor(f && (f.tipo ?? 'final') === 'final' ? String(usaPct ? Number(f.porcentaje) : f.nota) : '');
     setFecha(f?.fecha ?? '');
     setEligiendoSemestre(!f && !!abierta.otroSemestre && !otro);
+    setElegidoSolo(!f && otro ? otro : null);
     // Un final cargado a mano sin ubicar se edita sin inventarle semestre ni llamado; los importados arrancan para ubicarse.
     setNoRecuerdo(!!f && f.llamado == null && f.periodo == null && (f.tipo ?? 'final') === 'final' && f.origen !== 'extracto');
     setConfirmandoBorrar(false);
@@ -731,6 +734,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           const op = esSemestreOpuesto(nivel, periodo) ?? (semestreOpuesto && periodo === periodoNuevo ? true : null);
           const aclaracion = op == null ? null : op ? 'Semestre opuesto: no es el semestre en que esta materia se dicta normalmente.' : 'Semestre en que esta materia se dicta normalmente.';
           const cambiable = periodos.length > 1;
+          const avisoElegido = elegidoSolo != null && periodo === elegidoSolo && abierta?.otroSemestre ? textoSemestreElegido(elegidoSolo, abierta.otroSemestre) : null;
           const contenido = (
             <>
               <Ionicons name="calendar-outline" size={20} color={colores.textoSuave} />
@@ -746,7 +750,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           return cambiable ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}. Cambiar`}
+              accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}. ${avisoElegido ? `${avisoElegido} ` : ''}Cambiar`}
               accessibilityState={{ expanded: eligiendoSemestre }}
               onPress={() => setEligiendoSemestre(!eligiendoSemestre)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 52, paddingHorizontal: espacio.m, paddingVertical: espacio.s, borderRadius: radio.l, backgroundColor: fondos.relleno, marginBottom: espacio.s, opacity: pressed ? 0.6 : 1 })}
@@ -754,11 +758,16 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
               {contenido}
             </Pressable>
           ) : (
-            <View accessible accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}${aclaracion ? `. ${aclaracion}` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s }}>
+            <View accessible accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}${aclaracion ? `. ${aclaracion}` : ''}${avisoElegido ? `. ${avisoElegido}` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s }}>
               {contenido}
             </View>
           );
         })()}
+        {elegidoSolo != null && periodo === elegidoSolo && abierta?.otroSemestre && !eligiendoSemestre && (
+          <Text style={[s.filaDetalle, { marginTop: -espacio.xs, marginBottom: espacio.s }]} accessibilityLiveRegion="polite">
+            {textoSemestreElegido(elegidoSolo, abierta.otroSemestre)}
+          </Text>
+        )}
         {eligiendoSemestre && (
           <View style={{ marginBottom: espacio.s }}>
             {periodos.map((p) => (
@@ -770,6 +779,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
                 onPress={() => {
                   setPeriodo(p);
                   setEligiendoSemestre(false);
+                  // Elegido a mano: ya no lo eligió la app.
+                  setElegidoSolo(null);
                 }}
               />
             ))}
