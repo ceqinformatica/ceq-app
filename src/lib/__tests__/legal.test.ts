@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CORREO_CONTACTO, PRIVACIDAD, TERMINOS, textosDe, textosDeSeccion } from '../legal.ts';
+import { CORREO_CONTACTO, DOMICILIO_CEQ, PRIVACIDAD, TERMINOS, encabezadoArticulo, letraInciso, numerosDeApartados, textosDe, textosDeSeccion } from '../legal.ts';
 
 const DOCUMENTOS = [PRIVACIDAD, TERMINOS];
 
@@ -33,7 +33,7 @@ test('los dos terminan con el contacto de la Secretaría de Informática', () =>
 });
 
 test('la política cuenta qué se borra y qué se conserva al eliminar la cuenta', () => {
-  const borrar = PRIVACIDAD.secciones.find((s) => s.titulo === 'Borrar tus datos');
+  const borrar = PRIVACIDAD.secciones.find((s) => s.titulo === 'Eliminación de la cuenta y de los datos');
   assert.ok(borrar);
   const texto = textosDeSeccion(borrar).join(' ');
   assert.match(texto, /Eliminar mi cuenta/);
@@ -49,39 +49,84 @@ test('la política nombra los servicios externos y a quién valida carnets', () 
   assert.ok(!/al instante/i.test(texto), 'el borrado de fotos depende del celular: no prometer "al instante"');
   assert.ok(!/ningún dato que te identifique/i.test(texto), 'la administración ve quién manda cada sugerencia mientras hay cuenta');
   assert.match(texto, /quién envió cada una/);
-  for (const frase of ['cambiarte el rol', 'Si tenés cuenta en la app', 'recuperar el PIN', 'fecha de pago', 'registro de las verificaciones', '2 días']) {
+  for (const frase of ['cambiarle el rol', 'si tiene cuenta en la App', 'recuperación del PIN', 'fecha de pago', 'registro de las verificaciones', 'dos (2) días', 'No ven sus notas', 'treinta (30) días', 'no se envían a ningún servidor']) {
     assert.ok(texto.includes(frase), frase);
   }
-  assert.ok(!/Se borra al cerrar sesión\./.test(texto), 'el identificador queda hasta 2 días en el registro de envíos');
+  assert.ok(!/se borra al cerrar sesión\./i.test(texto), 'el identificador queda hasta 2 días en el registro de envíos');
 });
 
 test('los términos dicen que se aceptan al crear la cuenta y qué ley se aplica', () => {
   const texto = textosDe(TERMINOS).join(' ');
-  assert.match(texto, /Al crear tu cuenta, aceptás/);
+  assert.match(texto, /Al crear su cuenta, el Usuario acepta estos Términos/);
   assert.match(texto, /República del Paraguay/);
 });
 
-test('las secciones se arman con bloques, no todo en párrafos', () => {
+test('las secciones se arman con apartados, incisos y listas, como en la página de reservas', () => {
   for (const d of DOCUMENTOS) {
     const tipos = new Set(d.secciones.flatMap((s) => s.bloques.map((b) => b.tipo)));
-    assert.ok(tipos.has('lista'), `${d.titulo}: sin listas`);
-    const parrafos = d.secciones.flatMap((s) => s.bloques).filter((b) => b.tipo === 'parrafo').length;
-    const total = d.secciones.flatMap((s) => s.bloques).length;
-    assert.ok(parrafos * 2 < total, `${d.titulo}: demasiados párrafos sueltos`);
+    for (const t of ['apartado', 'incisos', 'lista', 'nota'] as const) assert.ok(tipos.has(t), `${d.titulo}: sin ${t}`);
   }
   const tiposPrivacidad = new Set(PRIVACIDAD.secciones.flatMap((s) => s.bloques.map((b) => b.tipo)));
-  for (const t of ['datos', 'servicios', 'pasos', 'nota'] as const) assert.ok(tiposPrivacidad.has(t), t);
+  assert.ok(tiposPrivacidad.has('pasos'));
 });
 
-test('las citas nombran su fuente y las que llevan a otro documento apuntan a una pantalla de la app', () => {
+test('redacción formal e impersonal: sin voseo ni primera persona', () => {
+  const voseo = /\b(vos|tenés|podés|cargás|mandás|pedís|importás|activás|votás|usá|cuidá|tocá|entrá|bajá|escribí|escribinos|avisanos|consultá|confirmá|aceptás|tus?|nosotros|guardamos|vendemos|usamos|borramos|avisamos|cambiamos|accedemos|mostramos)\b/i;
+  for (const d of DOCUMENTOS) for (const t of textosDe(d)) assert.ok(!voseo.test(t), `${d.titulo}: ${t}`);
+});
+
+test('los artículos se numeran como en reservas: "Artículo N.", apartados N.M. e incisos a)', () => {
+  assert.equal(encabezadoArticulo(5, PRIVACIDAD.secciones[4]), 'Artículo 5. Destinatarios y acceso');
+  const eliminar = PRIVACIDAD.secciones.findIndex((s) => s.titulo === 'Eliminación de la cuenta y de los datos');
+  const numeros = numerosDeApartados(eliminar + 1, PRIVACIDAD.secciones[eliminar]);
+  assert.deepEqual(numeros.filter(Boolean).slice(0, 2), [`${eliminar + 1}.1.`, `${eliminar + 1}.2.`]);
+  // Los pasos y la nota no llevan número ni corren la numeración.
+  assert.equal(numeros[1], null);
+  assert.deepEqual([0, 1, 2].map(letraInciso), ['a)', 'b)', 'c)']);
+});
+
+test('la remisión entre documentos lleva a una pantalla de la app', () => {
   for (const d of DOCUMENTOS) for (const s of d.secciones) for (const b of s.bloques) {
-    if (b.tipo !== 'cita') continue;
-    assert.ok(b.fuente.length > 3, `${s.titulo}: cita sin fuente`);
-    if (b.destino) assert.ok(['/privacidad', '/terminos'].includes(b.destino));
+    if (b.tipo !== 'remision') continue;
+    assert.ok(b.nombre.length > 3);
+    assert.ok(['/privacidad', '/terminos'].includes(b.destino));
   }
+  assert.ok(TERMINOS.secciones.some((s) => s.bloques.some((b) => b.tipo === 'remision' && b.destino === '/privacidad')));
 });
 
 test('Brevo figura con ejemplos de correos, no como lista cerrada', () => {
   const texto = textosDe(PRIVACIDAD).join(' ');
-  assert.match(texto, /Correos de la app, como confirmar la cuenta/);
+  assert.match(texto, /correos de la App, como la confirmación de la cuenta/);
+});
+
+test('las remisiones a otros artículos apuntan al artículo correcto', () => {
+  const n = (titulo: string) => PRIVACIDAD.secciones.findIndex((s) => s.titulo === titulo) + 1;
+  const texto = textosDe(PRIVACIDAD).join(' ');
+  assert.ok(texto.includes(`artículos ${n('Destinatarios y acceso')} y ${n('Almacenamiento y proveedores de servicios')}`));
+  assert.ok(texto.includes(`se realiza en el plazo indicado en el artículo ${n('Eliminación de la cuenta y de los datos')}.`));
+  assert.ok(texto.includes(`como se indica en el artículo ${n('Eliminación de la cuenta y de los datos')}`));
+});
+
+test('las partes sumadas de reservas: leyes, responsable, derechos, seguridad, menores, jurisdicción y versión', () => {
+  const p = textosDe(PRIVACIDAD).join(' ');
+  for (const frase of ['Ley N° 1682/2001', 'Ley N° 7593/2025', 'habeas data', 'San Lorenzo', 'quince (15) días hábiles', 'menores de dieciocho (18) años', 'Medidas de seguridad', 'número de versión']) {
+    assert.ok(p.includes(frase), frase);
+  }
+  const t = textosDe(TERMINOS).join(' ');
+  for (const frase of ['contar con la autorización de su padre, madre o tutor', 'juzgados y tribunales de la República del Paraguay', 'número de versión']) assert.ok(t.includes(frase), frase);
+  for (const d of DOCUMENTOS) {
+    assert.match(d.version, /^\d+\.\d+$/);
+    assert.ok(textosDeSeccion(d.secciones[d.secciones.length - 1]).includes(DOMICILIO_CEQ));
+  }
+  // La seguridad solo nombra medidas que la app tiene: nada de copias de seguridad.
+  assert.ok(!/copias de seguridad/i.test(p));
+});
+
+test('correcciones del auditor: hash, foto de perfil, cédula y Comisión Directiva', () => {
+  const p = textosDe(PRIVACIDAD).join(' ');
+  assert.ok(p.includes('protegidas con hash') && !/contraseñas[^;]*cifrad/.test(p));
+  assert.ok(p.includes('la foto de perfil, la cédula'));
+  assert.ok(p.includes('cédula, carrera y plan'));
+  assert.ok(p.includes('«De Protección de Datos Personales en la República del Paraguay»'));
+  for (const d of DOCUMENTOS) assert.ok(!/\bcomisión del CEQ/.test(textosDe(d).join(' ')));
 });
