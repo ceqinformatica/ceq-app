@@ -22,7 +22,7 @@ export default function SolicitudesCarnet() {
 
   return (
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
-      <BarraSuperior titulo="Validar carnets" onVolver={volver} />
+      <BarraSuperior titulo="Revisar solicitudes de carnet" onVolver={volver} />
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
         Mirá que la foto sea de un carnet del CEQ, que el nombre y el vencimiento coincidan, y que la persona haya pagado. Al aprobar, se le habilita el carnet digital.
       </Text>

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
+import type { ComponentRef } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { FilaCalendario } from '../components/calendario';
 import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../components/aviso-permiso';
@@ -24,6 +25,10 @@ export default function Calendario() {
   const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(cargarCalendario, [], { cache: 'calendario' });
   const [categoria, setCategoria] = useState<CategoriaCalendario | null>(null);
   const [verPasadas, setVerPasadas] = useState(false);
+  // Al pedir lo que ya pasó, la lista suma meses arriba: se baja al mes de hoy para no perder el lugar (B7).
+  const refScroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const yMesActual = useRef<number | null>(null);
+  const irAHoy = useRef(false);
   const hoy = hoyPy();
 
   const categorias = useMemo(() => CATEGORIAS_CALENDARIO.filter((c) => datos?.some((e) => e.categoria === c)), [datos]);
@@ -78,7 +83,7 @@ export default function Calendario() {
   const hayPasadas = (datos ?? []).some((e) => momento(e, hoy) === 'pasado' && (categoria == null || e.categoria === categoria));
 
   return (
-    <Pantalla refrescando={refrescando} onRefrescar={recargar}>
+    <Pantalla refrescando={refrescando} onRefrescar={recargar} refScroll={refScroll}>
       <BarraSuperior titulo="Calendario académico" onVolver={volver} />
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
       {categorias.length > 1 && (
@@ -108,13 +113,21 @@ export default function Calendario() {
             </>
           )}
           {!verPasadas && hayPasadas && (
-            <Boton texto="Ver también lo que ya pasó" variante="fantasma" icono="time-outline" onPress={() => setVerPasadas(true)} />
+            <Boton texto="Ver también lo que ya pasó" variante="fantasma" icono="time-outline" onPress={() => { irAHoy.current = true; yMesActual.current = null; setVerPasadas(true); }} />
           )}
           {meses.length === 0 && enCurso.length === 0 ? (
             <EstadoVacio icono="calendar-clear-outline" titulo="No hay fechas por delante" texto="El CEQ carga el calendario nuevo apenas la facultad lo publica." />
           ) : (
             meses.map((m) => (
-              <View key={m.clave}>
+              <View
+                key={m.clave}
+                onLayout={m.clave === hoy.slice(0, 7) || (m.clave > hoy.slice(0, 7) && yMesActual.current == null) ? (ev) => {
+                  if (!irAHoy.current) return;
+                  irAHoy.current = false;
+                  yMesActual.current = ev.nativeEvent.layout.y;
+                  refScroll.current?.scrollTo({ y: Math.max(0, ev.nativeEvent.layout.y - espacio.m), animated: true });
+                } : undefined}
+              >
                 <Seccion>{m.titulo}</Seccion>
                 <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
                   {m.eventos.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoy} ultima={i === m.eventos.length - 1} onPress={opcionesRecordatorio(e, hoy).length ? () => abrir(e) : undefined} />)}

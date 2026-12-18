@@ -282,10 +282,16 @@ export default function Estadisticas() {
                     <Text style={[s.filaTitulo, { flex: 1 }]}>{p.etiqueta}</Text>
                     <Text style={s.filaDetalle}>
                       {p.aprobados} {p.aprobados === 1 ? 'aprobado' : 'aprobados'}
-                      {p.aplazos ? ` · ${p.aplazos} ${p.aplazos === 1 ? 'aplazo' : 'aplazos'}` : ''} · acumulado {prom2(p.acumulado)}
+                      {p.aplazos ? ` - ${p.aplazos} ${p.aplazos === 1 ? 'aplazo' : 'aplazos'}` : ''} - acumulado {prom2(p.acumulado)}
                     </Text>
                   </View>
                 ))}
+                {/* Las notas sin semestre cuentan en el promedio pero no se pueden ubicar acá. */}
+                {e.finalesSinSemestre > 0 && (
+                  <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
+                    {e.finalesSinSemestre === 1 ? '1 nota no tiene semestre cargado' : `${e.finalesSinSemestre} notas no tienen semestre cargado`}: cuentan en tu promedio, pero no aparecen acá. Cargale el semestre desde la materia.
+                  </Text>
+                )}
               </>
             )}
           </Tarjeta>

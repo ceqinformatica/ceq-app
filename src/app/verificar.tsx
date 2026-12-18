@@ -25,8 +25,8 @@ export default function VerificarCarnet() {
   if (perfil && perfil.rol !== 'admin' && perfil.rol !== 'validador') {
     return (
       <Pantalla>
-        <BarraSuperior titulo="Verificar carnet" onVolver={volver} />
-        <EstadoVacio icono="lock-closed-outline" titulo="Solo para cuentas del CEQ" texto="Verificar carnets lo hacen las cuentas validadoras y de administración." />
+        <BarraSuperior titulo="Consultar vigencia" onVolver={volver} />
+        <EstadoVacio icono="lock-closed-outline" titulo="Solo para cuentas del CEQ" texto="Consultar la vigencia de un carnet lo hacen las cuentas validadoras y de administración." />
       </Pantalla>
     );
   }
@@ -92,7 +92,7 @@ function Verificador() {
 
   return (
     <Pantalla>
-      <BarraSuperior titulo="Verificar carnet" onVolver={volver} />
+      <BarraSuperior titulo="Consultar vigencia" onVolver={volver} />
 
       {escaneando ? (
         <View style={est.camara}>

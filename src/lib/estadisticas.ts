@@ -57,6 +57,8 @@ export interface Estadisticas {
   /** Optativas: las que exige el plan, cuántas aprobó y su promedio. null si el plan no tiene. */
   optativas: { aprobadas: number; total: number; promedio: number | null; promedioConAplazos: number | null } | null;
   porPeriodo: DatosPeriodo[];
+  /** Finales con nota que no entran en la evolución por semestre porque no tienen semestre cargado. */
+  finalesSinSemestre: number;
   /** Finales rendidos: calificados + los que esperan la nota. */
   finalesRendidos: number;
   /** Finales con nota (aprobados o aplazos). */
@@ -245,6 +247,7 @@ export function calcularEstadisticas(
     porNivel,
     optativas,
     porPeriodo,
+    finalesSinSemestre: propios.filter((i) => !i.periodo).length,
     finalesRendidos: propios.length + finalesPendientes,
     finalesCalificados: propios.length,
     finalesPendientes,

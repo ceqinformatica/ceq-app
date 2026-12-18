@@ -6,11 +6,16 @@
 
 export type IconoTutorial = 'git-network-outline' | 'color-filter-outline' | 'hand-left-outline' | 'resize-outline';
 
+/** Cómo se ve cada caja en el diagrama, para mostrarla de ejemplo en vez de describirla (auditoría externa). */
+export type MuestraTutorial = 'aprobada' | 'firmada' | 'cursando' | 'pendiente' | 'bloqueada' | 'optativa';
+
 export interface PasoTutorial {
   id: string;
   icono: IconoTutorial;
   titulo: string;
   texto: string;
+  /** Cajas de ejemplo con su significado, debajo del texto. */
+  muestras?: readonly { tipo: MuestraTutorial; texto: string }[];
 }
 
 export const PASOS_TUTORIAL: readonly PasoTutorial[] = [
@@ -24,7 +29,15 @@ export const PASOS_TUTORIAL: readonly PasoTutorial[] = [
     id: 'estados',
     icono: 'color-filter-outline',
     titulo: 'Cómo leer los colores',
-    texto: 'Celeste lleno con tilde: aprobada. Borde celeste: firmada. Borde gris azulado: cursando. Borde punteado: ya podés cursarla. Gris con candado: te falta algo. Las optativas llevan la etiqueta violeta Optativa.',
+    texto: 'Así se ve cada materia en el diagrama.',
+    muestras: [
+      { tipo: 'aprobada', texto: 'Aprobada' },
+      { tipo: 'firmada', texto: 'Firmada' },
+      { tipo: 'cursando', texto: 'Cursando' },
+      { tipo: 'pendiente', texto: 'Ya podés cursarla' },
+      { tipo: 'bloqueada', texto: 'Te falta una correlativa' },
+      { tipo: 'optativa', texto: 'Optativa sin cursar' },
+    ],
   },
   {
     id: 'tocar',

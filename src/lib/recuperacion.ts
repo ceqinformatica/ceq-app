@@ -86,3 +86,16 @@ export function correoEnmascarado(correo: string | null | undefined): string {
   const visible = usuario.length <= 2 ? usuario.slice(0, 1) : usuario.slice(0, 2);
   return `${visible}${'•'.repeat(Math.max(3, usuario.length - visible.length))}${c.slice(arroba)}`;
 }
+
+/**
+ * Lo que se avisa junto a cada campo mientras se escribe (B6, auditoría
+ * externa), antes de tocar Guardar. Vacío no avisa nada; la repetida avisa
+ * recién cuando ya tiene el largo de la nueva, para no marcar error a mitad.
+ */
+export function avisosClaveEnVivo(nueva: string, repetida: string): { nueva: string | null; repetida: string | null } {
+  const faltan = CLAVE_MINIMA - nueva.length;
+  return {
+    nueva: nueva.length === 0 ? null : faltan > 0 ? `Te ${faltan === 1 ? 'falta 1 carácter' : `faltan ${faltan} caracteres`}.` : nueva.trim().length === 0 ? 'No puede ser solo espacios.' : null,
+    repetida: repetida.length === 0 ? null : repetida.length >= nueva.length && repetida !== nueva ? 'No coincide con la contraseña nueva.' : null,
+  };
+}

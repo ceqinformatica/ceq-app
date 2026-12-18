@@ -177,3 +177,12 @@ test('Optativas de más y grupos nombrados en lo que falta (auditoría 16/12)', 
   ] }), '1 de Idioma y 2 de Optativas');
   assert.equal(textoFaltanOptativas({ optativas: [{ grupo: g('o', 'Optativas', 2), aprobadas: 2, exigidas: 2 }] }), null);
 });
+
+test('notas sin semestre: se cuentan aparte de la evolución', () => {
+  const e = calcularEstadisticas(materias, grupos, estados, intentos);
+  const sinPeriodo = intentos.filter((i) => !i.periodo && (i.tipo ?? 'final') === 'final').length;
+  assert.equal(e.finalesSinSemestre, sinPeriodo);
+  const conUna = calcularEstadisticas(materias, grupos, estados, [...intentos, { ...intentos[0], periodo: null }]);
+  assert.equal(conUna.finalesSinSemestre, sinPeriodo + 1);
+  assert.equal(calcularEstadisticas(materias, grupos, new Map(), []).finalesSinSemestre, 0);
+});
