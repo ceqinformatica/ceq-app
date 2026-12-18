@@ -257,6 +257,7 @@ export type Database = {
       guardar_parcial: { Args: { p_materia: string; p_eval_id: string; p_eval: Record<string, unknown>; p_uso: Record<string, unknown> | null; p_liberar?: boolean }; Returns: string };
       borrar_parcial: { Args: { p_eval_id: string; p_liberar?: boolean }; Returns: undefined };
       deshacer_recursada: { Args: { p_materia: string }; Returns: undefined };
+      guardar_asistencia: { Args: { p_materia: string; p_componente: ComponenteDb; p_dictadas: number; p_asistidas: number; p_totales: number | null; p_origen: string | null }; Returns: undefined };
       guardar_materia_admin: { Args: { p_id: string | null; p_materia: Record<string, unknown>; p_pre: unknown[] | null; p_regla: Record<string, unknown> | null }; Returns: string };
       materia_en_uso: { Args: { p_materia: string }; Returns: number };
       es_admin: { Args: Record<string, never>; Returns: boolean };

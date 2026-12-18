@@ -38,7 +38,7 @@ test('con laboratorio se evalúan las dos asistencias (teoría 60 %, laboratorio
 
 test('asistencia escrita como porcentaje', () => {
   const a = asistenciaDePorcentaje(85.5);
-  assert.deepEqual(a, { clases_dictadas: 1000, clases_asistidas: 855, clases_totales: 0 });
+  assert.deepEqual(a, { clases_dictadas: 1000, clases_asistidas: 855, clases_totales: 0, origen: 'porcentaje' });
   assert.ok(esAsistenciaPorcentaje(a));
   assert.equal(porcentajeEscrito(a), 85.5);
   // No se confunde con la casilla ni con las clases contadas.
@@ -51,7 +51,7 @@ test('asistencia escrita como porcentaje', () => {
   const r = evaluarAsistencia({ clasesDictadas: a.clases_dictadas, clasesAsistidas: a.clases_asistidas, clasesTotales: a.clases_totales }, 60);
   assert.equal(r.porcentaje, 85.5);
   assert.equal(r.faltasDisponibles, null);
-  assert.deepEqual(asistenciaDePorcentaje(100), { clases_dictadas: 1000, clases_asistidas: 1000, clases_totales: 0 });
+  assert.deepEqual(asistenciaDePorcentaje(100), { clases_dictadas: 1000, clases_asistidas: 1000, clases_totales: 0, origen: 'porcentaje' });
   assert.equal(asistenciaDePorcentaje(120).clases_asistidas, 1000);
 });
 
@@ -108,7 +108,7 @@ test('deshacer: la asistencia vuelve a como estaba (sin marcar = vacía)', () =>
   assert.equal(p.hayCambios, true);
   assert.deepEqual(p.asistencias, [
     { componente: 'teoria', valor: { ...ASISTENCIA_CUMPLIDA } },
-    { componente: 'laboratorio', valor: { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null } },
+    { componente: 'laboratorio', valor: { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null, origen: null } },
   ]);
   // Sin fila y una fila vacía son lo mismo: no es un cambio.
   const igual = planDeshacer(copia(lista), { evaluaciones: lista, asistencia: fila('teoria', { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null }), asistenciaLab: null });

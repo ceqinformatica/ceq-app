@@ -19,6 +19,7 @@ export const RPC_QUE_GUARDAN: ReadonlySet<string> = new Set([
   'cambiar_rol',
   'cursar_semestre_opuesto',
   'deshacer_recursada',
+  'guardar_asistencia',
   'eliminar_mi_cuenta',
   'guardar_clases_oficiales',
   'guardar_fechas_finales',

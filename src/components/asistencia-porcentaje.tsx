@@ -3,13 +3,13 @@ import { View } from 'react-native';
 import { guardarAsistencia } from '../datos/academico';
 import { crearGuardadoDeCampo } from '../lib/cola-guardado';
 import { textoError } from '../lib/errores';
-import { ASISTENCIA_VACIA, asistenciaDePorcentaje, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, leerPorcentajeAsistencia, porcentajeEscrito } from '../lib/firma-carga';
+import { ASISTENCIA_VACIA, asistenciaDePorcentaje, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, leerPorcentajeAsistencia, porcentajeEscrito } from '../lib/firma-carga';
 import type { AsistenciaDb, ComponenteDb } from '../lib/tipos-db';
 import { espacio } from '../tema';
 import { pct } from './academico';
 import { Campo, Mensaje } from './ui';
 
-type Fila = { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null };
+type Fila = { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null; origen: OrigenAsistencia | null };
 
 const textoInicial = (v: AsistenciaDb | null) => {
   const escrito = porcentajeEscrito(v);

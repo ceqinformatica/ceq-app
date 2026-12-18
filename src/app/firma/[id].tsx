@@ -25,7 +25,7 @@ import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaSinMarcar, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinMarcar, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -404,7 +404,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
   const pendiente = useRef<(() => Promise<void>) | null>(null);
   const cumplida = esAsistenciaCumplida(valor);
 
-  const guardar = async (a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null }) => {
+  const guardar = async (a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null; origen: OrigenAsistencia | null }) => {
     await antesDeCambiar?.();
     await guardarAsistencia(materiaId, componente, a);
     setError(null);
@@ -415,7 +415,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
   useEffect(() => {
     if (!tocado) return;
     if (temporizador.current) clearTimeout(temporizador.current);
-    const a = { clases_dictadas: dictadas, clases_asistidas: Math.min(asistidas, dictadas), clases_totales: totales || null };
+    const a = asistenciaContada(dictadas, asistidas, totales || null);
     pendiente.current = async () => {
       pendiente.current = null;
       try {

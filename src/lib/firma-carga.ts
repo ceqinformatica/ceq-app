@@ -15,15 +15,15 @@ import { evaluarFirma, faltaLaboratorio, type Evaluacion, type ReglaFirma } from
  * dictada y asistida (100 %) con total 0: el contador nunca guarda un total
  * de 0, así que no se confunde con una asistencia contada a mano.
  */
-export const ASISTENCIA_CUMPLIDA = { clases_dictadas: 1, clases_asistidas: 1, clases_totales: 0 } as const;
-export const ASISTENCIA_VACIA = { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null } as const;
+export const ASISTENCIA_CUMPLIDA = { clases_dictadas: 1, clases_asistidas: 1, clases_totales: 0, origen: 'cumplida' } as const;
+export const ASISTENCIA_VACIA = { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null, origen: null } as const;
 /**
  * Asistencia que el estudiante NO cargó y que se dio por cumplida al guardar la
  * firma ("vacía = mínimo", decisión del proyecto). Vale lo mismo para la firma
  * (100 %), pero se guarda distinto de la casilla (2 de 2, total 0) para poder
  * decir "no la cargaste" en vez de "marcaste que cumpliste" (A4, auditoría externa).
  */
-export const ASISTENCIA_SUPUESTA = { clases_dictadas: 2, clases_asistidas: 2, clases_totales: 0 } as const;
+export const ASISTENCIA_SUPUESTA = { clases_dictadas: 2, clases_asistidas: 2, clases_totales: 0, origen: 'supuesta' } as const;
 
 /**
  * De dónde sale una asistencia guardada. Desde la migración
@@ -44,12 +44,20 @@ export function origenPorValores(a: AsistenciaConOrigen | null | undefined): Ori
 
 const ORIGENES: readonly string[] = ['contada', 'cumplida', 'porcentaje', 'supuesta'];
 
-/** La base todavía no tiene la columna origen (no se corrió la migración): PostgREST responde PGRST204 o 42703. */
-export function sinColumnaOrigen(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
-  return !!e && (e.code === 'PGRST204' || e.code === '42703') && /origen/.test(e.message ?? '');
+/**
+ * La base todavía no tiene guardar_asistencia (no se corrió la migración
+ * 20261218030000): PostgREST responde PGRST202 (no encuentra la función) o
+ * 42883. Entonces se guarda como antes y la base calcula el origen después.
+ */
+export function sinGuardarConOrigen(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  return !!e && (e.code === 'PGRST202' || e.code === '42883') && /guardar_asistencia/.test(e.message ?? '');
 }
 
-/** El origen guardado; si no hay (fila vieja), el que dicen los valores. */
+/**
+ * El origen guardado, que manda (la app lo guarda con guardar_asistencia y la
+ * base lo respeta aunque los números coincidan con otro valor especial). Si no
+ * hay (fila vieja o base sin la columna), el que dicen los valores.
+ */
 export function origenDe(a: AsistenciaConOrigen | null | undefined): OrigenAsistencia | null {
   if (!a || a.clases_dictadas <= 0) return null;
   return a.origen && ORIGENES.includes(a.origen) ? (a.origen as OrigenAsistencia) : origenPorValores(a);
@@ -114,9 +122,14 @@ type AsistenciaFila = { clases_dictadas: number; clases_asistidas: number; clase
  */
 export const ESCALA_PORCENTAJE = 1000;
 
-export function asistenciaDePorcentaje(p: number): AsistenciaFila {
+export function asistenciaDePorcentaje(p: number): AsistenciaFila & { origen: OrigenAsistencia } {
   const acotado = Math.min(100, Math.max(0, p));
-  return { clases_dictadas: ESCALA_PORCENTAJE, clases_asistidas: Math.round(acotado * (ESCALA_PORCENTAJE / 100)), clases_totales: 0 };
+  return { clases_dictadas: ESCALA_PORCENTAJE, clases_asistidas: Math.round(acotado * (ESCALA_PORCENTAJE / 100)), clases_totales: 0, origen: 'porcentaje' };
+}
+
+/** Asistencia contada a mano con el contador (sin clases, no hay origen). */
+export function asistenciaContada(dictadas: number, asistidas: number, totales: number | null): AsistenciaFila & { origen: OrigenAsistencia | null } {
+  return { clases_dictadas: dictadas, clases_asistidas: Math.min(asistidas, dictadas), clases_totales: totales, origen: dictadas > 0 ? 'contada' : null };
 }
 
 export function esAsistenciaPorcentaje(a: AsistenciaFila | null | undefined): boolean {

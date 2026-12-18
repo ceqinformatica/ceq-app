@@ -17,9 +17,9 @@ end $control$;
 --   1000 de x, total 0  -> 'porcentaje' (porcentaje escrito, en décimas)
 --   2 de 2, total 0     -> 'supuesta'   (no la cargó: se dio por cumplida al firmar)
 --   cualquier otra      -> 'contada'    (clases contadas a mano)
--- Ahora queda escrito en la columna origen. Los valores siguen iguales, así
--- que una versión vieja de la app la lee bien; y si una versión vieja guarda
--- sin decir el origen, la base lo calcula con la misma regla.
+-- Ahora queda escrito en la columna origen, que manda. Los valores siguen
+-- iguales, así que una versión vieja de la app la lee bien; y si una versión
+-- vieja guarda sin decir el origen, la base lo calcula con la misma regla.
 -- Se puede volver a ejecutar sin romper nada.
 -- =============================================================
 
@@ -41,22 +41,35 @@ returns text language sql immutable set search_path = public as $$
   end
 $$;
 
--- Si la app no manda el origen (versiones viejas), o cambia las clases sin
--- cambiar el origen, se calcula de los valores.
+-- Quién decide el origen:
+--  * La app nueva guarda con guardar_asistencia(), que marca la transacción
+--    (ceq.origen_explicito = si): el origen que manda se respeta tal cual,
+--    aunque los números coincidan con otro valor especial. La columna manda.
+--  * Un APK viejo guarda directo en la tabla sin origen: en un INSERT se
+--    calcula de los valores; en un UPDATE (también el ON CONFLICT del upsert,
+--    que deja el origen de antes) se recalcula si cambiaron las clases.
+--  * Sin clases (0 dictadas) no hay origen.
 create or replace function public.asistencias_origen()
 returns trigger language plpgsql set search_path = public as $$
+declare
+  explicito boolean := coalesce(current_setting('ceq.origen_explicito', true), '') = 'si';
 begin
+  if coalesce(new.clases_dictadas, 0) <= 0 then
+    new.origen := null;
+    return new;
+  end if;
+  if explicito and new.origen is not null then
+    return new;
+  end if;
   if tg_op = 'INSERT' then
     if new.origen is null then
       new.origen := public.origen_por_valores(new.clases_dictadas, new.clases_asistidas, new.clases_totales);
     end if;
-  elsif new.origen is not distinct from old.origen
-    and (new.clases_dictadas, new.clases_asistidas, new.clases_totales)
-        is distinct from (old.clases_dictadas, old.clases_asistidas, old.clases_totales) then
+  elsif new.origen is null
+     or (new.origen is not distinct from old.origen
+         and (new.clases_dictadas, new.clases_asistidas, new.clases_totales)
+             is distinct from (old.clases_dictadas, old.clases_asistidas, old.clases_totales)) then
     new.origen := public.origen_por_valores(new.clases_dictadas, new.clases_asistidas, new.clases_totales);
-  end if;
-  if coalesce(new.clases_dictadas, 0) <= 0 then
-    new.origen := null;
   end if;
   return new;
 end;
@@ -65,12 +78,45 @@ drop trigger if exists asistencias_origen on public.asistencias;
 create trigger asistencias_origen before insert or update on public.asistencias
   for each row execute function public.asistencias_origen();
 
--- Las filas que ya estaban (las que no tienen origen todavía).
-update public.asistencias
-  set origen = public.origen_por_valores(clases_dictadas, clases_asistidas, clases_totales)
-  where origen is null and clases_dictadas > 0;
+-- Guardar una asistencia con su origen (lo usa la app nueva). Corre con los
+-- permisos de quien llama, así que valen las mismas políticas de la tabla.
+create or replace function public.guardar_asistencia(
+  p_materia uuid, p_componente public.componente_eval,
+  p_dictadas integer, p_asistidas integer, p_totales integer, p_origen text
+) returns void language plpgsql set search_path = public as $$
+begin
+  perform set_config('ceq.origen_explicito', 'si', true);
+  insert into public.asistencias (materia_id, componente, clases_dictadas, clases_asistidas, clases_totales, origen)
+    values (p_materia, p_componente, p_dictadas, p_asistidas, p_totales, p_origen)
+  on conflict (usuario_id, materia_id, componente) do update
+    set clases_dictadas = excluded.clases_dictadas,
+        clases_asistidas = excluded.clases_asistidas,
+        clases_totales = excluded.clases_totales,
+        origen = excluded.origen;
+  perform set_config('ceq.origen_explicito', '', true);
+end;
+$$;
+
+-- Completa el origen de las filas que todavía no lo tienen (las de antes).
+create or replace function public.completar_origen_asistencias()
+returns integer language plpgsql set search_path = public as $$
+declare n integer;
+begin
+  update public.asistencias
+    set origen = public.origen_por_valores(clases_dictadas, clases_asistidas, clases_totales)
+    where origen is null and clases_dictadas > 0;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+do $relleno$ begin perform public.completar_origen_asistencias(); end $relleno$;
 
 revoke execute on function public.asistencias_origen() from public, anon, authenticated;
+revoke execute on function public.completar_origen_asistencias() from public, anon, authenticated;
+revoke execute on function public.origen_por_valores(integer, integer, integer) from public, anon;
+grant execute on function public.origen_por_valores(integer, integer, integer) to authenticated;
+revoke execute on function public.guardar_asistencia(uuid, public.componente_eval, integer, integer, integer, text) from public, anon;
+grant execute on function public.guardar_asistencia(uuid, public.componente_eval, integer, integer, integer, text) to authenticated;
 
 -- control-migracion: registro
 do $control$ begin
