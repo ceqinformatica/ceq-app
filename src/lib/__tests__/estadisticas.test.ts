@@ -68,8 +68,8 @@ test('estadísticas generales', () => {
   assert.equal(e.finalesRendidos, 5);
   assert.equal(e.finalesAprobados, 3);
   assert.equal(e.efectividad, 60);
-  // El seminario está aprobado sin final (a, b y c tienen su final aprobado).
-  assert.equal(e.aprobadasSinFinal, 1);
+  // a, b y c tienen su final aprobado; el seminario no tiene final y no cuenta.
+  assert.equal(e.aprobadasSinFinal, 0);
 });
 
 test('aprobadas sin final: se cuentan una por una, aunque haya aplazos (sexta revisión)', () => {

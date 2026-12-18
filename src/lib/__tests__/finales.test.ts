@@ -161,6 +161,6 @@ test('"otro semestre": la hoja dice cuál eligió la app (sexta revisión)', asy
   const { textoSemestreElegido } = await import('../finales.ts');
   assert.equal(
     textoSemestreElegido('2026-1', '2026-2'),
-    'Lo pusimos en el primer semestre de 2026, porque el segundo semestre de 2026 ya tiene sus llamados ocupados. Si no es ese, cambialo acá abajo.',
+    'Lo pusimos en el primer semestre de 2026, porque el segundo semestre de 2026 ya tiene sus llamados ocupados. Si no es ese, tocá el semestre para cambiarlo.',
   );
 });

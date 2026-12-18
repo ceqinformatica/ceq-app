@@ -734,6 +734,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           const op = esSemestreOpuesto(nivel, periodo) ?? (semestreOpuesto && periodo === periodoNuevo ? true : null);
           const aclaracion = op == null ? null : op ? 'Semestre opuesto: no es el semestre en que esta materia se dicta normalmente.' : 'Semestre en que esta materia se dicta normalmente.';
           const cambiable = periodos.length > 1;
+          const avisoElegido = elegidoSolo != null && periodo === elegidoSolo && abierta?.otroSemestre ? textoSemestreElegido(elegidoSolo, abierta.otroSemestre) : null;
           const contenido = (
             <>
               <Ionicons name="calendar-outline" size={20} color={colores.textoSuave} />
@@ -749,7 +750,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           return cambiable ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}. Cambiar`}
+              accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}. ${avisoElegido ? `${avisoElegido} ` : ''}Cambiar`}
               accessibilityState={{ expanded: eligiendoSemestre }}
               onPress={() => setEligiendoSemestre(!eligiendoSemestre)}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 52, paddingHorizontal: espacio.m, paddingVertical: espacio.s, borderRadius: radio.l, backgroundColor: fondos.relleno, marginBottom: espacio.s, opacity: pressed ? 0.6 : 1 })}
@@ -757,7 +758,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
               {contenido}
             </Pressable>
           ) : (
-            <View accessible accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}${aclaracion ? `. ${aclaracion}` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s }}>
+            <View accessible accessibilityLabel={`Semestre: ${nombreSemestre(periodo)}${aclaracion ? `. ${aclaracion}` : ''}${avisoElegido ? `. ${avisoElegido}` : ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s }}>
               {contenido}
             </View>
           );
@@ -778,6 +779,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
                 onPress={() => {
                   setPeriodo(p);
                   setEligiendoSemestre(false);
+                  // Elegido a mano: ya no lo eligió la app.
+                  setElegidoSolo(null);
                 }}
               />
             ))}

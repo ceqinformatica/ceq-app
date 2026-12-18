@@ -252,7 +252,8 @@ export function calcularEstadisticas(
     finalesSinSemestre: propios.filter((i) => !i.periodo).length,
     finalesRendidos: propios.length + finalesPendientes,
     // Contadas una por una: comparar el total de aprobadas con el de intentos falla con aplazos (sexta revisión).
-    aprobadasSinFinal: materias.filter((m) => estado(m.id) === 'aprobada' && !propios.some((i) => i.materiaId === m.id && i.nota >= 2)).length,
+    // Los seminarios no tienen final: no entran (sexta revisión).
+    aprobadasSinFinal: materias.filter((m) => !esSeminario(m.nombre) && estado(m.id) === 'aprobada' && !propios.some((i) => i.materiaId === m.id && i.nota >= 2)).length,
     finalesCalificados: propios.length,
     finalesPendientes,
     finalesAprobados,
