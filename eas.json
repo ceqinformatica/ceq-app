@@ -23,7 +23,8 @@
       "android": {
         "buildType": "apk"
       },
-      "extends": "base"
+      "extends": "base",
+      "autoIncrement": true
     },
     "production": {
       "autoIncrement": true,

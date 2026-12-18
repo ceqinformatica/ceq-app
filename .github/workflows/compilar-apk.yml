@@ -56,6 +56,8 @@ jobs:
       - name: Compilar en GitHub
         env:
           PERFIL: ${{ inputs.perfil || 'preview' }}
+          # Perfil muestra de qué compilación es el APK (B8): número de corrida y commit.
+          EXPO_PUBLIC_COMPILACION: ${{ github.run_number }}-${{ github.sha }}
         run: |
           perfil="$PERFIL"
           ext=apk; [ "$perfil" = production ] && ext=aab

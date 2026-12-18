@@ -18,13 +18,14 @@ import { supabase } from '../lib/supabase';
 import { colores, espacio, fondos, fuentes } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { useRecorrido } from '../context/RecorridoProvider';
+import { textoVersion } from '../lib/version';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
 /** El mismo correo que ya aparece en los mensajes de error de la app. */
 /** Mismo correo que la política y los términos. */
 const CORREO_SOPORTE = CORREO_CONTACTO;
-const VERSION_APP = Constants.expoConfig?.version ?? '';
+const VERSION_APP = textoVersion(Constants.expoConfig?.version, process.env.EXPO_PUBLIC_COMPILACION);
 
 export default function Perfil() {
   const { preferencia, cambiarPreferencia: cambiarTema, oscuro } = useTema();
