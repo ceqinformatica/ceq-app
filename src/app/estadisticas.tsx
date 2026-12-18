@@ -162,7 +162,9 @@ export default function Estadisticas() {
             ? `${e.finalesRendidos} rendidos: ${e.finalesCalificados} con nota y ${e.finalesPendientes} ${e.finalesPendientes === 1 ? 'espera' : 'esperan'} la nota. El porcentaje de aprobados es solo sobre los que tienen nota.`
             : `${e.finalesCalificados} ${e.finalesCalificados === 1 ? 'final calificado' : 'finales calificados'}. El porcentaje de aprobados es sobre esos.`}
           {/* M16: marcar aprobada o cargar solo la nota no crea un intento de final. */}
-          {e.aprobadas > e.finalesRendidos ? ' Las materias aprobadas sin un final cargado cuentan en tu avance, pero no suman intentos.' : ''}
+          {e.aprobadasSinFinal > 0
+            ? ` ${e.aprobadasSinFinal === 1 ? '1 materia aprobada no tiene' : `${e.aprobadasSinFinal} materias aprobadas no tienen`} un final aprobado cargado: ${e.aprobadasSinFinal === 1 ? 'cuenta' : 'cuentan'} en tu avance, pero no suma${e.aprobadasSinFinal === 1 ? '' : 'n'} intentos.`
+            : ''}
         </Text>
       </Tarjeta>
 
@@ -174,7 +176,7 @@ export default function Estadisticas() {
         <Mensaje texto={errorAplazos} />
         {(aplazos ?? []).filter((f) => malla.materias.some((m) => m.id === f.materia_id && !esSeminario(m.nombre))).map((f) => {
           const materia = malla.materias.find((m) => m.id === f.materia_id);
-          const cuando = [f.periodo ? nombreSemestre(f.periodo) : 'Sin semestre', f.llamado ? nombreLlamado(f.llamado) : null, f.cursada_anterior ? 'De cuando cursaste antes' : null].filter(Boolean).join(' · ');
+          const cuando = [f.periodo ? nombreSemestre(f.periodo) : 'Sin semestre', f.llamado ? nombreLlamado(f.llamado) : null, f.cursada_anterior ? 'De cuando cursaste antes' : null].filter(Boolean).join(' - ');
           return (
             <Tarjeta key={f.id} estilo={{ marginBottom: espacio.s }}>
               <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{materia?.nombre ?? 'Materia'}</Text>

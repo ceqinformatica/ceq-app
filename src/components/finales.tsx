@@ -22,7 +22,7 @@ import { borrarResultadoFinal, cargarFinales, guardarFirma, guardarResultadoFina
 import { sinOpuestoEnPlan, VolverACursar } from './volver-a-cursar';
 import {
   APLAZOS_PARA_RECURSAR, aplazosDeLaCursada, finalesSinUbicar, LLAMADOS_POR_MATERIA, llamadosRestantes, llamadosUsados, nombreLlamado, nombreSemestre, notaDelLlamado, periodoDe,
-  esFinalRendido, esSemestreOpuesto, otroPeriodoConLugar, periodoDelOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
+  esFinalRendido, esSemestreOpuesto, otroPeriodoConLugar, textoSemestreElegido, periodoDelOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
 } from '../lib/finales';
 import { ajustes } from '../lib/ajustes-reglamento';
 import { calificacionFinal, CONCEPTO, finalesNecesarios, finalNecesario, type Nota } from '../lib/reglamento-fcq';
@@ -601,6 +601,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   const [conNota, setConNota] = useState(false);
   const [fecha, setFecha] = useState('');
   const [eligiendoSemestre, setEligiendoSemestre] = useState(false);
+  // "Otro semestre": el que eligió la app sola, para decirlo (sexta revisión).
+  const [elegidoSolo, setElegidoSolo] = useState<string | null>(null);
   // "No recuerdo el llamado": se guarda la nota sin semestre ni llamado.
   const [noRecuerdo, setNoRecuerdo] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -628,6 +630,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setValor(f && (f.tipo ?? 'final') === 'final' ? String(usaPct ? Number(f.porcentaje) : f.nota) : '');
     setFecha(f?.fecha ?? '');
     setEligiendoSemestre(!f && !!abierta.otroSemestre && !otro);
+    setElegidoSolo(!f && otro ? otro : null);
     // Un final cargado a mano sin ubicar se edita sin inventarle semestre ni llamado; los importados arrancan para ubicarse.
     setNoRecuerdo(!!f && f.llamado == null && f.periodo == null && (f.tipo ?? 'final') === 'final' && f.origen !== 'extracto');
     setConfirmandoBorrar(false);
@@ -759,6 +762,11 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
             </View>
           );
         })()}
+        {elegidoSolo != null && periodo === elegidoSolo && abierta?.otroSemestre && !eligiendoSemestre && (
+          <Text style={[s.filaDetalle, { marginTop: -espacio.xs, marginBottom: espacio.s }]} accessibilityLiveRegion="polite">
+            {textoSemestreElegido(elegidoSolo, abierta.otroSemestre)}
+          </Text>
+        )}
         {eligiendoSemestre && (
           <View style={{ marginBottom: espacio.s }}>
             {periodos.map((p) => (

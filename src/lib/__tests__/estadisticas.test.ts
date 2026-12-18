@@ -68,6 +68,21 @@ test('estadísticas generales', () => {
   assert.equal(e.finalesRendidos, 5);
   assert.equal(e.finalesAprobados, 3);
   assert.equal(e.efectividad, 60);
+  // El seminario está aprobado sin final (a, b y c tienen su final aprobado).
+  assert.equal(e.aprobadasSinFinal, 1);
+});
+
+test('aprobadas sin final: se cuentan una por una, aunque haya aplazos (sexta revisión)', () => {
+  // Dos aprobadas sin final y tres aplazos de otra: 2 aprobadas contra 3 intentos.
+  const est2 = est({ a: { estado: 'aprobada', notaFinal: 4 }, b: { estado: 'aprobada', notaFinal: 3 }, d: { estado: 'firmada' } });
+  const aplazos: IntentoFinal[] = [1, 2, 3].map((llamado) => ({ materiaId: 'd', nota: 1, periodo: '2025-2', llamado }));
+  const e = calcularEstadisticas(materias, grupos, est2, aplazos);
+  assert.equal(e.finalesRendidos, 3);
+  assert.equal(e.aprobadas, 2);
+  assert.equal(e.aprobadasSinFinal, 2);
+  // Con su final aprobado cargado, ya no.
+  const conFinal = calcularEstadisticas(materias, grupos, est2, [...aplazos, { materiaId: 'a', nota: 4, periodo: '2025-1', llamado: 1 }]);
+  assert.equal(conFinal.aprobadasSinFinal, 1);
 });
 
 test('notas por nivel', () => {

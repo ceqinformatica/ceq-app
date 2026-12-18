@@ -392,6 +392,15 @@ export function numeroSemestre(periodo: string): string {
  * con algún llamado libre, sin contar el que ya está lleno. Los más nuevos
  * primero. null si ninguno tiene lugar: se abre el selector de semestre.
  */
+/**
+ * Lo que dice la hoja cuando "otro semestre" eligió el semestre solo (sexta
+ * revisión): cuál puso y que se puede cambiar.
+ */
+export function textoSemestreElegido(elegido: string, lleno: string): string {
+  const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+  return `Lo pusimos en el ${minuscula(nombreSemestre(elegido))}, porque el ${minuscula(nombreSemestre(lleno))} ya tiene sus llamados ocupados. Si no es ese, cambialo acá abajo.`;
+}
+
 export function otroPeriodoConLugar(
   periodos: string[],
   lleno: string,
