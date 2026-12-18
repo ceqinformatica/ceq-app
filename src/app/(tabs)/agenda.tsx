@@ -598,11 +598,11 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
   clase: HorarioDb | null; diaInicial: number; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void;
 }) {
   const celularBloquea = useNotificacionesBloqueadas();
-  // Las que cursás, y también las que ya firmaste (o aprobaste) en este
+  // Las que cursás, y también las que ya firmaste en este
   // semestre o que siguen en tu horario: el semestre puede no haber terminado.
   const cursando = useMemo(() => {
     const conClases = new Set((datos?.horario ?? []).map((h) => h.materia_id).filter(Boolean));
-    return misMaterias(datos, ['cursando', 'firmada', 'aprobada'])
+    return misMaterias(datos, ['cursando', 'firmada'])
       .filter((m) => datos?.estados.get(m.id) === 'cursando' || conClases.has(m.id) || datos?.terminadasEsteSemestre.has(m.id));
   }, [datos]);
   const unica = cursando.length === 1 ? cursando[0].id : null;

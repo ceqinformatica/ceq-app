@@ -202,3 +202,12 @@ export function bloquesDelDia<T extends ClaseHora>(clases: T[], unirSolapadas: b
 export function clasesDelPlan<T extends { materia_id: string | null }>(clases: T[], materiasDelPlan: Set<string>): T[] {
   return clases.filter((c) => c.materia_id == null || materiasDelPlan.has(c.materia_id));
 }
+
+/**
+ * Las clases de materias que ya aprobaste no van en la agenda: ya no las cursás
+ * (pedido de Josie 18/12). Las firmadas sí siguen, porque el semestre puede no
+ * haber terminado.
+ */
+export function sinMateriasAprobadas<T extends { materia_id: string | null }>(clases: T[], aprobadas: Set<string>): T[] {
+  return clases.filter((c) => c.materia_id == null || !aprobadas.has(c.materia_id));
+}
