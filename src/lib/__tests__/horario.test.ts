@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abreviar, acomodarDia, chocan, choquesCon, horaParaBase, minutos, OPCIONES_AVISO_FECHA, rangoSemana, sigueAvisado, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../horario.ts';
+import { abreviar, acomodarDia, chocan, choquesCon, horaParaBase, minutos, OPCIONES_AVISO_FECHA, rangoSemana, sigueAvisado, sinMateriasAprobadas, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../horario.ts';
 
 const c = (id: string, dia: number, ini: string, fin: string) => ({ id, dia_semana: dia, hora_inicio: ini, hora_fin: fin });
 
@@ -127,4 +127,9 @@ test('A3: las clases de otro plan no cuentan para Inicio, widget ni choques', as
   const cl = [{ id: '1', materia_id: 'fis' }, { id: '2', materia_id: 'otra' }, { id: '3', materia_id: null }];
   assert.deepEqual(clasesDelPlan(cl, new Set(['fis'])).map((c) => c.id), ['1', '3']);
   assert.deepEqual(clasesDelPlan(cl, new Set()).map((c) => c.id), ['3']);
+});
+
+test('las clases de materias aprobadas no figuran', () => {
+  const cl = [{ materia_id: 'a' }, { materia_id: 'b' }, { materia_id: null }];
+  assert.deepEqual(sinMateriasAprobadas(cl, new Set(['a'])), [{ materia_id: 'b' }, { materia_id: null }]);
 });

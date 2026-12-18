@@ -154,7 +154,8 @@ export default function Parciales() {
       vibrar('exito');
       setMsgFirma({ tipo: 'exito', texto: `Listo. Tu firma en ${materia.nombre} es ${pct(promedio)}.` });
       // Si la materia tiene clases en la agenda, preguntar si ya terminaron.
-      setClasesEnAgenda(await clasesEnAgendaDe(materia.id));
+      // Una materia aprobada ya no tiene clases visibles: no se pregunta.
+      if (datos.estadoMateria !== 'aprobada') setClasesEnAgenda(await clasesEnAgendaDe(materia.id));
     } catch (e) {
       setMsgFirma({ tipo: 'error', texto: textoError(e, 'No se pudo guardar la firma.') });
     } finally {
