@@ -6,6 +6,7 @@ import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
 import { ALTO_PUNTA, armarDiagrama, buscarMaterias, cadenaDe, limitesEje, RESERVA_CONTROLES as RESERVA, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
+import { aplazosDeLaCursada } from '../lib/finales';
 import { efectoDeAprobar, requisitosFaltantes } from '../lib/progreso';
 import { colores, coloresEstado, crearEstilos, esquemaActual, espacio, fondos, fuentes, radio, sombras } from '../tema';
 import type { EstadoVisual } from './academico';
@@ -74,6 +75,15 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     return malla.prerrequisitos.filter((p) => existe.has(p.materiaId) && existe.has(p.requiereId)).map((p) => ({ desde: p.requiereId, hacia: p.materiaId, tipo: p.tipo }));
   }, [malla.materias, malla.prerrequisitos]);
   const nombreDe = useMemo(() => new Map(malla.materiasDb.map((m) => [m.id, m.nombre])), [malla.materiasDb]);
+
+  // Con tres aplazos (Art. 62) no se puede decir "Podés cursarla" ni mostrarla firmada: tiene que recursarla (A, auditoría externa).
+  const recursar = useMemo(() => {
+    const porMateria = new Map<string, NonNullable<Malla['finalesBrutos']>>();
+    for (const f of malla.finalesBrutos ?? []) porMateria.set(f.materia_id, [...(porMateria.get(f.materia_id) ?? []), f]);
+    return new Set([...porMateria].filter(([id, fs]) => malla.estados.get(id)?.estado !== 'aprobada' && aplazosDeLaCursada(fs).debeRecursar).map(([id]) => id));
+  }, [malla.finalesBrutos, malla.estados]);
+  /** El estado dicho en palabras, con el aviso de recursar si corresponde. */
+  const nombreEstado = (id: string) => (recursar.has(id) ? 'Tenés que recursarla' : NOMBRES[estadoDe(id)]);
 
   const estadoDe = (id: string): EstadoVisual => {
     const e = malla.estados.get(id)?.estado ?? 'pendiente';
@@ -351,7 +361,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     const habilita = gruposQueAbre(i).map((g) => `${g.titulo}: ${nombres(g.ids)}.`).join(' ');
     const otras = i.faltanOtras.length ? `También la piden, junto con otras: ${nombres(i.faltanOtras.map((f) => f.id))}.` : '';
     const nada = !habilita && !otras ? 'No habilita ninguna materia.' : '';
-    return `${nombreDe.get(id) ?? ''}, ${NOMBRES[estadoDe(id)]}. ${i.pide.length ? `Necesitás antes ${i.pide.length} ${i.pide.length === 1 ? 'materia' : 'materias'}, te ${i.sinAprobar === 1 ? 'falta' : 'faltan'} ${i.sinAprobar} sin aprobar: ${nombres(i.pide)}.` : 'No tiene correlativas.'} ${[habilita, otras, nada].filter(Boolean).join(' ')}`;
+    return `${nombreDe.get(id) ?? ''}, ${nombreEstado(id)}. ${i.pide.length ? `Necesitás antes ${i.pide.length} ${i.pide.length === 1 ? 'materia' : 'materias'}, te ${i.sinAprobar === 1 ? 'falta' : 'faltan'} ${i.sinAprobar} sin aprobar: ${nombres(i.pide)}.` : 'No tiene correlativas.'} ${[habilita, otras, nada].filter(Boolean).join(' ')}`;
   };
 
   const botonZoom = (icono: NombreIcono, etiqueta: string, onPress: () => void) => (
@@ -387,7 +397,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     return (
       <View pointerEvents="none" style={[est.ventana, { left, width: ancho }, lugar]}>
         <Text style={est.panelTitulo} numberOfLines={2}>{nombreDe.get(retenida)}</Text>
-        <Text style={est.panelSub}>{c.nivel}º nivel · {c.optativa ? 'Optativa · ' : ''}{NOMBRES[estadoDe(retenida)]}</Text>
+        <Text style={est.panelSub}>{c.nivel}º nivel - {c.optativa ? 'Optativa - ' : ''}{nombreEstado(retenida)}</Text>
         <Text style={[est.seccion, { color: colores.celesteMarca }]}>Necesitás antes</Text>
         {info.pide.length === 0 ? (
           <Text style={est.panelTexto}>Nada: no tiene correlativas.</Text>
@@ -485,7 +495,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                   onAccessibilityAction={(ev) => (ev.nativeEvent.actionName === 'correlativas' ? setElegida(c.id) : elegir(c))}
                   accessibilityRole="button"
                   accessibilityState={{ selected: foco }}
-                  accessibilityLabel={`${nombreDe.get(c.id) ?? ''}, ${c.optativa ? 'optativa, ' : ''}${NOMBRES[estado]}, ${c.nivel}º nivel`}
+                  accessibilityLabel={`${nombreDe.get(c.id) ?? ''}, ${c.optativa ? 'optativa, ' : ''}${nombreEstado(c.id)}, ${c.nivel}º nivel`}
                   style={[
                     est.caja,
                     { left: c.x, top: c.y, width: c.w, height: c.h, opacity: apagada ? 0.28 : 1 },
@@ -506,7 +516,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                       <Text style={est.chipOptTexto}>Optativa</Text>
                     </View>
                   )}
-                  <Ionicons name={ICONOS[estado]} size={17} color={(lleno || aprobada) && !foco ? colores.blanco : estado === 'bloqueada' && !foco ? (confundible ? colores.textoSuave : colores.textoTenue) : colores.marino} style={{ marginRight: 6 }} />
+                  <Ionicons name={recursar.has(c.id) ? 'refresh' : ICONOS[estado]} size={17} color={(lleno || aprobada) && !foco ? colores.blanco : estado === 'bloqueada' && !foco ? (confundible ? colores.textoSuave : colores.textoTenue) : colores.marino} style={{ marginRight: 6 }} />
                   <Text style={[est.cajaTexto, (lleno || aprobada) && !foco && { fontFamily: fuentes.bold }, foco ? { color: colores.texto } : texto, estado === 'bloqueada' && !foco && !lleno && { color: confundible ? colores.textoSuave : colores.textoTenue }]} numberOfLines={3}>
                     {nombreDe.get(c.id)}
                   </Text>
@@ -589,7 +599,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
           <View style={est.barra} pointerEvents="box-none">
             <View style={{ flex: 1 }} accessible accessibilityLabel={resumenAccesible(elegida)}>
               <Text style={est.panelTitulo} numberOfLines={1}>{nombreDe.get(elegida)}</Text>
-              <Text style={est.panelSub} numberOfLines={1}>{cajaDe.get(elegida)?.nivel}º nivel · {NOMBRES[estadoDe(elegida)]}</Text>
+              <Text style={[est.panelSub, recursar.has(elegida) && { color: colores.rojo }]} numberOfLines={1}>{cajaDe.get(elegida)?.nivel}º nivel - {nombreEstado(elegida)}</Text>
             </View>
             <Boton texto="Abrir" compacto onPress={() => onAbrir(elegida)} />
             <Pressable onPress={() => setElegida(null)} accessibilityRole="button" accessibilityLabel="Quitar la selección" hitSlop={8} style={({ pressed }) => [est.zoomBoton, pressed && { opacity: 0.6 }]}>
