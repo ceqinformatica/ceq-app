@@ -93,3 +93,23 @@ test('efectoDeAprobar separa lo que se habilita al firmar, al aprobar y lo que t
   assert.deepEqual(r3.ya.sort(), ['lab-bio', 'micro-gral']);
   assert.deepEqual(r3.alAprobar, []);
 });
+
+test('aviso de correlativas al aprobar en lote (M15)', async () => {
+  const { aprobadasConCorrelativasPendientes, textoCorrelativasPendientes } = await import('../progreso.ts');
+  // c pide b aprobada; b pide a firmada.
+  const despues = (o: Record<string, 'firmada' | 'aprobada'>) => (id: string) => o[id];
+  // Se aprueban b y c juntas sin a: b queda con correlativa pendiente, c no (b ya aprobada en el lote).
+  assert.deepEqual(aprobadasConCorrelativasPendientes(['b', 'c'], prer, despues({ b: 'aprobada', c: 'aprobada' })), ['b']);
+  // Con a firmada, nada que avisar.
+  assert.deepEqual(aprobadasConCorrelativasPendientes(['b', 'c'], prer, despues({ a: 'firmada', b: 'aprobada', c: 'aprobada' })), []);
+  // Solo c, con b firmada (pide aprobada): aviso.
+  assert.deepEqual(aprobadasConCorrelativasPendientes(['c', 'c'], prer, despues({ a: 'aprobada', b: 'firmada', c: 'aprobada' })), ['c']);
+  // Sin correlativas, nunca.
+  assert.deepEqual(aprobadasConCorrelativasPendientes(['a', 'o1'], prer, despues({})), []);
+
+  assert.equal(textoCorrelativasPendientes([]), null);
+  assert.match(textoCorrelativasPendientes(['Física II'])!, /^Física II tiene correlativas que no figuran aprobadas\./);
+  assert.match(textoCorrelativasPendientes(['A', 'B'])!, /^A y B tienen /);
+  assert.match(textoCorrelativasPendientes(['A', 'B', 'C'])!, /^A, B y C tienen /);
+  assert.match(textoCorrelativasPendientes(['A', 'B', 'C', 'D', 'E'])!, /^A, B y 3 más tienen /);
+});

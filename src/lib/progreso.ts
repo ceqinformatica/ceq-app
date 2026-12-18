@@ -238,3 +238,36 @@ export function efectoDeAprobar(
   }
   return r;
 }
+
+/**
+ * De las materias que se acaban de marcar aprobadas (en lote o desde el extracto
+ * del EALU), las que tienen correlativas que no figuran cumplidas. No bloquea
+ * nada: el EALU manda y quizá falte marcar alguna anterior; solo se avisa.
+ * `estadoDe` da el estado de cada materia ya con el cambio aplicado.
+ */
+export function aprobadasConCorrelativasPendientes(
+  ids: Iterable<string>,
+  prerrequisitos: Prerrequisito[],
+  estadoDe: (id: string) => EstadoMateria | undefined,
+): string[] {
+  const vistas = new Set<string>();
+  const res: string[] = [];
+  for (const id of ids) {
+    if (vistas.has(id)) continue;
+    vistas.add(id);
+    if (prerrequisitos.some((p) => p.materiaId === id && !cumpleRequisito(estadoDe(p.requiereId), p.tipo))) res.push(id);
+  }
+  return res;
+}
+
+/** El aviso para esas materias, nombrando hasta tres. null si no hay ninguna. */
+export function textoCorrelativasPendientes(nombres: string[]): string | null {
+  const n = nombres.length;
+  if (!n) return null;
+  const mostrados = n > 3 ? nombres.slice(0, 2) : nombres;
+  const resto = n - mostrados.length;
+  const lista = resto
+    ? `${mostrados.join(', ')} y ${resto} más`
+    : mostrados.length === 1 ? mostrados[0] : `${mostrados.slice(0, -1).join(', ')} y ${mostrados[mostrados.length - 1]}`;
+  return `${lista} ${n === 1 ? 'tiene' : 'tienen'} correlativas que no figuran aprobadas. Quedó guardado igual; si te falta marcar alguna anterior, marcala.`;
+}

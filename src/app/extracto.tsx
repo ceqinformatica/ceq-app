@@ -10,9 +10,10 @@ import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Hoja, Insigni
 import { useSesion } from '../context/SesionProvider';
 import { cargarMalla, cargarParaImportar, ImportacionParcial, importarExtracto } from '../datos/academico';
 import { usarDatos } from '../datos/usarDatos';
-import { detectarConflictos, emparejar, leerExtracto, normalizar, planDeImportacion, UMBRAL_SEGURO, type Conflicto, type Eleccion, type Extracto, type FilaExtracto, type PlanImportacion } from '../lib/extracto-ealu';
+import { detectarConflictos, emparejar, leerExtracto, normalizar, planDeImportacion, UMBRAL_SEGURO, type Conflicto, type Eleccion, type EstadoGuardado, type Extracto, type FilaExtracto, type PlanImportacion } from '../lib/extracto-ealu';
 import { textoDePdf } from '../lib/texto-pdf';
 import type { MateriaDb } from '../lib/tipos-db';
+import { aprobadasConCorrelativasPendientes, textoCorrelativasPendientes, type EstadoMateria } from '../lib/progreso';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
@@ -36,7 +37,7 @@ type Paso =
   | { tipo: 'leyendo' }
   | { tipo: 'revision'; extracto: Extracto }
   | { tipo: 'conflictos' }
-  | { tipo: 'listo'; finales: number; aprobadas: number; repetidas: number; reemplazados: number; conservadas: number };
+  | { tipo: 'listo'; finales: number; aprobadas: number; repetidas: number; reemplazados: number; conservadas: number; correlativas: string | null };
 
 /**
  * Lee el PDF elegido y lo descarta. Nada sale del teléfono y la copia
@@ -125,9 +126,16 @@ export default function ImportarExtracto() {
       .map((r) => ({ fila: r.fila, materia: { id: r.materiaId! } }));
   };
 
-  const guardar = async (plan: PlanImportacion) => {
+  const guardar = async (plan: PlanImportacion, estados: EstadoGuardado[]) => {
     await importarExtracto(plan);
+    // No se bloquea (el EALU manda), pero se avisa si alguna aprobada tiene correlativas sin aprobar.
+    const nuevas = new Set([...plan.intentos.filter((i) => i.nota >= 2).map((i) => i.materia_id), ...plan.aprobadasSinNota]);
+    const antes = new Map(estados.map((e) => [e.materia_id, e.estado as EstadoMateria]));
+    // Solo las que esta importación aprueba: al reimportar el mismo extracto no se avisa de nuevo por las que ya estaban aprobadas.
+    const recienAprobadas = [...nuevas].filter((id) => antes.get(id) !== 'aprobada');
+    const pendientes = malla ? aprobadasConCorrelativasPendientes(recienAprobadas, malla.prerrequisitos, (id) => (nuevas.has(id) ? 'aprobada' : antes.get(id))) : [];
     setPaso({
+      correlativas: textoCorrelativasPendientes(pendientes.map((id) => porId.get(id)?.nombre ?? 'Una materia')),
       tipo: 'listo',
       finales: plan.intentos.length,
       aprobadas: plan.aprobadasSinNota.length,
@@ -154,7 +162,7 @@ export default function ImportarExtracto() {
         setPaso({ tipo: 'conflictos' });
         return;
       }
-      await guardar(planDeImportacion(confirmadas, existentes, aprobadas));
+      await guardar(planDeImportacion(confirmadas, existentes, aprobadas), estados);
     } catch (e) {
       // A medias: se dice exactamente qué quedó guardado.
       setError(e instanceof ImportacionParcial ? e.message : textoError(e, 'No se pudo importar.'));
@@ -172,8 +180,8 @@ export default function ImportarExtracto() {
     setError(null);
     try {
       // Se vuelve a leer lo guardado: si un intento anterior quedó a medias, no se repite.
-      const { existentes, aprobadas } = await cargarParaImportar();
-      await guardar(planDeImportacion(confirmadasAhora(), existentes, aprobadas, conflictos, elecciones));
+      const { existentes, aprobadas, estados } = await cargarParaImportar();
+      await guardar(planDeImportacion(confirmadasAhora(), existentes, aprobadas, conflictos, elecciones), estados);
     } catch (e) {
       setError(e instanceof ImportacionParcial ? e.message : textoError(e, 'No se pudo importar.'));
     } finally {
@@ -506,7 +514,7 @@ function ElegirMateria({ visible, nombreExtracto, materias, ocupadas, onCerrar, 
   );
 }
 
-function Listo({ finales, aprobadas, repetidas, reemplazados, conservadas }: { finales: number; aprobadas: number; repetidas: number; reemplazados: number; conservadas: number }) {
+function Listo({ finales, aprobadas, repetidas, reemplazados, conservadas, correlativas }: { finales: number; aprobadas: number; repetidas: number; reemplazados: number; conservadas: number; correlativas: string | null }) {
   const total = finales + aprobadas;
   return (
     <>
@@ -523,6 +531,7 @@ function Listo({ finales, aprobadas, repetidas, reemplazados, conservadas }: { f
           ].filter(Boolean).join(' ')}
         />
       </Tarjeta>
+      {correlativas && <View accessibilityLiveRegion="polite"><Mensaje tipo="info" texto={correlativas} /></View>}
       <Boton texto="Ver mi carrera" icono="school-outline" onPress={() => router.replace('/carrera')} />
     </>
   );
