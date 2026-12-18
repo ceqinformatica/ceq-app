@@ -386,4 +386,3 @@ export function periodoDelOpuesto(nivel: number | null | undefined, actual: stri
 export function numeroSemestre(periodo: string): string {
   return periodo.split('-')[1] === '1' ? '1.er semestre' : '2.º semestre';
 }
-

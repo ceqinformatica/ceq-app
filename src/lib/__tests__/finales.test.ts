@@ -146,4 +146,3 @@ test('periodoDelOpuesto: el primer semestre distinto al de la materia', async ()
   assert.equal(periodoDelOpuesto(3, '2026-2'), '2026-2');
   assert.equal(periodoDelOpuesto(null, '2026-2'), '2026-2');
 });
-
