@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../lib/selector-propio';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { nombreNivel, nota as fmtNota } from '../components/academico';
@@ -83,8 +83,29 @@ export default function ImportarExtracto() {
   const extractoRef = useRef<Extracto | null>(null);
   // Lo guardado en la app (se lee al revisar y otra vez al terminar) para comparar promedios.
   const [guardado, setGuardado] = useState<Guardado | null>(null);
+  const [leyendoGuardado, setLeyendoGuardado] = useState(false);
   const [quitando, setQuitando] = useState(false);
   const [errorComparar, setErrorComparar] = useState<string | null>(null);
+  // Aplazos de más que el estudiante marcó para quitar (ninguno de entrada).
+  const [marcados, setMarcados] = useState<Set<string>>(() => new Set());
+  const lecturas = useRef(0);
+
+  /** Lee lo guardado en la app para comparar el promedio. Si llega una lectura más nueva, la vieja se descarta. */
+  const releerGuardado = async () => {
+    const yo = ++lecturas.current;
+    setGuardado(null);
+    setErrorComparar(null);
+    setMarcados(new Set());
+    setLeyendoGuardado(true);
+    try {
+      const g = await cargarParaImportar();
+      if (yo === lecturas.current) setGuardado(g);
+    } catch (e) {
+      if (yo === lecturas.current) setErrorComparar(textoError(e, 'No pudimos leer lo que ya cargaste para comparar el promedio.'));
+    } finally {
+      if (yo === lecturas.current) setLeyendoGuardado(false);
+    }
+  };
 
   const materias = malla?.materiasDb ?? SIN_MATERIAS;
   const porId = useMemo(() => new Map(materias.map((m) => [m.id, m])), [materias]);
@@ -115,9 +136,8 @@ export default function ImportarExtracto() {
         })),
       );
       extractoRef.current = extracto;
-      setGuardado(null);
-      setErrorComparar(null);
       setPaso({ tipo: 'revision', extracto });
+      void releerGuardado();
     } catch (e) {
       setPaso({ tipo: 'inicio' });
       setError(`No pudimos leer el PDF: ${textoError(e, 'probá con el extracto descargado del EALU, sin editar.')}`);
@@ -133,17 +153,6 @@ export default function ImportarExtracto() {
 
   // Una materia puede venir de varias filas con el mismo nombre (aplazos y la aprobada).
   const confirmadasAhora = () => filasConfirmadas(renglones);
-
-  // Al revisar, se lee lo guardado para mostrar cómo va a quedar el promedio.
-  const enRevision = paso.tipo === 'revision';
-  useEffect(() => {
-    if (!enRevision || guardado) return;
-    let vivo = true;
-    cargarParaImportar()
-      .then((g) => { if (vivo) setGuardado(g); })
-      .catch((e) => { if (vivo) setErrorComparar(textoError(e, 'No pudimos leer lo que ya cargaste para comparar el promedio.')); });
-    return () => { vivo = false; };
-  }, [enRevision, guardado]);
 
   /** Cómo quedaría el promedio si importa lo marcado (en lo que difiere, manda el EALU como al importar). */
   const comparacionPrevia = useMemo<ComparacionPromedio | null>(() => {
@@ -166,30 +175,27 @@ export default function ImportarExtracto() {
     if (marcar.size) setRenglones((rs) => rs.map((r, k) => (marcar.has(k) ? { ...r, incluir: true } : r)));
   };
 
-  /** Quita, con confirmación, los aplazos guardados que el EALU no tiene. */
+  /** Quita, con confirmación, los aplazos de más que el estudiante marcó. */
   const pedirQuitarAplazos = (c: ComparacionPromedio) => {
-    const n = c.aplazosDeMas.length;
-    if (!n || quitando) return;
-    const nombres = [...new Set(c.aplazosDeMas.map((a) => porId.get(a.materiaId)?.nombre ?? 'Una materia'))];
+    const elegidos = c.aplazosDeMas.filter((a) => marcados.has(a.id));
+    const n = elegidos.length;
+    if (!n || quitando || !c.puedeQuitarAplazos) return;
+    const nombres = [...new Set(elegidos.map((a) => porId.get(a.materiaId)?.nombre ?? 'Una materia'))];
     confirmarAccion(
       n === 1 ? '¿Quitar este aplazo?' : `¿Quitar estos ${n} aplazos?`,
       `${n === 1 ? 'Es de' : 'Son de'} ${listaNombres(nombres)} y no ${n === 1 ? 'figura' : 'figuran'} en tu extracto del EALU. Se borran de tus finales y dejan de contar en tu promedio y en los 3 llamados de cada materia. Si alguno es real, no lo quites.`,
       n === 1 ? 'Quitar aplazo' : 'Quitar aplazos',
       async () => {
         setQuitando(true);
-        setErrorComparar(null);
+        let fallo: string | null = null;
         try {
-          await quitarAplazos(c.aplazosDeMas);
+          await quitarAplazos(elegidos);
         } catch (e) {
-          setErrorComparar(textoError(e, 'No pudimos quitar los aplazos.'));
+          fallo = textoError(e, 'No pudimos quitar los aplazos.');
         }
-        try {
-          setGuardado(await cargarParaImportar());
-        } catch (e) {
-          setErrorComparar(textoError(e, 'No pudimos volver a leer tus finales.'));
-        } finally {
-          setQuitando(false);
-        }
+        await releerGuardado();
+        if (fallo) setErrorComparar(fallo);
+        setQuitando(false);
       },
     );
   };
@@ -203,11 +209,7 @@ export default function ImportarExtracto() {
     const recienAprobadas = [...nuevas].filter((id) => antes.get(id) !== 'aprobada');
     const pendientes = malla ? aprobadasConCorrelativasPendientes(recienAprobadas, malla.prerrequisitos, (id) => (nuevas.has(id) ? 'aprobada' : antes.get(id))) : [];
     // Lo que quedó guardado de verdad, para comparar el promedio con el del EALU.
-    setGuardado(null);
-    setErrorComparar(null);
-    cargarParaImportar()
-      .then(setGuardado)
-      .catch((e) => setErrorComparar(textoError(e, 'No pudimos leer lo que quedó guardado para comparar el promedio.')));
+    void releerGuardado();
     setPaso({
       correlativas: textoCorrelativasPendientes(pendientes.map((id) => porId.get(id)?.nombre ?? 'Una materia')),
       tipo: 'listo',
@@ -292,7 +294,9 @@ export default function ImportarExtracto() {
             importando={importando}
             error={error}
             comparacion={comparacionPrevia}
+            comparando={leyendoGuardado}
             errorComparar={errorComparar}
+            onReintentarComparar={() => void releerGuardado()}
             onSumar={sumarFilas}
           />
         )}
@@ -308,12 +312,20 @@ export default function ImportarExtracto() {
         )}
         {paso.tipo === 'listo' && (
           <Listo {...paso}>
-            {comparacionFinal ? (
-              <CompararPromedio c={comparacionFinal} final renglones={renglones} porId={porId} quitando={quitando} onQuitar={() => pedirQuitarAplazos(comparacionFinal)} />
-            ) : !errorComparar && extractoRef.current?.promedio != null ? (
-              <Tarjeta><Cargando texto="Comparando tu promedio con el del EALU…" /></Tarjeta>
-            ) : null}
-            <Mensaje texto={errorComparar} />
+            {comparacionFinal && (
+              <CompararPromedio
+                c={comparacionFinal}
+                final
+                renglones={renglones}
+                porId={porId}
+                quitando={quitando}
+                marcados={marcados}
+                onMarcar={(id) => setMarcados((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; })}
+                onMarcarTodos={(ids) => setMarcados(new Set(ids))}
+                onQuitar={() => pedirQuitarAplazos(comparacionFinal)}
+              />
+            )}
+            <EstadoComparacion comparando={leyendoGuardado} error={errorComparar} onReintentar={() => void releerGuardado()} />
           </Listo>
         )}
         {(paso.tipo === 'revision' || paso.tipo === 'conflictos') && <View style={{ height: 150 + insets.bottom }} />}
@@ -462,10 +474,10 @@ function Inicio({ onElegir, error }: { onElegir: () => void; error: string | nul
   );
 }
 
-function Revision({ extracto, renglones, porId, planAnio, onCambiar, onElegirMateria, onOtroPdf, importando, error, comparacion, errorComparar, onSumar }: {
+function Revision({ extracto, renglones, porId, planAnio, onCambiar, onElegirMateria, onOtroPdf, importando, error, comparacion, comparando, errorComparar, onReintentarComparar, onSumar }: {
   extracto: Extracto; renglones: Renglon[]; porId: Map<string, MateriaDb>; planAnio: number | null;
   onCambiar: (i: number, c: Partial<Renglon>) => void; onElegirMateria: (i: number) => void; onOtroPdf: () => void; importando: boolean; error: string | null;
-  comparacion: ComparacionPromedio | null; errorComparar: string | null; onSumar: (indices: number[]) => void;
+  comparacion: ComparacionPromedio | null; comparando: boolean; errorComparar: string | null; onReintentarComparar: () => void; onSumar: (indices: number[]) => void;
 }) {
   const indices = renglones.map((r, i) => ({ r, i }));
   const seguras = indices.filter(({ r }) => r.materiaId && r.confianza >= UMBRAL_SEGURO);
@@ -505,11 +517,15 @@ function Revision({ extracto, renglones, porId, planAnio, onCambiar, onElegirMat
           texto={`Cargalas a mano desde la materia:\n${noLeidas.slice(0, 6).join('\n')}${noLeidas.length > 6 ? `\ny ${noLeidas.length - 6} más.` : ''}`}
         />
       )}
-      {comparacion ? (
-        <CompararPromedio c={comparacion} renglones={renglones} porId={porId} onSumar={onSumar} />
-      ) : (
-        <Mensaje tipo="info" forma="linea" texto={errorComparar} />
+      {extracto.saltos.length > 0 && (
+        <Mensaje
+          tipo="info"
+          titulo={extracto.saltos.length === 1 ? 'Puede faltar una fila' : `Pueden faltar ${extracto.saltos.length} filas`}
+          texto={`En un nivel completo del extracto no aparece${extracto.saltos.length === 1 ? ' la fila' : 'n las filas'} ${listaNombres(extracto.saltos.map((n) => `${n})`), 6)}. Puede que el PDF ${extracto.saltos.length === 1 ? 'la haya partido o perdido' : 'las haya partido o perdido'}: revisá esas materias en el EALU y cargalas a mano si no están acá.`}
+        />
       )}
+      {comparacion && <CompararPromedio c={comparacion} renglones={renglones} porId={porId} onSumar={onSumar} />}
+      <EstadoComparacion comparando={comparando} error={errorComparar} onReintentar={onReintentarComparar} />
 
       {seguras.length > 0 && <Seccion>Listas para importar</Seccion>}
       {seguras.map(({ r, i }) => (
@@ -647,15 +663,29 @@ function listaNombres(nombres: string[], max = 3): string {
   return `${nombres.slice(0, max).join(', ')} y ${nombres.length - max} más`;
 }
 
+/** Mientras se lee lo guardado, o si falló, con la opción de reintentar. */
+function EstadoComparacion({ comparando, error, onReintentar }: { comparando: boolean; error: string | null; onReintentar: () => void }) {
+  if (comparando) return <Tarjeta><Cargando texto="Comparando tu promedio con el del EALU…" /></Tarjeta>;
+  if (!error) return null;
+  return (
+    <>
+      <Mensaje tipo="info" texto={error} />
+      <Boton texto="Volver a comparar" variante="fantasma" compacto icono="refresh" onPress={onReintentar} />
+    </>
+  );
+}
+
 /**
  * Compara el promedio del EALU con el de la app (con la fórmula de
  * Estadísticas) y dice en palabras simples por qué no coinciden. Antes de
- * importar ofrece sumar las filas del EALU que quedaron afuera; después,
- * quitar los aplazos que el EALU no tiene (con confirmación).
+ * importar ofrece sumar las filas del EALU que quedaron afuera. Después,
+ * si el EALU lista aplazos y todos quedaron en una materia, deja elegir con
+ * una casilla qué aplazos de más quitar (ninguno marcado de entrada).
  */
-function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quitando }: {
+function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quitando, marcados, onMarcar, onMarcarTodos }: {
   c: ComparacionPromedio; final?: boolean; renglones: Renglon[]; porId: Map<string, MateriaDb>;
   onSumar?: (indices: number[]) => void; onQuitar?: () => void; quitando?: boolean;
+  marcados?: Set<string>; onMarcar?: (id: string) => void; onMarcarTodos?: (ids: string[]) => void;
 }) {
   if (c.ealu == null) {
     return <Mensaje tipo="info" forma="linea" texto="Tu extracto no trae el promedio, así que no lo podemos comparar con el de la app." />;
@@ -676,7 +706,7 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
 
   const motivos: string[] = [];
   if (c.aplazosDeMas.length) {
-    motivos.push(c.ealuTraeAplazos || c.formula === 'con'
+    motivos.push(c.ealuTraeAplazos
       ? `Cargaste ${n(c.aplazosDeMas.length, 'aplazo', 'aplazos')} que el EALU no tiene (${listaNombres(nombresAplazos)}).`
       : `Tenés ${n(c.aplazosDeMas.length, 'aplazo cargado', 'aplazos cargados')} (${listaNombres(nombresAplazos)}) y tu extracto no trae ningún aplazo.`);
   }
@@ -690,7 +720,7 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
     motivos.push(`${n(c.aprobadasSoloEnApp.length, 'materia figura', 'materias figuran')} aprobada${c.aprobadasSoloEnApp.length === 1 ? '' : 's'} en la app y no en el EALU (${listaNombres(c.aprobadasSoloEnApp.map(nombreDe))}). Si alguna la cargaste por error, corregila desde Mi carrera.`);
   }
   if (c.conservadas) motivos.push(`En ${n(c.conservadas, 'materia', 'materias')} quedó tu nota en vez de la del EALU.`);
-  if (c.noLeidas) motivos.push(`${n(c.noLeidas, 'fila del PDF no la pudimos leer', 'filas del PDF no las pudimos leer')}, así que no entra${c.noLeidas === 1 ? '' : 'n'} en la cuenta.`);
+  if (c.noLeidas) motivos.push(`${n(c.noLeidas, 'fila del PDF no la pudimos leer', 'filas del PDF no las pudimos leer')} o puede faltar, así que no entra${c.noLeidas === 1 ? '' : 'n'} en la cuenta.`);
 
   const comoCalcula = c.formula === 'con'
     ? 'El EALU cuenta cada aplazo como un 1, igual que la app.'
@@ -698,26 +728,39 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
       ? 'El EALU no cuenta los aplazos, así que lo comparamos con tu promedio sin aplazos.'
       : null;
 
+  // Quitar aplazos: solo después de importar y solo si el EALU lista aplazos y todos quedaron en una materia.
+  const porQueNoQuitar = !c.aplazosDeMas.length || c.puedeQuitarAplazos
+    ? null
+    : !c.ealuTraeAplazos
+      ? 'Tu extracto no trae aplazos, así que no sabemos si el EALU los lista: no te proponemos quitar ninguno. Si alguno lo cargaste por error, borralo desde Finales.'
+      : 'Hay aplazos del EALU que no quedaron en ninguna materia de tu malla, así que no podemos saber cuáles de los tuyos sobran. Revisalos desde Finales.';
+  const quitar = final && c.puedeQuitarAplazos && onQuitar && marcados && onMarcar ? (
+    <QuitarAplazos aplazos={c.aplazosDeMas} porId={porId} marcados={marcados} onMarcar={onMarcar} onMarcarTodos={onMarcarTodos} onQuitar={onQuitar} quitando={!!quitando} />
+  ) : null;
+  const avisoAplazos = c.aplazosDeMas.length > 0 && (
+    final
+      ? porQueNoQuitar && <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>{porQueNoQuitar}</Text>
+      : c.puedeQuitarAplazos && <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>Después de importar vas a poder elegir qué aplazos quitar, si alguno lo cargaste por error.</Text>
+  );
+
   if (c.coincide) {
     const extra = c.comparaCon === 'sin' && c.appConAplazos != null && c.appConAplazos !== c.appSinAplazos
       ? ` ${c.formula === 'sin' ? 'El EALU no cuenta los aplazos' : 'El EALU coincide con tu promedio sin aplazos'}: con tus aplazos cargados, tu promedio con aplazos es ${fmtNota(c.appConAplazos)}.`
       : '';
     return (
-      <>
+      <View accessibilityLiveRegion="polite">
         <Mensaje
           tipo="exito"
           titulo={final ? 'Tu promedio coincide con el del EALU' : 'Tu promedio va a coincidir con el del EALU'}
           texto={`${fmtNota(c.ealu)} en los dos (${tipoApp}).${extra}`}
         />
-        {final && c.aplazosDeMas.length > 0 && c.ealuTraeAplazos && onQuitar && (
-          <Boton texto={c.aplazosDeMas.length === 1 ? 'Quitar el aplazo que sobra' : `Quitar los ${c.aplazosDeMas.length} aplazos que sobran`} variante="secundario" compacto cargando={quitando} deshabilitado={quitando} onPress={onQuitar} />
-        )}
-      </>
+        {quitar}
+      </View>
     );
   }
 
   return (
-    <>
+    <View accessibilityLiveRegion="polite">
       <Seccion>{final ? 'Tu promedio y el del EALU' : 'Cómo va a quedar tu promedio'}</Seccion>
       <Tarjeta>
         <View style={{ flexDirection: 'row' }}>
@@ -747,21 +790,68 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
             {sinMateria === 1 ? 'Una fila no la encontramos' : `${sinMateria} filas no las encontramos`} en tu malla: {final ? 'cargala' : 'elegí la materia en la lista, o cargala'} a mano.
           </Text>
         )}
-        {c.aplazosDeMas.length > 0 && (final ? onQuitar && (
-          <Boton
-            texto={c.aplazosDeMas.length === 1 ? 'Quitar ese aplazo' : `Quitar esos ${c.aplazosDeMas.length} aplazos`}
-            variante="secundario"
-            compacto
-            icono="trash-outline"
-            cargando={quitando}
-            deshabilitado={quitando}
-            onPress={onQuitar}
-            estilo={{ marginTop: espacio.m }}
-          />
-        ) : (
-          <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>Después de importar vas a poder quitar los aplazos que sobran, si los cargaste por error.</Text>
-        ))}
+        {avisoAplazos}
       </Tarjeta>
+      {quitar}
+    </View>
+  );
+}
+
+/** Lista de aplazos de más con una casilla cada uno; ninguno marcado de entrada. */
+function QuitarAplazos({ aplazos, porId, marcados, onMarcar, onMarcarTodos, onQuitar, quitando }: {
+  aplazos: ComparacionPromedio['aplazosDeMas']; porId: Map<string, MateriaDb>; marcados: Set<string>;
+  onMarcar: (id: string) => void; onMarcarTodos?: (ids: string[]) => void; onQuitar: () => void; quitando: boolean;
+}) {
+  const elegidos = aplazos.filter((a) => marcados.has(a.id)).length;
+  const hayAnteriores = aplazos.some((a) => a.cursadaAnterior);
+  return (
+    <>
+      <Seccion>Aplazos que el EALU no tiene</Seccion>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
+        Marcá solo los que cargaste por error. {hayAnteriores ? 'Los de una cursada anterior pueden ser reales aunque el EALU no los muestre.' : ''}
+      </Text>
+      {aplazos.map((a) => {
+        const marcada = marcados.has(a.id);
+        const nombre = porId.get(a.materiaId)?.nombre ?? 'Una materia';
+        const detalle = [a.fecha ? fechaCorta(a.fecha) : 'Sin fecha', a.cursadaAnterior ? 'cursada anterior' : null].filter(Boolean).join(', ');
+        return (
+          <Pressable
+            key={a.id}
+            onPress={() => onMarcar(a.id)}
+            disabled={quitando}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: marcada, disabled: quitando }}
+            accessibilityLabel={`Quitar aplazo de ${nombre}, ${detalle}`}
+            style={est.renglon}
+          >
+            <View style={[est.casilla, marcada && { backgroundColor: fondos.marino, borderColor: colores.marino }]}>
+              {marcada && <Ionicons name="checkmark" size={15} color={colores.blanco} />}
+            </View>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={s.filaTitulo} numberOfLines={2}>{nombre}</Text>
+              <Text style={s.filaDetalle}>Aplazo (nota 1), {detalle}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+      {onMarcarTodos && aplazos.length > 1 && (
+        <Boton
+          texto={elegidos === aplazos.length ? 'Desmarcar todos' : 'Marcar todos'}
+          variante="fantasma"
+          compacto
+          deshabilitado={quitando}
+          onPress={() => onMarcarTodos(elegidos === aplazos.length ? [] : aplazos.map((a) => a.id))}
+        />
+      )}
+      <Boton
+        texto={elegidos ? `Quitar ${elegidos === 1 ? 'el aplazo marcado' : `los ${elegidos} aplazos marcados`}` : 'Marcá los aplazos a quitar'}
+        variante="secundario"
+        icono="trash-outline"
+        cargando={quitando}
+        deshabilitado={quitando || !elegidos}
+        onPress={onQuitar}
+        estilo={{ marginTop: espacio.s }}
+      />
     </>
   );
 }

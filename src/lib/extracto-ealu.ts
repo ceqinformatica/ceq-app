@@ -41,6 +41,13 @@ export interface Extracto {
   promedio: number | null;
   /** Filas numeradas que no se pudieron entender (texto tal cual, sin espacios de más). */
   noLeidas: string[];
+  /**
+   * Números de fila que faltan dentro de un bloque marcado (COMPLETO): ahí
+   * están todas las materias del nivel, así que un hueco es una fila que el
+   * PDF partió o perdió. En los bloques (INCOMPLETO) los huecos son normales
+   * (el EALU numera por la posición de la materia en el plan) y no se avisan.
+   */
+  saltos: number[];
 }
 
 /** La fecha existe en el calendario (no 31/02 ni 00/13). */
@@ -57,7 +64,14 @@ export function leerExtracto(texto: string): Extracto {
   let plan: number | null = null;
   let promedio: number | null = null;
   let bloque: string | null = null;
+  let bloqueCompleto = false;
   const filas: FilaExtracto[] = [];
+  // Números leídos (o vistos en filas que no se entendieron) por bloque completo.
+  const numerosCompletos: Set<number>[] = [];
+  const anotarNumero = (linea: string) => {
+    const n = linea.match(/^\s*(\d+)\)/);
+    if (n && bloqueCompleto) numerosCompletos[numerosCompletos.length - 1].add(Number(n[1]));
+  };
   const noLeidas: string[] = [];
   const noSeEntiende = (l: string) => noLeidas.push(l.trim().replace(/\s+/g, ' '));
 
@@ -79,9 +93,12 @@ export function leerExtracto(texto: string): Extracto {
     const mb = linea.match(/^\s*([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ ]+?)\s*\((COMPLETO|INCOMPLETO)\)\s*$/i);
     if (mb && !/^\s*\d+\)/.test(linea)) {
       bloque = mb[1].trim();
+      bloqueCompleto = /^COMPLETO$/i.test(mb[2]);
+      if (bloqueCompleto) numerosCompletos.push(new Set());
       continue;
     }
 
+    anotarNumero(linea);
     const mf = linea.match(FILA);
     if (!mf) {
       if (/^\s*\d+\)/.test(linea)) noSeEntiende(linea);
@@ -120,7 +137,13 @@ export function leerExtracto(texto: string): Extracto {
       optativa,
     });
   }
-  return { carrera, plan, filas, promedio, noLeidas };
+  const saltos: number[] = [];
+  for (const nums of numerosCompletos) {
+    if (!nums.size) continue;
+    const lista = [...nums];
+    for (let n = Math.min(...lista) + 1; n < Math.max(...lista); n++) if (!nums.has(n)) saltos.push(n);
+  }
+  return { carrera, plan, filas, promedio, noLeidas, saltos };
 }
 
 /** Minúsculas, sin tildes, sin signos y sin espacios de más. */
@@ -209,7 +232,13 @@ export function emparejar<M extends { id: string; nombre: string }>(
   });
 }
 
-/** Mismo nombre de materia en el extracto (sin tildes, mayúsculas ni números romanos). */
+/**
+ * Mismo nombre de materia en el extracto (sin tildes, mayúsculas ni números romanos).
+ * Dos filas con el mismo nombre se toman como la misma materia. Si un plan
+ * tuviera dos materias distintas con el mismo nombre (no pasa en los planes
+ * cargados hoy), las dos filas irían a la misma y el estudiante tendría que
+ * cambiar una con "Cambiar".
+ */
 export function claveNombre(nombre: string): string {
   return tokens(nombre).join(' ');
 }
@@ -253,6 +282,8 @@ export interface FinalGuardado {
   nota_extracto?: number | null;
   tipo?: string;
   version?: number;
+  /** Final de una cursada anterior (antes de volver a cursar la materia). */
+  cursada_anterior?: boolean | null;
 }
 
 /** Cómo figura una materia en la app (para detectar notas aprobadas cargadas a mano). */
@@ -395,6 +426,8 @@ export interface AplazoDeMas {
   version: number;
   materiaId: string;
   fecha: string | null;
+  /** De una cursada anterior: no se sabe si el EALU los lista. */
+  cursadaAnterior: boolean;
 }
 
 export interface ComparacionPromedio {
@@ -427,8 +460,15 @@ export interface ComparacionPromedio {
   aprobadasSoloEnApp: string[];
   /** Materias donde el estudiante eligió conservar su nota en vez de la del EALU. */
   conservadas: number;
-  /** Filas del PDF que no se pudieron leer. */
+  /** Filas del PDF que no se pudieron leer, más las que faltan en la numeración de un nivel completo. */
   noLeidas: number;
+  /**
+   * Se puede ofrecer quitar los aplazos de más solo si el EALU lista
+   * aplazos y cada aplazo del EALU quedó en una materia del plan: si una
+   * fila de aplazo no tiene materia, el aplazo guardado que le corresponde
+   * parecería "de más" sin serlo.
+   */
+  puedeQuitarAplazos: boolean;
 }
 
 const promedioDe = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null);
@@ -444,7 +484,7 @@ export const mismoPromedio = (a: number | null, b: number | null) => a != null &
  * - `plan`: lo que se va a importar; null si ya se importó (se compara lo guardado tal cual).
  */
 export function compararPromedios(params: {
-  extracto: Pick<Extracto, 'filas' | 'promedio' | 'noLeidas'>;
+  extracto: Pick<Extracto, 'filas' | 'promedio' | 'noLeidas'> & { saltos?: number[] };
   renglones: { fila: FilaExtracto; materiaId: string | null; incluir: boolean }[];
   materias: { id: string; nombre: string }[];
   finales: FinalGuardado[];
@@ -456,12 +496,12 @@ export function compararPromedios(params: {
 
   // Lo que va a quedar guardado después de importar.
   const sacados = new Set(plan?.borrar.map((b) => b.id) ?? []);
-  type Final = { id: string | null; version: number; materia_id: string; fecha: string | null; nota: number };
+  type Final = { id: string | null; version: number; materia_id: string; fecha: string | null; nota: number; anterior: boolean };
   const despues: Final[] = finales
     .filter((f) => !sacados.has(f.id) && (f.tipo ?? 'final') === 'final' && f.nota != null && delPlan.has(f.materia_id))
-    .map((f) => ({ id: f.id, version: f.version ?? 1, materia_id: f.materia_id, fecha: f.fecha, nota: Number(f.nota) }));
+    .map((f) => ({ id: f.id, version: f.version ?? 1, materia_id: f.materia_id, fecha: f.fecha, nota: Number(f.nota), anterior: f.cursada_anterior === true }));
   for (const i of plan?.intentos ?? []) {
-    if (delPlan.has(i.materia_id)) despues.push({ id: null, version: 1, materia_id: i.materia_id, fecha: i.fecha, nota: i.nota });
+    if (delPlan.has(i.materia_id)) despues.push({ id: null, version: 1, materia_id: i.materia_id, fecha: i.fecha, nota: i.nota, anterior: false });
   }
   const estadoDe = new Map<string, EstadoEstudiante>();
   for (const e of estados) {
@@ -496,28 +536,39 @@ export function compararPromedios(params: {
   else comparaCon = !mismoPromedio(extracto.promedio, prom.conAplazos) && mismoPromedio(extracto.promedio, prom.sinAplazos) ? 'sin' : 'con';
   const app = comparaCon === 'con' ? prom.conAplazos : prom.sinAplazos;
 
-  // Aplazos: cada fila de aplazo del EALU se empareja con un aplazo guardado de esa materia
-  // (primero el de la misma fecha). Los guardados que sobran no están en el EALU.
+  // Aplazos: cada fila de aplazo del EALU se empareja con un aplazo guardado de esa materia.
+  // Primero, en todas las filas, los de la misma fecha; después los recién importados, los
+  // guardados sin fecha y por último cualquiera. Los guardados que sobran no están en el EALU.
   const aplazosDeMas: AplazoDeMas[] = [];
   const aplazosQueFaltan: number[] = [];
+  let aplazosSinMateria = 0;
   const filasAplazo = new Map<string, number[]>();
   renglones.forEach((r, i) => {
     if (r.fila.nota == null || r.fila.nota >= 2) return;
-    if (!r.materiaId || !delPlan.has(r.materiaId)) aplazosQueFaltan.push(i);
-    else filasAplazo.set(r.materiaId, [...(filasAplazo.get(r.materiaId) ?? []), i]);
+    if (!r.materiaId || !delPlan.has(r.materiaId)) {
+      aplazosQueFaltan.push(i);
+      aplazosSinMateria++;
+    } else filasAplazo.set(r.materiaId, [...(filasAplazo.get(r.materiaId) ?? []), i]);
   });
   const conAplazos = new Set([...filasAplazo.keys(), ...despues.filter((f) => f.nota < 2).map((f) => f.materia_id)]);
   for (const m of conAplazos) {
     const libres = despues.filter((f) => f.materia_id === m && f.nota < 2);
+    const pendientes: number[] = [];
     for (const i of filasAplazo.get(m) ?? []) {
       const fecha = renglones[i].fila.fecha;
-      let k = libres.findIndex((f) => fecha != null && f.fecha === fecha);
-      if (k < 0) k = libres.findIndex((f) => f.id == null);
+      const k = libres.findIndex((f) => fecha != null && f.fecha === fecha);
+      if (k >= 0) libres.splice(k, 1);
+      else pendientes.push(i);
+    }
+    for (const i of pendientes) {
+      let k = libres.findIndex((f) => f.id == null);
+      // Un guardado sin fecha puede ser esa misma fila; uno con otra fecha, menos.
+      if (k < 0) k = libres.findIndex((f) => f.fecha == null);
       if (k < 0 && libres.length) k = 0;
       if (k >= 0) libres.splice(k, 1);
       else aplazosQueFaltan.push(i);
     }
-    for (const f of libres) if (f.id) aplazosDeMas.push({ id: f.id, version: f.version, materiaId: m, fecha: f.fecha });
+    for (const f of libres) if (f.id) aplazosDeMas.push({ id: f.id, version: f.version, materiaId: m, fecha: f.fecha, cursadaAnterior: f.anterior });
   }
 
   // Aprobadas del EALU que no se importan, y aprobadas de la app que el EALU no tiene.
@@ -551,6 +602,7 @@ export function compararPromedios(params: {
     aprobadasQueFaltan,
     aprobadasSoloEnApp,
     conservadas: plan?.conservadas ?? 0,
-    noLeidas: extracto.noLeidas.length,
+    noLeidas: extracto.noLeidas.length + (extracto.saltos?.length ?? 0),
+    puedeQuitarAplazos: ealuTraeAplazos && aplazosDeMas.length > 0 && aplazosQueFaltan.length === 0 && aplazosSinMateria === 0,
   };
 }

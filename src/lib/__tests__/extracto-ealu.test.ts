@@ -189,8 +189,12 @@ test('lee los aplazos (nota 1) y avisa las filas que no entiende', () => {
   // "AUS (AUSENTE)" no se inventa: se devuelve para mostrarla.
   assert.equal(e.noLeidas.length, 1);
   assert.match(e.noLeidas[0], /^13\) Quimica Analitica .*AUS \(AUSENTE\)$/);
-  // El extracto viejo (sin aplazos) no tiene filas sin leer.
+  // El extracto viejo (sin aplazos) no tiene filas sin leer, ni falsos saltos: su numeración
+  // va por la posición en el plan (1-4, 10, 11, 22…) y los huecos entre niveles son normales.
   assert.deepEqual(leerExtracto(texto).noLeidas, []);
+  assert.deepEqual(leerExtracto(texto).saltos, []);
+  // Los huecos de un nivel INCOMPLETO tampoco se avisan.
+  assert.deepEqual(e.saltos, []);
 });
 
 test('las filas con el mismo nombre (aplazos y la aprobada) van a la misma materia', () => {
@@ -268,6 +272,8 @@ test('aplazos cargados a mano que el EALU no tiene: los dice y se pueden quitar'
   const c = compararAntes(conAplazos, finales, []);
   assert.equal(c.coincide, false);
   assert.deepEqual(c.aplazosDeMas.map((a) => a.id).sort(), ['x1', 'x2']);
+  // El EALU lista aplazos y todos tienen materia: se puede ofrecer quitarlos.
+  assert.equal(c.puedeQuitarAplazos, true);
   // Sin esos dos, vuelve a coincidir.
   const sinEsos = compararAntes(conAplazos, [fin('x3', 'c1', 1)], []);
   assert.equal(sinEsos.coincide, true);
@@ -299,6 +305,8 @@ test('el caso de los 15 aplazos: el EALU sin aplazos coincide con el promedio si
   assert.equal(c.comparaCon, 'sin');
   assert.equal(c.coincide, true);
   assert.equal(c.aplazosDeMas.length, 15);
+  // El EALU no trae aplazos: no se sabe si los lista, así que no se ofrece quitar ninguno.
+  assert.equal(c.puedeQuitarAplazos, false);
 });
 
 test('el EALU que no cuenta los aplazos se reconoce aunque los liste', () => {
@@ -342,4 +350,68 @@ test('sin promedio en el PDF no hay nada que comparar', () => {
   const c = compararAntes('1)  Fisica I   20/12/2024   1   4   (CUATRO)\n', [], []);
   assert.equal(c.ealu, null);
   assert.equal(c.coincide, false);
+});
+
+test('una fila de aplazo sin materia: no se ofrece quitar el aplazo guardado que le corresponde', () => {
+  // Recursos Naturales no está en la malla: sus filas quedan sin materia.
+  const malla = MALLA.filter((m) => m.id !== 'rn');
+  const r = renglonesDe(conAplazos, malla);
+  const conf = filasConfirmadas(r);
+  // Ya tenía cargado ese aplazo, pero en otra materia de su malla (la eligió a mano).
+  const finales = [fin('y1', 'qg', 1, '2025-02-12')];
+  const plan = planDeImportacion(conf, finales.map((f) => ({ materia_id: f.materia_id, fecha: f.fecha, nota: f.nota })), new Set());
+  const c = compararPromedios({ extracto: leerExtracto(conAplazos), renglones: r, materias: malla, finales, estados: [], plan });
+  assert.deepEqual(c.aplazosDeMas.map((a) => a.id), ['y1']);
+  assert.ok(c.aplazosQueFaltan.length > 0);
+  assert.equal(c.puedeQuitarAplazos, false);
+});
+
+test('los aplazos de una cursada anterior se marcan como tales', () => {
+  const finales = [{ ...fin('z1', 'qg', 1, '2023-12-01'), cursada_anterior: true }];
+  const c = compararAntes(conAplazos, finales, []);
+  assert.deepEqual(c.aplazosDeMas.map((a) => [a.id, a.cursadaAnterior]), [['z1', true]]);
+});
+
+test('primero se empareja por fecha en todas las filas, después el resto', () => {
+  // Dos aplazos del EALU en Cálculo I: el primero sin ningún guardado de su fecha, el segundo con la fecha de 'k2'.
+  const ealu = '1)  Calculo I   01/03/2024   1   1   (UNO)\n2)  Calculo I   01/07/2024   2   1   (UNO)\n   PROMEDIO: 1.00\n';
+  // Guardados: k1 sin fecha y k2 con la fecha de la segunda fila, más uno de más (k3, otra fecha).
+  const finales = [fin('k2', 'c1', 1, '2024-07-01'), fin('k3', 'c1', 1, '2025-01-01'), fin('k1', 'c1', 1)];
+  const c = compararAntes(ealu, finales, []);
+  // La segunda fila se queda con k2 por la fecha (aunque k2 venga primero, no se lo gana la
+  // primera fila); la primera, con el guardado sin fecha (k1). Sobra k3, que tiene otra fecha.
+  assert.deepEqual(c.aplazosDeMas.map((a) => a.id), ['k3']);
+});
+
+test('fila partida o perdida en un nivel completo: se avisa por la línea y por el salto', () => {
+  const ealu = [
+    '                 PRIMER NIVEL (COMPLETO)',
+    '1)  Quimica General                    27/06/2024   10002      5   (CINCO)',
+    '2)  Computacion y Algoritmia para',
+    '    Ingenieria                         24/06/2024   10001      4   (CUATRO)',
+    '4)  Calculo I                          02/07/2024   10003      4   (CUATRO)',
+    '                 SEGUNDO NIVEL (INCOMPLETO)',
+    '10) Fisica I                           20/12/2024   10005      3   (TRES)',
+    '14) Quimica Analitica                  18/07/2025   10008      4   (CUATRO)',
+    '   PROMEDIO: 4.00',
+  ].join('\n');
+  const e = leerExtracto(ealu);
+  // La fila partida no se inventa: su primera mitad se muestra como no leída…
+  assert.deepEqual(e.noLeidas, ['2) Computacion y Algoritmia para']);
+  // …y la 3, que no aparece en un nivel completo, se avisa como salto. Los huecos del nivel incompleto no.
+  assert.deepEqual(e.saltos, [3]);
+  assert.equal(e.filas.length, 4);
+  // En la comparación cuentan como filas que no entran en la cuenta.
+  const c = compararPromedios({ extracto: e, renglones: [], materias: MALLA, finales: [], estados: [], plan: null });
+  assert.equal(c.noLeidas, 2);
+});
+
+test('empate de fórmula: si la app da lo mismo con y sin aplazos, se compara con el principal', () => {
+  // El EALU no trae aplazos y la app tampoco tiene: con y sin aplazos dan igual.
+  const ealu = '1)  Fisica I   20/12/2024   1   4   (CUATRO)\n2)  Quimica General   27/06/2024   2   5   (CINCO)\n   PROMEDIO: 4.50\n';
+  const c = compararAntes(ealu, [], []);
+  assert.deepEqual([c.formula, c.appConAplazos, c.appSinAplazos, c.comparaCon, c.coincide], [null, 4.5, 4.5, 'con', true]);
+  assert.equal(c.puedeQuitarAplazos, false);
+  // Si el EALU trae aplazos y su promedio coincide con el de sus filas con aplazos, gana 'con'.
+  assert.equal(compararAntes(conAplazos, [], []).formula, 'con');
 });
