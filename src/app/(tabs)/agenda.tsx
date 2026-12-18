@@ -302,7 +302,7 @@ export default function Agenda() {
               ['calendar-outline', DIAS[claseElegida.dia_semana - 1]],
               ['time-outline', `${hora(claseElegida.hora_inicio)} a ${hora(claseElegida.hora_fin)}`],
               ...(claseElegida.aula ? [['location-outline', claseElegida.aula] as [string, string]] : []),
-              ['notifications-outline', claseElegida.aviso_minutos != null ? `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}` : 'Sin aviso antes de la clase'],
+              ['notifications-outline', claseElegida.aviso_minutos == null ? 'Sin aviso antes de la clase' : esDeOtroPlan(claseElegida) ? 'Sin aviso: es de otra carrera o plan' : `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}`],
             ]}
             accion={{ texto: 'Editar clase', icono: 'create-outline', onPress: () => {
               const c = claseElegida;

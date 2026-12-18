@@ -68,6 +68,9 @@ begin
 end;
 $$;
 
+-- Solo la llama pg_cron (como en las migraciones anteriores): nadie desde la app.
+revoke execute on function public.encolar_recordatorios_clases(timestamptz) from public, anon, authenticated;
+
 -- control-migracion: registro
 do $control$ begin
   if to_regclass('public.migraciones_aplicadas') is not null then

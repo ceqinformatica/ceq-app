@@ -571,8 +571,8 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
                   const c = cajaDe.get(id);
                   if (!c) return null;
                   return (
-                    <Pressable key={id} onPress={() => irAEncontrada(c)} accessibilityRole="button" style={({ pressed }) => [est.resultado, pressed && { opacity: 0.6 }]}>
-                      <Ionicons name={ICONOS[estadoDe(id)]} size={16} color={colores.marino} />
+                    <Pressable key={id} onPress={() => irAEncontrada(c)} accessibilityRole="button" accessibilityLabel={`${nombreDe.get(id)}, ${c.nivel}º nivel, ${nombreEstado(id)}`} style={({ pressed }) => [est.resultado, pressed && { opacity: 0.6 }]}>
+                      <Ionicons name={recursar.has(id) ? 'refresh' : ICONOS[estadoDe(id)]} size={16} color={recursar.has(id) ? colores.rojo : colores.marino} />
                       <Text style={[est.panelTexto, { flex: 1 }]} numberOfLines={1}>{nombreDe.get(id)}</Text>
                       <Text style={est.requisitoEstado}>{c.nivel}º</Text>
                     </Pressable>
