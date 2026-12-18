@@ -195,7 +195,8 @@ export function bloquesDelDia<T extends ClaseHora>(clases: T[], unirSolapadas: b
 /**
  * Clases que son del plan de ahora: las de una materia de ese plan y las que
  * cargaste con un título propio. Las de otra carrera o plan siguen en la Agenda
- * con su carrera al lado, pero no cuentan para Inicio, el widget ni los choques
+ * con su carrera al lado, pero no cuentan para Inicio, el widget ni los choques,
+ * y el servidor no las avisa (migración 20261218020000_recordatorios_clases_del_plan)
  * (A3, auditoría externa del 16/12).
  */
 export function clasesDelPlan<T extends { materia_id: string | null }>(clases: T[], materiasDelPlan: Set<string>): T[] {

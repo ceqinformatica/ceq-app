@@ -143,7 +143,7 @@ export default function Agenda() {
             </View>
             {/* Clases de una carrera o plan anterior: se ven con su carrera, pero no cuentan en Inicio, el widget ni los choques (A3). */}
             {datos?.horarioDelPlan && datos.horario.length > datos.horarioDelPlan.length ? (
-              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de otra carrera o plan: no cuentan en Inicio, el widget ni los choques, pero sus avisos siguen llegando. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} para quitarla o hacer que cuente como tuya.`} />
+              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de otra carrera o plan: no cuentan en Inicio, el widget ni los choques, y no te avisamos antes de cada una. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} para quitarla o hacer que cuente como tuya.`} />
             ) : null}
             {/* Sin clases: el atajo del horario oficial va primero (cargar todas de una), antes que + Clase. */}
             {datos && datos.horario.length === 0 ? (
@@ -310,7 +310,7 @@ export default function Agenda() {
               // Abrir la otra hoja cuando esta ya se cerró (en iOS dos Modal juntos fallan).
               setTimeout(() => setEditando(c), 350);
             } }}
-            nota={esDeOtroPlan(claseElegida) ? 'Es de otra carrera o plan: no cuenta en Inicio, el widget ni los choques, pero su aviso antes de la clase sigue llegando. Si la seguís cursando, hacé que cuente como tuya; si no, quitala.' : undefined}
+            nota={esDeOtroPlan(claseElegida) ? 'Es de otra carrera o plan: no cuenta en Inicio, el widget ni los choques, y no te avisamos antes de la clase. Si la seguís cursando, hacé que cuente como tuya; si no, quitala.' : undefined}
             otraAccion={esDeOtroPlan(claseElegida) ? { texto: 'Que cuente como mía', onPress: async () => {
               const c = claseElegida;
               // Queda con su nombre como título propio: ya no depende de la materia de otro plan.

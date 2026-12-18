@@ -530,6 +530,27 @@ select pg_temp.debe_ser('la clase de las 00:15 del martes se avisa el lunes a la
 select pg_temp.debe_ser('la clase sin aviso nunca se encola',
   (select count(*) from public.notificaciones where titulo = 'Sin aviso'), 0);
 
+-- Clases de otro plan: no se avisan (A4). Miércoles 25/11/2026 a las 10:00.
+insert into public.planes (id, carrera_id, nombre) values ('20000000-0000-0000-0000-0000000000a4', '10000000-0000-0000-0000-000000000001', 'Plan viejo A4');
+insert into public.materias (id, plan_id, nombre, semestre) values ('30000000-0000-0000-0000-0000000000a4', '20000000-0000-0000-0000-0000000000a4', 'Materia del plan viejo', 1);
+create temp table plan_beto_a4 as select carrera_id, plan_id from public.perfiles where id = '00000000-0000-0000-0000-00000000000b';
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-000000000001', plan_id = '20000000-0000-0000-0000-000000000001' where id = '00000000-0000-0000-0000-00000000000b';
+insert into public.horario (usuario_id, materia_id, titulo, dia_semana, hora_inicio, hora_fin, aviso_minutos) values
+  ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-0000000000a4', null, 3, '10:00', '11:00', 30),
+  ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-000000000001', null, 3, '10:00', '11:00', 30),
+  ('00000000-0000-0000-0000-00000000000b', null, 'Ahora es mía A4', 3, '10:00', '11:00', 30);
+select pg_temp.debe_ser('A4: avisa la del plan y la propia, no la de otro plan',
+  public.encolar_recordatorios_clases(pg_temp.py('2026-11-25 09:40')), 2);
+select pg_temp.debe_ser('A4: la clase de otro plan no se encola',
+  (select count(*) from public.notificaciones where titulo = 'Materia del plan viejo'), 0);
+update public.perfiles set plan_id = null where id = '00000000-0000-0000-0000-00000000000b';
+select pg_temp.debe_ser('A4: sin plan elegido, todas avisan',
+  public.encolar_recordatorios_clases(pg_temp.py('2026-12-02 09:40')), 3);
+update public.perfiles set carrera_id = (select carrera_id from plan_beto_a4), plan_id = (select plan_id from plan_beto_a4) where id = '00000000-0000-0000-0000-00000000000b';
+delete from public.horario where dia_semana = 3 and hora_inicio = '10:00' and usuario_id = '00000000-0000-0000-0000-00000000000b';
+delete from public.materias where id = '30000000-0000-0000-0000-0000000000a4';
+delete from public.planes where id = '20000000-0000-0000-0000-0000000000a4';
+
 -- Borrar mi cuenta ----------------------------------------------------
 reset role;
 insert into auth.users (id, email, raw_user_meta_data) values
