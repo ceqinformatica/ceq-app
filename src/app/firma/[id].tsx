@@ -14,7 +14,7 @@ import {
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma, faltaLaboratorio, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -25,7 +25,7 @@ import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaSinMarcar, conAsistenciaSupuesta, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaSinMarcar, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
