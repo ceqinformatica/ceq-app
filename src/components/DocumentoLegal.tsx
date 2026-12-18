@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useRef, type ComponentRef } from 'react';
 import { AccessibilityInfo, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
@@ -16,9 +15,6 @@ import {
 } from '../lib/legal';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, texto } from '../tema';
 import { useTema } from '../context/TemaProvider';
-
-/** Oculto para los lectores de pantalla (Android, iOS y web): es decorativo o ya está en una etiqueta. */
-const oculto = { accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants', 'aria-hidden': true } as const;
 
 /** Sin historial (por ejemplo, abierta desde un enlace): vuelve al inicio, que lleva al acceso o a las pestañas. */
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
@@ -144,9 +140,6 @@ function Bloque({ bloque: b, numero }: { bloque: BloqueLegal; numero: string | n
             style={({ pressed }) => [est.enlaceFila, pressed && { opacity: 0.6 }]}
           >
             <Text style={est.enlace}>Leer la {b.nombre}</Text>
-            <View {...oculto}>
-              <Ionicons name="arrow-forward" size={15} color={colores.marino} />
-            </View>
           </Pressable>
         </View>
       );

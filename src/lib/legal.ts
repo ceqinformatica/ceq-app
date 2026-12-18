@@ -5,8 +5,9 @@
  * Tienen la misma forma y el mismo tono que los documentos de la página de reservas
  * del CEQ (reservas.ceq-una.com): redacción formal e impersonal ("el Usuario"),
  * términos definidos con mayúscula inicial y artículos numerados, con apartados
- * (2.1., 2.2.) e incisos (a, b, c). El contenido es el mismo de la versión anterior
- * (lo que la app hace hoy); solo cambió la redacción y la presentación.
+ * (2.1., 2.2.) e incisos (a, b, c). Lo que dicen sobre la app es lo que la app hace
+ * hoy; además suman, adaptadas, las partes de reservas que la app no tenía (marco
+ * normativo, responsable, derechos, seguridad, menores, jurisdicción y versión).
  *
  * Los dos son un borrador hasta que el CEQ los revise: mientras `revisado` sea
  * false, la pantalla lo dice arriba. Al aprobarlos, poner `revisado: true` y la
@@ -59,7 +60,7 @@ export type DocumentoLegal = {
   secciones: SeccionLegal[];
 };
 
-/** Encabezado de un artículo: "Artículo 3. Destinatarios y acceso". */
+/** Encabezado de un artículo: "Artículo 5. Destinatarios y acceso". */
 export function encabezadoArticulo(numero: number, s: SeccionLegal): string {
   return `Artículo ${numero}. ${s.titulo}`;
 }
@@ -92,7 +93,7 @@ export const PRIVACIDAD: DocumentoLegal = {
     {
       titulo: 'Marco normativo',
       bloques: [
-        { tipo: 'parrafo', texto: 'El tratamiento de datos personales se realiza conforme a la Constitución Nacional, en particular sus artículos 33 (derecho a la intimidad) y 135 (habeas data); a la Ley N° 1682/2001 «Que reglamenta la información de carácter privado» y sus modificaciones; y a la Ley N° 7593/2025 «De Protección de Datos Personales», a cuyos principios el CEQ se adecua desde la vigencia de esta Política, así como a las demás normas aplicables y a las que las modifiquen o reglamenten.' },
+        { tipo: 'parrafo', texto: 'El tratamiento de datos personales se realiza conforme a la Constitución Nacional, en particular sus artículos 33 (derecho a la intimidad) y 135 (habeas data); a la Ley N° 1682/2001 «Que reglamenta la información de carácter privado» y sus modificaciones; y a la Ley N° 7593/2025 «De Protección de Datos Personales en la República del Paraguay», a cuyos principios el CEQ se adecua desde la vigencia de esta Política, así como a las demás normas aplicables y a las que las modifiquen o reglamenten.' },
       ],
     },
     {
@@ -109,7 +110,7 @@ export const PRIVACIDAD: DocumentoLegal = {
           tipo: 'incisos',
           items: [
             { titulo: 'Datos de inicio de sesión', texto: 'al iniciar sesión con correo electrónico, con Google o con Microsoft (si está habilitado), el nombre, el correo electrónico y la foto de perfil. La App no accede a Gmail, Drive, Outlook ni a ningún otro dato de esas cuentas.' },
-            { titulo: 'Datos que carga el Usuario', texto: 'carrera y plan, año de ingreso, materias aprobadas y sus notas, evaluaciones, asistencia, horario, eventos y recordatorios.' },
+            { titulo: 'Datos que carga el Usuario', texto: 'cédula, carrera y plan, año de ingreso, materias aprobadas y sus notas, evaluaciones, asistencia, horario, eventos y recordatorios.' },
             { titulo: 'Datos de socio', texto: 'si el Usuario es socio del CEQ, los datos de su carnet (nombre, cédula, número de socio, vigencia y foto), la fecha de pago y la observación que, en su caso, anote el CEQ, así como el registro de cada verificación de su carnet.' },
             { titulo: 'Solicitud de carnet', texto: 'si el Usuario solicita su carnet desde la App, el nombre, la cédula, la vigencia y la foto del carnet físico que envía para su revisión por el CEQ. La foto se conserva hasta que el Usuario elimine su cuenta.' },
             { titulo: 'Extracto de notas', texto: 'si el Usuario importa su extracto de notas, el archivo se lee una sola vez en su celular para cargar sus materias y no se guarda.' },
@@ -130,10 +131,10 @@ export const PRIVACIDAD: DocumentoLegal = {
       titulo: 'Destinatarios y acceso',
       bloques: [
         { tipo: 'apartado', texto: 'Los datos académicos del Usuario (notas, evaluaciones, asistencia, horario y agenda) solo son visibles para el propio Usuario.' },
-        { tipo: 'apartado', texto: 'Las personas que administran la App en el CEQ pueden ver, para dar soporte, el nombre, el correo electrónico, la cédula, la carrera, el plan, el año de ingreso, el rol en la App, la fecha de registro y el último ingreso del Usuario, y si su carnet está vigente. Pueden corregir su perfil y cambiarle el rol. No ven sus notas.' },
+        { tipo: 'apartado', texto: 'Las personas que administran la App en el CEQ pueden ver, para dar soporte, el nombre, el correo electrónico, la foto de perfil, la cédula, la carrera, el plan, el año de ingreso, el rol en la App, la fecha de registro y el último ingreso del Usuario, y si su carnet está vigente. Pueden corregir su perfil y cambiarle el rol. No ven sus notas.' },
         { tipo: 'apartado', texto: 'Si el Usuario es socio, quienes administran la App también ven sus datos de socio, la foto de su carnet y el registro de sus verificaciones, y revisan las solicitudes de carnet con su foto.' },
         { tipo: 'apartado', texto: 'El CEQ habilita cuentas de validación de carnets a personas del CEQ y también a comercios. Quienes validan pueden escanear el código QR del carnet o buscar al socio por número de socio o por cédula, y ven su nombre, número de socio, cédula, carrera, vigencia y foto, y si tiene cuenta en la App. Cada consulta queda registrada, y las búsquedas manuales tienen un límite por hora.' },
-        { tipo: 'apartado', texto: 'Las sugerencias las lee la comisión del CEQ y, mientras el Usuario conserve su cuenta, quienes administran la App ven quién envió cada una.' },
+        { tipo: 'apartado', texto: 'Las sugerencias las lee la Comisión Directiva del CEQ y, mientras el Usuario conserve su cuenta, quienes administran la App ven quién envió cada una.' },
         { tipo: 'apartado', texto: 'En las encuestas, nadie en la App puede ver qué votó cada Usuario: la App guarda por separado el registro de que votó y el voto.' },
       ],
     },
@@ -172,7 +173,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       bloques: [
         { tipo: 'apartado', texto: 'El titular de los datos puede ejercer, en forma gratuita, los derechos de acceso, rectificación, actualización, supresión y oposición al tratamiento, así como revocar su consentimiento y ejercer los demás derechos que le reconozca la legislación vigente, incluida la garantía constitucional de habeas data.' },
         { tipo: 'apartado', texto: 'Casi todos los datos que guarda la App los carga el propio Usuario, quien puede consultarlos y modificarlos en la App, y eliminarlos como se indica en el artículo 7.' },
-        { tipo: 'apartado', texto: `Para consultar o corregir datos que no pueda modificar por sí mismo, como sus datos de socio, o para ejercer cualquier otro derecho, el Usuario puede escribir a ${CORREO_CONTACTO}, preferentemente desde el correo con el que ingresa a la App, indicando el derecho que ejerce y los datos a los que se refiere. El CEQ podrá solicitar información adicional razonable para verificar la identidad del solicitante y responderá en un plazo máximo de quince (15) días hábiles desde la recepción de la solicitud.` },
+        { tipo: 'apartado', texto: `Para consultar o corregir datos que no pueda modificar por sí mismo, como sus datos de socio, o para ejercer cualquier otro derecho, el Usuario puede escribir a ${CORREO_CONTACTO}, preferentemente desde el correo con el que ingresa a la App, indicando el derecho que ejerce y los datos a los que se refiere. El CEQ podrá solicitar información adicional razonable para verificar la identidad del solicitante y responderá en un plazo máximo de quince (15) días hábiles desde la recepción de la solicitud. La eliminación de la cuenta solicitada por correo electrónico se realiza en el plazo indicado en el artículo 7.` },
         { tipo: 'apartado', texto: 'Si el titular considera que su solicitud no fue debidamente atendida, podrá recurrir ante la autoridad de control competente o ante los órganos jurisdiccionales de la República del Paraguay.' },
       ],
     },
@@ -184,9 +185,9 @@ export const PRIVACIDAD: DocumentoLegal = {
           tipo: 'incisos',
           items: [
             { texto: 'cifrado de las comunicaciones entre la App y sus servidores (HTTPS);' },
-            { texto: 'contraseñas almacenadas de forma cifrada por el servicio de inicio de sesión;' },
-            { texto: 'acceso a los datos protegido por usuario, de modo que cada Usuario solo accede a los suyos y quienes administran la App solo a lo indicado en el artículo 5;' },
-            { texto: 'registro de cada consulta de carnet y límite por hora a las búsquedas manuales;' },
+            { texto: 'contraseñas protegidas con hash por el servicio de inicio de sesión;' },
+            { texto: 'acceso a los datos protegido por usuario, de modo que cada Usuario solo accede a sus propios datos y quienes administran la App no acceden a sus datos académicos;' },
+            { texto: 'registro de cada consulta y límite por hora a las búsquedas manuales;' },
             { texto: 'PIN y desbloqueo con huella o rostro que funcionan solo en el celular del Usuario.' },
           ],
         },
@@ -253,7 +254,7 @@ export const TERMINOS: DocumentoLegal = {
     {
       titulo: 'Capacidad del Usuario',
       bloques: [
-        { tipo: 'apartado', texto: 'El Usuario declara ser mayor de edad. Las personas menores de dieciocho (18) años solo podrán utilizar la App con la autorización de su padre, madre o tutor, quien será responsable del cumplimiento de estos Términos.' },
+        { tipo: 'apartado', texto: 'El Usuario declara ser mayor de edad o contar con la autorización de su padre, madre o tutor, quien será responsable del cumplimiento de estos Términos.' },
       ],
     },
     {

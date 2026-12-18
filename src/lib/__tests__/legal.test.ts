@@ -103,7 +103,7 @@ test('las remisiones a otros artículos apuntan al artículo correcto', () => {
   const n = (titulo: string) => PRIVACIDAD.secciones.findIndex((s) => s.titulo === titulo) + 1;
   const texto = textosDe(PRIVACIDAD).join(' ');
   assert.ok(texto.includes(`artículos ${n('Destinatarios y acceso')} y ${n('Almacenamiento y proveedores de servicios')}`));
-  assert.ok(texto.includes(`lo indicado en el artículo ${n('Destinatarios y acceso')};`));
+  assert.ok(texto.includes(`se realiza en el plazo indicado en el artículo ${n('Eliminación de la cuenta y de los datos')}.`));
   assert.ok(texto.includes(`como se indica en el artículo ${n('Eliminación de la cuenta y de los datos')}`));
 });
 
@@ -113,11 +113,20 @@ test('las partes sumadas de reservas: leyes, responsable, derechos, seguridad, m
     assert.ok(p.includes(frase), frase);
   }
   const t = textosDe(TERMINOS).join(' ');
-  for (const frase of ['menores de dieciocho (18) años', 'juzgados y tribunales de la República del Paraguay', 'número de versión']) assert.ok(t.includes(frase), frase);
+  for (const frase of ['contar con la autorización de su padre, madre o tutor', 'juzgados y tribunales de la República del Paraguay', 'número de versión']) assert.ok(t.includes(frase), frase);
   for (const d of DOCUMENTOS) {
     assert.match(d.version, /^\d+\.\d+$/);
     assert.ok(textosDeSeccion(d.secciones[d.secciones.length - 1]).includes(DOMICILIO_CEQ));
   }
   // La seguridad solo nombra medidas que la app tiene: nada de copias de seguridad.
   assert.ok(!/copias de seguridad/i.test(p));
+});
+
+test('correcciones del auditor: hash, foto de perfil, cédula y Comisión Directiva', () => {
+  const p = textosDe(PRIVACIDAD).join(' ');
+  assert.ok(p.includes('protegidas con hash') && !/contraseñas[^;]*cifrad/.test(p));
+  assert.ok(p.includes('la foto de perfil, la cédula'));
+  assert.ok(p.includes('cédula, carrera y plan'));
+  assert.ok(p.includes('«De Protección de Datos Personales en la República del Paraguay»'));
+  for (const d of DOCUMENTOS) assert.ok(!/\bcomisión del CEQ/.test(textosDe(d).join(' ')));
 });
