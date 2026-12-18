@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { guardarAsistencia } from '../datos/academico';
 import { crearGuardadoDeCampo } from '../lib/cola-guardado';
 import { textoError } from '../lib/errores';
-import { ASISTENCIA_VACIA, asistenciaDePorcentaje, esAsistenciaContada, esAsistenciaCumplida, leerPorcentajeAsistencia, porcentajeEscrito } from '../lib/firma-carga';
+import { ASISTENCIA_VACIA, asistenciaDePorcentaje, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, leerPorcentajeAsistencia, porcentajeEscrito } from '../lib/firma-carga';
 import type { AsistenciaDb, ComponenteDb } from '../lib/tipos-db';
 import { espacio } from '../tema';
 import { pct } from './academico';
@@ -145,7 +145,9 @@ export function CampoAsistencia({ titulo, materiaId, componente, minimo, valor, 
     : leido == null
       ? esAsistenciaCumplida(valor)
         ? 'Marcaste que cumpliste la asistencia mínima.'
-        : `Si la dejás vacía, damos por cumplido el mínimo de ${minimo}\u00a0%.`
+        : esAsistenciaSupuesta(valor)
+          ? `No la cargaste: al guardar la firma dimos por cumplido el mínimo de ${minimo}\u00a0%.`
+          : `Si la dejás vacía, damos por cumplido el mínimo de ${minimo}\u00a0%.`
       : !tocado && esAsistenciaContada(valor)
         ? 'Sale de las clases que contaste. Si escribís otro porcentaje, reemplaza ese conteo.'
         : leido < minimo

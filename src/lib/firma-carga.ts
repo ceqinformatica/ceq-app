@@ -16,6 +16,17 @@ import type { EstadoMateria } from './progreso.ts';
  */
 export const ASISTENCIA_CUMPLIDA = { clases_dictadas: 1, clases_asistidas: 1, clases_totales: 0 } as const;
 export const ASISTENCIA_VACIA = { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null } as const;
+/**
+ * Asistencia que el estudiante NO cargó y que se dio por cumplida al guardar la
+ * firma ("vacía = mínimo", decisión del proyecto). Vale lo mismo para la firma
+ * (100 %), pero se guarda distinto de la casilla (2 de 2, total 0) para poder
+ * decir "no la cargaste" en vez de "marcaste que cumpliste" (A4, auditoría externa).
+ */
+export const ASISTENCIA_SUPUESTA = { clases_dictadas: 2, clases_asistidas: 2, clases_totales: 0 } as const;
+
+export function esAsistenciaSupuesta(a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null } | null | undefined): boolean {
+  return !!a && a.clases_dictadas === 2 && a.clases_asistidas === 2 && a.clases_totales === 0;
+}
 
 export function esAsistenciaCumplida(a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null } | null | undefined): boolean {
   return !!a && a.clases_dictadas === 1 && a.clases_asistidas === 1 && a.clases_totales === 0;
@@ -69,7 +80,7 @@ export function leerPorcentajeAsistencia(t: string): number | null | 'invalido' 
 
 /** Asistencia contada a mano (clases dictadas y asistidas), no con la casilla ni como porcentaje. */
 export function esAsistenciaContada(a: AsistenciaFila | null | undefined): boolean {
-  return !!a && a.clases_dictadas > 0 && !esAsistenciaCumplida(a) && !esAsistenciaPorcentaje(a);
+  return !!a && a.clases_dictadas > 0 && !esAsistenciaCumplida(a) && !esAsistenciaPorcentaje(a) && !esAsistenciaSupuesta(a);
 }
 
 /**

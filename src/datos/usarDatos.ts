@@ -29,6 +29,8 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   const [error, setError] = useState<string | null>(null);
   /** true mientras lo que se ve viene de lo guardado y no se pudo actualizar. */
   const [sinConexion, setSinConexion] = useState(false);
+  /** true mientras lo que se ve es de antes de algo que guardaste y llega lo nuevo: las pantallas no dejan registrar encima (auditoría externa). */
+  const [desactualizado, setDesactualizado] = useState(false);
   const ultimo = useRef(0);
   /** Desde cuándo hay una carga sin terminar (la última pedida), o null. */
   const enCursoDesde = useRef<number | null>(null);
@@ -75,7 +77,10 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     // Lo que está en pantalla es de antes de un cambio que guardaste (por
     // ejemplo, un final desde otra pantalla): se muestra que se está
     // actualizando, para que no parezcan los números de ahora.
-    if (!manual && guardadoEl.current != null && guardadoEl.current < ultimaEscritura() && id === ultimo.current) setRefrescando(true);
+    if (guardadoEl.current != null && guardadoEl.current < ultimaEscritura() && id === ultimo.current) {
+      if (!manual) setRefrescando(true);
+      setDesactualizado(true);
+    }
     // Se toma el momento en que empieza la carga: si algo se guarda mientras
     // tanto, lo cargado queda como anterior a ese cambio y la próxima vuelta avisa.
     const inicio = Date.now();
@@ -89,8 +94,11 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
       setDatos(d);
       setError(null);
       setSinConexion(false);
+      setDesactualizado(false);
     } catch (e) {
       if (id !== ultimo.current) return;
+      // Sin red sigue siendo lo de antes del cambio: queda bloqueado hasta que llegue algo nuevo.
+      setDesactualizado(guardadoEl.current != null && guardadoEl.current < ultimaEscritura());
       const red = esErrorDeRed(e);
       if (red && guardadoEl.current != null) {
         setSinConexion(true);
@@ -167,5 +175,5 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     };
   }, [sinConexion, ejecutar]);
 
-  return { datos, setDatos: cambiarDatos, cargando, refrescando, error, sinConexion, recargar: () => ejecutar(true) };
+  return { datos, setDatos: cambiarDatos, cargando, refrescando, desactualizado, error, sinConexion, recargar: () => ejecutar(true) };
 }

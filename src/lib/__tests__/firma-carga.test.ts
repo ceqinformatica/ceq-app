@@ -159,3 +159,18 @@ test('recursada con respaldo: cualquier cambio de estado avisa que se borra la f
   assert.equal(loQueSePierde({ estado: 'cursando', puedeDeshacerRecursada: true }, 'aprobada'), 'respaldo');
   assert.equal(loQueSePierde({ estado: 'cursando', puedeDeshacerRecursada: true }, 'cursando'), null);
 });
+
+test('A4: la asistencia dada por cumplida al guardar se distingue de la marcada', async () => {
+  const m = await import('../firma-carga.ts');
+  const sup = { ...m.ASISTENCIA_SUPUESTA };
+  const cum = { ...m.ASISTENCIA_CUMPLIDA };
+  assert.equal(m.esAsistenciaSupuesta(sup), true);
+  assert.equal(m.esAsistenciaCumplida(sup), false);
+  assert.equal(m.esAsistenciaContada(sup), false);
+  assert.equal(m.esAsistenciaSupuesta(cum), false);
+  assert.equal(m.esAsistenciaCumplida(cum), true);
+  // Vale como asistencia cargada (no se vuelve a suponer) y da 100 %.
+  assert.equal(m.asistenciaSinMarcar({ clasesDictadas: sup.clases_dictadas, clasesAsistidas: sup.clases_asistidas, clasesTotales: sup.clases_totales }), false);
+  // Contar 2 de 2 a mano nunca guarda total 0: sigue siendo contada.
+  assert.equal(m.esAsistenciaContada({ clases_dictadas: 2, clases_asistidas: 2, clases_totales: null }), true);
+});

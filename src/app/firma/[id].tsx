@@ -25,7 +25,7 @@ import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, asistenciaSinMarcar, conAsistenciaSupuesta, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaSinMarcar, conAsistenciaSupuesta, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -148,15 +148,15 @@ export default function Parciales() {
     setGuardandoFirma(true);
     setMsgFirma(null);
     try {
-      if (sinMarcarTeoria) await guardarAsistencia(materia.id, 'teoria', { ...ASISTENCIA_CUMPLIDA });
-      if (sinMarcarLab) await guardarAsistencia(materia.id, 'laboratorio', { ...ASISTENCIA_CUMPLIDA });
+      if (sinMarcarTeoria) await guardarAsistencia(materia.id, 'teoria', { ...ASISTENCIA_SUPUESTA });
+      if (sinMarcarLab) await guardarAsistencia(materia.id, 'laboratorio', { ...ASISTENCIA_SUPUESTA });
       await guardarFirma(materia.id, promedio);
       await borrarCopiaFirma(materia.id).catch(() => {});
       setDatos({
         ...datos,
         firmaGuardada: promedio,
-        asistencia: sinMarcarTeoria ? { usuario_id: datos.asistencia?.usuario_id ?? '', materia_id: materia.id, componente: 'teoria', ...ASISTENCIA_CUMPLIDA } : datos.asistencia,
-        asistenciaLab: sinMarcarLab ? { usuario_id: datos.asistenciaLab?.usuario_id ?? '', materia_id: materia.id, componente: 'laboratorio', ...ASISTENCIA_CUMPLIDA } : datos.asistenciaLab,
+        asistencia: sinMarcarTeoria ? { usuario_id: datos.asistencia?.usuario_id ?? '', materia_id: materia.id, componente: 'teoria', ...ASISTENCIA_SUPUESTA } : datos.asistencia,
+        asistenciaLab: sinMarcarLab ? { usuario_id: datos.asistenciaLab?.usuario_id ?? '', materia_id: materia.id, componente: 'laboratorio', ...ASISTENCIA_SUPUESTA } : datos.asistenciaLab,
       });
       vibrar('exito');
       setMsgFirma({ tipo: 'exito', texto: `Listo. Tu firma en ${materia.nombre} es ${pct(promedio)}.` });
@@ -488,6 +488,9 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
             </View>
             <Text style={[s.cuerpo, { flex: 1 }]}>Cumplí la asistencia mínima</Text>
           </Pressable>
+          {esAsistenciaSupuesta(valor) && (
+            <Text style={[s.filaDetalle, { marginTop: 4 }]}>No la cargaste: al guardar la firma la dimos por cumplida. Marcala o contá tus clases si querés dejarla registrada.</Text>
+          )}
           {porcentajeEscrito(valor) != null && (
             <Text style={[s.filaDetalle, { marginTop: 4 }]}>Pusiste {pct(porcentajeEscrito(valor))} de asistencia en la pantalla de la materia.</Text>
           )}
