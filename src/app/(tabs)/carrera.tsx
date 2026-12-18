@@ -15,7 +15,7 @@ import { useSesion } from '../../context/SesionProvider';
 import { cargarMalla, deshacerCursando, guardarEstadosEnBloque, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { promedios } from '../../lib/finales';
-import { calcularProgreso, elegiblesParaCursar, requisitosFaltantes } from '../../lib/progreso';
+import { aprobadasConCorrelativasPendientes, calcularProgreso, elegiblesParaCursar, requisitosFaltantes, textoCorrelativasPendientes } from '../../lib/progreso';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
@@ -92,7 +92,7 @@ export default function Carrera() {
     }, 350);
     return () => clearTimeout(t);
   }, [ver, hayMalla]);
-  const [aviso, setAviso] = useState<{ texto: string; deshacer?: CambioEstado[]; deshacerCursando?: CursandoMarcada[]; error?: boolean } | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; correlativas?: string | null; deshacer?: CambioEstado[]; deshacerCursando?: CursandoMarcada[]; error?: boolean } | null>(null);
   // Desde Firma vacía ("Marcar las que curso") o desde los primeros pasos de
   // Inicio se llega con el modo ya abierto.
   useEffect(() => {
@@ -204,7 +204,15 @@ export default function Carrera() {
       await guardarEstadosEnBloque(cambios);
       aplicar(cambios);
       setSeleccion(null);
-      setAviso({ texto: `Marcaste ${ids.length} ${ids.length === 1 ? 'materia' : 'materias'} como aprobadas. La nota la podés cargar después en cada una.`, deshacer: previos });
+      // No se bloquea (el EALU manda), pero se avisa si alguna tiene correlativas sin aprobar.
+      const nuevas = new Set(ids);
+      const pendientes = aprobadasConCorrelativasPendientes(ids, malla.prerrequisitos, (id) => (nuevas.has(id) ? 'aprobada' : malla.estados.get(id)?.estado));
+      const nombre = new Map(malla.materiasDb.map((m) => [m.id, m.nombre]));
+      setAviso({
+        texto: `Marcaste ${ids.length} ${ids.length === 1 ? 'materia' : 'materias'} como aprobadas. La nota la podés cargar después en cada una.`,
+        correlativas: textoCorrelativasPendientes(pendientes.map((id) => nombre.get(id) ?? 'Una materia')),
+        deshacer: previos,
+      });
     } catch (e) {
       setAviso({ texto: textoError(e, 'No se pudo guardar.'), error: true });
     } finally {
@@ -374,6 +382,12 @@ export default function Carrera() {
                 <Ionicons name={aviso.error ? 'alert-circle' : 'checkmark-circle'} size={20} color={aviso.error ? colores.rojo : colores.verde} />
                 <Text style={[s.cuerpo, { flex: 1, fontSize: 14 }]} accessibilityLiveRegion="polite">{aviso.texto}</Text>
               </View>
+              {aviso.correlativas && (
+                <View style={{ flexDirection: 'row', gap: espacio.s, alignItems: 'flex-start', marginTop: espacio.s }}>
+                  <Ionicons name="information-circle" size={20} color={colores.marino} />
+                  <Text style={[s.cuerpo, { flex: 1, fontSize: 14 }]}>{aviso.correlativas}</Text>
+                </View>
+              )}
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: espacio.s, marginTop: espacio.s }}>
                 {aviso.deshacer && <Boton texto="Deshacer" variante="fantasma" compacto icono="arrow-undo" cargando={guardando} onPress={() => deshacer(aviso.deshacer!)} />}
                 {aviso.deshacerCursando && <Boton texto="Deshacer" variante="fantasma" compacto icono="arrow-undo" cargando={guardando} onPress={() => deshacerMarcadas(aviso.deshacerCursando!)} />}
