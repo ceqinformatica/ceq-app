@@ -302,7 +302,7 @@ export async function cargarParaImportar(): Promise<{ existentes: IntentoAImport
   if (MODO_DEMO) {
     await esperar(100);
     const finales = db.finales.map((f): FinalGuardado & { nota_extracto: number | null } => ({
-      id: f.id, materia_id: f.materia_id, fecha: f.fecha, nota: f.nota, origen: f.origen, tipo: f.tipo, nota_extracto: f.nota_extracto ?? null, version: f.version ?? 1,
+      id: f.id, materia_id: f.materia_id, fecha: f.fecha, nota: f.nota, origen: f.origen, tipo: f.tipo, nota_extracto: f.nota_extracto ?? null, version: f.version ?? 1, cursada_anterior: f.cursada_anterior ?? false,
     }));
     return {
       existentes: comoExistentes(finales),
@@ -312,7 +312,7 @@ export async function cargarParaImportar(): Promise<{ existentes: IntentoAImport
     };
   }
   const [intentos, estados] = await Promise.all([
-    supabase.from('examenes_finales').select('id, materia_id, fecha, nota, nota_extracto, origen, tipo, version'),
+    supabase.from('examenes_finales').select('id, materia_id, fecha, nota, nota_extracto, origen, tipo, version, cursada_anterior'),
     supabase.from('materias_estudiante').select('materia_id, estado, nota_final, nota_desde_final'),
   ]);
   lanzar(intentos.error);
@@ -404,6 +404,30 @@ export async function importarExtracto(plan: PlanImportacion) {
       );
     if (error && plan.intentos.length) throw new ImportacionParcial(plan.intentos.length, plan.aprobadasSinNota.length, textoError(error));
     lanzar(error);
+  }
+}
+
+/**
+ * Quita los aplazos que el estudiante eligió después de comparar con el
+ * EALU. Cada uno se borra con su versión: si otro dispositivo lo cambió, no
+ * se pisa. Si falla a la mitad, dice cuántos se quitaron.
+ */
+export async function quitarAplazos(lista: { id: string; version: number }[]): Promise<void> {
+  if (MODO_DEMO) {
+    await esperar(150);
+    const ids = new Set(lista.map((a) => a.id));
+    db.finales = db.finales.filter((f) => !(ids.has(f.id) && (f.nota ?? 0) < 2));
+    return;
+  }
+  let hechos = 0;
+  for (const a of lista) {
+    const { error } = await supabase.rpc('borrar_final', { p_id: a.id, p_version: a.version });
+    if (error) {
+      throw new Error(hechos
+        ? `Se quitaron ${hechos} de ${lista.length} aplazos, pero no el resto (${textoError(error)}). Probá de nuevo: los que ya se quitaron no se tocan.`
+        : `No pudimos quitar los aplazos (${textoError(error)}).`);
+    }
+    hechos++;
   }
 }
 

@@ -1,0 +1,26 @@
+                                   UNIVERSIDAD NACIONAL DE ASUNCIÓN
+                                    FACULTAD DE CIENCIAS QUÍMICAS
+                                            NOTAS FINALES
+           CARRERA: INGENIERIA QUIMICA - PLAN 2018
+NOMBRES Y APELLIDOS: ESTUDIANTE DE PRUEBA                                              CÉDULA: 0000000
+                            ASIGNATURA                                   FECHA       N° ACTA    PUNTAJE      NOTA
+
+                                   PRIMER NIVEL (COMPLETO)
+1)   Seminario I                                                        25/06/2024   10001               APR(APROBADO)
+2)   Quimica General                                                    27/06/2024   10002               5   (CINCO)
+3)   Calculo I                                                          02/07/2024   10003               1   (UNO)
+3)   Calculo I                                                          10/12/2024   10004               4   (CUATRO)
+
+                                   SEGUNDO NIVEL (INCOMPLETO)
+11) Fisica I                                                            20/12/2024   10005               1   (UNO)
+11) Fisica I                                                            20/12/2024   10006               1   (UNO)
+12) Fisica I                                                            15/07/2025   10007     62        3   (TRES)
+13) Quimica Analitica                                                   18/07/2025   10008               AUS (AUSENTE)
+
+                                   ASIGNATURAS OPTATIVAS (INCOMPLETO)
+27) Recursos Naturales del Paraguay (OPTATIVA)                          12/02/2025   10009               1   (UNO)
+28) Recursos Naturales del Paraguay (OPTATIVA)                          20/07/2025   10010               5   (CINCO)
+29) Ingles Tecnico (OPTATIVA)                                           22/07/2025                       4   (CUATRO)
+
+
+                                                                                                    PROMEDIO: 2.78
