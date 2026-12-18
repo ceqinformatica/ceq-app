@@ -9,7 +9,8 @@ import { eliminarCuenta, salir } from '../lib/auth';
 import { CORREO_CONTACTO } from '../lib/legal';
 import { Confirmacion } from '../components/Confirmacion';
 import { HojaGlosario } from '../components/Glosario';
-import { registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
+import { estadoPermiso, pedirPermisoAlActivar, registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
+import type { EstadoPermiso } from '../lib/permiso-notificaciones';
 import { activarBiometria, biometriaActiva, biometriaDisponible, desactivarBiometria } from '../lib/biometria';
 import { pinActivo } from '../lib/pinGuardado';
 import { metodosDeCuenta } from '../lib/recuperacion';
@@ -36,6 +37,8 @@ export default function Perfil() {
   const [error, setError] = useState<string | null>(null);
   const [errorSalir, setErrorSalir] = useState<string | null>(null);
   const [push, setPush] = useState<EstadoRegistro | null>(null);
+  /** Si todavía se puede mostrar el cartel del permiso (B5: ya no se pide al entrar). */
+  const [permiso, setPermiso] = useState<EstadoPermiso | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [glosario, setGlosario] = useState(false);
   const [preguntaSalir, setPreguntaSalir] = useState(false);
@@ -91,11 +94,17 @@ export default function Perfil() {
   // Sin pedir permiso: solo saber si este celular ya recibe notificaciones.
   useEffect(() => {
     registrarEsteCelular({ pedirPermiso: false }).then(setPush).catch(() => setPush('error'));
+    estadoPermiso().then(setPermiso).catch(() => setPermiso(null));
   }, []);
+
+  const activarNotificaciones = async () => {
+    setPush(await pedirPermisoAlActivar().catch(() => 'error' as const));
+    setPermiso(await estadoPermiso().catch(() => null));
+  };
 
   const cambiarPreferencia = async (campo: 'notif_avisos' | 'notif_recordatorios', valor: boolean) => {
     setError(await actualizarPerfil({ [campo]: valor }));
-    if (valor && push !== 'activo') setPush(await registrarEsteCelular());
+    if (valor && push !== 'activo') await activarNotificaciones();
   };
 
   useEffect(() => {
@@ -256,11 +265,13 @@ export default function Perfil() {
 
       <Seccion icono="notifications-outline" estilo={{ marginTop: espacio.xl }}>Notificaciones</Seccion>
       {/* Arriba de los interruptores: con el permiso bloqueado no llega nada aunque estén prendidos (auditoría de Codex, T5). */}
-      {push === 'sin_permiso' && (
-        <Mensaje tipo="info" texto="Este celular tiene las notificaciones de la app apagadas: aunque prendas estas opciones, no te llega nada. Activalas en los ajustes del teléfono." />
-      )}
-      {push === 'sin_permiso' && Platform.OS !== 'web' && (
-        <Boton texto="Abrir ajustes" variante="fantasma" compacto icono="settings-outline" onPress={() => Linking.openSettings()} />
+      {push === 'sin_permiso' && permiso === 'sin_pedir' ? (
+        <Boton texto="Activar notificaciones en este celular" variante="secundario" compacto icono="notifications-outline" onPress={activarNotificaciones} estilo={{ marginBottom: espacio.s }} />
+      ) : push === 'sin_permiso' && (
+        <>
+          <Mensaje tipo="info" texto="Este celular tiene las notificaciones de la app apagadas: aunque prendas estas opciones, no te llega nada. Activalas en los ajustes del teléfono." />
+          {Platform.OS !== 'web' && <Boton texto="Abrir ajustes" variante="fantasma" compacto icono="settings-outline" onPress={() => Linking.openSettings()} />}
+        </>
       )}
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila

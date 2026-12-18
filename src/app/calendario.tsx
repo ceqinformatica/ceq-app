@@ -4,6 +4,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { ScrollView, Text, View } from 'react-native';
 import { FilaCalendario } from '../components/calendario';
 import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../components/aviso-permiso';
+import { pedirPermisoAlActivar } from '../lib/notificaciones';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, Chip, EstadoVacio, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { cargarRecordatoriosPropios, crearEvento, existeRecordatorio } from '../datos/agenda';
@@ -62,7 +63,9 @@ export default function Calendario() {
       const fecha = fechaRecordatorio(o.dia).toISOString();
       if (!(await existeRecordatorio(o.titulo, fecha))) {
         await crearEvento(sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
-        setResultado({ tipo: 'exito', texto: textoGuardado(fecha, recordatoriosActivos, undefined, celularBloquea) });
+        // Recién al activar un recordatorio se pide el permiso de notificaciones (B5).
+        const permiso = recordatoriosActivos ? await pedirPermisoAlActivar().catch(() => 'error' as const) : null;
+        setResultado({ tipo: 'exito', texto: textoGuardado(fecha, recordatoriosActivos, undefined, celularBloquea || permiso === 'sin_permiso') });
       } else {
         setResultado({ tipo: 'exito', texto: 'Ya estaba en tu Agenda.' });
       }

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
 import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../../components/aviso-permiso';
+import { pedirPermisoAlActivar } from '../../lib/notificaciones';
 import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
@@ -277,6 +278,7 @@ export default function Agenda() {
         evento={editandoEvento}
         uid={sesion?.user.id ?? ''}
         datos={datos}
+        recordatoriosApagados={perfil?.notif_recordatorios === false}
         onCursando={marcarCursando}
         onCerrar={() => { setNuevoEvento(false); setEditandoEvento(null); }}
         onListo={() => { setNuevoEvento(false); setEditandoEvento(null); recargar(); }}
@@ -612,6 +614,8 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
       if (clase) await actualizarClase(clase.id, { ...base, dia_semana: dias[0] });
       else await crearClases(dias.map((d) => ({ ...base, dia_semana: d })));
       onListo();
+      // Recién al activar un aviso se pide el permiso de notificaciones (B5).
+      if (aviso != null && !recordatoriosApagados) pedirPermisoAlActivar().catch(() => {});
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
     } finally {
@@ -793,7 +797,7 @@ function FormFinSemestre({ visible, onCerrar }: { visible: boolean; onCerrar: ()
   );
 }
 
-function FormEvento({ visible, evento, uid, datos, onCursando, onCerrar, onListo }: PropsForm & { uid: string; evento?: EventoDb | null }) {
+function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onCursando, onCerrar, onListo }: PropsForm & { uid: string; evento?: EventoDb | null; recordatoriosApagados: boolean }) {
   const [titulo, setTitulo] = useState('');
   const [tipo, setTipo] = useState<TipoEvento>('examen');
   const [materia, setMateria] = useState<string | null>(null);
@@ -845,6 +849,8 @@ function FormEvento({ visible, evento, uid, datos, onCursando, onCerrar, onListo
       if (evento) await actualizarEvento(evento.id, datosEvento);
       else await crearEvento(uid, datosEvento);
       onListo();
+      // Recién al activar un aviso se pide el permiso de notificaciones (B5).
+      if (aviso != null && !recordatoriosApagados) pedirPermisoAlActivar().catch(() => {});
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
     } finally {
