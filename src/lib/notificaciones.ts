@@ -103,6 +103,8 @@ export async function registrarEsteCelular({ pedirPermiso = true } = {}): Promis
  */
 export async function pedirPermisoAlActivar(): Promise<EstadoRegistro> {
   if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return 'no_disponible';
+  // Ya se le preguntó: al abrir Avisos no se repite el cartel (en Android, tras un "no" se podría volver a pedir).
+  await AsyncStorage.setItem(CLAVE_PERMISO_AVISOS, '1').catch(() => {});
   // También con el permiso ya dado se registra: si el registro al abrir falló, recién así llega el aviso.
   return registrarEsteCelular({ pedirPermiso: true });
 }
