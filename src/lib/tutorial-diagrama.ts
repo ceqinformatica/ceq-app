@@ -7,7 +7,7 @@
 export type IconoTutorial = 'git-network-outline' | 'color-filter-outline' | 'hand-left-outline' | 'resize-outline';
 
 /** Cómo se ve cada caja en el diagrama, para mostrarla de ejemplo en vez de describirla (auditoría externa). */
-export type MuestraTutorial = 'aprobada' | 'firmada' | 'cursando' | 'pendiente' | 'bloqueada' | 'optativa';
+export type MuestraTutorial = 'aprobada' | 'firmada' | 'cursando' | 'pendiente' | 'recursar' | 'bloqueada' | 'optativa';
 
 export interface PasoTutorial {
   id: string;
@@ -35,6 +35,7 @@ export const PASOS_TUTORIAL: readonly PasoTutorial[] = [
       { tipo: 'firmada', texto: 'Firmada' },
       { tipo: 'cursando', texto: 'Cursando' },
       { tipo: 'pendiente', texto: 'Ya podés cursarla' },
+      { tipo: 'recursar', texto: 'Tenés que recursarla (tres aplazos en el final)' },
       { tipo: 'bloqueada', texto: 'Te falta una correlativa' },
       { tipo: 'optativa', texto: 'Optativa sin cursar' },
     ],

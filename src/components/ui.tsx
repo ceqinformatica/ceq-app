@@ -424,9 +424,11 @@ export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: No
   );
 }
 
-export function Campo({ etiqueta, ayuda, estilo, limpiable, ...props }: TextInputProps & {
+export function Campo({ etiqueta, ayuda, error, estilo, limpiable, ...props }: TextInputProps & {
   etiqueta: string;
   ayuda?: string;
+  /** Lo escrito no sirve: se muestra en rojo en lugar de la ayuda y se anuncia. */
+  error?: string | null;
   estilo?: ViewStyle;
   /** Buscadores: una X a la derecha borra todo lo escrito de una vez. */
   limpiable?: boolean;
@@ -439,9 +441,9 @@ export function Campo({ etiqueta, ayuda, estilo, limpiable, ...props }: TextInpu
       <View>
         <TextInput
           accessibilityLabel={etiqueta}
-          accessibilityHint={ayuda}
+          accessibilityHint={error ?? ayuda}
           placeholderTextColor={colores.textoTenue}
-          style={[s.campo, foco && { borderColor: colores.marino }, props.multiline && { minHeight: 110, paddingTop: espacio.m, textAlignVertical: 'top' }, limpiable && { paddingRight: 44 }]}
+          style={[s.campo, foco && { borderColor: colores.marino }, !!error && { borderColor: colores.rojo }, props.multiline && { minHeight: 110, paddingTop: espacio.m, textAlignVertical: 'top' }, limpiable && { paddingRight: 44 }]}
           {...props}
           onFocus={(e) => { setFoco(true); props.onFocus?.(e); }}
           onBlur={(e) => { setFoco(false); props.onBlur?.(e); }}
@@ -458,7 +460,12 @@ export function Campo({ etiqueta, ayuda, estilo, limpiable, ...props }: TextInpu
           </Pressable>
         )}
       </View>
-      {ayuda ? <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{ayuda}</Text> : null}
+      {error ? (
+        <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.xs, marginTop: espacio.xs }}>
+          <Ionicons name="alert-circle" size={15} color={colores.rojo} />
+          <Text style={[s.filaDetalle, { color: colores.rojo, flex: 1 }]}>{error}</Text>
+        </View>
+      ) : ayuda ? <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{ayuda}</Text> : null}
     </View>
   );
 }

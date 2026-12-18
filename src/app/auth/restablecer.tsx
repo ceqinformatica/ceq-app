@@ -121,13 +121,14 @@ export default function Restablecer() {
                 secureTextEntry={!ver}
                 autoComplete="new-password"
                 textContentType="newPassword"
-                ayuda={enVivo.nueva ?? `Mínimo ${CLAVE_MINIMA} caracteres.`}
+                ayuda={`Mínimo ${CLAVE_MINIMA} caracteres.`}
+                error={enVivo.nueva}
               />
               <Pressable onPress={() => setVer((v) => !v)} accessibilityRole="button" accessibilityLabel={ver ? 'Ocultar contraseñas' : 'Mostrar contraseñas'} style={{ position: 'absolute', right: 14, top: 38 }} hitSlop={8}>
                 <Ionicons name={ver ? 'eye-off-outline' : 'eye-outline'} size={20} color={colores.textoSuave} />
               </Pressable>
             </View>
-            <Campo etiqueta="Repetí la contraseña nueva" value={repetida} onChangeText={setRepetida} secureTextEntry={!ver} autoComplete="new-password" textContentType="newPassword" onSubmitEditing={guardar} ayuda={enVivo.repetida ?? undefined} />
+            <Campo etiqueta="Repetí la contraseña nueva" value={repetida} onChangeText={setRepetida} secureTextEntry={!ver} autoComplete="new-password" textContentType="newPassword" onSubmitEditing={guardar} error={enVivo.repetida} />
             <Mensaje texto={error} />
             <Boton
               texto="Guardar contraseña"

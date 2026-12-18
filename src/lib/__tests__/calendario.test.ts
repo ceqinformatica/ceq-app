@@ -77,8 +77,12 @@ test('la migración del calendario conserva su guarda; las fechas nuevas van en 
 
 test('fecha tentativa: la nota cita otro año que el de la fecha', async () => {
   const { esFechaTentativa } = await import('../calendario.ts');
-  assert.equal(esFechaTentativa({ desde: '2027-01-12', detalle: 'Tercer período del año lectivo 2026' }), true);
-  assert.equal(esFechaTentativa({ desde: '2026-07-01', detalle: 'Inscripciones 2026' }), false);
-  assert.equal(esFechaTentativa({ desde: '2027-01-12', detalle: 'Del lectivo 2026, se rinde en 2027' }), false);
-  assert.equal(esFechaTentativa({ desde: '2027-01-12', detalle: null }), false);
+  assert.equal(esFechaTentativa({ detalle: 'Fecha a confirmar: la web de la FCQ la publica como 01/02 al 13/02 de 2026.' }), true);
+  assert.equal(esFechaTentativa({ detalle: 'Fecha tentativa, por confirmar' }), true);
+  assert.equal(esFechaTentativa({ detalle: 'Cronograma provisorio' }), true);
+  // Una nota que cita otro año no la hace tentativa si la fecha es firme.
+  assert.equal(esFechaTentativa({ detalle: 'Tercer período del año lectivo 2026' }), false);
+  assert.equal(esFechaTentativa({ detalle: 'Inscripciones 2026' }), false);
+  assert.equal(esFechaTentativa({ detalle: 'Ya se confirmó' }), false);
+  assert.equal(esFechaTentativa({ detalle: null }), false);
 });

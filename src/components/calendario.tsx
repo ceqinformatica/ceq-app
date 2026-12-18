@@ -38,7 +38,7 @@ export function FilaCalendario({ e, hoy, ultima, onPress }: { e: EventoCalendari
           <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={3}>{e.titulo}</Text>
         </View>
         <Text style={[s.filaDetalle, { marginTop: 2 }]}>{detalle}</Text>
-        {esFechaTentativa(e) ? <Text style={[s.filaDetalle, { marginTop: 2, fontFamily: fuentes.semibold, color: colores.amarillo }]}>Fecha tentativa: falta que la facultad confirme el año</Text> : null}
+        {esFechaTentativa(e) ? <Text style={[s.filaDetalle, { marginTop: 2, fontFamily: fuentes.semibold, color: colores.amarillo }]}>Fecha tentativa: falta que la facultad la confirme</Text> : null}
         {e.detalle ? <Text style={[s.filaDetalle, { marginTop: 2, color: colores.amarillo }]}>{e.detalle}</Text> : null}
       </View>
       <Text style={[est.cuando, ahora && { color: colores.verde }]}>{cuando(e, hoy)}</Text>

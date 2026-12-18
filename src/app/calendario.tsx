@@ -28,6 +28,9 @@ export default function Calendario() {
   // Al pedir lo que ya pasó, la lista suma meses arriba: se baja al mes de hoy para no perder el lugar (B7).
   const refScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const irAHoy = useRef(false);
+  // Dónde empieza el mes de hoy en la lista, para el botón "Volver a hoy".
+  const yHoy = useRef<number | null>(null);
+  const volverAHoy = () => { if (yHoy.current != null) refScroll.current?.scrollTo({ y: Math.max(0, yHoy.current - espacio.m), animated: true }); };
   const hoy = hoyPy();
 
   const categorias = useMemo(() => CATEGORIAS_CALENDARIO.filter((c) => datos?.some((e) => e.categoria === c)), [datos]);
@@ -116,6 +119,9 @@ export default function Calendario() {
           {!verPasadas && hayPasadas && (
             <Boton texto="Ver también lo que ya pasó" variante="fantasma" icono="time-outline" onPress={() => { irAHoy.current = true; setVerPasadas(true); setTimeout(() => { irAHoy.current = false; }, 1500); }} />
           )}
+          {verPasadas && mesDestino != null && (
+            <Boton texto="Volver a hoy" variante="fantasma" icono="today-outline" onPress={volverAHoy} />
+          )}
           {meses.length === 0 && enCurso.length === 0 ? (
             <EstadoVacio icono="calendar-clear-outline" titulo="No hay fechas por delante" texto="El CEQ carga el calendario nuevo apenas la facultad lo publica." />
           ) : (
@@ -123,9 +129,10 @@ export default function Calendario() {
               <View
                 key={m.clave}
                 onLayout={m.clave === mesDestino ? (ev) => {
+                  yHoy.current = ev.nativeEvent.layout.y;
                   if (!irAHoy.current) return;
                   irAHoy.current = false;
-                  refScroll.current?.scrollTo({ y: Math.max(0, ev.nativeEvent.layout.y - espacio.m), animated: true });
+                  volverAHoy();
                 } : undefined}
               >
                 <Seccion>{m.titulo}</Seccion>
@@ -152,7 +159,7 @@ export default function Calendario() {
             <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{rango(elegido.desde, elegido.hasta)}</Text>
             {elegido.detalle ? <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{elegido.detalle}</Text> : null}
             {esFechaTentativa(elegido) && (
-              <Mensaje tipo="info" texto={`Fecha tentativa: la facultad todavía no confirmó el año. Si guardás el recordatorio, queda para el ${rango(elegido.desde, elegido.desde)} de ${elegido.desde.slice(0, 4)}; si cambia, borralo y guardá el nuevo.`} />
+              <Mensaje tipo="info" texto={`Fecha tentativa: la facultad todavía no la confirmó. Si guardás el recordatorio, queda para el ${rango(elegido.desde, elegido.desde)} de ${elegido.desde.slice(0, 4)}; si cambia, borralo y guardá el nuevo.`} />
             )}
             <Text style={[s.cuerpo, { marginTop: espacio.s, marginBottom: espacio.m }]}>
               {celularBloquea ? 'Guardalo en tu Agenda.' : recordatoriosActivos ? 'Guardalo en tu Agenda y te avisamos antes de la fecha.' : 'Guardalo en tu Agenda. Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.'}

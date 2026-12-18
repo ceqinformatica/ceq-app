@@ -68,12 +68,14 @@ export function TutorialDiagrama({ visible, onCerrar }: { visible: boolean; onCe
 /** Una caja chiquita con el mismo estilo que en el diagrama. */
 function Muestra({ tipo }: { tipo: MuestraTutorial }) {
   const base = est.caja;
-  const icono = { aprobada: 'checkmark', firmada: 'create-outline', cursando: 'time-outline', pendiente: 'lock-open-outline', bloqueada: 'lock-closed', optativa: 'bookmark' } as const;
+  const icono = { aprobada: 'checkmark', firmada: 'create-outline', cursando: 'time-outline', pendiente: 'lock-open-outline', recursar: 'refresh', bloqueada: 'lock-closed', optativa: 'bookmark' } as const;
   const estilo = {
     aprobada: { backgroundColor: fondos.celesteMarca },
     firmada: { backgroundColor: fondos.superficieBlanca, borderWidth: 3, borderColor: coloresEstado.firmada.borde },
     cursando: { backgroundColor: coloresEstado.cursando.fondo, borderWidth: 2.5, borderColor: coloresEstado.cursando.borde },
     pendiente: { backgroundColor: fondos.superficieBlanca, borderWidth: 2.5, borderColor: colores.marino, borderStyle: 'dashed' as const },
+    // En el diagrama la caja queda como está y cambia el ícono.
+    recursar: { backgroundColor: fondos.superficieBlanca, borderWidth: 2.5, borderColor: colores.marino, borderStyle: 'dashed' as const },
     bloqueada: { backgroundColor: fondos.grisFondo },
     optativa: { backgroundColor: fondos.optativaFondo, borderWidth: 2.5, borderColor: colores.optativa, borderStyle: 'dashed' as const },
   }[tipo];
