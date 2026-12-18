@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ASISTENCIA_CUMPLIDA, conParcialesMinimos, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, esSinClases, esSoloLaboratorio, idPredefinido, loQueSePierde } from '../firma-carga.ts';
+import { ASISTENCIA_CUMPLIDA, calcularFirmaConNotas, conParcialesMinimos, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, esSinClases, esSoloLaboratorio, idPredefinido, loQueSePierde } from '../firma-carga.ts';
 import { periodosParaFinales, promedios, recuReguDespuesDeFinal } from '../finales.ts';
 import { evaluarAsistencia } from '../firma.ts';
 import type { EstadoEstudiante } from '../progreso.ts';
@@ -158,4 +158,49 @@ test('recursada con respaldo: cualquier cambio de estado avisa que se borra la f
   assert.equal(loQueSePierde({ estado: 'cursando', puedeDeshacerRecursada: true }, 'firmada'), 'respaldo');
   assert.equal(loQueSePierde({ estado: 'cursando', puedeDeshacerRecursada: true }, 'aprobada'), 'respaldo');
   assert.equal(loQueSePierde({ estado: 'cursando', puedeDeshacerRecursada: true }, 'cursando'), null);
+});
+
+test('A4: la asistencia dada por cumplida al guardar se distingue de la marcada', async () => {
+  const m = await import('../firma-carga.ts');
+  const sup = { ...m.ASISTENCIA_SUPUESTA };
+  const cum = { ...m.ASISTENCIA_CUMPLIDA };
+  assert.equal(m.esAsistenciaSupuesta(sup), true);
+  assert.equal(m.esAsistenciaCumplida(sup), false);
+  assert.equal(m.esAsistenciaContada(sup), false);
+  assert.equal(m.esAsistenciaSupuesta(cum), false);
+  assert.equal(m.esAsistenciaCumplida(cum), true);
+  // Vale como asistencia cargada (no se vuelve a suponer) y da 100 %.
+  assert.equal(m.asistenciaSinMarcar({ clasesDictadas: sup.clases_dictadas, clasesAsistidas: sup.clases_asistidas, clasesTotales: sup.clases_totales }), false);
+  // Contar 2 de 2 a mano nunca guarda total 0: sigue siendo contada.
+  assert.equal(m.esAsistenciaContada({ clases_dictadas: 2, clases_asistidas: 2, clases_totales: null }), true);
+});
+
+// Un solo cálculo para "Guardar firma" en la ficha y en Parciales (auditoría del CEQ, quinta revisión).
+const reglaSep = { minimoTeoria: 60, minimoLaboratorio: 70, minimoAsistencia: 60, minimoAsistenciaLab: 100, modoLaboratorio: 'separado' as const };
+const evNota = (componente: 'teoria' | 'laboratorio', porcentaje: number | null, rendida = porcentaje != null) => ({
+  nombre: componente, componente, ponderacion: 100, porcentaje, puntajeObtenido: null, puntajeTotal: null, rendida,
+});
+const base = (evals: ReturnType<typeof evNota>[], extra: Partial<Parameters<typeof calcularFirmaConNotas>[0]> = {}) =>
+  calcularFirmaConNotas({
+    regla: reglaSep, evaluaciones: evals, evaluacionesDb: evals.map((e) => ({ componente: e.componente, rendida: e.rendida })),
+    asistencia: null, asistenciaLab: null, recuperado: false, soloLaboratorio: false, tieneLaboratorio: false, ...extra,
+  });
+
+test('firma con notas: la asistencia sin marcar se da por cumplida', () => {
+  assert.equal(base([evNota('teoria', 70)]).firma, true);
+  // La asistencia contada que no llega sí cuenta.
+  assert.equal(base([evNota('teoria', 70)], { asistencia: { clasesDictadas: 10, clasesAsistidas: 5 } }).firma, false);
+});
+
+test('firma con notas: con laboratorio hace falta su nota, aunque la materia no lo marque', () => {
+  assert.equal(base([evNota('teoria', 70)], { tieneLaboratorio: true }).firma, false);
+  // Se cargó un laboratorio sin rendir: no se firma todavía.
+  const pendiente = base([evNota('teoria', 70), evNota('laboratorio', null)]);
+  assert.equal(pendiente.firma, false);
+  assert.equal(base([evNota('teoria', 70), evNota('laboratorio', 80)]).firma, true);
+});
+
+test('firma con notas: notas bajo el mínimo no firman', () => {
+  assert.equal(base([evNota('teoria', 50)]).firma, false);
+  assert.equal(base([evNota('teoria', 70), evNota('laboratorio', 60)]).firma, false);
 });

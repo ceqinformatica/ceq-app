@@ -9,12 +9,12 @@ import {
 } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
-  aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
+  aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, firmaConNotas, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
   tieneLab, usaLaboratorio, tipoEvaluacion,
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma, faltaLaboratorio, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -25,7 +25,7 @@ import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, asistenciaSinMarcar, conAsistenciaSupuesta, esAsistenciaContada, esAsistenciaCumplida, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaSinMarcar, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -107,21 +107,14 @@ export default function Parciales() {
   const pendientesTeoria = !regularizado && datos.evaluacionesDb.some((e) => esParcialTeorico(e) && !e.rendida);
   const cantLab = datos.evaluacionesDb.filter((e) => e.componente === 'laboratorio').length;
   const promedio = combinado ? null : promedioFirma(resultado, { recuperado: datos.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
-  // La asistencia sin marcar se da por cumplida al guardar la firma.
+  // El mismo cálculo que la ficha y el aviso de firma sin respaldo (firmaConNotas):
+  // la asistencia sin marcar se da por cumplida y con laboratorio hace falta su nota.
   const sinMarcarTeoria = asistenciaSinMarcar(aAsistencia(datos.asistencia));
   const sinMarcarLab = conLab && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(datos.asistenciaLab));
-  const firmaConAsistencia = sinMarcarTeoria || sinMarcarLab
-    ? evaluarFirma({
-        regla: datos.regla,
-        recuperado: datos.recuperado, soloLaboratorio: datos.soloLaboratorio,
-        tieneLaboratorio: usaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio),
-        evaluaciones: datos.evaluaciones,
-        asistencia: conAsistenciaSupuesta(aAsistencia(datos.asistencia)),
-        asistenciaLab: conAsistenciaSupuesta(aAsistencia(datos.asistenciaLab)),
-      }).firma
-    : resultado.firma;
-  // Con laboratorio sin nota todavía no se firma: se pide cargarlo.
-  const puedeGuardar = firmaConAsistencia && promedio != null && !faltaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio);
+  const conNotas = firmaConNotas(datos, regla, materia.tiene_laboratorio);
+  // Sin contar el laboratorio que falta cargar: para el aviso de asistencia.
+  const firmaConAsistencia = conNotas.r.firma;
+  const puedeGuardar = conNotas.firma && promedio != null;
   // Asistencia cumplida o todavía sin cargar (no se descarta lo que no se sabe).
   const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(
     (a) => a == null || !!a.noAplica || a.porcentaje == null || a.porcentaje >= a.minimo,
@@ -148,15 +141,15 @@ export default function Parciales() {
     setGuardandoFirma(true);
     setMsgFirma(null);
     try {
-      if (sinMarcarTeoria) await guardarAsistencia(materia.id, 'teoria', { ...ASISTENCIA_CUMPLIDA });
-      if (sinMarcarLab) await guardarAsistencia(materia.id, 'laboratorio', { ...ASISTENCIA_CUMPLIDA });
+      if (sinMarcarTeoria) await guardarAsistencia(materia.id, 'teoria', { ...ASISTENCIA_SUPUESTA });
+      if (sinMarcarLab) await guardarAsistencia(materia.id, 'laboratorio', { ...ASISTENCIA_SUPUESTA });
       await guardarFirma(materia.id, promedio);
       await borrarCopiaFirma(materia.id).catch(() => {});
       setDatos({
         ...datos,
         firmaGuardada: promedio,
-        asistencia: sinMarcarTeoria ? { usuario_id: datos.asistencia?.usuario_id ?? '', materia_id: materia.id, componente: 'teoria', ...ASISTENCIA_CUMPLIDA } : datos.asistencia,
-        asistenciaLab: sinMarcarLab ? { usuario_id: datos.asistenciaLab?.usuario_id ?? '', materia_id: materia.id, componente: 'laboratorio', ...ASISTENCIA_CUMPLIDA } : datos.asistenciaLab,
+        asistencia: sinMarcarTeoria ? { usuario_id: datos.asistencia?.usuario_id ?? '', materia_id: materia.id, componente: 'teoria', ...ASISTENCIA_SUPUESTA } : datos.asistencia,
+        asistenciaLab: sinMarcarLab ? { usuario_id: datos.asistenciaLab?.usuario_id ?? '', materia_id: materia.id, componente: 'laboratorio', ...ASISTENCIA_SUPUESTA } : datos.asistenciaLab,
       });
       vibrar('exito');
       setMsgFirma({ tipo: 'exito', texto: `Listo. Tu firma en ${materia.nombre} es ${pct(promedio)}.` });
@@ -488,6 +481,9 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
             </View>
             <Text style={[s.cuerpo, { flex: 1 }]}>Cumplí la asistencia mínima</Text>
           </Pressable>
+          {esAsistenciaSupuesta(valor) && (
+            <Text style={[s.filaDetalle, { marginTop: 4 }]}>No la cargaste: al guardar la firma la dimos por cumplida. Marcala o contá tus clases si querés dejarla registrada.</Text>
+          )}
           {porcentajeEscrito(valor) != null && (
             <Text style={[s.filaDetalle, { marginTop: 4 }]}>Pusiste {pct(porcentajeEscrito(valor))} de asistencia en la pantalla de la materia.</Text>
           )}

@@ -6,8 +6,8 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { conAsistenciaSupuesta, conParcialesMinimos, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
-import { avisoFirmaSinRespaldo, evaluarFirma, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
+import { calcularFirmaConNotas, conParcialesMinimos, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
+import { avisoFirmaSinRespaldo, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
 import type { IntentoFinal } from '../lib/finales';
@@ -132,21 +132,25 @@ export async function cargarMalla(planId: string, carreraId?: string | null): Pr
  * laboratorio, o no llegan al mínimo), devuelve por qué; si no hay notas
  * cargadas (firma marcada a mano) o alcanzan, null.
  */
+/**
+ * Lo que dicen las notas cargadas sobre la firma, con un solo criterio para
+ * el aviso de "firma sin respaldo" y el botón "Guardar firma" de la ficha
+ * (auditoría externa): la asistencia vacía se da por cumplida y, si la materia
+ * usa laboratorio, sin su nota no hay firma.
+ */
+export function firmaConNotas(f: DatosFirma, regla: ReglaFirma, tieneLaboratorio: boolean | null | undefined) {
+  return calcularFirmaConNotas({
+    regla, evaluacionesDb: f.evaluacionesDb, evaluaciones: f.evaluaciones,
+    asistencia: aAsistencia(f.asistencia), asistenciaLab: aAsistencia(f.asistenciaLab),
+    recuperado: f.recuperado, soloLaboratorio: f.soloLaboratorio, tieneLaboratorio,
+  });
+}
+
 export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaboratorio: boolean, bloqueo = false): string | null {
   if (!f.evaluacionesDb.some((e) => e.rendida)) return null;
-  const r = evaluarFirma({
-    regla,
-    recuperado: f.recuperado,
-    soloLaboratorio: f.soloLaboratorio,
-    tieneLaboratorio: usaLaboratorio(f.evaluacionesDb, tieneLaboratorio),
-    evaluaciones: f.evaluaciones,
-    // La asistencia sin marcar se da por cumplida (igual que al guardar la firma).
-    asistencia: conAsistenciaSupuesta(aAsistencia(f.asistencia)),
-    asistenciaLab: conAsistenciaSupuesta(aAsistencia(f.asistenciaLab)),
-  });
-  // Con laboratorio sin nota la firma tampoco se da por hecha.
-  const sinLab = faltaLaboratorio(f.evaluacionesDb, tieneLaboratorio);
-  if (r.firma && !sinLab) return null;
+  const { r, firma } = firmaConNotas(f, regla, tieneLaboratorio);
+  if (firma) return null;
+  const sinLab = faltaLaboratorio(f.evaluacionesDb, usaLaboratorio(f.evaluacionesDb, tieneLaboratorio));
   // Teoría y laboratorio alcanzan pero la asistencia contada no: el motivo es la asistencia, no las notas.
   const cumpleNotas = [r.teoria, r.laboratorio].every((c) => c == null || c.asegurado || (c.necesario == null && c.actual != null && c.actual >= c.minimo));
   const faltaAsistencia = [r.asistencia, r.asistenciaLab].some((x) => x != null && x.porcentaje != null && x.porcentaje < x.minimo);
@@ -155,7 +159,7 @@ export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaborato
       ? 'Todavía no podés marcarla como firmada: la asistencia que cargaste no llega al mínimo. Revisala en el detalle de la materia.'
       : 'La marcaste como firmada, pero la asistencia que cargaste no llega al mínimo. Mientras tanto figura como cursando: revisala en el detalle de la materia.';
   }
-  return avisoFirmaSinRespaldo(f.evaluacionesDb, tieneLaboratorio, (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e), bloqueo)
+  return avisoFirmaSinRespaldo(f.evaluacionesDb, usaLaboratorio(f.evaluacionesDb, tieneLaboratorio), (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e), bloqueo)
     ?? (bloqueo
       ? 'Todavía no podés marcarla como firmada: las notas que cargaste no llegan al mínimo para firmar. Revisá que estén bien.'
       : 'La marcaste como firmada, pero tus notas cargadas no llegan al mínimo para firmar. Mientras tanto figura como cursando: revisá que estén bien.');

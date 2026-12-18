@@ -65,7 +65,11 @@ type QuePaso = 'nota' | 'aplazo' | 'espera' | 'ausente';
 /** otroSemestre: se pidió un semestre distinto del que está lleno (M17). */
 type HojaAbierta = { fila: ExamenFinalDb | null; otroSemestre?: string } | null;
 
-export function TarjetaFinales({ materiaId, conLaboratorio = true, nivel, firma: firmaGuardadaEnMateria, firmaEstimada, aprobada, firmada, onGuardado, onSoloNota, onIrAParciales, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
+export function TarjetaFinales({ actualizando = false, sinConexion = false, materiaId, conLaboratorio = true, nivel, firma: firmaGuardadaEnMateria, firmaEstimada, aprobada, firmada, onGuardado, onSoloNota, onIrAParciales, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
+  /** La materia en pantalla es de antes de algo que guardaste y se está actualizando: no se registra encima. */
+  actualizando?: boolean;
+  /** Sin red: lo de antes no se puede actualizar todavía. */
+  sinConexion?: boolean;
   materiaId: string;
   /** La materia tiene laboratorio: si no, al recursar no se habla de conservarlo. */
   conLaboratorio?: boolean;
@@ -199,7 +203,7 @@ export function TarjetaFinales({ materiaId, conLaboratorio = true, nivel, firma:
     onGuardado(firma);
   };
 
-  const puedeRegistrar = todos != null && !errorCarga && !aprobada && !recursar && !pendiente;
+  const puedeRegistrar = todos != null && !errorCarga && !aprobada && !recursar && !pendiente && !actualizando;
   // Sin firma no se rinde el final (Art. 43): no se muestran "3 de 3 disponibles"
   // como si ya estuviera habilitado. Registrar sirve para un final de antes (historial).
   const sinFirma = todos != null && !aprobada && !recursar && !firmada && firma == null && usados === 0 && sinUbicar.length === 0 && !pendiente;
@@ -310,9 +314,12 @@ export function TarjetaFinales({ materiaId, conLaboratorio = true, nivel, firma:
       {msg && <Mensaje texto={msg.texto} tipo={msg.tipo} />}
 
       {!aprobada && !recursar && pendiente && <Boton texto="Completar nota" icono="create-outline" onPress={() => setHoja({ fila: pendiente })} estilo={{ marginTop: espacio.m }} />}
+      {actualizando && todos != null && !errorCarga && !aprobada && !recursar && !pendiente && (
+        <Text style={[s.filaDetalle, { marginTop: espacio.m }]} accessibilityLiveRegion="polite">{sinConexion ? 'Sin conexión: lo que ves es de antes de tu último cambio. Cuando vuelva la red vas a poder registrar.' : 'Actualizando tus datos… En un momento podés registrar.'}</Text>
+      )}
       {puedeRegistrar && <Boton texto="Registrar resultado" icono="add" onPress={() => (semestreLleno ? setHojaLlena(true) : setHoja({ fila: null }))} estilo={{ marginTop: espacio.m }} />}
       {/* Única alternativa a "Registrar resultado": quien solo sabe su nota final. */}
-      {todos != null && !aprobada && !recursar && onSoloNota && <Enlace ancho texto="Solo sé mi nota final" onPress={onSoloNota} />}
+      {todos != null && !aprobada && !recursar && onSoloNota && !actualizando && <Enlace ancho texto="Solo sé mi nota final" onPress={onSoloNota} />}
 
       <Seccion icono="time-outline">Historial</Seccion>
       {todos == null && <Tarjeta><Text style={s.filaDetalle}>Cargando…</Text></Tarjeta>}

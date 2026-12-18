@@ -12,15 +12,14 @@ import { Confirmacion } from '../../components/Confirmacion';
 import { aplicarDeshacer, borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { pasoAntesDeCambiar, planDeshacer, type CopiaFirma } from '../../lib/deshacer-firma';
 import { trasErrorDeLectura } from '../../lib/relectura';
-import { faltaLaboratorio } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reglamento-fcq';
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, aEvaluacion, cargarFirmas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
+import { aAsistencia, aEvaluacion, cargarFirmas, firmaConNotas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
+import { porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
 import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
-import { ASISTENCIA_CUMPLIDA, asistenciaSinMarcar, conAsistenciaSupuesta, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
+import { ASISTENCIA_SUPUESTA, asistenciaSinMarcar, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
@@ -44,7 +43,7 @@ export default function DetalleMateria() {
   const { id, vista: vistaPedida } = useLocalSearchParams<{ id: string; vista?: string }>();
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
-  const { datos: malla, cargando, error, setDatos, recargar, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
+  const { datos: malla, cargando, error, setDatos, recargar, sinConexion, desactualizado } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
 
   const materia = malla?.materiasDb.find((m) => m.id === id);
   const actual = malla?.estados.get(id ?? '');
@@ -275,15 +274,8 @@ export default function DetalleMateria() {
         }
         if (!estimar) return;
         const regla = reglaDe(malla.reglas, id) ?? REGLA_POR_DEFECTO;
-        const r = evaluarFirma({
-          regla,
-          recuperado: f.recuperado, soloLaboratorio: f.soloLaboratorio,
-          tieneLaboratorio: usaLaboratorio(f.evaluacionesDb, materia?.tiene_laboratorio),
-          evaluaciones: f.evaluaciones,
-          // La asistencia sin marcar se da por cumplida: se anota al guardar la firma.
-          asistencia: conAsistenciaSupuesta(aAsistencia(f.asistencia)),
-          asistenciaLab: conAsistenciaSupuesta(aAsistencia(f.asistenciaLab)),
-        });
+        // El mismo cálculo que el aviso de firma sin respaldo (firmaConNotas). La asistencia sin marcar se anota al guardar la firma.
+        const { r, firma: alcanza } = firmaConNotas(f, regla, materia?.tiene_laboratorio);
         const sinMarcar: ('teoria' | 'laboratorio')[] = [];
         if (asistenciaSinMarcar(aAsistencia(f.asistencia))) sinMarcar.push('teoria');
         if (tieneLab(f.evaluacionesDb) && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(f.asistenciaLab))) sinMarcar.push('laboratorio');
@@ -302,7 +294,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (${[r.teoria.noAplica ? null : `teoría ${r.teoria.minimo} %`, r.laboratorio ? `laboratorio ${r.laboratorio.minimo} %` : null].filter(Boolean).join(', ')}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: r.firma && prom != null && !faltaLaboratorio(f.evaluacionesDb, materia?.tiene_laboratorio ?? false), faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || !!a.noAplica || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
+        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: alcanza && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || !!a.noAplica || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -419,7 +411,7 @@ export default function DetalleMateria() {
           setIntentoEvaluaciones((n) => n + 1);
           throw new Error('Tu asistencia cambió recién. Revisá el resultado y volvé a tocar el botón.');
         }
-        for (const comp of sinMarcar) await guardarAsistencia(id!, comp, { ...ASISTENCIA_CUMPLIDA });
+        for (const comp of sinMarcar) await guardarAsistencia(id!, comp, { ...ASISTENCIA_SUPUESTA });
       }
       await guardarFirmaAhora(f);
       vibrar('exito');
@@ -525,7 +517,9 @@ export default function DetalleMateria() {
         </Text>
       </Tarjeta>
 
-      {!!actual?.avisoFirmaSinRespaldo && <Mensaje tipo="info" texto={actual.avisoFirmaSinRespaldo} />}
+      {/* Un solo cálculo para el aviso y el botón (auditoría externa): si con las notas de ahora
+          ya se puede guardar la firma, el aviso de "faltan datos" no se muestra. */}
+      {!!actual?.avisoFirmaSinRespaldo && !(firmaEstimada?.id === materia.id && !firmaEstimada.error && firmaEstimada.puede) && <Mensaje tipo="info" texto={actual.avisoFirmaSinRespaldo} />}
 
       {seminario ? (
         <>
@@ -599,6 +593,8 @@ export default function DetalleMateria() {
       {vista === 'finales' && !soloNota && (
         <>
           <TarjetaFinales
+            actualizando={desactualizado}
+            sinConexion={sinConexion}
             conLaboratorio={usaLaboratorio(evaluaciones?.id === materia.id ? evaluaciones.lista ?? [] : [], materia.tiene_laboratorio)}
             validarFirma={() => (malla ? motivoNoPuedeFirmar(id!, malla.reglas, materia.tiene_laboratorio) : Promise.resolve(null))}
             key={versionFinales}
