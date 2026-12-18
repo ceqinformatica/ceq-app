@@ -10,6 +10,7 @@ import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
 import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
+import { useDisposicion } from '../../components/disposicion';
 import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
@@ -18,7 +19,7 @@ import {
 } from '../../datos/agenda';
 import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
-import { abreviar, acomodarDia, AVISO_FECHA_POR_DEFECTO, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
+import { abreviar, AVISO_FECHA_POR_DEFECTO, bloquesDelDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
@@ -98,6 +99,12 @@ export default function Agenda() {
   }, [datos, eventoPedido, clasePedida, refrescando, recargar]);
   const [hayOficial, setHayOficial] = useState<boolean | null>(null);
 
+  // Por id: lo que viene del caché son copias, no los mismos objetos.
+  const deOtroPlan = useMemo(() => {
+    const delPlan = new Set((datos?.horarioDelPlan ?? datos?.horario ?? []).map((h) => h.id));
+    return new Set((datos?.horario ?? []).filter((h) => !delPlan.has(h.id)).map((h) => h.id));
+  }, [datos]);
+  const esDeOtroPlan = (h: HorarioDb) => deOtroPlan.has(h.id);
   const clasesDelDia = useMemo(() => datos?.horario.filter((h) => h.dia_semana === dia) ?? [], [datos, dia]);
   const marcarCursando = (ids: string[]) => {
     setDatos((d) => (d ? { ...d, estados: new Map([...d.estados, ...ids.map((id) => [id, 'cursando'] as const)]) } : d));
@@ -149,6 +156,10 @@ export default function Agenda() {
                 </View>
               ) : null}
             </View>
+            {/* Clases de una carrera o plan anterior: se ven con su carrera, pero no cuentan en Inicio, el widget ni los choques (A3). */}
+            {datos?.horarioDelPlan && datos.horario.length > datos.horarioDelPlan.length ? (
+              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de otra carrera o plan: no cuentan en Inicio, el widget ni los choques, y no te avisamos antes de cada una. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} para quitarla o hacer que cuente como tuya.`} />
+            ) : null}
             {/* Sin clases: el atajo del horario oficial va primero (cargar todas de una), antes que + Clase. */}
             {datos && datos.horario.length === 0 ? (
               <View style={{ marginTop: -espacio.m, marginBottom: espacio.m }}>
@@ -309,7 +320,7 @@ export default function Agenda() {
               ['calendar-outline', DIAS[claseElegida.dia_semana - 1]],
               ['time-outline', `${hora(claseElegida.hora_inicio)} a ${hora(claseElegida.hora_fin)}`],
               ...(claseElegida.aula ? [['location-outline', claseElegida.aula] as [string, string]] : []),
-              ['notifications-outline', claseElegida.aviso_minutos != null ? `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}` : 'Sin aviso antes de la clase'],
+              ['notifications-outline', claseElegida.aviso_minutos == null ? 'Sin aviso antes de la clase' : esDeOtroPlan(claseElegida) ? 'Sin aviso: es de otra carrera o plan' : `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}`],
             ]}
             accion={{ texto: 'Editar clase', icono: 'create-outline', onPress: () => {
               const c = claseElegida;
@@ -317,6 +328,14 @@ export default function Agenda() {
               // Abrir la otra hoja cuando esta ya se cerró (en iOS dos Modal juntos fallan).
               setTimeout(() => setEditando(c), 350);
             } }}
+            nota={esDeOtroPlan(claseElegida) ? 'Es de otra carrera o plan: no cuenta en Inicio, el widget ni los choques, y no te avisamos antes de la clase. Si la seguís cursando, hacé que cuente como tuya; si no, quitala.' : undefined}
+            otraAccion={esDeOtroPlan(claseElegida) ? { texto: 'Que cuente como mía', onPress: async () => {
+              const c = claseElegida;
+              // Queda con su nombre como título propio: ya no depende de la materia de otro plan.
+              await actualizarClase(c.id, { materia_id: null, titulo: nombreClase(c), dia_semana: c.dia_semana, hora_inicio: c.hora_inicio, hora_fin: c.hora_fin, aula: c.aula, tipo_clase: c.tipo_clase, aviso_minutos: c.aviso_minutos });
+              setClaseElegida(null);
+              recargar();
+            } } : undefined}
             onBorrar={async () => { await borrarClase(claseElegida.id); setClaseElegida(null); recargar(); }}
             textoBorrar="Quitar del horario"
           />
@@ -385,10 +404,14 @@ function ListaEventos({ datos, onElegir }: { datos: DatosAgenda; onElegir: (e: E
   );
 }
 
-function Detalle({ filas, onBorrar, textoBorrar, nota, accion }: {
+function Detalle({ filas, onBorrar, textoBorrar, nota, accion, otraAccion }: {
   filas: [string, string][]; onBorrar?: () => Promise<void>; textoBorrar: string; nota?: string;
   accion?: { texto: string; icono: 'create-outline'; onPress: () => void };
+  /** Por ejemplo, que una clase de otro plan cuente como propia. */
+  otraAccion?: { texto: string; onPress: () => Promise<void> };
 }) {
+  const [haciendo, setHaciendo] = useState(false);
+  const [errorOtra, setErrorOtra] = useState<string | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
   // Borrar pide confirmar: un toque de más no puede perder una fecha o una clase.
@@ -420,6 +443,16 @@ function Detalle({ filas, onBorrar, textoBorrar, nota, accion }: {
       ))}
       {nota && <Mensaje tipo="info" texto={nota} />}
       {accion && <Boton texto={accion.texto} icono={accion.icono} variante="secundario" onPress={accion.onPress} estilo={{ marginBottom: espacio.s }} />}
+      {otraAccion && (
+        <>
+          <Boton texto={otraAccion.texto} icono="checkmark-circle-outline" variante="fantasma" cargando={haciendo} onPress={async () => {
+            setHaciendo(true);
+            setErrorOtra(null);
+            try { await otraAccion.onPress(); } catch (e) { setErrorOtra(textoError(e, 'No se pudo guardar.')); } finally { setHaciendo(false); }
+          }} estilo={{ marginBottom: espacio.s }} />
+          <Mensaje texto={errorOtra} />
+        </>
+      )}
       <Mensaje texto={errorBorrar} />
       {onBorrar && confirmando && !errorBorrar && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>¿Seguro? Esto no se puede deshacer.</Text>}
       {onBorrar && <Boton texto={errorBorrar ? 'Reintentar' : confirmando ? (/quitar/i.test(textoBorrar) ? 'Sí, quitar' : 'Sí, borrar') : textoBorrar} variante="peligro" icono="trash-outline" cargando={borrando} onPress={borrar} />}
@@ -619,7 +652,7 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
   const valido = (materia || titulo.trim()) && horasOk && dias.length > 0;
   const nombreDe = (h: HorarioDb) => h.titulo || (h.materia_id && datos?.nombres.get(h.materia_id)) || 'otra clase';
   const choques = horasOk
-    ? dias.flatMap((d) => choquesCon({ id: clase?.id ?? '', dia_semana: d, hora_inicio: hi!, hora_fin: hf! }, datos?.horario ?? []))
+    ? dias.flatMap((d) => choquesCon({ id: clase?.id ?? '', dia_semana: d, hora_inicio: hi!, hora_fin: hf! }, datos?.horarioDelPlan ?? datos?.horario ?? []))
     : [];
 
   const guardar = async () => {
@@ -702,22 +735,28 @@ const ALTO_HORA = 46;
 function GrillaSemana({ clases, nombre, onElegir, onDia }: {
   clases: HorarioDb[]; nombre: (h: HorarioDb) => string; onElegir?: (h: HorarioDb) => void; onDia?: (n: number) => void;
 }) {
+  // En el celular las columnas son finas: las clases que se pisan van en un solo bloque que abre el día (M20).
+  const { dosColumnas, barraLateral } = useDisposicion();
+  const unirSolapadas = !dosColumnas && !barraLateral;
   const conDomingo = clases.some((c) => c.dia_semana === 7);
   const dias = conDomingo ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6];
   const { desde, hasta } = rangoSemana(clases);
   const horas = Array.from({ length: (hasta - desde) / 60 }, (_, i) => desde + i * 60);
   const alto = ((hasta - desde) / 60) * ALTO_HORA;
   const hoy = diaSemanaHoy();
+  const cabecera = (abajo: boolean) => (
+    <View style={{ flexDirection: 'row' }}>
+      <View style={{ width: 34 }} />
+      {dias.map((d) => (
+        <Pressable key={d} onPress={onDia ? () => onDia(d) : undefined} disabled={!onDia} accessibilityRole="button" accessibilityLabel={`Ver ${DIAS[d - 1]}`} accessibilityElementsHidden={abajo} importantForAccessibility={abajo ? 'no-hide-descendants' : 'auto'} style={[est.grillaCabecera, abajo && { paddingBottom: 0, paddingTop: espacio.s }]}>
+          <Text style={[est.grillaDia, d === hoy && { color: colores.blanco, backgroundColor: fondos.marino }]}>{DIAS_CORTOS[d - 1]}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
   return (
     <View style={est.grilla} accessibilityLabel="Horario de la semana">
-      <View style={{ flexDirection: 'row' }}>
-        <View style={{ width: 34 }} />
-        {dias.map((d) => (
-          <Pressable key={d} onPress={onDia ? () => onDia(d) : undefined} disabled={!onDia} accessibilityRole="button" accessibilityLabel={`Ver ${DIAS[d - 1]}`} style={est.grillaCabecera}>
-            <Text style={[est.grillaDia, d === hoy && { color: colores.blanco, backgroundColor: fondos.marino }]}>{DIAS_CORTOS[d - 1]}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {cabecera(false)}
       <View style={{ flexDirection: 'row', height: alto }}>
         <View style={{ width: 34 }}>
           {horas.map((h, i) => (
@@ -727,7 +766,31 @@ function GrillaSemana({ clases, nombre, onElegir, onDia }: {
         {dias.map((d) => (
           <View key={d} style={[est.grillaColumna, d === hoy && { backgroundColor: fondos.tarjeta }]}>
             {horas.map((h, i) => <View key={h} style={[est.grillaLinea, { top: i * ALTO_HORA }]} />)}
-            {acomodarDia(clases.filter((c) => c.dia_semana === d)).map(({ clase: c, columna, columnas }) => {
+            {bloquesDelDia(clases.filter((c) => c.dia_semana === d), unirSolapadas).map((item) => {
+              if (item.tipo === 'varias') {
+                const top = ((item.inicio - desde) / 60) * ALTO_HORA;
+                const altoBloque = Math.max(((item.fin - item.inicio) / 60) * ALTO_HORA - 2, 18);
+                const lineas = Math.max(1, Math.floor((altoBloque - 6) / 13));
+                const nombres = item.clases.map((c) => nombreConTipo(nombre(c), c.tipo_clase));
+                return (
+                  <Pressable
+                    key={item.clases.map((c) => c.id).join('+')}
+                    onPress={onDia ? () => onDia(d) : undefined}
+                    disabled={!onDia}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.clases.length} clases que se pisan el ${DIAS[d - 1]}: ${item.clases.map((c, k) => `${nombres[k]} de ${hora(c.hora_inicio)} a ${hora(c.hora_fin)}`).join('; ')}. Tocá para ver el día.`}
+                    style={({ pressed }) => [est.bloque, est.bloqueVarias, { top, height: altoBloque, left: 0, width: '100%', opacity: pressed ? 0.8 : 1 }]}
+                  >
+                    {lineas >= 3 ? <Text style={est.bloqueAula} numberOfLines={1}>{hora(item.clases[0].hora_inicio)}</Text> : null}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                      <Ionicons name="layers" size={11} color={colores.blanco} />
+                      <Text style={est.bloqueNombre} numberOfLines={1}>{item.clases.length}</Text>
+                    </View>
+                    <Text style={est.bloqueNombre} numberOfLines={Math.max(1, lineas - (lineas >= 3 ? 2 : 1))}>{`clases: ${item.clases.map((c) => abreviar(nombre(c))).join(', ')}`}</Text>
+                  </Pressable>
+                );
+              }
+              const { clase: c, columna, columnas } = item;
               const top = ((minutos(c.hora_inicio) - desde) / 60) * ALTO_HORA;
               const altoBloque = Math.max(((minutos(c.hora_fin) - minutos(c.hora_inicio)) / 60) * ALTO_HORA - 2, 18);
               const lineas = Math.max(1, Math.floor((altoBloque - 6) / 13));
@@ -735,7 +798,9 @@ function GrillaSemana({ clases, nombre, onElegir, onDia }: {
               // El tipo va en su propia línea si entra; si el bloque es muy bajo, delante del nombre.
               const tipoAparte = tipo != null && lineas >= 2;
               const conAula = !!c.aula && lineas > (tipoAparte ? 3 : 2);
-              const lineasNombre = Math.max(1, lineas - (tipoAparte ? 1 : 0) - (conAula ? 1 : 0));
+              // La hora de inicio, si queda lugar después del nombre (M20).
+              const conHora = lineas > (tipoAparte ? 1 : 0) + (conAula ? 1 : 0) + 2;
+              const lineasNombre = Math.max(1, lineas - (tipoAparte ? 1 : 0) - (conAula ? 1 : 0) - (conHora ? 1 : 0));
               return (
                 <Pressable
                   key={c.id}
@@ -748,8 +813,9 @@ function GrillaSemana({ clases, nombre, onElegir, onDia }: {
                     backgroundColor: tonoDe(c.materia_id ?? c.titulo ?? ''), opacity: pressed ? 0.8 : 1,
                   }]}
                 >
+                  {conHora ? <Text style={est.bloqueAula} numberOfLines={1}>{hora(c.hora_inicio)}</Text> : null}
                   {tipoAparte ? <Text style={est.bloqueTipo} numberOfLines={1}>{tipo!.corto}</Text> : null}
-                  <Text style={est.bloqueNombre} numberOfLines={lineasNombre}>{tipo && !tipoAparte ? <Text style={est.bloqueTipo}>{tipo.corto} · </Text> : null}{abreviar(nombre(c))}</Text>
+                  <Text style={est.bloqueNombre} numberOfLines={lineasNombre}>{tipo && !tipoAparte ? <Text style={est.bloqueTipo}>{tipo.corto} - </Text> : null}{abreviar(nombre(c))}</Text>
                   {conAula ? <Text style={est.bloqueAula} numberOfLines={1}>{c.aula}</Text> : null}
                 </Pressable>
               );
@@ -757,6 +823,8 @@ function GrillaSemana({ clases, nombre, onElegir, onDia }: {
           </View>
         ))}
       </View>
+      {/* Con una semana larga, los días se repiten abajo: al ver las clases de la noche no se pierde qué columna es cada día (M20). */}
+      {horas.length >= 8 && cabecera(true)}
     </View>
   );
 }
@@ -937,6 +1005,7 @@ const est = crearEstilos(() => ({
   grillaColumna: { flex: 1, position: 'relative', borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colores.borde },
   grillaLinea: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: fondos.borde },
   bloque: { position: 'absolute', borderRadius: 6, paddingHorizontal: 3, paddingVertical: 3, borderWidth: 1, borderColor: colores.superficieBlanca, overflow: 'hidden' },
+  bloqueVarias: { backgroundColor: fondos.marino, borderStyle: 'dashed', borderColor: colores.blanco },
   bloqueTipo: { fontFamily: fuentes.bold, fontSize: 9, lineHeight: 12, letterSpacing: 0.3, color: colores.blanco, opacity: 0.9, textTransform: 'uppercase' },
   bloqueNombre: { fontFamily: fuentes.semibold, fontSize: 10, lineHeight: 13, color: colores.blanco },
   bloqueAula: { fontFamily: fuentes.regular, fontSize: 9, lineHeight: 12, color: colores.blanco, opacity: 0.9 },

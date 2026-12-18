@@ -21,6 +21,20 @@ test('1 en el primer llamado y 5 en el segundo', () => {
   assert.equal(p.aplazos, 1);
 });
 
+test('diagrama: materias que hay que recursar por tres aplazos', async () => {
+  const { materiasParaRecursar } = await import('../finales.ts');
+  const f = (materia_id: string, nota: number, llamado: number | null = 1, cursada_anterior = false) => ({ materia_id, nota, tipo: 'final', llamado, cursada_anterior });
+  const finales = [
+    f('geo', 1, 1), f('geo', 1, 2), f('geo', 1, 3),
+    f('fis', 1, 1), f('fis', 1, 2), f('fis', 4, 3),
+    f('qui', 1, 1, true), f('qui', 1, 2, true), f('qui', 1, 3, true),
+    f('bio', 1, null), f('bio', 1, 1), f('bio', 1, 2),
+  ];
+  assert.deepEqual([...materiasParaRecursar(finales, () => 'pendiente')], ['geo']);
+  // Aprobada (por ejemplo con una nota cargada aparte): ya no.
+  assert.deepEqual([...materiasParaRecursar(finales, (id) => (id === 'geo' ? 'aprobada' : 'pendiente'))], []);
+});
+
 test('materias aprobadas en bloque sin intentos cuentan su nota una vez', () => {
   const estados = new Map<string, EstadoEstudiante>([
     ['c', { estado: 'aprobada', notaFinal: 4 }],

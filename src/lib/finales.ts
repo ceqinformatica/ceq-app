@@ -160,6 +160,20 @@ export function aplazosDeLaCursada(
 }
 
 /**
+ * Materias que hay que volver a cursar por tres aplazos en la cursada actual
+ * (Art. 62), con la misma regla que Finales (`aplazosDeLaCursada`). Las ya
+ * aprobadas no cuentan. Para que el diagrama no diga "Podés cursarla".
+ */
+export function materiasParaRecursar(
+  finales: { materia_id: string; nota: number | null; tipo?: string | null; cursada_anterior?: boolean | null; llamado?: number | null }[],
+  estadoDe: (materiaId: string) => string | undefined,
+): Set<string> {
+  const porMateria = new Map<string, typeof finales>();
+  for (const f of finales) porMateria.set(f.materia_id, [...(porMateria.get(f.materia_id) ?? []), f]);
+  return new Set([...porMateria].filter(([id, fs]) => estadoDe(id) !== 'aprobada' && aplazosDeLaCursada(fs).debeRecursar).map(([id]) => id));
+}
+
+/**
  * Vigencia de la firma (Art. 49, 50 y 62): la habilitación dura dos periodos
  * académicos en que se OFRECE la materia. El registro personal no sabe en
  * qué periodos se ofreció, así que la app nunca afirma que la firma venció:

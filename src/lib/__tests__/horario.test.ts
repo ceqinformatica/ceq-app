@@ -105,3 +105,26 @@ test('sigueAvisado: igual que reactivar_recordatorio en la base', () => {
   // Lo que no se avisó sigue sin avisar.
   assert.equal(sigueAvisado({ ...ya, notificado: false }, { fecha: ya.fecha, aviso_minutos: 60 }, ahora), false);
 });
+
+test('M20: en el celular las clases que se pisan van en un solo bloque', async () => {
+  const { bloquesDelDia } = await import('../horario.ts');
+  const cl = [c('a', 1, '07:30', '09:30'), c('b', 1, '08:00', '09:00'), c('d', 1, '10:00', '12:00'), c('e', 1, '09:00', '10:00')];
+  const juntas = bloquesDelDia(cl, true);
+  assert.deepEqual(juntas.map((x) => (x.tipo === 'varias' ? `varias:${x.clases.map((k) => k.id).join('+')}:${x.inicio}-${x.fin}` : `clase:${x.clase.id}:${x.columnas}`)), [
+    // e (9 a 10) también pisa a a (7:30 a 9:30).
+    'varias:a+b+e:450-600',
+    'clase:d:1',
+  ]);
+  // En tablet siguen en columnas.
+  const separadas = bloquesDelDia(cl, false);
+  assert.equal(separadas.length, 4);
+  assert.ok(separadas.every((x) => x.tipo === 'clase'));
+  assert.equal(bloquesDelDia([], true).length, 0);
+});
+
+test('A3: las clases de otro plan no cuentan para Inicio, widget ni choques', async () => {
+  const { clasesDelPlan } = await import('../horario.ts');
+  const cl = [{ id: '1', materia_id: 'fis' }, { id: '2', materia_id: 'otra' }, { id: '3', materia_id: null }];
+  assert.deepEqual(clasesDelPlan(cl, new Set(['fis'])).map((c) => c.id), ['1', '3']);
+  assert.deepEqual(clasesDelPlan(cl, new Set()).map((c) => c.id), ['3']);
+});

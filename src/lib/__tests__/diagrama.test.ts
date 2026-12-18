@@ -182,3 +182,30 @@ test('con los 14 planes reales (con optativas y "hasta el nivel N"): sin líneas
     assert.ok(d.ancho < 2000, `${f}: ancho acotado (${d.ancho})`);
   }
 });
+
+test('M19: buscar materias por nombre, sin tildes, mejor coincidencia primero', async () => {
+  const { buscarMaterias } = await import('../diagrama.ts');
+  const ms = [
+    { id: '1', nombre: 'Química General' },
+    { id: '2', nombre: 'Química Orgánica I' },
+    { id: '3', nombre: 'Bioquímica' },
+    { id: '4', nombre: 'Física I' },
+    { id: '5', nombre: 'Fisicoquímica' },
+  ];
+  assert.deepEqual(buscarMaterias('quimica', ms), ['1', '2', '3', '5']);
+  assert.deepEqual(buscarMaterias('  FIS ', ms), ['4', '5']);
+  assert.deepEqual(buscarMaterias('organica quim', ms), ['2']);
+  assert.deepEqual(buscarMaterias('', ms), []);
+  assert.deepEqual(buscarMaterias('química', ms, 2), ['1', '2']);
+  assert.deepEqual(buscarMaterias('zzz', ms), []);
+});
+
+test('M19: el lienzo deja libre el lugar de los controles', async () => {
+  const { limitesEje } = await import('../diagrama.ts');
+  // Más grande que la vista: el borde derecho puede llegar hasta antes de los botones (56) + margen.
+  assert.deepEqual(limitesEje(1000, 400, 12, 0, 56), [400 - 56 - 1000 - 12, 12]);
+  // Entra en el espacio libre: queda centrado en él, no en toda la vista.
+  assert.deepEqual(limitesEje(200, 400, 12, 0, 56), [72, 72]);
+  // Vertical con leyenda arriba y barra abajo.
+  assert.deepEqual(limitesEje(100, 400, 12, 40, 64), [138, 138]);
+});

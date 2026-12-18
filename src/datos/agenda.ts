@@ -6,12 +6,14 @@ import { lanzar } from '../lib/errores';
 import { claveRecordatorio } from '../lib/recordatorio-calendario';
 import { hoyPy } from '../lib/calendario';
 import { semestreTerminado } from '../lib/fin-semestre';
-import { sigueAvisado } from '../lib/horario';
+import { clasesDelPlan, sigueAvisado } from '../lib/horario';
 import type { ExamenPasado } from '../lib/como-te-fue';
 import { actualizarWidget, generacionWidget } from './widget';
 
 export interface Agenda {
   horario: HorarioDb[];
+  /** Solo las del plan de ahora (o con título propio): para Inicio, el widget y los choques. */
+  horarioDelPlan: HorarioDb[];
   eventos: EventoDb[];
   /** id de materia → nombre, para mostrar. */
   nombres: Map<string, string>;
@@ -113,6 +115,8 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   const nombresAjenos = ajenas.length && !MODO_DEMO ? await nombresDeOtroPlan(ajenas) : new Map<string, string>();
   const agenda: Agenda = {
     horario,
+    // Sin plan elegido no hay con qué comparar: cuentan todas.
+    horarioDelPlan: planId ? clasesDelPlan(horario, delPlan) : horario,
     eventos,
     nombres: new Map([...nombresAjenos, ...materias.map((m) => [m.id, m.nombre] as const)]),
     materias,

@@ -370,3 +370,48 @@ export function cadenaDe(id: string, relaciones: { desde: string; hacia: string 
   const despues = recorrer((x) => relaciones.filter((l) => l.desde === x).map((l) => l.hacia));
   return { antes, despues, todas: new Set([id, ...antes, ...despues]) };
 }
+
+const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Buscador del diagrama (M19, auditoría externa del 16/12): materias cuyo
+ * nombre tiene todas las palabras escritas, sin importar tildes ni mayúsculas.
+ * Primero las que empiezan con lo escrito, después las que tienen una palabra
+ * que empieza así y al final el resto; dentro de cada grupo, por nombre.
+ */
+export function buscarMaterias(consulta: string, materias: { id: string; nombre: string }[], max = 6): string[] {
+  const q = sinTildes(consulta);
+  if (!q) return [];
+  const palabras = q.split(' ');
+  const puntaje = (nombre: string) => {
+    const n = sinTildes(nombre);
+    if (!palabras.every((p) => n.includes(p))) return -1;
+    if (n.startsWith(q)) return 0;
+    return n.split(' ').some((w) => w.startsWith(palabras[0])) ? 1 : 2;
+  };
+  return materias
+    .map((m) => ({ m, p: puntaje(m.nombre) }))
+    .filter((x) => x.p >= 0)
+    .sort((a, b) => a.p - b.p || a.m.nombre.localeCompare(b.m.nombre, 'es'))
+    .slice(0, max)
+    .map((x) => x.m.id);
+}
+
+/**
+ * Lugar que ocupan los controles sobre el lienzo (M19): a la derecha la
+ * columna de botones, abajo la barra de la materia elegida y arriba la
+ * leyenda o el buscador. El lienzo se puede correr hasta dejar su borde
+ * libre de esos controles, y "centrar" usa el centro del espacio libre.
+ */
+export const RESERVA_CONTROLES = { derecha: 56, abajo: 64, arriba: 40 } as const;
+
+/** Desplazamiento permitido en un eje: [mínimo, máximo] del origen del lienzo. Si entra, queda centrado en el espacio libre. */
+export function limitesEje(tamLienzo: number, tamVista: number, margen: number, reservaInicio: number, reservaFin: number): [number, number] {
+  const libre = tamVista - reservaInicio - reservaFin;
+  if (tamLienzo + 2 * margen <= libre) {
+    const centrado = reservaInicio + (libre - tamLienzo) / 2;
+    return [centrado, centrado];
+  }
+  // El borde del final puede quedar justo antes de los controles; el del inicio, en el margen.
+  return [tamVista - reservaFin - tamLienzo - margen, margen];
+}

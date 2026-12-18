@@ -159,3 +159,46 @@ export function abreviar(nombre: string, largo = 8): string {
     .map((p) => (p.length > largo ? `${p.slice(0, largo - 2)}.` : p))
     .join(' ');
 }
+
+/** Lo que se dibuja en una columna de la semana: una clase, o varias que se pisan juntas en un solo bloque. */
+export type ItemSemana<T> =
+  | ({ tipo: 'clase' } & Bloque<T>)
+  | { tipo: 'varias'; clases: T[]; inicio: number; fin: number };
+
+/**
+ * Bloques de un día para la grilla de la semana. En el celular, las clases que
+ * se pisan quedaban partidas en columnas tan finas que el nombre se leía en
+ * pedazos (M20, auditoría externa): con `unirSolapadas` van juntas en un solo
+ * bloque ("2 clases") que abre el día, donde se ven una debajo de la otra.
+ */
+export function bloquesDelDia<T extends ClaseHora>(clases: T[], unirSolapadas: boolean): ItemSemana<T>[] {
+  const bloques = acomodarDia(clases);
+  if (!unirSolapadas) return bloques.map((b) => ({ tipo: 'clase' as const, ...b }));
+  const res: ItemSemana<T>[] = [];
+  let grupo: Bloque<T>[] = [];
+  let fin = -1;
+  const cerrar = () => {
+    if (grupo.length === 1) res.push({ tipo: 'clase', ...grupo[0], columna: 0, columnas: 1 });
+    else if (grupo.length > 1) res.push({ tipo: 'varias', clases: grupo.map((b) => b.clase), inicio: Math.min(...grupo.map((b) => minutos(b.clase.hora_inicio))), fin });
+    grupo = [];
+  };
+  // acomodarDia ya los deja ordenados por hora de inicio.
+  for (const b of bloques) {
+    if (grupo.length && minutos(b.clase.hora_inicio) >= fin) cerrar();
+    grupo.push(b);
+    fin = Math.max(grupo.length === 1 ? -1 : fin, minutos(b.clase.hora_fin));
+  }
+  cerrar();
+  return res;
+}
+
+/**
+ * Clases que son del plan de ahora: las de una materia de ese plan y las que
+ * cargaste con un título propio. Las de otra carrera o plan siguen en la Agenda
+ * con su carrera al lado, pero no cuentan para Inicio, el widget ni los choques,
+ * y el servidor no las avisa (migración 20261218020000_recordatorios_clases_del_plan)
+ * (A3, auditoría externa del 16/12).
+ */
+export function clasesDelPlan<T extends { materia_id: string | null }>(clases: T[], materiasDelPlan: Set<string>): T[] {
+  return clases.filter((c) => c.materia_id == null || materiasDelPlan.has(c.materia_id));
+}
