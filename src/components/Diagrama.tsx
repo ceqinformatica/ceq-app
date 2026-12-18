@@ -6,7 +6,7 @@ import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
 import { ALTO_PUNTA, armarDiagrama, buscarMaterias, cadenaDe, limitesEje, RESERVA_CONTROLES as RESERVA, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
-import { aplazosDeLaCursada } from '../lib/finales';
+import { materiasParaRecursar } from '../lib/finales';
 import { efectoDeAprobar, requisitosFaltantes } from '../lib/progreso';
 import { colores, coloresEstado, crearEstilos, esquemaActual, espacio, fondos, fuentes, radio, sombras } from '../tema';
 import type { EstadoVisual } from './academico';
@@ -77,11 +77,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const nombreDe = useMemo(() => new Map(malla.materiasDb.map((m) => [m.id, m.nombre])), [malla.materiasDb]);
 
   // Con tres aplazos (Art. 62) no se puede decir "Podés cursarla" ni mostrarla firmada: tiene que recursarla (A, auditoría externa).
-  const recursar = useMemo(() => {
-    const porMateria = new Map<string, NonNullable<Malla['finalesBrutos']>>();
-    for (const f of malla.finalesBrutos ?? []) porMateria.set(f.materia_id, [...(porMateria.get(f.materia_id) ?? []), f]);
-    return new Set([...porMateria].filter(([id, fs]) => malla.estados.get(id)?.estado !== 'aprobada' && aplazosDeLaCursada(fs).debeRecursar).map(([id]) => id));
-  }, [malla.finalesBrutos, malla.estados]);
+  const recursar = useMemo(() => materiasParaRecursar(malla.finalesBrutos ?? [], (id) => malla.estados.get(id)?.estado), [malla.finalesBrutos, malla.estados]);
   /** El estado dicho en palabras, con el aviso de recursar si corresponde. */
   const nombreEstado = (id: string) => (recursar.has(id) ? 'Tenés que recursarla' : NOMBRES[estadoDe(id)]);
 

@@ -103,6 +103,12 @@ export default function Agenda() {
     setDatos((d) => (d ? { ...d, estados: new Map([...d.estados, ...ids.map((id) => [id, 'cursando'] as const)]) } : d));
     recargar(); // por si alguna ya tenía otro estado y no se pisó
   };
+  // Por id: lo que viene del caché son copias, no los mismos objetos.
+  const deOtroPlan = useMemo(() => {
+    const delPlan = new Set((datos?.horarioDelPlan ?? datos?.horario ?? []).map((h) => h.id));
+    return new Set((datos?.horario ?? []).filter((h) => !delPlan.has(h.id)).map((h) => h.id));
+  }, [datos]);
+  const esDeOtroPlan = (h: HorarioDb) => deOtroPlan.has(h.id);
   const nombreClase = (h: HorarioDb) => h.titulo || (h.materia_id && datos?.nombres.get(h.materia_id)) || 'Clase';
 
   return (
@@ -137,7 +143,7 @@ export default function Agenda() {
             </View>
             {/* Clases de una carrera o plan anterior: se ven con su carrera, pero no cuentan en Inicio, el widget ni los choques (A3). */}
             {datos?.horarioDelPlan && datos.horario.length > datos.horarioDelPlan.length ? (
-              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de otra carrera o plan: no cuentan en Inicio, el widget ni los choques. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} si la querés quitar.`} />
+              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de otra carrera o plan: no cuentan en Inicio, el widget ni los choques, pero sus avisos siguen llegando. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} para quitarla o hacer que cuente como tuya.`} />
             ) : null}
             {/* Sin clases: el atajo del horario oficial va primero (cargar todas de una), antes que + Clase. */}
             {datos && datos.horario.length === 0 ? (
@@ -304,6 +310,14 @@ export default function Agenda() {
               // Abrir la otra hoja cuando esta ya se cerró (en iOS dos Modal juntos fallan).
               setTimeout(() => setEditando(c), 350);
             } }}
+            nota={esDeOtroPlan(claseElegida) ? 'Es de otra carrera o plan: no cuenta en Inicio, el widget ni los choques, pero su aviso antes de la clase sigue llegando. Si la seguís cursando, hacé que cuente como tuya; si no, quitala.' : undefined}
+            otraAccion={esDeOtroPlan(claseElegida) ? { texto: 'Que cuente como mía', onPress: async () => {
+              const c = claseElegida;
+              // Queda con su nombre como título propio: ya no depende de la materia de otro plan.
+              await actualizarClase(c.id, { materia_id: null, titulo: nombreClase(c), dia_semana: c.dia_semana, hora_inicio: c.hora_inicio, hora_fin: c.hora_fin, aula: c.aula, tipo_clase: c.tipo_clase, aviso_minutos: c.aviso_minutos });
+              setClaseElegida(null);
+              recargar();
+            } } : undefined}
             onBorrar={async () => { await borrarClase(claseElegida.id); setClaseElegida(null); recargar(); }}
             textoBorrar="Quitar del horario"
           />
@@ -372,10 +386,14 @@ function ListaEventos({ datos, onElegir }: { datos: DatosAgenda; onElegir: (e: E
   );
 }
 
-function Detalle({ filas, onBorrar, textoBorrar, nota, accion }: {
+function Detalle({ filas, onBorrar, textoBorrar, nota, accion, otraAccion }: {
   filas: [string, string][]; onBorrar?: () => Promise<void>; textoBorrar: string; nota?: string;
   accion?: { texto: string; icono: 'create-outline'; onPress: () => void };
+  /** Por ejemplo, que una clase de otro plan cuente como propia. */
+  otraAccion?: { texto: string; onPress: () => Promise<void> };
 }) {
+  const [haciendo, setHaciendo] = useState(false);
+  const [errorOtra, setErrorOtra] = useState<string | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
   // Borrar pide confirmar: un toque de más no puede perder una fecha o una clase.
@@ -407,6 +425,16 @@ function Detalle({ filas, onBorrar, textoBorrar, nota, accion }: {
       ))}
       {nota && <Mensaje tipo="info" texto={nota} />}
       {accion && <Boton texto={accion.texto} icono={accion.icono} variante="secundario" onPress={accion.onPress} estilo={{ marginBottom: espacio.s }} />}
+      {otraAccion && (
+        <>
+          <Boton texto={otraAccion.texto} icono="checkmark-circle-outline" variante="fantasma" cargando={haciendo} onPress={async () => {
+            setHaciendo(true);
+            setErrorOtra(null);
+            try { await otraAccion.onPress(); } catch (e) { setErrorOtra(textoError(e, 'No se pudo guardar.')); } finally { setHaciendo(false); }
+          }} estilo={{ marginBottom: espacio.s }} />
+          <Mensaje texto={errorOtra} />
+        </>
+      )}
       <Mensaje texto={errorBorrar} />
       {onBorrar && confirmando && !errorBorrar && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>¿Seguro? Esto no se puede deshacer.</Text>}
       {onBorrar && <Boton texto={errorBorrar ? 'Reintentar' : confirmando ? (/quitar/i.test(textoBorrar) ? 'Sí, quitar' : 'Sí, borrar') : textoBorrar} variante="peligro" icono="trash-outline" cargando={borrando} onPress={borrar} />}

@@ -115,7 +115,8 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   const nombresAjenos = ajenas.length && !MODO_DEMO ? await nombresDeOtroPlan(ajenas) : new Map<string, string>();
   const agenda: Agenda = {
     horario,
-    horarioDelPlan: clasesDelPlan(horario, delPlan),
+    // Sin plan elegido no hay con qué comparar: cuentan todas.
+    horarioDelPlan: planId ? clasesDelPlan(horario, delPlan) : horario,
     eventos,
     nombres: new Map([...nombresAjenos, ...materias.map((m) => [m.id, m.nombre] as const)]),
     materias,
