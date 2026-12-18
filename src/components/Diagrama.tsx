@@ -1,10 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import * as Haptics from 'expo-haptics';
-import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
+import { Animated, Keyboard, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
-import { ALTO_PUNTA, armarDiagrama, cadenaDe, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
+import { ALTO_PUNTA, armarDiagrama, buscarMaterias, cadenaDe, limitesEje, RESERVA_CONTROLES as RESERVA, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import { efectoDeAprobar, requisitosFaltantes } from '../lib/progreso';
 import { colores, coloresEstado, crearEstilos, esquemaActual, espacio, fondos, fuentes, radio, sombras } from '../tema';
@@ -91,6 +91,12 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const retenidaRef = useRef<string | null>(null);
   retenidaRef.current = retenida;
   const cadena = useMemo(() => (elegida ? cadenaDe(elegida, relaciones) : null), [elegida, relaciones]);
+  /** Buscador por nombre (M19): null = cerrado. */
+  const [consulta, setConsulta] = useState<string | null>(null);
+  const encontradas = useMemo(
+    () => (consulta ? buscarMaterias(consulta, malla.materiasDb.filter((m) => cajaDe.has(m.id))) : []),
+    [consulta, malla.materiasDb, cajaDe],
+  );
 
   // --- Mover y acercar -------------------------------------------------
   const tx = useRef(new Animated.Value(0)).current;
@@ -107,25 +113,28 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   const poner = (x: number, y: number, s: number) => {
     const ancho = medidas.current.ancho * s;
     const alto = medidas.current.alto * s;
-    // Que el lienzo no se pierda de vista: si es más chico que el marco, queda centrado.
-    const nx = ancho + 2 * MARGEN <= vista.current.w ? (vista.current.w - ancho) / 2 : limitar(x, vista.current.w - ancho - MARGEN, MARGEN);
-    const ny = alto + 2 * MARGEN <= vista.current.h ? (vista.current.h - alto) / 2 : limitar(y, vista.current.h - alto - MARGEN, MARGEN);
+    // Que el lienzo no se pierda de vista y que ninguna materia quede para siempre debajo de los
+    // controles (M19): su borde puede correrse hasta dejar libre la columna de botones, la barra y la leyenda.
+    const [x0, x1] = limitesEje(ancho, vista.current.w, MARGEN, 0, RESERVA.derecha);
+    const [y0, y1] = limitesEje(alto, vista.current.h, MARGEN, RESERVA.arriba, RESERVA.abajo);
+    const nx = limitar(x, x0, x1);
+    const ny = limitar(y, y0, y1);
     pos.current = { x: nx, y: ny, s };
     tx.setValue(nx);
     ty.setValue(ny);
     esc.setValue(s);
   };
   /** Escala en que entra todo el ancho de la carrera. */
-  const escalaAjustada = () => limitar((vista.current.w - 2 * MARGEN) / medidas.current.ancho, MIN_ESCALA, MAX_ESCALA);
-  const ajustar = () => poner(MARGEN, MARGEN, escalaAjustada());
+  const escalaAjustada = () => limitar((vista.current.w - 2 * MARGEN - RESERVA.derecha) / medidas.current.ancho, MIN_ESCALA, MAX_ESCALA);
+  const ajustar = () => poner(MARGEN, RESERVA.arriba, escalaAjustada());
   /** Escala en que entra la carrera completa (ancho y alto): para ver todo de un vistazo. */
   const ajustarTodo = () => {
-    const entra = Math.min((vista.current.w - 2 * MARGEN) / medidas.current.ancho, (vista.current.h - 2 * MARGEN) / medidas.current.alto);
+    const entra = Math.min((vista.current.w - 2 * MARGEN - RESERVA.derecha) / medidas.current.ancho, (vista.current.h - 2 * MARGEN - RESERVA.arriba - RESERVA.abajo) / medidas.current.alto);
     const s = limitar(entra, MIN_ESCALA_TODO, MAX_ESCALA);
     // Si no entra todo en pantalla con una escala legible, acerca a lo que estás cursando (o a la materia elegida).
     const foco = elegidaRef.current ? diagrama.cajas.find((k) => k.id === elegidaRef.current) : diagrama.cajas.find((k) => estadoDe(k.id) === 'cursando');
     if (entra < MIN_ESCALA_TODO && foco) centrarEn(foco, s);
-    else poner(MARGEN, MARGEN, s);
+    else poner(MARGEN, RESERVA.arriba, s);
   };
   /** Acerca o aleja alrededor de un punto del marco. */
   const zoomEn = (px: number, py: number, nueva: number) => {
@@ -133,9 +142,18 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     const s2 = limitar(nueva, MIN_ESCALA, MAX_ESCALA);
     poner(px - ((px - x) / s) * s2, py - ((py - y) / s) * s2, s2);
   };
+  /** Centra la materia en el espacio que dejan libre los controles. */
   const centrarEn = (c: CajaDiagrama, escala?: number) => {
     const s = escala ?? Math.max(pos.current.s, 0.6);
-    poner(vista.current.w / 2 - (c.x + c.w / 2) * s, vista.current.h / 2 - (c.y + c.h / 2) * s, s);
+    const cx = (vista.current.w - RESERVA.derecha) / 2;
+    const cy = (RESERVA.arriba + vista.current.h - RESERVA.abajo) / 2;
+    poner(cx - (c.x + c.w / 2) * s, cy - (c.y + c.h / 2) * s, s);
+  };
+  /** Acercar y alejar con los botones: si hay una materia elegida, queda a la vista (M19). */
+  const zoomBoton = (factor: number) => {
+    const c = elegidaRef.current ? cajaDe.get(elegidaRef.current) : null;
+    if (c) centrarEn(c, limitar(pos.current.s * factor, MIN_ESCALA, MAX_ESCALA));
+    else zoomEn(centro().x, centro().y, pos.current.s * factor);
   };
 
   const gesto = useRef({ inicio: { x: 0, y: 0, s: 1 }, dedos: 0, d0: 0, centro: { x: 0, y: 0 }, maximo: 0, multi: false, dedosApoyados: 1, px: 0, py: 0, espera: null as ReturnType<typeof setTimeout> | null });
@@ -247,6 +265,15 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
   };
   useEffect(() => { if (lista) ajustar(); }, [diagrama.ancho, diagrama.alto]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Desde el buscador: la deja elegida y a la vista, con un tamaño que se lea. */
+  const irAEncontrada = (c: CajaDiagrama) => {
+    setConsulta(null);
+    Keyboard.dismiss();
+    setElegida(c.id);
+    vibrar('toque');
+    centrarEn(c, Math.max(pos.current.s, 0.7));
+  };
+
   const elegir = (c: CajaDiagrama) => {
     if (elegida === c.id) { setElegida(null); return; }
     setElegida(c.id);
@@ -333,7 +360,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
     </Pressable>
   );
 
-  const centro = () => ({ x: vista.current.w / 2, y: vista.current.h / 2 });
+  const centro = () => ({ x: (vista.current.w - RESERVA.derecha) / 2, y: (RESERVA.arriba + vista.current.h - RESERVA.abajo) / 2 });
   const gris = colores.textoTenue;
   // Las líneas llevan el mismo color que las cajas llenas en el tema claro (el celeste exacto de la FCQ); en el oscuro, los celestes claros de la tinta para que se vean sobre el fondo.
   const colorRama = esquemaActual() === 'claro' ? { antes: fondos.celesteMarca, despues: fondos.ramaDespues } : { antes: colores.celesteMarca, despues: colores.ramaDespues };
@@ -490,7 +517,7 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
         </View>
 
         {/* Leyenda chiquita sobre el lienzo: no ocupa lugar aparte. */}
-        <View style={est.leyenda} pointerEvents="none">
+        {consulta == null && <View style={est.leyenda} pointerEvents="none">
           {cadena ? (
             <>
               {punto(fondos.celesteMarca, 'Necesitás antes')}
@@ -504,12 +531,56 @@ export function Diagrama({ malla, onAbrir, onAyuda }: { malla: Malla; onAbrir: (
               <Text style={est.leyendaTexto} numberOfLines={1}>Mantené apretada</Text>
             </>
           )}
-        </View>
+        </View>}
+
+        {/* Buscar una materia por nombre: la elige y la centra (M19). */}
+        {consulta == null ? (
+          <View style={est.lupa} pointerEvents="box-none">
+            {botonZoom('search', 'Buscar una materia', () => { setRetenida(null); setConsulta(''); })}
+          </View>
+        ) : (
+          <View style={est.buscador} pointerEvents="box-none">
+            <View style={est.buscadorCampo}>
+              <Ionicons name="search" size={18} color={colores.textoSuave} />
+              <TextInput
+                autoFocus
+                value={consulta}
+                onChangeText={setConsulta}
+                placeholder="Buscar materia"
+                placeholderTextColor={colores.textoTenue}
+                accessibilityLabel="Buscar una materia en el diagrama"
+                returnKeyType="search"
+                onSubmitEditing={() => { const id = encontradas[0]; const c = id ? cajaDe.get(id) : null; if (c) irAEncontrada(c); }}
+                style={est.buscadorTexto}
+              />
+              <Pressable onPress={() => { setConsulta(null); Keyboard.dismiss(); }} accessibilityRole="button" accessibilityLabel="Cerrar el buscador" hitSlop={8}>
+                <Ionicons name="close" size={20} color={colores.marino} />
+              </Pressable>
+            </View>
+            {consulta.trim().length > 0 && (
+              <View style={est.resultados}>
+                {encontradas.length === 0 ? (
+                  <Text style={[est.panelSub, { padding: espacio.s }]}>No hay materias con ese nombre en esta carrera.</Text>
+                ) : encontradas.map((id) => {
+                  const c = cajaDe.get(id);
+                  if (!c) return null;
+                  return (
+                    <Pressable key={id} onPress={() => irAEncontrada(c)} accessibilityRole="button" style={({ pressed }) => [est.resultado, pressed && { opacity: 0.6 }]}>
+                      <Ionicons name={ICONOS[estadoDe(id)]} size={16} color={colores.marino} />
+                      <Text style={[est.panelTexto, { flex: 1 }]} numberOfLines={1}>{nombreDe.get(id)}</Text>
+                      <Text style={est.requisitoEstado}>{c.nivel}º</Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            )}
+          </View>
+        )}
 
         {/* Los botones están fuera del lienzo que responde a los dedos, así el dedo del celular los toca sin que el lienzo se los robe. */}
         <View style={est.zoom} pointerEvents="box-none">
-          {botonZoom('add', 'Acercar', () => zoomEn(centro().x, centro().y, pos.current.s * 1.35))}
-          {botonZoom('remove', 'Alejar', () => zoomEn(centro().x, centro().y, pos.current.s / 1.35))}
+          {botonZoom('add', 'Acercar', () => zoomBoton(1.35))}
+          {botonZoom('remove', 'Alejar', () => zoomBoton(1 / 1.35))}
           {botonZoom('scan-outline', 'Ver toda la carrera', ajustarTodo)}
           {onAyuda && botonZoom('help-outline', 'Cómo se usa el diagrama', onAyuda)}
         </View>
@@ -609,6 +680,12 @@ const est = crearEstilos(() => ({
   caja: { position: 'absolute', borderRadius: 16, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   cajaTexto: { flexShrink: 1, textAlign: 'center', fontFamily: fuentes.semibold, fontSize: 14.5, lineHeight: 17 },
   zoom: { position: 'absolute', right: espacio.s, bottom: espacio.s, gap: espacio.s },
+  lupa: { position: 'absolute', right: espacio.s, top: espacio.s },
+  buscador: { position: 'absolute', left: espacio.s, right: espacio.s, top: espacio.s, gap: espacio.xs },
+  buscadorCampo: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, paddingHorizontal: espacio.m, minHeight: 44, ...sombras.media },
+  buscadorTexto: { flex: 1, fontFamily: fuentes.medium, fontSize: 16, color: colores.texto, paddingVertical: espacio.s },
+  resultados: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, paddingVertical: espacio.xs, ...sombras.media },
+  resultado: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingHorizontal: espacio.m, paddingVertical: espacio.s, minHeight: 44 },
   zoomBoton: { width: 40, height: 40, borderRadius: 20, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   leyenda: { position: 'absolute', left: espacio.s, top: espacio.s, flexDirection: 'row', alignItems: 'center', gap: espacio.s, backgroundColor: fondos.fondo, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
   leyendaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },

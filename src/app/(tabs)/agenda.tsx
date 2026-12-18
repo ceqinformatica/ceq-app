@@ -9,6 +9,7 @@ import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
 import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
+import { useDisposicion } from '../../components/disposicion';
 import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
@@ -17,7 +18,7 @@ import {
 } from '../../datos/agenda';
 import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
-import { abreviar, acomodarDia, AVISO_FECHA_POR_DEFECTO, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
+import { abreviar, AVISO_FECHA_POR_DEFECTO, bloquesDelDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
@@ -682,22 +683,28 @@ const ALTO_HORA = 46;
 function GrillaSemana({ clases, nombre, onElegir, onDia }: {
   clases: HorarioDb[]; nombre: (h: HorarioDb) => string; onElegir?: (h: HorarioDb) => void; onDia?: (n: number) => void;
 }) {
+  // En el celular las columnas son finas: las clases que se pisan van en un solo bloque que abre el día (M20).
+  const { dosColumnas, barraLateral } = useDisposicion();
+  const unirSolapadas = !dosColumnas && !barraLateral;
   const conDomingo = clases.some((c) => c.dia_semana === 7);
   const dias = conDomingo ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6];
   const { desde, hasta } = rangoSemana(clases);
   const horas = Array.from({ length: (hasta - desde) / 60 }, (_, i) => desde + i * 60);
   const alto = ((hasta - desde) / 60) * ALTO_HORA;
   const hoy = diaSemanaHoy();
+  const cabecera = (abajo: boolean) => (
+    <View style={{ flexDirection: 'row' }}>
+      <View style={{ width: 34 }} />
+      {dias.map((d) => (
+        <Pressable key={d} onPress={onDia ? () => onDia(d) : undefined} disabled={!onDia} accessibilityRole="button" accessibilityLabel={`Ver ${DIAS[d - 1]}`} accessibilityElementsHidden={abajo} importantForAccessibility={abajo ? 'no-hide-descendants' : 'auto'} style={[est.grillaCabecera, abajo && { paddingBottom: 0, paddingTop: espacio.s }]}>
+          <Text style={[est.grillaDia, d === hoy && { color: colores.blanco, backgroundColor: fondos.marino }]}>{DIAS_CORTOS[d - 1]}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
   return (
     <View style={est.grilla} accessibilityLabel="Horario de la semana">
-      <View style={{ flexDirection: 'row' }}>
-        <View style={{ width: 34 }} />
-        {dias.map((d) => (
-          <Pressable key={d} onPress={onDia ? () => onDia(d) : undefined} disabled={!onDia} accessibilityRole="button" accessibilityLabel={`Ver ${DIAS[d - 1]}`} style={est.grillaCabecera}>
-            <Text style={[est.grillaDia, d === hoy && { color: colores.blanco, backgroundColor: fondos.marino }]}>{DIAS_CORTOS[d - 1]}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {cabecera(false)}
       <View style={{ flexDirection: 'row', height: alto }}>
         <View style={{ width: 34 }}>
           {horas.map((h, i) => (
@@ -707,7 +714,31 @@ function GrillaSemana({ clases, nombre, onElegir, onDia }: {
         {dias.map((d) => (
           <View key={d} style={[est.grillaColumna, d === hoy && { backgroundColor: fondos.tarjeta }]}>
             {horas.map((h, i) => <View key={h} style={[est.grillaLinea, { top: i * ALTO_HORA }]} />)}
-            {acomodarDia(clases.filter((c) => c.dia_semana === d)).map(({ clase: c, columna, columnas }) => {
+            {bloquesDelDia(clases.filter((c) => c.dia_semana === d), unirSolapadas).map((item) => {
+              if (item.tipo === 'varias') {
+                const top = ((item.inicio - desde) / 60) * ALTO_HORA;
+                const altoBloque = Math.max(((item.fin - item.inicio) / 60) * ALTO_HORA - 2, 18);
+                const lineas = Math.max(1, Math.floor((altoBloque - 6) / 13));
+                const nombres = item.clases.map((c) => nombreConTipo(nombre(c), c.tipo_clase));
+                return (
+                  <Pressable
+                    key={item.clases.map((c) => c.id).join('+')}
+                    onPress={onDia ? () => onDia(d) : undefined}
+                    disabled={!onDia}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${item.clases.length} clases que se pisan el ${DIAS[d - 1]}: ${item.clases.map((c, k) => `${nombres[k]} de ${hora(c.hora_inicio)} a ${hora(c.hora_fin)}`).join('; ')}. Tocá para ver el día.`}
+                    style={({ pressed }) => [est.bloque, est.bloqueVarias, { top, height: altoBloque, left: 0, width: '100%', opacity: pressed ? 0.8 : 1 }]}
+                  >
+                    {lineas >= 3 ? <Text style={est.bloqueAula} numberOfLines={1}>{hora(item.clases[0].hora_inicio)}</Text> : null}
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+                      <Ionicons name="layers" size={11} color={colores.blanco} />
+                      <Text style={est.bloqueNombre} numberOfLines={1}>{item.clases.length}</Text>
+                    </View>
+                    <Text style={est.bloqueNombre} numberOfLines={Math.max(1, lineas - (lineas >= 3 ? 2 : 1))}>{`clases: ${item.clases.map((c) => abreviar(nombre(c))).join(', ')}`}</Text>
+                  </Pressable>
+                );
+              }
+              const { clase: c, columna, columnas } = item;
               const top = ((minutos(c.hora_inicio) - desde) / 60) * ALTO_HORA;
               const altoBloque = Math.max(((minutos(c.hora_fin) - minutos(c.hora_inicio)) / 60) * ALTO_HORA - 2, 18);
               const lineas = Math.max(1, Math.floor((altoBloque - 6) / 13));
@@ -715,7 +746,9 @@ function GrillaSemana({ clases, nombre, onElegir, onDia }: {
               // El tipo va en su propia línea si entra; si el bloque es muy bajo, delante del nombre.
               const tipoAparte = tipo != null && lineas >= 2;
               const conAula = !!c.aula && lineas > (tipoAparte ? 3 : 2);
-              const lineasNombre = Math.max(1, lineas - (tipoAparte ? 1 : 0) - (conAula ? 1 : 0));
+              // La hora de inicio, si queda lugar después del nombre (M20).
+              const conHora = lineas > (tipoAparte ? 1 : 0) + (conAula ? 1 : 0) + 2;
+              const lineasNombre = Math.max(1, lineas - (tipoAparte ? 1 : 0) - (conAula ? 1 : 0) - (conHora ? 1 : 0));
               return (
                 <Pressable
                   key={c.id}
@@ -728,8 +761,9 @@ function GrillaSemana({ clases, nombre, onElegir, onDia }: {
                     backgroundColor: tonoDe(c.materia_id ?? c.titulo ?? ''), opacity: pressed ? 0.8 : 1,
                   }]}
                 >
+                  {conHora ? <Text style={est.bloqueAula} numberOfLines={1}>{hora(c.hora_inicio)}</Text> : null}
                   {tipoAparte ? <Text style={est.bloqueTipo} numberOfLines={1}>{tipo!.corto}</Text> : null}
-                  <Text style={est.bloqueNombre} numberOfLines={lineasNombre}>{tipo && !tipoAparte ? <Text style={est.bloqueTipo}>{tipo.corto} · </Text> : null}{abreviar(nombre(c))}</Text>
+                  <Text style={est.bloqueNombre} numberOfLines={lineasNombre}>{tipo && !tipoAparte ? <Text style={est.bloqueTipo}>{tipo.corto} - </Text> : null}{abreviar(nombre(c))}</Text>
                   {conAula ? <Text style={est.bloqueAula} numberOfLines={1}>{c.aula}</Text> : null}
                 </Pressable>
               );
@@ -737,6 +771,8 @@ function GrillaSemana({ clases, nombre, onElegir, onDia }: {
           </View>
         ))}
       </View>
+      {/* Con una semana larga, los días se repiten abajo: al ver las clases de la noche no se pierde qué columna es cada día (M20). */}
+      {horas.length >= 8 && cabecera(true)}
     </View>
   );
 }
@@ -915,6 +951,7 @@ const est = crearEstilos(() => ({
   grillaColumna: { flex: 1, position: 'relative', borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colores.borde },
   grillaLinea: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: fondos.borde },
   bloque: { position: 'absolute', borderRadius: 6, paddingHorizontal: 3, paddingVertical: 3, borderWidth: 1, borderColor: colores.superficieBlanca, overflow: 'hidden' },
+  bloqueVarias: { backgroundColor: fondos.marino, borderStyle: 'dashed', borderColor: colores.blanco },
   bloqueTipo: { fontFamily: fuentes.bold, fontSize: 9, lineHeight: 12, letterSpacing: 0.3, color: colores.blanco, opacity: 0.9, textTransform: 'uppercase' },
   bloqueNombre: { fontFamily: fuentes.semibold, fontSize: 10, lineHeight: 13, color: colores.blanco },
   bloqueAula: { fontFamily: fuentes.regular, fontSize: 9, lineHeight: 12, color: colores.blanco, opacity: 0.9 },
