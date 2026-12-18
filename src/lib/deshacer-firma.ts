@@ -6,7 +6,7 @@
  * sabe si algo cambió (para habilitar "Actualizar firma") y qué hay que
  * volver a poner para deshacerlo.
  */
-import { esPredefinida } from './firma-carga.ts';
+import { esPredefinida, origenDe, type OrigenAsistencia } from './firma-carga.ts';
 import { esRecuperatorio, esRegularizacion } from './reglamento-fcq.ts';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from './tipos-db.ts';
 
@@ -20,7 +20,9 @@ export type CopiaFirma = {
 
 export type EstadoActual = Omit<CopiaFirma, 'firma'>;
 
-type AsistenciaFila = Pick<AsistenciaDb, 'clases_dictadas' | 'clases_asistidas' | 'clases_totales'>;
+type AsistenciaFila = Pick<AsistenciaDb, 'clases_dictadas' | 'clases_asistidas' | 'clases_totales'> & { origen?: string | null };
+/** Lo que se vuelve a guardar: con su origen (el guardado, o el de los valores si la copia es de antes). */
+type AsistenciaARestaurar = Pick<AsistenciaDb, 'clases_dictadas' | 'clases_asistidas' | 'clases_totales'> & { origen: OrigenAsistencia | null };
 
 export type PlanDeshacer = {
   /** Algo cambió desde la copia. */
@@ -35,19 +37,19 @@ export type PlanDeshacer = {
   /** Evaluaciones nuevas a borrar. */
   borrar: string[];
   /** Asistencias a volver a poner. */
-  asistencias: { componente: ComponenteDb; valor: AsistenciaFila }[];
+  asistencias: { componente: ComponenteDb; valor: AsistenciaARestaurar }[];
 };
 
-const VACIA: AsistenciaFila = { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null };
+const VACIA: AsistenciaARestaurar = { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null, origen: null };
 
 /** Sin marcar: no hay fila, o no tiene clases dictadas. */
-const normalizar = (a: AsistenciaFila | null | undefined): AsistenciaFila =>
-  !a || a.clases_dictadas <= 0 ? VACIA : { clases_dictadas: a.clases_dictadas, clases_asistidas: a.clases_asistidas, clases_totales: a.clases_totales ?? null };
+const normalizar = (a: AsistenciaFila | null | undefined): AsistenciaARestaurar =>
+  !a || a.clases_dictadas <= 0 ? VACIA : { clases_dictadas: a.clases_dictadas, clases_asistidas: a.clases_asistidas, clases_totales: a.clases_totales ?? null, origen: origenDe(a) };
 
 const mismaAsistencia = (a: AsistenciaFila | null | undefined, b: AsistenciaFila | null | undefined) => {
   const x = normalizar(a);
   const y = normalizar(b);
-  return x.clases_dictadas === y.clases_dictadas && x.clases_asistidas === y.clases_asistidas && (x.clases_totales ?? null) === (y.clases_totales ?? null);
+  return x.clases_dictadas === y.clases_dictadas && x.clases_asistidas === y.clases_asistidas && (x.clases_totales ?? null) === (y.clases_totales ?? null) && x.origen === y.origen;
 };
 
 const num = (n: number | null | undefined) => (n == null ? null : Number(n));

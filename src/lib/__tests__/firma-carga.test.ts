@@ -204,3 +204,28 @@ test('firma con notas: notas bajo el mínimo no firman', () => {
   assert.equal(base([evNota('teoria', 50)]).firma, false);
   assert.equal(base([evNota('teoria', 70), evNota('laboratorio', 60)]).firma, false);
 });
+
+test('A8: el origen de la asistencia sale de la columna o, en filas viejas, de los valores', async () => {
+  const { origenDe, origenPorValores, esAsistenciaSupuesta, esAsistenciaCumplida, esAsistenciaContada, sinGuardarConOrigen, asistenciaContada, asistenciaDePorcentaje, ASISTENCIA_SUPUESTA } = await import('../firma-carga.ts');
+  assert.equal(origenPorValores({ ...ASISTENCIA_CUMPLIDA }), 'cumplida');
+  assert.equal(origenPorValores({ ...ASISTENCIA_SUPUESTA }), 'supuesta');
+  assert.equal(origenPorValores({ clases_dictadas: 1000, clases_asistidas: 855, clases_totales: 0 }), 'porcentaje');
+  assert.equal(origenPorValores({ clases_dictadas: 20, clases_asistidas: 15, clases_totales: null }), 'contada');
+  assert.equal(origenPorValores({ clases_dictadas: 0, clases_asistidas: 0, clases_totales: null }), null);
+  // La columna manda; un valor desconocido se ignora.
+  assert.equal(origenDe({ clases_dictadas: 2, clases_asistidas: 2, clases_totales: 0, origen: 'contada' }), 'contada');
+  assert.equal(origenDe({ clases_dictadas: 2, clases_asistidas: 2, clases_totales: 0, origen: 'otra' }), 'supuesta');
+  assert.equal(origenDe({ clases_dictadas: 0, clases_asistidas: 0, clases_totales: null, origen: 'cumplida' }), null);
+  assert.equal(esAsistenciaSupuesta({ ...ASISTENCIA_SUPUESTA, origen: 'supuesta' }), true);
+  assert.equal(esAsistenciaCumplida({ ...ASISTENCIA_SUPUESTA, origen: null }), false);
+  assert.equal(esAsistenciaContada({ clases_dictadas: 1, clases_asistidas: 1, clases_totales: 0, origen: 'contada' }), true);
+  assert.equal(sinGuardarConOrigen({ code: 'PGRST202', message: 'Could not find the function public.guardar_asistencia(p_asistidas, ...) in the schema cache' }), true);
+  assert.equal(sinGuardarConOrigen({ code: '42501', message: 'permission denied for function guardar_asistencia' }), false);
+  // Cada forma de cargar dice su origen; no se deduce de los números.
+  assert.equal(ASISTENCIA_CUMPLIDA.origen, 'cumplida');
+  assert.equal(ASISTENCIA_SUPUESTA.origen, 'supuesta');
+  assert.equal(asistenciaDePorcentaje(85.5).origen, 'porcentaje');
+  assert.deepEqual(asistenciaContada(2, 2, null), { clases_dictadas: 2, clases_asistidas: 2, clases_totales: null, origen: 'contada' });
+  assert.equal(asistenciaContada(10, 12, 30).clases_asistidas, 10);
+  assert.equal(asistenciaContada(0, 0, null).origen, null);
+});

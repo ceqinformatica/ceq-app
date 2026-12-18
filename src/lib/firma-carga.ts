@@ -15,22 +15,60 @@ import { evaluarFirma, faltaLaboratorio, type Evaluacion, type ReglaFirma } from
  * dictada y asistida (100 %) con total 0: el contador nunca guarda un total
  * de 0, así que no se confunde con una asistencia contada a mano.
  */
-export const ASISTENCIA_CUMPLIDA = { clases_dictadas: 1, clases_asistidas: 1, clases_totales: 0 } as const;
-export const ASISTENCIA_VACIA = { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null } as const;
+export const ASISTENCIA_CUMPLIDA = { clases_dictadas: 1, clases_asistidas: 1, clases_totales: 0, origen: 'cumplida' } as const;
+export const ASISTENCIA_VACIA = { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null, origen: null } as const;
 /**
  * Asistencia que el estudiante NO cargó y que se dio por cumplida al guardar la
  * firma ("vacía = mínimo", decisión del proyecto). Vale lo mismo para la firma
  * (100 %), pero se guarda distinto de la casilla (2 de 2, total 0) para poder
  * decir "no la cargaste" en vez de "marcaste que cumpliste" (A4, auditoría externa).
  */
-export const ASISTENCIA_SUPUESTA = { clases_dictadas: 2, clases_asistidas: 2, clases_totales: 0 } as const;
+export const ASISTENCIA_SUPUESTA = { clases_dictadas: 2, clases_asistidas: 2, clases_totales: 0, origen: 'supuesta' } as const;
 
-export function esAsistenciaSupuesta(a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null } | null | undefined): boolean {
-  return !!a && a.clases_dictadas === 2 && a.clases_asistidas === 2 && a.clases_totales === 0;
+/**
+ * De dónde sale una asistencia guardada. Desde la migración
+ * 20261218030000_asistencia_origen la base lo guarda en la columna origen;
+ * las filas de antes (o si la columna todavía no existe) se reconocen por los
+ * valores especiales de arriba, con la misma regla que la base.
+ */
+export type OrigenAsistencia = 'contada' | 'cumplida' | 'porcentaje' | 'supuesta';
+type AsistenciaConOrigen = { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null; origen?: string | null };
+
+export function origenPorValores(a: AsistenciaConOrigen | null | undefined): OrigenAsistencia | null {
+  if (!a || a.clases_dictadas <= 0) return null;
+  if (a.clases_totales === 0 && a.clases_dictadas === 1 && a.clases_asistidas === 1) return 'cumplida';
+  if (a.clases_totales === 0 && a.clases_dictadas === 2 && a.clases_asistidas === 2) return 'supuesta';
+  if (a.clases_totales === 0 && a.clases_dictadas === ESCALA_PORCENTAJE) return 'porcentaje';
+  return 'contada';
 }
 
-export function esAsistenciaCumplida(a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null } | null | undefined): boolean {
-  return !!a && a.clases_dictadas === 1 && a.clases_asistidas === 1 && a.clases_totales === 0;
+const ORIGENES: readonly string[] = ['contada', 'cumplida', 'porcentaje', 'supuesta'];
+
+/**
+ * La base todavía no tiene guardar_asistencia (no se corrió la migración
+ * 20261218030000): PostgREST responde PGRST202 (no encuentra la función) o
+ * 42883. Entonces se guarda como antes y la base calcula el origen después.
+ */
+export function sinGuardarConOrigen(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  return !!e && (e.code === 'PGRST202' || e.code === '42883') && /guardar_asistencia/.test(e.message ?? '');
+}
+
+/**
+ * El origen guardado, que manda (la app lo guarda con guardar_asistencia y la
+ * base lo respeta aunque los números coincidan con otro valor especial). Si no
+ * hay (fila vieja o base sin la columna), el que dicen los valores.
+ */
+export function origenDe(a: AsistenciaConOrigen | null | undefined): OrigenAsistencia | null {
+  if (!a || a.clases_dictadas <= 0) return null;
+  return a.origen && ORIGENES.includes(a.origen) ? (a.origen as OrigenAsistencia) : origenPorValores(a);
+}
+
+export function esAsistenciaSupuesta(a: AsistenciaConOrigen | null | undefined): boolean {
+  return origenDe(a) === 'supuesta';
+}
+
+export function esAsistenciaCumplida(a: AsistenciaConOrigen | null | undefined): boolean {
+  return origenDe(a) === 'cumplida';
 }
 
 type AsistenciaNum = { clasesDictadas: number; clasesAsistidas: number; clasesTotales?: number | null };
@@ -75,7 +113,7 @@ export function calcularFirmaConNotas(p: {
   return { r, firma: r.firma && !faltaLaboratorio(p.evaluacionesDb, conLab) };
 }
 
-type AsistenciaFila = { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null };
+type AsistenciaFila = { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null; origen?: string | null };
 
 /**
  * Asistencia escrita como porcentaje en la pantalla de la materia (ej. 85,5 %).
@@ -84,13 +122,18 @@ type AsistenciaFila = { clases_dictadas: number; clases_asistidas: number; clase
  */
 export const ESCALA_PORCENTAJE = 1000;
 
-export function asistenciaDePorcentaje(p: number): AsistenciaFila {
+export function asistenciaDePorcentaje(p: number): AsistenciaFila & { origen: OrigenAsistencia } {
   const acotado = Math.min(100, Math.max(0, p));
-  return { clases_dictadas: ESCALA_PORCENTAJE, clases_asistidas: Math.round(acotado * (ESCALA_PORCENTAJE / 100)), clases_totales: 0 };
+  return { clases_dictadas: ESCALA_PORCENTAJE, clases_asistidas: Math.round(acotado * (ESCALA_PORCENTAJE / 100)), clases_totales: 0, origen: 'porcentaje' };
+}
+
+/** Asistencia contada a mano con el contador (sin clases, no hay origen). */
+export function asistenciaContada(dictadas: number, asistidas: number, totales: number | null): AsistenciaFila & { origen: OrigenAsistencia | null } {
+  return { clases_dictadas: dictadas, clases_asistidas: Math.min(asistidas, dictadas), clases_totales: totales, origen: dictadas > 0 ? 'contada' : null };
 }
 
 export function esAsistenciaPorcentaje(a: AsistenciaFila | null | undefined): boolean {
-  return !!a && a.clases_dictadas === ESCALA_PORCENTAJE && a.clases_totales === 0;
+  return origenDe(a) === 'porcentaje';
 }
 
 /** El porcentaje escrito (con un decimal), o null si la asistencia no se guardó como porcentaje. */
@@ -111,7 +154,7 @@ export function leerPorcentajeAsistencia(t: string): number | null | 'invalido' 
 
 /** Asistencia contada a mano (clases dictadas y asistidas), no con la casilla ni como porcentaje. */
 export function esAsistenciaContada(a: AsistenciaFila | null | undefined): boolean {
-  return !!a && a.clases_dictadas > 0 && !esAsistenciaCumplida(a) && !esAsistenciaPorcentaje(a) && !esAsistenciaSupuesta(a);
+  return origenDe(a) === 'contada';
 }
 
 /**
