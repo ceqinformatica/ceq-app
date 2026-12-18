@@ -56,9 +56,14 @@ jobs:
       - name: Compilar en GitHub
         env:
           PERFIL: ${{ inputs.perfil || 'preview' }}
+          # Perfil muestra de qué compilación es el APK (B8): número de corrida y commit.
+          EXPO_PUBLIC_COMPILACION: ${{ github.run_number }}-${{ github.sha }}
         run: |
           perfil="$PERFIL"
           ext=apk; [ "$perfil" = production ] && ext=aab
+          # eas build --local toma las variables del perfil de eas.json: se agrega ahí
+          # también, por si no hereda las del paso (solo en esta copia, no se sube).
+          node -e 'const f="eas.json",fs=require("fs"),j=JSON.parse(fs.readFileSync(f));const p=j.build[process.argv[1]];p.env={...(p.env||{}),EXPO_PUBLIC_COMPILACION:process.env.EXPO_PUBLIC_COMPILACION};fs.writeFileSync(f,JSON.stringify(j,null,2))' "$perfil"
           eas build --platform android --profile "$perfil" --local --non-interactive --output "ceq-$perfil.$ext"
 
       - uses: actions/upload-artifact@v7
