@@ -285,8 +285,10 @@ export function planDeImportacion(
   conflictos: Conflicto[] = [],
   elecciones: Record<string, Eleccion> = {},
 ): PlanImportacion {
-  // Lo ya cargado con la misma nota no se repite (la fecha puede faltar o variar).
-  const ya: { materia_id: string; fecha: string | null; nota: number }[] = [...existentes];
+  // Lo ya cargado con la misma nota no se repite (la fecha puede faltar o variar). Cada
+  // intento guardado cubre una sola fila del extracto: dos aplazos iguales de la misma
+  // materia son dos intentos y se cargan los dos (antes el segundo se tomaba por repetido).
+  const libres = existentes.map((e) => ({ ...e, usado: false }));
   const plan: PlanImportacion = { intentos: [], aprobadasSinNota: [], repetidas: 0, borrar: [], conservadas: 0 };
   const choque = new Map(conflictos.map((c) => [c.materiaId, c]));
   for (const { fila, materia } of confirmadas) {
@@ -300,10 +302,13 @@ export function planDeImportacion(
       plan.borrar.push(...c.propios.map((p) => ({ id: p.id, version: p.version })));
     }
     if (fila.nota != null) {
-      const repetida = ya.some((e) => e.materia_id === materia.id && e.nota === fila.nota);
-      if (repetida) plan.repetidas++;
-      else {
-        ya.push({ materia_id: materia.id, fecha: fila.fecha, nota: fila.nota });
+      const candidatos = libres.filter((e) => !e.usado && e.materia_id === materia.id && e.nota === fila.nota);
+      // Primero el de la misma fecha; si no, cualquiera con esa nota.
+      const igual = candidatos.find((e) => fila.fecha != null && e.fecha === fila.fecha) ?? candidatos[0];
+      if (igual) {
+        igual.usado = true;
+        plan.repetidas++;
+      } else {
         plan.intentos.push({ materia_id: materia.id, fecha: fila.fecha, nota: fila.nota });
       }
     } else if (aprobadas.has(materia.id) || plan.aprobadasSinNota.includes(materia.id)) {

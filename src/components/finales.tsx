@@ -22,7 +22,7 @@ import { borrarResultadoFinal, cargarFinales, guardarFirma, guardarResultadoFina
 import { sinOpuestoEnPlan, VolverACursar } from './volver-a-cursar';
 import {
   APLAZOS_PARA_RECURSAR, aplazosDeLaCursada, finalesSinUbicar, LLAMADOS_POR_MATERIA, llamadosRestantes, llamadosUsados, nombreLlamado, nombreSemestre, notaDelLlamado, periodoDe,
-  esFinalRendido, esSemestreOpuesto, periodoDelOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
+  esFinalRendido, esSemestreOpuesto, otroPeriodoConLugar, periodoDelOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
 } from '../lib/finales';
 import { ajustes } from '../lib/ajustes-reglamento';
 import { calificacionFinal, CONCEPTO, finalesNecesarios, finalNecesario, type Nota } from '../lib/reglamento-fcq';
@@ -62,7 +62,8 @@ const ordenHistorial = (a: ExamenFinalDb, b: ExamenFinalDb) =>
 
 type QuePaso = 'nota' | 'aplazo' | 'espera' | 'ausente';
 /** Hoja de resultado: null cerrada; `fila` null para uno nuevo. */
-type HojaAbierta = { fila: ExamenFinalDb | null } | null;
+/** otroSemestre: se pidió un semestre distinto del que está lleno (M17). */
+type HojaAbierta = { fila: ExamenFinalDb | null; otroSemestre?: string } | null;
 
 export function TarjetaFinales({ materiaId, conLaboratorio = true, nivel, firma: firmaGuardadaEnMateria, firmaEstimada, aprobada, firmada, onGuardado, onSoloNota, onIrAParciales, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
   materiaId: string;
@@ -379,7 +380,7 @@ export function TarjetaFinales({ materiaId, conLaboratorio = true, nivel, firma:
           texto="Cargar un resultado en otro semestre"
           onPress={() => {
             setHojaLlena(false);
-            setTimeout(() => setHoja({ fila: null }), 350);
+            setTimeout(() => setHoja({ fila: null, otroSemestre: periodoNuevo }), 350);
           }}
         />
         <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
@@ -605,7 +606,11 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     if (!abierta) return;
     const f = abierta.fila;
     // Un importado sin ubicar arranca en el semestre de su fecha.
-    const p = f?.periodo ?? (f?.fecha && fechaValida(f.fecha) ? periodoDe(new Date(`${f.fecha}T12:00:00`)) : periodoNuevo);
+    // "Otro semestre": el más nuevo con lugar que no sea el lleno; si no hay, se elige a mano.
+    const otro = !f && abierta.otroSemestre
+      ? otroPeriodoConLugar(periodosParaFinales(periodoFirma, periodoDe(), [periodoNuevo, ...finales.map((x) => x.periodo).filter((x): x is string => !!x)]), abierta.otroSemestre, finales)
+      : null;
+    const p = f?.periodo ?? (f?.fecha && fechaValida(f.fecha) ? periodoDe(new Date(`${f.fecha}T12:00:00`)) : otro ?? periodoNuevo);
     setPeriodo(p);
     const libre = ([1, 2, 3] as const).find((n) => !finales.some((x) => x.periodo === p && x.llamado === n)) ?? 1;
     setLlamado(f?.llamado === 1 || f?.llamado === 2 || f?.llamado === 3 ? f.llamado : libre);
@@ -615,7 +620,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setConNota(!usaPct);
     setValor(f && (f.tipo ?? 'final') === 'final' ? String(usaPct ? Number(f.porcentaje) : f.nota) : '');
     setFecha(f?.fecha ?? '');
-    setEligiendoSemestre(false);
+    setEligiendoSemestre(!f && !!abierta.otroSemestre && !otro);
     // Un final cargado a mano sin ubicar se edita sin inventarle semestre ni llamado; los importados arrancan para ubicarse.
     setNoRecuerdo(!!f && f.llamado == null && f.periodo == null && (f.tipo ?? 'final') === 'final' && f.origen !== 'extracto');
     setConfirmandoBorrar(false);
@@ -1037,7 +1042,7 @@ function FilaNota({ nota, texto, apagada }: { nota: Nota; texto: string; apagada
     <View
       style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s, borderBottomWidth: nota === 5 ? 0 : 1, borderBottomColor: colores.lineaSuave }}
       accessible
-      accessibilityLabel={`Para sacar ${nota}, ${CONCEPTO[nota]}: ${texto} en el final`}
+      accessibilityLabel={`Para sacar ${nota}, ${CONCEPTO[nota]}: ${texto}`}
     >
       <View style={{ width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: nota >= 2 ? fondos.verdeFondo : fondos.rojoFondo }}>
         <Text style={{ fontFamily: fuentes.bold, fontSize: 15, color: nota >= 2 ? colores.verde : colores.rojo }}>{nota}</Text>

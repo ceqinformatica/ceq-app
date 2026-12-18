@@ -147,7 +147,7 @@ export default function Estadisticas() {
           <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.faltan)} etiqueta="Faltan" estilo={est.dato} /></View>
         </View>
         <View style={[est.datos, { marginTop: espacio.l }]}>
-          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.finalesRendidos)} etiqueta="Finales rendidos" estilo={est.dato} /></View>
+          <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.finalesRendidos)} etiqueta="Intentos registrados" estilo={est.dato} /></View>
           <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={e.efectividad == null ? '—' : `${e.efectividad}%`} etiqueta="Aprobados (con nota)" estilo={est.dato} /></View>
           <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={String(e.aplazos)} etiqueta="Aplazos" color={e.aplazos ? colores.rojo : colores.marino} estilo={est.dato} /></View>
           <View style={[est.celdaDato, { width: anchoDato }]}><Dato valor={e.promedioFirma == null ? '—' : `${numero(e.promedioFirma)}%`} etiqueta="Promedio de tus firmas guardadas" estilo={est.dato} /></View>
@@ -161,6 +161,8 @@ export default function Estadisticas() {
           {e.finalesPendientes
             ? `${e.finalesRendidos} rendidos: ${e.finalesCalificados} con nota y ${e.finalesPendientes} ${e.finalesPendientes === 1 ? 'espera' : 'esperan'} la nota. El porcentaje de aprobados es solo sobre los que tienen nota.`
             : `${e.finalesCalificados} ${e.finalesCalificados === 1 ? 'final calificado' : 'finales calificados'}. El porcentaje de aprobados es sobre esos.`}
+          {/* M16: marcar aprobada o cargar solo la nota no crea un intento de final. */}
+          {e.aprobadas > e.finalesRendidos ? ' Las materias aprobadas sin un final cargado cuentan en tu avance, pero no suman intentos.' : ''}
         </Text>
       </Tarjeta>
 
