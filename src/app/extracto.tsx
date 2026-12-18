@@ -131,7 +131,9 @@ export default function ImportarExtracto() {
     // No se bloquea (el EALU manda), pero se avisa si alguna aprobada tiene correlativas sin aprobar.
     const nuevas = new Set([...plan.intentos.filter((i) => i.nota >= 2).map((i) => i.materia_id), ...plan.aprobadasSinNota]);
     const antes = new Map(estados.map((e) => [e.materia_id, e.estado as EstadoMateria]));
-    const pendientes = malla ? aprobadasConCorrelativasPendientes(nuevas, malla.prerrequisitos, (id) => (nuevas.has(id) ? 'aprobada' : antes.get(id))) : [];
+    // Solo las que esta importación aprueba: al reimportar el mismo extracto no se avisa de nuevo por las que ya estaban aprobadas.
+    const recienAprobadas = [...nuevas].filter((id) => antes.get(id) !== 'aprobada');
+    const pendientes = malla ? aprobadasConCorrelativasPendientes(recienAprobadas, malla.prerrequisitos, (id) => (nuevas.has(id) ? 'aprobada' : antes.get(id))) : [];
     setPaso({
       correlativas: textoCorrelativasPendientes(pendientes.map((id) => porId.get(id)?.nombre ?? 'Una materia')),
       tipo: 'listo',
@@ -529,7 +531,7 @@ function Listo({ finales, aprobadas, repetidas, reemplazados, conservadas, corre
           ].filter(Boolean).join(' ')}
         />
       </Tarjeta>
-      {correlativas && <Mensaje tipo="info" texto={correlativas} />}
+      {correlativas && <View accessibilityLiveRegion="polite"><Mensaje tipo="info" texto={correlativas} /></View>}
       <Boton texto="Ver mi carrera" icono="school-outline" onPress={() => router.replace('/carrera')} />
     </>
   );

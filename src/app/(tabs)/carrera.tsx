@@ -385,7 +385,7 @@ export default function Carrera() {
               {aviso.correlativas && (
                 <View style={{ flexDirection: 'row', gap: espacio.s, alignItems: 'flex-start', marginTop: espacio.s }}>
                   <Ionicons name="information-circle" size={20} color={colores.marino} />
-                  <Text style={[s.cuerpo, { flex: 1, fontSize: 14 }]}>{aviso.correlativas}</Text>
+                  <Text style={[s.cuerpo, { flex: 1, fontSize: 14 }]} accessibilityLiveRegion="polite">{aviso.correlativas}</Text>
                 </View>
               )}
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: espacio.s, marginTop: espacio.s }}>
