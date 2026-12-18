@@ -134,7 +134,7 @@ export default function Restablecer() {
               icono="checkmark"
               onPress={guardar}
               cargando={guardando}
-              deshabilitado={!nueva || !repetida || (cambiar && !actual)}
+              deshabilitado={!nueva || !repetida || (cambiar && !actual) || problemaClaveNueva(nueva, repetida) != null}
               estilo={{ marginTop: espacio.s }}
             />
           </>

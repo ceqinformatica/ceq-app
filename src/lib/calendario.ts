@@ -132,3 +132,14 @@ export function problemaEvento(e: { titulo: string; desde: string; hasta: string
   if (e.hasta < e.desde) return 'La fecha de fin no puede ser antes del inicio.';
   return null;
 }
+
+/**
+ * La fecha está en un año y su nota cita otro (por ejemplo, el tercer período
+ * cargado en enero de 2027 con una nota que habla de 2026): hasta que la
+ * facultad lo confirme se muestra como "Fecha tentativa" (auditoría externa).
+ */
+export function esFechaTentativa(e: Pick<EventoCalendario, 'desde' | 'detalle'>): boolean {
+  const anio = Number(e.desde.slice(0, 4));
+  const citados = [...(e.detalle ?? '').matchAll(/\b(20\d{2})\b/g)].map((m) => Number(m[1]));
+  return citados.length > 0 && !citados.includes(anio);
+}

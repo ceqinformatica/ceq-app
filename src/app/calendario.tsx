@@ -14,7 +14,7 @@ import { useTema } from '../context/TemaProvider';
 import { cargarCalendario } from '../datos/calendario';
 import { FUENTE_CALENDARIO } from '../datos/calendario-fcq';
 import { usarDatos } from '../datos/usarDatos';
-import { CATEGORIAS_CALENDARIO, filtrar, hoyPy, momento, NOMBRE_CATEGORIA, porMes, rango, type CategoriaCalendario, type EventoCalendario } from '../lib/calendario';
+import { CATEGORIAS_CALENDARIO, esFechaTentativa, filtrar, hoyPy, momento, NOMBRE_CATEGORIA, porMes, rango, type CategoriaCalendario, type EventoCalendario } from '../lib/calendario';
 import { espacio } from '../tema';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
@@ -27,7 +27,6 @@ export default function Calendario() {
   const [verPasadas, setVerPasadas] = useState(false);
   // Al pedir lo que ya pasó, la lista suma meses arriba: se baja al mes de hoy para no perder el lugar (B7).
   const refScroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const yMesActual = useRef<number | null>(null);
   const irAHoy = useRef(false);
   const hoy = hoyPy();
 
@@ -37,6 +36,8 @@ export default function Calendario() {
     () => porMes(filtrar(datos ?? [], hoy, categoria, verPasadas).filter((e) => verPasadas || momento(e, hoy) !== 'ahora')),
     [datos, hoy, categoria, verPasadas],
   );
+  /** El mes al que se baja al ver lo pasado: el de hoy o, si no tiene fechas, el primero que viene. */
+  const mesDestino = meses.find((m) => m.clave >= hoy.slice(0, 7))?.clave ?? null;
   const { sesion, perfil } = useSesion();
   const recordatoriosActivos = perfil?.notif_recordatorios ?? true;
   // El permiso del celular manda: sin él no llega ningún aviso (auditoría de Codex, A3).
@@ -113,7 +114,7 @@ export default function Calendario() {
             </>
           )}
           {!verPasadas && hayPasadas && (
-            <Boton texto="Ver también lo que ya pasó" variante="fantasma" icono="time-outline" onPress={() => { irAHoy.current = true; yMesActual.current = null; setVerPasadas(true); }} />
+            <Boton texto="Ver también lo que ya pasó" variante="fantasma" icono="time-outline" onPress={() => { irAHoy.current = true; setVerPasadas(true); setTimeout(() => { irAHoy.current = false; }, 1500); }} />
           )}
           {meses.length === 0 && enCurso.length === 0 ? (
             <EstadoVacio icono="calendar-clear-outline" titulo="No hay fechas por delante" texto="El CEQ carga el calendario nuevo apenas la facultad lo publica." />
@@ -121,10 +122,9 @@ export default function Calendario() {
             meses.map((m) => (
               <View
                 key={m.clave}
-                onLayout={m.clave === hoy.slice(0, 7) || (m.clave > hoy.slice(0, 7) && yMesActual.current == null) ? (ev) => {
+                onLayout={m.clave === mesDestino ? (ev) => {
                   if (!irAHoy.current) return;
                   irAHoy.current = false;
-                  yMesActual.current = ev.nativeEvent.layout.y;
                   refScroll.current?.scrollTo({ y: Math.max(0, ev.nativeEvent.layout.y - espacio.m), animated: true });
                 } : undefined}
               >
@@ -151,6 +151,9 @@ export default function Calendario() {
           <>
             <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{rango(elegido.desde, elegido.hasta)}</Text>
             {elegido.detalle ? <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>{elegido.detalle}</Text> : null}
+            {esFechaTentativa(elegido) && (
+              <Mensaje tipo="info" texto={`Fecha tentativa: la facultad todavía no confirmó el año. Si guardás el recordatorio, queda para el ${rango(elegido.desde, elegido.desde)} de ${elegido.desde.slice(0, 4)}; si cambia, borralo y guardá el nuevo.`} />
+            )}
             <Text style={[s.cuerpo, { marginTop: espacio.s, marginBottom: espacio.m }]}>
               {celularBloquea ? 'Guardalo en tu Agenda.' : recordatoriosActivos ? 'Guardalo en tu Agenda y te avisamos antes de la fecha.' : 'Guardalo en tu Agenda. Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.'}
             </Text>

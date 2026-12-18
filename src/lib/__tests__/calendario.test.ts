@@ -74,3 +74,11 @@ test('la migración del calendario conserva su guarda; las fechas nuevas van en 
   assert.ok(!nuevo.includes('create table'), 'la migración nueva solo agrega fechas');
   assert.match(nuevo, /on conflict \(clave\) do nothing;\s*$/);
 });
+
+test('fecha tentativa: la nota cita otro año que el de la fecha', async () => {
+  const { esFechaTentativa } = await import('../calendario.ts');
+  assert.equal(esFechaTentativa({ desde: '2027-01-12', detalle: 'Tercer período del año lectivo 2026' }), true);
+  assert.equal(esFechaTentativa({ desde: '2026-07-01', detalle: 'Inscripciones 2026' }), false);
+  assert.equal(esFechaTentativa({ desde: '2027-01-12', detalle: 'Del lectivo 2026, se rinde en 2027' }), false);
+  assert.equal(esFechaTentativa({ desde: '2027-01-12', detalle: null }), false);
+});
