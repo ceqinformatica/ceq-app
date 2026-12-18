@@ -9,11 +9,12 @@ import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { MODO_DEMO } from '../datos/demo';
-import { clasificarPermiso, type EstadoPermiso } from './permiso-notificaciones';
+import { clasificarPermiso, debePedirAlAbrirAvisos, type EstadoPermiso } from './permiso-notificaciones';
 import { rutaSegura } from './programacion';
 import { supabase } from './supabase';
 
 const CLAVE_TOKEN = 'ceq.push.token';
+const CLAVE_PERMISO_AVISOS = 'ceq.permiso.avisos.v1';
 
 /** 'sin_servicios': celular sin servicios de Google (p. ej. Huawei nuevos), no puede recibir push. */
 export type EstadoRegistro = 'activo' | 'sin_permiso' | 'no_disponible' | 'sin_servicios' | 'error';
@@ -104,6 +105,23 @@ export async function pedirPermisoAlActivar(): Promise<EstadoRegistro> {
   if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return 'no_disponible';
   // También con el permiso ya dado se registra: si el registro al abrir falló, recién así llega el aviso.
   return registrarEsteCelular({ pedirPermiso: true });
+}
+
+/**
+ * La primera vez que alguien con sesión abre Avisos: si el permiso todavía no
+ * se pidió, sale el cartel del sistema y se registra el celular. Se anota en
+ * el celular para no volver a preguntar al entrar. Devuelve null si no hizo nada.
+ */
+export async function pedirPermisoAlAbrirAvisos(conSesion: boolean): Promise<EstadoRegistro | null> {
+  if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return null;
+  try {
+    const yaSePidio = (await AsyncStorage.getItem(CLAVE_PERMISO_AVISOS).catch(() => null)) != null;
+    if (!debePedirAlAbrirAvisos(await estadoPermiso(), yaSePidio, conSesion)) return null;
+    await AsyncStorage.setItem(CLAVE_PERMISO_AVISOS, '1').catch(() => {});
+    return await registrarEsteCelular({ pedirPermiso: true });
+  } catch {
+    return null;
+  }
 }
 
 /**
