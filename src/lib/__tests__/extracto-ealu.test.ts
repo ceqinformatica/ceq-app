@@ -193,7 +193,11 @@ test('lee los aplazos (nota 1) y avisa las filas que no entiende', () => {
   // "AUS (AUSENTE)" se lee bien: es un ausente, no una nota ni una fila ilegible.
   assert.deepEqual(e.noLeidas, []);
   assert.equal(e.ausentes?.length, 1);
-  assert.match(e.ausentes![0], /^13\) Quimica Analitica .*AUS \(AUSENTE\)$/);
+  assert.match(e.ausentes![0].texto, /^13\) Quimica Analitica .*AUS \(AUSENTE\)$/);
+  assert.deepEqual([e.ausentes![0].nombre, e.ausentes![0].fecha], ['Quimica Analitica', '2025-07-18']);
+  // "1 (AUSENTE)" tampoco es un aplazo: el ausente se evalúa antes que la nota.
+  const conUno = leerExtracto(conAplazos.replace('AUS (AUSENTE)', '1 (AUSENTE)'));
+  assert.deepEqual([conUno.ausentes?.length, conUno.filas.length, conUno.noLeidas.length], [1, e.filas.length, 0]);
   // Una fila que de verdad no se entiende sigue en noLeidas.
   const raro = leerExtracto(conIlegible);
   assert.deepEqual([raro.noLeidas.length, raro.ausentes?.length], [1, 0]);
@@ -465,4 +469,25 @@ test('si el promedio del EALU no cuadra con sus filas, no se ofrece quitar', () 
   const c = compararAntes(ealu, [fin('j1', 'qg', 1)], []);
   assert.equal(c.formula, null);
   assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'formulaDesconocida']);
+});
+
+test('un aplazo cargado en una materia que el EALU da como ausente no se ofrece quitar', () => {
+  // Química Analítica: el EALU dice AUS el 18/07/2025. El estudiante la cargó como aplazo.
+  for (const fecha of ['2025-07-18', '2025-12-01', null]) {
+    const c = compararAntes(conAplazos, [fin('a1', 'qa', 1, fecha), fin('x1', 'qg', 1, '2024-02-10')], []);
+    assert.deepEqual(c.aplazosDeMas.map((a) => a.id), ['x1'], `fecha ${fecha}`);
+    assert.deepEqual(c.aplazosConAusente, ['qa'], `fecha ${fecha}`);
+    // El de Química General (sin ausente) sigue pudiéndose quitar.
+    assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [true, null], `fecha ${fecha}`);
+  }
+  // Solo el aplazo de la materia con ausente: no queda nada para quitar.
+  const solo = compararAntes(conAplazos, [fin('a1', 'qa', 1, '2025-07-18')], []);
+  assert.deepEqual([solo.aplazosDeMas, solo.aplazosConAusente, solo.puedeQuitarAplazos], [[], ['qa'], false]);
+});
+
+test('un ausente que no se ubica en la malla bloquea quitar aplazos', () => {
+  const raro = conAplazos.replace(/13\) Quimica Analitica(\s+)/, '13) Materia Que No Existe$1');
+  const c = compararAntes(raro, [fin('x1', 'qg', 1, '2024-02-10')], []);
+  assert.equal(c.ausentes, 1);
+  assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'ausenteSinUbicar']);
 });

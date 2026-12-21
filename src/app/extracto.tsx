@@ -535,7 +535,7 @@ function Revision({ extracto, renglones, porId, planAnio, onCambiar, onElegirMat
         <Mensaje
           tipo="info"
           titulo={extracto.ausentes!.length === 1 ? 'Un final figura como ausente' : `${extracto.ausentes!.length} finales figuran como ausente`}
-          texto={`No ${extracto.ausentes!.length === 1 ? 'es una nota' : 'son notas'}: no se importa${extracto.ausentes!.length === 1 ? '' : 'n'} ni cuenta${extracto.ausentes!.length === 1 ? '' : 'n'} en tu promedio de la app.\n${extracto.ausentes!.slice(0, 6).join('\n')}${extracto.ausentes!.length > 6 ? `\ny ${extracto.ausentes!.length - 6} más.` : ''}`}
+          texto={`No ${extracto.ausentes!.length === 1 ? 'es una nota' : 'son notas'}: no se importa${extracto.ausentes!.length === 1 ? '' : 'n'} ni cuenta${extracto.ausentes!.length === 1 ? '' : 'n'} en tu promedio de la app.\n${extracto.ausentes!.slice(0, 6).map((a) => a.texto).join('\n')}${extracto.ausentes!.length > 6 ? `\ny ${extracto.ausentes!.length - 6} más.` : ''}`}
         />
       )}
       {extracto.saltos.length > 0 && (
@@ -743,6 +743,8 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
   if (c.aprobadasSoloEnApp.length) {
     motivos.push(`${n(c.aprobadasSoloEnApp.length, 'materia figura', 'materias figuran')} aprobada${c.aprobadasSoloEnApp.length === 1 ? '' : 's'} en la app y no en el EALU (${listaNombres(c.aprobadasSoloEnApp.map(nombreDe))}). Si alguna la cargaste por error, corregila desde Mi carrera.`);
   }
+  const avisosAusente = c.aplazosConAusente.map((id) => `En ${nombreDe(id)} el EALU dice ausente y vos tenés un aplazo. Si no rendiste, cambialo a «No rendí» desde Finales.`);
+  motivos.push(...avisosAusente);
   if (c.conservadas) motivos.push(`En ${n(c.conservadas, 'materia', 'materias')} quedó tu nota en vez de la del EALU.`);
   if (c.noLeidas) motivos.push(`${n(c.noLeidas, 'fila del PDF no la pudimos leer', 'filas del PDF no las pudimos leer')} o puede faltar, así que no entra${c.noLeidas === 1 ? '' : 'n'} en la cuenta.`);
 
@@ -760,6 +762,7 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
     aplazosSinUbicar: 'Hay aplazos del EALU que no quedaron en ninguna materia de tu malla, así que no podemos saber cuáles de los tuyos sobran. Revisalos desde Finales.',
     filasSinLeer: 'Hay filas del extracto que no pudimos leer, y alguna puede ser uno de esos aplazos: no te proponemos quitar ninguno. Revisalos desde Finales.',
     formulaDesconocida: 'El promedio del EALU no cuadra con sus propias filas, así que no podemos saber cuáles de tus aplazos sobran. Revisalos desde Finales.',
+    ausenteSinUbicar: 'Hay un final que el EALU da como ausente y no lo ubicamos en tu malla: si lo cargaste como aplazo, parecería de más. No te proponemos quitar ninguno. Revisalos desde Finales.',
     yaCoincide: 'Tu promedio ya coincide con el del EALU contando esos aplazos: si quitás alguno, dejaría de coincidir. Si igual alguno lo cargaste por error, borralo desde Finales.',
   };
   const porQueNoQuitar = c.aplazosDeMas.length && c.motivoNoQuitar ? textosNoQuitar[c.motivoNoQuitar] : null;
@@ -783,6 +786,7 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
           titulo={final ? 'Tu promedio coincide con el del EALU' : 'Tu promedio va a coincidir con el del EALU'}
           texto={`${fmtNota(c.ealu)} en los dos (${tipoApp}).${extra}`}
         />
+        {avisosAusente.map((t) => <Text key={t} style={[s.filaDetalle, { marginTop: espacio.s }]}>{t}</Text>)}
         {final && porQueNoQuitar && c.motivoNoQuitar !== 'ealuSinAplazos' && <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>{porQueNoQuitar}</Text>}
         {quitar}
       </View>

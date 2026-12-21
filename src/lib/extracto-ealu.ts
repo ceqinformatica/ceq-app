@@ -33,6 +33,9 @@ export interface FilaExtracto {
   optativa: boolean;
 }
 
+/** Un final al que no se presentó, como lo trae el extracto. */
+export interface Ausente { nombre: string; fecha: string | null; texto: string }
+
 export interface Extracto {
   carrera: string | null;
   plan: number | null;
@@ -46,7 +49,7 @@ export interface Extracto {
    * tal cual. Se leyeron bien: no son nota ni aplazo, así que no se importan
    * ni cuentan como filas sin leer.
    */
-  ausentes?: string[];
+  ausentes?: Ausente[];
   /**
    * Números de fila que faltan dentro de un bloque marcado (COMPLETO): ahí
    * están todas las materias del nivel, así que un hueco es una fila que el
@@ -80,7 +83,7 @@ export function leerExtracto(texto: string): Extracto {
   };
   const noLeidas: string[] = [];
   const noSeEntiende = (l: string) => noLeidas.push(l.trim().replace(/\s+/g, ' '));
-  const ausentes: string[] = [];
+  const ausentes: Ausente[] = [];
 
   for (const cruda of lineas) {
     const linea = cruda.replace(/\s+$/, '');
@@ -119,6 +122,16 @@ export function leerExtracto(texto: string): Extracto {
     let nota: number | null = null;
     let actaLeida: string | null = acta ?? null;
     const r = resto.trim();
+    // Ausente antes que la nota: "1 (AUSENTE)" no es un aplazo. Se leyó bien, pero no es nota:
+    // se guarda aparte de las ilegibles, con su materia y su fecha.
+    if (/\bAUS(?:ENTE)?\b/i.test(r)) {
+      ausentes.push({
+        nombre,
+        fecha: aaaa && fechaReal(Number(aaaa), Number(mm), Number(dd)) ? `${aaaa}-${mm}-${dd}` : null,
+        texto: linea.trim().replace(/\s+/g, ' '),
+      });
+      continue;
+    }
     const conNota = r.match(/^(?:([\d.,]+)\s+)?([1-5])\s*\(/);
     if (!conNota && actaLeida && /^[1-5]$/.test(actaLeida) && /^\(/.test(r)) {
       // Fila sin número de acta: el número suelto era la nota ("1 (UNO)").
@@ -127,10 +140,6 @@ export function leerExtracto(texto: string): Extracto {
     } else if (conNota) {
       puntaje = conNota[1] != null ? Number(conNota[1].replace(',', '.')) : null;
       nota = Number(conNota[2]);
-    } else if (/^AUS(ENTE)?\b/i.test(r) || /\(AUSENTE\)/i.test(r)) {
-      // No se presentó: se leyó bien, pero no es nota. Se muestra aparte de las ilegibles.
-      ausentes.push(linea.trim().replace(/\s+/g, ' '));
-      continue;
     } else if (!/^(APR|C\b)/i.test(r)) {
       noSeEntiende(linea); // fila que no se entiende: mejor no inventar, pero se avisa
       continue;
@@ -476,6 +485,11 @@ export interface ComparacionPromedio {
   /** Finales a los que no se presentó (AUS): se leyeron bien y no cuentan en ningún promedio. */
   ausentes: number;
   /**
+   * Materias donde el EALU dice ausente y en la app hay un aplazo cargado.
+   * Esos aplazos no se ofrecen para quitar: si no rindió, va "No rendí".
+   */
+  aplazosConAusente: string[];
+  /**
    * Se puede ofrecer quitar los aplazos de más solo si no hay ningún motivo
    * para dudar de que sobran (ver `motivoNoQuitar`).
    */
@@ -489,8 +503,10 @@ export interface ComparacionPromedio {
    *   numeración; una de ellas puede ser el aplazo que "sobra".
    * - 'formulaDesconocida': el promedio del EALU no cuadra con sus propias filas.
    * - 'yaCoincide': el promedio ya coincide contando esos aplazos; quitar uno lo rompería.
+   * - 'ausenteSinUbicar': un ausente del EALU no quedó en ninguna materia del plan, así
+   *   que si ese final se cargó como aplazo parecería de más.
    */
-  motivoNoQuitar: 'ealuSinAplazos' | 'aplazosSinUbicar' | 'filasSinLeer' | 'formulaDesconocida' | 'yaCoincide' | null;
+  motivoNoQuitar: 'ealuSinAplazos' | 'aplazosSinUbicar' | 'filasSinLeer' | 'formulaDesconocida' | 'yaCoincide' | 'ausenteSinUbicar' | null;
 }
 
 const promedioDe = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null);
@@ -569,6 +585,13 @@ export function compararPromedios(params: {
     if (!r.materiaId || !delPlan.has(r.materiaId)) aplazosQueFaltan.push(i);
     else filasAplazo.set(r.materiaId, [...(filasAplazo.get(r.materiaId) ?? []), i]);
   });
+  // Ausentes del EALU: a qué materia van. Un aplazo guardado en esa materia puede ser ese mismo
+  // final cargado como aplazo: no se ofrece quitarlo (si no rindió, va "No rendí").
+  const ausentes = extracto.ausentes ?? [];
+  const ausentesUbicados = emparejar(ausentes.map((a) => ({ numero: 0, nombre: a.nombre, fecha: a.fecha, acta: null, puntaje: null, nota: null, bloque: null, optativa: false })), materias);
+  const conAusente = new Set(ausentesUbicados.filter((c) => c.materia && c.confianza >= UMBRAL_SEGURO).map((c) => c.materia!.id));
+  const ausenteSinUbicar = ausentesUbicados.some((c) => !c.materia || c.confianza < UMBRAL_SEGURO);
+  const aplazosConAusente = new Set<string>();
   const conAplazos = new Set([...filasAplazo.keys(), ...despues.filter((f) => f.nota < 2).map((f) => f.materia_id)]);
   for (const m of conAplazos) {
     const libres = despues.filter((f) => f.materia_id === m && f.nota < 2);
@@ -587,7 +610,11 @@ export function compararPromedios(params: {
       if (k >= 0) libres.splice(k, 1);
       else aplazosQueFaltan.push(i);
     }
-    for (const f of libres) if (f.id) aplazosDeMas.push({ id: f.id, version: f.version, materiaId: m, fecha: f.fecha, cursadaAnterior: f.anterior });
+    for (const f of libres) {
+      if (!f.id) continue;
+      if (conAusente.has(m)) aplazosConAusente.add(m);
+      else aplazosDeMas.push({ id: f.id, version: f.version, materiaId: m, fecha: f.fecha, cursadaAnterior: f.anterior });
+    }
   }
 
   // Aprobadas del EALU que no se importan, y aprobadas de la app que el EALU no tiene.
@@ -613,9 +640,10 @@ export function compararPromedios(params: {
     : !ealuTraeAplazos ? 'ealuSinAplazos'
       : aplazosQueFaltan.length ? 'aplazosSinUbicar'
         : noLeidas ? 'filasSinLeer'
-          : formula == null ? 'formulaDesconocida'
-            : coincide && comparaCon === 'con' ? 'yaCoincide'
-              : null;
+          : ausenteSinUbicar ? 'ausenteSinUbicar'
+            : formula == null ? 'formulaDesconocida'
+              : coincide && comparaCon === 'con' ? 'yaCoincide'
+                : null;
 
   return {
     ealu: extracto.promedio,
@@ -632,7 +660,8 @@ export function compararPromedios(params: {
     aprobadasSoloEnApp,
     conservadas: plan?.conservadas ?? 0,
     noLeidas,
-    ausentes: extracto.ausentes?.length ?? 0,
+    ausentes: ausentes.length,
+    aplazosConAusente: [...aplazosConAusente],
     puedeQuitarAplazos: aplazosDeMas.length > 0 && motivoNoQuitar == null,
     motivoNoQuitar,
   };
