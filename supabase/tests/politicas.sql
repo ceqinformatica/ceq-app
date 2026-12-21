@@ -1612,12 +1612,34 @@ select pg_temp.debe_fallar('el admin no puede inventar la fecha',
   $$insert into public.revision_materias (materia_id, revisada_en) values ('30000000-0000-0000-0000-000000000002', now() - interval '1 year')$$);
 select pg_temp.debe_fallar('nadie edita una marca (se marca o se desmarca)',
   $$update public.revision_materias set revisada_en = now() where materia_id = '30000000-0000-0000-0000-000000000001'$$);
+-- Validada por la Secretaría (20261221010000): solo validada_en, y quién/cuándo los pone la base.
+select pg_temp.debe_ser('el admin la marca validada por la Secretaría',
+  pg_temp.filas($$update public.revision_materias set validada_en = '2000-01-01' where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);
+select pg_temp.debe_ser('la validación queda a su nombre y con la fecha de la base',
+  (select count(*) from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001'
+     and validada_por = '00000000-0000-0000-0000-0000000000ad' and validada_en > now() - interval '1 minute'), 1);
+select pg_temp.debe_fallar('no se puede poner a otro como quien validó',
+  $$update public.revision_materias set validada_por = '00000000-0000-0000-0000-00000000000a' where materia_id = '30000000-0000-0000-0000-000000000001'$$);
+select pg_temp.debe_ser('validarla de nuevo afecta la fila',
+  pg_temp.filas($$update public.revision_materias set validada_en = '2000-01-01' where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);
+select pg_temp.debe_ser('pero no le pone la fecha que manda la app',
+  (select count(*) from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001' and validada_en > now() - interval '1 minute'), 1);
+select pg_temp.debe_ser('el admin le quita la validación',
+  pg_temp.filas($$update public.revision_materias set validada_en = null where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);
+select pg_temp.debe_ser('sin validación tampoco queda quién',
+  (select count(*) from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001' and validada_por is null and validada_en is null), 1);
+reset role;
+select pg_temp.debe_ser('la app no puede ejecutar la función del trigger',
+  (select count(*) from (values ('anon'), ('authenticated')) r(rol) where has_function_privilege(r.rol, 'public.revision_materias_validacion()', 'execute')), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 select pg_temp.debe_ser('un estudiante no ve las marcas', (select count(*) from public.revision_materias), 0);
 select pg_temp.debe_fallar('un estudiante no marca',
   $$insert into public.revision_materias (materia_id) values ('30000000-0000-0000-0000-000000000002')$$);
 select pg_temp.debe_ser('un estudiante no desmarca',
   pg_temp.filas($$delete from public.revision_materias$$), 0);
+select pg_temp.debe_ser('un estudiante no valida',
+  pg_temp.filas($$update public.revision_materias set validada_en = now()$$), 0);
 select pg_temp.como(null);
 select pg_temp.debe_fallar('anon no lee las marcas', $$select * from public.revision_materias$$);
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');

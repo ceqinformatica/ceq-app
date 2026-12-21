@@ -2,14 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, Text } from 'react-native';
-import { BarraSuperior, Cargando, EstadoVacio, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { Pressable, Text, View } from 'react-native';
+import { BarraSuperior, Cargando, Chip, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { cargarCarrerasAdmin, cargarPlanAdmin } from '../../datos/catalogo-admin';
 import { usarDatos } from '../../datos/usarDatos';
-import { cargarRevisiones, desmarcarRevisada, marcarRevisadas } from '../../datos/revision-materias';
+import { cargarRevisiones, desmarcarRevisada, marcarRevisadas, validarSecretaria } from '../../datos/revision-materias';
 import { useSesion } from '../../context/SesionProvider';
 import { textoError } from '../../lib/errores';
-import { aRevisar, marcasLocalesParaSubir, MATERIAS_A_REVISAR, textoRevisada, type MarcaRevision, type MateriaARevisar } from '../../lib/revision-materias';
+import { aRevisar, marcasLocalesParaSubir, MATERIAS_A_REVISAR, ordenarParaRevisar, textoRevisada, textoValidada, type MarcaRevision, type MateriaARevisar } from '../../lib/revision-materias';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
@@ -42,8 +42,8 @@ export default function RevisionMaterias() {
       }
     }
     return typeof revisiones === 'string'
-      ? { items, revisiones: new Map<string, MarcaRevision>(), errorRevisiones: revisiones }
-      : { items, revisiones, errorRevisiones: null };
+      ? { items, revisiones: new Map<string, MarcaRevision>(), conValidacion: false, errorRevisiones: revisiones as string | null }
+      : { items, revisiones: revisiones.marcas, conValidacion: revisiones.conValidacion, errorRevisiones: null as string | null };
   }, []);
   const [errorMarca, setErrorMarca] = useState<string | null>(null);
   /** Materias con un cambio de marca en camino (para no mandar dos a la vez). */
@@ -79,6 +79,8 @@ export default function RevisionMaterias() {
   const alternar = useCallback(async (id: string) => {
     if (!datos || datos.errorRevisiones || enCaminoRef.current.has(id)) return;
     const antes = datos.revisiones.get(id) ?? null;
+    // Desmarcarla borraría también la validación: primero se quita esa.
+    if (antes?.validada) return setErrorMarca('Esa materia está validada por la Secretaría. Para desmarcarla, primero quitá la validación.');
     setErrorMarca(null);
     enCaminoRef.current.add(id);
     setEnCamino(new Set(enCaminoRef.current));
@@ -95,18 +97,38 @@ export default function RevisionMaterias() {
     }
   }, [datos, yo, ponerMarca]);
 
+  // "Validada por la Secretaría" va aparte de "Revisada": la marca solo dice que un admin ya la miró.
+  const alternarValidada = useCallback(async (id: string) => {
+    const antes = datos?.revisiones.get(id);
+    if (!datos || !antes || !datos.conValidacion || enCaminoRef.current.has(id)) return;
+    setErrorMarca(null);
+    enCaminoRef.current.add(id);
+    setEnCamino(new Set(enCaminoRef.current));
+    ponerMarca(id, { ...antes, validada: antes.validada ? null : { porId: yo, porNombre: null, en: new Date().toISOString() } });
+    try {
+      await validarSecretaria(id, !antes.validada);
+    } catch (e) {
+      ponerMarca(id, antes);
+      setErrorMarca(textoError(e, 'No se pudo anotar la validación.'));
+    } finally {
+      enCaminoRef.current.delete(id);
+      setEnCamino(new Set(enCaminoRef.current));
+    }
+  }, [datos, yo, ponerMarca]);
+
   if (cargando && !datos) return <Pantalla><BarraSuperior titulo="Materias por revisar" onVolver={volver} /><Cargando /></Pantalla>;
   const items = datos?.items ?? [];
   const revisiones = datos?.revisiones ?? new Map<string, MarcaRevision>();
   const hechas = { has: (id: string) => revisiones.has(id) };
-  const porCarrera = [...new Set(items.map((i) => i.carrera))];
+  const grupos = ordenarParaRevisar(items);
+  const sinValidar = items.filter((i) => hechas.has(i.materiaId) && !revisiones.get(i.materiaId)?.validada).length;
   const faltan = items.filter((i) => !hechas.has(i.materiaId)).length;
 
   return (
     <Pantalla>
       <BarraSuperior titulo="Materias por revisar" onVolver={volver} />
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-        En estas materias del plan 2018 el laboratorio no coincide con el plan 2026. Confirmá con la Secretaría o la cátedra si tienen práctica de laboratorio y corregí las horas. Tocá la materia para editarla y la casilla de la derecha para marcarla como revisada: la marca la ven todos los admins.
+        En estas materias del plan 2018 el laboratorio no coincide con el plan 2026. Confirmá con la Secretaría o la cátedra si tienen práctica de laboratorio y corregí las horas. Tocá la materia para editarla y la casilla de la derecha para marcarla como revisada. Cuando la Secretaría o la cátedra la confirme, anotalo en «Validada por la Secretaría». Las marcas las ven todos los admins.
       </Text>
       <Mensaje texto={error} />
       <Mensaje texto={datos?.errorRevisiones ? `${datos.errorRevisiones} Por ahora no se pueden marcar.` : errorMarca} />
@@ -114,25 +136,45 @@ export default function RevisionMaterias() {
         <EstadoVacio icono="checkmark-circle-outline" titulo="No encontramos estas materias en el plan 2018" texto={`La lista tiene ${MATERIAS_A_REVISAR.length} materias. Si cambiaste los nombres en el panel, ya no se reconocen.`} />
       ) : (
         <>
-          <Mensaje tipo={faltan ? 'info' : 'exito'} texto={datos?.errorRevisiones ? null : (faltan ? `Faltan revisar ${faltan} de ${items.length}.` : 'Ya están todas revisadas.') + (items.length < MATERIAS_A_REVISAR.length ? ` Hay ${MATERIAS_A_REVISAR.length - items.length} de la lista que no se encontraron (¿cambiaste el nombre?).` : '')} />
-          {porCarrera.map((c) => (
+          <Mensaje tipo={faltan ? 'info' : 'exito'} texto={datos?.errorRevisiones ? null : (faltan ? `Faltan revisar ${faltan} de ${items.length}.` : 'Ya están todas revisadas.') + (datos?.conValidacion && sinValidar ? ` ${sinValidar === 1 ? 'Una revisada espera' : `${sinValidar} revisadas esperan`} la validación de la Secretaría.` : '') + (items.length < MATERIAS_A_REVISAR.length ? ` Hay ${MATERIAS_A_REVISAR.length - items.length} de la lista que no se encontraron (¿cambiaste el nombre?).` : '')} />
+          {datos && !datos.errorRevisiones && !datos.conValidacion ? (
+            <Mensaje tipo="info" texto="Para anotar qué validó la Secretaría falta aplicar la migración 20261221010000 en Supabase. Mientras tanto se marcan solo las revisadas." />
+          ) : null}
+          {grupos.map(({ carrera: c, items: deEsta }) => (
             <Tarjeta key={c} estilo={{ paddingVertical: espacio.xs, marginTop: espacio.s }}>
               <Seccion>{c}</Seccion>
-              {items.filter((i) => i.carrera === c).map((i, k, arr) => (
+              {deEsta.map((i, k, arr) => (
+                <View key={i.materiaId}>
+                {i.revisar.prioridad ? (
+                  <View style={{ flexDirection: 'row', marginTop: espacio.s }}>
+                    <Insignia texto={`Prioridad: ${i.revisar.prioridad}`} icono="alert-circle-outline" color={colores.rojo} fondo={fondos.rojoFondo} />
+                  </View>
+                ) : null}
                 <Fila
                   key={i.materiaId}
                   icono={hechas.has(i.materiaId) ? 'checkmark-circle' : 'help-circle-outline'}
                   fondoIcono={hechas.has(i.materiaId) ? colores.verde : fondos.marino}
                   titulo={i.nombre}
-                  detalle={`Plan 2018: ${i.revisar.plan2018.replace(/^2018: /, '')}\nPlan 2026: ${i.revisar.plan2026.replace(/^2026: /, '')}${revisiones.has(i.materiaId) ? `\n${textoRevisada(revisiones.get(i.materiaId)!, yo)}` : ''}`}
+                  detalle={`Plan 2018: ${i.revisar.plan2018.replace(/^2018: /, '')}\nPlan 2026: ${i.revisar.plan2026.replace(/^2026: /, '')}${revisiones.has(i.materiaId) ? `\n${textoRevisada(revisiones.get(i.materiaId)!, yo)}` : ''}${revisiones.get(i.materiaId)?.validada ? `\n${textoValidada(revisiones.get(i.materiaId)!.validada!, yo)}` : ''}`}
                   derecha={
                     <Pressable onPress={() => alternar(i.materiaId)} disabled={enCamino.has(i.materiaId) || !!datos?.errorRevisiones} hitSlop={10} style={{ opacity: enCamino.has(i.materiaId) || datos?.errorRevisiones ? 0.4 : 1 }} accessibilityRole="checkbox" accessibilityState={{ checked: hechas.has(i.materiaId), disabled: enCamino.has(i.materiaId) || !!datos?.errorRevisiones }} accessibilityLabel={`Marcar ${i.nombre} como revisada`}>
                       <Ionicons name={hechas.has(i.materiaId) ? 'checkbox' : 'square-outline'} size={26} color={hechas.has(i.materiaId) ? colores.verde : colores.textoSuave} />
                     </Pressable>
                   }
                   onPress={() => router.push(`/admin/materia?id=${i.materiaId}&plan=${i.planId}`)}
-                  ultima={k === arr.length - 1}
+                  ultima={k === arr.length - 1 && !(datos?.conValidacion && hechas.has(i.materiaId))}
                 />
+                {datos?.conValidacion && hechas.has(i.materiaId) ? (
+                  <View style={{ flexDirection: 'row', paddingLeft: 52, paddingBottom: espacio.s }}>
+                    <Chip
+                      texto={revisiones.get(i.materiaId)?.validada ? 'Validada por la Secretaría' : 'Anotar que la validó la Secretaría'}
+                      icono={revisiones.get(i.materiaId)?.validada ? 'shield-checkmark' : 'shield-outline'}
+                      elegido={Boolean(revisiones.get(i.materiaId)?.validada)}
+                      onPress={() => alternarValidada(i.materiaId)}
+                    />
+                  </View>
+                ) : null}
+                </View>
               ))}
             </Tarjeta>
           ))}
