@@ -316,7 +316,7 @@ function FormSugerencia({ visible, onCerrar, onEnviada }: { visible: boolean; on
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
         {CATEGORIAS.map((c) => <Chip key={c} texto={c} elegido={c === categoria} onPress={() => setCategoria(c)} />)}
       </View>
-      <Campo etiqueta="Contanos" value={texto} onChangeText={setTexto} multiline maxLength={2000} placeholder="Escribí tu idea, reclamo o propuesta" />
+      <Campo etiqueta="Contanos" value={texto} onChangeText={setTexto} multiline maxLength={2000} placeholder="Escribí tu idea, reclamo, propuesta o consulta" />
       <Mensaje texto={estado?.texto ?? null} tipo={estado?.tipo} />
       <Boton texto="Enviar" icono="send" onPress={enviar} cargando={enviando} deshabilitado={texto.trim().length < 3} />
       <View style={{ height: espacio.l }} />
