@@ -73,9 +73,11 @@ export default function Login() {
     setEsperaReenvio(60);
     await ejecutar('reenviar', () => reenviarConfirmacion(correo), `Te volvimos a mandar el correo a ${correo.trim()}. Abrí el enlace desde este celular. Revisá también la carpeta de spam.`);
   };
-  // Otro correo: lo de confirmar era para el anterior.
+  // Otro correo: lo de confirmar era para el anterior, y la espera para pedir otro enlace también.
   useEffect(() => {
     setPorConfirmar(false);
+    setEsperaRecuperar(0);
+    setYaPidioEnlace(false);
     setError((e) => (e === CORREO_SIN_CONFIRMAR ? null : e));
   }, [correo]);
   const [proveedores, setProveedores] = useState<Proveedor[]>(['google']);
@@ -273,13 +275,14 @@ export default function Login() {
           onPress={() => {
             // Supabase deja pedir otro enlace al mismo correo recién al minuto: se muestra la cuenta regresiva.
             setEsperaRecuperar(60);
-            setYaPidioEnlace(true);
             ejecutar(
               'recuperar',
               async () => {
                 const e = await pedirRecuperarClave(correo);
                 // Si falló por otra cosa (por ejemplo, sin conexión) se puede reintentar enseguida.
                 if (e && !e.startsWith('Ya pediste un correo')) setEsperaRecuperar(0);
+                // "Pedir otro enlace" solo después de un envío que salió.
+                else setYaPidioEnlace(true);
                 return e;
               },
               `Si existe una cuenta con ${correo.trim()}, te mandamos un correo con el enlace. Abrilo desde este mismo celular: en otro dispositivo no sirve. Si no aparece en unos minutos, revisá la carpeta de spam o pedí otro cuando termine la espera.`,
