@@ -15,7 +15,7 @@ import { borrarVentana, cargarVentanasAdmin, guardarVentana, subirImagenVentana 
 import { textoError } from '../../lib/errores';
 import { leerFechaHora, partesDe } from '../../lib/programacion';
 import type { Carrera, FormaVentana, FrecuenciaVentana, VentanaDb } from '../../lib/tipos-db';
-import { COLOR_TEMA, colorValido, coloresVentana, esColorPropio, esColorTema, LIMITE_BOTON_VENTANA, LIMITE_CUERPO_VENTANA, LIMITE_TITULO_VENTANA, PALETA_VENTANA, validarVentana } from '../../lib/ventanas';
+import { COLOR_TEMA, colorValido, coloresVentana, esColorPropio, esColorTema, LIMITE_BOTON_VENTANA, LIMITE_CUERPO_VENTANA, CUERPO_VENTANA_LARGO, LIMITE_TITULO_VENTANA, PALETA_VENTANA, validarVentana } from '../../lib/ventanas';
 import { colores, espacio, fondos, radio } from '../../tema';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/ventanas'));
@@ -205,6 +205,9 @@ export default function EditarVentana() {
       <Seccion>Contenido</Seccion>
       <Campo etiqueta="Título" value={titulo} onChangeText={setTitulo} maxLength={LIMITE_TITULO_VENTANA} placeholder="Ej.: ¡Fiesta de bienvenida!" />
       <Campo etiqueta="Texto (opcional)" value={cuerpo} onChangeText={setCuerpo} maxLength={LIMITE_CUERPO_VENTANA} multiline placeholder="Qué, cuándo y dónde." />
+      {cuerpo.trim().length > CUERPO_VENTANA_LARGO && (
+        <Mensaje tipo="info" texto="Es un texto largo y la ventana aparece antes de todo al abrir la app. Si podés, dejalo en dos o tres líneas y llevá el detalle a un aviso con el botón." />
+      )}
 
       <Text style={s.etiqueta}>Imagen (opcional)</Text>
       <View style={{ flexDirection: 'row', gap: espacio.s, marginBottom: espacio.s }}>
