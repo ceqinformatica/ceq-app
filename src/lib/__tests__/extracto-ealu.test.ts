@@ -157,8 +157,10 @@ test('dos aplazos iguales de la misma materia se cargan los dos, y al reimportar
 // ---------------------------------------------------------------- aplazos del EALU
 // Extracto sintético: todavía no hay un extracto real con aplazos (falta probarlo con uno).
 const conAplazos = readFileSync(new URL('./fixtures/extracto-ealu-aplazos.txt', import.meta.url), 'utf8');
-/** El mismo extracto sin la fila que no se entiende (AUS). */
+/** El mismo extracto sin la fila del ausente. */
 const sinAus = conAplazos.split('\n').filter((l) => !/AUSENTE/.test(l)).join('\n');
+/** El mismo extracto con una fila que de verdad no se puede leer, en lugar del ausente. */
+const conIlegible = conAplazos.split('\n').map((l) => (/AUSENTE/.test(l) ? l.replace(/AUS \(AUSENTE\)/, '?? (SIN DATO)') : l)).join('\n');
 const MALLA = [
   { id: 's1', nombre: 'Seminario I' },
   { id: 'qg', nombre: 'Química General' },
@@ -188,9 +190,14 @@ test('lee los aplazos (nota 1) y avisa las filas que no entiende', () => {
   assert.equal(e.filas[7].optativa, true);
   // Sin número de acta, el número suelto es la nota, no el acta.
   assert.deepEqual([e.filas[9].acta, e.filas[9].nota], [null, 4]);
-  // "AUS (AUSENTE)" no se inventa: se devuelve para mostrarla.
-  assert.equal(e.noLeidas.length, 1);
-  assert.match(e.noLeidas[0], /^13\) Quimica Analitica .*AUS \(AUSENTE\)$/);
+  // "AUS (AUSENTE)" se lee bien: es un ausente, no una nota ni una fila ilegible.
+  assert.deepEqual(e.noLeidas, []);
+  assert.equal(e.ausentes?.length, 1);
+  assert.match(e.ausentes![0], /^13\) Quimica Analitica .*AUS \(AUSENTE\)$/);
+  // Una fila que de verdad no se entiende sigue en noLeidas.
+  const raro = leerExtracto(conIlegible);
+  assert.deepEqual([raro.noLeidas.length, raro.ausentes?.length], [1, 0]);
+  assert.match(raro.noLeidas[0], /^13\) Quimica Analitica .*\?\? \(SIN DATO\)$/);
   // El extracto viejo (sin aplazos) no tiene filas sin leer, ni falsos saltos: su numeración
   // va por la posición en el plan (1-4, 10, 11, 22…) y los huecos entre niveles son normales.
   assert.deepEqual(leerExtracto(texto).noLeidas, []);
@@ -264,7 +271,8 @@ test('el EALU cuenta los aplazos: se deduce de sus filas y coincide al importar 
   assert.equal(c.comparaCon, 'con');
   assert.equal(c.coincide, true);
   assert.deepEqual([c.aplazosDeMas, c.aplazosQueFaltan, c.aprobadasSoloEnApp], [[], [], []]);
-  assert.equal(c.noLeidas, 1);
+  // El ausente de Química Analítica no es una fila sin leer: va aparte.
+  assert.deepEqual([c.noLeidas, c.ausentes], [0, 1]);
 });
 
 test('aplazos cargados a mano que el EALU no tiene: los dice y se pueden quitar', () => {
@@ -274,11 +282,14 @@ test('aplazos cargados a mano que el EALU no tiene: los dice y se pueden quitar'
   const c = compararAntes(conAplazos, finales, []);
   assert.equal(c.coincide, false);
   assert.deepEqual(c.aplazosDeMas.map((a) => a.id).sort(), ['x1', 'x2']);
-  // Con la fila AUS sin leer, no se ofrece quitar: podría ser uno de esos aplazos.
-  assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'filasSinLeer']);
-  // Sin filas sin leer, el EALU lista aplazos y todos tienen materia: se puede ofrecer quitarlos.
+  // El ausente (AUS) se leyó bien y no es un aplazo: no impide ofrecer quitarlos.
+  assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar, c.noLeidas], [true, null, 0]);
+  // Sin el ausente da lo mismo.
   const limpio = compararAntes(sinAus, finales, []);
   assert.deepEqual([limpio.puedeQuitarAplazos, limpio.motivoNoQuitar], [true, null]);
+  // Con una fila que de verdad no se pudo leer, no se ofrece quitar: podría ser uno de esos aplazos.
+  const ilegible = compararAntes(conIlegible, finales, []);
+  assert.deepEqual([ilegible.puedeQuitarAplazos, ilegible.motivoNoQuitar, ilegible.noLeidas], [false, 'filasSinLeer', 1]);
   // Sin esos dos, vuelve a coincidir.
   const sinEsos = compararAntes(conAplazos, [fin('x3', 'c1', 1)], []);
   assert.equal(sinEsos.coincide, true);

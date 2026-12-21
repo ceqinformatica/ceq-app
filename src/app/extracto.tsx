@@ -531,6 +531,13 @@ function Revision({ extracto, renglones, porId, planAnio, onCambiar, onElegirMat
           texto={`Cargalas a mano desde la materia:\n${noLeidas.slice(0, 6).join('\n')}${noLeidas.length > 6 ? `\ny ${noLeidas.length - 6} más.` : ''}`}
         />
       )}
+      {(extracto.ausentes?.length ?? 0) > 0 && (
+        <Mensaje
+          tipo="info"
+          titulo={extracto.ausentes!.length === 1 ? 'Un final figura como ausente' : `${extracto.ausentes!.length} finales figuran como ausente`}
+          texto={`No ${extracto.ausentes!.length === 1 ? 'es una nota' : 'son notas'}: no se importa${extracto.ausentes!.length === 1 ? '' : 'n'} ni cuenta${extracto.ausentes!.length === 1 ? '' : 'n'} en tu promedio de la app.\n${extracto.ausentes!.slice(0, 6).join('\n')}${extracto.ausentes!.length > 6 ? `\ny ${extracto.ausentes!.length - 6} más.` : ''}`}
+        />
+      )}
       {extracto.saltos.length > 0 && (
         <Mensaje
           tipo="info"

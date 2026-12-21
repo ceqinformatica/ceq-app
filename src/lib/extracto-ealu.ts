@@ -42,6 +42,12 @@ export interface Extracto {
   /** Filas numeradas que no se pudieron entender (texto tal cual, sin espacios de más). */
   noLeidas: string[];
   /**
+   * Filas de un final al que el estudiante no se presentó ("AUS (AUSENTE)"),
+   * tal cual. Se leyeron bien: no son nota ni aplazo, así que no se importan
+   * ni cuentan como filas sin leer.
+   */
+  ausentes?: string[];
+  /**
    * Números de fila que faltan dentro de un bloque marcado (COMPLETO): ahí
    * están todas las materias del nivel, así que un hueco es una fila que el
    * PDF partió o perdió. En los bloques (INCOMPLETO) los huecos son normales
@@ -74,6 +80,7 @@ export function leerExtracto(texto: string): Extracto {
   };
   const noLeidas: string[] = [];
   const noSeEntiende = (l: string) => noLeidas.push(l.trim().replace(/\s+/g, ' '));
+  const ausentes: string[] = [];
 
   for (const cruda of lineas) {
     const linea = cruda.replace(/\s+$/, '');
@@ -120,6 +127,10 @@ export function leerExtracto(texto: string): Extracto {
     } else if (conNota) {
       puntaje = conNota[1] != null ? Number(conNota[1].replace(',', '.')) : null;
       nota = Number(conNota[2]);
+    } else if (/^AUS(ENTE)?\b/i.test(r) || /\(AUSENTE\)/i.test(r)) {
+      // No se presentó: se leyó bien, pero no es nota. Se muestra aparte de las ilegibles.
+      ausentes.push(linea.trim().replace(/\s+/g, ' '));
+      continue;
     } else if (!/^(APR|C\b)/i.test(r)) {
       noSeEntiende(linea); // fila que no se entiende: mejor no inventar, pero se avisa
       continue;
@@ -143,7 +154,7 @@ export function leerExtracto(texto: string): Extracto {
     const lista = [...nums];
     for (let n = Math.min(...lista) + 1; n < Math.max(...lista); n++) if (!nums.has(n)) saltos.push(n);
   }
-  return { carrera, plan, filas, promedio, noLeidas, saltos };
+  return { carrera, plan, filas, promedio, noLeidas, ausentes, saltos };
 }
 
 /** Minúsculas, sin tildes, sin signos y sin espacios de más. */
@@ -462,6 +473,8 @@ export interface ComparacionPromedio {
   conservadas: number;
   /** Filas del PDF que no se pudieron leer, más las que faltan en la numeración de un nivel completo. */
   noLeidas: number;
+  /** Finales a los que no se presentó (AUS): se leyeron bien y no cuentan en ningún promedio. */
+  ausentes: number;
   /**
    * Se puede ofrecer quitar los aplazos de más solo si no hay ningún motivo
    * para dudar de que sobran (ver `motivoNoQuitar`).
@@ -493,7 +506,7 @@ export const mismoPromedio = (a: number | null, b: number | null) => a != null &
  * - `plan`: lo que se va a importar; null si ya se importó (se compara lo guardado tal cual).
  */
 export function compararPromedios(params: {
-  extracto: Pick<Extracto, 'filas' | 'promedio' | 'noLeidas'> & { saltos?: number[] };
+  extracto: Pick<Extracto, 'filas' | 'promedio' | 'noLeidas' | 'ausentes'> & { saltos?: number[] };
   renglones: { fila: FilaExtracto; materiaId: string | null; incluir: boolean }[];
   materias: { id: string; nombre: string }[];
   finales: FinalGuardado[];
@@ -619,6 +632,7 @@ export function compararPromedios(params: {
     aprobadasSoloEnApp,
     conservadas: plan?.conservadas ?? 0,
     noLeidas,
+    ausentes: extracto.ausentes?.length ?? 0,
     puedeQuitarAplazos: aplazosDeMas.length > 0 && motivoNoQuitar == null,
     motivoNoQuitar,
   };
