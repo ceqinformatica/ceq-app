@@ -6,7 +6,7 @@ import { lanzar } from '../lib/errores';
 import { claveRecordatorio } from '../lib/recordatorio-calendario';
 import { hoyPy } from '../lib/calendario';
 import { semestreTerminado } from '../lib/fin-semestre';
-import { clasesDelPlan, sigueAvisado } from '../lib/horario';
+import { clasesDelPlan, sigueAvisado, sinMateriasAprobadas } from '../lib/horario';
 import type { ExamenPasado } from '../lib/como-te-fue';
 import { actualizarWidget, generacionWidget } from './widget';
 
@@ -21,7 +21,7 @@ export interface Agenda {
   materias: MateriaAgenda[];
   /** Tu estado en cada materia que no está pendiente. */
   estados: Map<string, EstadoMateriaDb>;
-  /** Materias que firmaste (o aprobaste) en este semestre: siguen en la agenda. */
+  /** Materias que firmaste en este semestre: siguen en la agenda. */
   terminadasEsteSemestre: Set<string>;
 }
 
@@ -104,6 +104,8 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   eventos.sort((a, b) => a.fecha.localeCompare(b.fecha));
   // Pasado el fin del semestre el horario queda vacío (la base lo borra de noche).
   if (semestreTerminado(finClases, hoyPy())) horario = [];
+  // Una materia aprobada ya no se cursa: sus clases no figuran en la agenda.
+  horario = sinMateriasAprobadas(horario, new Set(estados.filter((e) => e.estado === 'aprobada').map((e) => e.materia_id)));
   horario.sort((a, b) => a.dia_semana - b.dia_semana || a.hora_inicio.localeCompare(b.hora_inicio));
   const materias = [...filas]
     .sort((a, b) => a.semestre - b.semestre || a.orden - b.orden)
@@ -122,7 +124,7 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
     materias,
     estados: new Map(estados.filter((e) => e.estado !== 'pendiente').map((e) => [e.materia_id, e.estado])),
     terminadasEsteSemestre: new Set(estados
-      .filter((e) => (e.estado === 'firmada' || e.estado === 'aprobada') && e.periodo === periodoDe())
+      .filter((e) => e.estado === 'firmada' && e.periodo === periodoDe())
       .map((e) => e.materia_id)),
   };
   // El widget del celular muestra lo último que se cargó (sin esperar).
