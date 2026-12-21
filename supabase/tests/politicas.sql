@@ -1642,6 +1642,26 @@ select pg_temp.debe_ser('un estudiante no valida',
   pg_temp.filas($$update public.revision_materias set validada_en = now()$$), 0);
 select pg_temp.como(null);
 select pg_temp.debe_fallar('anon no lee las marcas', $$select * from public.revision_materias$$);
+-- Borrar la cuenta de quien revisó o validó no falla: la marca queda sin nombre.
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000e1', 'revisora@ejemplo.com', '{"full_name":"Revisora"}'),
+  ('00000000-0000-0000-0000-0000000000e2', 'validadora@ejemplo.com', '{"full_name":"Validadora"}');
+insert into public.revision_materias (materia_id, revisada_por) values ('30000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000e1');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e2', false);
+update public.revision_materias set validada_en = now() where materia_id = '30000000-0000-0000-0000-000000000002';
+select pg_temp.debe_ser('la validación queda a nombre de quien la anotó',
+  (select count(*) from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000002' and validada_por = '00000000-0000-0000-0000-0000000000e2'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000000e1');
+select public.eliminar_mi_cuenta();
+select pg_temp.como('00000000-0000-0000-0000-0000000000e2');
+select public.eliminar_mi_cuenta();
+reset role;
+select pg_temp.debe_ser('se borran las dos cuentas', (select count(*) from auth.users where id in ('00000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000000e2')), 0);
+select pg_temp.debe_ser('la marca sigue, sin quién revisó ni quién validó, y sigue validada',
+  (select count(*) from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000002'
+     and revisada_por is null and validada_por is null and validada_en is not null), 1);
+delete from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000002';
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.debe_ser('el admin desmarca',
   pg_temp.filas($$delete from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);

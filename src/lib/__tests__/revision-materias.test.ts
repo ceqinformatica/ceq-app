@@ -37,9 +37,11 @@ test('M21: texto de quién la revisó', () => {
 
 test('textoValidada dice quién lo anotó y cuándo', () => {
   const en = new Date(2026, 11, 18, 10).toISOString();
-  assert.equal(textoValidada({ porId: 'yo', porNombre: 'Josie', en }, 'yo'), 'Validada por la Secretaría (lo anotó vos el 18/12)');
-  assert.equal(textoValidada({ porId: 'otra', porNombre: 'Ana', en }, 'yo'), 'Validada por la Secretaría (lo anotó Ana el 18/12)');
-  assert.equal(textoValidada({ porId: null, porNombre: null, en: 'x' }, 'yo'), 'Validada por la Secretaría');
+  assert.equal(textoValidada({ porId: 'yo', porNombre: 'Josie', en }, 'yo'), 'Confirmada con la Secretaría (lo anotaste vos el 18/12)');
+  assert.equal(textoValidada({ porId: 'otra', porNombre: 'Ana', en }, 'yo'), 'Confirmada con la Secretaría (lo anotó Ana el 18/12)');
+  // Sin nombre (por ejemplo, borró su cuenta): queda la fecha.
+  assert.equal(textoValidada({ porId: null, porNombre: null, en }, 'yo'), 'Confirmada con la Secretaría (anotada el 18/12)');
+  assert.equal(textoValidada({ porId: null, porNombre: null, en: 'x' }, 'yo'), 'Confirmada con la Secretaría');
 });
 
 test('Trabajo de Grado de Nutrición es la única prioridad y su carrera va primero', () => {

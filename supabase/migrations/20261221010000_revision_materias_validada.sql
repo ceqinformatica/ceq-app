@@ -19,6 +19,8 @@ end $control$;
 --    quitarla (null). Quién y cuándo los pone la base (trigger).
 --  * La marca de revisada sigue sin editarse: se marca o se desmarca. Al
 --    desmarcarla se borra la fila, y con ella la validación.
+--  * Si se borra la cuenta de quien revisó o validó, la marca queda sin
+--    nombre (on delete set null), como en 20261218010000.
 -- Se puede volver a ejecutar sin romper nada.
 -- =============================================================
 
@@ -32,8 +34,10 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  -- revisada_por solo puede pasar a null: lo hace la base al borrarse la cuenta
+  -- de quien la marcó (on delete set null), y eso no tiene que fallar.
   if new.materia_id is distinct from old.materia_id
-     or new.revisada_por is distinct from old.revisada_por
+     or (new.revisada_por is distinct from old.revisada_por and new.revisada_por is not null)
      or new.revisada_en is distinct from old.revisada_en then
     raise exception 'Solo se puede cambiar la validación de la Secretaría.';
   end if;
@@ -43,8 +47,9 @@ begin
     new.validada_por := auth.uid();
     new.validada_en := now();
   else
-    -- Ya estaba validada: queda como estaba (quién y cuándo no se reescriben).
-    new.validada_por := old.validada_por;
+    -- Ya estaba validada: queda como estaba (quién y cuándo no se reescriben),
+    -- salvo validada_por a null cuando se borra la cuenta de quien la anotó.
+    if new.validada_por is not null then new.validada_por := old.validada_por; end if;
     new.validada_en := old.validada_en;
   end if;
   return new;

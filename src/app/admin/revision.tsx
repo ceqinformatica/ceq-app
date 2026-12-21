@@ -8,6 +8,7 @@ import { cargarCarrerasAdmin, cargarPlanAdmin } from '../../datos/catalogo-admin
 import { usarDatos } from '../../datos/usarDatos';
 import { cargarRevisiones, desmarcarRevisada, marcarRevisadas, validarSecretaria } from '../../datos/revision-materias';
 import { useSesion } from '../../context/SesionProvider';
+import { confirmarAccion } from '../../lib/confirmar';
 import { textoError } from '../../lib/errores';
 import { aRevisar, marcasLocalesParaSubir, MATERIAS_A_REVISAR, ordenarParaRevisar, textoRevisada, textoValidada, type MarcaRevision, type MateriaARevisar } from '../../lib/revision-materias';
 import { colores, espacio, fondos } from '../../tema';
@@ -79,8 +80,8 @@ export default function RevisionMaterias() {
   const alternar = useCallback(async (id: string) => {
     if (!datos || datos.errorRevisiones || enCaminoRef.current.has(id)) return;
     const antes = datos.revisiones.get(id) ?? null;
-    // Desmarcarla borraría también la validación: primero se quita esa.
-    if (antes?.validada) return setErrorMarca('Esa materia está validada por la Secretaría. Para desmarcarla, primero quitá la validación.');
+    // Desmarcarla borraría también la confirmación: primero se quita esa.
+    if (antes?.validada) return setErrorMarca('Esa materia está confirmada con la Secretaría. Para desmarcarla, primero quitá la confirmación.');
     setErrorMarca(null);
     enCaminoRef.current.add(id);
     setEnCamino(new Set(enCaminoRef.current));
@@ -97,8 +98,8 @@ export default function RevisionMaterias() {
     }
   }, [datos, yo, ponerMarca]);
 
-  // "Validada por la Secretaría" va aparte de "Revisada": la marca solo dice que un admin ya la miró.
-  const alternarValidada = useCallback(async (id: string) => {
+  // "Confirmada con la Secretaría" va aparte de "Revisada": la marca solo dice que un admin ya la miró.
+  const cambiarValidada = useCallback(async (id: string) => {
     const antes = datos?.revisiones.get(id);
     if (!datos || !antes || !datos.conValidacion || enCaminoRef.current.has(id)) return;
     setErrorMarca(null);
@@ -109,12 +110,24 @@ export default function RevisionMaterias() {
       await validarSecretaria(id, !antes.validada);
     } catch (e) {
       ponerMarca(id, antes);
-      setErrorMarca(textoError(e, 'No se pudo anotar la validación.'));
+      setErrorMarca(textoError(e, 'No se pudo anotar la confirmación.'));
     } finally {
       enCaminoRef.current.delete(id);
       setEnCamino(new Set(enCaminoRef.current));
     }
   }, [datos, yo, ponerMarca]);
+  // Poner o quitar la confirmación la ven todos los admins: se pregunta antes.
+  const alternarValidada = (i: Item) => {
+    const ya = Boolean(datos?.revisiones.get(i.materiaId)?.validada);
+    confirmarAccion(
+      ya ? '¿Quitar la confirmación?' : '¿La confirmaste con la Secretaría?',
+      ya
+        ? `${i.nombre} deja de figurar como confirmada con la Secretaría para todos los admins.`
+        : `Anotá esto solo si la Secretaría o la cátedra te confirmó cómo es ${i.nombre}. Lo ven todos los admins, con tu nombre.`,
+      ya ? 'Quitar' : 'Sí, la confirmé',
+      () => { cambiarValidada(i.materiaId); },
+    );
+  };
 
   if (cargando && !datos) return <Pantalla><BarraSuperior titulo="Materias por revisar" onVolver={volver} /><Cargando /></Pantalla>;
   const items = datos?.items ?? [];
@@ -128,7 +141,7 @@ export default function RevisionMaterias() {
     <Pantalla>
       <BarraSuperior titulo="Materias por revisar" onVolver={volver} />
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-        En estas materias del plan 2018 el laboratorio no coincide con el plan 2026. Confirmá con la Secretaría o la cátedra si tienen práctica de laboratorio y corregí las horas. Tocá la materia para editarla y la casilla de la derecha para marcarla como revisada. Cuando la Secretaría o la cátedra la confirme, anotalo en «Validada por la Secretaría». Las marcas las ven todos los admins.
+        En estas materias del plan 2018 el laboratorio no coincide con el plan 2026. Confirmá con la Secretaría o la cátedra si tienen práctica de laboratorio y corregí las horas. Tocá la materia para editarla y la casilla de la derecha para marcarla como revisada. Cuando la Secretaría o la cátedra la confirme, anotalo con «Confirmada con la Secretaría». Las marcas las ven todos los admins.
       </Text>
       <Mensaje texto={error} />
       <Mensaje texto={datos?.errorRevisiones ? `${datos.errorRevisiones} Por ahora no se pueden marcar.` : errorMarca} />
@@ -136,9 +149,9 @@ export default function RevisionMaterias() {
         <EstadoVacio icono="checkmark-circle-outline" titulo="No encontramos estas materias en el plan 2018" texto={`La lista tiene ${MATERIAS_A_REVISAR.length} materias. Si cambiaste los nombres en el panel, ya no se reconocen.`} />
       ) : (
         <>
-          <Mensaje tipo={faltan ? 'info' : 'exito'} texto={datos?.errorRevisiones ? null : (faltan ? `Faltan revisar ${faltan} de ${items.length}.` : 'Ya están todas revisadas.') + (datos?.conValidacion && sinValidar ? ` ${sinValidar === 1 ? 'Una revisada espera' : `${sinValidar} revisadas esperan`} la validación de la Secretaría.` : '') + (items.length < MATERIAS_A_REVISAR.length ? ` Hay ${MATERIAS_A_REVISAR.length - items.length} de la lista que no se encontraron (¿cambiaste el nombre?).` : '')} />
+          <Mensaje tipo={faltan ? 'info' : 'exito'} texto={datos?.errorRevisiones ? null : (faltan ? `Faltan revisar ${faltan} de ${items.length}.` : 'Ya están todas revisadas.') + (datos?.conValidacion && sinValidar ? ` ${sinValidar === 1 ? 'Una revisada espera' : `${sinValidar} revisadas esperan`} la confirmación de la Secretaría.` : '') + (items.length < MATERIAS_A_REVISAR.length ? ` Hay ${MATERIAS_A_REVISAR.length - items.length} de la lista que no se encontraron (¿cambiaste el nombre?).` : '')} />
           {datos && !datos.errorRevisiones && !datos.conValidacion ? (
-            <Mensaje tipo="info" texto="Para anotar qué validó la Secretaría falta aplicar la migración 20261221010000 en Supabase. Mientras tanto se marcan solo las revisadas." />
+            <Mensaje tipo="info" texto="Para anotar qué se confirmó con la Secretaría falta aplicar la migración 20261221010000 en Supabase. Mientras tanto se marcan solo las revisadas." />
           ) : null}
           {grupos.map(({ carrera: c, items: deEsta }) => (
             <Tarjeta key={c} estilo={{ paddingVertical: espacio.xs, marginTop: espacio.s }}>
@@ -167,10 +180,10 @@ export default function RevisionMaterias() {
                 {datos?.conValidacion && hechas.has(i.materiaId) ? (
                   <View style={{ flexDirection: 'row', paddingLeft: 52, paddingBottom: espacio.s }}>
                     <Chip
-                      texto={revisiones.get(i.materiaId)?.validada ? 'Validada por la Secretaría' : 'Anotar que la validó la Secretaría'}
+                      texto={revisiones.get(i.materiaId)?.validada ? 'Confirmada con la Secretaría' : 'Anotar que se confirmó con la Secretaría'}
                       icono={revisiones.get(i.materiaId)?.validada ? 'shield-checkmark' : 'shield-outline'}
                       elegido={Boolean(revisiones.get(i.materiaId)?.validada)}
-                      onPress={() => alternarValidada(i.materiaId)}
+                      onPress={() => alternarValidada(i)}
                     />
                   </View>
                 ) : null}

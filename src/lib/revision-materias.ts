@@ -71,12 +71,14 @@ export function textoRevisada(m: Pick<MarcaRevision, 'porId' | 'porNombre' | 'en
   return `Revisada${quien}${fecha}`;
 }
 
-/** "Validada por la Secretaría (lo anotó Ana el 18/12)". */
+/** "Confirmada con la Secretaría (lo anotó Ana el 18/12)" o "(lo anotaste vos el 18/12)". */
 export function textoValidada(v: NonNullable<MarcaRevision['validada']>, yo: string | null | undefined): string {
   const d = new Date(v.en);
   const fecha = Number.isNaN(d.getTime()) ? '' : ` el ${d.getDate()}/${d.getMonth() + 1}`;
-  const quien = v.porId && yo && v.porId === yo ? 'vos' : v.porNombre?.trim() || '';
-  return `Validada por la Secretaría${quien || fecha ? ` (lo anotó${quien ? ` ${quien}` : ''}${fecha})` : ''}`;
+  const vos = Boolean(v.porId && yo && v.porId === yo);
+  const nombre = v.porNombre?.trim() || '';
+  const quien = vos ? 'lo anotaste vos' : nombre ? `lo anotó ${nombre}` : fecha ? 'anotada' : '';
+  return `Confirmada con la Secretaría${quien ? ` (${quien}${fecha})` : ''}`;
 }
 
 /**
