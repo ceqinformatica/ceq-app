@@ -126,6 +126,12 @@ export default function Agenda() {
   const refCabeceraSemana = useRef<ComponentRef<typeof View>>(null);
   const refTope = useRef<ComponentRef<typeof View>>(null);
   const [diasFijos, setDiasFijos] = useState(false);
+  // Al salir de la grilla (Por día, Fechas) se sueltan los días fijos; se recalculan al volver a desplazar.
+  const [conGrillaAntes, setConGrillaAntes] = useState(conGrilla);
+  if (conGrilla !== conGrillaAntes) {
+    setConGrillaAntes(conGrilla);
+    setDiasFijos(false);
+  }
   const revisarDiasFijos = () => {
     const [tope, cabecera, grilla] = [refTope.current, refCabeceraSemana.current, refGrillaSemana.current];
     if (!tope || !cabecera || !grilla) return setDiasFijos(false);

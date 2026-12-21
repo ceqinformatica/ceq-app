@@ -127,8 +127,9 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
       <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
         {cuerpo}
         {superpuesto ? (
-          <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: espacio.l }}>
-            <View pointerEvents="box-none" style={ancho}>{superpuesto}</View>
+          <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0 }}>
+            {/* El relleno va adentro del ancho máximo, igual que el contenido: en tablet queda alineado. */}
+            <View pointerEvents="box-none" style={[{ paddingHorizontal: espacio.l }, ancho]}>{superpuesto}</View>
           </View>
         ) : null}
       </View>
