@@ -77,8 +77,12 @@ export type NombreIcono = ComponentProps<typeof Ionicons>['name'];
  * Contenedor de cada pantalla. Con una `CabeceraMarca`, la barra "Portal CEQ"
  * queda fija arriba y el título se desplaza con el contenido.
  */
-export function Pantalla({ children, scroll = true, estilo, cabecera, refrescando, onRefrescar, refScroll }: {
+export function Pantalla({ children, scroll = true, estilo, cabecera, refrescando, onRefrescar, refScroll, onDesplazar, superpuesto }: {
   children: ReactNode; scroll?: boolean; estilo?: ViewStyle; cabecera?: ReactNode;
+  /** Se llama mientras se desplaza la pantalla (cada ~50 ms). */
+  onDesplazar?: () => void;
+  /** Algo que queda fijo arriba del contenido que se desplaza (por ejemplo, los días de la semana). */
+  superpuesto?: ReactNode;
   refrescando?: boolean; onRefrescar?: () => void;
   /** Para desplazar la pantalla por código (por ejemplo, ir directo a un apartado). */
   refScroll?: Ref<ComponentRef<typeof ScrollView>>;
@@ -102,6 +106,8 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
       keyboardDismissMode="interactive"
       refreshControl={refresh}
       showsVerticalScrollIndicator={false}
+      onScroll={onDesplazar}
+      scrollEventThrottle={onDesplazar ? 48 : undefined}
     >
       {cabecera}
       {contenido}
@@ -120,6 +126,11 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
       {/* Sin fundido de la pantalla entera: mientras entra, una pantalla semitransparente dejaba ver la anterior detrás. */}
       <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
         {cuerpo}
+        {superpuesto ? (
+          <View pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: espacio.l }}>
+            <View pointerEvents="box-none" style={ancho}>{superpuesto}</View>
+          </View>
+        ) : null}
       </View>
     </SafeAreaView>
     </EvitaTeclado>
