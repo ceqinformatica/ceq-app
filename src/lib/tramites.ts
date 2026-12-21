@@ -188,29 +188,49 @@ export function sqlSemilla(tramites: TramiteNuevo[]): string {
 
 /**
  * Dice si todas las fechas con día que figuran en el plazo ya pasaron.
- * El plazo es texto libre que carga el CEQ: se leen fechas dd/mm/aaaa y
- * dd/mm (estas toman el año que aparezca en la misma línea). Las fechas
- * sin año a la vista no se adivinan. Sin ninguna fecha legible, o con
- * alguna que no pasó (hoy cuenta como no vencida), devuelve false.
+ * `hoy` es la fecha de Paraguay como AAAA-MM-DD (hoyPy()).
+ * El plazo es texto libre que carga el CEQ, así que ante la duda no avisa:
+ *  - dd/mm/aaaa se lee tal cual;
+ *  - dd/mm toma el año de la línea, solo si en la línea figura un único año;
+ *    si no hay año, o hay más de uno, devuelve false;
+ *  - en un rango "del 15/12 al 15/01", el cierre sin año que queda antes del
+ *    inicio es del año siguiente.
+ * Sin ninguna fecha legible, o con alguna que no pasó (hoy cuenta como no
+ * vencida), devuelve false.
  */
-export function plazoVencido(plazo: string | null, hoy: Date): boolean {
+export function plazoVencido(plazo: string | null, hoy: string): boolean {
   if (!plazo) return false;
-  const limite = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
   let hay = false;
   for (const linea of plazo.split('\n')) {
-    const anioLinea = /\b(20\d\d)\b/.exec(linea.replace(/\d{1,2}\/\d{1,2}\/\d{4}/g, ''))?.[1];
+    const anios = new Set([...linea.matchAll(/\b(20\d\d)\b/g)].map((m) => Number(m[1])));
+    let anterior: { iso: string; fin: number } | null = null;
     for (const m of linea.matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/g)) {
-      const anio = m[3] ?? anioLinea;
-      if (!anio) continue;
-      const [d, me, a] = [Number(m[1]), Number(m[2]), Number(anio)];
-      const fecha = new Date(a, me - 1, d);
-      if (fecha.getMonth() !== me - 1 || fecha.getDate() !== d) continue;
+      const [d, me] = [Number(m[1]), Number(m[2])];
+      let anio: number;
+      if (m[3]) anio = Number(m[3]);
+      else {
+        if (anios.size !== 1) return false;
+        anio = [...anios][0];
+        // Cierre de un rango ("del 15/12 al 15/01") anterior a su inicio: cruza al año siguiente.
+        const cierraRango = anterior != null && /^\s*(?:al|a|-|hasta)\s*(?:el\s*)?$/i.test(linea.slice(anterior.fin, m.index));
+        if (anterior && cierraRango && `${anio}-${String(me).padStart(2, '0')}-${String(d).padStart(2, '0')}` < anterior.iso) anio += 1;
+      }
+      const fecha = new Date(Date.UTC(anio, me - 1, d));
+      if (fecha.getUTCMonth() !== me - 1 || fecha.getUTCDate() !== d) continue;
+      const iso = fecha.toISOString().slice(0, 10);
+      anterior = { iso, fin: m.index + m[0].length };
       hay = true;
-      if (fecha.getTime() >= limite) return false;
+      if (iso >= hoy) return false;
     }
   }
   return hay;
 }
 
+/** ¿El plazo nombra un mes sin día ("a fines de enero")? Ese período puede seguir vigente. */
+export function mencionaPeriodoSinDia(plazo: string | null): boolean {
+  return /\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/i.test(plazo ?? '');
+}
+
 export const TEXTO_PLAZO_VENCIDO =
   'Las fechas con día que figuran acá ya pasaron. Para el próximo plazo, confirmá en la Mesa de Entrada o en el calendario académico de la FCQ.';
+export const TEXTO_OTRO_PERIODO = ' Si el plazo menciona otro período sin día exacto, ese puede seguir vigente.';
