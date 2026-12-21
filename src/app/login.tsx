@@ -60,6 +60,14 @@ export default function Login() {
     const t = setTimeout(() => setEsperaReenvio((n) => Math.max(0, n - 1)), 1000);
     return () => clearTimeout(t);
   }, [esperaReenvio]);
+  /** Igual para el enlace de recuperar la contraseña: se muestra cuánto falta para pedir otro. */
+  const [esperaRecuperar, setEsperaRecuperar] = useState(0);
+  const [yaPidioEnlace, setYaPidioEnlace] = useState(false);
+  useEffect(() => {
+    if (esperaRecuperar <= 0) return;
+    const t = setTimeout(() => setEsperaRecuperar((n) => Math.max(0, n - 1)), 1000);
+    return () => clearTimeout(t);
+  }, [esperaRecuperar]);
   const reenviar = async () => {
     // Un minuto entre envíos: Supabase limita los correos y así no se gasta el cupo con toques repetidos.
     setEsperaReenvio(60);
@@ -258,17 +266,25 @@ export default function Login() {
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Escribí tu correo completo, por ejemplo nombre@gmail.com.</Text>
         )}
         <Boton
-          texto="Enviar enlace"
+          texto={esperaRecuperar > 0 ? `Pedir otro enlace (en ${esperaRecuperar} s)` : yaPidioEnlace ? 'Pedir otro enlace' : 'Enviar enlace'}
           icono="send-outline"
           cargando={cargando === 'recuperar'}
-          deshabilitado={!correoValido(correo)}
-          onPress={() =>
+          deshabilitado={!correoValido(correo) || esperaRecuperar > 0}
+          onPress={() => {
+            // Supabase deja pedir otro enlace al mismo correo recién al minuto: se muestra la cuenta regresiva.
+            setEsperaRecuperar(60);
+            setYaPidioEnlace(true);
             ejecutar(
               'recuperar',
-              () => pedirRecuperarClave(correo),
-              `Si existe una cuenta con ${correo.trim()}, te mandamos un correo con el enlace. Abrilo desde este mismo celular: en otro dispositivo no sirve. Si no aparece en unos minutos, revisá la carpeta de spam o pedí otro.`,
-            )
-          }
+              async () => {
+                const e = await pedirRecuperarClave(correo);
+                // Si falló por otra cosa (por ejemplo, sin conexión) se puede reintentar enseguida.
+                if (e && !e.startsWith('Ya pediste un correo')) setEsperaRecuperar(0);
+                return e;
+              },
+              `Si existe una cuenta con ${correo.trim()}, te mandamos un correo con el enlace. Abrilo desde este mismo celular: en otro dispositivo no sirve. Si no aparece en unos minutos, revisá la carpeta de spam o pedí otro cuando termine la espera.`,
+            );
+          }}
         />
         {conOtras ? <Text style={[s.filaDetalle, { marginTop: espacio.m, color: colores.marinoOscuro }]}>Si entrás con {conOtras}, recuperá tu contraseña desde esa cuenta.</Text> : null}
         {mensajes}
