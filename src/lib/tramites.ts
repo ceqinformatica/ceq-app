@@ -185,3 +185,32 @@ export function sqlSemilla(tramites: TramiteNuevo[]): string {
     'on conflict (clave) do nothing;',
   ].join('\n');
 }
+
+/**
+ * Dice si todas las fechas con día que figuran en el plazo ya pasaron.
+ * El plazo es texto libre que carga el CEQ: se leen fechas dd/mm/aaaa y
+ * dd/mm (estas toman el año que aparezca en la misma línea). Las fechas
+ * sin año a la vista no se adivinan. Sin ninguna fecha legible, o con
+ * alguna que no pasó (hoy cuenta como no vencida), devuelve false.
+ */
+export function plazoVencido(plazo: string | null, hoy: Date): boolean {
+  if (!plazo) return false;
+  const limite = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate()).getTime();
+  let hay = false;
+  for (const linea of plazo.split('\n')) {
+    const anioLinea = /\b(20\d\d)\b/.exec(linea.replace(/\d{1,2}\/\d{1,2}\/\d{4}/g, ''))?.[1];
+    for (const m of linea.matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/g)) {
+      const anio = m[3] ?? anioLinea;
+      if (!anio) continue;
+      const [d, me, a] = [Number(m[1]), Number(m[2]), Number(anio)];
+      const fecha = new Date(a, me - 1, d);
+      if (fecha.getMonth() !== me - 1 || fecha.getDate() !== d) continue;
+      hay = true;
+      if (fecha.getTime() >= limite) return false;
+    }
+  }
+  return hay;
+}
+
+export const TEXTO_PLAZO_VENCIDO =
+  'Las fechas con día que figuran acá ya pasaron. Para el próximo plazo, confirmá en la Mesa de Entrada o en el calendario académico de la FCQ.';

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GUIA_TRAMITES_FCQ } from '../../datos/guia-tramites-fcq.ts';
-import { aFormulario, agruparPorCategoria, esHttps, CATEGORIAS_TRAMITE, filtrarTramites, lineas, normalizar, sqlSemilla, validarTramite } from '../tramites.ts';
+import { aFormulario, agruparPorCategoria, esHttps, CATEGORIAS_TRAMITE, filtrarTramites, lineas, normalizar, plazoVencido, sqlSemilla, validarTramite } from '../tramites.ts';
 
 const migracion = readFileSync(new URL('../../../supabase/migrations/20261122190000_guia_tramites.sql', import.meta.url), 'utf8');
 
@@ -78,4 +78,33 @@ test('solo abre enlaces https completos', () => {
   assert.ok(esHttps('https://www.qui.una.py/x.pdf'));
   assert.ok(esHttps(' HTTPS://tramites.una.py/ '));
   for (const u of ['http://x.com', 'javascript:alert(1)', 'https://', 'https://a b', '', null, undefined]) assert.equal(esHttps(u), false, String(u));
+});
+
+test('plazoVencido: todas las fechas pasadas, con año en la fecha o en la línea', () => {
+  const hoy = new Date(2026, 11, 21);
+  assert.equal(plazoVencido('Hasta el 06/04/2026 (1.er semestre) y el 22/09/2026 (2.º semestre).', hoy), true);
+  assert.equal(plazoVencido('1.er semestre 2026: 23/03, 15/04, 13/05 y 08/06.\n2.º semestre 2026: 31/08, 18/09, 16/10 y 18/11.', hoy), true);
+  assert.equal(plazoVencido('Ordinaria: hasta el 16/03/2026 y el 24/08/2026.\nTardía: hasta el 29/04/2026 y el 02/10/2026.', hoy), true);
+});
+
+test('plazoVencido: alguna fecha futura u hoy no vence', () => {
+  const hoy = new Date(2026, 11, 21);
+  assert.equal(plazoVencido('Hasta el 06/04/2026 y el 21/12/2026.', hoy), false);
+  assert.equal(plazoVencido('1.er semestre 2027: del 15/02 al 16/03.', hoy), false);
+  assert.equal(plazoVencido('Hasta el 06/04/2026 y el 10/02/2027.', hoy), false);
+});
+
+test('plazoVencido: sin fechas legibles no dice que venció', () => {
+  const hoy = new Date(2026, 11, 21);
+  assert.equal(plazoVencido(null, hoy), false);
+  assert.equal(plazoVencido('Hasta 1 día hábil antes del examen, 15:00.', hoy), false);
+  assert.equal(plazoVencido('Del 23/02 al 03/08, consultá el año en la sede.', hoy), false);
+  assert.equal(plazoVencido('Hasta el 31/02/2026.', hoy), false);
+});
+
+test('plazoVencido: la guía de trámites cargada hoy tiene plazos vencidos y otros sin fecha', () => {
+  const hoy = new Date(2026, 11, 21);
+  const vencidos = GUIA_TRAMITES_FCQ.filter((t) => plazoVencido(t.plazo, hoy));
+  assert.ok(vencidos.length > 5);
+  assert.ok(GUIA_TRAMITES_FCQ.some((t) => t.plazo && !plazoVencido(t.plazo, hoy)));
 });
