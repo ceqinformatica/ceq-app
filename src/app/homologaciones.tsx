@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { AvisoSinConexion, BarraSuperior, Campo, Cargando, Chip, EstadoVacio, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
+import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Chip, EstadoVacio, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { cargarHomologaciones } from '../datos/homologaciones';
 import { usarDatos } from '../datos/usarDatos';
 import { agruparHomologaciones, carrerasConDatos, etiquetaNivel, nombreCarrera } from '../lib/homologaciones';
@@ -30,6 +30,8 @@ export default function Homologaciones() {
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
         Si aprobaste la materia del plan viejo, la facultad te la reconoce como la del plan nuevo. Cuando figuran dos materias unidas con "y" (por ejemplo Física I y Física II), tenés que haber aprobado las dos (salvo que la "y" sea parte del nombre de una sola materia).
       </Text>
+
+      <Boton texto="Calcular qué me reconocen si me cambio de plan" variante="suave" icono="calculator-outline" onPress={() => router.push('/cambio-plan')} estilo={{ marginBottom: espacio.m }} />
 
       {cargando && !datos ? (
         <Cargando />
