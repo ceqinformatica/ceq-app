@@ -1,0 +1,140 @@
+import { router } from 'expo-router';
+import { Fragment, useState } from 'react';
+import { Text } from 'react-native';
+import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
+import { usarDatos } from '../../datos/usarDatos';
+import { BUZON_FACULTAD, contactosDe, datosContactos, fijarContactos, hayContactosPropios, MAX_CONTACTOS, TITULO_GRUPO, validarBuzon, validarContacto, valorGuardable, type Contacto, type DatosContactos, type GrupoContacto } from '../../lib/contactos';
+import { textoError } from '../../lib/errores';
+import { espacio } from '../../tema';
+import { useTema } from '../../context/TemaProvider';
+
+const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const VACIO: Contacto = { grupo: 'repres', nombre: '', cargo: '', correo: '', telefono: '', enlace: '' };
+
+type Edicion = { tipo: 'buzon'; url: string } | { tipo: 'contacto'; indice: number | null; c: Contacto };
+
+export default function ContactosAdmin() {
+  useTema();
+  const { datos, cargando, error: errorCarga, recargar } = usarDatos(async () => {
+    const filas = await cargarTextosAdmin();
+    fijarContactos(filas.find((f) => f.clave === 'contactos')?.valor);
+    return filas;
+  }, []);
+  const [edicion, setEdicion] = useState<Edicion | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [confirmarQuitar, setConfirmarQuitar] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const guardarTodo = async (nuevo: DatosContactos) => {
+    setGuardando(true);
+    setError(null);
+    try {
+      await guardarTextoApp('contactos', valorGuardable(nuevo));
+      setEdicion(null);
+      setConfirmarQuitar(false);
+      recargar();
+    } catch (e) {
+      setError(textoError(e, 'No se pudo guardar.'));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const abrir = (e: Edicion) => { setError(null); setConfirmarQuitar(false); setEdicion(e); };
+
+  const guardar = () => {
+    if (!edicion) return;
+    const actual = datosContactos();
+    if (edicion.tipo === 'buzon') {
+      const r = validarBuzon(edicion.url);
+      if ('error' in r) return setError(r.error);
+      return void guardarTodo({ ...actual, buzon: r.buzon });
+    }
+    const r = validarContacto(edicion.c);
+    if ('error' in r) return setError(r.error);
+    const lista = [...actual.contactos];
+    if (edicion.indice == null) {
+      if (lista.length >= MAX_CONTACTOS) return setError(`Hay un máximo de ${MAX_CONTACTOS} contactos.`);
+      lista.push(r.contacto);
+    } else lista[edicion.indice] = r.contacto;
+    void guardarTodo({ ...actual, contactos: lista });
+  };
+
+  const quitar = () => {
+    if (edicion?.tipo !== 'contacto' || edicion.indice == null) return;
+    if (!confirmarQuitar) return setConfirmarQuitar(true);
+    const actual = datosContactos();
+    void guardarTodo({ ...actual, contactos: actual.contactos.filter((_, i) => i !== edicion.indice) });
+  };
+
+  if (cargando && !datos) return <Pantalla><BarraSuperior titulo="Contactos y buzón" onVolver={volver} /><Cargando /></Pantalla>;
+  const actual = datosContactos();
+  const lista = actual.contactos;
+
+  return (
+    <Pantalla>
+      <BarraSuperior titulo="Contactos y buzón" onVolver={volver} />
+      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
+        Lo que ven los estudiantes al final de la pestaña del CEQ. Los cambios se ven al abrir la app, sin versión nueva. Cargá solo los datos que cada persona quiera hacer públicos.
+      </Text>
+      <Mensaje texto={errorCarga} />
+
+      <Seccion>Buzón de sugerencias de la facultad</Seccion>
+      <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+        <Fila icono="mail-open-outline" titulo="Enlace del buzón" detalle={actual.buzon} onPress={() => abrir({ tipo: 'buzon', url: actual.buzon })} ultima />
+      </Tarjeta>
+
+      {(['repres', 'ceq'] as GrupoContacto[]).map((g) => {
+        const filas = contactosDe(actual, g);
+        return (
+          <Fragment key={g}>
+            <Seccion accion={{ texto: '+ Agregar', onPress: () => abrir({ tipo: 'contacto', indice: null, c: { ...VACIO, grupo: g } }) }}>{TITULO_GRUPO[g]}</Seccion>
+            <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+              {filas.length ? filas.map((c, k) => (
+                <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono].filter(Boolean).join(' · ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === filas.length - 1} />
+              )) : <Text style={[s.filaDetalle, { padding: espacio.m }]}>Todavía no hay nadie cargado.</Text>}
+            </Tarjeta>
+          </Fragment>
+        );
+      })}
+
+      {hayContactosPropios() && (
+        <Boton texto="Volver a lo original (sin contactos)" variante="fantasma" icono="refresh" deshabilitado={guardando} onPress={async () => {
+          setGuardando(true);
+          try { await guardarTextoApp('contactos', null); recargar(); } catch (e) { setError(textoError(e, 'No se pudo guardar.')); } finally { setGuardando(false); }
+        }} />
+      )}
+
+      <Hoja
+        visible={edicion != null}
+        titulo={edicion?.tipo === 'buzon' ? 'Enlace del buzón' : edicion?.tipo === 'contacto' && edicion.indice == null ? 'Nuevo contacto' : 'Editar contacto'}
+        onCerrar={() => setEdicion(null)}
+        pie={<Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} />}
+      >
+        {edicion?.tipo === 'buzon' && (
+          <>
+            <Campo etiqueta="Enlace" value={edicion.url} onChangeText={(url) => setEdicion({ tipo: 'buzon', url })} autoCapitalize="none" keyboardType="url" maxLength={300} ayuda="Vacío = el buzón oficial de la FCQ." />
+            {edicion.url.trim() !== BUZON_FACULTAD && <Boton texto="Usar el oficial de la FCQ" variante="fantasma" icono="refresh" onPress={() => setEdicion({ tipo: 'buzon', url: BUZON_FACULTAD })} />}
+          </>
+        )}
+        {edicion?.tipo === 'contacto' && (
+          <>
+            <Text style={s.filaDetalle}>Grupo</Text>
+            {(['repres', 'ceq'] as GrupoContacto[]).map((g) => (
+              <Chip key={g} texto={TITULO_GRUPO[g]} elegido={edicion.c.grupo === g} onPress={() => setEdicion({ ...edicion, c: { ...edicion.c, grupo: g } })} />
+            ))}
+            <Campo etiqueta="Nombre" value={edicion.c.nombre} onChangeText={(nombre) => setEdicion({ ...edicion, c: { ...edicion.c, nombre } })} maxLength={80} />
+            <Campo etiqueta="Cargo (opcional)" value={edicion.c.cargo} onChangeText={(cargo) => setEdicion({ ...edicion, c: { ...edicion.c, cargo } })} maxLength={80} />
+            <Campo etiqueta="Correo (opcional)" value={edicion.c.correo} onChangeText={(correo) => setEdicion({ ...edicion, c: { ...edicion.c, correo } })} autoCapitalize="none" keyboardType="email-address" maxLength={120} />
+            <Campo etiqueta="Teléfono (opcional)" value={edicion.c.telefono} onChangeText={(telefono) => setEdicion({ ...edicion, c: { ...edicion.c, telefono } })} keyboardType="phone-pad" maxLength={30} />
+            <Campo etiqueta="Enlace (opcional)" value={edicion.c.enlace} onChangeText={(enlace) => setEdicion({ ...edicion, c: { ...edicion.c, enlace } })} autoCapitalize="none" keyboardType="url" maxLength={300} ayuda="Instagram, WhatsApp u otro; empieza con https://" />
+            {edicion.indice != null && confirmarQuitar && <Mensaje texto="¿Seguro? Deja de aparecer para todos. Tocá de nuevo para quitarlo." />}
+            {edicion.indice != null && <Boton texto={confirmarQuitar ? 'Sí, quitar' : 'Quitar este contacto'} variante="peligro" icono="trash-outline" onPress={quitar} deshabilitado={guardando} />}
+          </>
+        )}
+        <Mensaje texto={error} />
+      </Hoja>
+    </Pantalla>
+  );
+}

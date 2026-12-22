@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Carnet } from '../../components/Carnet';
+import { ContactosCeq } from '../../components/ContactosCeq';
 import { avisoCarnet } from '../../lib/textos-app';
 import { BarraProgreso } from '../../components/graficos';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -174,6 +175,8 @@ export default function Ceq() {
           />
         </Tarjeta>
       )}
+
+      <ContactosCeq />
 
       <FormSugerencia visible={sugerir} onCerrar={() => setSugerir(false)} onEnviada={misSugerencias.recargar} />
       <HojaMisSugerencias visible={verMias} lista={mias} onCerrar={() => setVerMias(false)} />
