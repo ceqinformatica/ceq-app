@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { ajustes, deFila, fijarAjustes, type AjustesReglamento } from '../lib/ajustes-reglamento';
+import { camposQueCambiaron, valoresDeReglamento, type CambioAdmin } from '../lib/historial';
 import { fijarTextos } from '../lib/textos-app';
 import { lanzar } from '../lib/errores';
 import { supabase } from '../lib/supabase';
@@ -121,4 +122,43 @@ export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'carnet'
   // Si la relectura falla, se deja lo que había: vaciar la memoria haría creer que se perdió todo.
   const { data, error: errorLeer } = await supabase.from('textos_app').select('clave, valor');
   if (!errorLeer && data) fijarTextos(data);
+}
+
+/* ---------------- Historial de cambios del panel ---------------- */
+
+/** Los últimos cambios de textos y reglamento (solo los ve un admin). Con la migración sin aplicar, falla con un error que el panel muestra. */
+export async function cargarHistorial(limite = 100): Promise<(CambioAdmin & { autor: string | null })[]> {
+  if (MODO_DEMO) {
+    await esperar(100);
+    return [];
+  }
+  const { data, error } = await supabase.from('cambios_admin').select('*').order('creado_en', { ascending: false }).order('id', { ascending: false }).limit(limite);
+  lanzar(error);
+  const filas = (data ?? []) as CambioAdmin[];
+  const ids = [...new Set(filas.map((f) => f.usuario_id).filter((x): x is string => !!x))];
+  const nombres = new Map<string, string | null>();
+  if (ids.length) {
+    const { data: ps } = await supabase.from('perfiles').select('id, nombre').in('id', ids);
+    for (const p of ps ?? []) nombres.set(p.id, p.nombre);
+  }
+  return filas.map((f) => ({ ...f, autor: f.usuario_id ? nombres.get(f.usuario_id) ?? null : null }));
+}
+
+/** Vuelve a poner lo que había antes de un cambio (solo se llama con el último de su clave). Queda en el historial. */
+export async function deshacerCambio(c: CambioAdmin): Promise<void> {
+  // Por si otro admin guardó mientras tanto: volver atrás pisaría su cambio.
+  const { data: nuevos, error: errorNuevos } = await supabase.from('cambios_admin').select('id').eq('tabla', c.tabla).eq('clave', c.clave).gt('id', c.id).limit(1);
+  lanzar(errorNuevos);
+  if (nuevos?.length) throw new Error('Hubo un cambio más nuevo mientras mirabas. Volvé a abrir el historial.');
+  if (c.tabla === 'textos_app') {
+    await guardarTextoApp(c.clave as Parameters<typeof guardarTextoApp>[0], c.antes ?? null);
+    return;
+  }
+  const valores = valoresDeReglamento(c.antes, camposQueCambiaron(c.antes, c.despues));
+  if (!valores) throw new Error('No hay valores anteriores para volver.');
+  // UPDATE y no upsert: el upsert completa lo que falta con valores por defecto y choca con la escala guardada.
+  const { data, error } = await supabase.from('reglamento_ajustes').update(valores as never).eq('id', true).select('id');
+  lanzar(error);
+  if (!data?.length) throw new Error('No se pudo volver atrás: no se encontró el reglamento.');
+  await actualizarAjustes();
 }

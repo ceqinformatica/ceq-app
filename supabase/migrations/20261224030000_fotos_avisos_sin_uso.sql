@@ -3,9 +3,9 @@ do $control$
 declare hay boolean := false;
 begin
   if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
-    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261224020000_fotos_avisos_sin_uso';
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261224030000_fotos_avisos_sin_uso';
     if hay then
-      raise exception 'La migración 20261224020000_fotos_avisos_sin_uso es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+      raise exception 'La migración 20261224030000_fotos_avisos_sin_uso es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
     end if;
   end if;
 end $control$;
@@ -14,7 +14,7 @@ end $control$;
 do $previa$ begin
   if to_regclass('public.migraciones_aplicadas') is not null and not exists (
        select 1 from public.migraciones_aplicadas where nombre = '20261224010000_avisos_con_formato') then
-    raise exception 'Primero corré 20261224010000_avisos_con_formato.sql y después esta (20261224020000_fotos_avisos_sin_uso.sql).';
+    raise exception 'Primero corré 20261224010000_avisos_con_formato.sql y después esta (20261224030000_fotos_avisos_sin_uso.sql).';
   end if;
 end $previa$;
 
@@ -75,6 +75,6 @@ grant execute on function public.fotos_aviso_sin_uso() to authenticated;
 -- control-migracion: registro
 do $control$ begin
   if to_regclass('public.migraciones_aplicadas') is not null then
-    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261224020000_fotos_avisos_sin_uso';
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261224030000_fotos_avisos_sin_uso';
   end if;
 end $control$;

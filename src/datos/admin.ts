@@ -117,7 +117,7 @@ export async function borrarAviso(id: string) {
 /**
  * Borra del almacenamiento las fotos de avisos que ya ningún aviso usa (reemplazadas, sacadas o de
  * un aviso borrado). La base decide cuáles: solo las que no aparecen en ningún aviso (publicado,
- * programado u oculto) y tienen más de un día, para no tocar una foto que otro admin está por guardar.
+ * programado u oculto) y llevan 7 días o más sin uso (así no se toca una foto que otro admin está por guardar).
  * Es una limpieza de segundo plano: si falla, no molesta a quien guarda.
  */
 export async function liberarFotosSinUso(): Promise<number> {

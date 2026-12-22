@@ -263,7 +263,7 @@ export default function Inicio() {
       {/* Firma en curso */}
       {!!datos?.firmas.length && (
         <>
-          <Seccion icono="calculator-outline" accion={{ texto: 'Ver todas', onPress: () => router.navigate('/firma') }}>Firma en curso</Seccion>
+          <Seccion icono="calculator-outline" accion={{ texto: 'Ver todas', onPress: () => router.navigate('/firma') }}>{textoApp('inicio.firma')}</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {datos.firmas.map((m, i) => {
               const c = coloresSemaforo[m.firma ? 'verde' : m.semaforo];
