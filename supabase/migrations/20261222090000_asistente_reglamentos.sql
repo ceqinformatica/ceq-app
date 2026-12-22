@@ -277,9 +277,9 @@ begin
   if v_terminos is null then return; end if;
   -- Intención de la pregunta: los pasajes armados desde las tablas de la app solo entran si la pregunta los pide,
   -- para que no desplacen al reglamento ni a la guía de trámites.
-  v_hom := v_nq ~ '(homolog|convalid|equival|reconoc|\mcambi[a-z]* (de|del|al|a) (plan|2008|2018|2026)|\m(pas|sirv|val|pierd|mud|conviene)[a-z]*.*(plan|2018|2026))';
+  v_hom := v_nq ~ '(homolog|convalid|equival|reconoc|\mcambi[a-z]* (de|del|al|a) (plan|2008|2018|2026)|\m(pas|sirv|val|pierd|mud|migr|transici|conviene|oblig|afect)[a-z]*.*(\mplan (nuevo|2008|2018|2026)\M|\mnuevo plan\M|\mal (2018|2026)\M)|\m2018\M.*\m2026\M)';
   v_planes := v_nq ~ '(correlativ|prerrequisit|requisito|nivel|semestre|habilit|cursar|malla|plan de estudio|antes de|aprobad|aprobar|desbloque|previa)';
-  v_cont := v_nq ~ '(contact|telefon|numero de (telefono|contacto|celular|whatsapp)|(correo|mail) (de|del) |comunic|hablar|representante|secretaria|whatsapp|llamar|buzon|sugerencia|queja|reclamo|presidente|ceq)';
+  v_cont := v_nq ~ '(contact|telefon|numero de (telefono|contacto|celular|whatsapp)|celular|(correo|mail) (de|del) |comunic|hablar|representante|secretaria|whatsapp|llamar|buzon|sugerencia|queja|reclamo|presidente|ceq)';
   select coalesce(array_agg(distinct m[1]), '{}') into v_anios from regexp_matches(v_nq, '\m(2008|2018|2026)\M', 'g') as m;
   -- Si la pregunta nombra un artículo ("art. 43"), los pasajes de ese artículo van primero.
   select array_agg(m[1]) into v_arts
@@ -360,7 +360,9 @@ begin
   select y.t, y.u,
     case when y.mid is null then y.c else
       y.c || coalesce((select ' Correlativas (para cursarla): ' || string_agg(rm.nombre || ' (' || pr.tipo::text || ')', ', ' order by rm.nombre)
-                       from public.prerrequisitos pr join public.materias rm on rm.id = pr.requiere_id where pr.materia_id = y.mid), ' No tiene correlativas cargadas.') end
+                       from public.prerrequisitos pr join public.materias rm on rm.id = pr.requiere_id where pr.materia_id = y.mid), ' No tiene correlativas cargadas.')
+      || coalesce(' Es correlativa de (la piden para cursar): ' || (select string_agg(dm.nombre || ' (' || pr.tipo::text || ')', ', ' order by dm.nombre)
+           from public.prerrequisitos pr join public.materias dm on dm.id = pr.materia_id where pr.requiere_id = y.mid) || '.', '') end
   from (
     select x.*, row_number() over (partition by x.k order by x.pri desc, x.na desc, x.n desc, x.nt desc, x.r desc) as rn
     from (
