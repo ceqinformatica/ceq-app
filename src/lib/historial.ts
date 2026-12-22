@@ -57,6 +57,8 @@ export function resumenAjustes(antes: unknown, despues: unknown): string {
   dif('apagadas', 'Funciones ocultas');
   dif('textos', 'Títulos');
   dif('redes', 'Redes');
+  const ordenDe = (v: unknown) => (esObjeto(v) && Array.isArray(v.orden) ? v.orden.map(String).join() : '');
+  if (ordenDe(antes) !== ordenDe(despues)) lineas.push('Orden de los servicios: cambió');
   return lineas.length ? lineas.join('\n') : 'Sin cambios visibles';
 }
 

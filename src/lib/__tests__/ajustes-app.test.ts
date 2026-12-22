@@ -78,3 +78,27 @@ test('orden de las filas: lo elegido primero, lo que falta al final, sin repetid
   assert.equal(g, null); // el orden original no se guarda
   fijarAjustesApp(null);
 });
+
+test('moverFuncion: bordes, no ordenables intercalados y ida y vuelta', async () => {
+  const { moverFuncion } = await import('../ajustes-app.ts');
+  assert.equal(moverFuncion([], 'asistente', -1), null);
+  assert.equal(moverFuncion([], 'calendario', 1), null);
+  assert.equal(moverFuncion([], 'tramites', 1), null);
+  const o = moverFuncion([], 'asistente', 1)!;
+  assert.deepEqual(o.slice(0, 2), ['finales_fechas', 'asistente']);
+  const mezclado = moverFuncion(['calendario', 'tramites', 'asistente', 'finales_fechas', 'homologaciones', 'sugerencias'], 'asistente', -1)!;
+  assert.deepEqual(mezclado, ['asistente', 'tramites', 'calendario', 'finales_fechas', 'homologaciones', 'sugerencias']);
+  const vuelta = moverFuncion(o, 'asistente', -1)!;
+  assert.equal(valorGuardable({ apagadas: [], textos: {}, redes: [], orden: vuelta }), null);
+});
+
+test('orden: ida y vuelta, datos viejos y valores que no son lista', () => {
+  fijarAjustesApp({ apagadas: ['tramites'] });
+  assert.deepEqual(ajustesApp().orden, []);
+  fijarAjustesApp({ orden: 'calendario' });
+  assert.deepEqual(ajustesApp().orden, []);
+  const g = valorGuardable({ apagadas: [], textos: {}, redes: [], orden: ['calendario', 'asistente'] });
+  fijarAjustesApp(g);
+  assert.deepEqual(ajustesApp().orden, ['calendario', 'asistente']);
+  fijarAjustesApp(null);
+});

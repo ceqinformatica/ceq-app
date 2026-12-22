@@ -42,3 +42,10 @@ test('solo se deshace lo último de cada clave y solo los campos que cambiaron',
   assert.deepEqual(v(antes, camposQueCambiaron(antes, despues)), { final_minimo: 60 });
   assert.match(resumenAjustes({ apagadas: [] }, { apagadas: ['asistente'], textos: { 'ceq.titulo': 'x' } }), /Funciones ocultas: 1 cambio\(s\)\nTítulos: 1 cambio\(s\)/);
 });
+
+test('reordenar los servicios figura en el historial', async () => {
+  const { resumenAjustes } = await import('../historial.ts');
+  assert.match(resumenAjustes({ apagadas: [] }, { apagadas: [], orden: ['calendario', 'asistente'] }), /Orden de los servicios/);
+  assert.equal(resumenAjustes({ orden: ['a', 'b'] }, { orden: ['b', 'a'] }), 'Orden de los servicios: cambió');
+  assert.equal(resumenAjustes({}, {}), 'Sin cambios visibles');
+});

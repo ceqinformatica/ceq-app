@@ -5,7 +5,7 @@ import { Interruptor } from '../../components/admin-catalogo';
 import { BarraSuperior, Boton, BotonIcono, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
 import { usarDatos } from '../../datos/usarDatos';
-import { ajustesApp, fijarAjustesApp, FUNCIONES, funcionesOrdenadas, ORDENABLES, hayTextoPropio, MAX_REDES, TEXTOS, textoApp, validarRed, validarTextoApp, valorGuardable, type AjustesApp, type IdFuncion, type IdTexto, type Red } from '../../lib/ajustes-app';
+import { ajustesApp, fijarAjustesApp, FUNCIONES, funcionesOrdenadas, moverFuncion, ORDENABLES, hayTextoPropio, MAX_REDES, TEXTOS, textoApp, validarRed, validarTextoApp, valorGuardable, type AjustesApp, type IdFuncion, type IdTexto, type Red } from '../../lib/ajustes-app';
 import { textoError } from '../../lib/errores';
 import { fijarTextos } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
@@ -55,15 +55,8 @@ export default function PersonalizarAdmin() {
   };
   const mover = (id: IdFuncion, delta: -1 | 1) => {
     const actual = ajustesApp();
-    const orden = funcionesOrdenadas();
-    const fila = orden.filter((x) => (ORDENABLES as readonly string[]).includes(x));
-    const i = fila.indexOf(id);
-    const j = i + delta;
-    if (i < 0 || j < 0 || j >= fila.length) return;
-    const a = orden.indexOf(fila[i]);
-    const b = orden.indexOf(fila[j]);
-    [orden[a], orden[b]] = [orden[b], orden[a]];
-    return guardarTodo({ ...actual, orden });
+    const orden = moverFuncion(actual.orden, id, delta);
+    return orden ? guardarTodo({ ...actual, orden }) : undefined;
   };
   const abrir = (e: Edicion) => { setError(null); setConfirmarQuitar(false); setEdicion(e); };
 

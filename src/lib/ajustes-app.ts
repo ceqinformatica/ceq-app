@@ -31,8 +31,8 @@ export const TEXTOS = [
   { id: 'ceq.tramites', grupo: 'Pestaña CEQ', donde: 'Título de la guía de trámites', defecto: 'Guía de trámites', max: 30 },
   { id: 'ceq.contacto', grupo: 'Pestaña CEQ', donde: 'Título del bloque de contacto', defecto: 'Contacto', max: 30 },
   { id: 'ceq.encuesta', grupo: 'Pestaña CEQ', donde: 'Título de la encuesta', defecto: 'Encuesta', max: 30 },
-  { id: 'carrera.titulo', grupo: 'Otras pantallas', donde: 'Título de Mi carrera', defecto: 'Mi carrera', max: 30 },
-  { id: 'agenda.titulo', grupo: 'Otras pantallas', donde: 'Título de la Agenda', defecto: 'Agenda', max: 30 },
+  { id: 'carrera.titulo', grupo: 'Otras pantallas', donde: 'Título de la pantalla Mi carrera (la pestaña de abajo no cambia)', defecto: 'Mi carrera', max: 30 },
+  { id: 'agenda.titulo', grupo: 'Otras pantallas', donde: 'Título de la pantalla Agenda (la pestaña de abajo no cambia)', defecto: 'Agenda', max: 30 },
   { id: 'perfil.titulo', grupo: 'Otras pantallas', donde: 'Título del perfil', defecto: 'Mi perfil', max: 30 },
   { id: 'perfil.seguridad', grupo: 'Otras pantallas', donde: 'Título de seguridad en el perfil', defecto: 'Seguridad', max: 30 },
   { id: 'inicio.hoy', grupo: 'Inicio', donde: 'Título de las clases de hoy', defecto: 'Hoy', max: 30 },
@@ -93,6 +93,19 @@ export const hayAjustesPropios = () => hayGuardados;
 export function funcionesOrdenadas(orden: readonly IdFuncion[] = guardados.orden): IdFuncion[] {
   const todas = FUNCIONES.map((f) => f.id);
   return [...orden.filter((id) => todas.includes(id)), ...todas.filter((id) => !orden.includes(id))];
+}
+
+/** Mueve una fila de servicios arriba o abajo entre las ordenables; devuelve el orden nuevo o null si no se puede. */
+export function moverFuncion(orden: readonly IdFuncion[], id: IdFuncion, delta: -1 | 1): IdFuncion[] | null {
+  const completo = funcionesOrdenadas(orden);
+  const fila = completo.filter((x) => (ORDENABLES as readonly string[]).includes(x));
+  const i = fila.indexOf(id);
+  const j = i + delta;
+  if (i < 0 || j < 0 || j >= fila.length) return null;
+  const a = completo.indexOf(fila[i]);
+  const b = completo.indexOf(fila[j]);
+  [completo[a], completo[b]] = [completo[b], completo[a]];
+  return completo;
 }
 
 export const funcionActiva = (id: IdFuncion): boolean => !guardados.apagadas.includes(id);
