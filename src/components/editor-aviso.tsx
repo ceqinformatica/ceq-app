@@ -77,7 +77,7 @@ export function EditorAviso({ bloques, onCambio, onError, onOcupado }: { bloques
       return null;
     }
     // Se achica en el teléfono (hasta 1600 px y menos de 3 MB): no hace falta que la persona la prepare.
-    const f = await prepararFotoAviso(a.uri, MAX_FOTO);
+    const f = await prepararFotoAviso(a.uri, a.mimeType ?? undefined, MAX_FOTO);
     return subirImagenAviso(f.uri, f.tipo);
   };
 

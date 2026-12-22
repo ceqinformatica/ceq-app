@@ -1924,24 +1924,41 @@ delete from public.avisos where id = '60000000-0000-0000-0000-0000000000f1';
 -- Se simula un almacenamiento mínimo (el stub no trae Storage) para probar qué fotos se consideran sin uso.
 create schema if not exists storage;
 create table storage.objects (bucket_id text, name text, created_at timestamptz default now());
-grant usage on schema storage to authenticated;
-grant select on storage.objects to authenticated;
-insert into storage.objects (bucket_id, name, created_at) values
-  ('avisos', 'usada-portada.jpg', now() - interval '3 days'),
-  ('avisos', 'usada-en-contenido.jpg', now() - interval '3 days'),
-  ('avisos', 'suelta.jpg', now() - interval '3 days'),
-  ('avisos', 'reciente.jpg', now()),
-  ('ventanas', 'otra-cosa.jpg', now() - interval '3 days');
-insert into public.avisos (id, titulo, cuerpo, imagen_url, publicado, contenido) values
-  ('60000000-0000-0000-0000-0000000000f2', 'Oculto con fotos', 'x', 'https://p.supabase.co/storage/v1/object/public/avisos/usada-portada.jpg', false,
-   '{"v":1,"bloques":[{"t":"imagen","url":"https://p.supabase.co/storage/v1/object/public/avisos/usada-en-contenido.jpg"}]}');
+insert into storage.objects (bucket_id, name) values
+  ('avisos', '1700000000001-portada.jpg'),
+  ('avisos', '1700000000002-contenido.jpg'),
+  ('avisos', '1700000000003-suelta.jpg'),
+  ('avisos', '1700000000004-programado.png'),
+  ('avisos', '1700000000005-ventana.webp'),
+  ('avisos', '1700000000006-texto.jpg'),
+  ('avisos', 'subida a mano.jpg'),
+  ('ventanas', '1700000000007-otra-cosa.jpg');
+insert into public.avisos (id, titulo, cuerpo, imagen_url, publicado, publicar_en, contenido) values
+  ('60000000-0000-0000-0000-0000000000f2', 'Oculto con fotos', 'x', 'https://p.supabase.co/storage/v1/object/public/avisos/1700000000001-portada.jpg?t=1', false, now(),
+   '{"v":1,"bloques":[{"t":"imagen","url":"https://p.supabase.co/storage/v1/object/public/avisos/1700000000002-contenido.jpg"}]}'),
+  ('60000000-0000-0000-0000-0000000000f3', 'Programado', 'x', 'https://p.supabase.co/storage/v1/object/public/avisos/1700000000004-programado.png', true, now() + interval '5 days', null),
+  ('60000000-0000-0000-0000-0000000000f4', 'Con enlace', 'Mirá https://p.supabase.co/storage/v1/object/public/avisos/1700000000006-texto.jpg', null, true, now(), null);
+insert into public.ventanas (titulo, imagen_url) values ('Con foto', 'https://p.supabase.co/storage/v1/object/public/avisos/1700000000005-ventana.webp');
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
-select pg_temp.debe_ser('solo la foto suelta y vieja se considera sin uso', (select count(*) from public.fotos_aviso_sin_uso() n where n = 'suelta.jpg'), 1);
-select pg_temp.debe_ser('las usadas, las recientes y las de otro bucket no', (select count(*) from public.fotos_aviso_sin_uso()), 1);
+select pg_temp.debe_ser('recién detectada: todavía no se borra nada', (select count(*) from public.fotos_aviso_sin_uso()), 0);
+reset role;
+select pg_temp.debe_ser('solo se anota la suelta (sin uso)', (select count(*) from public.fotos_aviso_sin_uso_desde), 1);
+select pg_temp.debe_ser('es la foto suelta', (select count(*) from public.fotos_aviso_sin_uso_desde where nombre = '1700000000003-suelta.jpg'), 1);
+-- Pasan 8 días sin uso: ahora sí se puede borrar. Una que vuelve a usarse deja de contar.
+update public.fotos_aviso_sin_uso_desde set desde = now() - interval '8 days';
+insert into public.fotos_aviso_sin_uso_desde (nombre, desde) values ('1700000000002-contenido.jpg', now() - interval '30 days');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('a los 8 días la suelta se devuelve y la que volvió a usarse no', (select count(*) from public.fotos_aviso_sin_uso() n where n = '1700000000003-suelta.jpg'), 1);
+select pg_temp.debe_ser('solo una', (select count(*) from public.fotos_aviso_sin_uso()), 1);
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select pg_temp.debe_fallar('Beto no pide las fotos sin uso', 'select * from public.fotos_aviso_sin_uso()');
+select pg_temp.debe_fallar('Beto no lee la tabla de control', 'select * from public.fotos_aviso_sin_uso_desde');
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no pide las fotos sin uso', 'select * from public.fotos_aviso_sin_uso()');
 reset role;
-delete from public.avisos where id = '60000000-0000-0000-0000-0000000000f2';
+delete from public.avisos where id in ('60000000-0000-0000-0000-0000000000f2', '60000000-0000-0000-0000-0000000000f3', '60000000-0000-0000-0000-0000000000f4');
+delete from public.ventanas where titulo = 'Con foto';
+delete from public.fotos_aviso_sin_uso_desde;
 drop schema storage cascade;
 
 -- Todas las tablas públicas tienen RLS ------------------------------
