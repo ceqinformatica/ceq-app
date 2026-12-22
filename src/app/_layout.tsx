@@ -93,7 +93,9 @@ function useNotificaciones(uid: string | null, lista: boolean) {
  * monta la app y las ondas se van. Así las transiciones funcionan desde que la app empieza a cargar.
  */
 function Navegacion() {
-  const { cargando } = useSesion();
+  const { cargando, sesion } = useSesion();
+  // Los ajustes del reglamento se piden ya durante el arranque (antes de que Inicio calcule la firma).
+  useAjustesReglamento(sesion?.user.id ?? null);
   const [arranqueVisto, setArranqueVisto] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setArranqueVisto(true), DURACION_ARRANQUE);
@@ -133,8 +135,8 @@ function Navegacion() {
   }, [listo, fase, ola]);
   const oscuro = esquemaActual() === 'oscuro';
   return (
-    <View style={{ flex: 1 }}>
-      {fase === 'arranque' ? <Arranque /> : <NavegacionInterna arranqueVisto />}
+    <View style={{ flex: 1, overflow: 'hidden' }}>
+      {fase === 'arranque' ? <Arranque /> : <NavegacionInterna arranqueVisto recorridoVisible={fase === 'fin'} />}
       {fase !== 'fin' && <OlaTransicion ola={ola} activa colores={oscuro ? COLORES_OLA_OSCURO : COLORES_OLA} />}
     </View>
   );
@@ -142,7 +144,7 @@ function Navegacion() {
 
 const COLORES_OLA_OSCURO = ['#2878A8', '#163248', '#0A1620'] as const;
 
-function NavegacionInterna({ arranqueVisto }: { arranqueVisto: boolean }) {
+function NavegacionInterna({ arranqueVisto, recorridoVisible }: { arranqueVisto: boolean; recorridoVisible: boolean }) {
   const { fijarSoloClaro } = useTema();
   const { cargando, sesion, perfil, errorPerfil, bloqueado, recargarPerfil } = useSesion();
   // Acceso (sin sesión) y bloqueo van siempre en claro, como la maqueta. Antes de dibujar, para que no parpadee.
@@ -151,7 +153,6 @@ function NavegacionInterna({ arranqueVisto }: { arranqueVisto: boolean }) {
     fijarSoloClaro(soloClaro);
   }, [soloClaro, fijarSoloClaro]);
   // Recién con las pantallas montadas (después del arranque) se puede abrir la de una notificación.
-  useAjustesReglamento(sesion?.user.id ?? null);
   useNotificaciones(sesion?.user.id ?? null, !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id));
 
   // La animación de arranque se ve al menos un momento, aunque la sesión cargue al toque.
@@ -217,7 +218,7 @@ function NavegacionInterna({ arranqueVisto }: { arranqueVisto: boolean }) {
       <Stack.Screen name="auth/restablecer" />
     </Stack>
     {/* Ventanitas de bienvenida: la primera vez que la cuenta entra (o al pedirlo desde el perfil). */}
-    {conCarrera && <Recorrido />}
+    {conCarrera && recorridoVisible && <Recorrido />}
     </>
   );
 }
