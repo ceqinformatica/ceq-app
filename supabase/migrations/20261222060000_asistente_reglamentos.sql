@@ -22,11 +22,11 @@ end $control$;
 -- Se puede volver a ejecutar sin pisar lo que se editó en el panel.
 -- =============================================================
 
--- 1. Texto sin tildes ni mayúsculas (y con -ciones/-siones en singular), para que
+-- 1. Texto sin tildes ni mayúsculas, con los signos cambiados por espacios ("Art.72", "73º") y con -ciones/-siones en singular, para que
 --    "matricula" encuentre "matrícula" y "obligacion" encuentre "obligaciones".
 create or replace function public.asistente_normalizar(p_texto text) returns text
 language sql immutable parallel safe
-as $$ select regexp_replace(translate(lower(normalize(p_texto, NFC)), 'áéíóúüàèìòùâêîôûñ', 'aeiouuaeiouaeioun'), '([cs]i)ones\y', '\1on', 'g') $$;
+as $$ select regexp_replace(regexp_replace(translate(lower(normalize(p_texto, NFC)), 'áéíóúüàèìòùâêîôûñ', 'aeiouuaeiouaeioun'), '[^a-z0-9]+', ' ', 'g'), '([cs]i)ones\y', '\1on', 'g') $$;
 
 -- 2. Documentos (editables por el admin).
 create table if not exists public.asistente_documentos (
@@ -67,17 +67,19 @@ declare
   v_n integer := 0;
   v_pos integer;
   v_corte integer;
+  v_art text;
 begin
   select texto into v_texto from public.asistente_documentos where id = p_documento;
   delete from public.asistente_fragmentos where documento_id = p_documento;
   if v_texto is null then return; end if;
 
   -- Cada artículo empieza un pasaje nuevo, aunque el texto venga sin líneas en blanco.
-  v_texto := regexp_replace(replace(v_texto, E'\r', ''), E'\n[ \t]*(Art(\\.|ículo|iculo)[ \t]*[0-9])', E'\n\n\\1', 'gi');
+  v_texto := regexp_replace(replace(v_texto, E'\r', ''), E'\n[ \t]*((Art\\.|ART\\.|Artículo|ARTÍCULO|Articulo)[ \t]*[0-9])', E'\n\n\\1', 'g');
 
   foreach v_parrafo in array regexp_split_to_array(v_texto, E'\n[ \t]*\n') loop
     v_parrafo := btrim(v_parrafo);
     continue when v_parrafo = '';
+    v_art := (regexp_match(v_parrafo, '^(Art(\.|ículo|iculo)\s*[0-9]+[º°.]?)', 'i'))[1];
     -- Un párrafo larguísimo se corta en un salto de línea, un punto o un espacio cerca de los
     -- 1500 caracteres, y el pasaje siguiente repite las últimas ~150 letras para no perder el hilo.
     while char_length(v_parrafo) > 1500 loop
@@ -102,6 +104,8 @@ begin
       v_n := v_n + 1;
       insert into public.asistente_fragmentos (documento_id, orden, texto) values (p_documento, v_n, btrim(left(v_parrafo, v_corte)));
       v_parrafo := btrim(substr(v_parrafo, v_corte - 150 + 1));
+      -- Los pasajes que siguen dicen de qué artículo son.
+      if v_art is not null then v_parrafo := '(' || v_art || ', continuación) ' || v_parrafo; end if;
     end loop;
     continue when v_parrafo = '';
     if v_acum <> '' and char_length(v_acum) + char_length(v_parrafo) + 2 > 1200 then
@@ -244,8 +248,8 @@ begin
   return query
   select x.t, x.u, x.c from (
     select d.titulo as t, d.fuente_url as u, f.texto as c,
-      (select count(*) from unnest(v_terminos) w where f.tsv @@ to_tsquery('spanish', w))
-        + (select count(*) from unnest(v_terminos) w where to_tsvector('spanish', public.asistente_normalizar(d.titulo)) @@ to_tsquery('spanish', w)) as n,
+      (select count(*) from unnest(v_terminos) w where f.tsv @@ to_tsquery('spanish', w)) as n,
+      (select count(*) from unnest(v_terminos) w where to_tsvector('spanish', public.asistente_normalizar(d.titulo)) @@ to_tsquery('spanish', w)) as nt,
       ts_rank_cd(f.tsv, v_q, 1) as r
     from public.asistente_fragmentos f
     join public.asistente_documentos d on d.id = f.documento_id
@@ -253,6 +257,7 @@ begin
     union all
     select 'Guía de trámites: ' || tr.nombre, tr.fuente_url, left(tr.contenido, 1800),
       (select count(*) from unnest(v_terminos) w where to_tsvector('spanish', public.asistente_normalizar(tr.contenido)) @@ to_tsquery('spanish', w)),
+      0::bigint,
       ts_rank_cd(to_tsvector('spanish', public.asistente_normalizar(tr.contenido)), v_q, 1)
     from (
       select t2.nombre, t2.fuente_url,
@@ -264,7 +269,7 @@ begin
     ) tr
     where to_tsvector('spanish', public.asistente_normalizar(tr.contenido)) @@ v_q
   ) x
-  order by x.n desc, x.r desc
+  order by x.n desc, x.nt desc, x.r desc
   limit least(greatest(coalesce(p_limite, 6), 1), 10);
 end;
 $$;
@@ -289,6 +294,17 @@ end;
 $$;
 revoke all on function public.asistente_resumen() from public, anon;
 grant execute on function public.asistente_resumen() to authenticated;
+
+-- Borra todos los días (00:20 de Paraguay) las consultas de más de 90 días, solo donde existe pg_cron.
+create or replace function public.asistente_limpiar() returns void
+language sql security definer set search_path = public, pg_temp
+as $$ delete from public.asistente_consultas where creada_en < now() - interval '90 days' $$;
+revoke all on function public.asistente_limpiar() from public, anon, authenticated;
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('ceq-asistente-limpieza', '20 3 * * *', 'select public.asistente_limpiar()');
+  end if;
+end $$;
 
 -- 8. Documento inicial: resumen de los artículos del régimen académico que ya usa la app.
 insert into public.asistente_documentos (clave, titulo, categoria, fuente_url, texto, orden) values
@@ -338,7 +354,7 @@ Otros datos útiles
 - Art. 38: resultados de parciales en máximo 15 días calendario.
 
 Recursar — Art. 45
-- Art. 45: quien no logró la firma (parciales, regularización o recuperación) debe recursar, conservando el promedio de prácticas.
+- Art. 45: quien no logró la firma (parciales, regularización o recuperación) debe recursar, conservando el promedio de prácticas (laboratorio), no así la asistencia a clases teóricas.
 $texto$, 10)
 on conflict (clave) do nothing;
 

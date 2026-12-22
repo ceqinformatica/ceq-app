@@ -19,7 +19,7 @@ export async function preguntarAlAsistente(pregunta: string): Promise<RespuestaA
       fuentes: [{ n: 1, titulo: 'Régimen Académico FCQ (Res. CSU 0108-00-2024)', url: 'https://www.qui.una.py/', texto: 'Parciales — Art. 35, 40, 41. Puede faltar a 1 parcial teórico sin justificar y rinde "regularización".' }],
     };
   }
-  const { data, error } = await conLimite(supabase.functions.invoke('preguntar-reglamento', { body: { pregunta } }), 40000);
+  const { data, error } = await conLimite(supabase.functions.invoke('preguntar-reglamento', { body: { pregunta } }), 45000);
   if (error) {
     // Un 400 trae el motivo en el cuerpo (pregunta muy corta o larga).
     const ctx = (error as { context?: unknown }).context;

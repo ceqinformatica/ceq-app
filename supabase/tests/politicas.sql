@@ -444,6 +444,17 @@ insert into public.asistente_documentos (clave, titulo, texto) values ('doc-pdf'
 select pg_temp.debe_ser('con saltos simples los pasajes empiezan en un artículo', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-pdf' and f.texto !~ '^Art\. '), 0);
 select pg_temp.debe_ser('con saltos simples se parte en varios pasajes', (select (count(*) >= 3)::int from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-pdf'), 1);
 delete from public.asistente_documentos where clave in ('doc-titulo', 'doc-pdf');
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-n3', 'Resolución de prueba de números', E'Art.72 Las constancias se piden en Mesa de Entrada.\nArt. 73º Los plazos se cuentan en días hábiles según la Res. 0108-00-2024.');
+select pg_temp.debe_ser('"Art.72" pegado se encuentra', (select (count(*) >= 1)::int from public.asistente_buscar('¿qué dice el art. 72?') where doc_titulo = 'Resolución de prueba de números'), 1);
+select pg_temp.debe_ser('"73º" se encuentra', (select (count(*) >= 1)::int from public.asistente_buscar('artículo 73') where doc_titulo = 'Resolución de prueba de números'), 1);
+select pg_temp.debe_ser('el año de una resolución se encuentra', (select (count(*) >= 1)::int from public.asistente_buscar('resolución 2024') where doc_titulo = 'Resolución de prueba de números'), 1);
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-n2', 'Disposición sobre embarazo', 'La estudiante embarazada puede solicitar reprogramar parciales y finales presentando un certificado médico.');
+select pg_temp.debe_ser('el pasaje que responde gana al título de otro documento', (select count(*) from (select doc_titulo from public.asistente_buscar('¿Puedo reprogramar parciales y finales si estoy embarazada?') limit 1) q where doc_titulo = 'Disposición sobre embarazo'), 1);
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-n6', 'Artículo largo', 'Art. 5 ' || repeat('Las condiciones generales se aplican a todos los estudiantes. ', 60));
+select pg_temp.debe_ser('un artículo largo se parte en varios pasajes', (select (count(*) >= 3)::int from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-n6'), 1);
+select pg_temp.debe_ser('los pasajes de un artículo largo dicen de qué artículo son', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-n6' and f.texto !~ '^(Art\. 5 |\(Art\. 5, continuación\))'), 0);
+delete from public.asistente_documentos where clave in ('doc-n2', 'doc-n3', 'doc-n6');
+select pg_temp.debe_ser('la limpieza borra solo lo viejo', (select count(*) from (select public.asistente_limpiar()) q), 1);
 delete from public.asistente_documentos where clave = 'doc-largo';
 select pg_temp.debe_ser('al borrar el documento se borran sus pasajes', (select count(*) from public.asistente_fragmentos f where not exists (select 1 from public.asistente_documentos d where d.id = f.documento_id)), 0);
 update public.asistente_ajustes set limite_usuario = 2, limite_total = 3;
