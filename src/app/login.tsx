@@ -5,7 +5,8 @@ import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BotonProveedor } from '../components/BotonProveedor';
 import { EnlacesLegales } from '../components/EnlacesLegales';
-import { movimientoReducido } from '../components/movimiento';
+import { Aparecer, movimientoReducido } from '../components/movimiento';
+import { Flota, Resorte, Sacudir } from '../components/AnimacionesAcceso';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
 import { NOMBRE_PROVEEDOR, problemaRegistro, type ModoAcceso, type Proveedor } from '../lib/acceso';
@@ -189,19 +190,19 @@ export default function Login() {
           <View style={[est.portada, { paddingTop: insets.top + espacio.xxl }]}>
             <Regla estilo={{ top: '30%' }} />
             <View style={{ alignItems: 'center' }}>
-              <LogoAcceso tamano={112} />
-              <Text style={est.marca} accessibilityRole="header">Portal CEQ</Text>
-              <Text style={est.nombre}>Centro de Estudiantes de Química</Text>
-              <Text style={est.lema}>Tu vida académica en la FCQ, en un solo lugar.</Text>
+              <Resorte><Flota><LogoAcceso tamano={112} /></Flota></Resorte>
+              <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal CEQ</Text></Aparecer>
+              <Aparecer retraso={230} distancia={14}><Text style={est.nombre}>Centro de Estudiantes de Química</Text></Aparecer>
+              <Aparecer retraso={320} distancia={14}><Text style={est.lema}>Tu vida académica en la FCQ, en un solo lugar.</Text></Aparecer>
             </View>
           </View>
           <View style={{ backgroundColor: fondos.cabeceraAcceso, flexGrow: 1 }}>
             <View style={[est.pie, { paddingBottom: insets.bottom + espacio.xl }]}>
               <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: espacio.s }}>
                 {avisoConfig}
-                <Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} />
-                <Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} />
-                <EnlacesLegales />
+                <Aparecer retraso={380} distancia={20}><Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} /></Aparecer>
+                <Aparecer retraso={460} distancia={20}><Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} /></Aparecer>
+                <Aparecer retraso={540} distancia={12}><EnlacesLegales /></Aparecer>
               </View>
             </View>
           </View>
@@ -384,14 +385,16 @@ export default function Login() {
             <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
               <Ionicons name="arrow-back" size={24} color={colores.marinoOscuro} />
             </Pressable>
-            <Text style={est.titulo} accessibilityRole="header">{titulo}</Text>
-            <Text style={est.sub}>{sub}</Text>
+            <Aparecer retraso={380} distancia={14}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
+            <Aparecer retraso={440} distancia={14}><Text style={est.sub}>{sub}</Text></Aparecer>
           </View>
           <View style={{ flexGrow: 1, backgroundColor: fondos.superficieBlanca }}>
             <View style={[est.cuerpo, { paddingBottom: insets.bottom + espacio.xl }]}>
               <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
                 {avisoConfig}
-                {cuerpo}
+                <Aparecer retraso={420} distancia={28}>
+                  <Sacudir disparo={error}>{cuerpo}</Sacudir>
+                </Aparecer>
                 <EnlacesLegales />
               </View>
             </View>
