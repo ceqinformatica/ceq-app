@@ -7,7 +7,8 @@ import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { BotonGlosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { CampoAsistencia, type EstadoPendiente } from '../../components/asistencia-porcentaje';
+import { AsistenciaConteo } from '../../components/asistencia-conteo';
+import type { EstadoPendiente } from '../../components/asistencia-porcentaje';
 import { Confirmacion } from '../../components/Confirmacion';
 import { aplicarDeshacer, borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { pasoAntesDeCambiar, planDeshacer, type CopiaFirma } from '../../lib/deshacer-firma';
@@ -796,10 +797,10 @@ export default function DetalleMateria() {
               <Tarjeta estilo={{ marginTop: espacio.m, paddingBottom: 0 }}>
                 <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, marginBottom: espacio.s }]}>Asistencia</Text>
                 {!soloLab && (
-                  <CampoAsistencia key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('teoria')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
+                  <AsistenciaConteo key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('teoria')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
                 )}
                 {conLab && (
-                  <CampoAsistencia key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('laboratorio')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
+                  <AsistenciaConteo key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('laboratorio')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
                 )}
               </Tarjeta>
             );
