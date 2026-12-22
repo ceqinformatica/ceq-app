@@ -1,7 +1,7 @@
 -- Carga el texto completo del Reglamento (Res. CSU 0108-00-2024) como documento del asistente.
 -- Se puede editar luego desde Admin > Asistente. Fuente: PDF oficial (escaneado, transcrito con OCR y revisado).
 insert into public.asistente_documentos (clave,titulo,categoria,fuente_url,texto,publicado,orden)
-values ('regimen-academico-completo','Reglamento del Régimen Académico (Res. CSU 0108-00-2024), texto completo','reglamento',
+values ('regimen-academico-completo','Reglamento del Régimen Académico (Res. CSU 0108-00-2024), texto completo','Reglamento',
 'https://www.qui.una.py/wp-content/uploads/2024/06/Resol-108_00_2024-ACTUALIZA_Reglamento-regimen-academico-2.pdf',
 $reg$REGLAMENTO DEL RÉGIMEN ACADÉMICO DE LAS CARRERAS DE GRADO DE LA FCQ-UNA (Resolución CSU N° 0108-00-2024, vigente desde el 14 de febrero de 2024).
 Transcripción del PDF oficial escaneado. Donde el escaneo no se lee bien figura [ilegible]; consultá el PDF oficial antes de decidir. Cifras, porcentajes y plazos fueron comparados contra el original.
