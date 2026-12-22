@@ -266,19 +266,20 @@ declare
   v_relleno constant text[] := array['cuantas','cuantos','cuanto','cuanta','veces','puedo','puede','pueden','podes','podria','necesito','necesita',
     'quiero','quiere','debo','debe','hacer','hago','cual','cuales','donde','cuando','tengo','tiene','tener','sobre','dice','segun','hay','esta','esto',
     'estoy','como','para','por','con','los','las','una','uno','del','que','mas','muy','ser','son','fue','art','articulo','dime','decime','favor',
-    'pasame','dame','dar','podrias','quisiera','saber','materia','materias','carrera','carreras','plan','nivel'];
+    'pasame','dame','dar','podrias','quisiera','saber','materia','materias','plan','nivel'];
 begin
   v_nq := public.asistente_normalizar(left(coalesce(p_pregunta, ''), 500));
   -- Hasta 25 palabras distintas (los números romanos de las materias, "I", "II"…, cuentan).
-  select (array_agg(distinct w))[1:25] into v_terminos
-  from regexp_split_to_table(v_nq, '[^a-z0-9]+') as w
-  where (char_length(w) >= 3 or w ~ '^[0-9]+$' or w ~ '^(i|ii|iii|iv|v|vi)$') and not (w = any (v_relleno));
+  select (array_agg(z.w order by z.o))[1:25] into v_terminos
+  from (select t.w, min(t.o) as o from regexp_split_to_table(v_nq, '[^a-z0-9]+') with ordinality as t(w, o)
+        where (char_length(t.w) >= 3 or t.w ~ '^[0-9]+$' or t.w ~ '^(i|ii|iii|iv|v|vi)$') and not (t.w = any (v_relleno))
+        group by t.w) z;
   if v_terminos is null then return; end if;
   -- Intención de la pregunta: los pasajes armados desde las tablas de la app solo entran si la pregunta los pide,
   -- para que no desplacen al reglamento ni a la guía de trámites.
-  v_hom := v_nq ~ '(homolog|convalid|equival|reconoc|cambi)';
-  v_planes := v_nq ~ '(correlativ|prerrequisit|requisito|nivel|semestre|habilit|cursar|malla|plan de estudio)';
-  v_cont := v_nq ~ '(contact|telefon|numero|correo|mail|comunic|hablar|representante|secretaria|whatsapp|llamar|buzon|sugerencia|queja|reclamo|presidente|ceq)';
+  v_hom := v_nq ~ '(homolog|convalid|equival|reconoc|\mcambi[a-z]* (de|del|al|a) (plan|2008|2018|2026)|\m(pas|sirv|val|pierd|mud|conviene)[a-z]*.*(plan|2018|2026))';
+  v_planes := v_nq ~ '(correlativ|prerrequisit|requisito|nivel|semestre|habilit|cursar|malla|plan de estudio|antes de|aprobad|aprobar|desbloque|previa)';
+  v_cont := v_nq ~ '(contact|telefon|numero de (telefono|contacto|celular|whatsapp)|(correo|mail) (de|del) |comunic|hablar|representante|secretaria|whatsapp|llamar|buzon|sugerencia|queja|reclamo|presidente|ceq)';
   select coalesce(array_agg(distinct m[1]), '{}') into v_anios from regexp_matches(v_nq, '\m(2008|2018|2026)\M', 'g') as m;
   -- Si la pregunta nombra un artículo ("art. 43"), los pasajes de ese artículo van primero.
   select array_agg(m[1]) into v_arts
@@ -318,13 +319,13 @@ begin
     select 'Homologación del plan 2018 al plan 2026', null,
       'Homologación, convalidación y equivalencia de materias al cambiarse del plan 2018 al plan 2026 (cambio de plan, qué materias se reconocen, qué se pierde, qué te habilitan): la FCQ todavía no publicó la tabla oficial de equivalencias entre el plan 2018 y el plan 2026' ||
         coalesce(' para estas carreras: ' || sc.lista, '') || ', así que no se puede saber qué materias se reconocen hasta que la publique. Las equivalencias que sí hay son del plan 2008 al 2018. Consultalo en Secretaría Académica. El CEQ la carga en la app cuando salga.',
-      null::uuid, 'avi', case when v_hom and v_nq ~ '(2026|plan)' then 1 else 0 end
+      null::uuid, 'avi', case when v_hom and ('2026' = any (v_anios) or (cardinality(v_anios) = 0 and v_nq ~ '\mplanes?\M')) then 1 else 0 end
     from (select (select string_agg(ca.nombre, ', ' order by ca.nombre) from public.carreras ca
                   where ca.activa and not exists (select 1 from public.homologaciones h where h.publicado and upper(h.carrera) = upper(ca.sigla)
                     and regexp_replace(h.plan_origen, '\D', '', 'g') = '2018' and regexp_replace(h.plan_destino, '\D', '', 'g') = '2026')) as lista,
                  exists (select 1 from public.homologaciones h where h.publicado
                     and regexp_replace(h.plan_origen, '\D', '', 'g') = '2018' and regexp_replace(h.plan_destino, '\D', '', 'g') = '2026') as hay) sc
-    where v_hom and (sc.lista is not null or not sc.hay)
+    where v_hom and (cardinality(v_anios) = 0 or '2026' = any (v_anios)) and (sc.lista is not null or not sc.hay)
     union all
     -- Contactos de los representantes y del CEQ (los carga el panel)
     select 'Contacto: ' || coalesce(nullif(e->>'nombre', ''), 'sin nombre'),
