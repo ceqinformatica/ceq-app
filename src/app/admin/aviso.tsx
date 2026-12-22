@@ -15,6 +15,9 @@ import { EditorAviso } from '../../components/editor-aviso';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/avisos'));
 
+/** Texto simple del aviso (notificación, lista y celulares viejos). Un afiche sin texto usa su título. */
+const cuerpoDe = (c: ContenidoAviso, titulo: string) => aTextoPlano(c).trim() || titulo.trim();
+
 /** Saca los espacios de sobra de cada parte antes de guardar. */
 function limpiar(bloques: BloqueAviso[]): ContenidoAviso {
   return {
@@ -43,6 +46,7 @@ export default function EditarAviso() {
   const [notificar, setNotificar] = useState(true);
   const [visible, setVisible] = useState(true);
   const [guardando, setGuardando] = useState(false);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
   const [confirmarBorrar, setConfirmarBorrar] = useState(false);
   // Publicar ya con notificación le llega a mucha gente: se confirma con el alcance a la vista.
   const [confirmarPublicar, setConfirmarPublicar] = useState(false);
@@ -90,7 +94,7 @@ export default function EditarAviso() {
   const validar = () => {
     setError(null);
     const contenido = limpiar(bloques);
-    const e = validarContenido(contenido) ?? validarMensaje(titulo, aTextoPlano(contenido), { limiteCuerpo: LIMITE_AVISO });
+    const e = validarContenido(contenido) ?? validarMensaje(titulo, cuerpoDe(contenido, titulo), { limiteCuerpo: LIMITE_AVISO });
     if (e) {
       setError(e);
       return null;
@@ -112,7 +116,7 @@ export default function EditarAviso() {
     setGuardando(true);
     try {
       await guardarAviso(id ?? null, {
-        titulo: titulo.trim(), cuerpo: aTextoPlano(contenido), imagen_url: portadaDe(contenido), contenido, notificar, publicado: visible, publicar_en: publicarEn, carrera_id: carrera,
+        titulo: titulo.trim(), cuerpo: cuerpoDe(contenido, titulo), imagen_url: portadaDe(contenido), contenido, notificar, publicado: visible, publicar_en: publicarEn, carrera_id: carrera,
       });
       volver();
     } catch (err) {
@@ -166,7 +170,7 @@ export default function EditarAviso() {
         placeholder="Ej.: Asamblea general del CEQ"
         ayuda={titulo.length > TITULO_RECOMENDADO ? 'En la notificación se puede cortar: mejor un título corto.' : undefined}
       />
-      <EditorAviso bloques={bloques} onCambio={setBloques} onError={setError} />
+      <EditorAviso bloques={bloques} onCambio={setBloques} onError={setError} onOcupado={setSubiendoFoto} />
 
       <SelectorCarrera carreras={carreras} valor={carrera} onCambio={setCarrera} mostrarAlcance={notificar} />
 
@@ -192,7 +196,7 @@ export default function EditarAviso() {
         )}
       </Tarjeta>
 
-      {notificar && !sinReenvio && <VistaPrevia titulo={titulo} cuerpo={aTextoPlano({ v: 1, bloques })} />}
+      {notificar && !sinReenvio && <VistaPrevia titulo={titulo} cuerpo={cuerpoDe({ v: 1, bloques }, titulo)} />}
 
       <Mensaje texto={error} />
       <Boton
@@ -213,6 +217,7 @@ export default function EditarAviso() {
           setConfirmarPublicar(true);
         }}
         cargando={guardando}
+        deshabilitado={subiendoFoto}
       />
       <Confirmacion
         visible={confirmarPublicar}

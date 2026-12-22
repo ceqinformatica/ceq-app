@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  alternarNegrita, aTextoPlano, COLORES_AVISO, desdeTextoPlano, leerContenido, MAX_BLOQUES, moverBloque, PALETA_AVISO, partirNegritas, portadaDe, validarContenido,
+  alternarNegrita, partirLargo, aTextoPlano, COLORES_AVISO, desdeTextoPlano, leerContenido, MAX_BLOQUES, moverBloque, PALETA_AVISO, partirNegritas, portadaDe, validarContenido,
   type ContenidoAviso,
 } from '../aviso-formato.ts';
 
@@ -59,7 +59,10 @@ test('texto plano para la notificación y la lista: sin marcas, con listas y bot
 
 test('negritas: pares, sin cerrar y alternar', () => {
   assert.deepEqual(partirNegritas('a **b** c'), [{ texto: 'a ', negrita: false }, { texto: 'b', negrita: true }, { texto: ' c', negrita: false }]);
-  assert.deepEqual(partirNegritas('a **b'), [{ texto: 'a ', negrita: false }, { texto: '**b', negrita: false }]);
+  assert.deepEqual(partirNegritas('a **b'), [{ texto: 'a **b', negrita: false }]);
+  assert.deepEqual(partirNegritas('Hola a todos **'), [{ texto: 'Hola a todos **', negrita: false }]);
+  assert.equal(alternarNegrita('corto', 10, 20).texto, 'corto');
+  assert.equal(alternarNegrita('**a** y **b**', 0, 13).texto, '****a** y **b****');
   assert.equal(alternarNegrita('hola mundo', 5, 10).texto, 'hola **mundo**');
   assert.equal(alternarNegrita('hola **mundo**', 7, 12).texto, 'hola mundo');
   assert.equal(alternarNegrita('hola **mundo**', 5, 14).texto, 'hola mundo');
@@ -70,7 +73,8 @@ test('validarContenido: pide lo que falta con palabras simples', () => {
   assert.match(validarContenido({ v: 1, bloques: [] })!, /Escribí algo/);
   assert.match(validarContenido({ v: 1, bloques: [{ t: 'titulo', texto: ' ' }] })!, /vacío/);
   assert.match(validarContenido({ v: 1, bloques: [{ t: 'texto', texto: 'x' }, { t: 'boton', texto: 'Ir', url: 'http://x' }] })!, /https/);
-  assert.match(validarContenido({ v: 1, bloques: [{ t: 'imagen', url: 'https://x.test/a.jpg' }] })!, /texto/);
+  assert.equal(validarContenido({ v: 1, bloques: [{ t: 'imagen', url: 'https://x.test/a.jpg' }] }), null);
+  assert.match(validarContenido({ v: 1, bloques: [{ t: 'separador' }] })!, /texto/);
   assert.equal(validarContenido({ v: 1, bloques: [{ t: 'texto', texto: 'Hola' }] }), null);
   const muchos = Array.from({ length: MAX_BLOQUES + 1 }, () => ({ t: 'separador' as const }));
   assert.match(validarContenido({ v: 1, bloques: muchos })!, /hasta/);
@@ -86,4 +90,24 @@ test('moverBloque no se sale de la lista', () => {
   assert.deepEqual(moverBloque([1, 2, 3], 0, -1), [1, 2, 3]);
   assert.deepEqual(moverBloque([1, 2, 3], 0, 1), [2, 1, 3]);
   assert.deepEqual(moverBloque([1, 2, 3], 2, 1), [1, 2, 3]);
+});
+
+test('un aviso viejo largo no se recorta: se parte en varias partes', () => {
+  const largo = 'palabra '.repeat(600).trim(); // 4799 letras
+  const c = desdeTextoPlano(largo);
+  assert.ok(c.bloques.length >= 2);
+  assert.equal(c.bloques.map((b) => (b as { texto: string }).texto).join(' '), largo);
+  assert.ok(partirLargo('x'.repeat(7000)).every((x) => x.length <= 3000));
+});
+
+test('un afiche con título se puede publicar; demasiado texto no', () => {
+  assert.equal(validarContenido({ v: 1, bloques: [{ t: 'titulo', texto: 'Afiche' }, { t: 'imagen', url: 'https://x.test/a.jpg' }] }), null);
+  const largo: ContenidoAviso = { v: 1, bloques: Array.from({ length: 3 }, () => ({ t: 'texto' as const, texto: 'a'.repeat(2900) })) };
+  assert.match(validarContenido(largo)!, /demasiado largo/);
+});
+
+test('enlaces con usuario o clave o muy largos no valen', () => {
+  assert.equal(leerContenido({ bloques: [{ t: 'boton', texto: 'Ir', url: 'https://banco.com@malo.com/x' }] }), null);
+  const larga = `https://x.test/${'a'.repeat(1500)}`;
+  assert.equal(leerContenido({ bloques: [{ t: 'imagen', url: larga }] })!.bloques.length, 1);
 });

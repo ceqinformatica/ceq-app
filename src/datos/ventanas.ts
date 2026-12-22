@@ -68,7 +68,7 @@ export async function subirImagenPublica(bucket: 'ventanas' | 'avisos', uri: str
     const b = await new File(uri).bytes();
     cuerpo = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   }
-  const { error } = await supabase.storage.from(bucket).upload(path, cuerpo, { contentType: tipo ?? 'image/jpeg', upsert: false });
+  const { error } = await supabase.storage.from(bucket).upload(path, cuerpo, { contentType: tipo ?? 'image/jpeg', upsert: false, cacheControl: '31536000' });
   lanzar(error);
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }

@@ -1,5 +1,5 @@
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { itemsDeLista, PALETA_AVISO, partirNegritas, type BloqueAviso, type ColorAviso, type ContenidoAviso } from '../lib/aviso-formato';
@@ -35,10 +35,15 @@ export function TextoRico({ valor, estilo, negrita }: { valor: string; estilo: o
 
 function Foto({ url, pie }: { url: string; pie?: string }) {
   const [fallo, setFallo] = useState(false);
+  // Proporción real de la foto (un afiche vertical no se recorta); 4:3 hasta que se sepa.
+  const [proporcion, setProporcion] = useState(4 / 3);
+  useEffect(() => {
+    Image.getSize(url, (w, h) => { if (w > 0 && h > 0) setProporcion(Math.min(3, Math.max(0.4, w / h))); }, () => {});
+  }, [url]);
   if (fallo) return null;
   return (
     <View style={{ marginVertical: espacio.s }}>
-      <Image source={{ uri: url }} onError={() => setFallo(true)} style={{ width: '100%', aspectRatio: 4 / 3, borderRadius: radio.l, backgroundColor: fondos.tarjeta }} resizeMode="cover" accessibilityIgnoresInvertColors accessibilityLabel={pie || 'Foto del aviso'} />
+      <Image source={{ uri: url }} onError={() => setFallo(true)} style={{ width: '100%', aspectRatio: proporcion, borderRadius: radio.l, backgroundColor: fondos.tarjeta }} resizeMode="contain" accessibilityIgnoresInvertColors accessibilityLabel={pie || 'Foto del aviso'} />
       {pie ? <Text style={[texto.chico, { color: colores.textoSuave, marginTop: espacio.xs }]}>{pie}</Text> : null}
     </View>
   );

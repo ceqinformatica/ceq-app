@@ -1906,6 +1906,10 @@ insert into public.avisos (id, titulo, cuerpo, contenido) values ('60000000-0000
 select pg_temp.debe_ser('admin guarda un aviso con formato', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is not null), 1);
 select pg_temp.debe_fallar('contenido que no es un objeto', $$update public.avisos set contenido = '[1]' where id = '60000000-0000-0000-0000-0000000000f1'$$);
 select pg_temp.debe_fallar('contenido enorme', $$update public.avisos set contenido = jsonb_build_object('x', repeat('a', 70000)) where id = '60000000-0000-0000-0000-0000000000f1'$$);
+update public.avisos set cuerpo = 'Texto corregido desde un APK viejo' where id = '60000000-0000-0000-0000-0000000000f1';
+select pg_temp.debe_ser('editar solo el texto descarta el formato viejo', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is null), 1);
+update public.avisos set cuerpo = 'Otra vez', contenido = '{"v":1,"bloques":[{"t":"texto","texto":"Otra vez"}]}' where id = '60000000-0000-0000-0000-0000000000f1';
+select pg_temp.debe_ser('si el formato cambia a la par, se conserva', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is not null), 1);
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select pg_temp.debe_ser('Beto no cambia el formato de un aviso', pg_temp.filas($q$update public.avisos set contenido = null where id = '60000000-0000-0000-0000-0000000000f1'$q$), 0);
 reset role;

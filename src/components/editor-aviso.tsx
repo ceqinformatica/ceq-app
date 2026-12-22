@@ -35,7 +35,7 @@ function Colores({ valor, onCambio, obligatorio }: { valor?: ColorAviso; onCambi
   return (
     <View style={e.filaColores} accessibilityRole="radiogroup">
       {!obligatorio && (
-        <Pressable onPress={() => onCambio(undefined)} accessibilityRole="radio" accessibilityState={{ selected: !valor }} accessibilityLabel="Color normal" style={[e.punto, { backgroundColor: fondos.relleno, borderColor: !valor ? colores.marino : 'transparent' }]}>
+        <Pressable onPress={() => onCambio(undefined)} accessibilityRole="radio" hitSlop={4} accessibilityState={{ checked: !valor }} accessibilityLabel="Color normal" style={[e.punto, { backgroundColor: fondos.relleno, borderColor: !valor ? colores.marino : 'transparent' }]}>
           <Text style={{ color: colores.texto, fontFamily: fuentes.semibold, fontSize: 12 }}>Aa</Text>
         </Pressable>
       )}
@@ -44,7 +44,8 @@ function Colores({ valor, onCambio, obligatorio }: { valor?: ColorAviso; onCambi
           key={c}
           onPress={() => onCambio(c)}
           accessibilityRole="radio"
-          accessibilityState={{ selected: valor === c }}
+          hitSlop={4}
+          accessibilityState={{ checked: valor === c }}
           accessibilityLabel={PALETA_AVISO[c].nombre}
           style={[e.punto, { backgroundColor: PALETA_AVISO[c][tema].texto, borderColor: valor === c ? colores.texto : 'transparent' }]}
         />
@@ -53,15 +54,18 @@ function Colores({ valor, onCambio, obligatorio }: { valor?: ColorAviso; onCambi
   );
 }
 
-export function EditorAviso({ bloques, onCambio, onError }: { bloques: BloqueAviso[]; onCambio: (b: BloqueAviso[]) => void; onError: (m: string | null) => void }) {
+export function EditorAviso({ bloques, onCambio, onError, onOcupado }: { bloques: BloqueAviso[]; onCambio: (b: BloqueAviso[]) => void; onError: (m: string | null) => void; /** Avisa si se está subiendo una foto (para no guardar a medias). */ onOcupado?: (ocupado: boolean) => void }) {
   useTema();
   const e = estilos;
-  const [subiendo, setSubiendo] = useState(false);
+  const [subiendo, setSubiendoEstado] = useState(false);
+  const setSubiendo = (v: boolean) => { setSubiendoEstado(v); onOcupado?.(v); };
   const seleccion = useRef<Record<number, { start: number; end: number }>>({});
   const fotos = bloques.filter((b) => b.t === 'imagen').length;
 
-  const cambiar = (i: number, parche: Partial<BloqueAviso>) => onCambio(bloques.map((b, k) => (k === i ? ({ ...b, ...parche } as BloqueAviso) : b)));
-  const quitar = (i: number) => onCambio(bloques.filter((_, k) => k !== i));
+  // La selección guardada es por posición: se descarta ante cualquier cambio de la lista o del texto.
+  const cambiar = (i: number, parche: Partial<BloqueAviso>) => { if ('texto' in parche) delete seleccion.current[i]; onCambio(bloques.map((b, k) => (k === i ? ({ ...b, ...parche } as BloqueAviso) : b))); };
+  const quitar = (i: number) => { seleccion.current = {}; onCambio(bloques.filter((_, k) => k !== i)); };
+  const mover = (i: number, d: -1 | 1) => { seleccion.current = {}; onCambio(moverBloque(bloques, i, d)); };
 
   const subirFoto = async (): Promise<string | null> => {
     const r = await conSelectorPropio(() => DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png', 'image/webp'], copyToCacheDirectory: true, multiple: false }));
@@ -108,7 +112,7 @@ export function EditorAviso({ bloques, onCambio, onError }: { bloques: BloqueAvi
     }
   };
 
-  const entrada = (i: number, valor: string, onTexto: (t: string) => void, opc: { placeholder: string; etiqueta: string; multilinea?: boolean; negrita?: boolean }) => (
+  const entrada = (i: number, valor: string, onTexto: (t: string) => void, opc: { placeholder: string; etiqueta: string; multilinea?: boolean; max?: number }) => (
     <TextInput
       value={valor}
       onChangeText={onTexto}
@@ -117,7 +121,7 @@ export function EditorAviso({ bloques, onCambio, onError }: { bloques: BloqueAvi
       placeholderTextColor={colores.textoTenue}
       accessibilityLabel={opc.etiqueta}
       multiline={opc.multilinea}
-      maxLength={MAX_TEXTO_BLOQUE}
+      maxLength={opc.max ?? MAX_TEXTO_BLOQUE}
       style={[s.campo, opc.multilinea && { minHeight: 96, paddingTop: espacio.m, textAlignVertical: 'top' }]}
     />
   );
@@ -127,14 +131,15 @@ export function EditorAviso({ bloques, onCambio, onError }: { bloques: BloqueAvi
       <Seccion icono="create-outline">Contenido del aviso</Seccion>
       {bloques.length === 0 && <Text style={[texto.chico, { color: colores.textoSuave, marginBottom: espacio.m }]}>Armalo por partes: tocá abajo lo que quieras agregar (un título, un texto, una foto…).</Text>}
 
+      <View pointerEvents={subiendo ? 'none' : 'auto'}>
       {bloques.map((b, i) => (
-        <Tarjeta key={i} estilo={{ marginBottom: espacio.m }}>
+        <Tarjeta key={i} estilo={{ marginBottom: espacio.m, opacity: subiendo ? 0.5 : 1 }}>
           <View style={e.cabecera}>
             <Text style={e.tipo}>{info(b.t).nombre}</Text>
             <View style={{ flexDirection: 'row', gap: espacio.s }}>
-              <BotonIcono icono="chevron-up" etiqueta={`Subir ${info(b.t).nombre}`} onPress={() => onCambio(moverBloque(bloques, i, -1))} />
-              <BotonIcono icono="chevron-down" etiqueta={`Bajar ${info(b.t).nombre}`} onPress={() => onCambio(moverBloque(bloques, i, 1))} />
-              <BotonIcono icono="trash-outline" etiqueta={`Borrar ${info(b.t).nombre}`} onPress={() => quitar(i)} />
+              <BotonIcono icono="chevron-up" etiqueta={`Subir la parte ${i + 1} (${info(b.t).nombre})`} onPress={() => mover(i, -1)} />
+              <BotonIcono icono="chevron-down" etiqueta={`Bajar la parte ${i + 1} (${info(b.t).nombre})`} onPress={() => mover(i, 1)} />
+              <BotonIcono icono="trash-outline" etiqueta={`Borrar la parte ${i + 1} (${info(b.t).nombre})`} onPress={() => quitar(i)} />
             </View>
           </View>
 
@@ -192,7 +197,7 @@ export function EditorAviso({ bloques, onCambio, onError }: { bloques: BloqueAvi
 
           {b.t === 'boton' && (
             <>
-              {entrada(i, b.texto, (t) => cambiar(i, { texto: t }), { placeholder: 'Texto del botón. Ej.: Inscribirme', etiqueta: 'Texto del botón' })}
+              {entrada(i, b.texto, (t) => cambiar(i, { texto: t }), { placeholder: 'Texto del botón. Ej.: Inscribirme', etiqueta: 'Texto del botón', max: 60 })}
               <View style={{ height: espacio.s }} />
               <TextInput
                 value={b.url}
@@ -209,7 +214,7 @@ export function EditorAviso({ bloques, onCambio, onError }: { bloques: BloqueAvi
 
           {b.t === 'imagen' && (
             <>
-              <Image source={{ uri: b.url }} style={e.miniatura} resizeMode="cover" accessibilityIgnoresInvertColors accessibilityLabel="Foto del aviso" />
+              <Image source={{ uri: b.url }} style={e.miniatura} resizeMode="contain" accessibilityIgnoresInvertColors accessibilityLabel="Foto del aviso" />
               {entrada(i, b.pie ?? '', (t) => cambiar(i, { pie: t.slice(0, 200) }), { placeholder: 'Texto debajo de la foto (opcional)', etiqueta: 'Texto debajo de la foto' })}
               <View style={e.fila}>
                 <Chip texto={subiendo ? 'Subiendo…' : 'Cambiar foto'} icono="image-outline" onPress={subiendo ? undefined : () => void cambiarFoto(i)} />
@@ -220,6 +225,7 @@ export function EditorAviso({ bloques, onCambio, onError }: { bloques: BloqueAvi
           {b.t === 'separador' && <View style={{ height: 1, backgroundColor: colores.linea, marginVertical: espacio.s }} />}
         </Tarjeta>
       ))}
+      </View>
 
       <Text style={e.sub}>Agregar</Text>
       <View style={e.fila}>
@@ -246,6 +252,6 @@ const estilos = crearEstilos(() => ({
   nota: { ...texto.chico, color: colores.textoSuave, marginTop: espacio.s },
   fila: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: espacio.s, marginTop: espacio.s },
   filaColores: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: espacio.m },
-  punto: { width: 36, height: 36, borderRadius: radio.pill, borderWidth: 3, alignItems: 'center' as const, justifyContent: 'center' as const },
+  punto: { width: 40, height: 40, borderRadius: radio.pill, borderWidth: 3, alignItems: 'center' as const, justifyContent: 'center' as const },
   miniatura: { width: '100%' as const, aspectRatio: 4 / 3, borderRadius: radio.m, marginBottom: espacio.s, backgroundColor: fondos.tarjeta },
 }));
