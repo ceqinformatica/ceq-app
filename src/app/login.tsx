@@ -7,7 +7,7 @@ import { BotonProveedor } from '../components/BotonProveedor';
 import { EnlacesLegales } from '../components/EnlacesLegales';
 import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { Flota, Resorte, Sacudir } from '../components/AnimacionesAcceso';
-import { AZUL_PROFUNDO, CabeceraOndas } from '../components/CabeceraOndas';
+import { CELESTE_FCQ, CabeceraOndas } from '../components/CabeceraOndas';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
 import { NOMBRE_PROVEEDOR, problemaRegistro, type ModoAcceso, type Proveedor } from '../lib/acceso';
@@ -432,7 +432,7 @@ export default function Login() {
     <EvitaTeclado estilo={{ backgroundColor: fondos.superficieBlanca }}>
       <View style={{ flex: 1, overflow: 'hidden' }}>
         {/* Franja fija bajo la barra de estado: la cabecera azul se va al desplazar y la hora clara no queda sobre blanco. */}
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: AZUL_PROFUNDO, zIndex: 5 }} />
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: CELESTE_FCQ, zIndex: 5 }} />
         {capas.map((m) => {
           const entra = m === modo;
           return (

@@ -12,10 +12,11 @@ import { useReducido } from './movimiento';
  */
 
 /** Color de la franja de la barra de estado: el mismo que arranca el degradado. */
-export const AZUL_PROFUNDO = '#0B4F7C';
-const AZUL = '#1A7BB8';
-const AZUL_MEDIO = '#0F5F94';
-const CIAN = '#7CCBF2';
+export const CELESTE_FCQ = '#299DE1';
+/** Celeste más profundo (#338FCE, secundario de la FCQ) para la onda que pasa detrás del texto. */
+const CELESTE_PROFUNDO = '#338FCE';
+const CELESTE_CLARO = '#5DB8EC';
+const CELESTE_SUAVE = '#7CCBF2';
 const BLANCO = '#FFFFFF';
 
 /** Ancho del dibujo de las ondas respecto de la pantalla: sobra para poder correrlo. */
@@ -68,22 +69,22 @@ export const CabeceraOndas = memo(function CabeceraOndas({ alto, children, estil
   // Id único: en web conviven dos cabeceras durante la transición y un id repetido las mezclaría.
   const [id] = useState(() => `cab${++contador}`);
   return (
-    <View style={[{ minHeight: alto, overflow: 'hidden', backgroundColor: AZUL_PROFUNDO }, estilo]}>
+    <View style={[{ minHeight: alto, overflow: 'hidden', backgroundColor: CELESTE_FCQ }, estilo]}>
       <Svg width="100%" height="100%" style={[StyleSheet.absoluteFill, { flexShrink: 0 }]} preserveAspectRatio="none" viewBox="0 0 100 100">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0.2" y2="1">
-            <Stop offset="0" stopColor={AZUL_PROFUNDO} />
-            <Stop offset="0.6" stopColor={AZUL_MEDIO} />
-            <Stop offset="1" stopColor={AZUL} />
+            <Stop offset="0" stopColor={CELESTE_FCQ} />
+            <Stop offset="0.6" stopColor={CELESTE_FCQ} />
+            <Stop offset="1" stopColor={CELESTE_CLARO} />
           </LinearGradient>
         </Defs>
         <Path d="M0 0H100V100H0Z" fill={`url(#${id})`} />
       </Svg>
-      {/* Las ondas oscuras van detrás del texto (contraste); las claras, solo abajo. */}
+      {/* Las ondas más profundas van detrás del texto (contraste); las claras, solo abajo. */}
       <View style={[StyleSheet.absoluteFill, { top: '38%' }]} pointerEvents="none">
-        <Capa alto={alto * 0.8} color={AZUL_MEDIO} opacidad={0.7} y={120} amp={60} rango={[0, 0.3]} duracion={9000} />
-        <Capa alto={alto * 0.8} color={AZUL} opacidad={0.8} y={200} amp={55} rango={[0.3, 0]} duracion={11000} />
-        <Capa alto={alto * 0.8} color={CIAN} opacidad={0.45} y={290} amp={45} rango={[0.15, 0.3]} duracion={7000} />
+        <Capa alto={alto * 0.8} color={CELESTE_PROFUNDO} opacidad={0.6} y={120} amp={60} rango={[0, 0.3]} duracion={9000} />
+        <Capa alto={alto * 0.8} color={CELESTE_PROFUNDO} opacidad={0.5} y={205} amp={55} rango={[0.3, 0]} duracion={11000} />
+        <Capa alto={alto * 0.8} color={CELESTE_SUAVE} opacidad={0.5} y={290} amp={45} rango={[0.15, 0.3]} duracion={7000} />
       </View>
       {/* Borde inferior blanco con curva, estático. */}
       <Svg width="100%" height={36} viewBox="0 0 100 36" preserveAspectRatio="none" style={{ position: 'absolute', bottom: -1, left: 0, right: 0 }} pointerEvents="none">
