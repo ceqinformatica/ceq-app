@@ -50,6 +50,7 @@ export type AsistenteDocumentoDb = {
   publicado: boolean; orden: number; updated_at: string;
 }
 export type AsistenteAjustesDb = { id: boolean; activo: boolean; limite_usuario: number; limite_total: number; aviso: string | null; actualizado_en: string }
+import type { CambioAdmin } from './historial';
 export type TextoAppDb = { clave: string; valor: unknown; actualizado_en: string }
 export type Perfil = {
   id: string; nombre: string | null; ci: string | null; carrera_id: string | null; plan_id: string | null;
@@ -225,6 +226,7 @@ export type Database = {
       prerrequisitos: Tabla<PrerrequisitoDb, 'tipo'>;
       textos_app: Tabla<TextoAppDb, 'actualizado_en'>;
       reglamento_ajustes: Tabla<ReglamentoAjustesDb, 'actualizado_en'>;
+      cambios_admin: Tabla<CambioAdmin, 'id' | 'creado_en'>;
       asistente_documentos: Tabla<AsistenteDocumentoDb, 'id' | 'clave' | 'categoria' | 'fuente_url' | 'publicado' | 'orden' | 'updated_at'>;
       asistente_ajustes: Tabla<AsistenteAjustesDb, 'actualizado_en'>;
       reglas_firma: Tabla<ReglaFirmaDb, 'id' | 'materia_id' | 'minimo_teoria' | 'minimo_laboratorio' | 'minimo_asistencia' | 'minimo_asistencia_lab' | 'modo_laboratorio' | 'peso_laboratorio' | 'notas'>;

@@ -1903,6 +1903,24 @@ select pg_temp.debe_ser('A8: y quedan como supuesta', (select count(*) from publ
 delete from public.asistencias where materia_id = '30000000-0000-0000-0000-0000000000a8';
 delete from public.materias where id = '30000000-0000-0000-0000-0000000000a8';
 
+-- Historial de cambios del panel -----------------------------------
+reset role;
+delete from public.cambios_admin;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+insert into public.textos_app (clave, valor) values ('ajustes', '{"apagadas":["asistente"]}'::jsonb);
+update public.textos_app set valor = '{"apagadas":[]}'::jsonb where clave = 'ajustes';
+select pg_temp.debe_ser('el admin ve el historial de sus cambios', (select count(*) from public.cambios_admin where clave = 'ajustes'), 2);
+select pg_temp.debe_ser('el historial guarda el valor de antes', (select count(*) from public.cambios_admin where clave = 'ajustes' and antes = '{"apagadas":["asistente"]}'::jsonb), 1);
+select pg_temp.debe_fallar('el admin no escribe el historial a mano', $$insert into public.cambios_admin (tabla, clave) values ('textos_app', 'x')$$);
+select pg_temp.debe_fallar('el admin no borra el historial', $$delete from public.cambios_admin where id > 0$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('un estudiante no ve el historial', (select count(*) from public.cambios_admin), 0);
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee el historial', $$select 1 from public.cambios_admin$$);
+reset role;
+delete from public.textos_app where clave = 'ajustes';
+delete from public.cambios_admin;
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

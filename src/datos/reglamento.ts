@@ -6,6 +6,7 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { ajustes, deFila, fijarAjustes, type AjustesReglamento } from '../lib/ajustes-reglamento';
+import { valoresDeReglamento, type CambioAdmin } from '../lib/historial';
 import { fijarTextos } from '../lib/textos-app';
 import { lanzar } from '../lib/errores';
 import { supabase } from '../lib/supabase';
@@ -121,4 +122,30 @@ export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'carnet'
   // Si la relectura falla, se deja lo que había: vaciar la memoria haría creer que se perdió todo.
   const { data, error: errorLeer } = await supabase.from('textos_app').select('clave, valor');
   if (!errorLeer && data) fijarTextos(data);
+}
+
+/* ---------------- Historial de cambios del panel ---------------- */
+
+/** Los últimos cambios de textos y reglamento (solo los ve un admin). Sin la migración, lista vacía. */
+export async function cargarHistorial(limite = 60): Promise<CambioAdmin[]> {
+  if (MODO_DEMO) {
+    await esperar(100);
+    return [];
+  }
+  const { data, error } = await supabase.from('cambios_admin').select('*').order('creado_en', { ascending: false }).limit(limite);
+  lanzar(error);
+  return (data ?? []) as CambioAdmin[];
+}
+
+/** Vuelve a poner lo que había antes de un cambio. El deshacer también queda en el historial. */
+export async function deshacerCambio(c: CambioAdmin): Promise<void> {
+  if (c.tabla === 'textos_app') {
+    await guardarTextoApp(c.clave as Parameters<typeof guardarTextoApp>[0], c.antes ?? null);
+    return;
+  }
+  const valores = valoresDeReglamento(c.antes);
+  if (!valores) throw new Error('No hay valores anteriores para volver.');
+  const { error } = await supabase.from('reglamento_ajustes').upsert({ id: true, ...valores } as never);
+  lanzar(error);
+  await actualizarAjustes();
 }
