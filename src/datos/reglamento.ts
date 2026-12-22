@@ -118,6 +118,7 @@ export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'carnet'
     ? await supabase.from('textos_app').delete().eq('clave', clave)
     : await supabase.from('textos_app').upsert({ clave, valor: valor as never });
   lanzar(error);
-  const { data } = await supabase.from('textos_app').select('clave, valor');
-  fijarTextos(data ?? []);
+  // Si la relectura falla, se deja lo que había: vaciar la memoria haría creer que se perdió todo.
+  const { data, error: errorLeer } = await supabase.from('textos_app').select('clave, valor');
+  if (!errorLeer && data) fijarTextos(data);
 }

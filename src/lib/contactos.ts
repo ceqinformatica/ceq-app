@@ -17,9 +17,9 @@ const texto = (v: unknown, max: number): string => (typeof v === 'string' && v.t
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TELEFONO = /^\+?[0-9][0-9 ()\-]{5,24}$/;
 
-/** Solo https (o http) válidos: nada de javascript: ni esquemas raros. */
+/** Solo https válidos: nada de javascript: ni esquemas raros. */
 export function enlaceValido(v: string): boolean {
-  if (!/^https?:\/\/[^\s]+$/i.test(v) || v.length > 300) return false;
+  if (!/^https:\/\/[^\s]+$/i.test(v) || v.length > 300) return false;
   try {
     return !!new URL(v).hostname.includes('.');
   } catch {
@@ -38,6 +38,7 @@ export function fijarContactos(valor: unknown) {
   const lista: Contacto[] = [];
   if (Array.isArray(v.contactos)) {
     for (const x of v.contactos.slice(0, MAX_CONTACTOS)) {
+      if (!x || typeof x !== 'object') continue;
       const c = validarContacto(x as Partial<Contacto>);
       if ('contacto' in c) lista.push(c.contacto);
     }

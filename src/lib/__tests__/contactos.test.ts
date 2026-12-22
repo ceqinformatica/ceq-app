@@ -37,5 +37,15 @@ test('validaciones', () => {
   assert.deepEqual(validarBuzon('  '), { buzon: BUZON_FACULTAD });
   assert.ok('error' in validarBuzon('hola'));
   assert.equal(enlaceValido('https://www.qui.una.py/buzon-de-sugerencias/'), true);
-  assert.equal(enlaceValido('http://localhost'), false);
+  assert.equal(enlaceValido('https://localhost'), false);
+});
+
+test('elementos nulos o raros no rompen y las otras claves se aplican', () => {
+  fijarTextos([{ clave: 'contactos', valor: { contactos: [null, 1, 'x', { nombre: 'Ok', correo: 'a@b.co' }] } }, { clave: 'carnet', valor: { aviso: 'Texto' } }]);
+  assert.equal(datosContactos().contactos.length, 1);
+  fijarTextos([]);
+});
+
+test('solo se aceptan enlaces https', () => {
+  assert.equal(enlaceValido('http://www.qui.una.py/x'), false);
 });

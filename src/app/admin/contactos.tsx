@@ -68,7 +68,18 @@ export default function ContactosAdmin() {
     void guardarTodo({ ...actual, contactos: actual.contactos.filter((_, i) => i !== edicion.indice) });
   };
 
+  const [confirmarVolver, setConfirmarVolver] = useState(false);
   if (cargando && !datos) return <Pantalla><BarraSuperior titulo="Contactos y buzón" onVolver={volver} /><Cargando /></Pantalla>;
+  // Sin la lista cargada no se edita: guardar pisaría los contactos que ya hay.
+  if (!datos) {
+    return (
+      <Pantalla>
+        <BarraSuperior titulo="Contactos y buzón" onVolver={volver} />
+        <Mensaje texto={errorCarga ?? 'No se pudo cargar la lista.'} />
+        <Boton texto="Reintentar" icono="refresh" onPress={recargar} />
+      </Pantalla>
+    );
+  }
   const actual = datosContactos();
   const lista = actual.contactos;
 
@@ -92,18 +103,24 @@ export default function ContactosAdmin() {
             <Seccion accion={{ texto: '+ Agregar', onPress: () => abrir({ tipo: 'contacto', indice: null, c: { ...VACIO, grupo: g } }) }}>{TITULO_GRUPO[g]}</Seccion>
             <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
               {filas.length ? filas.map((c, k) => (
-                <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono].filter(Boolean).join(' · ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === filas.length - 1} />
+                <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono, c.enlace].filter(Boolean).join(' · ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === filas.length - 1} />
               )) : <Text style={[s.filaDetalle, { padding: espacio.m }]}>Todavía no hay nadie cargado.</Text>}
             </Tarjeta>
           </Fragment>
         );
       })}
 
+      <Mensaje texto={error} />
       {hayContactosPropios() && (
-        <Boton texto="Volver a lo original (sin contactos)" variante="fantasma" icono="refresh" deshabilitado={guardando} onPress={async () => {
-          setGuardando(true);
-          try { await guardarTextoApp('contactos', null); recargar(); } catch (e) { setError(textoError(e, 'No se pudo guardar.')); } finally { setGuardando(false); }
-        }} />
+        <>
+          {confirmarVolver && <Mensaje tipo="info" texto="¿Seguro? Se borran el buzón propio y todos los contactos cargados. Tocá de nuevo para confirmar." />}
+          <Boton texto={confirmarVolver ? 'Sí, borrar todo' : 'Borrar todo y volver a lo original'} variante={confirmarVolver ? 'peligro' : 'fantasma'} icono="refresh" deshabilitado={guardando} onPress={async () => {
+            if (!confirmarVolver) return setConfirmarVolver(true);
+            setGuardando(true);
+            setError(null);
+            try { await guardarTextoApp('contactos', null); setConfirmarVolver(false); recargar(); } catch (e) { setError(textoError(e, 'No se pudo guardar.')); } finally { setGuardando(false); }
+          }} />
+        </>
       )}
 
       <Hoja
