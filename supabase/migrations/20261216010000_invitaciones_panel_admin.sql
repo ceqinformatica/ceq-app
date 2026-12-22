@@ -106,23 +106,23 @@ begin
   quien := coalesce(quien, 'Un admin del CEQ');
   vence := to_char(inv.vence_en at time zone 'America/Asuncion', 'DD/MM/YYYY');
   html := '<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;color:#1d2433">'
-       || '<h2 style="color:#173874">Te invitaron a ser admin del Portal FCQ</h2>'
-       || '<p>' || public.texto_html(quien) || ' te invitó a administrar el Portal FCQ, la app del Centro de Estudiantes de Química.</p>'
+       || '<h2 style="color:#173874">Te invitaron a ser admin del Portal CEQ</h2>'
+       || '<p>' || public.texto_html(quien) || ' te invitó a administrar el Portal CEQ, la app del Centro de Estudiantes de Química.</p>'
        || '<p>Como admin vas a poder publicar avisos, mandar notificaciones, validar carnets y editar carreras, horarios y el reglamento.</p>'
-       || '<p style="margin:28px 0"><a href="' || enlace || '" style="background:#2A8FCC;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:12px;display:inline-block">Ser admin del Portal FCQ</a></p>'
+       || '<p style="margin:28px 0"><a href="' || enlace || '" style="background:#2A8FCC;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:12px;display:inline-block">Ser admin del Portal CEQ</a></p>'
        || '<p>El link abre la app. Entrá con este mismo correo (' || public.texto_html(inv.email) || ') y tocá <strong>Aceptar</strong>. Si todavía no tenés cuenta, creala con este correo.</p>'
        || '<p style="color:#5b6577;font-size:13px">La invitación vence el ' || vence || '. Si no esperabas este correo, ignoralo: sin aceptar no cambia nada.</p>'
        || '</div>';
-  plano := quien || ' te invitó a ser admin del Portal FCQ.' || chr(10) || chr(10)
+  plano := quien || ' te invitó a ser admin del Portal CEQ.' || chr(10) || chr(10)
         || 'Para aceptar, abrí este link y entrá con este mismo correo (' || inv.email || '): ' || enlace || chr(10) || chr(10)
         || 'Si todavía no tenés cuenta, creala con este correo. La invitación vence el ' || vence
         || '. Si no esperabas este correo, ignoralo: sin aceptar no cambia nada.';
   req := net.http_post(
     url := 'https://api.brevo.com/v3/smtp/email',
     body := jsonb_build_object(
-      'sender', jsonb_build_object('name', 'Portal FCQ', 'email', btrim(remitente)),
+      'sender', jsonb_build_object('name', 'Portal CEQ', 'email', btrim(remitente)),
       'to', jsonb_build_array(jsonb_build_object('email', inv.email)),
-      'subject', 'Te invitaron a ser admin del Portal FCQ',
+      'subject', 'Te invitaron a ser admin del Portal CEQ',
       'htmlContent', html,
       'textContent', plano),
     headers := jsonb_build_object('api-key', btrim(clave), 'Content-Type', 'application/json', 'Accept', 'application/json'),
@@ -150,7 +150,7 @@ begin
     from public.perfiles p where p.id = inv.invitada_por;
   insert into public.notificaciones (tipo, titulo, cuerpo, ruta, usuario_id, programada_para, creada_por)
   select 'mensaje', 'Te invitaron a ser admin',
-         coalesce(quien, 'Un admin del CEQ') || ' te invitó a administrar el Portal FCQ. Tocá para aceptar o rechazar.',
+         coalesce(quien, 'Un admin del CEQ') || ' te invitó a administrar el Portal CEQ. Tocá para aceptar o rechazar.',
          '/invitacion-admin', u.id, now(), null
     from auth.users u
    where lower(u.email) = inv.email and u.email_confirmed_at is not null;
@@ -368,7 +368,7 @@ begin
    where id = p_id;
   -- Avisar a quien invitó.
   insert into public.notificaciones (tipo, titulo, cuerpo, ruta, usuario_id, programada_para, creada_por)
-  values ('mensaje', 'Invitación aceptada', left(inv.email, 200) || ' ya es admin del Portal FCQ.',
+  values ('mensaje', 'Invitación aceptada', left(inv.email, 200) || ' ya es admin del Portal CEQ.',
           '/admin/admins', inv.invitada_por, now(), null);
 end;
 $$;

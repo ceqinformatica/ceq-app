@@ -218,7 +218,7 @@ export function ImagenHorario({ refVista, ancho, clases, nombre, titulo, subtitu
           <View style={{ width: u(22), height: u(22), borderRadius: u(11), backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
             <Image source={logoCeq} style={{ width: u(15), height: u(15) }} accessibilityLabel="Logo del CEQ" />
           </View>
-          <T style={{ fontFamily: fuentes.bold, fontSize: u(8.5), letterSpacing: u(1.4), color: f.textoSuave }}>PORTAL CEQ</T>
+          <T style={{ fontFamily: fuentes.bold, fontSize: u(8.5), letterSpacing: u(1.4), color: f.textoSuave }}>PORTAL FCQ</T>
         </View>
       </View>
 

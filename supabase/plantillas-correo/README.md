@@ -108,5 +108,5 @@ select r, has_schema_privilege(r, 'net', 'USAGE') as usa_net,
 La versión anterior mandaba el correo por la API de Brevo (secretos de Vault
 `brevo_api_key` y `correo_remitente`). Ya no se usan: se pueden borrar de Vault
 (`delete from vault.secrets where name in ('brevo_api_key', 'correo_remitente');`),
-y en Brevo la clave de API "Portal FCQ invitaciones admin" y la IP de Supabase
+y en Brevo la clave de API "Portal CEQ invitaciones admin" y la IP de Supabase
 que se había autorizado.
