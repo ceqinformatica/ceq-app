@@ -7,7 +7,7 @@ import { BotonProveedor } from '../components/BotonProveedor';
 import { EnlacesLegales } from '../components/EnlacesLegales';
 import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { Flota, Resorte, Sacudir } from '../components/AnimacionesAcceso';
-import { AZUL_PROFUNDO, CabeceraOndas } from '../components/CabeceraOndas';
+import { FondoBurbujas } from '../components/FondoBurbujas';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
 import { NOMBRE_PROVEEDOR, problemaRegistro, type ModoAcceso, type Proveedor } from '../lib/acceso';
@@ -34,11 +34,11 @@ export default function Login() {
   useBarraEstado('light');
   const insets = useSafeAreaInsets();
   const [modo, setModo] = useState<ModoAcceso>('portada');
-  // Transición: la pantalla que se va y cuánto avanzó el deslizamiento (0 → 1).
-  const [saliente, setSaliente] = useState<ModoAcceso | null>(null);
-  const avance = useRef(new Animated.Value(1)).current;
-  const sentido = useRef(1);
-  // true mientras se desliza: un segundo toque no corta la animación a la mitad.
+  // Último formulario abierto: la hoja sigue mostrándolo mientras baja al volver a la portada.
+  const [modoForm, setModoForm] = useState<Exclude<ModoAcceso, 'portada'>>('entrar');
+  // 0 = portada, 1 = hoja del formulario arriba. Mueve el logo, la portada y la hoja a la vez.
+  const progreso = useRef(new Animated.Value(0)).current;
+  // true mientras la hoja sube o baja: un segundo toque no corta la animación a la mitad.
   const animando = useRef(false);
   const { height: alto } = useWindowDimensions();
   const [nombre, setNombre] = useState('');
@@ -112,24 +112,23 @@ export default function Login() {
   const cambiarModo = (m: ModoAcceso) => {
     if (m === modo || animando.current) return;
     Keyboard.dismiss();
-    if (movimientoReducido()) {
-      setSaliente(null);
-      avance.setValue(1);
-    } else {
-      sentido.current = NIVEL[m] >= NIVEL[modo] ? 1 : -1;
-      animando.current = true;
-      setSaliente(modo);
-      avance.stopAnimation();
-      avance.setValue(0);
-      Animated.timing(avance, {
-        toValue: 1,
-        duration: 460,
-        easing: Easing.bezier(0.4, 0, 0.2, 1),
-        useNativeDriver: Platform.OS !== 'web',
-      }).start(() => {
-        animando.current = false;
-        setSaliente(null);
-      });
+    const destino = m === 'portada' ? 0 : 1;
+    if (m !== 'portada') setModoForm(m);
+    // Solo se anima al subir o bajar la hoja; entre formularios (entrar, crear, recuperar) se cambia el contenido.
+    if ((modo === 'portada') !== (m === 'portada')) {
+      if (movimientoReducido()) {
+        progreso.setValue(destino);
+      } else {
+        animando.current = true;
+        Animated.timing(progreso, {
+          toValue: destino,
+          duration: 600,
+          easing: Easing.bezier(0.32, 0.72, 0, 1),
+          useNativeDriver: Platform.OS !== 'web',
+        }).start(() => {
+          animando.current = false;
+        });
+      }
     }
     setModo(m);
     setIntentosError(0);
@@ -194,34 +193,7 @@ export default function Login() {
   const ocupado = cargando != null;
   const avisoConfig = !supabaseConfigurado && <Mensaje texto="Falta configurar Supabase. Copiá .env.example a .env y completá la URL y la clave pública." />;
 
-  const portada = () => (
-      <View style={{ flex: 1, backgroundColor: fondos.superficieBlanca }}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
-          <CabeceraOndas alto={Math.max(340, alto * 0.5)}>
-            <View style={[est.portada, { paddingTop: insets.top + espacio.xl }]}>
-              <View style={{ alignItems: 'center' }}>
-                <Resorte><Flota><View style={est.logoBlanco}><LogoAcceso tamano={84} /></View></Flota></Resorte>
-                <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal CEQ</Text></Aparecer>
-                <Aparecer retraso={230} distancia={14}><Text style={est.nombre}>Centro de Estudiantes de Química</Text></Aparecer>
-              </View>
-            </View>
-          </CabeceraOndas>
-          <View style={{ backgroundColor: fondos.superficieBlanca, flexGrow: 1 }}>
-            <View style={[est.pie, { paddingBottom: insets.bottom + espacio.xl }]}>
-              <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: espacio.s }}>
-                {avisoConfig}
-                <Aparecer retraso={200} distancia={12}><Text style={est.lema}>Tu vida académica en la FCQ, en un solo lugar.</Text></Aparecer>
-                <Aparecer retraso={260} distancia={20}><Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} /></Aparecer>
-                <Aparecer retraso={320} distancia={20}><Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} /></Aparecer>
-                <Aparecer retraso={380} distancia={12}><EnlacesLegales /></Aparecer>
-              </View>
-            </View>
-          </View>
-        </ScrollView>
-      </View>
-  );
-
-  const formulario = (m: Exclude<ModoAcceso, 'portada'>) => {
+  const partesFormulario = (m: Exclude<ModoAcceso, 'portada'>) => {
 
   /** Google y Microsoft, debajo del formulario. */
   const otrasCuentas = proveedores.length === 0 ? null : (
@@ -395,78 +367,98 @@ export default function Login() {
     );
   }
 
-  return (
-      // Cabecera azul con ondas (como las grabaciones de referencia) y el formulario sobre blanco.
-      <ScrollView style={{ flex: 1, backgroundColor: fondos.superficieBlanca }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
-          <CabeceraOndas alto={insets.top + 210}>
-            <View style={[est.cabecera, { paddingTop: insets.top + espacio.m }]}>
-              <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
-                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
-              </Pressable>
-              <Aparecer retraso={140} distancia={14}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
-              <Aparecer retraso={200} distancia={14}><Text style={est.sub}>{sub}</Text></Aparecer>
-            </View>
-          </CabeceraOndas>
-          <View style={{ flexGrow: 1, backgroundColor: fondos.superficieBlanca }}>
-            <View style={[est.cuerpo, { paddingBottom: insets.bottom + espacio.xl }]}>
-              <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
-                {avisoConfig}
-                <Aparecer retraso={180} distancia={28}>
-                  <Sacudir disparo={intentosError}>{cuerpo}</Sacudir>
-                </Aparecer>
-                <EnlacesLegales />
-              </View>
-            </View>
-          </View>
-      </ScrollView>
-  );
+  return { titulo, sub, volverA, cuerpo };
   };
 
-  const pantalla = (m: ModoAcceso) => (m === 'portada' ? portada() : formulario(m));
-  const desplazamiento = (entra: boolean) =>
-    avance.interpolate({ inputRange: [0, 1], outputRange: entra ? [sentido.current * alto, 0] : [0, -sentido.current * alto] });
-  // Las dos pantallas van con su key: la que se va no se vuelve a montar al empezar a salir.
-  const capas = saliente && saliente !== modo ? [saliente, modo] : [modo];
+  const { titulo, sub, volverA, cuerpo } = partesFormulario(modoForm);
+  const enHoja = modo !== 'portada';
+  const TAM_LOGO = 128;
+  const logoTop = insets.top + alto * 0.13;
+  const limite = { extrapolate: 'clamp' as const };
+  const logoY = progreso.interpolate({ inputRange: [0, 1], outputRange: [0, -(alto * 0.13 + 22)], ...limite });
+  const logoEscala = progreso.interpolate({ inputRange: [0, 1], outputRange: [1, 0.46], ...limite });
+  const portadaOpacidad = progreso.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], ...limite });
+  const portadaY = progreso.interpolate({ inputRange: [0, 1], outputRange: [0, -36], ...limite });
+  const hojaY = progreso.interpolate({ inputRange: [0, 1], outputRange: [alto, 0], ...limite });
 
   return (
-    <EvitaTeclado estilo={{ backgroundColor: fondos.superficieBlanca }}>
+    <EvitaTeclado estilo={{ backgroundColor: '#A8DAF5' }}>
       <View style={{ flex: 1, overflow: 'hidden' }}>
-        {/* Franja fija bajo la barra de estado: la cabecera azul se va al desplazar y la hora clara no queda sobre blanco. */}
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: AZUL_PROFUNDO, zIndex: 5 }} />
-        {capas.map((m) => {
-          const entra = m === modo;
-          return (
-            <Animated.View
-              key={m}
-              aria-hidden={!entra}
-              importantForAccessibility={entra ? 'auto' : 'no-hide-descendants'}
-              accessibilityElementsHidden={!entra}
-              style={[StyleSheet.absoluteFill, { pointerEvents: entra ? 'auto' : 'none' }, capas.length > 1 && { transform: [{ translateY: desplazamiento(entra) }] }]}
-            >
-              {pantalla(m)}
-            </Animated.View>
-          );
-        })}
+        <FondoBurbujas />
+
+        {/* Portada: título y botones. Se desvanece cuando sube la hoja. */}
+        <Animated.View
+          aria-hidden={enHoja}
+          importantForAccessibility={enHoja ? 'no-hide-descendants' : 'auto'}
+          accessibilityElementsHidden={enHoja}
+          style={[StyleSheet.absoluteFill, { opacity: portadaOpacidad, transform: [{ translateY: portadaY }], pointerEvents: enHoja ? 'none' : 'auto' }]}
+        >
+          <ScrollView contentContainerStyle={{ flexGrow: 1, paddingTop: logoTop + TAM_LOGO + espacio.m, paddingHorizontal: espacio.xl, paddingBottom: insets.bottom + espacio.xl }} bounces={false}>
+            <View style={{ alignItems: 'center' }}>
+              <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal CEQ</Text></Aparecer>
+              <Aparecer retraso={230} distancia={14}><Text style={est.nombre}>Centro de Estudiantes de Química</Text></Aparecer>
+              <Aparecer retraso={320} distancia={14}><Text style={est.lema}>Tu vida académica en la FCQ, en un solo lugar.</Text></Aparecer>
+            </View>
+            <View style={{ flexGrow: 1 }} />
+            <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: espacio.s, marginTop: espacio.xl }}>
+              {avisoConfig}
+              <Aparecer retraso={380} distancia={24}><Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} /></Aparecer>
+              <Aparecer retraso={440} distancia={24}><Boton texto="Crear cuenta" variante="claro" onPress={() => cambiarModo('registro')} /></Aparecer>
+              <Aparecer retraso={500} distancia={12}><EnlacesLegales /></Aparecer>
+            </View>
+          </ScrollView>
+        </Animated.View>
+
+        {/* Logo: grande en la portada; se achica y sube cuando aparece la hoja. */}
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: logoTop, left: 0, right: 0, alignItems: 'center', transform: [{ translateY: logoY }, { scale: logoEscala }] }}
+        >
+          <Resorte><Flota><LogoAcceso tamano={TAM_LOGO} /></Flota></Resorte>
+        </Animated.View>
+
+        {/* Hoja blanca con el formulario: sube desde abajo. */}
+        <Animated.View
+          aria-hidden={!enHoja}
+          importantForAccessibility={enHoja ? 'auto' : 'no-hide-descendants'}
+          accessibilityElementsHidden={!enHoja}
+          style={[est.hoja, { top: insets.top + 78, transform: [{ translateY: hojaY }], pointerEvents: enHoja ? 'auto' : 'none' }]}
+        >
+          <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={{ paddingHorizontal: espacio.xl, paddingTop: espacio.l, paddingBottom: insets.bottom + espacio.xl }}>
+            <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
+              <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
+                <Ionicons name="arrow-back" size={24} color={colores.marinoOscuro} />
+              </Pressable>
+              <View key={modoForm}>
+                <Aparecer retraso={60} distancia={14}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
+                <Aparecer retraso={110} distancia={14}><Text style={est.sub}>{sub}</Text></Aparecer>
+                <View style={{ height: espacio.l }} />
+                {avisoConfig}
+                <Aparecer retraso={140} distancia={24}>
+                  <Sacudir disparo={intentosError}>{cuerpo}</Sacudir>
+                </Aparecer>
+              </View>
+              <EnlacesLegales />
+            </View>
+          </ScrollView>
+        </Animated.View>
       </View>
     </EvitaTeclado>
   );
 }
 
 const est = crearEstilos(() => ({
-  portada: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, paddingBottom: 44 },
-  sobre: { width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
-  logoBlanco: { width: 112, height: 112, borderRadius: 56, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#FFFFFF', letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
-  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#FFFFFF', textAlign: 'center', marginTop: 2 },
-  lema: { fontFamily: fuentes.regular, fontSize: 14, color: colores.marinoOscuro, marginTop: espacio.l, textAlign: 'center' },
-  pie: {
-    flexGrow: 1, backgroundColor: fondos.superficieBlanca,
-    paddingHorizontal: espacio.xl, paddingTop: espacio.l,
+  marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#0F5F94', letterSpacing: -0.8, textAlign: 'center' },
+  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#1A6FA6', textAlign: 'center', marginTop: 2 },
+  lema: { fontFamily: fuentes.regular, fontSize: 14, color: '#1A6FA6', marginTop: espacio.m, textAlign: 'center' },
+  hoja: {
+    position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: fondos.superficieBlanca,
+    borderTopLeftRadius: 32, borderTopRightRadius: 32, overflow: 'hidden',
+    shadowColor: '#0B4F7C', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: -6 }, elevation: 12,
   },
-  cabecera: { flexGrow: 1, paddingHorizontal: espacio.xl, paddingBottom: 44 },
-  titulo: { fontFamily: fuentes.bold, fontSize: 28, color: '#FFFFFF', letterSpacing: -0.6, marginTop: espacio.s },
-  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#FFFFFF', marginTop: espacio.xs },
-  cuerpo: { flexGrow: 1, backgroundColor: fondos.superficieBlanca, paddingHorizontal: espacio.xl, paddingTop: espacio.s },
+  titulo: { fontFamily: fuentes.bold, fontSize: 28, color: colores.marinoOscuro, letterSpacing: -0.6, marginTop: espacio.s },
+  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: colores.marinoOscuro, marginTop: espacio.xs },
+  sobre: { width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   separador: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, marginVertical: espacio.l },
   linea: { flex: 1, height: 1, backgroundColor: colores.regla },
   ojo: { position: 'absolute', right: 14, top: 38 },
