@@ -1,0 +1,113 @@
+/**
+ * Personalización de la app desde el panel, sin tocar código: qué funciones
+ * se muestran, los textos de los títulos principales y las redes del CEQ.
+ * Se guarda en textos_app con la clave 'ajustes'. Sin dependencias de React ni de Supabase.
+ *
+ * Seguridad: solo se pueden apagar funciones de la lista de abajo (nunca las
+ * reglas académicas) y cada texto tiene un largo máximo; lo roto se ignora y
+ * se usa el valor original de la app.
+ */
+import { enlaceValido } from './contactos.ts';
+
+/** Funciones que el CEQ puede mostrar u ocultar. Apagar una solo oculta el acceso: no borra datos. */
+export const FUNCIONES = [
+  { id: 'asistente', titulo: 'Asistente de reglamentos', detalle: 'La fila "Preguntale al reglamento" de la pestaña CEQ' },
+  { id: 'finales_fechas', titulo: 'Fechas de finales', detalle: 'La fila con los horarios oficiales de finales' },
+  { id: 'homologaciones', titulo: 'Materias homologables', detalle: 'La fila de equivalencias entre planes' },
+  { id: 'calendario', titulo: 'Calendario académico', detalle: 'La fila del calendario de la facultad en la pestaña CEQ' },
+  { id: 'tramites', titulo: 'Guía de trámites', detalle: 'El acceso y la lista de trámites de la pestaña CEQ' },
+  { id: 'sugerencias', titulo: 'Sugerencias al CEQ', detalle: 'El botón para mandar sugerencias' },
+] as const;
+export type IdFuncion = (typeof FUNCIONES)[number]['id'];
+
+/** Textos que se pueden cambiar. `defecto` es lo que dice la app si el CEQ no escribió nada. */
+export const TEXTOS = [
+  { id: 'ceq.titulo', grupo: 'Pestaña CEQ', donde: 'Título de la pestaña', defecto: 'Centro de estudiantes', max: 40 },
+  { id: 'ceq.subtitulo', grupo: 'Pestaña CEQ', donde: 'Subtítulo bajo el título', defecto: 'Facultad de Ciencias Químicas · UNA', max: 60 },
+  { id: 'ceq.servicios', grupo: 'Pestaña CEQ', donde: 'Título del bloque de accesos', defecto: 'Servicios', max: 30 },
+  { id: 'ceq.avisos', grupo: 'Pestaña CEQ', donde: 'Título de los avisos', defecto: 'Avisos del CEQ', max: 30 },
+  { id: 'ceq.tramites', grupo: 'Pestaña CEQ', donde: 'Título de la guía de trámites', defecto: 'Guía de trámites', max: 30 },
+  { id: 'ceq.contacto', grupo: 'Pestaña CEQ', donde: 'Título del bloque de contacto', defecto: 'Contacto', max: 30 },
+  { id: 'inicio.hoy', grupo: 'Inicio', donde: 'Título de las clases de hoy', defecto: 'Hoy', max: 30 },
+  { id: 'inicio.fechas', grupo: 'Inicio', donde: 'Título de las próximas fechas', defecto: 'Próximas fechas', max: 30 },
+  { id: 'inicio.facultad', grupo: 'Inicio', donde: 'Título de las novedades de la facultad', defecto: 'En la facultad', max: 30 },
+  { id: 'inicio.avisos', grupo: 'Inicio', donde: 'Título de los avisos', defecto: 'Avisos del CEQ', max: 30 },
+] as const;
+export type IdTexto = (typeof TEXTOS)[number]['id'];
+
+export type Red = { etiqueta: string; enlace: string };
+export const MAX_REDES = 8;
+export type AjustesApp = { apagadas: IdFuncion[]; textos: Partial<Record<IdTexto, string>>; redes: Red[] };
+
+const VACIOS: AjustesApp = { apagadas: [], textos: {}, redes: [] };
+let guardados: AjustesApp = VACIOS;
+let hayGuardados = false;
+
+const idsFuncion = new Set<string>(FUNCIONES.map((f) => f.id));
+const defectoTexto = new Map<string, (typeof TEXTOS)[number]>(TEXTOS.map((t) => [t.id, t]));
+
+function limpiarRed(x: unknown): Red | null {
+  if (!x || typeof x !== 'object') return null;
+  const { etiqueta, enlace } = x as Partial<Red>;
+  const e = typeof etiqueta === 'string' ? etiqueta.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim() : '';
+  const u = typeof enlace === 'string' ? enlace.trim() : '';
+  return e && e.length <= 40 && enlaceValido(u) ? { etiqueta: e, enlace: u } : null;
+}
+
+/** Lo que llegó de la base: lo roto se ignora. */
+export function fijarAjustesApp(valor: unknown) {
+  guardados = VACIOS;
+  hayGuardados = false;
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return;
+  const v = valor as { apagadas?: unknown; textos?: unknown; redes?: unknown };
+  const apagadas = Array.isArray(v.apagadas) ? [...new Set(v.apagadas.filter((x): x is IdFuncion => typeof x === 'string' && idsFuncion.has(x)))] : [];
+  const textos: Partial<Record<IdTexto, string>> = {};
+  if (v.textos && typeof v.textos === 'object' && !Array.isArray(v.textos)) {
+    for (const [id, t] of Object.entries(v.textos as Record<string, unknown>)) {
+      const def = defectoTexto.get(id);
+      if (def && typeof t === 'string') {
+        const r = validarTextoApp(def.id, t);
+        if ('texto' in r) textos[def.id] = r.texto;
+      }
+    }
+  }
+  const redes = Array.isArray(v.redes) ? v.redes.slice(0, MAX_REDES).map(limpiarRed).filter((r): r is Red => r != null) : [];
+  guardados = { apagadas, textos, redes };
+  hayGuardados = true;
+}
+
+export const ajustesApp = (): AjustesApp => guardados;
+export const hayAjustesPropios = () => hayGuardados;
+
+export const funcionActiva = (id: IdFuncion): boolean => !guardados.apagadas.includes(id);
+
+/** El texto que cambió el CEQ, o el original de la app. */
+export function textoApp(id: IdTexto): string {
+  return guardados.textos[id] ?? defectoTexto.get(id)!.defecto;
+}
+export const hayTextoPropio = (id: IdTexto) => guardados.textos[id] != null;
+
+export function validarTextoApp(id: IdTexto, valor: string): { texto: string } | { error: string } {
+  const def = defectoTexto.get(id);
+  const t = valor.replace(/[\r\n]+/g, ' ').replace(/[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim();
+  if (!def) return { error: 'Ese texto no se puede cambiar.' };
+  if (!t) return { error: 'Escribí el texto, o usá "Volver al original".' };
+  if (t.length > def.max) return { error: `Es muy largo: hasta ${def.max} letras.` };
+  return { texto: t };
+}
+
+export function validarRed(r: Partial<Red>): { red: Red } | { error: string } {
+  const etiqueta = (r.etiqueta ?? '').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim();
+  const enlace = (r.enlace ?? '').trim();
+  if (!etiqueta) return { error: 'Escribí el nombre (por ejemplo, Instagram).' };
+  if (etiqueta.length > 40) return { error: 'El nombre es muy largo: hasta 40 letras.' };
+  if (!enlaceValido(enlace)) return { error: 'El enlace no es válido: copialo completo, empezando con https://' };
+  return { red: { etiqueta, enlace } };
+}
+
+/** Lo que se guarda: sin nada propio se borra la clave y vuelve todo al original. */
+export function valorGuardable(a: AjustesApp): AjustesApp | null {
+  const textos = Object.fromEntries(Object.entries(a.textos).filter(([, v]) => v)) as Partial<Record<IdTexto, string>>;
+  if (!a.apagadas.length && !Object.keys(textos).length && !a.redes.length) return null;
+  return { apagadas: a.apagadas, textos, redes: a.redes };
+}

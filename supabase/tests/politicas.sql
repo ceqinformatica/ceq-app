@@ -517,6 +517,9 @@ select pg_temp.debe_ser('sin contexto de contacto no salen contactos', (select c
 select pg_temp.debe_ser('el contacto cargado en el panel se encuentra con su teléfono', (select count(*) from public.asistente_buscar('quiero el número de teléfono de un representante') where doc_titulo = 'Contacto: Ana Prueba' and doc_texto like '%+595 981 000000%'), 1);
 select pg_temp.debe_ser('el buzón de la facultad se encuentra con su enlace', (select count(*) from public.asistente_buscar('¿dónde está el buzón de sugerencias?') where doc_titulo = 'Buzón de sugerencias de la facultad' and doc_url like 'https://%'), 1);
 delete from public.textos_app where clave = 'contactos';
+insert into public.textos_app (clave, valor) values ('ajustes', '{"apagadas":["asistente"],"textos":{},"redes":[]}'::jsonb) on conflict (clave) do update set valor = excluded.valor;
+select pg_temp.debe_ser('la clave ajustes se acepta en textos_app', (select count(*) from public.textos_app where clave = 'ajustes'), 1);
+delete from public.textos_app where clave = 'ajustes';
 insert into public.materias (id, plan_id, nombre, semestre) values ('30000000-0000-0000-0000-0000000000f2', '20000000-0000-0000-0000-000000000001', 'Física II', 2);
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('30000000-0000-0000-0000-0000000000f2', '30000000-0000-0000-0000-000000000002', 'aprobada');
 select pg_temp.debe_ser('el plan de estudios se consulta: nivel y correlativas', (select count(*) from public.asistente_buscar('¿en qué nivel está Física II y cuáles son sus correlativas?') where doc_titulo = 'Plan de estudios: Química, Plan 2018' and doc_texto like '%"Física II"%semestre 2%Correlativas%Física I (aprobada)%'), 1);
@@ -1776,7 +1779,7 @@ select pg_temp.debe_fallar('el admin no puede inventar la fecha',
   $$insert into public.revision_materias (materia_id, revisada_en) values ('30000000-0000-0000-0000-000000000002', now() - interval '1 year')$$);
 select pg_temp.debe_fallar('nadie edita una marca (se marca o se desmarca)',
   $$update public.revision_materias set revisada_en = now() where materia_id = '30000000-0000-0000-0000-000000000001'$$);
--- Validada por la Secretaría (20261223010000): solo validada_en, y quién/cuándo los pone la base.
+-- Validada por la Secretaría (20261221010000): solo validada_en, y quién/cuándo los pone la base.
 select pg_temp.debe_ser('el admin la marca validada por la Secretaría',
   pg_temp.filas($$update public.revision_materias set validada_en = '2000-01-01' where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);
 select pg_temp.debe_ser('la validación queda a su nombre y con la fecha de la base',

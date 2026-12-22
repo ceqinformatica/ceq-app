@@ -5,6 +5,8 @@ import { Pressable, Text, View } from 'react-native';
 import { Carnet } from '../../components/Carnet';
 import { ContactosCeq } from '../../components/ContactosCeq';
 import { avisoCarnet } from '../../lib/textos-app';
+import type { ComponentProps } from 'react';
+import { funcionActiva, textoApp, type IdFuncion } from '../../lib/ajustes-app';
 import { BarraProgreso } from '../../components/graficos';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
@@ -19,6 +21,14 @@ import { textoError } from '../../lib/errores';
 
 /** Los más consultados: se muestran primero en la pestaña del CEQ. */
 const TRAMITES_DESTACADOS = ['inscripcion-finales', 'certificado-estudios', 'constancia-general', 'matriculacion'];
+
+/** Filas de servicios de la pestaña; el CEQ puede ocultar cada una desde el panel (Personalizar la app). */
+const SERVICIOS = [
+  { id: 'asistente', icono: 'sparkles-outline', titulo: 'Preguntale al reglamento', detalle: 'Consultas sobre reglamentos y disposiciones, con la fuente', ruta: '/asistente' },
+  { id: 'finales_fechas', icono: 'school-outline', titulo: 'Fechas de finales', detalle: 'Cuándo rendís cada materia, según el horario oficial', ruta: '/finales-fechas' },
+  { id: 'homologaciones', icono: 'swap-horizontal-outline', titulo: 'Materias homologables', detalle: 'Qué materias se reconocen al pasar de un plan a otro', ruta: '/homologaciones' },
+  { id: 'calendario', icono: 'calendar-outline', titulo: 'Calendario académico', detalle: 'Inscripciones, finales, aranceles y feriados de la FCQ', ruta: '/calendario' },
+] as const satisfies readonly { id: IdFuncion; icono: ComponentProps<typeof Fila>['icono']; titulo: string; detalle: string; ruta: string }[];
 
 async function cargar(uid: string) {
   const [avisos, todos, encuestas] = await Promise.all([cargarAvisos(3), cargarTramites(), cargarEncuestas(uid)]);
@@ -46,6 +56,7 @@ export default function Ceq() {
     misSugerencias.recargar();
     recargarResto();
   };
+  const servicios = SERVICIOS.filter((f) => funcionActiva(f.id));
   const [sugerir, setSugerir] = useState(false);
   const [verMias, setVerMias] = useState(false);
   const mias = misSugerencias.datos ?? [];
@@ -53,14 +64,14 @@ export default function Ceq() {
   const { sugerir: pedirSugerir } = useLocalSearchParams<{ sugerir?: string }>();
   useEffect(() => {
     if (pedirSugerir) {
-      setSugerir(true);
+      if (funcionActiva('sugerencias')) setSugerir(true);
       router.setParams({ sugerir: undefined });
     }
   }, [pedirSugerir]);
 
   return (
     <Pantalla
-      cabecera={<CabeceraMarca titulo="Centro de estudiantes" sub="Facultad de Ciencias Químicas · UNA" derecha={<BotonIcono icono="megaphone-outline" etiqueta="Ver avisos" plano onPress={() => router.push('/avisos')} />} sinConexion={sinConexion && datos ? error : null} />}
+      cabecera={<CabeceraMarca titulo={textoApp('ceq.titulo')} sub={textoApp('ceq.subtitulo')} derecha={<BotonIcono icono="megaphone-outline" etiqueta="Ver avisos" plano onPress={() => router.push('/avisos')} />} sinConexion={sinConexion && datos ? error : null} />}
       refrescando={refrescando}
       onRefrescar={recargar}
     >
@@ -105,27 +116,22 @@ export default function Ceq() {
         </Tarjeta>
       )}
 
-      <Seccion>Servicios</Seccion>
+      <Seccion>{textoApp('ceq.servicios')}</Seccion>
       <View style={est.accesos}>
         <Acceso icono="megaphone" texto="Avisos" onPress={() => router.push('/avisos')} />
-        <Acceso icono="document-text" texto="Trámites" onPress={() => router.push('/tramites')} />
-        <Acceso icono="chatbubble-ellipses" texto="Sugerencias" onPress={() => setSugerir(true)} />
+        {funcionActiva('tramites') && <Acceso icono="document-text" texto="Trámites" onPress={() => router.push('/tramites')} />}
+        {funcionActiva('sugerencias') && <Acceso icono="chatbubble-ellipses" texto="Sugerencias" onPress={() => setSugerir(true)} />}
         <Acceso icono="card" texto="Carnet" onPress={() => router.push('/carnet')} />
       </View>
-      <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-        <Fila icono="sparkles-outline" titulo="Preguntale al reglamento" detalle="Consultas sobre reglamentos y disposiciones, con la fuente" onPress={() => router.push('/asistente')} />
-        <Fila icono="school-outline" titulo="Fechas de finales" detalle="Cuándo rendís cada materia, según el horario oficial" onPress={() => router.push('/finales-fechas')} />
-        <Fila icono="swap-horizontal-outline" titulo="Materias homologables" detalle="Qué materias se reconocen al pasar de un plan a otro" onPress={() => router.push('/homologaciones')} />
-        <Fila
-          icono="calendar-outline"
-          titulo="Calendario académico"
-          detalle="Inscripciones, finales, aranceles y feriados de la FCQ"
-          onPress={() => router.push('/calendario')}
-          ultima
-        />
-      </Tarjeta>
+      {servicios.length > 0 && (
+        <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+          {servicios.map((f, i) => (
+            <Fila key={f.id} icono={f.icono} titulo={f.titulo} detalle={f.detalle} onPress={() => router.push(f.ruta)} ultima={i === servicios.length - 1} />
+          ))}
+        </Tarjeta>
+      )}
 
-      <Seccion icono="newspaper-outline" accion={{ texto: 'Ver todos', onPress: () => router.push('/avisos') }}>Avisos del CEQ</Seccion>
+      <Seccion icono="newspaper-outline" accion={{ texto: 'Ver todos', onPress: () => router.push('/avisos') }}>{textoApp('ceq.avisos')}</Seccion>
       {cargando && !datos ? (
         <Tarjeta><Esqueleto alto={14} ancho="70%" /><Esqueleto alto={12} estilo={{ marginTop: 10 }} /></Tarjeta>
       ) : datos?.avisos.length ? (
@@ -144,9 +150,9 @@ export default function Ceq() {
         <Encuesta key={e.id} encuesta={e} onVotado={(nueva) => setDatos({ ...datos, encuestas: datos.encuestas.map((x) => (x.id === nueva.id ? nueva : x)) })} />
       ))}
 
-      {!!datos?.tramites.length && (
+      {funcionActiva('tramites') && !!datos?.tramites.length && (
         <>
-          <Seccion icono="document-text-outline" accion={{ texto: `Ver los ${datos.totalTramites}`, onPress: () => router.push('/tramites') }}>Guía de trámites</Seccion>
+          <Seccion icono="document-text-outline" accion={{ texto: `Ver los ${datos.totalTramites}`, onPress: () => router.push('/tramites') }}>{textoApp('ceq.tramites')}</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {datos.tramites.map((t, i) => (
               <Fila key={t.id} icono="document-text-outline" titulo={t.nombre} detalle={t.descripcion ?? undefined} onPress={() => router.push(`/tramite/${t.id}`)} ultima={i === datos.tramites.length - 1} />
@@ -155,6 +161,7 @@ export default function Ceq() {
         </>
       )}
 
+      {funcionActiva('sugerencias') && (
       <Tarjeta variante="celeste" onPress={() => setSugerir(true)} etiqueta="Enviar una sugerencia" estilo={{ marginTop: espacio.m }}>
         <View style={{ flexDirection: 'row', gap: espacio.m, alignItems: 'center' }}>
           <View style={[est.iconoGrande, { backgroundColor: fondos.superficieBlanca }]}><Ionicons name="chatbubble-ellipses-outline" size={24} color={colores.marino} /></View>
@@ -165,6 +172,7 @@ export default function Ceq() {
           <Ionicons name="chevron-forward" size={18} color={colores.marino} />
         </View>
       </Tarjeta>
+      )}
       {mias.length > 0 && (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           <Fila

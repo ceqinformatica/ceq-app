@@ -3,9 +3,9 @@ do $control$
 declare hay boolean := false;
 begin
   if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
-    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261223010000_revision_materias_validada';
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261221010000_revision_materias_validada';
     if hay then
-      raise exception 'La migración 20261223010000_revision_materias_validada es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+      raise exception 'La migración 20261221010000_revision_materias_validada es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
     end if;
   end if;
 end $control$;
@@ -77,6 +77,6 @@ create policy "admin valida revision" on public.revision_materias for update to 
 -- control-migracion: registro
 do $control$ begin
   if to_regclass('public.migraciones_aplicadas') is not null then
-    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261223010000_revision_materias_validada';
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261221010000_revision_materias_validada';
   end if;
 end $control$;

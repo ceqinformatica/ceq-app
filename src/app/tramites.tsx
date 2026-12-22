@@ -1,3 +1,4 @@
+import { funcionActiva } from '../lib/ajustes-app';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
@@ -44,7 +45,7 @@ export default function Tramites() {
       ) : !datos?.length ? (
         <EstadoVacio icono="document-text-outline" titulo={error ? 'No pudimos cargar los trámites' : 'Todavía no hay trámites cargados'} texto={error ?? undefined} />
       ) : !grupos.length ? (
-        <EstadoVacio icono="search-outline" titulo="No encontramos ese trámite" texto="Probá con otra palabra o mandanos tu consulta al CEQ." accion={{ texto: 'Ir a Sugerencias', onPress: () => router.navigate({ pathname: '/ceq', params: { sugerir: '1' } }) }} />
+        <EstadoVacio icono="search-outline" titulo="No encontramos ese trámite" texto={funcionActiva('sugerencias') ? 'Probá con otra palabra o mandanos tu consulta al CEQ.' : 'Probá con otra palabra.'} accion={funcionActiva('sugerencias') ? { texto: 'Ir a Sugerencias', onPress: () => router.navigate({ pathname: '/ceq', params: { sugerir: '1' } }) } : undefined} />
       ) : (
         grupos.map((g) => (
           <View key={g.categoria}>

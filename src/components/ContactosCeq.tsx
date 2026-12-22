@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Linking } from 'react-native';
 import { Boton, Fila, Hoja, Mensaje, Seccion, Tarjeta } from './ui';
 import { contactosDe, datosContactos, telefonoParaLlamar, TITULO_GRUPO, type Contacto, type GrupoContacto } from '../lib/contactos';
+import { ajustesApp, textoApp } from '../lib/ajustes-app';
 import { espacio } from '../tema';
 
 /** Al final de la pestaña del CEQ: buzón de la facultad y contactos de los representantes y la comisión directiva. */
@@ -14,19 +15,23 @@ export function ContactosCeq() {
     setError(null);
     Linking.openURL(url).catch(() => setError('No se pudo abrir en este celular.'));
   };
+  const redes = ajustesApp().redes;
   const grupos = (['repres', 'ceq'] as GrupoContacto[]).filter((g) => contactosDe(datos, g).length > 0);
 
   return (
     <>
-      <Seccion icono="call-outline">Contacto</Seccion>
+      <Seccion icono="call-outline">{textoApp('ceq.contacto')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila
           icono="mail-open-outline"
           titulo="Buzón de sugerencias de la facultad"
           detalle="Para mandarle tu sugerencia o queja a la FCQ"
           onPress={() => abrir(datos.buzon)}
-          ultima
+          ultima={redes.length === 0}
         />
+        {redes.map((r, i) => (
+          <Fila key={`${r.etiqueta}-${i}`} icono="globe-outline" titulo={r.etiqueta} detalle="Abrir en el navegador" onPress={() => abrir(r.enlace)} ultima={i === redes.length - 1} />
+        ))}
       </Tarjeta>
       <Mensaje texto={error} />
       {grupos.map((g) => {

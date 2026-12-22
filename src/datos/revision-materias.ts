@@ -11,7 +11,7 @@ import { db, esperar, MODO_DEMO, UID_DEMO } from './demo';
 /** En modo demo las marcas viven en memoria. */
 const demo = new Map<string, MarcaRevision>();
 
-/** Las marcas, y si la base ya tiene la validación de la Secretaría (migración 20261223010000). */
+/** Las marcas, y si la base ya tiene la validación de la Secretaría (migración 20261221010000). */
 export async function cargarRevisiones(): Promise<{ marcas: Map<string, MarcaRevision>; conValidacion: boolean }> {
   if (MODO_DEMO) {
     await esperar();
