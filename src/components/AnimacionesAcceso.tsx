@@ -59,7 +59,7 @@ export function Flota({ children, alto = 6, estilo }: { children: ReactNode; alt
 
 /**
  * Sacudida horizontal cuando algo sale mal. Cambiar `disparo` (por ejemplo, el
- * texto del error) la repite; null o vacío no hace nada.
+ * contador de fallos) la repite; null o 0 no hace nada.
  */
 export function Sacudir({ children, disparo, estilo }: { children: ReactNode; disparo: string | number | null; estilo?: StyleProp<ViewStyle> }) {
   const v = useRef(new Animated.Value(0)).current;
