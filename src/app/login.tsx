@@ -200,7 +200,7 @@ export default function Login() {
           <CabeceraOndas alto={Math.max(340, alto * 0.5)}>
             <View style={[est.portada, { paddingTop: insets.top + espacio.xl }]}>
               <View style={{ alignItems: 'center' }}>
-                <Resorte><Flota><View style={est.logoBlanco}><LogoAcceso tamano={84} /></View></Flota></Resorte>
+                <Resorte><Flota><LogoAcceso tamano={120} blanco /></Flota></Resorte>
                 <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal CEQ</Text></Aparecer>
                 <Aparecer retraso={230} distancia={14}><Text style={est.nombre}>Centro de Estudiantes de Química</Text></Aparecer>
               </View>
@@ -455,7 +455,6 @@ export default function Login() {
 const est = crearEstilos(() => ({
   portada: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, paddingBottom: 44 },
   sobre: { width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
-  logoBlanco: { width: 112, height: 112, borderRadius: 56, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#FFFFFF', letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
   nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#FFFFFF', textAlign: 'center', marginTop: 2 },
   lema: { fontFamily: fuentes.regular, fontSize: 14, color: colores.marinoOscuro, marginTop: espacio.l, textAlign: 'center' },
