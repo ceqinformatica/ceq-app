@@ -75,7 +75,7 @@ export async function borrarHomologacion(id: string) {
 }
 
 /** Materias y correlativas del plan de destino de una carrera (por sigla y año del plan), para calcular "qué me habilitan". */
-export async function cargarPlanDestino(sigla: string, anio: string): Promise<{ materias: { id: string; nombre: string; semestre: number }[]; prerrequisitos: { materiaId: string; requiereId: string }[]; hay: boolean }> {
+export async function cargarPlanDestino(sigla: string, anio: string): Promise<{ materias: { id: string; nombre: string; semestre: number; optativa: boolean }[]; prerrequisitos: { materiaId: string; requiereId: string }[]; hay: boolean }> {
   const vacio = { materias: [], prerrequisitos: [], hay: false };
   const n = Number(anio.replace(/\D/g, ''));
   if (!Number.isFinite(n) || !n) return vacio;
@@ -88,17 +88,17 @@ export async function cargarPlanDestino(sigla: string, anio: string): Promise<{ 
     const ids = new Set(materias.map((m) => m.id));
     return {
       hay: true,
-      materias: materias.map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre })),
+      materias: materias.map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre, optativa: m.grupo_optativa_id != null })),
       prerrequisitos: db.prerrequisitos.filter((p) => ids.has(p.materia_id)).map((p) => ({ materiaId: p.materia_id, requiereId: p.requiere_id })),
     };
   }
-  const { data: carrera, error: e1 } = await supabase.from('carreras').select('id').ilike('sigla', sigla).eq('activa', true).limit(1).maybeSingle();
+  const { data: carrera, error: e1 } = await supabase.from('carreras').select('id').ilike('sigla', sigla).eq('activa', true).order('id').limit(1).maybeSingle();
   lanzar(e1);
   if (!carrera) return vacio;
-  const { data: plan, error: e2 } = await supabase.from('planes').select('id').eq('carrera_id', carrera.id).eq('anio', n).limit(1).maybeSingle();
+  const { data: plan, error: e2 } = await supabase.from('planes').select('id').eq('carrera_id', carrera.id).eq('anio', n).order('id').limit(1).maybeSingle();
   lanzar(e2);
   if (!plan) return vacio;
-  const { data: materias, error: e3 } = await supabase.from('materias').select('id, nombre, semestre').eq('plan_id', plan.id).limit(500);
+  const { data: materias, error: e3 } = await supabase.from('materias').select('id, nombre, semestre, grupo_optativa_id').eq('plan_id', plan.id).limit(500);
   lanzar(e3);
   const ids = (materias ?? []).map((m) => m.id);
   let pre: { materia_id: string; requiere_id: string }[] = [];
@@ -107,5 +107,5 @@ export async function cargarPlanDestino(sigla: string, anio: string): Promise<{ 
     lanzar(r.error);
     pre = r.data ?? [];
   }
-  return { hay: true, materias: materias ?? [], prerrequisitos: pre.map((p) => ({ materiaId: p.materia_id, requiereId: p.requiere_id })) };
+  return { hay: true, materias: (materias ?? []).map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre, optativa: m.grupo_optativa_id != null })), prerrequisitos: pre.map((p) => ({ materiaId: p.materia_id, requiereId: p.requiere_id })) };
 }

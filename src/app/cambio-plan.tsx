@@ -5,7 +5,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Chip, EstadoVacio, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
 import { cargarHomologaciones, cargarPlanDestino } from '../datos/homologaciones';
 import { usarDatos } from '../datos/usarDatos';
-import { calcularCambioPlan, paresDisponibles } from '../lib/cambio-plan';
+import { buscarEnTabla, calcularCambioPlan, paresDisponibles } from '../lib/cambio-plan';
 import { carrerasConDatos, nombreCarrera } from '../lib/homologaciones';
 import { colores, espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -20,7 +20,9 @@ export default function CambioDePlan() {
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [propias, setPropias] = useState<string[]>([]);
   const [texto, setTexto] = useState('');
-  const [plan, setPlan] = useState<{ materias: { id: string; nombre: string; semestre: number }[]; prerrequisitos: { materiaId: string; requiereId: string }[]; hay: boolean } | null>(null);
+  const [plan, setPlan] = useState<{ materias: { id: string; nombre: string; semestre: number; optativa: boolean }[]; prerrequisitos: { materiaId: string; requiereId: string }[]; hay: boolean } | null>(null);
+  const [falloPlan, setFalloPlan] = useState(false);
+  const [reintento, setReintento] = useState(0);
 
   const carreras = useMemo(() => carrerasConDatos(datos ?? []), [datos]);
   const carrera = elegida && carreras.includes(elegida) ? elegida : carreras[0] ?? null;
@@ -34,11 +36,12 @@ export default function CambioDePlan() {
     setMarcadas([]);
     setPropias([]);
     setPlan(null);
+    setFalloPlan(false);
     if (!carrera || !par) return;
     let vivo = true;
-    cargarPlanDestino(carrera, par.destino).then((p) => { if (vivo) setPlan(p); }).catch(() => { if (vivo) setPlan({ materias: [], prerrequisitos: [], hay: false }); });
+    cargarPlanDestino(carrera, par.destino).then((p) => { if (vivo) setPlan(p); }).catch(() => { if (vivo) setFalloPlan(true); });
     return () => { vivo = false; };
-  }, [carrera, par?.origen, par?.destino]);
+  }, [carrera, par?.origen, par?.destino, reintento]);
 
   const resultado = useMemo(
     () => calcularCambioPlan(filas, marcadas, propias, { materias: plan?.materias ?? [], prerrequisitos: plan?.prerrequisitos ?? [] }),
@@ -47,16 +50,26 @@ export default function CambioDePlan() {
   const alternar = (m: string) => setMarcadas((v) => (v.includes(m) ? v.filter((x) => x !== m) : [...v, m]));
   const agregar = () => {
     const t = texto.trim().replace(/\s+/g, ' ').slice(0, 120);
-    if (t && !propias.includes(t) && propias.length < 40) setPropias([...propias, t]);
     setTexto('');
+    if (!t) return;
+    // Si es una materia de la lista, se marca en la lista en vez de guardarla como "otra".
+    const b = buscarEnTabla(t, filas);
+    if (b.tipo === 'exacta') {
+      setMarcadas((v) => (v.includes(b.fila) ? v : [...v, b.fila]));
+      return;
+    }
+    if (!propias.includes(t) && propias.length < 40) setPropias([...propias, t]);
   };
 
   return (
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
       <BarraSuperior titulo="Si me cambio de plan" onVolver={volver} />
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
-      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
         Marcá las materias que aprobaste en tu plan actual. La app usa solo las equivalencias oficiales publicadas y te muestra qué te reconocen y qué materias del plan nuevo podrías cursar. Es una guía: la confirmación es de Secretaría Académica.
+      </Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
+        Cuando una fila une dos materias con "y" (por ejemplo Física I y Física II), marcala solo si aprobaste las dos, salvo que la "y" sea parte del nombre de una sola materia.
       </Text>
 
       {cargando && !datos ? (
@@ -100,12 +113,12 @@ export default function CambioDePlan() {
               </Tarjeta>
 
               <Seccion>Otras materias que aprobaste</Seccion>
-              <Campo etiqueta="Materia que no está en la lista" value={texto} onChangeText={setTexto} placeholder="Ej.: Taller de Escritura" autoCorrect={false} onSubmitEditing={agregar} returnKeyType="done" />
+              <Campo etiqueta="Materia que no encontrás en la lista" value={texto} onChangeText={setTexto} placeholder="Ej.: Taller de Escritura" autoCorrect={false} onSubmitEditing={agregar} returnKeyType="done" />
               <Boton texto="Agregar" variante="suave" icono="add" onPress={agregar} deshabilitado={!texto.trim()} />
               {propias.map((p) => (
                 <View key={p} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingVertical: espacio.s }}>
                   <Text style={[s.filaDetalle, { flex: 1 }]}>{p}</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ${p}`} onPress={() => setPropias(propias.filter((x) => x !== p))} hitSlop={10}>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Quitar ${p}`} onPress={() => setPropias(propias.filter((x) => x !== p))} hitSlop={14}>
                     <Ionicons name="close-circle" size={20} color={colores.gris} />
                   </Pressable>
                 </View>
@@ -125,11 +138,16 @@ export default function CambioDePlan() {
                       ))}
                     </Tarjeta>
                   ) : (
-                    <Text style={s.filaDetalle}>Ninguna de las que marcaste figura en la tabla oficial.</Text>
+                    <Text style={s.filaDetalle}>{marcadas.length ? 'No hay reconocimientos para lo que marcaste.' : 'Todavía no marcaste ninguna materia de la lista.'}</Text>
                   )}
 
                   <Seccion>{`Podrías cursar en el plan ${par.destino} (${resultado.habilitadas.length})`}</Seccion>
-                  {!plan ? (
+                  {falloPlan ? (
+                    <>
+                      <Mensaje tipo="error" texto="No pudimos cargar la malla del plan nuevo. Revisá tu conexión." />
+                      <Boton texto="Reintentar" variante="suave" icono="refresh" onPress={() => setReintento((n) => n + 1)} />
+                    </>
+                  ) : !plan ? (
                     <Cargando />
                   ) : !plan.hay ? (
                     <Text style={s.filaDetalle}>La malla del plan {par.destino} de esta carrera todavía no está cargada en la app, así que no se pueden calcular las habilitadas. Consultá en Secretaría Académica.</Text>
@@ -137,22 +155,30 @@ export default function CambioDePlan() {
                     <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
                       {resultado.habilitadas.map((m, i) => (
                         <View key={m.id} style={{ paddingVertical: espacio.m, borderBottomWidth: i === resultado.habilitadas.length - 1 ? 0 : 1, borderBottomColor: colores.linea }}>
-                          <Text style={s.filaDetalle}>{`Nivel ${m.semestre}`}</Text>
+                          <Text style={s.filaDetalle}>{`Nivel ${m.semestre}${m.optativa ? ' · Optativa' : ''}`}</Text>
                           <Text style={[s.filaTitulo, { color: colores.marino }]}>{m.nombre}</Text>
                         </View>
                       ))}
                     </Tarjeta>
                   ) : (
-                    <Text style={s.filaDetalle}>Con lo que marcaste no se completan las correlativas de ninguna materia nueva. Es solo por correlativas: el reglamento y los cupos también cuentan.</Text>
+                    <Text style={s.filaDetalle}>Con lo que marcaste no se completan las correlativas de ninguna materia nueva.</Text>
                   )}
-                  {resultado.sinEmparejar.length > 0 && (
+                  {plan?.hay && (
+                    <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
+                      {`Se calcula solo por correlativas: el reglamento, los cupos y las optativas exigidas también cuentan. ${resultado.sinCorrelativas.length ? `No se listan las materias que no tienen correlativas, que se pueden cursar igual: ${resultado.sinCorrelativas.map((m) => m.nombre).join(', ')}.` : ''}`}
+                    </Text>
+                  )}
+                  {plan?.hay && resultado.sinEmparejar.length > 0 && (
                     <Mensaje tipo="info" texto={`No pudimos emparejar con la malla cargada: ${resultado.sinEmparejar.join(', ')}. Pueden habilitar otras materias que acá no se ven.`} />
                   )}
 
+                  {resultado.enFilaCompuesta.map((c) => (
+                    <Mensaje key={c.escrita} tipo="info" texto={`"${c.escrita}" aparece en la tabla como "${c.fila}". Se reconoce solo si aprobaste todo lo que dice esa fila: si es así, marcala en la lista de arriba.`} />
+                  ))}
                   {resultado.sinEquivalencia.length > 0 && (
                     <>
-                      <Seccion>{`Sin equivalencia publicada (${resultado.sinEquivalencia.length})`}</Seccion>
-                      <Mensaje tipo="info" texto={`No figuran en la tabla oficial: ${resultado.sinEquivalencia.join('; ')}. Podrían no reconocerse; consultá en Secretaría Académica antes de decidir.`} />
+                      <Seccion>{`No las encontramos en la tabla (${resultado.sinEquivalencia.length})`}</Seccion>
+                      <Mensaje tipo="info" texto={`No encontramos con ese nombre: ${resultado.sinEquivalencia.join('; ')}. Revisá la lista de arriba por si figura con otro nombre; si no, no hay equivalencia publicada y conviene consultar en Secretaría Académica.`} />
                     </>
                   )}
                   <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>{`Fuente: ${[...new Set(filas.map((f) => f.fuente))].join('; ')}`}</Text>

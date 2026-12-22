@@ -7,26 +7,44 @@
 import { normalizar } from './tramites.ts';
 import type { HomologacionDb } from './homologaciones.ts';
 
-export interface MateriaPlanNuevo { id: string; nombre: string; semestre: number }
+export interface MateriaPlanNuevo { id: string; nombre: string; semestre: number; optativa?: boolean }
 export interface PrerrequisitoPlanNuevo { materiaId: string; requiereId: string }
 
 export interface Reconocida { origen: string; destino: string; nivelDestino: string | null; nota: string | null }
-export interface MateriaHabilitada { id: string; nombre: string; semestre: number }
+export interface MateriaHabilitada { id: string; nombre: string; semestre: number; optativa: boolean }
 export interface ResultadoCambioPlan {
   reconocidas: Reconocida[];
-  /** Materias que el estudiante escribió y no figuran en la tabla oficial. */
+  /** Materias que el estudiante escribió y no se encontraron en la tabla oficial. */
   sinEquivalencia: string[];
+  /** Escritas a mano que aparecen en la tabla solo junto con otra materia (o con una aclaración): no se reconocen solas. */
+  enFilaCompuesta: { escrita: string; fila: string }[];
   /** Materias del plan nuevo con correlativas, todas cubiertas por lo reconocido, y que no están reconocidas. */
   habilitadas: MateriaHabilitada[];
   /** Materias del plan nuevo que quedan reconocidas (las que se pudieron emparejar por nombre). */
   materiasReconocidasIds: string[];
   /** Hay materias reconocidas que no se pudieron emparejar con el plan nuevo cargado en la app. */
   sinEmparejar: string[];
+  /** Materias del plan nuevo sin correlativas: se pueden cursar sin esto y no figuran en "habilitadas". */
+  sinCorrelativas: MateriaHabilitada[];
 }
 
-/** Partes de un nombre de materia que la tabla une con "y" o con "/" (por ejemplo "Física I y Física II"). */
+const limpiar = (t: string) => t.trim().replace(/\s+/g, ' ');
+const sinParentesis = (t: string) => t.replace(/\s*\([^)]*\)\s*$/, '');
+
+/** Qué es lo que escribió el estudiante respecto de la tabla: una fila exacta, parte de una fila compuesta, o nada. */
+export function buscarEnTabla(texto: string, filas: HomologacionDb[]): { tipo: 'exacta'; fila: string } | { tipo: 'compuesta'; fila: string } | { tipo: 'ninguna' } {
+  const q = normalizar(limpiar(texto));
+  if (!q) return { tipo: 'ninguna' };
+  const origenes = [...new Set(filas.map((f) => f.materia_origen))];
+  const exacta = origenes.find((o) => normalizar(o) === q);
+  if (exacta) return { tipo: 'exacta', fila: exacta };
+  const compuesta = origenes.find((o) => normalizar(sinParentesis(o)) === q || partes(o).some((p) => normalizar(p) === q || normalizar(sinParentesis(p)) === q));
+  return compuesta ? { tipo: 'compuesta', fila: compuesta } : { tipo: 'ninguna' };
+}
+
+/** Partes de un nombre de materia que la tabla une con "y" (por ejemplo "Física I y Física II"). */
 function partes(nombre: string): string[] {
-  return nombre.split(/\s+y\s+|\s*\/\s*/i).map((p) => p.trim()).filter(Boolean);
+  return nombre.split(/\s+y\s+/i).map((p) => p.trim()).filter(Boolean);
 }
 
 /** Empareja el nombre que figura en la tabla con materias del plan nuevo: primero entero, si no por partes. */
@@ -36,13 +54,11 @@ function emparejar(nombre: string, plan: MateriaPlanNuevo[]): { ids: string[]; s
   for (const m of plan) if (!porNombre.has(clave(m.nombre))) porNombre.set(clave(m.nombre), m);
   const entera = porNombre.get(clave(nombre));
   if (entera) return { ids: [entera.id], sobran: [] };
-  const ids: string[] = [];
-  const sobran: string[] = [];
-  for (const p of partes(nombre)) {
-    const m = porNombre.get(clave(p));
-    if (m) ids.push(m.id); else sobran.push(p);
-  }
-  return { ids, sobran };
+  // Por partes solo si coinciden todas: una coincidencia parcial no habilita nada.
+  const ps = partes(nombre);
+  const encontradas = ps.map((p) => porNombre.get(clave(p)));
+  if (ps.length > 1 && encontradas.every(Boolean)) return { ids: encontradas.map((m) => m!.id), sobran: [] };
+  return { ids: [], sobran: [nombre] };
 }
 
 /**
@@ -56,7 +72,9 @@ export function calcularCambioPlan(
   propias: string[],
   planNuevo: { materias: MateriaPlanNuevo[]; prerrequisitos: PrerrequisitoPlanNuevo[] },
 ): ResultadoCambioPlan {
-  const marcadas = new Set(aprobadas.map(normalizar));
+  // Lo escrito a mano que coincide con una fila de la tabla cuenta como marcado.
+  const escritasExactas = propias.map((p) => buscarEnTabla(p, filas)).flatMap((b) => (b.tipo === 'exacta' ? [b.fila] : []));
+  const marcadas = new Set([...aprobadas, ...escritasExactas].map(normalizar));
   const reconocidas: Reconocida[] = [];
   const vistas = new Set<string>();
   const ids = new Set<string>();
@@ -71,17 +89,26 @@ export function calcularCambioPlan(
     for (const id of encontrados) ids.add(id);
     for (const s of sobran) if (!sinEmparejar.includes(s)) sinEmparejar.push(s);
   }
-  const enTabla = new Set(filas.map((f) => normalizar(f.materia_origen)));
-  const sinEquivalencia = [...new Set(propias.map((p) => p.trim().replace(/\s+/g, ' ')).filter((p) => p && !enTabla.has(normalizar(p))))];
+  const sinEquivalencia: string[] = [];
+  const enFilaCompuesta: { escrita: string; fila: string }[] = [];
+  for (const p of [...new Set(propias.map(limpiar).filter(Boolean))]) {
+    const b = buscarEnTabla(p, filas);
+    if (b.tipo === 'ninguna') sinEquivalencia.push(p);
+    else if (b.tipo === 'compuesta') enFilaCompuesta.push({ escrita: p, fila: b.fila });
+  }
 
   const requisitos = new Map<string, string[]>();
   for (const p of planNuevo.prerrequisitos) requisitos.set(p.materiaId, [...(requisitos.get(p.materiaId) ?? []), p.requiereId]);
   const habilitadas = planNuevo.materias
     .filter((m) => !ids.has(m.id) && (requisitos.get(m.id)?.length ?? 0) > 0 && requisitos.get(m.id)!.every((r) => ids.has(r)))
     .sort((a, b) => a.semestre - b.semestre || a.nombre.localeCompare(b.nombre, 'es'))
-    .map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre }));
+    .map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre, optativa: !!m.optativa }));
+  const sinCorrelativas = planNuevo.materias
+    .filter((m) => (requisitos.get(m.id)?.length ?? 0) === 0 && !ids.has(m.id))
+    .sort((a, b) => a.semestre - b.semestre || a.nombre.localeCompare(b.nombre, 'es'))
+    .map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre, optativa: !!m.optativa }));
 
-  return { reconocidas, sinEquivalencia, habilitadas, materiasReconocidasIds: [...ids], sinEmparejar };
+  return { reconocidas, sinEquivalencia, enFilaCompuesta, sinCorrelativas, habilitadas, materiasReconocidasIds: [...ids], sinEmparejar };
 }
 
 /** Pares de planes con tabla oficial publicada para una carrera, por ejemplo "2008>2018". */

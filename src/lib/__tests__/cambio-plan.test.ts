@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularCambioPlan, paresDisponibles } from '../cambio-plan.ts';
+import { buscarEnTabla, calcularCambioPlan, paresDisponibles } from '../cambio-plan.ts';
 import type { HomologacionDb } from '../homologaciones.ts';
 
 const fila = (o: string, d: string, extra: Partial<HomologacionDb> = {}): HomologacionDb => ({
@@ -35,11 +35,38 @@ test('una materia con dos correlativas necesita las dos', () => {
 });
 
 test('las materias propias que no figuran en la tabla van a "sin equivalencia"', () => {
-  const r = calcularCambioPlan(filas, [], ['Taller de Escritura', 'Física', '  '], plan);
+  const r = calcularCambioPlan(filas, [], ['Taller de Escritura', '  '], plan);
   assert.deepEqual(r.sinEquivalencia, ['Taller de Escritura']);
 });
 
-test('un destino unido con "y" se empareja por partes', () => {
+test('una materia escrita igual que una fila cuenta como marcada (sin importar mayúsculas)', () => {
+  const r = calcularCambioPlan(filas, [], ['química i', 'FÍSICA'], plan);
+  assert.deepEqual(r.reconocidas.map((x) => x.destino).sort(), ['Física I', 'Química General']);
+  assert.deepEqual(r.sinEquivalencia, []);
+});
+
+test('una materia que figura solo dentro de una fila compuesta no se reconoce sola y se avisa', () => {
+  const comp = [fila('Física I y Física II', 'Física I'), fila('Inglés Técnico (Optativa I)', 'Inglés')];
+  const r = calcularCambioPlan(comp, [], ['Física I', 'inglés técnico'], plan);
+  assert.deepEqual(r.reconocidas, []);
+  assert.deepEqual(r.enFilaCompuesta.map((c) => c.fila), ['Física I y Física II', 'Inglés Técnico (Optativa I)']);
+  assert.deepEqual(r.sinEquivalencia, []);
+  assert.equal(buscarEnTabla('Cálculo', comp).tipo, 'ninguna');
+});
+
+test('un destino unido solo se empareja si coinciden todas las partes', () => {
+  const r = calcularCambioPlan([fila('X', 'Física I y Materia Inexistente')], ['X'], [], plan);
+  assert.deepEqual(r.materiasReconocidasIds, []);
+  assert.deepEqual(r.sinEmparejar, ['Física I y Materia Inexistente']);
+});
+
+test('lista aparte las materias del plan nuevo sin correlativas y marca las optativas', () => {
+  const r = calcularCambioPlan(filas, ['Orgánica 1'], [], { ...plan, materias: plan.materias.map((m) => (m.id === 'm3' ? { ...m, optativa: true } : m)) });
+  assert.equal(r.habilitadas[0].optativa, true);
+  assert.deepEqual(r.sinCorrelativas.map((m) => m.nombre).sort(), ['Física I', 'Química General']);
+});
+
+test('un destino unido con "y" se empareja por partes cuando están todas', () => {
   const r = calcularCambioPlan([fila('Fisicoquímica', 'Física I y Química General')], ['Fisicoquímica'], [], plan);
   assert.deepEqual(r.materiasReconocidasIds.sort(), ['m1', 'm4']);
   assert.deepEqual(r.sinEmparejar, []);
