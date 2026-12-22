@@ -60,7 +60,7 @@ export const ENLACE_INVITACION = 'https://ceqinformatica.github.io/abrir.html?ru
 
 /** Mensaje para mandar la invitación a mano (WhatsApp u otra app), por si el correo no llega. */
 export function textoParaCompartir(correo: string): string {
-  return `Te invité a ser admin del Portal CEQ. Abrí este link y entrá con ${normalizarCorreo(correo)} para aceptar: ${ENLACE_INVITACION}`;
+  return `Te invité a ser admin del Portal FCQ. Abrí este link y entrá con ${normalizarCorreo(correo)} para aceptar: ${ENLACE_INVITACION}`;
 }
 
 /**

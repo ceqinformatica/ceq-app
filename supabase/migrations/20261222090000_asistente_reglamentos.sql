@@ -3,9 +3,9 @@ do $control$
 declare hay boolean := false;
 begin
   if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
-    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261222060000_asistente_reglamentos';
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261222090000_asistente_reglamentos';
     if hay then
-      raise exception 'La migración 20261222060000_asistente_reglamentos es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+      raise exception 'La migración 20261222090000_asistente_reglamentos es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
     end if;
   end if;
 end $control$;
@@ -68,18 +68,30 @@ declare
   v_pos integer;
   v_corte integer;
   v_art text;
+  v_vigente text;
+  v_k integer;
 begin
   select texto into v_texto from public.asistente_documentos where id = p_documento;
   delete from public.asistente_fragmentos where documento_id = p_documento;
   if v_texto is null then return; end if;
 
-  -- Cada artículo empieza un pasaje nuevo, aunque el texto venga sin líneas en blanco.
-  v_texto := regexp_replace(replace(v_texto, E'\r', ''), E'\n[ \t]*((Art\\.|ART\\.|Artículo|ARTÍCULO|Articulo)[ \t]*[0-9])', E'\n\n\\1', 'g');
+  -- Cada artículo empieza un pasaje nuevo, aunque el texto venga sin líneas en blanco
+  -- (solo si la línea anterior cerró una oración: una referencia "…en el\nArt. 12" no corta).
+  v_texto := regexp_replace(replace(v_texto, E'\r', ''), E'([.;:)])[ \t]*\n[ \t]*((Art\\.|ART\\.|Artículo|ARTÍCULO|Articulo)[ \t]*[0-9])', E'\\1\n\n\\2', 'g');
 
   foreach v_parrafo in array regexp_split_to_array(v_texto, E'\n[ \t]*\n') loop
     v_parrafo := btrim(v_parrafo);
     continue when v_parrafo = '';
     v_art := (regexp_match(v_parrafo, '^(Art(\.|ículo|iculo)\s*[0-9]+[º°.]?)', 'i'))[1];
+    if v_art is not null then
+      v_vigente := v_art;
+    else
+      v_art := v_vigente;
+      -- Un párrafo (por ejemplo un inciso) que abre un pasaje nuevo dice de qué artículo es.
+      if v_vigente is not null and (v_acum = '' or char_length(v_parrafo) > 1500 or char_length(v_acum) + char_length(v_parrafo) + 2 > 1200) then
+        v_parrafo := '(' || v_vigente || ', continuación) ' || v_parrafo;
+      end if;
+    end if;
     -- Un párrafo larguísimo se corta en un salto de línea, un punto o un espacio cerca de los
     -- 1500 caracteres, y el pasaje siguiente repite las últimas ~150 letras para no perder el hilo.
     while char_length(v_parrafo) > 1500 loop
@@ -103,7 +115,11 @@ begin
       end if;
       v_n := v_n + 1;
       insert into public.asistente_fragmentos (documento_id, orden, texto) values (p_documento, v_n, btrim(left(v_parrafo, v_corte)));
-      v_parrafo := btrim(substr(v_parrafo, v_corte - 150 + 1));
+      -- El solape empieza en el primer espacio: nunca en medio de una cifra o una palabra.
+      v_k := v_corte - 150 + 1;
+      v_pos := strpos(substr(v_parrafo, v_k, 150), ' ');
+      if v_pos > 0 then v_k := v_k + v_pos; end if;
+      v_parrafo := btrim(substr(v_parrafo, v_k));
       -- Los pasajes que siguen dicen de qué artículo son.
       if v_art is not null then v_parrafo := '(' || v_art || ', continuación) ' || v_parrafo; end if;
     end loop;
@@ -234,6 +250,7 @@ as $$
 declare
   v_terminos text[];
   v_q tsquery;
+  v_arts text[];
   v_relleno constant text[] := array['cuantas','cuantos','cuanto','cuanta','veces','puedo','puede','pueden','podes','podria','necesito','necesita',
     'quiero','quiere','debo','debe','hacer','hago','cual','cuales','donde','cuando','tengo','tiene','tener','sobre','dice','segun','hay','esta','esto',
     'estoy','como','para','por','con','los','las','una','uno','del','que','mas','muy','ser','son','fue','art','articulo','dime','decime','favor'];
@@ -242,6 +259,9 @@ begin
   from regexp_split_to_table(public.asistente_normalizar(left(coalesce(p_pregunta, ''), 500)), '[^a-z0-9]+') as w
   where (char_length(w) >= 3 or w ~ '^[0-9]+$') and not (w = any (v_relleno));
   if v_terminos is null then return; end if;
+  -- Si la pregunta nombra un artículo ("art. 43"), los pasajes de ese artículo van primero.
+  select array_agg(m[1]) into v_arts
+  from regexp_matches(public.asistente_normalizar(left(coalesce(p_pregunta, ''), 500)), '\m(?:art|articulo) ([0-9]{1,3})\M', 'g') as m;
   v_q := to_tsquery('spanish', array_to_string(v_terminos, ' | '));
   if v_q is null or numnode(v_q) = 0 then return; end if;
 
@@ -250,6 +270,7 @@ begin
     select d.titulo as t, d.fuente_url as u, f.texto as c,
       (select count(*) from unnest(v_terminos) w where f.tsv @@ to_tsquery('spanish', w)) as n,
       (select count(*) from unnest(v_terminos) w where to_tsvector('spanish', public.asistente_normalizar(d.titulo)) @@ to_tsquery('spanish', w)) as nt,
+      case when v_arts is not null and exists (select 1 from unnest(v_arts) a where public.asistente_normalizar(f.texto) ~ ('\m(art|articulo) ' || a || '\M')) then 1 else 0 end as na,
       ts_rank_cd(f.tsv, v_q, 1) as r
     from public.asistente_fragmentos f
     join public.asistente_documentos d on d.id = f.documento_id
@@ -258,6 +279,7 @@ begin
     select 'Guía de trámites: ' || tr.nombre, tr.fuente_url, left(tr.contenido, 1800),
       (select count(*) from unnest(v_terminos) w where to_tsvector('spanish', public.asistente_normalizar(tr.contenido)) @@ to_tsquery('spanish', w)),
       0::bigint,
+      0,
       ts_rank_cd(to_tsvector('spanish', public.asistente_normalizar(tr.contenido)), v_q, 1)
     from (
       select t2.nombre, t2.fuente_url,
@@ -269,7 +291,7 @@ begin
     ) tr
     where to_tsvector('spanish', public.asistente_normalizar(tr.contenido)) @@ v_q
   ) x
-  order by x.n desc, x.nt desc, x.r desc
+  order by x.na desc, x.n desc, x.nt desc, x.r desc
   limit least(greatest(coalesce(p_limite, 6), 1), 10);
 end;
 $$;
@@ -361,6 +383,6 @@ on conflict (clave) do nothing;
 -- control-migracion: registro
 do $control$ begin
   if to_regclass('public.migraciones_aplicadas') is not null then
-    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261222060000_asistente_reglamentos';
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261222090000_asistente_reglamentos';
   end if;
 end $control$;

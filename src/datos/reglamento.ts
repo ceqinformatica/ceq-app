@@ -106,7 +106,7 @@ export async function cargarTextosAdmin(): Promise<{ clave: string; valor: unkno
 }
 
 /** Guarda un texto (valor null = volver al original de la app) y lo aplica ya en este celular. */
-export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'carnet', valor: unknown | null): Promise<void> {
+export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'carnet' | 'contactos', valor: unknown | null): Promise<void> {
   if (MODO_DEMO) {
     await esperar(120);
     if (valor == null) textosDemo.delete(clave);
@@ -118,6 +118,7 @@ export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'carnet'
     ? await supabase.from('textos_app').delete().eq('clave', clave)
     : await supabase.from('textos_app').upsert({ clave, valor: valor as never });
   lanzar(error);
-  const { data } = await supabase.from('textos_app').select('clave, valor');
-  fijarTextos(data ?? []);
+  // Si la relectura falla, se deja lo que había: vaciar la memoria haría creer que se perdió todo.
+  const { data, error: errorLeer } = await supabase.from('textos_app').select('clave, valor');
+  if (!errorLeer && data) fijarTextos(data);
 }

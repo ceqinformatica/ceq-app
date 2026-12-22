@@ -125,7 +125,7 @@ async function preguntarALaIa(pregunta: string, fuentes: Fuente[]): Promise<stri
     // Una respuesta cortada por el tope de largo puede haber perdido la excepción final: no se usa.
     if (eleccion?.finish_reason !== 'stop') return null;
     const crudo = eleccion.message?.content;
-    return typeof crudo === 'string' ? validarRespuesta(crudo, fuentes.length) : null;
+    return typeof crudo === 'string' ? validarRespuesta(crudo, fuentes.map((f) => f.texto)) : null;
   } catch (e) {
     console.error('No se pudo consultar a la IA', e instanceof Error ? e.name : e);
     return null;

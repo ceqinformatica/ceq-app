@@ -55,7 +55,7 @@ const Icono = ({ nombre, c, t }: { nombre: keyof typeof ICONOS; c: string; t: nu
 /** Separador de los textos del widget: guion, nunca punto centrado. */
 const unir = (partes: (string | false | null | undefined)[]) => partes.filter(Boolean).join(' - ');
 const detalle = (c: ClaseWidget) => unir([c.tipo, c.aula]);
-const toque = { clickAction: 'OPEN_URI' as const, clickActionData: { uri: 'ceqapp:///agenda' }, accessibilityLabel: 'Abrir la agenda del Portal CEQ' };
+const toque = { clickAction: 'OPEN_URI' as const, clickActionData: { uri: 'ceqapp:///agenda' }, accessibilityLabel: 'Abrir la agenda del Portal FCQ' };
 
 /** Un texto con el tamaño ya escalado: ignora la letra del sistema porque ya va incluida (con tope) en la escala. */
 function Texto({ p, texto, tam, peso, c, lineas = 1, arriba = 0 }: { p: Pincel; texto: string; tam: number; peso?: '600' | '700'; c: Hex; lineas?: number; arriba?: number }) {
@@ -175,7 +175,7 @@ function Cuerpo({ v, e, ancho, alto, letra, pantalla }: { v: VistaWidget; e: Esq
   if (v.vacio) {
     return (
       <FlexWidget style={{ ...raiz, justifyContent: 'center' }} {...toque}>
-        <Texto p={p} texto="Portal CEQ" tam={12} peso="600" c={k.marca} />
+        <Texto p={p} texto="Portal FCQ" tam={12} peso="600" c={k.marca} />
         <Texto p={p} texto="Todavía no hay clases ni exámenes. Cargalos en la app para verlos acá" tam={14} peso="600" c={k.texto} lineas={3} arriba={4} />
       </FlexWidget>
     );

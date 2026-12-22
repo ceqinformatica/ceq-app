@@ -74,7 +74,7 @@ export type NombreIcono = ComponentProps<typeof Ionicons>['name'];
 /* ------------------------------------------------------------------ */
 
 /**
- * Contenedor de cada pantalla. Con una `CabeceraMarca`, la barra "Portal CEQ"
+ * Contenedor de cada pantalla. Con una `CabeceraMarca`, la barra "Portal FCQ"
  * queda fija arriba y el título se desplaza con el contenido.
  */
 export function Pantalla({ children, scroll = true, estilo, cabecera, refrescando, onRefrescar, refScroll, onDesplazar, superpuesto }: {
@@ -93,7 +93,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
   const finalLibre = huecoBarra > 0 ? { paddingBottom: huecoBarra + (scroll ? espacio.xl : espacio.s) } : null;
   const contenido = <View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre]}>{children}</View>;
-  // Con CabeceraMarca, la barra "Portal CEQ" queda fija arriba y el resto se desplaza.
+  // Con CabeceraMarca, la barra "Portal FCQ" queda fija arriba y el resto se desplaza.
   const marca = isValidElement<ComponentProps<typeof CabeceraMarca>>(cabecera) && cabecera.type === CabeceraMarca ? cabecera.props : null;
   const barra = marca ? <BarraPortal derecha={marca.derecha} sinPerfil={marca.sinPerfil} /> : null;
   const refresh = onRefrescar ? (
@@ -142,7 +142,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
 }
 
 /**
- * Barra superior "Portal CEQ": logo, nombre y botones (perfil y los de cada pantalla).
+ * Barra superior "Portal FCQ": logo, nombre y botones (perfil y los de cada pantalla).
  * Pantalla la deja fija arriba cuando la pantalla usa CabeceraMarca.
  */
 export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPerfil?: boolean }) {
@@ -157,7 +157,7 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
           <View style={s.cabeceraLogo}>
             <Image source={logoCeq} style={{ width: 22, height: 22 }} accessibilityLabel="Logo del CEQ" />
           </View>
-          <Text style={s.cabeceraMarca} numberOfLines={1}>Portal CEQ</Text>
+          <Text style={s.cabeceraMarca} numberOfLines={1}>Portal FCQ</Text>
           <Text style={s.cabeceraMarcaSub} numberOfLines={1}>FCQ · UNA</Text>
         </View>
         {derecha || !sinPerfil ? (
@@ -174,7 +174,7 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
 
 /**
  * Título grande de cada pantalla, sobre el fondo claro con la burbuja.
- * `derecha` y `sinPerfil` van a la barra "Portal CEQ" (que Pantalla deja fija arriba).
+ * `derecha` y `sinPerfil` van a la barra "Portal FCQ" (que Pantalla deja fija arriba).
  */
 export function CabeceraMarca({ titulo, sub, children, compacta, sinConexion }: {
   titulo?: string; sub?: string; derecha?: ReactNode; children?: ReactNode; compacta?: boolean;
@@ -221,13 +221,13 @@ export function useBarraEstado(estilo: 'light' | 'dark') {
   );
 }
 
-/** Barra superior clara: logo hexagonal + "Portal CEQ" en marino. */
+/** Barra superior clara: logo hexagonal + "Portal FCQ" en marino. */
 export function Encabezado({ derecha }: { derecha?: ReactNode }) {
   return (
     <View style={s.encabezado}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
         <Image source={logoCeq} style={{ width: 36, height: 36 }} accessibilityLabel="Logo del CEQ" />
-        <Text style={s.marca}>Portal CEQ</Text>
+        <Text style={s.marca}>Portal FCQ</Text>
       </View>
       {derecha}
     </View>
@@ -563,15 +563,15 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, deshab
 }
 
 /** Contador − n + (asistencia, cantidades). */
-export function Contador({ valor, onCambio, min = 0, max = 999, etiqueta }: { valor: number; onCambio: (n: number) => void; min?: number; max?: number; etiqueta: string }) {
+export function Contador({ valor, onCambio, min = 0, max = 999, etiqueta, deshabilitado }: { valor: number; onCambio: (n: number) => void; min?: number; max?: number; etiqueta: string; deshabilitado?: boolean }) {
   return (
     <View style={s.contador}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Restar ${etiqueta}`} accessibilityState={{ disabled: valor <= min }} onPress={() => onCambio(Math.max(min, valor - 1))} style={s.contadorBoton} hitSlop={6}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Restar ${etiqueta}`} accessibilityState={{ disabled: deshabilitado || valor <= min }} disabled={deshabilitado} onPress={() => onCambio(Math.max(min, valor - 1))} style={s.contadorBoton} hitSlop={6}>
         <Ionicons name="remove" size={18} color={colores.marino} />
       </Pressable>
       {/* El lector de pantalla anuncia el valor nuevo después de cada toque. */}
       <Text style={s.contadorValor} accessibilityLabel={`${etiqueta}: ${valor}`} accessibilityLiveRegion="polite">{valor}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Sumar ${etiqueta}`} accessibilityState={{ disabled: valor >= max }} onPress={() => onCambio(Math.min(max, valor + 1))} style={s.contadorBoton} hitSlop={6}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Sumar ${etiqueta}`} accessibilityState={{ disabled: deshabilitado || valor >= max }} disabled={deshabilitado} onPress={() => onCambio(Math.min(max, valor + 1))} style={s.contadorBoton} hitSlop={6}>
         <Ionicons name="add" size={18} color={colores.marino} />
       </Pressable>
     </View>

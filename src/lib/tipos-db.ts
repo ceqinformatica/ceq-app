@@ -6,6 +6,7 @@
  */
 
 import type { TramiteNuevo } from './tramites';
+import type { HomologacionDb } from './homologaciones';
 import type { CategoriaCalendario } from './calendario';
 import type { TipoClase } from './tipo-clase';
 
@@ -237,6 +238,7 @@ export type Database = {
       avisos: Tabla<AvisoDb, 'id' | 'imagen_url' | 'notificar' | 'publicado' | 'autor_id' | 'created_at' | 'publicar_en' | 'carrera_id'>;
       notificaciones: Tabla<NotificacionDb, 'id' | 'tipo' | 'ruta' | 'aviso_id' | 'evento_id' | 'usuario_id' | 'carrera_id' | 'plan_id' | 'programada_para' | 'estado' | 'enviada_en' | 'destinatarios' | 'creada_por' | 'created_at'>;
       tramites: Tabla<TramiteDb, 'id' | 'clave' | 'categoria' | 'descripcion' | 'pasos' | 'requisitos' | 'costo' | 'donde' | 'plazo' | 'contacto' | 'modalidad' | 'formulario_url' | 'fuente_url' | 'orden' | 'publicado' | 'updated_at'>;
+      homologaciones: Tabla<HomologacionDb, 'id' | 'clave' | 'nivel_origen' | 'nivel_destino' | 'nota' | 'fuente' | 'publicado' | 'orden' | 'updated_at'>;
       sugerencias: Tabla<SugerenciaDb, 'id' | 'usuario_id' | 'categoria' | 'estado' | 'respuesta' | 'created_at'>;
       encuestas: Tabla<EncuestaDb, 'id' | 'abierta' | 'cierra_en' | 'created_at' | 'resultados_publicos'>;
       opciones_encuesta: Tabla<OpcionEncuestaDb, 'id' | 'orden'>;

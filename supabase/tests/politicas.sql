@@ -454,7 +454,26 @@ insert into public.asistente_documentos (clave, titulo, texto) values ('doc-n6',
 select pg_temp.debe_ser('un artículo largo se parte en varios pasajes', (select (count(*) >= 3)::int from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-n6'), 1);
 select pg_temp.debe_ser('los pasajes de un artículo largo dicen de qué artículo son', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-n6' and f.texto !~ '^(Art\. 5 |\(Art\. 5, continuación\))'), 0);
 delete from public.asistente_documentos where clave in ('doc-n2', 'doc-n3', 'doc-n6');
-select pg_temp.debe_ser('la limpieza borra solo lo viejo', (select count(*) from (select public.asistente_limpiar()) q), 1);
+-- Limpieza a 90 días.
+insert into public.asistente_consultas (usuario_id, creada_en) values
+  ('00000000-0000-0000-0000-00000000000a', now() - interval '89 days'),
+  ('00000000-0000-0000-0000-00000000000a', now() - interval '91 days');
+select public.asistente_limpiar();
+select pg_temp.debe_ser('la limpieza borra solo lo de más de 90 días', (select count(*) from public.asistente_consultas), 1);
+delete from public.asistente_consultas;
+-- Cortes de pasajes largos.
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-p3', 'Cifras en un artículo largo', 'Art. 9 ' || repeat('La multa por incumplimiento es de 150.000 Gs. y el descuento es del 75 % sobre el arancel. ', 40));
+select pg_temp.debe_ser('ningún pasaje arranca en medio de una cifra', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-p3' and f.texto ~ '^(\(Art\. 9, continuación\) )?(0|000|0\.000|5 %|\.)'), 0);
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-p4', 'Referencia cortada', 'Art. 50 ' || repeat('El estudiante debe cumplir lo dispuesto en el reglamento interno de la facultad. ', 8) || E'conforme a lo dispuesto en el\nArt. 12 de este reglamento ' || repeat('y las normas complementarias de la cátedra correspondiente. ', 30));
+select pg_temp.debe_ser('una referencia en medio de una frase no abre un artículo nuevo', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-p4' and f.texto like '%(Art. 12, continuación)%'), 0);
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-p5', 'Artículo con incisos',
+  E'Art. 77 Los estudiantes deberán cumplir:\n\n' || (select string_agg(chr(96 + g) || ') ' || repeat('Presentar la documentación completa en Mesa de Entrada dentro del plazo. ', 6), E'\n\n') from generate_series(1, 8) g));
+select pg_temp.debe_ser('los incisos sueltos dicen de qué artículo son', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-p5' and f.texto !~ '^(Art\. 77|\(Art\. 77, continuación\))'), 0);
+-- Búsqueda por artículo entre muchos pasajes repetidos.
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-p6', 'Reglamento largo de prueba',
+  (select string_agg('Art. ' || g || ' ' || repeat('El estudiante deberá cumplir las normas de la facultad y de la cátedra. ', 3) || case when g = 43 then 'Aquí se habla de la 43 exclusiva zeta.' else 'El 43 y el 2 se repiten acá. ' end, E'\n\n') from generate_series(1, 120) g));
+select pg_temp.debe_ser('"art. 43" trae el artículo 43 primero', (select count(*) from (select doc_texto from public.asistente_buscar('¿Qué dice el art. 43 zeta?') limit 1) q where doc_texto like '%Art. 43 %zeta%'), 1);
+delete from public.asistente_documentos where clave in ('doc-p3', 'doc-p4', 'doc-p5', 'doc-p6');
 delete from public.asistente_documentos where clave = 'doc-largo';
 select pg_temp.debe_ser('al borrar el documento se borran sus pasajes', (select count(*) from public.asistente_fragmentos f where not exists (select 1 from public.asistente_documentos d where d.id = f.documento_id)), 0);
 update public.asistente_ajustes set limite_usuario = 2, limite_total = 3;
@@ -468,6 +487,21 @@ select pg_temp.debe_ser('apagado desde el panel', (public.asistente_turno('00000
 update public.asistente_ajustes set activo = true, limite_usuario = 15, limite_total = 500;
 delete from public.asistente_consultas;
 select pg_temp.debe_fallar('tope por persona fuera de rango', 'update public.asistente_ajustes set limite_usuario = 0');
+-- Homologaciones: carga oficial, solo admin edita, estudiantes ven las publicadas ---
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee homologaciones', 'select * from public.homologaciones');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('la carga oficial 2008 a 2018 está completa', (select count(*) from public.homologaciones where clave like 'h2008-2018-%'), 316);
+select pg_temp.debe_ser('admin oculta una homologación', pg_temp.filas($q$update public.homologaciones set publicado = false where clave = 'h2008-2018-IQ-01'$q$), 1);
+insert into public.homologaciones (carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('IQ', '2018', '2026', 'Álgebra', 'Álgebra Lineal', 'Nota de prueba');
+select pg_temp.debe_fallar('homologación sin materia', $$insert into public.homologaciones (carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('IQ', '2018', '2026', '', 'X', 'F')$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana no ve las ocultas', (select count(*) from public.homologaciones where clave = 'h2008-2018-IQ-01'), 0);
+select pg_temp.debe_ser('Ana ve la homologación nueva', (select count(*) from public.homologaciones where fuente = 'Nota de prueba'), 1);
+select pg_temp.debe_fallar('Ana no crea homologaciones', $$insert into public.homologaciones (carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('IQ', '2018', '2026', 'A', 'B', 'F')$$);
+select pg_temp.debe_ser('Ana no edita homologaciones', pg_temp.filas($q$update public.homologaciones set nota = 'x'$q$), 0);
+select pg_temp.debe_ser('Ana no borra homologaciones', pg_temp.filas($q$delete from public.homologaciones$q$), 0);
+reset role;
 
 -- Carnet de socio con QR (solo quien pagó, verificable) -------------
 insert into auth.users (id, email, raw_user_meta_data) values

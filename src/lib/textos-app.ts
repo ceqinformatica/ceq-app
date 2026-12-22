@@ -4,6 +4,7 @@
  * Si no hay nada guardado, se usan los de la app (glosario.ts, recorrido.ts).
  */
 import { AVISO_CARNET_PAGO } from './carnet.ts';
+import { fijarContactos } from './contactos.ts';
 import { GLOSARIO } from './glosario.ts';
 import { PASOS_RECORRIDO, type PasoRecorrido } from './recorrido.ts';
 
@@ -21,7 +22,9 @@ export function fijarTextos(filas: { clave: string; valor: unknown }[] | null | 
   glosarioGuardado = null;
   pasosGuardados = {};
   carnetGuardado = null;
+  fijarContactos(null);
   for (const f of filas ?? []) {
+    if (f.clave === 'contactos') fijarContactos(f.valor);
     if (f.clave === 'glosario' && Array.isArray(f.valor)) {
       const items = f.valor
         .map((x) => ({ termino: cadena((x as TerminoGlosario)?.termino, 80), texto: cadena((x as TerminoGlosario)?.texto, 600) }))
