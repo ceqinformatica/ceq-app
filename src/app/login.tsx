@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, BackHandler, Easing, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Animated, BackHandler, Easing, Keyboard, LayoutAnimation, PixelRatio, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BotonProveedor } from '../components/BotonProveedor';
 import { EnlacesLegales } from '../components/EnlacesLegales';
 import { Aparecer, movimientoReducido } from '../components/movimiento';
-import { Flota, Resorte, Sacudir } from '../components/AnimacionesAcceso';
+import { Resorte, Sacudir } from '../components/AnimacionesAcceso';
 import { TextosArranque } from '../components/Arranque';
 import { OndasBorde } from '../components/CabeceraOndas';
 import { LogoAcceso } from '../components/LogoAcceso';
@@ -33,6 +33,15 @@ export default function Login() {
   useBarraEstado('dark');
   const insets = useSafeAreaInsets();
   const [modo, setModo] = useState<ModoAcceso>('portada');
+  // Modo real al instante (el estado llega un dibujo después): las respuestas tardías lo consultan.
+  const modoRef = useRef<ModoAcceso>('portada');
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [tecladoAbierto, setTecladoAbierto] = useState(false);
+  useEffect(() => {
+    const a = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setTecladoAbierto(true));
+    const b = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setTecladoAbierto(false));
+    return () => { a.remove(); b.remove(); };
+  }, []);
   // Un solo "escenario" continuo, sin cortes entre pantallas: 0 = cuadro del arranque, 1 = portada,
   // 2 = formulario. El fondo del arranque se encoge hasta ser la cabecera de ondas, el logo viaja y cambia
   // de tamaño, y el título de la portada pasa a ser el del formulario. Todo sale de interpolar este valor.
@@ -138,10 +147,13 @@ export default function Login() {
 
   /** `aviso`: mensaje que debe quedar en la pantalla nueva (se aplica al cambiar, no antes). */
   const cambiarModo = (m: ModoAcceso, aviso?: string) => {
-    if (m === modo || animando.current || !portadaLista) return;
+    const actual = modoRef.current;
+    if (m === actual || animando.current || !portadaLista) return;
     Keyboard.dismiss();
     const destino = m === 'portada' ? 1 : 2;
-    const sube = (modo === 'portada') !== (m === 'portada');
+    const sube = (actual === 'portada') !== (m === 'portada');
+    modoRef.current = m;
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
     // Entre formularios los campos que sobran o faltan se abren y cierran suave.
     if (!sube && !movimientoReducido()) LayoutAnimation.configureNext(LayoutAnimation.create(280, 'easeInEaseOut', 'opacity'));
     if (m !== 'portada') setModoForm(m);
@@ -170,17 +182,18 @@ export default function Login() {
   // Atrás los cierra a ellos y no cambia el formulario que quedó debajo.
   useFocusEffect(
     useCallback(() => {
-      if (modo === 'portada') return;
-      const destino: ModoAcceso = modo === 'recuperar' ? 'entrar' : 'portada';
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
         // Mientras se transforma el escenario, Atrás no hace nada (ni sale de la app).
-        if (!animando.current) cambiarModo(destino);
+        if (animando.current) return true;
+        const actual = modoRef.current;
+        if (actual === 'portada') return false;
+        cambiarModo(actual === 'recuperar' ? 'entrar' : 'portada');
         return true;
       });
       return () => sub.remove();
       // cambiarModo cambia en cada dibujo; lo que importa es el modo actual.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [modo, portadaLista]),
+    }, [portadaLista]),
   );
 
   const problema = problemaRegistro({ nombre, apellido, correoOk: correoValido(correo), clave, repetida }, CLAVE_MINIMA);
@@ -207,7 +220,7 @@ export default function Login() {
       setPorConfirmar(true);
       setInfo(`¡Listo! Te mandamos un correo a ${correo.trim()}. Abrí el enlace desde este celular para entrar. Revisá también la carpeta de spam.`);
     }
-    if (r.resultado === 'ya-existe') {
+    if (r.resultado === 'ya-existe' && modoRef.current === 'registro') {
       cambiarModo('entrar', `Ese correo ya tiene una cuenta. Iniciá sesión con tu contraseña${conOtras ? `, o con ${conOtras} si la creaste así` : ''}.`);
     }
   };
@@ -394,13 +407,16 @@ export default function Login() {
 
   const { titulo, sub, volverA, cuerpo } = partesFormulario(modoForm);
   const enHoja = modo !== 'portada';
-  const Hp = Math.max(340, alto * 0.47); // alto de la cabecera en la portada
-  const Hf = insets.top + 188; // alto de la cabecera con el formulario
+  const letra = Math.min(1.6, Math.max(1, PixelRatio.getFontScale()));
+  const Hp = Math.round(Math.max(340, alto * 0.47)); // alto de la cabecera en la portada
+  const Hf = insets.top + Math.round(188 * letra); // alto de la cabecera con el formulario
+  // Con el teclado abierto la cabecera se esconde hacia arriba para dejar lugar a los campos.
+  const K = enHoja && tecladoAbierto ? Hf - insets.top - 56 : 0;
   const BORDE = 190; // alto de la franja de ondas
-  const centroLogoPortada = Hp * 0.27;
+  const centroLogoPortada = Math.max(Hp * 0.27, insets.top + 70);
   const E = (rango: number[], salida: number[]) => esc.interpolate({ inputRange: rango, outputRange: salida, extrapolate: 'clamp' });
   // Cabecera: pantalla entera (arranque) → portada → formulario. Es un solo bloque que sube.
-  const cabeceraY = E([0, 1, 2], [0, Hp - alto, Hf - alto]);
+  const cabeceraY = E([0, 1, 2], [0, Hp - alto, Hf - alto - K]);
   const ondasY = E([0, 0.8, 1], [BORDE + 40, BORDE + 40, 0]);
   // Logo: del centro del arranque (72 px) a la portada (grande) y al rincón del formulario (chico).
   const logoY = E([0, 1, 2], [logo0, centroLogoPortada - 36, insets.top + 10]);
@@ -415,10 +431,10 @@ export default function Login() {
         <Animated.View
           importantForAccessibility={enHoja ? 'auto' : 'no-hide-descendants'}
           accessibilityElementsHidden={!enHoja}
-          style={{ position: 'absolute', left: 0, right: 0, top: Hf, bottom: 0, opacity: E([1.4, 2], [0, 1]), transform: [{ translateY: E([1, 2], [36, 0]) }] }}
+          style={{ position: 'absolute', left: 0, right: 0, top: Hf - K, bottom: 0, opacity: E([1.4, 2], [0, 1]), transform: [{ translateY: E([1, 2], [36, 0]) }] }}
           pointerEvents={enHoja ? 'auto' : 'none'}
         >
-          <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={{ paddingHorizontal: espacio.xl, paddingTop: espacio.m, paddingBottom: insets.bottom + espacio.xl }}>
+          <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={{ paddingHorizontal: espacio.xl, paddingTop: espacio.m, paddingBottom: insets.bottom + espacio.xl }}>
             <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
               {avisoConfig}
               <Aparecer key={modoForm} retraso={80} distancia={20}>
@@ -438,7 +454,7 @@ export default function Login() {
 
         {/* Textos del arranque ("Portal CEQ", barrita, "Cargando…"): se desvanecen al armarse la portada. */}
         <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: logo0 + 72, alignItems: 'center', opacity: E([0, 0.4], [1, 0]), transform: [{ translateY: E([0, 0.4], [0, 14]) }] }}>
-          <TextosArranque />
+          {!portadaLista && <TextosArranque />}
         </Animated.View>
 
         {/* Título de la portada: aparece bajo el logo y se va al abrir el formulario. */}
@@ -450,13 +466,13 @@ export default function Login() {
         {/* Título del formulario: llega desde abajo al abrirse y se desliza al cambiar de formulario. */}
         <Animated.View
           importantForAccessibility={enHoja ? 'auto' : 'no-hide-descendants'}
-          pointerEvents={enHoja ? 'auto' : 'none'}
+          pointerEvents={enHoja ? 'box-none' : 'none'}
           style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 6, paddingHorizontal: espacio.xl, opacity: E([1.5, 2], [0, 1]), transform: [{ translateY: E([1.5, 2], [22, 0]) }] }}
         >
           <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
             <Ionicons name="arrow-back" size={24} color="#0F5F94" />
           </Pressable>
-          <View key={modoForm} style={{ paddingRight: 70 }}>
+          <View key={modoForm} pointerEvents="none" style={{ paddingRight: 70, opacity: K ? 0 : 1 }}>
             <Aparecer retraso={40} distancia={16}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
             <Aparecer retraso={90} distancia={16}><Text style={est.sub}>{sub}</Text></Aparecer>
           </View>
@@ -465,7 +481,7 @@ export default function Login() {
         {/* Logo: el mismo del arranque; viaja y cambia de tamaño. */}
         <Animated.View
           pointerEvents="none"
-          style={{ position: 'absolute', left: (ancho - 72) / 2, top: 0, width: 72, height: 72, transform: [{ translateY: logoY }, { translateX: logoX }, { scale: logoEscala }] }}
+          style={{ position: 'absolute', left: (ancho - 72) / 2, top: 0, width: 72, height: 72, opacity: K ? 0 : 1, transform: [{ translateY: logoY }, { translateX: logoX }, { scale: logoEscala }] }}
         >
           <LogoAcceso tamano={72} />
         </Animated.View>
@@ -493,19 +509,16 @@ export default function Login() {
 }
 
 const est = crearEstilos(() => ({
-  portada: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, paddingBottom: 44 },
   sobre: { width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#0F5F94', letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
-  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#0F5F94', textAlign: 'center', marginTop: 2 },
+  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#0A4A75', textAlign: 'center', marginTop: 2 },
   lema: { fontFamily: fuentes.regular, fontSize: 14, color: colores.marinoOscuro, marginTop: espacio.l, textAlign: 'center' },
   pie: {
     flexGrow: 1, backgroundColor: fondos.superficieBlanca,
     paddingHorizontal: espacio.xl, paddingTop: espacio.l,
   },
-  cabecera: { flexGrow: 1, paddingHorizontal: espacio.xl, paddingBottom: 44 },
   titulo: { fontFamily: fuentes.bold, fontSize: 28, color: '#0F5F94', letterSpacing: -0.6, marginTop: espacio.s },
-  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#0F5F94', marginTop: espacio.xs },
-  cuerpo: { flexGrow: 1, backgroundColor: fondos.superficieBlanca, paddingHorizontal: espacio.xl, paddingTop: espacio.s },
+  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#0A4A75', marginTop: espacio.xs },
   separador: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, marginVertical: espacio.l },
   linea: { flex: 1, height: 1, backgroundColor: colores.regla },
   ojo: { position: 'absolute', right: 14, top: 38 },
