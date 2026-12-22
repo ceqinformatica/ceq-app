@@ -27,7 +27,7 @@ const VB_W = 1200;
 const nativo = Platform.OS !== 'web';
 
 /** `rango`: de cuánto a cuánto (fracción del recorrido) se corre; así cada capa va desfasada y el bucle siempre arranca en 0. */
-const Capa = memo(function Capa({ alto, color, opacidad, y, amp, rango, duracion }: { alto: number; color: string; opacidad: number; y: number; amp: number; rango: [number, number]; duracion: number }) {
+export const Capa = memo(function Capa({ alto, color, opacidad, y, amp, rango, duracion }: { alto: number; color: string; opacidad: number; y: number; amp: number; rango: [number, number]; duracion: number }) {
   const reducido = useReducido();
   const { width: ancho } = useWindowDimensions();
   const v = useRef(new Animated.Value(0)).current;
@@ -91,6 +91,26 @@ export const CabeceraOndas = memo(function CabeceraOndas({ alto, children, estil
         <Path d="M0 36 V22 C 25 4, 60 4, 100 20 V36 Z" fill={BLANCO} />
       </Svg>
       {children}
+    </View>
+  );
+});
+
+/**
+ * Franja de ondas para el borde de abajo de una cabecera que se mueve (la usa el acceso): tres capas
+ * de celeste que se corren despacio y, debajo, la curva blanca que empalma con la hoja del cuerpo.
+ * Colores fijos: el acceso va siempre en tema claro.
+ */
+export const OndasBorde = memo(function OndasBorde({ alto }: { alto: number }) {
+  return (
+    <View style={{ height: alto }} pointerEvents="none">
+      <View style={StyleSheet.absoluteFill}>
+        <Capa alto={alto} color="#BFE3F7" opacidad={0.9} y={130} amp={45} rango={[0, 0.3]} duracion={9000} />
+        <Capa alto={alto} color="#8FCDF1" opacidad={0.8} y={205} amp={45} rango={[0.3, 0]} duracion={11000} />
+        <Capa alto={alto} color="#299DE1" opacidad={0.6} y={285} amp={35} rango={[0.15, 0.3]} duracion={7000} />
+      </View>
+      <Svg width="100%" height={36} viewBox="0 0 100 36" preserveAspectRatio="none" style={{ position: 'absolute', bottom: -1, left: 0, right: 0 }}>
+        <Path d="M0 36 V22 C 25 4, 60 4, 100 20 V36 Z" fill={BLANCO} />
+      </Svg>
     </View>
   );
 });

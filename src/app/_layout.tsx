@@ -12,7 +12,6 @@ import { Bloqueo } from '../components/Bloqueo';
 import { Recorrido } from '../components/Recorrido';
 import { Arranque } from '../components/Arranque';
 import { movimientoReducido } from '../components/movimiento';
-import { COLORES_OLA, OlaTransicion } from '../components/OlaTransicion';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
 import { configurarNotificaciones, registrarEsteCelular, rutaDeNotificacion } from '../lib/notificaciones';
@@ -88,9 +87,9 @@ function useNotificaciones(uid: string | null, lista: boolean) {
 }
 
 /**
- * Del arranque a la app con el mismo efecto del acceso: cuando la sesión está lista (y la
- * animación de arranque se vio un momento), una cortina de ondas sube y tapa el arranque, se
- * monta la app y las ondas se van. Así las transiciones funcionan desde que la app empieza a cargar.
+ * Del arranque a lo que sigue, sin cortes. Sin sesión, el acceso ya arranca dibujando el mismo cuadro
+ * del arranque (fondo, logo y textos) y lo transforma en su portada. Con sesión, el arranque se
+ * encoge hacia arriba y se desvanece mientras debajo ya está la app.
  */
 function Navegacion() {
   const { cargando, sesion } = useSesion();
@@ -102,47 +101,51 @@ function Navegacion() {
     return () => clearTimeout(t);
   }, []);
   const listo = !cargando && arranqueVisto;
-  // 'arranque' → 'app' (ya tapado, se monta la app) → 'fin' (la cortina ya se fue).
+  // 'arranque' → 'app' (la app ya está montada y el arranque se va) → 'fin'.
   const [fase, setFase] = useState<'arranque' | 'app' | 'fin'>('arranque');
-  const ola = useRef(new Animated.Value(0)).current;
+  const salida = useRef(new Animated.Value(0)).current;
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
     return () => {
       vivo.current = false;
-      ola.stopAnimation();
+      salida.stopAnimation();
     };
-  }, [ola]);
+  }, [salida]);
   useEffect(() => {
     if (!listo || fase !== 'arranque') return;
-    if (movimientoReducido()) {
+    // Sin sesión: el acceso sigue con la transformación por su cuenta.
+    if (!sesion || movimientoReducido()) {
       setFase('fin');
       return;
     }
-    const nativo = Platform.OS !== 'web';
-    const curva = Easing.bezier(0.4, 0, 0.2, 1);
-    Animated.timing(ola, { toValue: 0.5, duration: 420, easing: curva, useNativeDriver: nativo }).start(({ finished }) => {
-      if (!finished || !vivo.current) return;
-      setFase('app');
-      // Dos cuadros de espera: que la app ya esté dibujada cuando la cortina empiece a irse.
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (!vivo.current) return;
-        Animated.timing(ola, { toValue: 1, duration: 480, easing: curva, useNativeDriver: nativo }).start(() => {
-          if (vivo.current) setFase('fin');
-        });
-      }));
+    setFase('app');
+    // Un cuadro de espera: que la app ya esté dibujada cuando el arranque empiece a irse.
+    requestAnimationFrame(() => {
+      if (!vivo.current) return;
+      Animated.timing(salida, { toValue: 1, duration: 520, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: Platform.OS !== 'web' }).start(() => {
+        if (vivo.current) setFase('fin');
+      });
     });
-  }, [listo, fase, ola]);
-  const oscuro = esquemaActual() === 'oscuro';
+  }, [listo, fase, salida, sesion]);
   return (
     <View style={{ flex: 1, overflow: 'hidden' }}>
-      {fase === 'arranque' ? <Arranque /> : <NavegacionInterna arranqueVisto recorridoVisible={fase === 'fin'} />}
-      {fase !== 'fin' && <OlaTransicion ola={ola} activa colores={oscuro ? COLORES_OLA_OSCURO : COLORES_OLA} />}
+      {fase !== 'arranque' && <NavegacionInterna arranqueVisto recorridoVisible={fase === 'fin'} />}
+      {fase !== 'fin' && (
+        <Animated.View
+          pointerEvents="auto"
+          style={{
+            position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+            opacity: salida.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 0.6, 0] }),
+            transform: [{ scale: salida.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] }) }],
+          }}
+        >
+          <Arranque />
+        </Animated.View>
+      )}
     </View>
   );
 }
-
-const COLORES_OLA_OSCURO = ['#2878A8', '#163248', '#0A1620'] as const;
 
 function NavegacionInterna({ arranqueVisto, recorridoVisible }: { arranqueVisto: boolean; recorridoVisible: boolean }) {
   const { fijarSoloClaro } = useTema();

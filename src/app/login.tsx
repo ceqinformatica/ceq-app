@@ -1,14 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, BackHandler, Easing, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Easing, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BotonProveedor } from '../components/BotonProveedor';
 import { EnlacesLegales } from '../components/EnlacesLegales';
 import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { Flota, Resorte, Sacudir } from '../components/AnimacionesAcceso';
-import { OlaTransicion } from '../components/OlaTransicion';
-import { FONDO_CABECERA, CabeceraOndas } from '../components/CabeceraOndas';
+import { TextosArranque } from '../components/Arranque';
+import { OndasBorde } from '../components/CabeceraOndas';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
 import { NOMBRE_PROVEEDOR, problemaRegistro, type ModoAcceso, type Proveedor } from '../lib/acceso';
@@ -22,9 +22,10 @@ import { useTema } from '../context/TemaProvider';
 const ENTRAR_CON: Record<Proveedor, () => Promise<string | null>> = { google: entrarConGoogle, microsoft: entrarConMicrosoft };
 
 /**
- * Acceso. Siempre empieza en la portada (Iniciar sesión / Crear cuenta). Al
- * elegir, una cortina de ondas celestes sube y tapa la pantalla, se cambia de
- * pantalla y las ondas se van por arriba (OlaTransicion). En cada formulario, abajo, las cuentas habilitadas (Google; Microsoft si se activa).
+ * Acceso. Siempre empieza en la portada (Iniciar sesión / Crear cuenta). Es un solo escenario que se
+ * transforma: el fondo del arranque se encoge hasta ser la cabecera de ondas, el logo viaja y cambia de
+ * tamaño, y el título de la portada pasa a ser el del formulario. En cada formulario, abajo, las cuentas
+ * habilitadas (Google; Microsoft si se activa).
  */
 export default function Login() {
   useTema();
@@ -32,20 +33,41 @@ export default function Login() {
   useBarraEstado('dark');
   const insets = useSafeAreaInsets();
   const [modo, setModo] = useState<ModoAcceso>('portada');
-  // Cortina de ondas entre pantallas: 0 → 0,5 la tapa, 0,5 → 1 la descubre.
-  const ola = useRef(new Animated.Value(0)).current;
-  const [cubriendo, setCubriendo] = useState(false);
-  // true mientras corre la cortina: un segundo toque no corta la animación a la mitad.
+  // Un solo "escenario" continuo, sin cortes entre pantallas: 0 = cuadro del arranque, 1 = portada,
+  // 2 = formulario. El fondo del arranque se encoge hasta ser la cabecera de ondas, el logo viaja y cambia
+  // de tamaño, y el título de la portada pasa a ser el del formulario. Todo sale de interpolar este valor.
+  const esc = useRef(new Animated.Value(0)).current;
+  /** La portada ya terminó de armarse: recién ahí se pueden tocar sus botones. */
+  const [portadaLista, setPortadaLista] = useState(false);
+  /** Último formulario abierto: sigue en pantalla mientras la hoja se va al volver a la portada. */
+  const [modoForm, setModoForm] = useState<Exclude<ModoAcceso, 'portada'>>('entrar');
+  // true mientras se transforma el escenario: un segundo toque no corta la animación a la mitad.
   const animando = useRef(false);
   const vivo = useRef(true);
   useEffect(() => {
     vivo.current = true;
     return () => {
       vivo.current = false;
-      ola.stopAnimation();
+      esc.stopAnimation();
     };
-  }, [ola]);
-  const { height: alto } = useWindowDimensions();
+  }, [esc]);
+  const { height: alto, width: ancho } = useWindowDimensions();
+  // Alto donde el arranque dibuja el logo (bloque centrado: logo + textos).
+  const logo0 = alto / 2 - 96;
+  // Del cuadro del arranque (idéntico al que se estaba viendo) a la portada.
+  useEffect(() => {
+    if (movimientoReducido()) {
+      esc.setValue(1);
+      setPortadaLista(true);
+      return;
+    }
+    const t = setTimeout(() => {
+      Animated.timing(esc, { toValue: 1, duration: 900, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: Platform.OS !== 'web' }).start(() => {
+        if (vivo.current) setPortadaLista(true);
+      });
+    }, 250);
+    return () => clearTimeout(t);
+  }, [esc]);
   const [nombre, setNombre] = useState('');
   const [apellido, setApellido] = useState('');
   const [correo, setCorreo] = useState('');
@@ -116,40 +138,30 @@ export default function Login() {
 
   /** `aviso`: mensaje que debe quedar en la pantalla nueva (se aplica al cambiar, no antes). */
   const cambiarModo = (m: ModoAcceso, aviso?: string) => {
-    if (m === modo || animando.current) return;
+    if (m === modo || animando.current || !portadaLista) return;
     Keyboard.dismiss();
-    const cambiar = () => {
-      setModo(m);
-      setIntentosError(0);
-      setError(null);
-      setInfo(aviso ?? null);
-      setPorConfirmar(false);
-      setVerClave(false);
-      // Las contraseñas no pasan de un formulario a otro (registro ↔ ingreso).
-      setClave('');
-      setRepetida('');
-    };
+    const destino = m === 'portada' ? 1 : 2;
+    const sube = (modo === 'portada') !== (m === 'portada');
+    // Entre formularios los campos que sobran o faltan se abren y cierran suave.
+    if (!sube && !movimientoReducido()) LayoutAnimation.configureNext(LayoutAnimation.create(280, 'easeInEaseOut', 'opacity'));
+    if (m !== 'portada') setModoForm(m);
+    setModo(m);
+    setIntentosError(0);
+    setError(null);
+    setInfo(aviso ?? null);
+    setPorConfirmar(false);
+    setVerClave(false);
+    // Las contraseñas no pasan de un formulario a otro (registro ↔ ingreso).
+    setClave('');
+    setRepetida('');
+    if (!sube) return;
     if (movimientoReducido()) {
-      cambiar();
+      esc.setValue(destino);
       return;
     }
-    // Las ondas suben y tapan la pantalla; con todo tapado se cambia de pantalla y las ondas se van.
-    const nativo = Platform.OS !== 'web';
-    const curva = Easing.bezier(0.4, 0, 0.2, 1);
     animando.current = true;
-    setCubriendo(true);
-    ola.setValue(0);
-    Animated.timing(ola, { toValue: 0.5, duration: 420, easing: curva, useNativeDriver: nativo }).start(({ finished }) => {
-      if (!finished || !vivo.current) return;
-      cambiar();
-      // Dos cuadros de espera: que la pantalla nueva ya esté dibujada cuando la cortina empiece a irse.
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (!vivo.current) return;
-        Animated.timing(ola, { toValue: 1, duration: 480, easing: curva, useNativeDriver: nativo }).start(() => {
-          animando.current = false;
-          if (vivo.current) setCubriendo(false);
-        });
-      }));
+    Animated.timing(esc, { toValue: destino, duration: 700, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: Platform.OS !== 'web' }).start(() => {
+      animando.current = false;
     });
   };
 
@@ -158,17 +170,17 @@ export default function Login() {
   // Atrás los cierra a ellos y no cambia el formulario que quedó debajo.
   useFocusEffect(
     useCallback(() => {
-      if (modo === 'portada' && !cubriendo) return;
+      if (modo === 'portada') return;
       const destino: ModoAcceso = modo === 'recuperar' ? 'entrar' : 'portada';
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        // Mientras corre la cortina, Atrás no hace nada (ni sale de la app).
+        // Mientras se transforma el escenario, Atrás no hace nada (ni sale de la app).
         if (!animando.current) cambiarModo(destino);
         return true;
       });
       return () => sub.remove();
       // cambiarModo cambia en cada dibujo; lo que importa es el modo actual.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [modo, cubriendo]),
+    }, [modo, portadaLista]),
   );
 
   const problema = problemaRegistro({ nombre, apellido, correoOk: correoValido(correo), clave, repetida }, CLAVE_MINIMA);
@@ -203,34 +215,7 @@ export default function Login() {
   const ocupado = cargando != null;
   const avisoConfig = !supabaseConfigurado && <Mensaje texto="Falta configurar Supabase. Copiá .env.example a .env y completá la URL y la clave pública." />;
 
-  const portada = () => (
-      <View style={{ flex: 1, backgroundColor: fondos.superficieBlanca }}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
-          <CabeceraOndas alto={Math.max(340, alto * 0.5)}>
-            <View style={[est.portada, { paddingTop: insets.top + espacio.xl }]}>
-              <View style={{ alignItems: 'center' }}>
-                <Resorte><Flota><LogoAcceso tamano={120} /></Flota></Resorte>
-                <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal CEQ</Text></Aparecer>
-                <Aparecer retraso={230} distancia={14}><Text style={est.nombre}>Centro de Estudiantes de Química</Text></Aparecer>
-              </View>
-            </View>
-          </CabeceraOndas>
-          <View style={{ backgroundColor: fondos.superficieBlanca, flexGrow: 1 }}>
-            <View style={[est.pie, { paddingBottom: insets.bottom + espacio.xl }]}>
-              <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: espacio.s }}>
-                {avisoConfig}
-                <Aparecer retraso={200} distancia={12}><Text style={est.lema}>Tu vida académica en la FCQ, en un solo lugar.</Text></Aparecer>
-                <Aparecer retraso={260} distancia={20}><Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} /></Aparecer>
-                <Aparecer retraso={320} distancia={20}><Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} /></Aparecer>
-                <Aparecer retraso={380} distancia={12}><EnlacesLegales /></Aparecer>
-              </View>
-            </View>
-          </View>
-        </ScrollView>
-      </View>
-  );
-
-  const formulario = (m: Exclude<ModoAcceso, 'portada'>) => {
+  const partesFormulario = (m: Exclude<ModoAcceso, 'portada'>) => {
 
   /** Google y Microsoft, debajo del formulario. */
   const otrasCuentas = proveedores.length === 0 ? null : (
@@ -404,42 +389,104 @@ export default function Login() {
     );
   }
 
-  return (
-      // Cabecera celeste con ondas (como las grabaciones de referencia) y el formulario sobre blanco.
-      <ScrollView style={{ flex: 1, backgroundColor: fondos.superficieBlanca }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
-          <CabeceraOndas alto={insets.top + 210}>
-            <View style={[est.cabecera, { paddingTop: insets.top + espacio.m }]}>
-              <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
-                <Ionicons name="arrow-back" size={24} color="#0F5F94" />
-              </Pressable>
-              <Aparecer retraso={140} distancia={14}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
-              <Aparecer retraso={200} distancia={14}><Text style={est.sub}>{sub}</Text></Aparecer>
-            </View>
-          </CabeceraOndas>
-          <View style={{ flexGrow: 1, backgroundColor: fondos.superficieBlanca }}>
-            <View style={[est.cuerpo, { paddingBottom: insets.bottom + espacio.xl }]}>
-              <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
-                {avisoConfig}
-                <Aparecer retraso={180} distancia={28}>
-                  <Sacudir disparo={intentosError}>{cuerpo}</Sacudir>
-                </Aparecer>
-                <EnlacesLegales />
-              </View>
-            </View>
-          </View>
-      </ScrollView>
-  );
+  return { titulo, sub, volverA, cuerpo };
   };
+
+  const { titulo, sub, volverA, cuerpo } = partesFormulario(modoForm);
+  const enHoja = modo !== 'portada';
+  const Hp = Math.max(340, alto * 0.47); // alto de la cabecera en la portada
+  const Hf = insets.top + 188; // alto de la cabecera con el formulario
+  const BORDE = 190; // alto de la franja de ondas
+  const centroLogoPortada = Hp * 0.27;
+  const E = (rango: number[], salida: number[]) => esc.interpolate({ inputRange: rango, outputRange: salida, extrapolate: 'clamp' });
+  // Cabecera: pantalla entera (arranque) → portada → formulario. Es un solo bloque que sube.
+  const cabeceraY = E([0, 1, 2], [0, Hp - alto, Hf - alto]);
+  const ondasY = E([0, 0.8, 1], [BORDE + 40, BORDE + 40, 0]);
+  // Logo: del centro del arranque (72 px) a la portada (grande) y al rincón del formulario (chico).
+  const logoY = E([0, 1, 2], [logo0, centroLogoPortada - 36, insets.top + 10]);
+  const logoX = E([0, 1, 2], [0, 0, ancho / 2 - 24 - 36]);
+  const logoEscala = E([0, 1, 2], [1, 1.7, 0.8]);
+  const topTitulo = centroLogoPortada + 61 + 8;
 
   return (
     <EvitaTeclado estilo={{ backgroundColor: fondos.superficieBlanca }}>
-      <View style={{ flex: 1, overflow: 'hidden' }}>
-        {/* Franja fija bajo la barra de estado: la cabecera celeste se va al desplazar y la hora oscura no queda sobre blanco. */}
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: FONDO_CABECERA, zIndex: 5 }} />
-        <View key={modo} style={StyleSheet.absoluteFill}>
-          {modo === 'portada' ? portada() : formulario(modo)}
-        </View>
-        <OlaTransicion ola={ola} activa={cubriendo} />
+      <View style={{ flex: 1, overflow: 'hidden', backgroundColor: fondos.superficieBlanca }}>
+        {/* Hoja del formulario: queda quieta debajo de la cabecera, que al subir la va descubriendo. */}
+        <Animated.View
+          importantForAccessibility={enHoja ? 'auto' : 'no-hide-descendants'}
+          accessibilityElementsHidden={!enHoja}
+          style={{ position: 'absolute', left: 0, right: 0, top: Hf, bottom: 0, opacity: E([1.4, 2], [0, 1]), transform: [{ translateY: E([1, 2], [36, 0]) }] }}
+          pointerEvents={enHoja ? 'auto' : 'none'}
+        >
+          <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={{ paddingHorizontal: espacio.xl, paddingTop: espacio.m, paddingBottom: insets.bottom + espacio.xl }}>
+            <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
+              {avisoConfig}
+              <Aparecer key={modoForm} retraso={80} distancia={20}>
+                <Sacudir disparo={intentosError}>{cuerpo}</Sacudir>
+              </Aparecer>
+              <EnlacesLegales />
+            </View>
+          </ScrollView>
+        </Animated.View>
+
+        {/* Cabecera: empieza llenando la pantalla (el fondo del arranque) y se encoge hasta el borde de ondas. */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: alto, backgroundColor: '#EAF4FA', overflow: 'hidden', transform: [{ translateY: cabeceraY }] }}>
+          <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, transform: [{ translateY: ondasY }] }}>
+            <OndasBorde alto={BORDE} />
+          </Animated.View>
+        </Animated.View>
+
+        {/* Textos del arranque ("Portal CEQ", barrita, "Cargando…"): se desvanecen al armarse la portada. */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: logo0 + 72, alignItems: 'center', opacity: E([0, 0.4], [1, 0]), transform: [{ translateY: E([0, 0.4], [0, 14]) }] }}>
+          <TextosArranque />
+        </Animated.View>
+
+        {/* Título de la portada: aparece bajo el logo y se va al abrir el formulario. */}
+        <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: topTitulo, alignItems: 'center', opacity: E([0.5, 1, 1.4], [0, 1, 0]), transform: [{ translateY: E([0.5, 1, 1.5], [18, 0, -30]) }] }}>
+          <Text style={est.marca} accessibilityRole="header">Portal CEQ</Text>
+          <Text style={est.nombre}>Centro de Estudiantes de Química</Text>
+        </Animated.View>
+
+        {/* Título del formulario: llega desde abajo al abrirse y se desliza al cambiar de formulario. */}
+        <Animated.View
+          importantForAccessibility={enHoja ? 'auto' : 'no-hide-descendants'}
+          pointerEvents={enHoja ? 'auto' : 'none'}
+          style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 6, paddingHorizontal: espacio.xl, opacity: E([1.5, 2], [0, 1]), transform: [{ translateY: E([1.5, 2], [22, 0]) }] }}
+        >
+          <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
+            <Ionicons name="arrow-back" size={24} color="#0F5F94" />
+          </Pressable>
+          <View key={modoForm} style={{ paddingRight: 70 }}>
+            <Aparecer retraso={40} distancia={16}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
+            <Aparecer retraso={90} distancia={16}><Text style={est.sub}>{sub}</Text></Aparecer>
+          </View>
+        </Animated.View>
+
+        {/* Logo: el mismo del arranque; viaja y cambia de tamaño. */}
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', left: (ancho - 72) / 2, top: 0, width: 72, height: 72, transform: [{ translateY: logoY }, { translateX: logoX }, { scale: logoEscala }] }}
+        >
+          <LogoAcceso tamano={72} />
+        </Animated.View>
+
+        {/* Botones de la portada: suben desde abajo y se van al abrir el formulario. */}
+        <Animated.View
+          importantForAccessibility={enHoja ? 'no-hide-descendants' : 'auto'}
+          pointerEvents={!enHoja && portadaLista ? 'auto' : 'none'}
+          style={{
+            position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: espacio.xl, paddingBottom: insets.bottom + espacio.xl,
+            opacity: E([0.6, 1, 1.35], [0, 1, 0]), transform: [{ translateY: E([0.6, 1, 1.4], [50, 0, 30]) }],
+          }}
+        >
+          <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: espacio.s }}>
+            {avisoConfig}
+            <Text style={est.lema}>Tu vida académica en la FCQ, en un solo lugar.</Text>
+            <Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} />
+            <Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} />
+            <EnlacesLegales />
+          </View>
+        </Animated.View>
       </View>
     </EvitaTeclado>
   );
