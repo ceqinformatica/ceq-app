@@ -116,6 +116,8 @@ export function destinoValido(d: string): boolean {
 
 export const LIMITE_TITULO_VENTANA = 80;
 export const LIMITE_CUERPO_VENTANA = 600;
+/** Desde este largo el panel sugiere acortar: la ventana se interpone al abrir la app. */
+export const CUERPO_VENTANA_LARGO = 220;
 export const LIMITE_BOTON_VENTANA = 30;
 
 /**

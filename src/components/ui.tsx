@@ -342,9 +342,11 @@ export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.m
 /* ------------------------------------------------------------------ */
 
 export function Boton({
-  texto: etiqueta, onPress, variante = 'primario', cargando, deshabilitado, icono, compacto, estilo, expandido,
+  texto: etiqueta, onPress, variante = 'primario', cargando, deshabilitado, icono, compacto, estilo, expandido, etiquetaLector,
 }: {
   texto: string; onPress: () => void; variante?: 'primario' | 'secundario' | 'suave' | 'peligro' | 'fantasma' | 'claro';
+  /** Lo que lee el lector de pantalla si el texto cambia seguido (por ejemplo, una cuenta regresiva). */
+  etiquetaLector?: string;
   cargando?: boolean; deshabilitado?: boolean; icono?: NombreIcono; compacto?: boolean; estilo?: ViewStyle;
   /** Para botones que pliegan/despliegan algo: lo anuncia el lector de pantalla. */
   expandido?: boolean;
@@ -356,7 +358,7 @@ export function Boton({
   return (
     <PressableAnimado
       accessibilityRole="button"
-      accessibilityLabel={etiqueta}
+      accessibilityLabel={etiquetaLector ?? etiqueta}
       accessibilityState={{ disabled: inactivo, busy: cargando, expanded: expandido }}
       hitSlop={compacto ? 6 : undefined}
       onPress={() => { vibrar(); onPress(); }}

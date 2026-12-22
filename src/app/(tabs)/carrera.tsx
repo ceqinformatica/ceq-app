@@ -44,6 +44,8 @@ export default function Carrera() {
   /** 'materias' = la lista de siempre; 'diagrama' = lienzo con las correlativas. */
   const [modo, setModoBase] = useState<'materias' | 'diagrama'>('materias');
   const [tutorial, setTutorial] = useState(false);
+  // Alto real de la barra de "Marcar las que curso" (crece con la letra grande): se deja ese hueco al final de la lista.
+  const [altoBarraSeleccion, setAltoBarraSeleccion] = useState(72);
   /** Cambia entre la lista y el diagrama; la primera vez de cada sesión que se abre el diagrama sale el tutorial. */
   const setModo = (m: 'materias' | 'diagrama') => {
     setModoBase(m);
@@ -508,7 +510,7 @@ export default function Carrera() {
               </View>
             );
           })}
-          {seleccion && <View style={{ height: 80 }} />}
+          {seleccion && <View style={{ height: altoBarraSeleccion + espacio.l * 2 }} />}
         </>
       ) : null}
     </Pantalla>
@@ -516,7 +518,7 @@ export default function Carrera() {
       <TutorialDiagrama visible={tutorial} onCerrar={() => setTutorial(false)} />
 
       {seleccion && (
-        <View style={[est.barra, hueco > 0 && { bottom: hueco + espacio.s }]}>
+        <View style={[est.barra, hueco > 0 && { bottom: hueco + espacio.s }]} onLayout={(e) => setAltoBarraSeleccion(Math.ceil(e.nativeEvent.layout.height))}>
           <Boton texto="Cancelar" variante="suave" compacto onPress={() => setSeleccion(null)} estilo={est.cancelar} />
           <Boton
             texto={seleccion.size ? `Marcar ${seleccion.size} ${objetivo === 'cursando' ? 'cursando' : 'aprobadas'}` : 'Elegí materias'}

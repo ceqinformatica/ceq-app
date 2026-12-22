@@ -626,6 +626,10 @@ export default function DetalleMateria() {
           />
           {!notaValida && <Mensaje texto="La nota final es un número entero de 2 a 5." />}
           {notaNum == null && <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Escribí tu nota final (entera, de 2 a 5) para poder guardar.</Text>}
+          <Mensaje
+            tipo="info"
+            texto="La materia queda aprobada con esa nota y cuenta en tu promedio, pero no se registra ningún final rendido: no suma intentos ni aparece en tus finales. Si querés llevar esa cuenta, registrá cada final."
+          />
           <Boton texto="Guardar" icono="checkmark" onPress={() => guardar()} cargando={guardando} deshabilitado={!cambio || !notaValida || notaNum == null} />
           <Boton texto="Prefiero registrar cada final" variante="fantasma" compacto icono="create-outline" onPress={() => elegirSoloNota(false)} />
         </>
