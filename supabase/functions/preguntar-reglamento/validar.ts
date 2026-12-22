@@ -18,6 +18,6 @@ export function validarRespuesta(crudo: string, cantidadFuentes: number): string
     const numeros = grupos.flatMap((g) => g[1].split(/[^\d]+/).filter(Boolean).map(Number));
     return numeros.every((n) => n >= 1 && n <= cantidadFuentes) ? texto : null;
   }
-  const negativa = /\bno (lo |la |los |las )?(encontr|figura|aparece|esta en|está en|hay informaci|surge|se indica|se menciona|menciona)|\bno (puedo|pude) (responder|encontrar)/i.test(texto);
+  const negativa = /^\W{0,3}(\S+\s+){0,2}?(no (lo |la |los |las )?(encontr|figura|aparece|esta en|está en|hay informaci|surge|se indica|se menciona|menciona)|no (puedo|pude) (responder|encontrar))/i.test(texto);
   return negativa && texto.length <= 400 && !/\d/.test(texto) ? MENSAJE_NO_ENCONTRADO : null;
 }
