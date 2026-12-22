@@ -7,8 +7,7 @@ import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { BotonGlosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { AsistenciaConteo } from '../../components/asistencia-conteo';
-import type { EstadoPendiente } from '../../components/asistencia-porcentaje';
+import { AsistenciaConteo, type EstadoPendiente } from '../../components/asistencia-conteo';
 import { Confirmacion } from '../../components/Confirmacion';
 import { aplicarDeshacer, borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { pasoAntesDeCambiar, planDeshacer, type CopiaFirma } from '../../lib/deshacer-firma';
@@ -781,7 +780,7 @@ export default function DetalleMateria() {
               <Boton texto="Agregar mi laboratorio" variante="secundario" compacto icono="flask-outline" onPress={() => agregar('laboratorio')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
             </Tarjeta>
           )}
-          {/* Asistencia a teoría y a laboratorio: se escribe el porcentaje; vacía = se da por cumplido el mínimo. */}
+          {/* Asistencia a teoría y a laboratorio: casilla de que cumplís el mínimo o conteo de clases; sin cargar nada se da por cumplido el mínimo. */}
           {evaluaciones?.id === materia.id && evaluaciones.lista && malla && (() => {
             const regla = reglaDe(malla.reglas, materia.id) ?? REGLA_POR_DEFECTO;
             const soloLab = esSoloLaboratorio(materia);
