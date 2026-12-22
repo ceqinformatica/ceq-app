@@ -8,7 +8,7 @@ import { EnlacesLegales } from '../components/EnlacesLegales';
 import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { Flota, Resorte, Sacudir } from '../components/AnimacionesAcceso';
 import { OlaTransicion } from '../components/OlaTransicion';
-import { CELESTE_FCQ, CabeceraOndas } from '../components/CabeceraOndas';
+import { FONDO_CABECERA, CabeceraOndas } from '../components/CabeceraOndas';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
 import { NOMBRE_PROVEEDOR, problemaRegistro, type ModoAcceso, type Proveedor } from '../lib/acceso';
@@ -37,6 +37,14 @@ export default function Login() {
   const [cubriendo, setCubriendo] = useState(false);
   // true mientras corre la cortina: un segundo toque no corta la animación a la mitad.
   const animando = useRef(false);
+  const vivo = useRef(true);
+  useEffect(() => {
+    vivo.current = true;
+    return () => {
+      vivo.current = false;
+      ola.stopAnimation();
+    };
+  }, [ola]);
   const { height: alto } = useWindowDimensions();
   const [nombre, setNombre] = useState('');
   const [apellido, setApellido] = useState('');
@@ -106,19 +114,20 @@ export default function Login() {
     } else if (exito) setInfo(exito);
   };
 
-  const cambiarModo = (m: ModoAcceso) => {
+  /** `aviso`: mensaje que debe quedar en la pantalla nueva (se aplica al cambiar, no antes). */
+  const cambiarModo = (m: ModoAcceso, aviso?: string) => {
     if (m === modo || animando.current) return;
     Keyboard.dismiss();
     const cambiar = () => {
       setModo(m);
-    setIntentosError(0);
-    setError(null);
-    setInfo(null);
-    setPorConfirmar(false);
-    setVerClave(false);
-    // Las contraseñas no pasan de un formulario a otro (registro ↔ ingreso).
-    setClave('');
-    setRepetida('');
+      setIntentosError(0);
+      setError(null);
+      setInfo(aviso ?? null);
+      setPorConfirmar(false);
+      setVerClave(false);
+      // Las contraseñas no pasan de un formulario a otro (registro ↔ ingreso).
+      setClave('');
+      setRepetida('');
     };
     if (movimientoReducido()) {
       cambiar();
@@ -126,15 +135,21 @@ export default function Login() {
     }
     // Las ondas suben y tapan la pantalla; con todo tapado se cambia de pantalla y las ondas se van.
     const nativo = Platform.OS !== 'web';
+    const curva = Easing.bezier(0.4, 0, 0.2, 1);
     animando.current = true;
     setCubriendo(true);
     ola.setValue(0);
-    Animated.timing(ola, { toValue: 0.5, duration: 420, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: nativo }).start(() => {
+    Animated.timing(ola, { toValue: 0.5, duration: 420, easing: curva, useNativeDriver: nativo }).start(({ finished }) => {
+      if (!finished || !vivo.current) return;
       cambiar();
-      Animated.timing(ola, { toValue: 1, duration: 480, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: nativo }).start(() => {
-        animando.current = false;
-        setCubriendo(false);
-      });
+      // Dos cuadros de espera: que la pantalla nueva ya esté dibujada cuando la cortina empiece a irse.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!vivo.current) return;
+        Animated.timing(ola, { toValue: 1, duration: 480, easing: curva, useNativeDriver: nativo }).start(() => {
+          animando.current = false;
+          if (vivo.current) setCubriendo(false);
+        });
+      }));
     });
   };
 
@@ -143,16 +158,17 @@ export default function Login() {
   // Atrás los cierra a ellos y no cambia el formulario que quedó debajo.
   useFocusEffect(
     useCallback(() => {
-      if (modo === 'portada') return;
+      if (modo === 'portada' && !cubriendo) return;
       const destino: ModoAcceso = modo === 'recuperar' ? 'entrar' : 'portada';
       const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-        cambiarModo(destino);
+        // Mientras corre la cortina, Atrás no hace nada (ni sale de la app).
+        if (!animando.current) cambiarModo(destino);
         return true;
       });
       return () => sub.remove();
       // cambiarModo cambia en cada dibujo; lo que importa es el modo actual.
       // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [modo]),
+    }, [modo, cubriendo]),
   );
 
   const problema = problemaRegistro({ nombre, apellido, correoOk: correoValido(correo), clave, repetida }, CLAVE_MINIMA);
@@ -180,10 +196,7 @@ export default function Login() {
       setInfo(`¡Listo! Te mandamos un correo a ${correo.trim()}. Abrí el enlace desde este celular para entrar. Revisá también la carpeta de spam.`);
     }
     if (r.resultado === 'ya-existe') {
-      cambiarModo('entrar');
-      setClave('');
-      setRepetida('');
-      setInfo(`Ese correo ya tiene una cuenta. Iniciá sesión con tu contraseña${conOtras ? `, o con ${conOtras} si la creaste así` : ''}.`);
+      cambiarModo('entrar', `Ese correo ya tiene una cuenta. Iniciá sesión con tu contraseña${conOtras ? `, o con ${conOtras} si la creaste así` : ''}.`);
     }
   };
 
@@ -421,8 +434,8 @@ export default function Login() {
   return (
     <EvitaTeclado estilo={{ backgroundColor: fondos.superficieBlanca }}>
       <View style={{ flex: 1, overflow: 'hidden' }}>
-        {/* Franja fija bajo la barra de estado: la cabecera celeste se va al desplazar y la hora clara no queda sobre blanco. */}
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: CELESTE_FCQ, zIndex: 5 }} />
+        {/* Franja fija bajo la barra de estado: la cabecera celeste se va al desplazar y la hora oscura no queda sobre blanco. */}
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: FONDO_CABECERA, zIndex: 5 }} />
         <View key={modo} style={StyleSheet.absoluteFill}>
           {modo === 'portada' ? portada() : formulario(modo)}
         </View>
@@ -436,7 +449,7 @@ const est = crearEstilos(() => ({
   portada: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, paddingBottom: 44 },
   sobre: { width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#0F5F94', letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
-  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#1A6FA6', textAlign: 'center', marginTop: 2 },
+  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#0F5F94', textAlign: 'center', marginTop: 2 },
   lema: { fontFamily: fuentes.regular, fontSize: 14, color: colores.marinoOscuro, marginTop: espacio.l, textAlign: 'center' },
   pie: {
     flexGrow: 1, backgroundColor: fondos.superficieBlanca,
@@ -444,7 +457,7 @@ const est = crearEstilos(() => ({
   },
   cabecera: { flexGrow: 1, paddingHorizontal: espacio.xl, paddingBottom: 44 },
   titulo: { fontFamily: fuentes.bold, fontSize: 28, color: '#0F5F94', letterSpacing: -0.6, marginTop: espacio.s },
-  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#1A6FA6', marginTop: espacio.xs },
+  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#0F5F94', marginTop: espacio.xs },
   cuerpo: { flexGrow: 1, backgroundColor: fondos.superficieBlanca, paddingHorizontal: espacio.xl, paddingTop: espacio.s },
   separador: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, marginVertical: espacio.l },
   linea: { flex: 1, height: 1, backgroundColor: colores.regla },
