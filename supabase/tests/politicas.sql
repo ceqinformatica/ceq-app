@@ -397,6 +397,22 @@ select pg_temp.debe_ser('Ana no edita trámites', pg_temp.filas($q$update public
 select pg_temp.debe_ser('Ana no borra trámites', pg_temp.filas($q$delete from public.tramites$q$), 0);
 reset role;
 
+-- Homologaciones: carga oficial, solo admin edita, estudiantes ven las publicadas ---
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee homologaciones', 'select * from public.homologaciones');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('la carga oficial 2008 a 2018 está completa', (select count(*) from public.homologaciones where clave like 'h2008-2018-%'), 316);
+select pg_temp.debe_ser('admin oculta una homologación', pg_temp.filas($q$update public.homologaciones set publicado = false where clave = 'h2008-2018-IQ-01'$q$), 1);
+insert into public.homologaciones (carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('IQ', '2018', '2026', 'Álgebra', 'Álgebra Lineal', 'Nota de prueba');
+select pg_temp.debe_fallar('homologación sin materia', $$insert into public.homologaciones (carrera, plan_origen, plan_destino, materia_origen, materia_destino) values ('IQ', '2018', '2026', '', 'X')$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana no ve las ocultas', (select count(*) from public.homologaciones where clave = 'h2008-2018-IQ-01'), 0);
+select pg_temp.debe_ser('Ana ve la homologación nueva', (select count(*) from public.homologaciones where materia_destino = 'Álgebra Lineal'), 1);
+select pg_temp.debe_fallar('Ana no crea homologaciones', $$insert into public.homologaciones (carrera, plan_origen, plan_destino, materia_origen, materia_destino) values ('IQ', '2018', '2026', 'A', 'B')$$);
+select pg_temp.debe_ser('Ana no edita homologaciones', pg_temp.filas($q$update public.homologaciones set nota = 'x'$q$), 0);
+select pg_temp.debe_ser('Ana no borra homologaciones', pg_temp.filas($q$delete from public.homologaciones$q$), 0);
+reset role;
+
 -- Carnet de socio con QR (solo quien pagó, verificable) -------------
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000c1', 'vale@ejemplo.com', '{"full_name":"Vale"}'),
