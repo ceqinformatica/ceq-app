@@ -1,4 +1,4 @@
-# Portal CEQ (ceq-app)
+# Portal FCQ (ceq-app)
 
 App del Centro de Estudiantes de la FCQ. Ver `README.md` para la puesta en marcha.
 

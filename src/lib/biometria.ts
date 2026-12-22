@@ -47,7 +47,7 @@ export async function biometriaActiva(): Promise<boolean> {
   return (await SecureStore.getItemAsync(c)) === '1';
 }
 
-export async function verificarIdentidad(motivo = 'Desbloqueá Portal CEQ'): Promise<boolean> {
+export async function verificarIdentidad(motivo = 'Desbloqueá Portal FCQ'): Promise<boolean> {
   const r = await LocalAuthentication.authenticateAsync({
     promptMessage: motivo,
     cancelLabel: 'Cancelar',

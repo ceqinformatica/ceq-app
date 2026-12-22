@@ -49,6 +49,7 @@ const GRUPOS: { titulo: string; filas: Entrada[] }[] = [
     titulo: 'Contenido de la app',
     filas: [
       { icono: 'chatbox-ellipses-outline', titulo: 'Textos de la app', ruta: '/admin/textos', detalle: () => 'Glosario, recorrido de bienvenida y carnet' },
+      { icono: 'call-outline', titulo: 'Contactos y buzón', ruta: '/admin/contactos', detalle: () => 'Representantes, comisión directiva y buzón de la facultad' },
       { icono: 'document-text-outline', titulo: 'Guía de trámites', ruta: '/admin/tramites', detalle: () => 'Pasos, requisitos, plazos y costos' },
     ],
   },

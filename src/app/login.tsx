@@ -201,7 +201,7 @@ export default function Login() {
             <View style={[est.portada, { paddingTop: insets.top + espacio.xl }]}>
               <View style={{ alignItems: 'center' }}>
                 <Resorte><Flota><View style={est.logoBlanco}><LogoAcceso tamano={84} /></View></Flota></Resorte>
-                <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal CEQ</Text></Aparecer>
+                <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal FCQ</Text></Aparecer>
                 <Aparecer retraso={230} distancia={14}><Text style={est.nombre}>Centro de Estudiantes de Química</Text></Aparecer>
               </View>
             </View>

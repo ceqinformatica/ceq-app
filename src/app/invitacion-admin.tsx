@@ -108,7 +108,7 @@ export default function InvitacionAdmin() {
           </View>
           <Text style={[s.filaTitulo, { textAlign: 'center', marginBottom: espacio.s }]} accessibilityRole="header">Te invitaron a ser admin</Text>
           <Text style={[s.cuerpo, { textAlign: 'center', marginBottom: espacio.m }]}>
-            {inv.invitada_por} te invitó a administrar el Portal CEQ.
+            {inv.invitada_por} te invitó a administrar el Portal FCQ.
           </Text>
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
             Como admin vas a poder publicar avisos, mandar notificaciones, revisar solicitudes de carnet, consultar su vigencia y editar carreras, horarios y el reglamento. También vas a poder invitar a otros admins.
