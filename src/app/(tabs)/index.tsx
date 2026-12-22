@@ -25,6 +25,7 @@ import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '.
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { AvisoFinalesPublicados } from '../../components/aviso-finales';
+import { textoApp } from '../../lib/ajustes-app';
 import { infoTipoClase, nombreConTipo } from '../../lib/tipo-clase';
 import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type NotasMateria } from '../../lib/como-te-fue';
 
@@ -156,7 +157,7 @@ export default function Inicio() {
         izquierda={<>
 
       {/* Clases de hoy */}
-      <Seccion icono="calendar-outline" accion={{ texto: 'Horario', onPress: () => router.navigate('/agenda') }}>Hoy</Seccion>
+      <Seccion icono="calendar-outline" accion={{ texto: 'Horario', onPress: () => router.navigate('/agenda') }}>{textoApp('inicio.hoy')}</Seccion>
       {cargando && !datos ? (
         <Esqueleto alto={84} estilo={{ borderRadius: radio.l }} />
       ) : datos?.clasesHoy.length ? (
@@ -217,7 +218,7 @@ export default function Inicio() {
       )}
 
       {/* Próximas fechas */}
-      <Seccion icono="time-outline" accion={{ texto: '+ Agregar', onPress: () => router.navigate('/agenda?nueva=fecha') }}>Próximas fechas</Seccion>
+      <Seccion icono="time-outline" accion={{ texto: '+ Agregar', onPress: () => router.navigate('/agenda?nueva=fecha') }}>{textoApp('inicio.fechas')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.s }}>
         {cargando && !datos ? (
           <Esqueleto alto={40} />
@@ -285,7 +286,7 @@ export default function Inicio() {
       {/* Calendario de la facultad */}
       {!!datos?.facultad?.length && (
         <>
-          <Seccion icono="school-outline" accion={{ texto: 'Calendario', onPress: () => router.push('/calendario') }}>En la facultad</Seccion>
+          <Seccion icono="school-outline" accion={{ texto: 'Calendario', onPress: () => router.push('/calendario') }}>{textoApp('inicio.facultad')}</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {datos.facultad.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoyPy()} ultima={i === datos.facultad.length - 1} />)}
           </Tarjeta>
@@ -299,7 +300,7 @@ export default function Inicio() {
       )}
 
       {/* Avisos */}
-      <Seccion icono="megaphone-outline" accion={{ texto: 'Ver todos', onPress: () => router.push('/avisos') }}>Avisos del CEQ</Seccion>
+      <Seccion icono="megaphone-outline" accion={{ texto: 'Ver todos', onPress: () => router.push('/avisos') }}>{textoApp('inicio.avisos')}</Seccion>
       {cargando && !datos ? (
         <Tarjeta><Esqueleto alto={14} ancho="60%" /><Esqueleto alto={12} estilo={{ marginTop: 10 }} /></Tarjeta>
       ) : datos?.avisos.length ? (

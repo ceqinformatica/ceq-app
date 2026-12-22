@@ -19,9 +19,11 @@ const TELEFONO = /^\+?[0-9][0-9 ()\-]{5,24}$/;
 
 /** Solo https válidos: nada de javascript: ni esquemas raros. */
 export function enlaceValido(v: string): boolean {
-  if (!/^https:\/\/[^\s]+$/i.test(v) || v.length > 300) return false;
+  if (!/^https:\/\/[^\s\\]+$/i.test(v) || v.length > 300) return false;
   try {
-    return !!new URL(v).hostname.includes('.');
+    const u = new URL(v);
+    // Sin usuario ni clave: https://instagram.com@otro.com parece una cosa y abre otra.
+    return !u.username && !u.password && u.hostname.includes('.') && !u.hostname.endsWith('.');
   } catch {
     return false;
   }
@@ -58,7 +60,7 @@ export function validarContacto(c: Partial<Contacto>): { contacto: Contacto } | 
   const enlace = texto(c.enlace, 300);
   if (correo && !CORREO.test(correo)) return { error: 'El correo no parece válido.' };
   if (telefono && !TELEFONO.test(telefono)) return { error: 'El teléfono no parece válido (solo números, espacios, + y guiones).' };
-  if (enlace && !enlaceValido(enlace)) return { error: 'El enlace tiene que empezar con https://' };
+  if (enlace && !enlaceValido(enlace)) return { error: 'El enlace no es válido: copialo completo, empezando con https://' };
   if (!correo && !telefono && !enlace) return { error: 'Poné al menos un medio de contacto: correo, teléfono o enlace.' };
   const grupo: GrupoContacto = c.grupo === 'ceq' ? 'ceq' : 'repres';
   return { contacto: { grupo, nombre, cargo, correo, telefono, enlace } };
