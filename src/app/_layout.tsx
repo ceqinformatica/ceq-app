@@ -103,6 +103,12 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   useAjustesReglamento(sesion?.user.id ?? null);
   useNotificaciones(sesion?.user.id ?? null, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id));
 
+  // Sin sesión el Stack se monta debajo del arranque: si después aparece una sesión mientras el arranque sigue
+  // (por ejemplo al canjear el enlace de restablecer contraseña), no se desmonta, para no perder la ruta.
+  const [navMontada, setNavMontada] = useState(false);
+  useLayoutEffect(() => {
+    if (!cargando && recursosListos && !sesion) setNavMontada(true);
+  }, [cargando, recursosListos, sesion]);
   const [inicioVisible, setInicioVisible] = useState(false);
   const mostrarInicio = useCallback(() => setInicioVisible(true), []);
   const desdeAcceso = useRef(false);
@@ -133,7 +139,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       <Arranque />
     </View>
   );
-  if (!recursosListos || cargando || (!arranqueVisto && sesion)) {
+  if (!recursosListos || cargando || (!arranqueVisto && sesion && !navMontada)) {
     return <ArranqueActivo.Provider value={true}>{carga}</ArranqueActivo.Provider>;
   }
   if (sesion && bloqueado) return <Bloqueo />;

@@ -640,7 +640,7 @@ export default function Login() {
           </Pressable>
         </Animated.View>}
         {modo === 'recuperar' && <View style={{ position: 'absolute', top: insets.top + altoTitulo - 19, width: '100%' }}>
-          <Aparecer distancia={12}><Text style={est.titulo}>Recuperá tu acceso</Text></Aparecer>
+          <Aparecer distancia={12}><Text style={est.titulo} accessibilityRole="header">Recuperá tu acceso</Text></Aparecer>
         </View>}
       </ScrollView>
     </EvitaTeclado>
