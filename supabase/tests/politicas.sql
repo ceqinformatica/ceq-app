@@ -1903,6 +1903,23 @@ select pg_temp.debe_ser('A8: y quedan como supuesta', (select count(*) from publ
 delete from public.asistencias where materia_id = '30000000-0000-0000-0000-0000000000a8';
 delete from public.materias where id = '30000000-0000-0000-0000-0000000000a8';
 
+-- Avisos con formato -------------------------------------------------
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+insert into public.avisos (id, titulo, cuerpo, contenido) values ('60000000-0000-0000-0000-0000000000f1', 'Con formato', 'Hola', '{"v":1,"bloques":[{"t":"texto","texto":"Hola"}]}');
+select pg_temp.debe_ser('admin guarda un aviso con formato', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is not null), 1);
+select pg_temp.debe_fallar('contenido que no es un objeto', $$update public.avisos set contenido = '[1]' where id = '60000000-0000-0000-0000-0000000000f1'$$);
+select pg_temp.debe_fallar('contenido enorme', $$update public.avisos set contenido = jsonb_build_object('x', repeat('a', 70000)) where id = '60000000-0000-0000-0000-0000000000f1'$$);
+update public.avisos set cuerpo = 'Texto corregido desde un APK viejo' where id = '60000000-0000-0000-0000-0000000000f1';
+select pg_temp.debe_ser('editar solo el texto descarta el formato viejo', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is null), 1);
+update public.avisos set cuerpo = 'Otra vez', contenido = '{"v":1,"bloques":[{"t":"texto","texto":"Otra vez"}]}' where id = '60000000-0000-0000-0000-0000000000f1';
+select pg_temp.debe_ser('si el formato cambia a la par, se conserva', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is not null), 1);
+update public.avisos set cuerpo = 'Solo cambió el título', contenido = jsonb_build_object('v', 1, 'guardado', now()::text, 'bloques', contenido->'bloques') where id = '60000000-0000-0000-0000-0000000000f1';
+select pg_temp.debe_ser('el editor nuevo conserva el formato aunque cambie solo el cuerpo derivado', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is not null), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('Beto no cambia el formato de un aviso', pg_temp.filas($q$update public.avisos set contenido = null where id = '60000000-0000-0000-0000-0000000000f1'$q$), 0);
+reset role;
+delete from public.avisos where id = '60000000-0000-0000-0000-0000000000f1';
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

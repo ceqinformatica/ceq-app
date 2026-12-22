@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { partirEnlaces } from '../../lib/enlaces';
+import { leerContenido } from '../../lib/aviso-formato';
+import { AvisoContenido } from '../../components/AvisoContenido';
 import { Image, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Cargando, EstadoVacio, Pantalla, s } from '../../components/ui';
 import { cargarAviso, haceCuanto } from '../../datos/ceq';
@@ -14,6 +16,7 @@ export default function Aviso() {
   useTema();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { datos: aviso, cargando, refrescando, error, sinConexion, recargar } = usarDatos(() => cargarAviso(id ?? ''), [id], { cache: `aviso:${id}` });
+  const formato = aviso ? leerContenido(aviso.contenido) : null;
   return (
     <Pantalla>
       <BarraSuperior titulo="Aviso" onVolver={volver} />
@@ -31,9 +34,13 @@ export default function Aviso() {
         <View>
           <Text style={{ fontFamily: fuentes.semibold, fontSize: 12, color: colores.azul, letterSpacing: 0.6, textTransform: 'uppercase' }}>{haceCuanto(aviso.publicar_en ?? aviso.created_at)}</Text>
           <Text style={[texto.titulo, { color: colores.marino, marginTop: espacio.xs, marginBottom: espacio.l }]} accessibilityRole="header">{aviso.titulo}</Text>
-          {aviso.imagen_url ? (
+          {formato ? (
+            <AvisoContenido contenido={formato} />
+          ) : null}
+          {!formato && aviso.imagen_url ? (
             <Image source={{ uri: aviso.imagen_url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radio.l, marginBottom: espacio.l, backgroundColor: fondos.tarjeta }} resizeMode="cover" accessibilityIgnoresInvertColors />
           ) : null}
+          {!formato && (
           <Text style={[s.cuerpo, { fontSize: 16, lineHeight: 25 }]} selectable>
             {partirEnlaces(aviso.cuerpo).map((t, i) =>
               t.tipo === 'enlace' ? (
@@ -50,6 +57,7 @@ export default function Aviso() {
               ),
             )}
           </Text>
+          )}
         </View>
       )}
     </Pantalla>
