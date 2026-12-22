@@ -1624,6 +1624,10 @@ select pg_temp.debe_ser('validarla de nuevo afecta la fila',
   pg_temp.filas($$update public.revision_materias set validada_en = '2000-01-01' where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);
 select pg_temp.debe_ser('pero no le pone la fecha que manda la app',
   (select count(*) from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001' and validada_en > now() - interval '1 minute'), 1);
+select pg_temp.debe_ser('una confirmada no se desmarca (por ejemplo, desde un APK viejo)',
+  pg_temp.filas($$delete from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001'$$), 0);
+select pg_temp.debe_ser('y sigue estando',
+  (select count(*) from public.revision_materias where materia_id = '30000000-0000-0000-0000-000000000001' and validada_en is not null), 1);
 select pg_temp.debe_ser('el admin le quita la validación',
   pg_temp.filas($$update public.revision_materias set validada_en = null where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);
 select pg_temp.debe_ser('sin validación tampoco queda quién',

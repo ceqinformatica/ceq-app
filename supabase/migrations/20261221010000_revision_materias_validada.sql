@@ -17,8 +17,8 @@ end $control$;
 -- Validada = la Secretaría o la cátedra confirmó cómo es de verdad.
 --  * Un admin solo puede cambiar validada_en: ponerla (cualquier valor) o
 --    quitarla (null). Quién y cuándo los pone la base (trigger).
---  * La marca de revisada sigue sin editarse: se marca o se desmarca. Al
---    desmarcarla se borra la fila, y con ella la validación.
+--  * La marca de revisada sigue sin editarse: se marca o se desmarca. Una
+--    confirmada no se desmarca hasta quitarle la confirmación.
 --  * Si se borra la cuenta de quien revisó o validó, la marca queda sin
 --    nombre (on delete set null), como en 20261218010000.
 -- Se puede volver a ejecutar sin romper nada.
@@ -61,6 +61,12 @@ drop trigger if exists revision_materias_validacion on public.revision_materias;
 create trigger revision_materias_validacion
   before update on public.revision_materias
   for each row execute function public.revision_materias_validacion();
+
+-- Una materia confirmada con la Secretaría no se desmarca: primero hay que quitar la
+-- confirmación. Así un APK viejo (o datos desactualizados) no la borra sin querer.
+drop policy if exists "admin desmarca revision" on public.revision_materias;
+create policy "admin desmarca revision" on public.revision_materias for delete to authenticated
+  using ((select public.es_admin()) and validada_en is null);
 
 -- Desde la app solo se toca validada_en (validada_por lo pone el trigger).
 grant update (validada_en) on public.revision_materias to authenticated;

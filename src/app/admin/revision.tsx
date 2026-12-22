@@ -178,9 +178,10 @@ export default function RevisionMaterias() {
                   ultima={k === arr.length - 1 && !(datos?.conValidacion && hechas.has(i.materiaId))}
                 />
                 {datos?.conValidacion && hechas.has(i.materiaId) ? (
-                  <View style={{ flexDirection: 'row', paddingLeft: 52, paddingBottom: espacio.s }}>
+                  <View style={{ flexDirection: 'row', paddingLeft: 52, paddingRight: espacio.s, paddingBottom: espacio.s }}>
                     <Chip
-                      texto={revisiones.get(i.materiaId)?.validada ? 'Confirmada con la Secretaría' : 'Anotar que se confirmó con la Secretaría'}
+                      texto={revisiones.get(i.materiaId)?.validada ? 'Confirmada con la Secretaría' : 'Confirmé con la Secretaría'}
+                      etiqueta={revisiones.get(i.materiaId)?.validada ? `${i.nombre}: confirmada con la Secretaría. Tocá para quitar la confirmación.` : `${i.nombre}: anotar que se confirmó con la Secretaría.`}
                       icono={revisiones.get(i.materiaId)?.validada ? 'shield-checkmark' : 'shield-outline'}
                       elegido={Boolean(revisiones.get(i.materiaId)?.validada)}
                       onPress={() => alternarValidada(i)}

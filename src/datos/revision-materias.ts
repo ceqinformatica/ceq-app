@@ -77,6 +77,8 @@ export async function desmarcarRevisada(id: string): Promise<void> {
     demo.delete(id);
     return;
   }
-  const r = await supabase.from('revision_materias').delete().eq('materia_id', id);
+  const r = await supabase.from('revision_materias').delete().eq('materia_id', id).select('materia_id');
   lanzar(r.error);
+  // La base no deja desmarcar una materia confirmada con la Secretaría (quizás otro admin la confirmó recién).
+  if (!r.data?.length) throw new Error('No se pudo desmarcar: puede que otro admin la haya confirmado con la Secretaría. Actualizá la lista.');
 }
