@@ -453,7 +453,7 @@ export default function Login() {
 }
 
 const est = crearEstilos(() => ({
-  portada: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, paddingBottom: 44 },
+  portada: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, paddingBottom: 44 },
   sobre: { width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   logoBlanco: { width: 112, height: 112, borderRadius: 56, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#FFFFFF', letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
@@ -463,7 +463,7 @@ const est = crearEstilos(() => ({
     flexGrow: 1, backgroundColor: fondos.superficieBlanca,
     paddingHorizontal: espacio.xl, paddingTop: espacio.l,
   },
-  cabecera: { flex: 1, paddingHorizontal: espacio.xl, paddingBottom: 30 },
+  cabecera: { flexGrow: 1, paddingHorizontal: espacio.xl, paddingBottom: 44 },
   titulo: { fontFamily: fuentes.bold, fontSize: 28, color: '#FFFFFF', letterSpacing: -0.6, marginTop: espacio.s },
   sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#FFFFFF', marginTop: espacio.xs },
   cuerpo: { flexGrow: 1, backgroundColor: fondos.superficieBlanca, paddingHorizontal: espacio.xl, paddingTop: espacio.s },

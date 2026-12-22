@@ -59,7 +59,7 @@ const Capa = memo(function Capa({ alto, color, opacidad, y, amp, rango, duracion
 });
 
 /**
- * `alto` = alto de la cabecera. Lo de adentro (logo, título) va encima.
+ * `alto` = alto mínimo de la cabecera (crece si el texto es grande). Lo de adentro (logo, título) va encima.
  * La onda blanca de abajo es estática y empalma con la hoja blanca del cuerpo.
  */
 let contador = 0;
@@ -68,8 +68,8 @@ export const CabeceraOndas = memo(function CabeceraOndas({ alto, children, estil
   // Id único: en web conviven dos cabeceras durante la transición y un id repetido las mezclaría.
   const [id] = useState(() => `cab${++contador}`);
   return (
-    <View style={[{ height: alto, overflow: 'hidden', backgroundColor: AZUL_PROFUNDO }, estilo]}>
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100">
+    <View style={[{ minHeight: alto, overflow: 'hidden', backgroundColor: AZUL_PROFUNDO }, estilo]}>
+      <Svg width="100%" height="100%" style={[StyleSheet.absoluteFill, { flexShrink: 0 }]} preserveAspectRatio="none" viewBox="0 0 100 100">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0.2" y2="1">
             <Stop offset="0" stopColor={AZUL_PROFUNDO} />
