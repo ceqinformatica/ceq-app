@@ -107,6 +107,9 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
       refreshControl={refresh}
       showsVerticalScrollIndicator={false}
       onScroll={onDesplazar}
+      // Al soltar o al frenar se mira una vez más: con el límite de eventos, el último puede no llegar.
+      onScrollEndDrag={onDesplazar}
+      onMomentumScrollEnd={onDesplazar}
       scrollEventThrottle={onDesplazar ? 48 : undefined}
     >
       {cabecera}
