@@ -20,8 +20,8 @@ create table if not exists public.cambios_admin (
   clave          text not null,
   antes          jsonb,
   despues        jsonb,
-  usuario_id     uuid,
-  usuario_nombre text,
+  -- Si el admin borra su cuenta, el cambio queda sin autor (no se guarda su nombre).
+  usuario_id     uuid references public.perfiles (id) on delete set null,
   creado_en      timestamptz not null default now()
 );
 create index if not exists cambios_admin_recientes on public.cambios_admin (creado_en desc);
@@ -32,7 +32,7 @@ revoke all on public.cambios_admin from anon, authenticated;
 grant select on public.cambios_admin to authenticated;
 
 create or replace function public.registrar_cambio_admin() returns trigger language plpgsql security definer set search_path = public as $f$
-declare v_antes jsonb; v_despues jsonb; v_clave text; v_nombre text;
+declare v_antes jsonb; v_despues jsonb; v_clave text; v_autor uuid;
 begin
   if tg_table_name = 'textos_app' then
     v_clave := coalesce(new.clave, old.clave);
@@ -44,9 +44,9 @@ begin
     v_despues := case when tg_op = 'DELETE' then null else to_jsonb(new) - 'id' - 'actualizado_en' end;
   end if;
   if v_antes is not distinct from v_despues then return coalesce(new, old); end if;
-  select nombre into v_nombre from public.perfiles where id = auth.uid();
-  insert into public.cambios_admin (tabla, clave, antes, despues, usuario_id, usuario_nombre)
-  values (tg_table_name, v_clave, v_antes, v_despues, auth.uid(), v_nombre);
+  select id into v_autor from public.perfiles where id = auth.uid();
+  insert into public.cambios_admin (tabla, clave, antes, despues, usuario_id)
+  values (tg_table_name, v_clave, v_antes, v_despues, v_autor);
   -- Se guarda un año de historial.
   delete from public.cambios_admin where creado_en < now() - interval '1 year';
   return coalesce(new, old);

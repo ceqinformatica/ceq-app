@@ -1910,7 +1910,19 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 insert into public.textos_app (clave, valor) values ('ajustes', '{"apagadas":["asistente"]}'::jsonb);
 update public.textos_app set valor = '{"apagadas":[]}'::jsonb where clave = 'ajustes';
 select pg_temp.debe_ser('el admin ve el historial de sus cambios', (select count(*) from public.cambios_admin where clave = 'ajustes'), 2);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('un estudiante no escribe textos_app', $$insert into public.textos_app (clave, valor) values ('ajustes', '{}'::jsonb)$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.debe_ser('el historial guarda el valor de antes', (select count(*) from public.cambios_admin where clave = 'ajustes' and antes = '{"apagadas":["asistente"]}'::jsonb), 1);
+select pg_temp.debe_ser('el cambio queda con su autor y sin guardar el nombre', (select count(*) from public.cambios_admin where clave = 'ajustes' and usuario_id = '00000000-0000-0000-0000-0000000000ad'), 2);
+update public.textos_app set valor = '{"apagadas":[]}'::jsonb where clave = 'ajustes';
+select pg_temp.debe_ser('un update sin cambios no registra nada', (select count(*) from public.cambios_admin where clave = 'ajustes'), 2);
+update public.reglamento_ajustes set final_minimo = 55;
+select pg_temp.debe_ser('el reglamento registra qué cambió', (select count(*) from public.cambios_admin where clave = 'reglamento' and (antes->>'final_minimo')::numeric = 60 and (despues->>'final_minimo')::numeric = 55), 1);
+delete from public.textos_app where clave = 'ajustes';
+select pg_temp.debe_ser('borrar también queda registrado', (select count(*) from public.cambios_admin where clave = 'ajustes' and despues is null), 1);
+insert into public.textos_app (clave, valor) values ('ajustes', '{}'::jsonb);
+select pg_temp.debe_fallar('el admin no modifica el historial', $$update public.cambios_admin set clave = 'x'$$);
 select pg_temp.debe_fallar('el admin no escribe el historial a mano', $$insert into public.cambios_admin (tabla, clave) values ('textos_app', 'x')$$);
 select pg_temp.debe_fallar('el admin no borra el historial', $$delete from public.cambios_admin where id > 0$$);
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
@@ -1919,6 +1931,7 @@ select pg_temp.como(null);
 select pg_temp.debe_fallar('anon no lee el historial', $$select 1 from public.cambios_admin$$);
 reset role;
 delete from public.textos_app where clave = 'ajustes';
+update public.reglamento_ajustes set final_minimo = 60;
 delete from public.cambios_admin;
 
 -- Todas las tablas públicas tienen RLS ------------------------------
