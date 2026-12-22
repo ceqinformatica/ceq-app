@@ -26,7 +26,7 @@ end $control$;
 --    "matricula" encuentre "matrícula" y "obligacion" encuentre "obligaciones".
 create or replace function public.asistente_normalizar(p_texto text) returns text
 language sql immutable parallel safe
-as $$ select regexp_replace(regexp_replace(translate(lower(normalize(p_texto, NFC)), 'áéíóúüàèìòùâêîôûñ', 'aeiouuaeiouaeioun'), '[^a-z0-9]+', ' ', 'g'), '([cs]i)ones\y', '\1on', 'g') $$;
+as $$ select regexp_replace(regexp_replace(regexp_replace(translate(lower(normalize(p_texto, NFC)), 'áéíóúüàèìòùâêîôûñ', 'aeiouuaeiouaeioun'), '[^a-z0-9]+', ' ', 'g'), '([cs]i)ones\y', '\1on', 'g'), 'acion\y', 'ar', 'g') $$;
 
 -- 2. Documentos (editables por el admin).
 create table if not exists public.asistente_documentos (
@@ -244,7 +244,9 @@ $$;
 revoke all on function public.asistente_turno(uuid) from public, anon, authenticated;
 grant execute on function public.asistente_turno(uuid) to service_role;
 
--- Busca los pasajes que más se parecen a la pregunta: documentos publicados y guía de trámites.
+-- Busca los pasajes que más se parecen a la pregunta. Fuentes: los documentos publicados del panel y,
+-- armados al vuelo desde las tablas de la app (así lo que se edita en el panel se refleja solo):
+-- guía de trámites, homologaciones, contactos y buzón, y plan de estudios (materias y correlativas).
 -- Cuenta cuántas palabras DISTINTAS de la pregunta aparecen en cada pasaje (también en el título
 -- del documento) y ordena por eso; las palabras de relleno ("puedo", "veces"…) no cuentan.
 create or replace function public.asistente_buscar(p_pregunta text, p_limite integer default 6)
@@ -254,10 +256,12 @@ as $$
 declare
   v_terminos text[];
   v_q tsquery;
+  v_qs tsquery[];
   v_arts text[];
   v_relleno constant text[] := array['cuantas','cuantos','cuanto','cuanta','veces','puedo','puede','pueden','podes','podria','necesito','necesita',
     'quiero','quiere','debo','debe','hacer','hago','cual','cuales','donde','cuando','tengo','tiene','tener','sobre','dice','segun','hay','esta','esto',
-    'estoy','como','para','por','con','los','las','una','uno','del','que','mas','muy','ser','son','fue','art','articulo','dime','decime','favor'];
+    'estoy','como','para','por','con','los','las','una','uno','del','que','mas','muy','ser','son','fue','art','articulo','dime','decime','favor',
+    'pasame','dame','dar','podrias','quisiera','saber'];
 begin
   select array_agg(distinct w) into v_terminos
   from regexp_split_to_table(public.asistente_normalizar(left(coalesce(p_pregunta, ''), 500)), '[^a-z0-9]+') as w
@@ -268,32 +272,84 @@ begin
   from regexp_matches(public.asistente_normalizar(left(coalesce(p_pregunta, ''), 500)), '\m(?:art|articulo) ([0-9]{1,3})\M', 'g') as m;
   v_q := to_tsquery('spanish', array_to_string(v_terminos, ' | '));
   if v_q is null or numnode(v_q) = 0 then return; end if;
+  -- Una consulta por palabra, armada una sola vez (no una por fila).
+  select array_agg(to_tsquery('spanish', w)) into v_qs from unnest(v_terminos) w;
 
   return query
-  select x.t, x.u, x.c from (
-    select d.titulo as t, d.fuente_url as u, f.texto as c,
-      (select count(*) from unnest(v_terminos) w where f.tsv @@ to_tsquery('spanish', w)) as n,
-      (select count(*) from unnest(v_terminos) w where to_tsvector('spanish', public.asistente_normalizar(d.titulo)) @@ to_tsquery('spanish', w)) as nt,
+  with v as (
+    -- Guía de trámites
+    select 'Guía de trámites: ' || t2.nombre as t, t2.fuente_url as u,
+      left(concat_ws(E'\n', t2.nombre, t2.descripcion,
+        nullif('Pasos: ' || array_to_string(t2.pasos, ' '), 'Pasos: '),
+        nullif('Requisitos: ' || array_to_string(t2.requisitos, '; '), 'Requisitos: '),
+        'Costo: ' || t2.costo, 'Dónde: ' || t2.donde, 'Plazo: ' || t2.plazo, 'Contacto: ' || t2.contacto), 1800) as c,
+      null::uuid as mid
+    from public.tramites t2 where t2.publicado
+    union all
+    -- Homologaciones (las que carga el panel)
+    select 'Homologación de materias, carrera ' || coalesce(ca.nombre, h.carrera) || ': plan ' || h.plan_origen || ' a plan ' || h.plan_destino, null,
+      format('Homologación, convalidación y equivalencia de materias (cambio de plan), carrera %s: la materia "%s" del plan %s%s se reconoce en el plan %s como "%s"%s.%s Fuente: %s.',
+        coalesce(ca.nombre, h.carrera), h.materia_origen, h.plan_origen,
+        case when h.nivel_origen is not null then ' (nivel ' || h.nivel_origen || ')' else '' end,
+        h.plan_destino, h.materia_destino,
+        case when h.nivel_destino is not null then ' (nivel ' || h.nivel_destino || ')' else '' end,
+        case when h.nota is not null then ' ' || h.nota else '' end, h.fuente),
+      null::uuid
+    from public.homologaciones h left join public.carreras ca on upper(ca.sigla) = upper(h.carrera) where h.publicado
+    union all
+    -- Mientras la FCQ no publique el 2018 a 2026, se dice claramente
+    select 'Homologación del plan 2018 al plan 2026', null,
+      'Homologación, convalidación y equivalencia de materias al cambiarse del plan 2018 al plan 2026 (cambio de plan, qué materias se reconocen, qué se pierde, qué te habilitan): la FCQ todavía no publicó la tabla oficial de equivalencias entre el plan 2018 y el plan 2026, así que no se puede saber qué materias se reconocen hasta que la publique. Consultalo en Secretaría Académica. El CEQ la carga en la app cuando salga.',
+      null::uuid
+    where not exists (select 1 from public.homologaciones h where h.publicado and h.plan_origen = '2018' and h.plan_destino = '2026')
+    union all
+    -- Contactos de los representantes y del CEQ (los carga el panel)
+    select 'Contacto: ' || coalesce(nullif(e->>'nombre', ''), 'sin nombre'),
+      case when e->>'enlace' ~* '^https://[^[:space:]]+$' then e->>'enlace' end,
+      concat_ws(E'\n', 'Contacto, número de teléfono, correo y cómo comunicarse con ' || coalesce(nullif(e->>'nombre', ''), 'esta persona') ||
+        case e->>'grupo' when 'repres' then ' (representante estudiantil)' when 'ceq' then ' (comisión directiva del CEQ)' else '' end || '.',
+        nullif('Cargo: ' || coalesce(e->>'cargo', ''), 'Cargo: '), nullif('Correo: ' || coalesce(e->>'correo', ''), 'Correo: '),
+        nullif('Teléfono: ' || coalesce(e->>'telefono', ''), 'Teléfono: '), nullif('Enlace: ' || coalesce(e->>'enlace', ''), 'Enlace: ')),
+      null::uuid
+    from public.textos_app ta, jsonb_array_elements(case when jsonb_typeof(ta.valor->'contactos') = 'array' then ta.valor->'contactos' else '[]'::jsonb end) e
+    where ta.clave = 'contactos'
+    union all
+    select 'Buzón de sugerencias de la facultad',
+      coalesce((select nullif(ta.valor->>'buzon', '') from public.textos_app ta where ta.clave = 'contactos' and ta.valor->>'buzon' ~* '^https://[^[:space:]]+$'), 'https://www.qui.una.py/buzon-de-sugerencias/'),
+      'Buzón de sugerencias, quejas y reclamos de la facultad (FCQ). Se envían ahí. Para hablar con un representante estudiantil o con el CEQ, mirá los contactos.',
+      null::uuid
+    union all
+    -- Plan de estudios: materias, nivel y correlativas
+    select 'Plan de estudios: ' || ca.nombre || ', ' || p.nombre, null,
+      format('Materia "%s" de la carrera %s, %s: nivel o semestre %s%s.',
+        m.nombre, ca.nombre, p.nombre, m.semestre, case when m.grupo_optativa_id is not null then ', es optativa' else '' end),
+      m.id
+    from public.materias m join public.planes p on p.id = m.plan_id join public.carreras ca on ca.id = p.carrera_id where ca.activa
+  ), vt as (
+    -- De las materias solo se busca por nombre, carrera y plan (las correlativas se agregan al final).
+    select v.t, v.u, v.c, v.mid,
+      to_tsvector('spanish', public.asistente_normalizar(v.c || case when v.mid is not null then ' correlativas plan de estudios' else '' end)) as tv
+    from v
+  )
+  select x.t, x.u,
+    case when x.mid is null then x.c else
+      x.c || coalesce((select ' Correlativas (para cursarla): ' || string_agg(rm.nombre || ' (' || pr.tipo::text || ')', ', ' order by rm.nombre)
+                       from public.prerrequisitos pr join public.materias rm on rm.id = pr.requiere_id where pr.materia_id = x.mid), ' No tiene correlativas cargadas.') end
+  from (
+    select d.titulo as t, d.fuente_url as u, f.texto as c, null::uuid as mid,
+      (select count(*) from unnest(v_qs) q where f.tsv @@ q) as n,
+      (select count(*) from unnest(v_qs) q where to_tsvector('spanish', public.asistente_normalizar(d.titulo)) @@ q) as nt,
       case when v_arts is not null and exists (select 1 from unnest(v_arts) a where public.asistente_normalizar(f.texto) ~ ('\m(art|articulo) ' || a || '\M')) then 1 else 0 end as na,
       ts_rank_cd(f.tsv, v_q, 1) as r
     from public.asistente_fragmentos f
     join public.asistente_documentos d on d.id = f.documento_id
     where d.publicado and (f.tsv @@ v_q or to_tsvector('spanish', public.asistente_normalizar(d.titulo)) @@ v_q)
     union all
-    select 'Guía de trámites: ' || tr.nombre, tr.fuente_url, left(tr.contenido, 1800),
-      (select count(*) from unnest(v_terminos) w where to_tsvector('spanish', public.asistente_normalizar(tr.contenido)) @@ to_tsquery('spanish', w)),
-      0::bigint,
-      0,
-      ts_rank_cd(to_tsvector('spanish', public.asistente_normalizar(tr.contenido)), v_q, 1)
-    from (
-      select t2.nombre, t2.fuente_url,
-        concat_ws(E'\n', t2.nombre, t2.descripcion,
-          nullif('Pasos: ' || array_to_string(t2.pasos, ' '), 'Pasos: '),
-          nullif('Requisitos: ' || array_to_string(t2.requisitos, '; '), 'Requisitos: '),
-          'Costo: ' || t2.costo, 'Dónde: ' || t2.donde, 'Plazo: ' || t2.plazo, 'Contacto: ' || t2.contacto) as contenido
-      from public.tramites t2 where t2.publicado
-    ) tr
-    where to_tsvector('spanish', public.asistente_normalizar(tr.contenido)) @@ v_q
+    select vt.t, vt.u, vt.c, vt.mid,
+      (select count(*) from unnest(v_qs) q where vt.tv @@ q),
+      0::bigint, 0,
+      ts_rank_cd(vt.tv, v_q, 1)
+    from vt where vt.tv @@ v_q
   ) x
   order by x.na desc, x.n desc, x.nt desc, x.r desc
   limit least(greatest(coalesce(p_limite, 6), 1), 10);

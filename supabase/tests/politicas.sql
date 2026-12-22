@@ -479,6 +479,21 @@ select pg_temp.debe_ser('un título de capítulo corta antes del artículo sigui
 insert into public.asistente_documentos (clave, titulo, texto) values ('doc-cap2', 'Capítulo suelto', E'Art. 5 ' || repeat('Texto del artículo cinco con varias palabras. ', 6) || E'\n\nCAPÍTULO III\nDe los docentes\n\n' || repeat('Los docentes deben presentar el programa de estudios completo cada semestre. ', 4));
 select pg_temp.debe_ser('un capítulo no hereda el artículo anterior', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-cap2' and f.texto like '%CAPÍTULO III%' and f.texto like '%Art. 5, continuación%'), 0);
 delete from public.asistente_documentos where clave in ('doc-p3', 'doc-p4', 'doc-p5', 'doc-p6', 'doc-cap', 'doc-cap2');
+-- El asistente también consulta los datos de la app: homologaciones, contactos, buzón y plan de estudios.
+select pg_temp.debe_ser('"¿puedo homologar Química Orgánica I?" trae la homologación oficial', (select (count(*) >= 1)::int from public.asistente_buscar('¿Puedo homologar Química Orgánica I?') where doc_titulo like 'Homologación de materias%' and doc_texto like '%Química Orgánica I%'), 1);
+select pg_temp.debe_ser('sin tabla 2018 a 2026 el asistente lo dice', (select count(*) from public.asistente_buscar('si me cambio de plan 2018 al 2026 qué materias me homologan') where doc_titulo = 'Homologación del plan 2018 al plan 2026'), 1);
+insert into public.homologaciones (clave, carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values (null, 'IQ', '2018', '2026', 'Zeta Materia Vieja', 'Zeta Materia Nueva', 'Prueba');
+select pg_temp.debe_ser('al cargar el 2018 a 2026 el aviso desaparece', (select count(*) from public.asistente_buscar('si me cambio de plan 2018 al 2026 qué materias me homologan') where doc_titulo = 'Homologación del plan 2018 al plan 2026'), 0);
+select pg_temp.debe_ser('y la fila cargada se encuentra', (select (count(*) >= 1)::int from public.asistente_buscar('¿qué pasa con Zeta Materia Vieja si me cambio de plan?') where doc_texto like '%Zeta Materia Nueva%'), 1);
+update public.homologaciones set publicado = false where materia_origen = 'Zeta Materia Vieja';
+select pg_temp.debe_ser('una homologación oculta no se usa', (select count(*) from public.asistente_buscar('Zeta Materia Vieja') where doc_texto like '%Zeta Materia Nueva%'), 0);
+delete from public.homologaciones where materia_origen = 'Zeta Materia Vieja';
+select pg_temp.debe_ser('sin contactos cargados no inventa ninguno', (select count(*) from public.asistente_buscar('teléfono del representante estudiantil') where doc_titulo like 'Contacto:%'), 0);
+insert into public.textos_app (clave, valor) values ('contactos', '{"buzon":"https://www.qui.una.py/buzon-de-sugerencias/","contactos":[{"grupo":"repres","nombre":"Ana Prueba","cargo":"Representante","correo":"ana@ejemplo.com","telefono":"+595 981 000000","enlace":""}]}'::jsonb) on conflict (clave) do update set valor = excluded.valor;
+select pg_temp.debe_ser('el contacto cargado en el panel se encuentra con su teléfono', (select count(*) from public.asistente_buscar('quiero el número de teléfono de un representante') where doc_titulo = 'Contacto: Ana Prueba' and doc_texto like '%+595 981 000000%'), 1);
+select pg_temp.debe_ser('el buzón de la facultad se encuentra con su enlace', (select count(*) from public.asistente_buscar('¿dónde está el buzón de sugerencias?') where doc_titulo = 'Buzón de sugerencias de la facultad' and doc_url like 'https://%'), 1);
+delete from public.textos_app where clave = 'contactos';
+select pg_temp.debe_ser('el plan de estudios se consulta: nivel y correlativas', (select (count(*) >= 1)::int from public.asistente_buscar('¿en qué nivel está Física I y cuáles son sus correlativas?') where doc_titulo like 'Plan de estudios:%' and doc_texto like '%Física I%'), 1);
 delete from public.asistente_documentos where clave = 'doc-largo';
 select pg_temp.debe_ser('al borrar el documento se borran sus pasajes', (select count(*) from public.asistente_fragmentos f where not exists (select 1 from public.asistente_documentos d where d.id = f.documento_id)), 0);
 update public.asistente_ajustes set limite_usuario = 2, limite_total = 3;
