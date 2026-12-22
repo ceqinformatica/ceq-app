@@ -87,6 +87,7 @@ export function PantallaLegal({ documento: d }: { documento: DocumentoLegal }) {
       </View>
 
       <Text style={est.pie}>Portal FCQ - CEQ y representantes estudiantiles</Text>
+      <Text style={[est.pie, { marginTop: espacio.s }]}>Diseño y desarrollo: Josué Bogado · Secretaría de Informática · Periodo 2026 - 2027</Text>
     </Pantalla>
   );
 }
