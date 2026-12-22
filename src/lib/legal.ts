@@ -88,7 +88,7 @@ export const PRIVACIDAD: DocumentoLegal = {
   actualizado: '18 de diciembre de 2026',
   revisado: false,
   intro:
-    `La presente Política de Privacidad (en adelante, la «Política») informa de qué manera el ${CEQ_COMPLETO} trata los datos personales de quienes utilizan Portal CEQ (en adelante, la «App»), su aplicación para ayudar a los estudiantes a organizar su vida académica: malla de la carrera, cálculo de firma, notas, horario, calendario, carnet de socio y comunicados del CEQ. Los términos con mayúscula inicial tienen el significado que les asignan los Términos y Condiciones.`,
+    `La presente Política de Privacidad (en adelante, la «Política») informa de qué manera el ${CEQ_COMPLETO} trata los datos personales de quienes utilizan Portal FCQ (en adelante, la «App»), su aplicación para ayudar a los estudiantes a organizar su vida académica: malla de la carrera, cálculo de firma, notas, horario, calendario, carnet de socio y comunicados del CEQ. Los términos con mayúscula inicial tienen el significado que les asignan los Términos y Condiciones.`,
   secciones: [
     {
       titulo: 'Marco normativo',
@@ -222,7 +222,7 @@ export const TERMINOS: DocumentoLegal = {
   actualizado: '18 de diciembre de 2026',
   revisado: false,
   intro:
-    `Los presentes Términos y Condiciones de Uso (en adelante, los «Términos») regulan el uso de Portal CEQ, la aplicación del ${CEQ_COMPLETO}, y establecen lo que el Usuario puede esperar de ella.`,
+    `Los presentes Términos y Condiciones de Uso (en adelante, los «Términos») regulan el uso de Portal FCQ, la aplicación del ${CEQ_COMPLETO}, y establecen lo que el Usuario puede esperar de ella.`,
   secciones: [
     {
       titulo: 'Definiciones',
@@ -231,7 +231,7 @@ export const TERMINOS: DocumentoLegal = {
         {
           tipo: 'lista',
           items: [
-            { titulo: 'App', texto: 'Portal CEQ, la aplicación del CEQ para organizar la vida académica.' },
+            { titulo: 'App', texto: 'Portal FCQ, la aplicación del CEQ para organizar la vida académica.' },
             { titulo: 'Usuario', texto: 'toda persona que crea una cuenta en la App y la utiliza.' },
             { titulo: 'Socio', texto: 'el Usuario que figura en el padrón de socios del CEQ.' },
             { titulo: 'Facultad', texto: 'la Facultad de Ciencias Químicas de la Universidad Nacional de Asunción.' },

@@ -16,9 +16,9 @@ export function Emblema() {
 export function Marca({ progreso }: { progreso?: Animated.Value }) {
   const { width } = useWindowDimensions();
   const size = Math.min(58, width * .152);
-  return <View accessible accessibilityRole="header" accessibilityLabel="Portal CEQ"
+  return <View accessible accessibilityRole="header" accessibilityLabel="Portal FCQ"
     style={{ flexDirection: 'row', justifyContent: 'center', overflow: 'hidden' }}>
-    {Array.from('PortalCEQ').map((letra, i) => {
+    {Array.from('PortalFCQ').map((letra, i) => {
       const inicio = .08 + i * .068;
       return <Animated.Text allowFontScaling={false} key={i} style={{
         fontFamily: fuentes.bold, fontSize: size, lineHeight: size * 1.24, letterSpacing: -size * .055,
@@ -58,7 +58,7 @@ export function Arranque() {
 
   return (
     <View style={{ flex: 1, backgroundColor: cieloCEQ, alignItems: 'center', justifyContent: 'center' }}
-      accessible accessibilityRole="progressbar" accessibilityLabel="Cargando Portal CEQ">
+      accessible accessibilityRole="progressbar" accessibilityLabel="Cargando Portal FCQ">
       <Animated.View style={{ transform: [
         { translateY: entrada.interpolate({ inputRange: [0, .5, 1], outputRange: [0, -76, -76] }) },
         { scale: entrada.interpolate({ inputRange: [0, .55, 1], outputRange: [1, 1.22, 1.15] }) },

@@ -36,7 +36,7 @@ export function AvisoInvitacionAdmin() {
         <Ionicons name="shield-checkmark-outline" size={24} color={colores.marino} />
         <View style={{ flex: 1 }}>
           <Text style={s.filaTitulo}>Te invitaron a ser admin</Text>
-          <Text style={s.filaDetalle}>{inv.invitada_por} te invitó a administrar el Portal CEQ. Tocá para responder.</Text>
+          <Text style={s.filaDetalle}>{inv.invitada_por} te invitó a administrar el Portal FCQ. Tocá para responder.</Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color={colores.marino} />
       </View>

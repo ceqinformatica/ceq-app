@@ -34,7 +34,7 @@ export function EntradaPortal({ esperando, terminar }: { esperando: boolean; ter
     paso.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal accessible
-      accessibilityRole="progressbar" accessibilityLabel="Abriendo Portal CEQ">
+      accessibilityRole="progressbar" accessibilityLabel="Abriendo Portal FCQ">
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: cieloCEQ,
         opacity: curva([0, .15, .7], [1, 1, 0]) }]} />
       <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: origen, height,
@@ -45,7 +45,7 @@ export function EntradaPortal({ esperando, terminar }: { esperando: boolean; ter
       <Animated.View style={{ position: 'absolute', width: '100%', top: origen - 84,
         alignItems: 'center', opacity: curva([0, .35], [1, 0]),
         transform: [{translateY: curva([0, .5], [0, -22])}] }}>
-        <Text style={{ fontFamily: fuentes.bold, fontSize: 25, color: '#0F5F94' }}>Abriendo Portal CEQ</Text>
+        <Text style={{ fontFamily: fuentes.bold, fontSize: 25, color: '#0F5F94' }}>Abriendo Portal FCQ</Text>
         <View style={{ height: 4, width: 78, borderRadius: 2, marginTop: 14, backgroundColor: '#1A7BB8' }} />
       </Animated.View>
       <Animated.View style={{ position: 'absolute', top: top + 12, alignSelf: 'center',

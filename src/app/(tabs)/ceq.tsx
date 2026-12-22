@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Carnet } from '../../components/Carnet';
+import { ContactosCeq } from '../../components/ContactosCeq';
 import { avisoCarnet } from '../../lib/textos-app';
 import { BarraProgreso } from '../../components/graficos';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -113,6 +114,7 @@ export default function Ceq() {
       </View>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila icono="school-outline" titulo="Fechas de finales" detalle="Cuándo rendís cada materia, según el horario oficial" onPress={() => router.push('/finales-fechas')} />
+        <Fila icono="swap-horizontal-outline" titulo="Materias homologables" detalle="Qué materias se reconocen al pasar de un plan a otro" onPress={() => router.push('/homologaciones')} />
         <Fila
           icono="calendar-outline"
           titulo="Calendario académico"
@@ -174,6 +176,8 @@ export default function Ceq() {
           />
         </Tarjeta>
       )}
+
+      <ContactosCeq />
 
       <FormSugerencia visible={sugerir} onCerrar={() => setSugerir(false)} onEnviada={misSugerencias.recargar} />
       <HojaMisSugerencias visible={verMias} lista={mias} onCerrar={() => setVerMias(false)} />

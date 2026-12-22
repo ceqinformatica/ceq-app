@@ -1,0 +1,78 @@
+/**
+ * Contactos del CEQ y de los representantes estudiantiles, y link al buzón de
+ * sugerencias de la facultad. Todo lo carga y cambia el CEQ desde el panel
+ * (textos_app, clave 'contactos'); sin nada guardado solo está el buzón oficial.
+ * Sin dependencias de React ni de Supabase.
+ */
+export const BUZON_FACULTAD = 'https://www.qui.una.py/buzon-de-sugerencias/';
+
+export type GrupoContacto = 'repres' | 'ceq';
+export type Contacto = { grupo: GrupoContacto; nombre: string; cargo: string; correo: string; telefono: string; enlace: string };
+export type DatosContactos = { buzon: string; contactos: Contacto[] };
+
+export const MAX_CONTACTOS = 40;
+export const TITULO_GRUPO: Record<GrupoContacto, string> = { repres: 'Representantes estudiantiles', ceq: 'Comisión directiva del CEQ' };
+
+const texto = (v: unknown, max: number): string => (typeof v === 'string' && v.trim().length <= max ? v.trim() : '');
+const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TELEFONO = /^\+?[0-9][0-9 ()\-]{5,24}$/;
+
+/** Solo https válidos: nada de javascript: ni esquemas raros. */
+export function enlaceValido(v: string): boolean {
+  if (!/^https:\/\/[^\s]+$/i.test(v) || v.length > 300) return false;
+  try {
+    return !!new URL(v).hostname.includes('.');
+  } catch {
+    return false;
+  }
+}
+
+let guardados: DatosContactos | null = null;
+
+/** Lo que llegó de la base: lo roto se ignora. */
+export function fijarContactos(valor: unknown) {
+  guardados = null;
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return;
+  const v = valor as { buzon?: unknown; contactos?: unknown };
+  const buzon = typeof v.buzon === 'string' && enlaceValido(v.buzon.trim()) ? v.buzon.trim() : BUZON_FACULTAD;
+  const lista: Contacto[] = [];
+  if (Array.isArray(v.contactos)) {
+    for (const x of v.contactos.slice(0, MAX_CONTACTOS)) {
+      if (!x || typeof x !== 'object') continue;
+      const c = validarContacto(x as Partial<Contacto>);
+      if ('contacto' in c) lista.push(c.contacto);
+    }
+  }
+  guardados = { buzon, contactos: lista };
+}
+
+export const datosContactos = (): DatosContactos => guardados ?? { buzon: BUZON_FACULTAD, contactos: [] };
+export const hayContactosPropios = () => guardados != null;
+
+export function validarContacto(c: Partial<Contacto>): { contacto: Contacto } | { error: string } {
+  const nombre = texto(c.nombre, 80);
+  if (!nombre) return { error: 'Escribí el nombre (hasta 80 letras).' };
+  const cargo = texto(c.cargo, 80);
+  const correo = texto(c.correo, 120);
+  const telefono = texto(c.telefono, 30);
+  const enlace = texto(c.enlace, 300);
+  if (correo && !CORREO.test(correo)) return { error: 'El correo no parece válido.' };
+  if (telefono && !TELEFONO.test(telefono)) return { error: 'El teléfono no parece válido (solo números, espacios, + y guiones).' };
+  if (enlace && !enlaceValido(enlace)) return { error: 'El enlace tiene que empezar con https://' };
+  if (!correo && !telefono && !enlace) return { error: 'Poné al menos un medio de contacto: correo, teléfono o enlace.' };
+  const grupo: GrupoContacto = c.grupo === 'ceq' ? 'ceq' : 'repres';
+  return { contacto: { grupo, nombre, cargo, correo, telefono, enlace } };
+}
+
+export function validarBuzon(v: string): { buzon: string } | { error: string } {
+  const t = v.trim();
+  if (!t) return { buzon: BUZON_FACULTAD };
+  return enlaceValido(t) ? { buzon: t } : { error: 'El enlace del buzón tiene que empezar con https://' };
+}
+
+/** Lo que se guarda en la base. */
+export const valorGuardable = (d: DatosContactos): DatosContactos => ({ buzon: d.buzon, contactos: d.contactos });
+
+export const contactosDe = (d: DatosContactos, grupo: GrupoContacto) => d.contactos.filter((c) => c.grupo === grupo);
+
+export const telefonoParaLlamar = (t: string) => t.replace(/[^\d+]/g, '');
