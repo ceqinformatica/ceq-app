@@ -8,6 +8,7 @@ import type {
   AsistenciaDb, AvisoDb, CalendarioDb, Carrera, EncuestaDb, EvaluacionDb, EventoDb, ExamenFinalDb, GrupoOptativasDb, HorarioDb, MateriaDb,
   MateriaEstudianteDb, OpcionEncuestaDb, HorarioFinalesDb, FechaFinalDb, HorarioClasesDb, ClaseOficialDb, VentanaDb, Perfil, Plan, PrerrequisitoDb, ReglaFirmaDb, SocioDb, SolicitudCarnetDb, SugerenciaDb, NotificacionDb, TramiteDb,
 } from '../lib/tipos-db';
+import type { HomologacionDb } from '../lib/homologaciones';
 import { GUIA_TRAMITES_FCQ } from './guia-tramites-fcq';
 import { CALENDARIO_FCQ_2026 } from './calendario-fcq';
 
@@ -140,6 +141,12 @@ export const db = {
     { id: 'a3', titulo: 'Tutorías de Fisicoquímica', cuerpo: 'Arrancan las tutorías entre pares de Fisicoquímica I. Martes y jueves a las 17:00 en el Aula 5.', imagen_url: null, notificar: false, publicado: true, autor_id: null, created_at: enDias(-8) },
   ] as AvisoDb[],
   tramites: GUIA_TRAMITES_FCQ.map((t, i): TramiteDb => ({ ...t, id: `t${i + 1}`, orden: i * 10, publicado: true, updated_at: ahora.toISOString() })),
+  homologaciones: [
+    ['Química General', 'Química General', '1'], ['Física I y Física II', 'Física', '1'], ['Cálculo I', 'Cálculo I', '1'],
+  ].map(([o, d, n], i): HomologacionDb => ({
+    id: `h${i + 1}`, clave: `demo-${i}`, carrera: 'F', plan_origen: '2008', plan_destino: '2018', materia_origen: o, materia_destino: d,
+    nivel_origen: n, nivel_destino: n, nota: null, fuente: 'Res. CSU N.º 0506-00-2019, Anexo A', publicado: true, orden: (i + 1) * 10, updated_at: ahora.toISOString(),
+  })),
   calendario: CALENDARIO_FCQ_2026.map((f, i): CalendarioDb => ({ ...f, id: `cal${i + 1}`, detalle: f.detalle ?? null, created_at: ahora.toISOString(), updated_at: ahora.toISOString() })),
   sugerencias: [
     { id: 'sg1', usuario_id: 'otro', categoria: 'Infraestructura', texto: 'Faltan enchufes en la biblioteca para cargar la notebook.', estado: 'recibida', respuesta: null, created_at: enDias(-1) },

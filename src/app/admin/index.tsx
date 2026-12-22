@@ -38,6 +38,7 @@ const GRUPOS: { titulo: string; filas: Entrada[] }[] = [
     filas: [
       { icono: 'library-outline', titulo: 'Carreras y planes', ruta: '/admin/carreras', detalle: () => 'Materias, horas, laboratorio, correlativas y optativas' },
       { icono: 'reader-outline', titulo: 'Reglamento', ruta: '/admin/reglamento', detalle: () => 'Recuperatorio, nota mínima, pesos, escala y finales' },
+      { icono: 'swap-horizontal-outline', titulo: 'Homologaciones', ruta: '/admin/homologaciones', detalle: () => 'Qué materias se reconocen entre planes' },
       { icono: 'alert-circle-outline', titulo: 'Materias por revisar', ruta: '/admin/revision', detalle: () => 'Laboratorio dudoso en el plan 2018 (24 materias)' },
       { icono: 'time-outline', titulo: 'Horarios de clases', ruta: '/admin/horarios-clases', detalle: (d) => (d?.pendientes?.clases_borrador ? `${d.pendientes.clases_borrador} en borrador` : 'Subir el PDF de cada carrera') },
       { icono: 'school-outline', titulo: 'Horarios de finales', ruta: '/admin/horarios-finales', detalle: (d) => (d?.pendientes?.horarios_borrador ? `${d.pendientes.horarios_borrador} en borrador` : 'Subir el PDF y repartir las fechas') },

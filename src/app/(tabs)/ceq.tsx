@@ -114,6 +114,7 @@ export default function Ceq() {
       </View>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila icono="school-outline" titulo="Fechas de finales" detalle="Cuándo rendís cada materia, según el horario oficial" onPress={() => router.push('/finales-fechas')} />
+        <Fila icono="swap-horizontal-outline" titulo="Materias homologables" detalle="Qué materias se reconocen al pasar de un plan a otro" onPress={() => router.push('/homologaciones')} />
         <Fila
           icono="calendar-outline"
           titulo="Calendario académico"
