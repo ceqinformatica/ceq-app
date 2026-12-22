@@ -507,7 +507,11 @@ export function Opcion({ texto: t, detalle, elegida, onPress, icono }: { texto: 
 }
 
 /** Pastilla seleccionable (filtros, días de la semana). */
-export function Chip({ texto: t, elegido, onPress, icono }: { texto: string; elegido?: boolean; onPress?: () => void; icono?: NombreIcono }) {
+export function Chip({ texto: t, elegido, onPress, icono, etiqueta }: {
+  texto: string; elegido?: boolean; onPress?: () => void; icono?: NombreIcono;
+  /** Lo que lee el lector de pantalla si el texto solo no alcanza (por ejemplo, de qué materia es). */
+  etiqueta?: string;
+}) {
   const { escala, onPressIn, onPressOut } = usePresion(0.94);
   return (
     <PressableAnimado
@@ -517,10 +521,11 @@ export function Chip({ texto: t, elegido, onPress, icono }: { texto: string; ele
       disabled={!onPress}
       accessibilityRole={onPress ? 'button' : undefined}
       accessibilityState={{ selected: elegido }}
-      style={[s.chip, elegido && { backgroundColor: fondos.marino }, { transform: [{ scale: escala }] }]}
+      accessibilityLabel={etiqueta}
+      style={[s.chip, { maxWidth: '100%' }, elegido && { backgroundColor: fondos.marino }, { transform: [{ scale: escala }] }]}
     >
       {icono && <Ionicons name={icono} size={14} color={elegido ? colores.blanco : colores.marino} />}
-      <Text style={[s.chipTexto, elegido && { color: colores.blanco }]}>{t}</Text>
+      <Text style={[s.chipTexto, { flexShrink: 1 }, elegido && { color: colores.blanco }]}>{t}</Text>
     </PressableAnimado>
   );
 }
