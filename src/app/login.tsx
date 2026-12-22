@@ -62,22 +62,25 @@ export default function Login() {
   }, [esperaReenvio]);
   /** Igual para el enlace de recuperar la contraseña: se muestra cuánto falta para pedir otro. */
   const [esperaRecuperar, setEsperaRecuperar] = useState(0);
-  const [yaPidioEnlace, setYaPidioEnlace] = useState(false);
+  /** A qué correo se pidió el último enlace y si salió: la espera y "Pedir otro enlace" son de ese correo. */
+  const [pedidoRecuperar, setPedidoRecuperar] = useState<{ correo: string; enviado: boolean } | null>(null);
   useEffect(() => {
     if (esperaRecuperar <= 0) return;
     const t = setTimeout(() => setEsperaRecuperar((n) => Math.max(0, n - 1)), 1000);
     return () => clearTimeout(t);
   }, [esperaRecuperar]);
+  const normalizarCorreo = (c: string) => c.trim().toLowerCase();
+  const esMismoPedido = pedidoRecuperar?.correo === normalizarCorreo(correo);
+  const esperaVisible = esMismoPedido ? esperaRecuperar : 0;
+  const yaPidioEnlace = esMismoPedido && pedidoRecuperar!.enviado;
   const reenviar = async () => {
     // Un minuto entre envíos: Supabase limita los correos y así no se gasta el cupo con toques repetidos.
     setEsperaReenvio(60);
     await ejecutar('reenviar', () => reenviarConfirmacion(correo), `Te volvimos a mandar el correo a ${correo.trim()}. Abrí el enlace desde este celular. Revisá también la carpeta de spam.`);
   };
-  // Otro correo: lo de confirmar era para el anterior, y la espera para pedir otro enlace también.
+  // Otro correo: lo de confirmar era para el anterior.
   useEffect(() => {
     setPorConfirmar(false);
-    setEsperaRecuperar(0);
-    setYaPidioEnlace(false);
     setError((e) => (e === CORREO_SIN_CONFIRMAR ? null : e));
   }, [correo]);
   const [proveedores, setProveedores] = useState<Proveedor[]>(['google']);
@@ -268,21 +271,30 @@ export default function Login() {
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Escribí tu correo completo, por ejemplo nombre@gmail.com.</Text>
         )}
         <Boton
-          texto={esperaRecuperar > 0 ? `Pedir otro enlace (en ${esperaRecuperar} s)` : yaPidioEnlace ? 'Pedir otro enlace' : 'Enviar enlace'}
+          texto={esperaVisible > 0 ? `Pedir otro enlace (en ${esperaVisible} s)` : yaPidioEnlace ? 'Pedir otro enlace' : 'Enviar enlace'}
+          etiquetaLector={esperaVisible > 0 || yaPidioEnlace ? 'Pedir otro enlace' : 'Enviar enlace'}
           icono="send-outline"
           cargando={cargando === 'recuperar'}
-          deshabilitado={!correoValido(correo) || esperaRecuperar > 0}
+          deshabilitado={!correoValido(correo) || esperaVisible > 0}
           onPress={() => {
             // Supabase deja pedir otro enlace al mismo correo recién al minuto: se muestra la cuenta regresiva.
+            const pedido = normalizarCorreo(correo);
+            setPedidoRecuperar({ correo: pedido, enviado: false });
             setEsperaRecuperar(60);
             ejecutar(
               'recuperar',
               async () => {
-                const e = await pedirRecuperarClave(correo);
+                let e: string | null;
+                try {
+                  e = await pedirRecuperarClave(correo);
+                } catch (err) {
+                  setEsperaRecuperar(0);
+                  throw err;
+                }
                 // Si falló por otra cosa (por ejemplo, sin conexión) se puede reintentar enseguida.
                 if (e && !e.startsWith('Ya pediste un correo')) setEsperaRecuperar(0);
-                // "Pedir otro enlace" solo después de un envío que salió.
-                else setYaPidioEnlace(true);
+                // "Pedir otro enlace" solo después de un envío que salió, y para ese mismo correo.
+                else setPedidoRecuperar((p) => (p?.correo === pedido ? { correo: pedido, enviado: true } : p));
                 return e;
               },
               `Si existe una cuenta con ${correo.trim()}, te mandamos un correo con el enlace. Abrilo desde este mismo celular: en otro dispositivo no sirve. Si no aparece en unos minutos, revisá la carpeta de spam o pedí otro cuando termine la espera.`,
