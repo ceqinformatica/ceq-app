@@ -31,6 +31,7 @@ export default function ContactosAdmin() {
     setError(null);
     try {
       await guardarTextoApp('contactos', valorGuardable(nuevo));
+      fijarContactos(valorGuardable(nuevo)); // aunque falle la relectura, la lista en pantalla es la guardada
       setEdicion(null);
       setConfirmarQuitar(false);
       recargar();
@@ -41,7 +42,7 @@ export default function ContactosAdmin() {
     }
   };
 
-  const abrir = (e: Edicion) => { setError(null); setConfirmarQuitar(false); setEdicion(e); };
+  const abrir = (e: Edicion) => { setError(null); setConfirmarVolver(false); setConfirmarQuitar(false); setEdicion(e); };
 
   const guardar = () => {
     if (!edicion) return;
@@ -118,7 +119,7 @@ export default function ContactosAdmin() {
             if (!confirmarVolver) return setConfirmarVolver(true);
             setGuardando(true);
             setError(null);
-            try { await guardarTextoApp('contactos', null); setConfirmarVolver(false); recargar(); } catch (e) { setError(textoError(e, 'No se pudo guardar.')); } finally { setGuardando(false); }
+            try { await guardarTextoApp('contactos', null); fijarContactos(null); setConfirmarVolver(false); recargar(); } catch (e) { setError(textoError(e, 'No se pudo guardar.')); } finally { setGuardando(false); }
           }} />
         </>
       )}
