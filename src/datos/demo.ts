@@ -144,7 +144,7 @@ export const db = {
   homologaciones: [
     ['Química General', 'Química General', '1'], ['Física I y Física II', 'Física', '1'], ['Cálculo I', 'Cálculo I', '1'],
   ].map(([o, d, n], i): HomologacionDb => ({
-    id: `h${i + 1}`, clave: `demo-${i}`, carrera: 'IQ', plan_origen: '2008', plan_destino: '2018', materia_origen: o, materia_destino: d,
+    id: `h${i + 1}`, clave: `demo-${i}`, carrera: 'F', plan_origen: '2008', plan_destino: '2018', materia_origen: o, materia_destino: d,
     nivel_origen: n, nivel_destino: n, nota: null, fuente: 'Res. CSU N.º 0506-00-2019, Anexo A', publicado: true, orden: (i + 1) * 10, updated_at: ahora.toISOString(),
   })),
   calendario: CALENDARIO_FCQ_2026.map((f, i): CalendarioDb => ({ ...f, id: `cal${i + 1}`, detalle: f.detalle ?? null, created_at: ahora.toISOString(), updated_at: ahora.toISOString() })),

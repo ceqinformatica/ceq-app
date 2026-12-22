@@ -21,12 +21,14 @@ export default function Homologaciones() {
   const carrera = elegida && carreras.includes(elegida) ? elegida : carreras[0] ?? null;
   const grupos = useMemo(() => (carrera ? agruparHomologaciones(datos ?? [], carrera, busqueda) : []), [datos, carrera, busqueda]);
 
+  const hay2026 = useMemo(() => (datos ?? []).some((h) => h.carrera === carrera && h.plan_origen === '2018' && h.plan_destino === '2026'), [datos, carrera]);
+
   return (
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
       <BarraSuperior titulo="Materias homologables" onVolver={volver} />
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-        Si aprobaste la materia del plan viejo, la facultad te la reconoce como la del plan nuevo.
+        Si aprobaste la materia del plan viejo, la facultad te la reconoce como la del plan nuevo. Cuando figuran dos materias unidas con "y" (por ejemplo Física I y Física II), tenés que haber aprobado las dos.
       </Text>
 
       {cargando && !datos ? (
@@ -50,7 +52,11 @@ export default function Homologaciones() {
                     <View
                       key={f.id}
                       accessible
-                      accessibilityLabel={`${f.materia_origen}, plan ${g.origen}, se reconoce como ${f.materia_destino}, plan ${g.destino}`}
+                      accessibilityLabel={[
+                        `${f.materia_origen}, plan ${g.origen}${etiquetaNivel(f.nivel_origen) ? `, ${etiquetaNivel(f.nivel_origen)}` : ''}`,
+                        `se reconoce como ${f.materia_destino}, plan ${g.destino}${etiquetaNivel(f.nivel_destino) ? `, ${etiquetaNivel(f.nivel_destino)}` : ''}`,
+                        f.nota ?? '',
+                      ].filter(Boolean).join('. ')}
                       style={{ paddingVertical: espacio.m, borderBottomWidth: i === g.filas.length - 1 ? 0 : 1, borderBottomColor: colores.linea }}
                     >
                       <Text style={[s.filaDetalle]}>{[`Plan ${g.origen}`, etiquetaNivel(f.nivel_origen)].filter(Boolean).join(' · ')}</Text>
@@ -71,10 +77,12 @@ export default function Homologaciones() {
         </>
       )}
 
-      <Mensaje
-        tipo="info"
-        texto="Del plan 2018 al 2026 todavía no hay una equivalencia oficial publicada por la FCQ: cuando salga, el CEQ la carga acá. Mientras tanto, consultá en Secretaría Académica."
-      />
+      {!hay2026 && (
+        <Mensaje
+          tipo="info"
+          texto="Del plan 2018 al 2026 todavía no hay una equivalencia oficial publicada por la FCQ para esta carrera: cuando salga, el CEQ la carga acá. Mientras tanto, consultá en Secretaría Académica."
+        />
+      )}
       <View style={{ height: espacio.xl }} />
     </Pantalla>
   );

@@ -44,7 +44,7 @@ export default function HomologacionesAdmin() {
                 <View key={g.clave}>
                   <Seccion>{`Plan ${g.origen} a plan ${g.destino} (${g.filas.length})`}</Seccion>
                   {g.filas.map((f) => (
-                    <Tarjeta key={f.id} onPress={() => router.push(`/admin/homologacion?id=${f.id}`)} etiqueta={`Editar ${f.materia_origen}`}>
+                    <Tarjeta key={f.id} onPress={() => router.push(`/admin/homologacion?id=${f.id}`)} etiqueta={`Editar ${f.materia_origen}, se reconoce como ${f.materia_destino}${f.publicado ? '' : ', oculta'}`}>
                       {!f.publicado && (
                         <View style={{ flexDirection: 'row', marginBottom: espacio.s }}>
                           <Insignia texto="Oculta" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />

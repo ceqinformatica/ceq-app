@@ -19,6 +19,8 @@ export default function EditarHomologacion() {
     carrera: carrera ?? 'IQ', plan_origen: '2018', plan_destino: '2026', materia_origen: '', materia_destino: '', nivel_origen: '', nivel_destino: '', nota: '', fuente: '',
   });
   const [visible, setVisible] = useState(true);
+  const [clave, setClave] = useState<string | null>(null);
+  const [fallaCarga, setFallaCarga] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [confirmarBorrar, setConfirmarBorrar] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,11 +29,12 @@ export default function EditarHomologacion() {
     if (!id) return;
     cargarHomologacion(id)
       .then((h) => {
-        if (!h) return setError('Esta homologación ya no existe.');
+        if (!h) { setFallaCarga(true); return setError('Esta homologación ya no existe.'); }
         setF(aFormulario(h));
+        setClave(h.clave);
         setVisible(h.publicado);
       })
-      .catch((e) => setError(textoError(e, 'No se pudo cargar.')))
+      .catch((e) => { setFallaCarga(true); setError(textoError(e, 'No se pudo cargar.')); })
       .finally(() => setCargando(false));
   }, [id]);
 
@@ -52,8 +55,11 @@ export default function EditarHomologacion() {
     }
   };
 
+  // Las de la carga oficial (con clave) solo se ocultan: si se borraran, volverían al re-ejecutar la migración.
+  const deLaCarga = clave != null;
+
   const borrar = async () => {
-    if (!id) return;
+    if (!id || deLaCarga) return;
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando(true);
     try {
@@ -71,6 +77,16 @@ export default function EditarHomologacion() {
       <Pantalla>
         <BarraSuperior titulo={titulo} onVolver={volver} />
         <Cargando />
+      </Pantalla>
+    );
+  }
+
+  if (fallaCarga) {
+    return (
+      <Pantalla>
+        <BarraSuperior titulo={titulo} onVolver={volver} />
+        <Mensaje texto={error} />
+        <Boton texto="Volver" icono="arrow-back" variante="secundario" onPress={volver} />
       </Pantalla>
     );
   }
@@ -96,7 +112,7 @@ export default function EditarHomologacion() {
       <Campo etiqueta="Nivel de origen (opcional)" value={f.nivel_origen} onChangeText={cambiar('nivel_origen')} maxLength={40} placeholder="Ej.: 3" />
       <Campo etiqueta="Nivel de destino (opcional)" value={f.nivel_destino} onChangeText={cambiar('nivel_destino')} maxLength={40} placeholder="Ej.: 3" />
       <Campo etiqueta="Aclaración (opcional)" value={f.nota} onChangeText={cambiar('nota')} maxLength={LIMITE_NOTA_HOMOLOGACION} multiline placeholder="Ej.: Solo si aprobaste también el laboratorio." />
-      <Campo etiqueta="Fuente" value={f.fuente} onChangeText={cambiar('fuente')} maxLength={200} placeholder={FUENTE_OFICIAL_2008_2018} ayuda="Resolución o nota de Secretaría Académica de donde sale. Sin fuente oficial no se publica." />
+      <Campo etiqueta="Fuente" value={f.fuente} onChangeText={cambiar('fuente')} maxLength={200} placeholder={FUENTE_OFICIAL_2008_2018} ayuda="Resolución o nota de Secretaría Académica de donde sale. Tiene que ser una fuente oficial." />
 
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila
@@ -110,7 +126,10 @@ export default function EditarHomologacion() {
 
       <Mensaje texto={error} />
       <Boton texto={editando ? 'Guardar cambios' : 'Agregar homologación'} icono="checkmark" onPress={guardar} cargando={guardando} />
-      {editando && (
+      {editando && deLaCarga && (
+        <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>Esta fila es de la carga oficial de la FCQ: para sacarla de la app, apagá "Visible en la app".</Text>
+      )}
+      {editando && !deLaCarga && (
         <>
           {confirmarBorrar && <Mensaje texto="¿Seguro? Desaparece de la app para todos. Si solo querés esconderla, apagá Visible. Tocá de nuevo para borrarla." />}
           <Boton texto={confirmarBorrar ? 'Sí, borrar' : 'Borrar homologación'} variante="peligro" icono="trash-outline" onPress={borrar} deshabilitado={guardando} estilo={{ marginTop: espacio.m }} />

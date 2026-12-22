@@ -61,7 +61,7 @@ export function agruparHomologaciones(filas: HomologacionDb[], carrera: string, 
   return [...grupos.values()].sort((a, b) => a.origen.localeCompare(b.origen) || a.destino.localeCompare(b.destino));
 }
 
-/** "Física I y Física II" cubre dos materias a la vez: se muestra con "+" para que se entienda. */
+/** Nivel para mostrar: "3" pasa a "Nivel 3"; un texto libre ("curso de ingreso y 1") solo lleva mayúscula inicial. */
 export function etiquetaNivel(n: string | null | undefined): string | null {
   const t = (n ?? '').trim();
   if (!t) return null;
