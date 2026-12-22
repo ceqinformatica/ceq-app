@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ajustesApp, fijarAjustesApp, funcionActiva, hayAjustesPropios, textoApp, validarRed, validarTextoApp, valorGuardable } from '../ajustes-app.ts';
+import { ajustesApp, funcionesOrdenadas, fijarAjustesApp, funcionActiva, hayAjustesPropios, textoApp, validarRed, validarTextoApp, valorGuardable } from '../ajustes-app.ts';
 import { fijarTextos } from '../textos-app.ts';
 
 test('sin nada guardado todo queda como en la app', () => {
@@ -11,7 +11,7 @@ test('sin nada guardado todo queda como en la app', () => {
 });
 
 test('se apagan funciones y se cambian textos; lo desconocido se ignora', () => {
-  fijarAjustesApp({ apagadas: ['asistente', 'reglamento', 7, 'asistente'], textos: { 'ceq.servicios': '  Trámites y más ', 'otro.id': 'x', 'ceq.titulo': 'a'.repeat(99) }, redes: [] });
+  fijarAjustesApp({ apagadas: ['asistente', 'reglamento', 7, 'asistente'], textos: { 'ceq.servicios': '  Trámites y más ', 'otro.id': 'x', 'ceq.titulo': 'a'.repeat(99) }, redes: [], orden: [] });
   assert.equal(funcionActiva('asistente'), false);
   assert.equal(funcionActiva('calendario'), true);
   assert.deepEqual(ajustesApp().apagadas, ['asistente']);
@@ -41,8 +41,8 @@ test('validaciones y valor guardable', () => {
   assert.ok('error' in validarTextoApp('ceq.titulo', '  '));
   assert.ok('error' in validarTextoApp('ceq.titulo', 'x'.repeat(41)));
   assert.deepEqual(validarTextoApp('ceq.titulo', ' Hola '), { texto: 'Hola' });
-  assert.equal(valorGuardable({ apagadas: [], textos: {}, redes: [] }), null);
-  assert.ok(valorGuardable({ apagadas: ['asistente'], textos: {}, redes: [] }));
+  assert.equal(valorGuardable({ apagadas: [], textos: {}, redes: [], orden: [] }), null);
+  assert.ok(valorGuardable({ apagadas: ['asistente'], textos: {}, redes: [], orden: [] }));
 });
 
 test('tope de redes, etiqueta larga, caracteres invisibles e ida y vuelta', () => {
@@ -51,7 +51,7 @@ test('tope de redes, etiqueta larga, caracteres invisibles e ida y vuelta', () =
   assert.equal(ajustesApp().redes.length, 8);
   assert.ok('error' in validarRed({ etiqueta: 'x'.repeat(41), enlace: 'https://a.py' }));
   assert.ok('error' in validarTextoApp('ceq.titulo', '\u200B\u200B'));
-  const g = valorGuardable({ apagadas: ['calendario'], textos: { 'ceq.titulo': 'Mi CEQ' }, redes: [{ etiqueta: 'Web', enlace: 'https://a.py' }] });
+  const g = valorGuardable({ apagadas: ['calendario'], textos: { 'ceq.titulo': 'Mi CEQ' }, redes: [{ etiqueta: 'Web', enlace: 'https://a.py' }], orden: [] });
   fijarAjustesApp(g);
   assert.equal(funcionActiva('calendario'), false);
   assert.equal(textoApp('ceq.titulo'), 'Mi CEQ');
@@ -67,4 +67,38 @@ test('nombre de red invisible se rechaza y enlaces con @ en la ruta valen', () =
   assert.ok('error' in validarRed({ etiqueta: '\u200B\u200B', enlace: 'https://a.py' }));
   assert.ok('red' in validarRed({ etiqueta: 'TikTok', enlace: 'https://www.tiktok.com/@ceq' }));
   assert.deepEqual(validarTextoApp('ceq.titulo', 'Hola\nmundo'), { texto: 'Hola mundo' });
+});
+
+test('orden de las filas: lo elegido primero, lo que falta al final, sin repetidos ni ids raros', () => {
+  fijarAjustesApp({ orden: ['calendario', 'x', 'calendario', 'asistente'] });
+  assert.deepEqual(ajustesApp().orden, ['calendario', 'asistente']);
+  assert.deepEqual(funcionesOrdenadas().slice(0, 3), ['calendario', 'asistente', 'finales_fechas']);
+  assert.equal(funcionesOrdenadas().length, 6);
+  const g = valorGuardable({ apagadas: [], textos: {}, redes: [], orden: ['asistente', 'finales_fechas', 'homologaciones', 'calendario', 'tramites', 'sugerencias'] });
+  assert.equal(g, null); // el orden original no se guarda
+  fijarAjustesApp(null);
+});
+
+test('moverFuncion: bordes, no ordenables intercalados y ida y vuelta', async () => {
+  const { moverFuncion } = await import('../ajustes-app.ts');
+  assert.equal(moverFuncion([], 'asistente', -1), null);
+  assert.equal(moverFuncion([], 'calendario', 1), null);
+  assert.equal(moverFuncion([], 'tramites', 1), null);
+  const o = moverFuncion([], 'asistente', 1)!;
+  assert.deepEqual(o.slice(0, 2), ['finales_fechas', 'asistente']);
+  const mezclado = moverFuncion(['calendario', 'tramites', 'asistente', 'finales_fechas', 'homologaciones', 'sugerencias'], 'asistente', -1)!;
+  assert.deepEqual(mezclado, ['asistente', 'tramites', 'calendario', 'finales_fechas', 'homologaciones', 'sugerencias']);
+  const vuelta = moverFuncion(o, 'asistente', -1)!;
+  assert.equal(valorGuardable({ apagadas: [], textos: {}, redes: [], orden: vuelta }), null);
+});
+
+test('orden: ida y vuelta, datos viejos y valores que no son lista', () => {
+  fijarAjustesApp({ apagadas: ['tramites'] });
+  assert.deepEqual(ajustesApp().orden, []);
+  fijarAjustesApp({ orden: 'calendario' });
+  assert.deepEqual(ajustesApp().orden, []);
+  const g = valorGuardable({ apagadas: [], textos: {}, redes: [], orden: ['calendario', 'asistente'] });
+  fijarAjustesApp(g);
+  assert.deepEqual(ajustesApp().orden, ['calendario', 'asistente']);
+  fijarAjustesApp(null);
 });

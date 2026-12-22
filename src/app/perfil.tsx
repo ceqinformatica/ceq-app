@@ -1,3 +1,4 @@
+import { textoApp } from '../lib/ajustes-app';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -160,7 +161,7 @@ export default function Perfil() {
   return (
     <Pantalla
       cabecera={
-        <CabeceraMarca titulo="Mi perfil" compacta sinPerfil derecha={<BotonIcono icono="close" etiqueta="Cerrar perfil" plano onPress={volver} />}>
+        <CabeceraMarca titulo={textoApp('perfil.titulo')} compacta sinPerfil derecha={<BotonIcono icono="close" etiqueta="Cerrar perfil" plano onPress={volver} />}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.l, marginTop: espacio.l }}>
             <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.burbuja, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontFamily: fuentes.bold, fontSize: 32, color: colores.marino }}>{inicial}</Text>
@@ -296,7 +297,7 @@ export default function Perfil() {
       )}
       {push === 'error' && <Mensaje tipo="info" texto="No pudimos activar las notificaciones en este celular. Probá de nuevo más tarde." />}
 
-      <Seccion icono="lock-closed-outline" estilo={{ marginTop: espacio.xl }}>Seguridad</Seccion>
+      <Seccion icono="lock-closed-outline" estilo={{ marginTop: espacio.xl }}>{textoApp('perfil.seguridad')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         {bio && !bio.disponible ? (
           <Fila simple icono="finger-print" titulo="Desbloqueo biométrico" detalle="Este dispositivo no tiene huella ni rostro configurados. Podés usar un PIN." />

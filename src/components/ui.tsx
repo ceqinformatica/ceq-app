@@ -412,18 +412,20 @@ const variantesBoton = (): Record<string, { caja: ViewStyle; presionado: ViewSty
   claro: { caja: { backgroundColor: fondos.blanco }, presionado: { backgroundColor: colores.cielo }, color: colores.marinoFijo },
 });
 
-export function BotonIcono({ icono, etiqueta, onPress, claro, plano, tamano = 22 }: {
-  icono: NombreIcono; etiqueta: string; onPress: () => void; claro?: boolean;
+export function BotonIcono({ icono, etiqueta, onPress, claro, plano, tamano = 22, deshabilitado }: {
+  icono: NombreIcono; etiqueta: string; onPress: () => void; claro?: boolean; deshabilitado?: boolean;
   /** Sin fondo, ícono marino (para la pastilla de la cabecera). */
   plano?: boolean; tamano?: number;
 }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={deshabilitado}
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
+      accessibilityState={{ disabled: !!deshabilitado }}
       hitSlop={6}
-      style={({ pressed }) => [s.botonIcono, plano ? null : claro ? { backgroundColor: 'rgba(255,255,255,0.18)' } : { backgroundColor: fondos.relleno }, pressed && { opacity: 0.5 }]}
+      style={({ pressed }) => [s.botonIcono, deshabilitado && { opacity: 0.3 }, plano ? null : claro ? { backgroundColor: 'rgba(255,255,255,0.18)' } : { backgroundColor: fondos.relleno }, pressed && { opacity: 0.5 }]}
     >
       <Ionicons name={icono} size={plano ? tamano : Math.min(tamano, 19)} color={claro && !plano ? colores.blanco : plano ? colores.marino : colores.textoSuave} />
     </Pressable>

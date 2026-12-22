@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { Interruptor } from '../../components/admin-catalogo';
-import { BarraSuperior, Boton, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { BarraSuperior, Boton, BotonIcono, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
 import { usarDatos } from '../../datos/usarDatos';
-import { ajustesApp, fijarAjustesApp, FUNCIONES, hayTextoPropio, MAX_REDES, TEXTOS, textoApp, validarRed, validarTextoApp, valorGuardable, type AjustesApp, type IdFuncion, type IdTexto, type Red } from '../../lib/ajustes-app';
+import { ajustesApp, fijarAjustesApp, FUNCIONES, funcionesOrdenadas, moverFuncion, ORDENABLES, hayTextoPropio, MAX_REDES, TEXTOS, textoApp, validarRed, validarTextoApp, valorGuardable, type AjustesApp, type IdFuncion, type IdTexto, type Red } from '../../lib/ajustes-app';
 import { textoError } from '../../lib/errores';
 import { fijarTextos } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
@@ -52,6 +52,11 @@ export default function PersonalizarAdmin() {
     const actual = ajustesApp();
     const apagadas = visible ? actual.apagadas.filter((x) => x !== id) : [...actual.apagadas, id];
     return guardarTodo({ ...actual, apagadas });
+  };
+  const mover = (id: IdFuncion, delta: -1 | 1) => {
+    const actual = ajustesApp();
+    const orden = moverFuncion(actual.orden, id, delta);
+    return orden ? guardarTodo({ ...actual, orden }) : undefined;
   };
   const abrir = (e: Edicion) => { setError(null); setConfirmarQuitar(false); setEdicion(e); };
 
@@ -115,11 +120,22 @@ export default function PersonalizarAdmin() {
       <Mensaje texto={error && !edicion ? error : null} />
 
       <Seccion>Qué se muestra</Seccion>
-      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Apagar algo solo lo esconde en la pestaña CEQ; no borra nada y se vuelve a prender cuando quieras.</Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Apagar algo solo lo esconde en la pestaña CEQ; no borra nada y se vuelve a prender cuando quieras. Con las flechas elegís el orden de las cuatro filas de servicios.</Text>
       <Tarjeta>
-        {FUNCIONES.map((f) => (
-          <Interruptor key={f.id} titulo={f.titulo} detalle={f.detalle} valor={!actual.apagadas.includes(f.id)} onCambio={(v) => alternar(f.id, v)} />
-        ))}
+        {funcionesOrdenadas().map((id) => {
+          const f = FUNCIONES.find((x) => x.id === id)!;
+          const filas = funcionesOrdenadas().filter((x) => (ORDENABLES as readonly string[]).includes(x));
+          const k = filas.indexOf(id);
+          return (
+            <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
+              <View style={{ flex: 1 }}>
+                <Interruptor titulo={f.titulo} detalle={f.detalle} valor={!actual.apagadas.includes(id)} onCambio={(v) => alternar(id, v)} />
+              </View>
+              {k >= 0 && <BotonIcono icono="chevron-up" etiqueta={`Subir ${f.titulo}`} plano deshabilitado={k === 0 || guardando} onPress={() => mover(id, -1)} />}
+              {k >= 0 && <BotonIcono icono="chevron-down" etiqueta={`Bajar ${f.titulo}`} plano deshabilitado={k === filas.length - 1 || guardando} onPress={() => mover(id, 1)} />}
+            </View>
+          );
+        })}
       </Tarjeta>
 
       {grupos.map((g) => (
