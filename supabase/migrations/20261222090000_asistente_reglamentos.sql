@@ -319,7 +319,7 @@ begin
     select 'Homologación del plan 2018 al plan 2026', null,
       'Homologación, convalidación y equivalencia de materias al cambiarse del plan 2018 al plan 2026 (cambio de plan, qué materias se reconocen, qué se pierde, qué te habilitan): la FCQ todavía no publicó la tabla oficial de equivalencias entre el plan 2018 y el plan 2026' ||
         coalesce(' para estas carreras: ' || sc.lista, '') || ', así que no se puede saber qué materias se reconocen hasta que la publique. Las equivalencias que sí hay son del plan 2008 al 2018. Consultalo en Secretaría Académica. El CEQ la carga en la app cuando salga.',
-      null::uuid, 'avi', case when v_hom and ('2026' = any (v_anios) or (cardinality(v_anios) = 0 and v_nq ~ '\mplanes?\M')) then 1 else 0 end
+      null::uuid, 'avi', case when v_hom and ('2026' = any (v_anios) or (cardinality(v_anios) = 0 and v_nq ~ '\mplan(es)?\M')) then 1 else 0 end
     from (select (select string_agg(ca.nombre, ', ' order by ca.nombre) from public.carreras ca
                   where ca.activa and not exists (select 1 from public.homologaciones h where h.publicado and upper(h.carrera) = upper(ca.sigla)
                     and regexp_replace(h.plan_origen, '\D', '', 'g') = '2018' and regexp_replace(h.plan_destino, '\D', '', 'g') = '2026')) as lista,
@@ -360,9 +360,9 @@ begin
   select y.t, y.u,
     case when y.mid is null then y.c else
       y.c || coalesce((select ' Correlativas (para cursarla): ' || string_agg(rm.nombre || ' (' || pr.tipo::text || ')', ', ' order by rm.nombre)
-                       from public.prerrequisitos pr join public.materias rm on rm.id = pr.requiere_id where pr.materia_id = y.mid), ' No tiene correlativas cargadas.')
-      || coalesce(' Es correlativa de (la piden para cursar): ' || (select string_agg(dm.nombre || ' (' || pr.tipo::text || ')', ', ' order by dm.nombre)
-           from public.prerrequisitos pr join public.materias dm on dm.id = pr.materia_id where pr.requiere_id = y.mid) || '.', '') end
+                       from public.prerrequisitos pr join public.materias rm on rm.id = pr.requiere_id where pr.materia_id = y.mid), ' No tiene correlativas cargadas')
+      || coalesce('. Es correlativa de (la piden para cursar): ' || (select string_agg(dm.nombre || ' (' || pr.tipo::text || ')', ', ' order by dm.nombre)
+           from public.prerrequisitos pr join public.materias dm on dm.id = pr.materia_id where pr.requiere_id = y.mid) || '.', '. No es correlativa de ninguna materia cargada.') end
   from (
     select x.*, row_number() over (partition by x.k order by x.pri desc, x.na desc, x.n desc, x.nt desc, x.r desc) as rn
     from (
