@@ -28,7 +28,7 @@ export default function Homologaciones() {
       <BarraSuperior titulo="Materias homologables" onVolver={volver} />
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-        Si aprobaste la materia del plan viejo, la facultad te la reconoce como la del plan nuevo. Cuando figuran dos materias unidas con "y" (por ejemplo Física I y Física II), tenés que haber aprobado las dos.
+        Si aprobaste la materia del plan viejo, la facultad te la reconoce como la del plan nuevo. Cuando figuran dos materias unidas con "y" (por ejemplo Física I y Física II), tenés que haber aprobado las dos (salvo que la "y" sea parte del nombre de una sola materia).
       </Text>
 
       {cargando && !datos ? (
@@ -77,7 +77,7 @@ export default function Homologaciones() {
         </>
       )}
 
-      {!hay2026 && (
+      {datos && carrera && !hay2026 && (
         <Mensaje
           tipo="info"
           texto="Del plan 2018 al 2026 todavía no hay una equivalencia oficial publicada por la FCQ para esta carrera: cuando salga, el CEQ la carga acá. Mientras tanto, consultá en Secretaría Académica."

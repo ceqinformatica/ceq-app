@@ -34,6 +34,6 @@ test('validarHomologacion', () => {
 });
 
 test('la migración trae las 316 filas oficiales 2008 a 2018', () => {
-  const sql = readFileSync(new URL('../../../supabase/migrations/20261222010000_homologaciones.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261222050000_homologaciones.sql', import.meta.url), 'utf8');
   assert.equal((sql.match(/\('h2008-2018-/g) ?? []).length, 316);
 });

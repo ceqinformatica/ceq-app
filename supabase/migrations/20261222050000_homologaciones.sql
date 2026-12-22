@@ -3,16 +3,16 @@ do $control$
 declare hay boolean := false;
 begin
   if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
-    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261222010000_homologaciones';
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261222050000_homologaciones';
     if hay then
-      raise exception 'La migración 20261222010000_homologaciones es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+      raise exception 'La migración 20261222050000_homologaciones es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
     end if;
   end if;
 end $control$;
 
 -- Homologación de materias (2026-12-22): qué materias de un plan se reconocen en otro.
 --  * Tabla editable desde el panel del CEQ (Académico > Homologaciones): se pueden
---    agregar, corregir, ocultar o borrar filas, y cargar planes nuevos (ej. 2018 a 2026).
+--    agregar, corregir y ocultar filas (borrar solo las propias; las oficiales se ocultan), y cargar planes nuevos (ej. 2018 a 2026).
 --  * Carga inicial OFICIAL: Res. CSU 0506-00-2019, Anexo A (plan 2008 a plan 2018, 7 carreras).
 --    El plan 2018 a 2026 NO está publicado por la FCQ: no se carga nada no oficial.
 -- Se puede ejecutar más de una vez: no duplica ni pisa lo editado en el panel.
@@ -46,7 +46,7 @@ drop policy if exists "admin borra homologaciones" on public.homologaciones;
 create policy "admin inserta homologaciones" on public.homologaciones for insert to authenticated with check ((select public.es_admin()));
 create policy "admin modifica homologaciones" on public.homologaciones for update to authenticated
   using ((select public.es_admin())) with check ((select public.es_admin()));
-create policy "admin borra homologaciones" on public.homologaciones for delete to authenticated using ((select public.es_admin()));
+create policy "admin borra homologaciones" on public.homologaciones for delete to authenticated using ((select public.es_admin()) and clave is null);
 
 create or replace function public.homologaciones_actualizado() returns trigger language plpgsql set search_path = public as $$
 begin new.updated_at = now(); return new; end; $$;
@@ -378,6 +378,6 @@ on conflict (clave) do nothing;
 -- control-migracion: registro
 do $control$ begin
   if to_regclass('public.migraciones_aplicadas') is not null then
-    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261222010000_homologaciones';
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261222050000_homologaciones';
   end if;
 end $control$;

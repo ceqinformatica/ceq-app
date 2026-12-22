@@ -69,6 +69,7 @@ export async function borrarHomologacion(id: string) {
     db.homologaciones = db.homologaciones.filter((h) => h.id !== id);
     return;
   }
-  const { error } = await supabase.from('homologaciones').delete().eq('id', id);
+  const { data, error } = await supabase.from('homologaciones').delete().eq('id', id).select('id');
   lanzar(error);
+  if (!data?.length) throw new Error('No se pudo borrar: la fila ya no existe, es de la carga oficial (solo se oculta) o no tenés permiso.');
 }
