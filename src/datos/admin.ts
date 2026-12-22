@@ -4,6 +4,7 @@
  * llegue a estas pantallas.
  */
 import { supabase } from '../lib/supabase';
+import type { ContenidoAviso } from '../lib/aviso-formato';
 import type { AvisoDb, Carrera, EncuestaDb, EstudianteRegistrado, InvitacionAdmin, MiInvitacionAdmin, NotificacionDb, PendientesPanel, ResumenAdmin, SugerenciaDb } from '../lib/tipos-db';
 import { normalizarCorreo } from '../lib/invitaciones-admin';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
@@ -68,6 +69,16 @@ export interface AvisoNuevo {
   publicado: boolean;
   publicar_en: string;
   carrera_id: string | null;
+  /** Partes con formato; el texto simple y la portada ya van en cuerpo e imagen_url. */
+  contenido: ContenidoAviso | null;
+}
+
+/** Si la base todavía no tiene la columna del formato, se dice claro en vez de un error técnico. */
+function errorFormato(error: { message: string } | null) {
+  if (error && /contenido/i.test(error.message) && /column|schema cache/i.test(error.message)) {
+    return { message: 'Falta aplicar la actualización de la base de datos para los avisos con formato (migración 20261224010000). Avisale a quien administra la base.' };
+  }
+  return error;
 }
 
 export async function guardarAviso(id: string | null, aviso: AvisoNuevo): Promise<string> {
@@ -83,11 +94,11 @@ export async function guardarAviso(id: string | null, aviso: AvisoNuevo): Promis
   }
   if (id) {
     const { error } = await supabase.from('avisos').update(aviso).eq('id', id);
-    lanzar(error);
+    lanzar(errorFormato(error));
     return id;
   }
   const { data, error } = await supabase.from('avisos').insert(aviso).select('id').single();
-  lanzar(error);
+  lanzar(errorFormato(error));
   return data!.id;
 }
 

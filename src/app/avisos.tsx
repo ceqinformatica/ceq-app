@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
-import { Text } from 'react-native';
+import { Image, Text } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Cargando, EstadoVacio, Pantalla, s, Tarjeta } from '../components/ui';
 import { cargarAvisos, haceCuanto } from '../datos/ceq';
 import { usarDatos } from '../datos/usarDatos';
-import { colores, fuentes } from '../tema';
+import { colores, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { useSesion } from '../context/SesionProvider';
 import { pedirPermisoAlAbrirAvisos } from '../lib/notificaciones';
@@ -31,6 +31,7 @@ export default function Avisos() {
       ) : (
         datos.map((a) => (
           <Tarjeta key={a.id} onPress={() => router.push(`/aviso/${a.id}`)} etiqueta={a.titulo}>
+            {a.imagen_url ? <Image source={{ uri: a.imagen_url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radio.m, marginBottom: 10, backgroundColor: fondos.tarjeta }} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
             <Text style={{ fontFamily: fuentes.semibold, fontSize: 11, color: colores.azul, letterSpacing: 0.4, marginBottom: 4, textTransform: 'uppercase' }}>{haceCuanto(a.publicar_en ?? a.created_at)}</Text>
             <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Text>
             <Text style={[s.filaDetalle, { marginTop: 4 }]} numberOfLines={3}>{a.cuerpo}</Text>
