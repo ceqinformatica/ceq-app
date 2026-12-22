@@ -206,6 +206,7 @@ export function EditorAviso({ bloques, onCambio, onError, onOcupado }: { bloques
                 placeholder="https://…"
                 placeholderTextColor={colores.textoTenue}
                 accessibilityLabel="Enlace del botón"
+                editable={!subiendo}
                 autoCapitalize="none"
                 keyboardType="url"
                 style={s.campo}
