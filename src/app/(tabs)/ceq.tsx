@@ -228,7 +228,7 @@ function Encuesta({ encuesta, onVotado }: { encuesta: EncuestaConResultados; onV
 
   return (
     <>
-      <Seccion>Encuesta</Seccion>
+      <Seccion>{textoApp('ceq.encuesta')}</Seccion>
       <Tarjeta>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: espacio.s }}>
           <Ionicons name="shield-checkmark" size={14} color={colores.verde} />

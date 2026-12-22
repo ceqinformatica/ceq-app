@@ -28,8 +28,10 @@ export const TEXTOS = [
   { id: 'ceq.avisos', grupo: 'Pestaña CEQ', donde: 'Título de los avisos', defecto: 'Avisos del CEQ', max: 30 },
   { id: 'ceq.tramites', grupo: 'Pestaña CEQ', donde: 'Título de la guía de trámites', defecto: 'Guía de trámites', max: 30 },
   { id: 'ceq.contacto', grupo: 'Pestaña CEQ', donde: 'Título del bloque de contacto', defecto: 'Contacto', max: 30 },
+  { id: 'ceq.encuesta', grupo: 'Pestaña CEQ', donde: 'Título de la encuesta', defecto: 'Encuesta', max: 30 },
   { id: 'inicio.hoy', grupo: 'Inicio', donde: 'Título de las clases de hoy', defecto: 'Hoy', max: 30 },
   { id: 'inicio.fechas', grupo: 'Inicio', donde: 'Título de las próximas fechas', defecto: 'Próximas fechas', max: 30 },
+  { id: 'inicio.firma', grupo: 'Inicio', donde: 'Título de las firmas en curso', defecto: 'Firma en curso', max: 30 },
   { id: 'inicio.facultad', grupo: 'Inicio', donde: 'Título de las novedades de la facultad', defecto: 'En la facultad', max: 30 },
   { id: 'inicio.avisos', grupo: 'Inicio', donde: 'Título de los avisos', defecto: 'Avisos del CEQ', max: 30 },
 ] as const;
