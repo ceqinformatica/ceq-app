@@ -7,7 +7,7 @@ import { BotonProveedor } from '../components/BotonProveedor';
 import { EnlacesLegales } from '../components/EnlacesLegales';
 import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { Flota, Resorte, Sacudir } from '../components/AnimacionesAcceso';
-import { CabeceraOndas } from '../components/CabeceraOndas';
+import { AZUL_PROFUNDO, CabeceraOndas } from '../components/CabeceraOndas';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
 import { NOMBRE_PROVEEDOR, problemaRegistro, type ModoAcceso, type Proveedor } from '../lib/acceso';
@@ -252,7 +252,7 @@ export default function Login() {
   const mensajes = (
     <>
       {/* Correo enviado (confirmar cuenta o recuperar): el sobre entra con resorte, como en la referencia. */}
-      {info && (porConfirmar || yaPidioEnlace) && (
+      {info && (porConfirmar || (m === 'recuperar' && yaPidioEnlace)) && (
         <Resorte estilo={{ alignItems: 'center', marginVertical: espacio.m }}>
           <View style={est.sobre}>
             <Ionicons name="mail-open-outline" size={34} color={colores.marino} />
@@ -396,10 +396,9 @@ export default function Login() {
   }
 
   return (
-      // Como la maqueta animada: arriba blanco (sigue al blanco de la portada al deslizar) y el
-      // formulario sobre celeste, unidos por la misma curva en S que la portada.
+      // Cabecera azul con ondas (como las grabaciones de referencia) y el formulario sobre blanco.
       <ScrollView style={{ flex: 1, backgroundColor: fondos.superficieBlanca }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
-          <CabeceraOndas alto={insets.top + 190}>
+          <CabeceraOndas alto={insets.top + 210}>
             <View style={[est.cabecera, { paddingTop: insets.top + espacio.m }]}>
               <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
                 <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
@@ -430,8 +429,10 @@ export default function Login() {
   const capas = saliente && saliente !== modo ? [saliente, modo] : [modo];
 
   return (
-    <EvitaTeclado estilo={{ backgroundColor: fondos.cabeceraAcceso }}>
+    <EvitaTeclado estilo={{ backgroundColor: fondos.superficieBlanca }}>
       <View style={{ flex: 1, overflow: 'hidden' }}>
+        {/* Franja fija bajo la barra de estado: la cabecera azul se va al desplazar y la hora clara no queda sobre blanco. */}
+        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: AZUL_PROFUNDO, zIndex: 5 }} />
         {capas.map((m) => {
           const entra = m === modo;
           return (
@@ -456,7 +457,7 @@ const est = crearEstilos(() => ({
   sobre: { width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   logoBlanco: { width: 112, height: 112, borderRadius: 56, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
   marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#FFFFFF', letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
-  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#E6F4FC', textAlign: 'center', marginTop: 2 },
+  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#FFFFFF', textAlign: 'center', marginTop: 2 },
   lema: { fontFamily: fuentes.regular, fontSize: 14, color: colores.marinoOscuro, marginTop: espacio.l, textAlign: 'center' },
   pie: {
     flexGrow: 1, backgroundColor: fondos.superficieBlanca,
@@ -464,7 +465,7 @@ const est = crearEstilos(() => ({
   },
   cabecera: { flex: 1, paddingHorizontal: espacio.xl, paddingBottom: 30 },
   titulo: { fontFamily: fuentes.bold, fontSize: 28, color: '#FFFFFF', letterSpacing: -0.6, marginTop: espacio.s },
-  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#E6F4FC', marginTop: espacio.xs },
+  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#FFFFFF', marginTop: espacio.xs },
   cuerpo: { flexGrow: 1, backgroundColor: fondos.superficieBlanca, paddingHorizontal: espacio.xl, paddingTop: espacio.s },
   separador: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, marginVertical: espacio.l },
   linea: { flex: 1, height: 1, backgroundColor: colores.regla },

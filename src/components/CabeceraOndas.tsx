@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { useReducido } from './movimiento';
@@ -7,13 +7,14 @@ import { useReducido } from './movimiento';
  * Cabecera con ondas de la pantalla de acceso (como la de los reels de
  * referencia, pero en el celeste del CEQ). Tres capas de ondas se corren
  * despacio de lado a lado; el movimiento es solo un translateX con driver
- * nativo, así que no cuesta nada de JS. El acceso va siempre en tema claro:
+ * nativo, así que casi no cuesta JS. El acceso va siempre en tema claro:
  * por eso los colores son fijos.
  */
 
-const AZUL_PROFUNDO = '#0B4F7C';
+/** Color de la franja de la barra de estado: el mismo que arranca el degradado. */
+export const AZUL_PROFUNDO = '#0B4F7C';
 const AZUL = '#1A7BB8';
-const CELESTE = '#299DE1';
+const AZUL_MEDIO = '#0F5F94';
 const CIAN = '#7CCBF2';
 const BLANCO = '#FFFFFF';
 
@@ -24,10 +25,11 @@ const VB_W = 1200;
 
 const nativo = Platform.OS !== 'web';
 
-function Capa({ alto, color, opacidad, y, amp, desde, duracion }: { alto: number; color: string; opacidad: number; y: number; amp: number; desde: number; duracion: number }) {
+/** `rango`: de cuánto a cuánto (fracción del recorrido) se corre; así cada capa va desfasada y el bucle siempre arranca en 0. */
+const Capa = memo(function Capa({ alto, color, opacidad, y, amp, rango, duracion }: { alto: number; color: string; opacidad: number; y: number; amp: number; rango: [number, number]; duracion: number }) {
   const reducido = useReducido();
   const { width: ancho } = useWindowDimensions();
-  const v = useRef(new Animated.Value(desde)).current;
+  const v = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reducido) {
       v.stopAnimation();
@@ -46,7 +48,7 @@ function Capa({ alto, color, opacidad, y, amp, desde, duracion }: { alto: number
   const d = `M0 ${y} C ${VB_W * 0.125} ${y - amp}, ${VB_W * 0.375} ${y - amp}, ${VB_W * 0.5} ${y} S ${VB_W * 0.875} ${y + amp}, ${VB_W} ${y} L ${VB_W} 400 L 0 400 Z`;
   return (
     <Animated.View
-      style={[StyleSheet.absoluteFill, { width: `${ANCHO_REL * 100}%`, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, -ancho * ANCHO_REL * 0.3] }) }] }]}
+      style={[StyleSheet.absoluteFill, { width: `${ANCHO_REL * 100}%`, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [-ancho * ANCHO_REL * rango[0], -ancho * ANCHO_REL * rango[1]] }) }] }]}
       pointerEvents="none"
     >
       <Svg width="100%" height={alto} viewBox={`0 0 ${VB_W} 400`} preserveAspectRatio="none">
@@ -54,29 +56,34 @@ function Capa({ alto, color, opacidad, y, amp, desde, duracion }: { alto: number
       </Svg>
     </Animated.View>
   );
-}
+});
 
 /**
  * `alto` = alto de la cabecera. Lo de adentro (logo, título) va encima.
  * La onda blanca de abajo es estática y empalma con la hoja blanca del cuerpo.
  */
+let contador = 0;
+
 export const CabeceraOndas = memo(function CabeceraOndas({ alto, children, estilo }: { alto: number; children?: ReactNode; estilo?: ViewStyle }) {
+  // Id único: en web conviven dos cabeceras durante la transición y un id repetido las mezclaría.
+  const [id] = useState(() => `cab${++contador}`);
   return (
     <View style={[{ height: alto, overflow: 'hidden', backgroundColor: AZUL_PROFUNDO }, estilo]}>
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} preserveAspectRatio="none" viewBox="0 0 100 100">
         <Defs>
-          <LinearGradient id="cab" x1="0" y1="0" x2="1" y2="1">
+          <LinearGradient id={id} x1="0" y1="0" x2="0.2" y2="1">
             <Stop offset="0" stopColor={AZUL_PROFUNDO} />
-            <Stop offset="0.55" stopColor={AZUL} />
-            <Stop offset="1" stopColor={CELESTE} />
+            <Stop offset="0.6" stopColor={AZUL_MEDIO} />
+            <Stop offset="1" stopColor={AZUL} />
           </LinearGradient>
         </Defs>
-        <Path d="M0 0H100V100H0Z" fill="url(#cab)" />
+        <Path d="M0 0H100V100H0Z" fill={`url(#${id})`} />
       </Svg>
-      <View style={[StyleSheet.absoluteFill, { top: '32%' }]} pointerEvents="none">
-        <Capa alto={alto * 0.9} color={CIAN} opacidad={0.38} y={150} amp={70} desde={0} duracion={7000} />
-        <Capa alto={alto * 0.9} color={CELESTE} opacidad={0.55} y={215} amp={60} desde={1} duracion={9000} />
-        <Capa alto={alto * 0.9} color={BLANCO} opacidad={0.18} y={285} amp={50} desde={0.5} duracion={11000} />
+      {/* Las ondas oscuras van detrás del texto (contraste); las claras, solo abajo. */}
+      <View style={[StyleSheet.absoluteFill, { top: '38%' }]} pointerEvents="none">
+        <Capa alto={alto * 0.8} color={AZUL_MEDIO} opacidad={0.7} y={120} amp={60} rango={[0, 0.3]} duracion={9000} />
+        <Capa alto={alto * 0.8} color={AZUL} opacidad={0.8} y={200} amp={55} rango={[0.3, 0]} duracion={11000} />
+        <Capa alto={alto * 0.8} color={CIAN} opacidad={0.45} y={290} amp={45} rango={[0.15, 0.3]} duracion={7000} />
       </View>
       {/* Borde inferior blanco con curva, estático. */}
       <Svg width="100%" height={36} viewBox="0 0 100 36" preserveAspectRatio="none" style={{ position: 'absolute', bottom: -1, left: 0, right: 0 }} pointerEvents="none">
