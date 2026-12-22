@@ -185,3 +185,61 @@ export function sqlSemilla(tramites: TramiteNuevo[]): string {
     'on conflict (clave) do nothing;',
   ].join('\n');
 }
+
+/**
+ * Dice si todas las fechas con día que figuran en el plazo ya pasaron.
+ * `hoy` es la fecha de Paraguay como AAAA-MM-DD (hoyPy()).
+ * El plazo es texto libre que carga el CEQ, así que ante la duda no avisa:
+ *  - dd/mm/aaaa se lee tal cual;
+ *  - dd/mm toma el año de la línea, solo si en la línea figura un único año;
+ *    si no hay año, o hay más de uno, devuelve false;
+ *  - las fechas de una línea van en orden: una sin año que queda antes de la
+ *    anterior ("del 15/12 al 15/01") es del año siguiente;
+ *  - con una fecha en otro formato, o un "desde" sin cierre, devuelve false.
+ * Sin ninguna fecha legible, o con alguna que no pasó (hoy cuenta como no
+ * vencida), devuelve false.
+ */
+export function plazoVencido(plazo: string | null, hoy: string): boolean {
+  if (!plazo) return false;
+  let hay = false;
+  // Fechas en otro formato ("5 de marzo", 05-03-2026, 5/3/26): no se leen, así que no se puede afirmar nada.
+  if (/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b|\b\d{1,2}[-.]\d{1,2}[-.]\d{2,4}\b|(?<![\d/])\d{1,2}\/\d{1,2}\/\d{2}(?![\d/])/i.test(plazo)) return false;
+  for (const linea of plazo.split('\n')) {
+    // "Desde el 10/03" sin cierre: sigue abierto.
+    if (/\bdesde\b/i.test(linea) && !/\bdesde\b.*\b(?:hasta|al)\b/i.test(linea)) return false;
+    const anios = new Set([...linea.matchAll(/\b(20\d\d)\b/g)].map((m) => Number(m[1])));
+    let anterior: { iso: string } | null = null;
+    for (const m of linea.matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/g)) {
+      const [d, me] = [Number(m[1]), Number(m[2])];
+      let anio: number;
+      if (m[3]) anio = Number(m[3]);
+      else {
+        if (anios.size !== 1) return false;
+        anio = [...anios][0];
+        // Las fechas de una línea van en orden: una sin año que queda antes de la anterior
+        // ("del 15/12 al 15/01") es del año siguiente.
+        const mmdd = `${String(me).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (anterior && `${anio}-${mmdd}` < anterior.iso) {
+          anio = Number(anterior.iso.slice(0, 4));
+          if (`${anio}-${mmdd}` < anterior.iso) anio += 1;
+        }
+      }
+      const fecha = new Date(Date.UTC(anio, me - 1, d));
+      if (fecha.getUTCMonth() !== me - 1 || fecha.getUTCDate() !== d) continue;
+      const iso = fecha.toISOString().slice(0, 10);
+      anterior = { iso };
+      hay = true;
+      if (iso >= hoy) return false;
+    }
+  }
+  return hay;
+}
+
+/** ¿El plazo nombra un mes sin día ("a fines de enero")? Ese período puede seguir vigente. */
+export function mencionaPeriodoSinDia(plazo: string | null): boolean {
+  return /\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b/i.test(plazo ?? '');
+}
+
+export const TEXTO_PLAZO_VENCIDO =
+  'Las fechas con día que figuran acá ya pasaron. Para el próximo plazo, confirmá en la Mesa de Entrada o en el calendario académico de la FCQ.';
+export const TEXTO_OTRO_PERIODO = ' Si el plazo menciona otro período sin día exacto, ese puede seguir vigente.';

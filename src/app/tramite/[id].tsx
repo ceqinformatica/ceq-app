@@ -5,7 +5,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Fila, Insignia, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { cargarTramite } from '../../datos/tramites';
 import { usarDatos } from '../../datos/usarDatos';
-import { esHttps, TEXTO_MODALIDAD } from '../../lib/tramites';
+import { hoyPy } from '../../lib/calendario';
+import { esHttps, mencionaPeriodoSinDia, plazoVencido, TEXTO_MODALIDAD, TEXTO_OTRO_PERIODO, TEXTO_PLAZO_VENCIDO } from '../../lib/tramites';
 import { colores, crearEstilos, espacio, fondos, fuentes, texto } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
@@ -45,6 +46,8 @@ export default function Tramite() {
     { icono: 'mail-outline', titulo: 'Contacto', valor: t.contacto },
   ];
   const visibles = datosUtiles.filter((d) => d.valor);
+  // El plazo es texto que carga el CEQ: si todas sus fechas ya pasaron, se avisa en vez de mostrarlo como vigente.
+  const vencido = plazoVencido(t.plazo, hoyPy());
 
   return (
     <Pantalla>
@@ -67,6 +70,9 @@ export default function Tramite() {
               <View style={{ flex: 1 }}>
                 <Text style={s.filaTitulo}>{d.titulo}</Text>
                 <Text style={[s.filaDetalle, { color: colores.texto }]} selectable>{d.valor}</Text>
+                {d.titulo === 'Plazo' && vencido ? (
+                  <Text style={[s.filaDetalle, { color: colores.rojo, marginTop: espacio.xs }]}>{TEXTO_PLAZO_VENCIDO}{mencionaPeriodoSinDia(t.plazo) ? TEXTO_OTRO_PERIODO : ''}</Text>
+                ) : null}
               </View>
             </View>
           ))}
