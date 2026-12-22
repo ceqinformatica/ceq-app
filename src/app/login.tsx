@@ -30,7 +30,7 @@ const NIVEL: Record<ModoAcceso, number> = { portada: 0, entrar: 1, registro: 1, 
  */
 export default function Login() {
   useTema();
-  // Íconos claros: arriba hay una cabecera azul con ondas.
+  // Íconos claros: arriba hay una cabecera celeste con ondas.
   useBarraEstado('light');
   const insets = useSafeAreaInsets();
   const [modo, setModo] = useState<ModoAcceso>('portada');
@@ -396,7 +396,7 @@ export default function Login() {
   }
 
   return (
-      // Cabecera azul con ondas (como las grabaciones de referencia) y el formulario sobre blanco.
+      // Cabecera celeste con ondas (como las grabaciones de referencia) y el formulario sobre blanco.
       <ScrollView style={{ flex: 1, backgroundColor: fondos.superficieBlanca }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
           <CabeceraOndas alto={insets.top + 210}>
             <View style={[est.cabecera, { paddingTop: insets.top + espacio.m }]}>
@@ -431,7 +431,7 @@ export default function Login() {
   return (
     <EvitaTeclado estilo={{ backgroundColor: fondos.superficieBlanca }}>
       <View style={{ flex: 1, overflow: 'hidden' }}>
-        {/* Franja fija bajo la barra de estado: la cabecera azul se va al desplazar y la hora clara no queda sobre blanco. */}
+        {/* Franja fija bajo la barra de estado: la cabecera celeste se va al desplazar y la hora clara no queda sobre blanco. */}
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: CELESTE_FCQ, zIndex: 5 }} />
         {capas.map((m) => {
           const entra = m === modo;

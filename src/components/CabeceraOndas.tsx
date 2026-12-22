@@ -74,7 +74,7 @@ export const CabeceraOndas = memo(function CabeceraOndas({ alto, children, estil
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0.2" y2="1">
             <Stop offset="0" stopColor={CELESTE_FCQ} />
-            <Stop offset="0.6" stopColor={CELESTE_FCQ} />
+            <Stop offset="0.85" stopColor={CELESTE_FCQ} />
             <Stop offset="1" stopColor={CELESTE_CLARO} />
           </LinearGradient>
         </Defs>
