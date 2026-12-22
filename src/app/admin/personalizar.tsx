@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 import { Interruptor } from '../../components/admin-catalogo';
 import { BarraSuperior, Boton, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
 import { usarDatos } from '../../datos/usarDatos';
-import { ajustesApp, FUNCIONES, hayTextoPropio, MAX_REDES, TEXTOS, textoApp, validarRed, validarTextoApp, valorGuardable, type AjustesApp, type IdFuncion, type IdTexto, type Red } from '../../lib/ajustes-app';
+import { ajustesApp, fijarAjustesApp, FUNCIONES, hayTextoPropio, MAX_REDES, TEXTOS, textoApp, validarRed, validarTextoApp, valorGuardable, type AjustesApp, type IdFuncion, type IdTexto, type Red } from '../../lib/ajustes-app';
 import { textoError } from '../../lib/errores';
 import { fijarTextos } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
@@ -27,23 +27,29 @@ export default function PersonalizarAdmin() {
   const [error, setError] = useState<string | null>(null);
   const [confirmarQuitar, setConfirmarQuitar] = useState(false);
 
+  const ocupado = useRef(false);
   const guardarTodo = async (nuevo: AjustesApp) => {
+    if (ocupado.current) return; // un toque más mientras se guarda partiría del estado viejo
+    ocupado.current = true;
     setGuardando(true);
     setError(null);
     try {
-      await guardarTextoApp('ajustes', valorGuardable(nuevo));
+      const valor = valorGuardable(nuevo);
+      await guardarTextoApp('ajustes', valor);
+      fijarAjustesApp(valor); // aunque falle la relectura, lo que se ve es lo guardado
       setEdicion(null);
       setConfirmarQuitar(false);
       recargar();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
     } finally {
+      ocupado.current = false;
       setGuardando(false);
     }
   };
 
-  const actual = ajustesApp();
   const alternar = (id: IdFuncion, visible: boolean) => {
+    const actual = ajustesApp();
     const apagadas = visible ? actual.apagadas.filter((x) => x !== id) : [...actual.apagadas, id];
     return guardarTodo({ ...actual, apagadas });
   };
@@ -51,10 +57,15 @@ export default function PersonalizarAdmin() {
 
   const guardar = () => {
     if (!edicion) return;
+    const actual = ajustesApp();
     if (edicion.tipo === 'texto') {
       const r = validarTextoApp(edicion.id, edicion.valor);
       if ('error' in r) return setError(r.error);
-      return void guardarTodo({ ...actual, textos: { ...actual.textos, [edicion.id]: r.texto } });
+      const textos = { ...actual.textos };
+      // Igual al original: no se guarda como propio (así sigue al original si cambia).
+      if (r.texto === TEXTOS.find((t) => t.id === edicion.id)?.defecto) delete textos[edicion.id];
+      else textos[edicion.id] = r.texto;
+      return void guardarTodo({ ...actual, textos });
     }
     const r = validarRed(edicion.r);
     if ('error' in r) return setError(r.error);
@@ -67,6 +78,7 @@ export default function PersonalizarAdmin() {
   };
 
   const volverAlOriginal = (id: IdTexto) => {
+    const actual = ajustesApp();
     const textos = { ...actual.textos };
     delete textos[id];
     return guardarTodo({ ...actual, textos });
@@ -74,10 +86,22 @@ export default function PersonalizarAdmin() {
   const quitarRed = () => {
     if (edicion?.tipo !== 'red' || edicion.indice == null) return;
     if (!confirmarQuitar) return setConfirmarQuitar(true);
+    const actual = ajustesApp();
     return guardarTodo({ ...actual, redes: actual.redes.filter((_, i) => i !== edicion.indice) });
   };
 
   if (cargando && !datos) return <Pantalla><BarraSuperior titulo="Personalizar la app" onVolver={volver} /><Cargando /></Pantalla>;
+  // Sin lo guardado cargado no se edita: guardar pisaría los ajustes que ya hay.
+  if (!datos) {
+    return (
+      <Pantalla>
+        <BarraSuperior titulo="Personalizar la app" onVolver={volver} />
+        <Mensaje texto={errorCarga ?? 'No se pudo cargar.'} />
+        <Boton texto="Reintentar" icono="refresh" onPress={recargar} />
+      </Pantalla>
+    );
+  }
+  const actual = ajustesApp();
   const grupos = [...new Set(TEXTOS.map((t) => t.grupo))];
   const def = edicion?.tipo === 'texto' ? TEXTOS.find((t) => t.id === edicion.id) : null;
 

@@ -64,7 +64,7 @@ export default function Ceq() {
   const { sugerir: pedirSugerir } = useLocalSearchParams<{ sugerir?: string }>();
   useEffect(() => {
     if (pedirSugerir) {
-      setSugerir(true);
+      if (funcionActiva('sugerencias')) setSugerir(true);
       router.setParams({ sugerir: undefined });
     }
   }, [pedirSugerir]);
@@ -161,6 +161,7 @@ export default function Ceq() {
         </>
       )}
 
+      {funcionActiva('sugerencias') && (
       <Tarjeta variante="celeste" onPress={() => setSugerir(true)} etiqueta="Enviar una sugerencia" estilo={{ marginTop: espacio.m }}>
         <View style={{ flexDirection: 'row', gap: espacio.m, alignItems: 'center' }}>
           <View style={[est.iconoGrande, { backgroundColor: fondos.superficieBlanca }]}><Ionicons name="chatbubble-ellipses-outline" size={24} color={colores.marino} /></View>
@@ -171,6 +172,7 @@ export default function Ceq() {
           <Ionicons name="chevron-forward" size={18} color={colores.marino} />
         </View>
       </Tarjeta>
+      )}
       {mias.length > 0 && (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           <Fila

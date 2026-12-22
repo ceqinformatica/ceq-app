@@ -19,9 +19,11 @@ const TELEFONO = /^\+?[0-9][0-9 ()\-]{5,24}$/;
 
 /** Solo https válidos: nada de javascript: ni esquemas raros. */
 export function enlaceValido(v: string): boolean {
-  if (!/^https:\/\/[^\s]+$/i.test(v) || v.length > 300) return false;
+  if (!/^https:\/\/[^\s\\]+$/i.test(v) || v.length > 300) return false;
   try {
-    return !!new URL(v).hostname.includes('.');
+    const u = new URL(v);
+    // Sin usuario ni clave: https://instagram.com@otro.com parece una cosa y abre otra.
+    return !u.username && !u.password && u.hostname.includes('.') && !u.hostname.endsWith('.');
   } catch {
     return false;
   }

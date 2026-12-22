@@ -65,7 +65,10 @@ export function fijarAjustesApp(valor: unknown) {
   if (v.textos && typeof v.textos === 'object' && !Array.isArray(v.textos)) {
     for (const [id, t] of Object.entries(v.textos as Record<string, unknown>)) {
       const def = defectoTexto.get(id);
-      if (def && typeof t === 'string' && t.trim() && t.trim().length <= def.max) textos[def.id] = t.trim();
+      if (def && typeof t === 'string') {
+        const r = validarTextoApp(def.id, t);
+        if ('texto' in r) textos[def.id] = r.texto;
+      }
     }
   }
   const redes = Array.isArray(v.redes) ? v.redes.slice(0, MAX_REDES).map(limpiarRed).filter((r): r is Red => r != null) : [];
@@ -86,7 +89,7 @@ export const hayTextoPropio = (id: IdTexto) => guardados.textos[id] != null;
 
 export function validarTextoApp(id: IdTexto, valor: string): { texto: string } | { error: string } {
   const def = defectoTexto.get(id);
-  const t = valor.trim();
+  const t = valor.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\r\n]/g, '').trim();
   if (!def) return { error: 'Ese texto no se puede cambiar.' };
   if (!t) return { error: 'Escribí el texto, o usá "Volver al original".' };
   if (t.length > def.max) return { error: `Es muy largo: hasta ${def.max} letras.` };

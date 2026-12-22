@@ -44,3 +44,21 @@ test('validaciones y valor guardable', () => {
   assert.equal(valorGuardable({ apagadas: [], textos: {}, redes: [] }), null);
   assert.ok(valorGuardable({ apagadas: ['asistente'], textos: {}, redes: [] }));
 });
+
+test('tope de redes, etiqueta larga, caracteres invisibles e ida y vuelta', () => {
+  const muchas = Array.from({ length: 12 }, (_, i) => ({ etiqueta: `R${i}`, enlace: 'https://a.py/x' }));
+  fijarAjustesApp({ redes: muchas });
+  assert.equal(ajustesApp().redes.length, 8);
+  assert.ok('error' in validarRed({ etiqueta: 'x'.repeat(41), enlace: 'https://a.py' }));
+  assert.ok('error' in validarTextoApp('ceq.titulo', '\u200B\u200B'));
+  const g = valorGuardable({ apagadas: ['calendario'], textos: { 'ceq.titulo': 'Mi CEQ' }, redes: [{ etiqueta: 'Web', enlace: 'https://a.py' }] });
+  fijarAjustesApp(g);
+  assert.equal(funcionActiva('calendario'), false);
+  assert.equal(textoApp('ceq.titulo'), 'Mi CEQ');
+  assert.equal(ajustesApp().redes.length, 1);
+  fijarAjustesApp(null);
+});
+
+test('enlaces que engañan se rechazan', () => {
+  for (const u of ['https://www.instagram.com@evil.com/x', 'https://a.', 'https://a.py\\x']) assert.equal(validarRed({ etiqueta: 'X', enlace: u }).hasOwnProperty('error'), true, u);
+});
