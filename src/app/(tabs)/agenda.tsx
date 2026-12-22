@@ -1,3 +1,4 @@
+import { textoApp } from '../../lib/ajustes-app';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ZONA_HORIZONTAL } from '../../lib/deslizar-pestanas';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -158,7 +159,7 @@ export default function Agenda() {
             ) : null}
           </View>
         ) : undefined}
-        cabecera={<CabeceraMarca titulo="Agenda" sub={vista === 'horario' ? 'Tu semana de clases' : 'Tus exámenes, entregas y recordatorios'} compacta derecha={<BotonIcono icono="calendar-outline" etiqueta="Calendario de la facultad" plano onPress={() => router.push('/calendario')} />} sinConexion={sinConexion && datos ? error : null} />}
+        cabecera={<CabeceraMarca titulo={textoApp('agenda.titulo')} sub={vista === 'horario' ? 'Tu semana de clases' : 'Tus exámenes, entregas y recordatorios'} compacta derecha={<BotonIcono icono="calendar-outline" etiqueta="Calendario de la facultad" plano onPress={() => router.push('/calendario')} />} sinConexion={sinConexion && datos ? error : null} />}
         refrescando={refrescando}
         onRefrescar={recargar}
       >

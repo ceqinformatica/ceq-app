@@ -18,6 +18,8 @@ export const FUNCIONES = [
   { id: 'tramites', titulo: 'Guía de trámites', detalle: 'El acceso y la lista de trámites de la pestaña CEQ' },
   { id: 'sugerencias', titulo: 'Sugerencias al CEQ', detalle: 'El botón para mandar sugerencias' },
 ] as const;
+/** Las filas de la pestaña CEQ que se pueden reordenar (trámites y sugerencias tienen su lugar fijo). */
+export const ORDENABLES = ['asistente', 'finales_fechas', 'homologaciones', 'calendario'] as const;
 export type IdFuncion = (typeof FUNCIONES)[number]['id'];
 
 /** Textos que se pueden cambiar. `defecto` es lo que dice la app si el CEQ no escribió nada. */
@@ -29,6 +31,10 @@ export const TEXTOS = [
   { id: 'ceq.tramites', grupo: 'Pestaña CEQ', donde: 'Título de la guía de trámites', defecto: 'Guía de trámites', max: 30 },
   { id: 'ceq.contacto', grupo: 'Pestaña CEQ', donde: 'Título del bloque de contacto', defecto: 'Contacto', max: 30 },
   { id: 'ceq.encuesta', grupo: 'Pestaña CEQ', donde: 'Título de la encuesta', defecto: 'Encuesta', max: 30 },
+  { id: 'carrera.titulo', grupo: 'Otras pantallas', donde: 'Título de Mi carrera', defecto: 'Mi carrera', max: 30 },
+  { id: 'agenda.titulo', grupo: 'Otras pantallas', donde: 'Título de la Agenda', defecto: 'Agenda', max: 30 },
+  { id: 'perfil.titulo', grupo: 'Otras pantallas', donde: 'Título del perfil', defecto: 'Mi perfil', max: 30 },
+  { id: 'perfil.seguridad', grupo: 'Otras pantallas', donde: 'Título de seguridad en el perfil', defecto: 'Seguridad', max: 30 },
   { id: 'inicio.hoy', grupo: 'Inicio', donde: 'Título de las clases de hoy', defecto: 'Hoy', max: 30 },
   { id: 'inicio.fechas', grupo: 'Inicio', donde: 'Título de las próximas fechas', defecto: 'Próximas fechas', max: 30 },
   { id: 'inicio.firma', grupo: 'Inicio', donde: 'Título de las firmas en curso', defecto: 'Firma en curso', max: 30 },
@@ -39,9 +45,10 @@ export type IdTexto = (typeof TEXTOS)[number]['id'];
 
 export type Red = { etiqueta: string; enlace: string };
 export const MAX_REDES = 8;
-export type AjustesApp = { apagadas: IdFuncion[]; textos: Partial<Record<IdTexto, string>>; redes: Red[] };
+/** orden: cómo se acomodan las filas de la pestaña CEQ (vacío = el original). */
+export type AjustesApp = { apagadas: IdFuncion[]; textos: Partial<Record<IdTexto, string>>; redes: Red[]; orden: IdFuncion[] };
 
-const VACIOS: AjustesApp = { apagadas: [], textos: {}, redes: [] };
+const VACIOS: AjustesApp = { apagadas: [], textos: {}, redes: [], orden: [] };
 let guardados: AjustesApp = VACIOS;
 let hayGuardados = false;
 
@@ -61,7 +68,7 @@ export function fijarAjustesApp(valor: unknown) {
   guardados = VACIOS;
   hayGuardados = false;
   if (!valor || typeof valor !== 'object' || Array.isArray(valor)) return;
-  const v = valor as { apagadas?: unknown; textos?: unknown; redes?: unknown };
+  const v = valor as { apagadas?: unknown; textos?: unknown; redes?: unknown; orden?: unknown };
   const apagadas = Array.isArray(v.apagadas) ? [...new Set(v.apagadas.filter((x): x is IdFuncion => typeof x === 'string' && idsFuncion.has(x)))] : [];
   const textos: Partial<Record<IdTexto, string>> = {};
   if (v.textos && typeof v.textos === 'object' && !Array.isArray(v.textos)) {
@@ -74,12 +81,19 @@ export function fijarAjustesApp(valor: unknown) {
     }
   }
   const redes = Array.isArray(v.redes) ? v.redes.slice(0, MAX_REDES).map(limpiarRed).filter((r): r is Red => r != null) : [];
-  guardados = { apagadas, textos, redes };
+  const orden = Array.isArray(v.orden) ? [...new Set(v.orden.filter((x): x is IdFuncion => typeof x === 'string' && idsFuncion.has(x)))] : [];
+  guardados = { apagadas, textos, redes, orden };
   hayGuardados = true;
 }
 
 export const ajustesApp = (): AjustesApp => guardados;
 export const hayAjustesPropios = () => hayGuardados;
+
+/** Las funciones en el orden elegido; las que no figuran van al final en su orden original. */
+export function funcionesOrdenadas(orden: readonly IdFuncion[] = guardados.orden): IdFuncion[] {
+  const todas = FUNCIONES.map((f) => f.id);
+  return [...orden.filter((id) => todas.includes(id)), ...todas.filter((id) => !orden.includes(id))];
+}
 
 export const funcionActiva = (id: IdFuncion): boolean => !guardados.apagadas.includes(id);
 
@@ -110,6 +124,7 @@ export function validarRed(r: Partial<Red>): { red: Red } | { error: string } {
 /** Lo que se guarda: sin nada propio se borra la clave y vuelve todo al original. */
 export function valorGuardable(a: AjustesApp): AjustesApp | null {
   const textos = Object.fromEntries(Object.entries(a.textos).filter(([, v]) => v)) as Partial<Record<IdTexto, string>>;
-  if (!a.apagadas.length && !Object.keys(textos).length && !a.redes.length) return null;
-  return { apagadas: a.apagadas, textos, redes: a.redes };
+  const orden = a.orden.length && a.orden.join() !== FUNCIONES.map((f) => f.id).join() ? a.orden : [];
+  if (!a.apagadas.length && !Object.keys(textos).length && !a.redes.length && !orden.length) return null;
+  return { apagadas: a.apagadas, textos, redes: a.redes, orden };
 }

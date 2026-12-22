@@ -6,7 +6,7 @@ import { Carnet } from '../../components/Carnet';
 import { ContactosCeq } from '../../components/ContactosCeq';
 import { avisoCarnet } from '../../lib/textos-app';
 import type { ComponentProps } from 'react';
-import { funcionActiva, textoApp, type IdFuncion } from '../../lib/ajustes-app';
+import { funcionActiva, funcionesOrdenadas, textoApp, type IdFuncion } from '../../lib/ajustes-app';
 import { BarraProgreso } from '../../components/graficos';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
@@ -56,7 +56,7 @@ export default function Ceq() {
     misSugerencias.recargar();
     recargarResto();
   };
-  const servicios = SERVICIOS.filter((f) => funcionActiva(f.id));
+  const servicios = funcionesOrdenadas().flatMap((id) => SERVICIOS.filter((f) => f.id === id && funcionActiva(f.id)));
   const [sugerir, setSugerir] = useState(false);
   const [verMias, setVerMias] = useState(false);
   const mias = misSugerencias.datos ?? [];
