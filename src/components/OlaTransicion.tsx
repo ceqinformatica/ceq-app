@@ -21,16 +21,19 @@ const H = 90;
  * La de más arriba en la pila (zIndex mayor) es la más clara.
  */
 const CAPAS = [
-  { color: '#299DE1', tiempos: [0, 0.4, 0.62, 1] },
-  { color: '#8FCDF1', tiempos: [0.06, 0.45, 0.56, 0.88] },
-  { color: '#D6EBF9', tiempos: [0.12, 0.5, 0.5, 0.78] },
+  { tiempos: [0, 0.4, 0.62, 1] },
+  { tiempos: [0.06, 0.45, 0.56, 0.88] },
+  { tiempos: [0.12, 0.5, 0.5, 0.78] },
 ] as const;
 
 /** Borde de arriba (cresta) y de abajo (la misma onda al revés). */
 const ARRIBA = 'M0 62 C 90 6, 210 6, 310 44 S 500 92, 600 38 V 90 H 0 Z';
 const ABAJO = 'M0 0 H 600 V 52 C 500 4, 400 90, 300 48 S 100 4, 0 52 Z';
 
-export const OlaTransicion = memo(function OlaTransicion({ ola, activa }: { ola: Animated.Value; activa: boolean }) {
+/** Colores de las tres capas (la más intensa entra primero). Por defecto, celestes del acceso. */
+export const COLORES_OLA = ['#299DE1', '#8FCDF1', '#D6EBF9'] as const;
+
+export const OlaTransicion = memo(function OlaTransicion({ ola, activa, colores = COLORES_OLA }: { ola: Animated.Value; activa: boolean; colores?: readonly [string, string, string] }) {
   const { height: alto } = useWindowDimensions();
   const total = alto + 2 * H;
   return (
@@ -39,6 +42,7 @@ export const OlaTransicion = memo(function OlaTransicion({ ola, activa }: { ola:
       {activa && <View style={[StyleSheet.absoluteFill, { zIndex: 20 }]} pointerEvents="auto" />}
       {CAPAS.map((c, i) => {
         const [sube, cubre, sale, fuera] = c.tiempos;
+        const color = colores[i];
         // Con `cubre` = `sale` no hay tramo quieto: se repite el valor solo si hace falta un punto más.
         const entrada = cubre === sale ? [sube, cubre, fuera] : [sube, cubre, sale, fuera];
         const salida = cubre === sale ? [alto, -H, -total] : [alto, -H, -H, -total];
@@ -52,11 +56,11 @@ export const OlaTransicion = memo(function OlaTransicion({ ola, activa }: { ola:
             }}
           >
             <Svg width="100%" height={H} viewBox="0 0 600 90" preserveAspectRatio="none">
-              <Path d={ARRIBA} fill={c.color} />
+              <Path d={ARRIBA} fill={color} />
             </Svg>
-            <View style={{ flex: 1, backgroundColor: c.color }} />
+            <View style={{ flex: 1, backgroundColor: color }} />
             <Svg width="100%" height={H} viewBox="0 0 600 90" preserveAspectRatio="none">
-              <Path d={ABAJO} fill={c.color} />
+              <Path d={ABAJO} fill={color} />
             </Svg>
           </Animated.View>
         );

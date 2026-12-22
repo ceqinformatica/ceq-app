@@ -6,15 +6,17 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { alFallarSalida, recibirEnlacePin } from '../lib/auth';
-import { AppState, Platform, View } from 'react-native';
+import { Animated, AppState, Easing, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { Bloqueo } from '../components/Bloqueo';
 import { Recorrido } from '../components/Recorrido';
 import { Arranque } from '../components/Arranque';
+import { movimientoReducido } from '../components/movimiento';
+import { COLORES_OLA, OlaTransicion } from '../components/OlaTransicion';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
 import { configurarNotificaciones, registrarEsteCelular, rutaDeNotificacion } from '../lib/notificaciones';
-import { fondos } from '../tema';
+import { esquemaActual, fondos } from '../tema';
 import { useAjustesReglamento } from '../datos/reglamento';
 import { RecorridoProvider } from '../context/RecorridoProvider';
 import { TemaProvider, useCargarPreferenciaTema, useTema } from '../context/TemaProvider';
@@ -85,7 +87,62 @@ function useNotificaciones(uid: string | null, lista: boolean) {
   }, [lista]);
 }
 
+/**
+ * Del arranque a la app con el mismo efecto del acceso: cuando la sesión está lista (y la
+ * animación de arranque se vio un momento), una cortina de ondas sube y tapa el arranque, se
+ * monta la app y las ondas se van. Así las transiciones funcionan desde que la app empieza a cargar.
+ */
 function Navegacion() {
+  const { cargando } = useSesion();
+  const [arranqueVisto, setArranqueVisto] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setArranqueVisto(true), DURACION_ARRANQUE);
+    return () => clearTimeout(t);
+  }, []);
+  const listo = !cargando && arranqueVisto;
+  // 'arranque' → 'app' (ya tapado, se monta la app) → 'fin' (la cortina ya se fue).
+  const [fase, setFase] = useState<'arranque' | 'app' | 'fin'>('arranque');
+  const ola = useRef(new Animated.Value(0)).current;
+  const vivo = useRef(true);
+  useEffect(() => {
+    vivo.current = true;
+    return () => {
+      vivo.current = false;
+      ola.stopAnimation();
+    };
+  }, [ola]);
+  useEffect(() => {
+    if (!listo || fase !== 'arranque') return;
+    if (movimientoReducido()) {
+      setFase('fin');
+      return;
+    }
+    const nativo = Platform.OS !== 'web';
+    const curva = Easing.bezier(0.4, 0, 0.2, 1);
+    Animated.timing(ola, { toValue: 0.5, duration: 420, easing: curva, useNativeDriver: nativo }).start(({ finished }) => {
+      if (!finished || !vivo.current) return;
+      setFase('app');
+      // Dos cuadros de espera: que la app ya esté dibujada cuando la cortina empiece a irse.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!vivo.current) return;
+        Animated.timing(ola, { toValue: 1, duration: 480, easing: curva, useNativeDriver: nativo }).start(() => {
+          if (vivo.current) setFase('fin');
+        });
+      }));
+    });
+  }, [listo, fase, ola]);
+  const oscuro = esquemaActual() === 'oscuro';
+  return (
+    <View style={{ flex: 1 }}>
+      {fase === 'arranque' ? <Arranque /> : <NavegacionInterna arranqueVisto />}
+      {fase !== 'fin' && <OlaTransicion ola={ola} activa colores={oscuro ? COLORES_OLA_OSCURO : COLORES_OLA} />}
+    </View>
+  );
+}
+
+const COLORES_OLA_OSCURO = ['#2878A8', '#163248', '#0A1620'] as const;
+
+function NavegacionInterna({ arranqueVisto }: { arranqueVisto: boolean }) {
   const { fijarSoloClaro } = useTema();
   const { cargando, sesion, perfil, errorPerfil, bloqueado, recargarPerfil } = useSesion();
   // Acceso (sin sesión) y bloqueo van siempre en claro, como la maqueta. Antes de dibujar, para que no parpadee.
@@ -93,11 +150,6 @@ function Navegacion() {
   useLayoutEffect(() => {
     fijarSoloClaro(soloClaro);
   }, [soloClaro, fijarSoloClaro]);
-  const [arranqueVisto, setArranqueVisto] = useState(false);
-  useEffect(() => {
-    const t = setTimeout(() => setArranqueVisto(true), DURACION_ARRANQUE);
-    return () => clearTimeout(t);
-  }, []);
   // Recién con las pantallas montadas (después del arranque) se puede abrir la de una notificación.
   useAjustesReglamento(sesion?.user.id ?? null);
   useNotificaciones(sesion?.user.id ?? null, !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id));
