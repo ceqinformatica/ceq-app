@@ -1920,6 +1920,30 @@ select pg_temp.debe_ser('Beto no cambia el formato de un aviso', pg_temp.filas($
 reset role;
 delete from public.avisos where id = '60000000-0000-0000-0000-0000000000f1';
 
+-- Fotos de avisos sin uso ----------------------------------------------
+-- Se simula un almacenamiento mínimo (el stub no trae Storage) para probar qué fotos se consideran sin uso.
+create schema if not exists storage;
+create table storage.objects (bucket_id text, name text, created_at timestamptz default now());
+grant usage on schema storage to authenticated;
+grant select on storage.objects to authenticated;
+insert into storage.objects (bucket_id, name, created_at) values
+  ('avisos', 'usada-portada.jpg', now() - interval '3 days'),
+  ('avisos', 'usada-en-contenido.jpg', now() - interval '3 days'),
+  ('avisos', 'suelta.jpg', now() - interval '3 days'),
+  ('avisos', 'reciente.jpg', now()),
+  ('ventanas', 'otra-cosa.jpg', now() - interval '3 days');
+insert into public.avisos (id, titulo, cuerpo, imagen_url, publicado, contenido) values
+  ('60000000-0000-0000-0000-0000000000f2', 'Oculto con fotos', 'x', 'https://p.supabase.co/storage/v1/object/public/avisos/usada-portada.jpg', false,
+   '{"v":1,"bloques":[{"t":"imagen","url":"https://p.supabase.co/storage/v1/object/public/avisos/usada-en-contenido.jpg"}]}');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('solo la foto suelta y vieja se considera sin uso', (select count(*) from public.fotos_aviso_sin_uso() n where n = 'suelta.jpg'), 1);
+select pg_temp.debe_ser('las usadas, las recientes y las de otro bucket no', (select count(*) from public.fotos_aviso_sin_uso()), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('Beto no pide las fotos sin uso', 'select * from public.fotos_aviso_sin_uso()');
+reset role;
+delete from public.avisos where id = '60000000-0000-0000-0000-0000000000f2';
+drop schema storage cascade;
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

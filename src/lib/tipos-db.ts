@@ -275,6 +275,7 @@ export type Database = {
       es_admin: { Args: Record<string, never>; Returns: boolean };
       registrar_dispositivo: { Args: { p_token: string; p_plataforma?: string | null }; Returns: undefined };
       alcance_notificacion: { Args: { p_carrera?: string | null }; Returns: number };
+      fotos_aviso_sin_uso: { Args: Record<string, never>; Returns: string[] };
       resumen_admin: { Args: Record<string, never>; Returns: ResumenAdmin };
       verificar_carnet: { Args: { p_texto: string }; Returns: VerificacionCarnet };
       renovar_codigo_carnet: { Args: { p_socio: string }; Returns: string };

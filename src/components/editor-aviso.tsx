@@ -6,8 +6,9 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { useRef, useState } from 'react';
 import { Image, Pressable, Text, TextInput, View } from 'react-native';
-import { alternarNegrita, COLORES_AVISO, MAX_BLOQUES, MAX_IMAGENES, MAX_TEXTO_BLOQUE, moverBloque, PALETA_AVISO, type BloqueAviso, type ColorAviso } from '../lib/aviso-formato';
+import { alternarNegrita, COLORES_AVISO, MAX_BLOQUES, MAX_FOTO_ORIGINAL, MAX_IMAGENES, MAX_TEXTO_BLOQUE, moverBloque, PALETA_AVISO, type BloqueAviso, type ColorAviso } from '../lib/aviso-formato';
 import { subirImagenAviso } from '../datos/ventanas';
+import { prepararFotoAviso } from '../datos/foto-aviso';
 import { conSelectorPropio } from '../lib/selector-propio';
 import { textoError } from '../lib/errores';
 import { colores, crearEstilos, esquemaActual, espacio, fondos, fuentes, radio, texto } from '../tema';
@@ -71,11 +72,13 @@ export function EditorAviso({ bloques, onCambio, onError, onOcupado }: { bloques
     const r = await conSelectorPropio(() => DocumentPicker.getDocumentAsync({ type: ['image/jpeg', 'image/png', 'image/webp'], copyToCacheDirectory: true, multiple: false }));
     if (r.canceled || !r.assets?.[0]) return null;
     const a = r.assets[0];
-    if (a.size && a.size > MAX_FOTO) {
-      onError('La foto pesa más de 3 MB. Elegí una más liviana (por ejemplo, una captura de pantalla en vez de la original).');
+    if (a.size && a.size > MAX_FOTO_ORIGINAL) {
+      onError('Esa foto es demasiado pesada (más de 40 MB). Elegí otra.');
       return null;
     }
-    return subirImagenAviso(a.uri, a.mimeType ?? undefined);
+    // Se achica en el teléfono (hasta 1600 px y menos de 3 MB): no hace falta que la persona la prepare.
+    const f = await prepararFotoAviso(a.uri, MAX_FOTO);
+    return subirImagenAviso(f.uri, f.tipo);
   };
 
   const agregar = async (t: BloqueAviso['t']) => {
@@ -235,7 +238,7 @@ export function EditorAviso({ bloques, onCambio, onError, onOcupado }: { bloques
           <Chip key={t.t} texto={t.t === 'imagen' && subiendo ? 'Subiendo…' : t.nombre} icono={t.icono} etiqueta={`Agregar ${t.nombre}: ${t.ayuda}`} onPress={subiendo ? undefined : () => void agregar(t.t)} />
         ))}
       </View>
-      <Text style={e.nota}>Las fotos pesan hasta 3 MB (JPG, PNG o WebP). Se ven bien en el celular y en modo oscuro.</Text>
+      <Text style={e.nota}>Elegí la foto tal cual está en el teléfono: la app la achica sola antes de subirla.</Text>
 
       {bloques.length > 0 && (
         <>

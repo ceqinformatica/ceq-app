@@ -224,3 +224,15 @@ export function alternarNegrita(texto: string, desde: number, hasta: number): { 
   }
   return { texto: `${texto.slice(0, a)}**${limpio}**${texto.slice(b)}`, desde: a, hasta: a + limpio.length + 4 };
 }
+
+/** Lado más largo de una foto de aviso: alcanza de sobra para un celular y pesa una fracción. */
+export const LADO_MAX_FOTO = 1600;
+/** Foto que se acepta del teléfono antes de achicarla (las de cámara pesan 3 a 12 MB). */
+export const MAX_FOTO_ORIGINAL = 40 * 1024 * 1024;
+
+/** Tamaño al que hay que achicar una foto (null si ya entra). Conserva la proporción. */
+export function tamanoAchicado(ancho: number, alto: number, max = LADO_MAX_FOTO): { width: number; height: number } | null {
+  if (!(ancho > 0) || !(alto > 0) || Math.max(ancho, alto) <= max) return null;
+  const f = max / Math.max(ancho, alto);
+  return { width: Math.max(1, Math.round(ancho * f)), height: Math.max(1, Math.round(alto * f)) };
+}
