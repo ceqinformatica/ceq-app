@@ -47,9 +47,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash-icon.png",
-          "imageWidth": 180,
-          "backgroundColor": "#EAF4FA"
+          "image": "./assets/logo-ceq.png",
+          "imageWidth": 100,
+          "backgroundColor": "#CDE7F8"
         }
       ],
       [

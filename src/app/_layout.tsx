@@ -2,15 +2,16 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, us
 import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { alFallarSalida, recibirEnlacePin } from '../lib/auth';
-import { AppState, Platform, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { EntradaPortal, InicioVisible } from '../components/EntradaPortal';
 import { Bloqueo } from '../components/Bloqueo';
 import { Recorrido } from '../components/Recorrido';
-import { Arranque } from '../components/Arranque';
+import { Arranque, ArranqueActivo } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
 import { configurarNotificaciones, registrarEsteCelular, rutaDeNotificacion } from '../lib/notificaciones';
@@ -85,9 +86,9 @@ function useNotificaciones(uid: string | null, lista: boolean) {
   }, [lista]);
 }
 
-function Navegacion() {
+function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   const { fijarSoloClaro } = useTema();
-  const { cargando, sesion, perfil, errorPerfil, bloqueado, recargarPerfil } = useSesion();
+  const { cargando, sesion, perfil, perfilPendiente, errorPerfil, bloqueado, recargarPerfil } = useSesion();
   // Acceso (sin sesión) y bloqueo van siempre en claro, como la maqueta. Antes de dibujar, para que no parpadee.
   const soloClaro = !cargando && (!sesion || bloqueado);
   useLayoutEffect(() => {
@@ -100,14 +101,45 @@ function Navegacion() {
   }, []);
   // Recién con las pantallas montadas (después del arranque) se puede abrir la de una notificación.
   useAjustesReglamento(sesion?.user.id ?? null);
-  useNotificaciones(sesion?.user.id ?? null, !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id));
+  useNotificaciones(sesion?.user.id ?? null, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id));
+
+  const [inicioVisible, setInicioVisible] = useState(false);
+  const mostrarInicio = useCallback(() => setInicioVisible(true), []);
+  const desdeAcceso = useRef(false);
+  const [revelando, setRevelando] = useState(false);
+  const terminar = useCallback(() => setRevelando(false), []);
+  useLayoutEffect(() => {
+    if (cargando || !recursosListos) return;
+    if (!sesion || bloqueado || (errorPerfil && !perfilPendiente)) {
+      setInicioVisible(false);
+      desdeAcceso.current = !sesion;
+      setRevelando(false);
+    } else if (desdeAcceso.current) {
+      desdeAcceso.current = false;
+      setRevelando(true);
+    }
+  }, [cargando, recursosListos, sesion, bloqueado, errorPerfil, perfilPendiente]);
+
+  // Una notificación o enlace puede abrir otra ruta sin montar Inicio.
+  useEffect(() => {
+    if (!revelando || perfilPendiente || inicioVisible || !perfil?.plan_id) return;
+    const limite = setTimeout(mostrarInicio, 1100);
+    return () => clearTimeout(limite);
+  }, [revelando, perfilPendiente, inicioVisible, perfil?.plan_id, mostrarInicio]);
 
   // La animación de arranque se ve al menos un momento, aunque la sesión cargue al toque.
-  if (cargando || !arranqueVisto) return <Arranque />;
+  const carga = (
+    <View key="carga" style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+      <Arranque />
+    </View>
+  );
+  if (!recursosListos || cargando || (!arranqueVisto && sesion)) {
+    return <ArranqueActivo.Provider value={true}>{carga}</ArranqueActivo.Provider>;
+  }
   if (sesion && bloqueado) return <Bloqueo />;
 
   // Sin perfil por un error de red: reintentar en vez de mandar al onboarding.
-  if (sesion && !perfil && errorPerfil) {
+  if (sesion && !perfil && errorPerfil && !perfilPendiente) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: fondos.fondo }}>
         <EstadoVacio icono="cloud-offline-outline" titulo="Sin conexión" texto="No pudimos cargar tu perfil y este celular no tiene uno guardado de tu cuenta. Volvemos a probar solos cada tanto; también podés tocar Reintentar." />
@@ -124,16 +156,17 @@ function Navegacion() {
   // ser auth/pin, y quedaba en blanco.
   const inicio = !sesion ? '/login' : conCarrera ? '/' : '/onboarding';
   return (
-    <>
+    <ArranqueActivo.Provider value={!arranqueVisto}>
+    <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: 'slide_from_right' }}>
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && !conCarrera} redirectTo={inicio}>
-        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && conCarrera} redirectTo={inicio}>
-        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
         <Stack.Screen name="perfil" />
         <Stack.Screen name="cambiar-plan" />
         <Stack.Screen name="pin" />
@@ -164,9 +197,14 @@ function Navegacion() {
       {/* Enlace del correo "¿Olvidaste tu contraseña?" (con o sin sesión) y Cambiar contraseña. */}
       <Stack.Screen name="auth/restablecer" />
     </Stack>
+    </InicioVisible.Provider>
     {/* Ventanitas de bienvenida: la primera vez que la cuenta entra (o al pedirlo desde el perfil). */}
     {conCarrera && <Recorrido />}
-    </>
+    {!arranqueVisto && carga}
+    {sesion && arranqueVisto && (revelando || perfilPendiente) && (
+      <EntradaPortal esperando={perfilPendiente || (conCarrera && !inicioVisible)} terminar={terminar} />
+    )}
+    </ArranqueActivo.Provider>
   );
 }
 
@@ -184,18 +222,20 @@ export default function RootLayout() {
   const listo = (fuentesListas || Boolean(errorFuentes)) && tema.lista;
 
   useEffect(() => {
-    if (listo) SplashScreen.hideAsync().catch(() => {});
-  }, [listo]);
+    if (!tema.lista) return;
+    const cuadro = requestAnimationFrame(() => SplashScreen.hideAsync().catch(() => {}));
+    return () => cancelAnimationFrame(cuadro);
+  }, [tema.lista]);
 
-  if (!listo) return null;
+  if (!tema.lista) return null;
 
   return (
     <SafeAreaProvider>
       <TemaProvider inicial={tema.inicial}>
         <SesionProvider>
-          <StatusBar style="light" />
+          <StatusBar style="dark" />
           <RecorridoProvider>
-            <Navegacion />
+            <Navegacion recursosListos={listo} />
           </RecorridoProvider>
         </SesionProvider>
       </TemaProvider>

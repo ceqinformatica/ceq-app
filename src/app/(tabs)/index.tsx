@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { ZONA_HORIZONTAL } from '../../lib/deslizar-pestanas';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -9,6 +9,7 @@ import { Columnas } from '../../components/disposicion';
 import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
 import { BarraProgreso } from '../../components/graficos';
 import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
+import { InicioVisible } from '../../components/EntradaPortal';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
 import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diaSemanaHoy, diasHasta, fechaCorta, hora, horaDe, partesFecha } from '../../datos/agenda';
@@ -67,6 +68,7 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
 }
 
 export default function Inicio() {
+  const mostrarInicio = useContext(InicioVisible);
   useTema();
   const { perfil, sesion } = useSesion();
   const { vistos, marcarVisto } = useExamenesVistos(sesion?.user.id);
@@ -91,7 +93,7 @@ export default function Inicio() {
     >
       {/* Progreso de carrera */}
       <Tarjeta estilo={[est.avance, { marginTop: -espacio.xl }]} onPress={() => router.navigate('/carrera')} etiqueta="Ver mi carrera">
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
+        <View onLayout={mostrarInicio} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
           <View style={est.avanceIcono}><Ionicons name="school-outline" size={24} color={colores.blanco} /></View>
           <Text style={est.avanceTitulo}>Avance de carrera</Text>
           <Ionicons name="arrow-forward" size={22} color={colores.blanco} />

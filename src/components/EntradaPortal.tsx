@@ -1,0 +1,62 @@
+import { createContext, useEffect, useRef } from 'react';
+import { ActivityIndicator, Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { cieloCEQ, Emblema } from './Arranque';
+import { useDisposicion } from './disposicion';
+import { useReducido } from './movimiento';
+import { espacio, fuentes } from '../tema';
+
+export const InicioVisible = createContext<(() => void) | undefined>(undefined);
+
+const nativo = Platform.OS !== 'web';
+
+// Permanece sobre el navegador mientras se resuelve el perfil de la cuenta nueva.
+// La pantalla de destino se monta debajo antes de empezar a descubrirla.
+export function EntradaPortal({ esperando, terminar }: { esperando: boolean; terminar: () => void }) {
+  const { width, height, fontScale } = useWindowDimensions();
+  const { top } = useSafeAreaInsets();
+  const { anchoMaximo } = useDisposicion();
+  const reducido = useReducido();
+  const paso = useRef(new Animated.Value(0)).current;
+  const borde = Math.max(0, (width - (anchoMaximo || width)) / 2);
+  const origen = top + 203 + Math.max(0, fontScale - 1) * 240 + (width < 370 ? 40 : 0);
+  const destino = borde + espacio.l + 15 - width / 2;
+  useEffect(() => {
+    if (esperando) return;
+    if (reducido) { terminar(); return; }
+    const salida = Animated.timing(paso, {
+      toValue: 1, duration: 690, easing: Easing.bezier(.38, 0, .18, 1), useNativeDriver: nativo,
+    });
+    const id = requestAnimationFrame(() => salida.start(({ finished }) => { if (finished) terminar(); }));
+    return () => { cancelAnimationFrame(id); salida.stop(); };
+  }, [paso, esperando, reducido, terminar]);
+  const curva = (inputRange: number[], outputRange: number[]) =>
+    paso.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });
+  return (
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal accessible
+      accessibilityRole="progressbar" accessibilityLabel="Abriendo Portal CEQ">
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: cieloCEQ,
+        opacity: curva([0, .15, .7], [1, 1, 0]) }]} />
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: origen, height,
+        backgroundColor: '#F9FDFF', borderTopLeftRadius: 38, borderTopRightRadius: 38,
+        transform: [{ translateY: curva([0, .12, .95], [0, -5, height]) }] }}>
+        {esperando && <ActivityIndicator color="#1A7BB8" style={{ marginTop: 48 }} />}
+      </Animated.View>
+      <Animated.View style={{ position: 'absolute', width: '100%', top: origen - 84,
+        alignItems: 'center', opacity: curva([0, .35], [1, 0]),
+        transform: [{translateY: curva([0, .5], [0, -22])}] }}>
+        <Text style={{ fontFamily: fuentes.bold, fontSize: 25, color: '#0F5F94' }}>Abriendo Portal CEQ</Text>
+        <View style={{ height: 4, width: 78, borderRadius: 2, marginTop: 14, backgroundColor: '#1A7BB8' }} />
+      </Animated.View>
+      <Animated.View style={{ position: 'absolute', top: top + 12, alignSelf: 'center',
+        opacity: curva([0, .82, 1], [1, 1, 0]),
+        transform: [
+          { translateX: curva([0, .94], [0, destino]) },
+          { translateY: curva([0, .3, .94], [0, 5, espacio.s + 22 - 62]) },
+          { scale: curva([0, .2, .94], [.59, .65, .22]) },
+        ] }}>
+        <Emblema />
+      </Animated.View>
+    </View>
+  );
+}

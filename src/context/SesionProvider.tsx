@@ -29,6 +29,7 @@ const BLOQUEO_TRAS_SEGUNDOS = 60;
 
 interface SesionCtx {
   cargando: boolean;
+  perfilPendiente: boolean;
   sesion: Session | null;
   perfil: Perfil | null;
   /** Error al leer el perfil (por ejemplo sin internet). Mientras haya error no se manda al onboarding. */
@@ -49,6 +50,7 @@ interface SesionCtx {
 const Ctx = createContext<SesionCtx | null>(null);
 
 export function SesionProvider({ children }: { children: ReactNode }) {
+  const [cuentaPendiente, setCuentaPendiente] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [sesion, setSesion] = useState<Session | null>(null);
   const [perfil, setPerfil] = useState<Perfil | null>(null);
@@ -161,9 +163,13 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       const aplicar = (bloquear: boolean) => {
         if (uidSesion.current !== uid) return; // mientras tanto cambió otra vez
         if (bloquear) setBloqueado(true);
+        if (entro || !uid) setCuentaPendiente(uid);
         setSesion(nueva);
         if (!nueva) setBloqueado(false);
-        cargarPerfil(uid ?? undefined);
+        const lectura = cargarPerfil(uid ?? undefined);
+        if (entro) void lectura.finally(() => {
+          if (uidSesion.current === uid) setCuentaPendiente(null);
+        });
       };
       if (entro) {
         // Otros avisos de la misma cuenta (p. ej. TOKEN_REFRESHED) esperan esta comprobación.
@@ -291,7 +297,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <Ctx.Provider value={{ cargando, sesion, perfil, errorPerfil, bloqueado, desbloquear, desbloquearConPin, abrirConPinNuevo, recargarPerfil, actualizarPerfil }}>
+    <Ctx.Provider value={{ cargando, perfilPendiente: !!cuentaPendiente && cuentaPendiente === sesion?.user.id, sesion, perfil, errorPerfil, bloqueado, desbloquear, desbloquearConPin, abrirConPinNuevo, recargarPerfil, actualizarPerfil }}>
       {children}
     </Ctx.Provider>
   );

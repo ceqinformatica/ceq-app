@@ -1,85 +1,77 @@
-/**
- * Pantalla de arranque (la animación que mandó Josie): el logo del CEQ,
- * "Portal" con una línea, "CEQ" grande y una barrita que va y viene
- * debajo con "Cargando…". Se ve mientras se abre la sesión.
- */
-import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Text, View, type LayoutChangeEvent } from 'react-native';
-import { esquemaActual, fuentes } from '../tema';
-import { movimientoReducido } from './movimiento';
+import { createContext, useEffect, useRef } from 'react';
+import { Animated, Easing, Image, useWindowDimensions, Platform, Text, View } from 'react-native';
+import { movimientoReducido, useReducido } from './movimiento';
+import { fuentes } from '../tema';
 import { logoCeq } from './ui';
 
-/** Colores del arranque (tomados del GIF), con su versión para el tema oscuro. */
-function paleta() {
-  return esquemaActual() === 'oscuro'
-    ? { fondo: '#0A1620', texto: '#D0E9F9', suave: '#8CCDF2', linea: '#2A7FB0', riel: '#163248', barra: '#8FD0F3' }
-    : { fondo: '#EAF4FA', texto: '#153D62', suave: '#2C4F72', linea: '#8DC3E3', riel: '#CFE3F0', barra: '#2F7BAA' };
+// La ruta de acceso se prepara debajo del arranque para evitar un cuadro vacío.
+export const ArranqueActivo = createContext(false);
+export const cieloCEQ = '#CDE7F8';
+const nativo = Platform.OS !== 'web';
+
+export function Emblema() {
+  return <Image accessibilityLabel="Logo del CEQ" source={logoCeq} style={{ width: 100, height: 100 }} />;
 }
 
-/** Ancho de la barrita que se mueve, en proporción al riel. */
-const PROPORCION = 0.32;
+export function Marca({ progreso }: { progreso?: Animated.Value }) {
+  const { width } = useWindowDimensions();
+  const size = Math.min(58, width * .152);
+  return <View accessible accessibilityRole="header" accessibilityLabel="Portal CEQ"
+    style={{ flexDirection: 'row', justifyContent: 'center', overflow: 'hidden' }}>
+    {Array.from('PortalCEQ').map((letra, i) => {
+      const inicio = .08 + i * .068;
+      return <Animated.Text allowFontScaling={false} key={i} style={{
+        fontFamily: fuentes.bold, fontSize: size, lineHeight: size * 1.24, letterSpacing: -size * .055,
+        marginLeft: i === 6 ? 12 : 0, color: i < 6 ? '#0F5F94' : '#187CB7',
+        transform: progreso ? [{ translateY: progreso.interpolate({
+          inputRange: [inicio, inicio + .24, inicio + .35], outputRange: [size * 1.3, -3, 0], extrapolate: 'clamp',
+        }) }] : [],
+      }}>{letra}</Animated.Text>;
+    })}
+  </View>;
+}
 
 export function Arranque() {
-  const c = paleta();
-  const quieto = movimientoReducido();
-  const entrada = useRef(new Animated.Value(quieto ? 1 : 0)).current;
-  const vaiven = useRef(new Animated.Value(0)).current;
-  const [riel, setRiel] = useState(72);
-
+  const reducido = useReducido();
+  const entrada = useRef(new Animated.Value(movimientoReducido() ? 1 : 0)).current;
+  const barra = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (quieto) return;
-    Animated.timing(entrada, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    // La barrita va de izquierda a derecha y vuelve, sin parar.
-    const bucle = Animated.loop(
-      Animated.sequence([
-        Animated.timing(vaiven, { toValue: 1, duration: 750, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(vaiven, { toValue: 0, duration: 750, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]),
-    );
-    bucle.start();
-    return () => bucle.stop();
-  }, [quieto, entrada, vaiven]);
-
-  const ancho = riel * PROPORCION;
-  const desplazamiento = vaiven.interpolate({ inputRange: [0, 1], outputRange: [0, riel - ancho] });
-  const oscuro = esquemaActual() === 'oscuro';
+    if (reducido) {
+      entrada.setValue(1);
+      barra.setValue(0.5);
+      return;
+    }
+    const revelar = Animated.timing(entrada, {
+      toValue: 1, duration: 1080, easing: Easing.inOut(Easing.sin), useNativeDriver: nativo,
+    });
+    const paso = (toValue: number) => Animated.timing(barra, {
+      toValue, duration: 690, easing: Easing.inOut(Easing.sin), useNativeDriver: nativo, isInteraction: false,
+    });
+    const animacion = Animated.loop(Animated.sequence([paso(1), paso(0)]));
+    revelar.start();
+    animacion.start();
+    return () => {
+      revelar.stop();
+      animacion.stop();
+    };
+  }, [entrada, barra, reducido]);
 
   return (
-    <View
-      style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fondo }}
-      accessible
-      accessibilityRole="progressbar"
-      accessibilityLabel="Portal CEQ. Cargando"
-    >
-      <Animated.View
-        style={{
-          alignItems: 'center',
-          opacity: entrada,
-          transform: [{ scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
-        }}
-      >
-        {/* En el tema oscuro el logo va sobre un círculo blanco para que se vea. */}
-        <View style={oscuro ? { width: 92, height: 92, borderRadius: 46, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' } : undefined}>
-          <Image source={logoCeq} style={{ width: 72, height: 72 }} accessibilityIgnoresInvertColors />
+    <View style={{ flex: 1, backgroundColor: cieloCEQ, alignItems: 'center', justifyContent: 'center' }}
+      accessible accessibilityRole="progressbar" accessibilityLabel="Cargando Portal CEQ">
+      <Animated.View style={{ transform: [
+        { translateY: entrada.interpolate({ inputRange: [0, .5, 1], outputRange: [0, -76, -76] }) },
+        { scale: entrada.interpolate({ inputRange: [0, .55, 1], outputRange: [1, 1.22, 1.15] }) },
+      ] }}>
+        <Emblema />
+      </Animated.View>
+      <View style={{ position: 'absolute', top: '50%', width: '100%' }}><Marca progreso={entrada} /></View>
+      <Animated.View style={{ position: 'absolute', top: '50%', marginTop: 106, alignItems: 'center', opacity: entrada }}>
+        <View style={{ width: 114, height: 4, borderRadius: 2, overflow: 'hidden', backgroundColor: '#FFFFFFAA' }}>
+          <Animated.View style={{ width: 46, height: 4, backgroundColor: '#1A7BB8', borderRadius: 2,
+            transform: [{ translateX: barra.interpolate({ inputRange: [0, 1], outputRange: [0, 68] }) }] }} />
         </View>
-
-        <View style={{ marginTop: 10, alignItems: 'stretch' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Text style={{ fontFamily: fuentes.medium, fontSize: 15, color: c.suave }}>Portal</Text>
-            <View style={{ flex: 1, height: 1.5, backgroundColor: c.linea, borderRadius: 1 }} />
-          </View>
-          <Text style={{ fontFamily: fuentes.bold, fontSize: 46, lineHeight: 50, letterSpacing: -0.5, color: c.texto, marginTop: -2 }}>CEQ</Text>
-        </View>
-
-        <View
-          onLayout={(e: LayoutChangeEvent) => setRiel(e.nativeEvent.layout.width)}
-          style={{ width: 72, height: 4, borderRadius: 2, backgroundColor: c.riel, marginTop: 18, overflow: 'hidden' }}
-        >
-          <Animated.View
-            style={{ width: ancho, height: 4, borderRadius: 2, backgroundColor: c.barra, transform: [{ translateX: quieto ? (riel - ancho) / 2 : desplazamiento }] }}
-          />
-        </View>
-        <Text style={{ fontFamily: fuentes.regular, fontSize: 12.5, color: c.suave, marginTop: 8 }}>Cargando…</Text>
+        <Text style={{ color: '#0F5F94', fontSize: 14, marginTop: 12 }}>Cargando…</Text>
       </Animated.View>
     </View>
   );
