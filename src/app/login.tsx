@@ -155,12 +155,16 @@ export default function Login() {
     }, [modo]),
   );
 
+  const [intentosError, setIntentosError] = useState(0);
   const problema = problemaRegistro({ nombre, apellido, correoOk: correoValido(correo), clave, repetida }, CLAVE_MINIMA);
   // La diferencia entre las dos contraseñas ya se avisa debajo del campo.
   const noCoinciden = !!repetida && repetida !== clave;
 
   const crearCuenta = async () => {
-    if (problema) return setError(noCoinciden ? null : problema);
+    if (problema) {
+      setIntentosError((n) => n + 1);
+      return setError(noCoinciden ? null : problema);
+    }
     setCargando('correo');
     setError(null);
     setInfo(null);
@@ -200,9 +204,9 @@ export default function Login() {
             <View style={[est.pie, { paddingBottom: insets.bottom + espacio.xl }]}>
               <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: espacio.s }}>
                 {avisoConfig}
-                <Aparecer retraso={380} distancia={20}><Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} /></Aparecer>
-                <Aparecer retraso={460} distancia={20}><Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} /></Aparecer>
-                <Aparecer retraso={540} distancia={12}><EnlacesLegales /></Aparecer>
+                <Aparecer retraso={260} distancia={20}><Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} /></Aparecer>
+                <Aparecer retraso={320} distancia={20}><Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} /></Aparecer>
+                <Aparecer retraso={380} distancia={12}><EnlacesLegales /></Aparecer>
               </View>
             </View>
           </View>
@@ -385,15 +389,15 @@ export default function Login() {
             <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
               <Ionicons name="arrow-back" size={24} color={colores.marinoOscuro} />
             </Pressable>
-            <Aparecer retraso={380} distancia={14}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
-            <Aparecer retraso={440} distancia={14}><Text style={est.sub}>{sub}</Text></Aparecer>
+            <Aparecer retraso={140} distancia={14}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
+            <Aparecer retraso={200} distancia={14}><Text style={est.sub}>{sub}</Text></Aparecer>
           </View>
           <View style={{ flexGrow: 1, backgroundColor: fondos.superficieBlanca }}>
             <View style={[est.cuerpo, { paddingBottom: insets.bottom + espacio.xl }]}>
               <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
                 {avisoConfig}
-                <Aparecer retraso={420} distancia={28}>
-                  <Sacudir disparo={error}>{cuerpo}</Sacudir>
+                <Aparecer retraso={180} distancia={28}>
+                  <Sacudir disparo={error ? `${intentosError}|${error}` : noCoinciden ? `${intentosError}|nc` : null}>{cuerpo}</Sacudir>
                 </Aparecer>
                 <EnlacesLegales />
               </View>

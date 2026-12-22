@@ -27,7 +27,7 @@ export const movimientoReducido = () => reducido;
  * asíncrona, así que una pantalla que ya empezó a animar se detiene y
  * queda en su lugar en cuanto se sabe que hay que reducir el movimiento.
  */
-function useReducido() {
+export function useReducido() {
   const [r, setR] = useState(reducido);
   useEffect(() => {
     let vivo = true;
