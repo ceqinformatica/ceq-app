@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
 import type { VentanaDb } from '../lib/tipos-db';
 import type { Vistas } from '../lib/ventanas';
+import { liberarFotosSinUso } from './admin';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 
@@ -37,10 +38,12 @@ export async function guardarVentana(id: string | null, v: VentanaNueva): Promis
   if (id) {
     const { error } = await supabase.from('ventanas').update(v).eq('id', id);
     lanzar(error);
+    void liberarFotosSinUso();
     return id;
   }
   const { data, error } = await supabase.from('ventanas').insert(v).select('id').single();
   lanzar(error);
+  void liberarFotosSinUso();
   return data!.id;
 }
 
@@ -51,6 +54,7 @@ export async function borrarVentana(id: string) {
   }
   const { error } = await supabase.from('ventanas').delete().eq('id', id);
   lanzar(error);
+  void liberarFotosSinUso();
 }
 
 /** Sube una imagen elegida del teléfono a un bucket público y devuelve su enlace. */

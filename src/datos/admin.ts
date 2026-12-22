@@ -95,10 +95,12 @@ export async function guardarAviso(id: string | null, aviso: AvisoNuevo): Promis
   if (id) {
     const { error } = await supabase.from('avisos').update(aviso).eq('id', id);
     lanzar(errorFormato(error));
+    void liberarFotosSinUso();
     return id;
   }
   const { data, error } = await supabase.from('avisos').insert(aviso).select('id').single();
   lanzar(errorFormato(error));
+  void liberarFotosSinUso();
   return data!.id;
 }
 
@@ -109,6 +111,25 @@ export async function borrarAviso(id: string) {
   }
   const { error } = await supabase.from('avisos').delete().eq('id', id);
   lanzar(error);
+  void liberarFotosSinUso();
+}
+
+/**
+ * Borra del almacenamiento las fotos de avisos que ya ningún aviso usa (reemplazadas, sacadas o de
+ * un aviso borrado). La base decide cuáles: solo las que no aparecen en ningún aviso (publicado,
+ * programado u oculto) y llevan 7 días o más sin uso (así no se toca una foto que otro admin está por guardar).
+ * Es una limpieza de segundo plano: si falla, no molesta a quien guarda.
+ */
+export async function liberarFotosSinUso(): Promise<number> {
+  if (MODO_DEMO) return 0;
+  try {
+    const { data, error } = await supabase.rpc('fotos_aviso_sin_uso');
+    if (error || !data?.length) return 0;
+    const { error: e2 } = await supabase.storage.from('avisos').remove(data as string[]);
+    return e2 ? 0 : data.length;
+  } catch {
+    return 0;
+  }
 }
 
 /** Estado de la notificación de un aviso (enviada, programada…). */

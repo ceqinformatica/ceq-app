@@ -46,6 +46,7 @@ export const RPC_SIN_CAMBIOS_VISIBLES: ReadonlySet<string> = new Set([
   'asistente_resumen',
   'buscar_estudiantes',
   'es_admin_original',
+  'fotos_aviso_sin_uso',
   'listar_admins_originales',
   'listar_estudiantes',
   'listar_invitaciones_admin',

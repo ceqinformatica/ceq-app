@@ -120,3 +120,11 @@ test('un aviso viejo con muchos párrafos o casi 5000 letras se puede volver a g
   const casi = desdeTextoPlano('palabra '.repeat(625).trim());
   assert.equal(validarContenido(casi), null);
 });
+
+test('tamanoAchicado conserva la proporción y no agranda', async () => {
+  const { tamanoAchicado } = await import('../aviso-formato.ts');
+  assert.equal(tamanoAchicado(1000, 800), null);
+  assert.deepEqual(tamanoAchicado(4000, 3000), { width: 1600, height: 1200 });
+  assert.deepEqual(tamanoAchicado(3000, 4000), { width: 1200, height: 1600 });
+  assert.equal(tamanoAchicado(0, 10), null);
+});
