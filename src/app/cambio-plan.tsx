@@ -35,6 +35,9 @@ export default function CambioDePlan() {
   useEffect(() => {
     setMarcadas([]);
     setPropias([]);
+  }, [carrera, par?.origen, par?.destino]);
+
+  useEffect(() => {
     setPlan(null);
     setFalloPlan(false);
     if (!carrera || !par) return;
@@ -141,7 +144,7 @@ export default function CambioDePlan() {
                     <Text style={s.filaDetalle}>{marcadas.length ? 'No hay reconocimientos para lo que marcaste.' : 'Todavía no marcaste ninguna materia de la lista.'}</Text>
                   )}
 
-                  <Seccion>{`Podrías cursar en el plan ${par.destino} (${resultado.habilitadas.length})`}</Seccion>
+                  <Seccion>{`Podrías cursar en el plan ${par.destino}${plan?.hay ? ` (${resultado.habilitadas.length})` : ''}`}</Seccion>
                   {falloPlan ? (
                     <>
                       <Mensaje tipo="error" texto="No pudimos cargar la malla del plan nuevo. Revisá tu conexión." />
@@ -165,14 +168,14 @@ export default function CambioDePlan() {
                   )}
                   {plan?.hay && (
                     <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>
-                      {`Se calcula solo por correlativas: el reglamento, los cupos y las optativas exigidas también cuentan. ${resultado.sinCorrelativas.length ? `No se listan las materias que no tienen correlativas, que se pueden cursar igual: ${resultado.sinCorrelativas.map((m) => m.nombre).join(', ')}.` : ''}`}
+                      {`Se calcula solo por correlativas: el reglamento, los cupos y las optativas exigidas también cuentan. ${resultado.sinCorrelativas.length ? `No se listan las materias que no tienen correlativas, que se pueden cursar igual: ${resultado.sinCorrelativas.map((m) => (m.optativa ? `${m.nombre} (optativa)` : m.nombre)).join(', ')}.` : ''}`}
                     </Text>
                   )}
                   {plan?.hay && resultado.sinEmparejar.length > 0 && (
                     <Mensaje tipo="info" texto={`No pudimos emparejar con la malla cargada: ${resultado.sinEmparejar.join(', ')}. Pueden habilitar otras materias que acá no se ven.`} />
                   )}
 
-                  {resultado.enFilaCompuesta.map((c) => (
+                  {resultado.enFilaCompuesta.filter((c) => !marcadas.includes(c.fila)).map((c) => (
                     <Mensaje key={c.escrita} tipo="info" texto={`"${c.escrita}" aparece en la tabla como "${c.fila}". Se reconoce solo si aprobaste todo lo que dice esa fila: si es así, marcala en la lista de arriba.`} />
                   ))}
                   {resultado.sinEquivalencia.length > 0 && (
