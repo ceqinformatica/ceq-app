@@ -193,17 +193,22 @@ export function sqlSemilla(tramites: TramiteNuevo[]): string {
  *  - dd/mm/aaaa se lee tal cual;
  *  - dd/mm toma el año de la línea, solo si en la línea figura un único año;
  *    si no hay año, o hay más de uno, devuelve false;
- *  - en un rango "del 15/12 al 15/01", el cierre sin año que queda antes del
- *    inicio es del año siguiente.
+ *  - las fechas de una línea van en orden: una sin año que queda antes de la
+ *    anterior ("del 15/12 al 15/01") es del año siguiente;
+ *  - con una fecha en otro formato, o un "desde" sin cierre, devuelve false.
  * Sin ninguna fecha legible, o con alguna que no pasó (hoy cuenta como no
  * vencida), devuelve false.
  */
 export function plazoVencido(plazo: string | null, hoy: string): boolean {
   if (!plazo) return false;
   let hay = false;
+  // Fechas en otro formato ("5 de marzo", 05-03-2026, 5/3/26): no se leen, así que no se puede afirmar nada.
+  if (/\b\d{1,2}\s+de\s+(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b|\b\d{1,2}[-.]\d{1,2}[-.]\d{2,4}\b|(?<![\d/])\d{1,2}\/\d{1,2}\/\d{2}(?![\d/])/i.test(plazo)) return false;
   for (const linea of plazo.split('\n')) {
+    // "Desde el 10/03" sin cierre: sigue abierto.
+    if (/\bdesde\b/i.test(linea) && !/\bdesde\b.*\b(?:hasta|al)\b/i.test(linea)) return false;
     const anios = new Set([...linea.matchAll(/\b(20\d\d)\b/g)].map((m) => Number(m[1])));
-    let anterior: { iso: string; fin: number } | null = null;
+    let anterior: { iso: string } | null = null;
     for (const m of linea.matchAll(/(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![\d/])/g)) {
       const [d, me] = [Number(m[1]), Number(m[2])];
       let anio: number;
@@ -211,14 +216,18 @@ export function plazoVencido(plazo: string | null, hoy: string): boolean {
       else {
         if (anios.size !== 1) return false;
         anio = [...anios][0];
-        // Cierre de un rango ("del 15/12 al 15/01") anterior a su inicio: cruza al año siguiente.
-        const cierraRango = anterior != null && /^\s*(?:al|a|-|hasta)\s*(?:el\s*)?$/i.test(linea.slice(anterior.fin, m.index));
-        if (anterior && cierraRango && `${anio}-${String(me).padStart(2, '0')}-${String(d).padStart(2, '0')}` < anterior.iso) anio += 1;
+        // Las fechas de una línea van en orden: una sin año que queda antes de la anterior
+        // ("del 15/12 al 15/01") es del año siguiente.
+        const mmdd = `${String(me).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        if (anterior && `${anio}-${mmdd}` < anterior.iso) {
+          anio = Number(anterior.iso.slice(0, 4));
+          if (`${anio}-${mmdd}` < anterior.iso) anio += 1;
+        }
       }
       const fecha = new Date(Date.UTC(anio, me - 1, d));
       if (fecha.getUTCMonth() !== me - 1 || fecha.getUTCDate() !== d) continue;
       const iso = fecha.toISOString().slice(0, 10);
-      anterior = { iso, fin: m.index + m[0].length };
+      anterior = { iso };
       hay = true;
       if (iso >= hoy) return false;
     }

@@ -109,6 +109,15 @@ test('plazoVencido: ante la duda no avisa', () => {
   assert.equal(plazoVencido('Del 2025 al 2026: hasta el 10/03.', hoy), false);
   // Una fecha imposible no cuenta.
   assert.equal(plazoVencido('Hasta el 31/02/2026.', hoy), false);
+  // "Desde" sin cierre sigue abierto; con cierre se mira el cierre.
+  assert.equal(plazoVencido('Desde el 10/03/2026.', hoy), false);
+  assert.equal(plazoVencido('Desde el 10/03/2026 hasta el 10/04/2026.', hoy), true);
+  // Fechas en otro formato: no se afirma nada.
+  assert.equal(plazoVencido('Hasta el 06/04/2026 o el 5 de mayo.', hoy), false);
+  assert.equal(plazoVencido('Hasta el 06-04-2026.', hoy), false);
+  assert.equal(plazoVencido('Hasta el 6/4/26.', hoy), false);
+  // Una lista desordenada: la fecha que queda antes de la anterior pasa al año siguiente.
+  assert.equal(plazoVencido('2026: del 19/11 al 03/12 (exámenes del 23/11 al 05/12).', hoy), false);
 });
 
 test('mencionaPeriodoSinDia: un mes sin día puede seguir vigente', () => {
@@ -122,7 +131,7 @@ test('plazoVencido: la guía de trámites cargada hoy tiene plazos vencidos y ot
   const vencidos = GUIA_TRAMITES_FCQ.filter((t) => plazoVencido(t.plazo, hoy));
   assert.ok(vencidos.length > 5);
   assert.ok(GUIA_TRAMITES_FCQ.some((t) => t.plazo && !plazoVencido(t.plazo, hoy)));
-  // Inscripción a finales: vencida, pero nombra el tercer período sin día.
+  // Inscripción a finales: sus fechas no van en orden y nombra el tercer período sin día, así que no se afirma que venció.
   const finales = GUIA_TRAMITES_FCQ.find((t) => t.nombre === 'Inscripción a exámenes finales')!;
-  assert.deepEqual([plazoVencido(finales.plazo, hoy), mencionaPeriodoSinDia(finales.plazo)], [true, true]);
+  assert.deepEqual([plazoVencido(finales.plazo, hoy), mencionaPeriodoSinDia(finales.plazo)], [false, true]);
 });
