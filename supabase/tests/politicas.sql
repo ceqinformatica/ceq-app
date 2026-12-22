@@ -517,6 +517,9 @@ select pg_temp.debe_ser('sin contexto de contacto no salen contactos', (select c
 select pg_temp.debe_ser('el contacto cargado en el panel se encuentra con su teléfono', (select count(*) from public.asistente_buscar('quiero el número de teléfono de un representante') where doc_titulo = 'Contacto: Ana Prueba' and doc_texto like '%+595 981 000000%'), 1);
 select pg_temp.debe_ser('el buzón de la facultad se encuentra con su enlace', (select count(*) from public.asistente_buscar('¿dónde está el buzón de sugerencias?') where doc_titulo = 'Buzón de sugerencias de la facultad' and doc_url like 'https://%'), 1);
 delete from public.textos_app where clave = 'contactos';
+insert into public.textos_app (clave, valor) values ('ajustes', '{"apagadas":["asistente"],"textos":{},"redes":[]}'::jsonb) on conflict (clave) do update set valor = excluded.valor;
+select pg_temp.debe_ser('la clave ajustes se acepta en textos_app', (select count(*) from public.textos_app where clave = 'ajustes'), 1);
+delete from public.textos_app where clave = 'ajustes';
 insert into public.materias (id, plan_id, nombre, semestre) values ('30000000-0000-0000-0000-0000000000f2', '20000000-0000-0000-0000-000000000001', 'Física II', 2);
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('30000000-0000-0000-0000-0000000000f2', '30000000-0000-0000-0000-000000000002', 'aprobada');
 select pg_temp.debe_ser('el plan de estudios se consulta: nivel y correlativas', (select count(*) from public.asistente_buscar('¿en qué nivel está Física II y cuáles son sus correlativas?') where doc_titulo = 'Plan de estudios: Química, Plan 2018' and doc_texto like '%"Física II"%semestre 2%Correlativas%Física I (aprobada)%'), 1);
