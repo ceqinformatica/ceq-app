@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { guardarAsistencia } from '../datos/academico';
 import { crearColaDeGuardado } from '../lib/cola-guardado';
 import { textoError } from '../lib/errores';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, asistenciaContada, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, porcentajeEscrito } from '../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, asistenciaContada, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, origenDe, porcentajeEscrito } from '../lib/firma-carga';
 import { evaluarAsistencia } from '../lib/firma';
 import type { AsistenciaDb, ComponenteDb } from '../lib/tipos-db';
 import { colores, coloresSemaforo, espacio, fondos, fuentes, radio } from '../tema';
@@ -16,6 +16,11 @@ import { Boton, Contador, Insignia, Mensaje, s } from './ui';
 export type EstadoPendiente = 'guardando' | 'revisar' | null;
 
 type Fila = Parameters<typeof guardarAsistencia>[2];
+
+const aFila = (v: AsistenciaDb | null): Fila => (v ? { clases_dictadas: v.clases_dictadas, clases_asistidas: v.clases_asistidas, clases_totales: v.clases_totales, origen: origenDe(v) } : { ...ASISTENCIA_VACIA });
+const claveFila = (f: Fila) => `${f.clases_dictadas}|${f.clases_asistidas}|${f.clases_totales ?? ''}|${f.origen ?? ''}`;
+/** La asistencia guardada que no es un conteo ni la casilla (un porcentaje o la supuesta): se conserva hasta contar. */
+const previaDe = (v: AsistenciaDb | null): Fila | null => (v && !esAsistenciaContada(v) && !esAsistenciaCumplida(v) && v.clases_dictadas > 0 ? aFila(v) : null);
 
 function FilaContador({ texto, ayuda, valor, onCambio, max, deshabilitado }: { texto: string; ayuda?: string; valor: number; onCambio: (n: number) => void; max?: number; deshabilitado?: boolean }) {
   return (
@@ -49,76 +54,77 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
   const [dictadas, setDictadas] = useState(contada ? valor!.clases_dictadas : 0);
   const [asistidas, setAsistidas] = useState(contada ? valor!.clases_asistidas : 0);
   const [totales, setTotales] = useState(contada ? valor!.clases_totales ?? 0 : 0);
+  const [cumplida, setCumplida] = useState(esAsistenciaCumplida(valor));
   const [tocado, setTocado] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Casilla marcada o desmarcada y todavía no confirmada por la base (null = lo guardado).
-  const [casillaPedida, setCasillaPedida] = useState<boolean | null>(null);
-  const cumplida = casillaPedida ?? esAsistenciaCumplida(valor);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // El conteo escrito que todavía no salió hacia la base, y lo último que falló (para reintentar).
-  const pendiente = useRef<Fila | null>(null);
-  const fallido = useRef<Fila | null>(null);
   const montado = useRef(true);
   const props = useRef({ valor, antesDeCambiar, onGuardado, materiaId, componente });
   useEffect(() => {
     props.current = { valor, antesDeCambiar, onGuardado, materiaId, componente };
   });
+  // Lo que se ve en pantalla, siempre al día (el guardado lee esto al ejecutarse, no al pedirse).
+  const act = useRef({ cumplida, dictadas, asistidas, totales });
+  // Lo que hay en la base según esta pantalla ('?' = no se sabe: falló un guardado, pudo escribirse igual).
+  const base = useRef<Fila | '?'>(aFila(valor));
+  // Lo que había antes de tocar nada que no fuera un conteo (un porcentaje o la asistencia supuesta):
+  // es lo que vuelve si se desmarca la casilla o se deja el conteo en cero.
+  const previa = useRef<Fila | null>(previaDe(valor));
 
-  const cola = useRef<ReturnType<typeof crearColaDeGuardado<Fila>> | null>(null);
+  // Un guardado a la vez. Cada uno calcula en ese momento qué debe haber en la base según la pantalla y
+  // solo escribe si es distinto de lo que hay: nunca reenvía una fila vieja ni pisa algo más nuevo.
+  const cola = useRef<ReturnType<typeof crearColaDeGuardado<null>> | null>(null);
   const usarCola = () => {
-    cola.current ??= crearColaDeGuardado<Fila>(async (a) => {
+    cola.current ??= crearColaDeGuardado<null>(async () => {
+      const { cumplida: cum, dictadas: d, asistidas: a, totales: tot } = act.current;
+      const deseada: Fila = cum ? { ...ASISTENCIA_CUMPLIDA } : d > 0 ? asistenciaContada(d, a, tot || null) : previa.current ?? { ...ASISTENCIA_VACIA };
+      if (base.current !== '?' && claveFila(base.current) === claveFila(deseada)) {
+        if (montado.current) setError(null);
+        return;
+      }
       const { valor: v, antesDeCambiar: antes, onGuardado: alGuardar, materiaId: mid, componente: comp } = props.current;
       if (montado.current) setGuardando(true);
       try {
         await antes?.();
-        await guardarAsistencia(mid, comp, a);
-        if (fallido.current) fallido.current = null;
+        await guardarAsistencia(mid, comp, deseada);
+        base.current = deseada;
         if (montado.current) setError(null);
-        alGuardar({ usuario_id: v?.usuario_id ?? '', materia_id: mid, componente: comp, ...a });
+        alGuardar({ usuario_id: v?.usuario_id ?? '', materia_id: mid, componente: comp, ...deseada });
       } catch (e) {
-        fallido.current = a;
+        base.current = '?';
         if (montado.current) setError(textoError(e, 'No se pudo guardar la asistencia.'));
         throw e;
       } finally {
-        if (montado.current) {
-          setGuardando(false);
-          setCasillaPedida(null);
-        }
+        if (montado.current) setGuardando(false);
       }
     });
     return cola.current;
   };
-  const guardarFila = (a: Fila) => usarCola().pedir(a).catch(() => {});
+  const guardarYa = () => usarCola().pedir(null).catch(() => {});
 
   // Lo guardado cambió por otro lado (Deshacer, otra pantalla): se muestra eso, si no hay nada en curso.
-  // Una asistencia marcada como cumplida no borra el conteo de la pantalla (al desmarcar se recupera).
   useEffect(() => {
-    if (tocado || pendiente.current || esAsistenciaCumplida(valor)) return;
+    const nueva = aFila(valor);
+    if (tocado || error || usarCola().ocupado() || (base.current !== '?' && claveFila(base.current) === claveFila(nueva))) return;
+    base.current = nueva;
+    previa.current = previaDe(valor);
     const c = esAsistenciaContada(valor);
-    setDictadas(c ? valor!.clases_dictadas : 0);
-    setAsistidas(c ? valor!.clases_asistidas : 0);
-    setTotales(c ? valor!.clases_totales ?? 0 : 0);
+    const cum = esAsistenciaCumplida(valor);
+    const n = { cumplida: cum, dictadas: c ? valor!.clases_dictadas : 0, asistidas: c ? valor!.clases_asistidas : 0, totales: c ? valor!.clases_totales ?? 0 : 0 };
+    act.current = n;
+    setCumplida(n.cumplida); setDictadas(n.dictadas); setAsistidas(n.asistidas); setTotales(n.totales);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [valor?.clases_dictadas, valor?.clases_asistidas, valor?.clases_totales, valor?.origen]);
 
   // Contador: guarda solo, un rato después del último toque (así no se guarda "1 dictada, 0 asistidas" a medias).
-  // Sin clases dictadas no hay conteo: solo se borra lo guardado si era un conteo; una asistencia
-  // marcada con la casilla o escrita como porcentaje no se pisa por tocar un botón.
-  const filaDelConteo = (): Fila | null => {
-    if (dictadas > 0) return asistenciaContada(dictadas, asistidas, totales || null);
-    return esAsistenciaContada(props.current.valor) ? { ...ASISTENCIA_VACIA } : null;
-  };
   useEffect(() => {
     if (!tocado) return;
-    const a = filaDelConteo();
-    pendiente.current = a;
     if (temporizador.current) clearTimeout(temporizador.current);
     temporizador.current = setTimeout(() => {
       temporizador.current = null;
       setTocado(false);
-      pendiente.current = null;
-      if (a) void guardarFila(a);
+      void guardarYa();
     }, 1200);
     return () => {
       if (temporizador.current) clearTimeout(temporizador.current);
@@ -132,36 +138,33 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado]);
   // Al salir de la pantalla antes de tiempo, guarda lo que quedó sin guardar (o lo que falló).
+  const sinGuardar = useRef(false);
+  sinGuardar.current = tocado || !!error;
   useEffect(() => {
     montado.current = true;
     return () => {
       montado.current = false;
       onPendiente?.(null);
       if (temporizador.current) clearTimeout(temporizador.current);
-      const a = pendiente.current ?? fallido.current;
-      pendiente.current = null;
-      if (a) void guardarFila(a);
+      if (sinGuardar.current) void guardarYa();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const cambiar = (n: Partial<typeof act.current>) => {
+    act.current = { ...act.current, ...n };
+    if (n.dictadas != null) setDictadas(n.dictadas);
+    if (n.asistidas != null) setAsistidas(n.asistidas);
+    if (n.totales != null) setTotales(n.totales);
+    setTocado(true);
+  };
   const marcar = () => {
     vibrar();
     if (temporizador.current) clearTimeout(temporizador.current);
-    pendiente.current = null;
     setTocado(false);
-    const marcando = !cumplida;
-    setCasillaPedida(marcando);
-    // Al desmarcar vuelve el conteo que había en pantalla (si lo había).
-    void guardarFila(marcando ? { ...ASISTENCIA_CUMPLIDA } : dictadas > 0 ? asistenciaContada(dictadas, asistidas, totales || null) : { ...ASISTENCIA_VACIA });
-  };
-  const reintentar = () => {
-    const a = fallido.current;
-    if (a) void guardarFila(a);
-  };
-  const cambiar = (f: () => void) => {
-    setTocado(true);
-    f();
+    act.current = { ...act.current, cumplida: !act.current.cumplida };
+    setCumplida(act.current.cumplida);
+    void guardarYa();
   };
 
   const r = evaluarAsistencia(dictadas > 0 ? { clasesDictadas: dictadas, clasesAsistidas: asistidas, clasesTotales: totales || null } : null, minimo);
@@ -187,10 +190,10 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={`Cumplí la asistencia mínima de ${titulo.toLowerCase()}`}
-        accessibilityState={{ checked: cumplida, disabled: bloqueado || guardando }}
-        disabled={bloqueado || guardando}
+        accessibilityState={{ checked: cumplida, disabled: bloqueado }}
+        disabled={bloqueado}
         onPress={marcar}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s, opacity: bloqueado || guardando ? 0.5 : 1 }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s, opacity: bloqueado ? 0.5 : 1 }}
       >
         <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: cumplida ? colores.marinoFijo : colores.linea, backgroundColor: cumplida ? colores.marinoFijo : fondos.superficieBlanca, alignItems: 'center', justifyContent: 'center' }}>
           {cumplida && <Ionicons name="checkmark" size={18} color={colores.blanco} />}
@@ -210,9 +213,9 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
           {escrito != null && !contada && (
             <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Tenías anotado {pct(escrito)}. Si contás tus clases, se reemplaza.</Text>
           )}
-          <FilaContador texto="Clases dictadas" valor={dictadas} deshabilitado={bloqueado} onCambio={(n) => cambiar(() => { setDictadas(n); if (asistidas > n) setAsistidas(n); })} />
-          <FilaContador texto="Fuiste a" valor={asistidas} max={dictadas} deshabilitado={bloqueado} onCambio={(n) => cambiar(() => setAsistidas(n))} />
-          <FilaContador texto="Total del semestre" ayuda="Opcional, para saber cuántas faltas te quedan" valor={totales} deshabilitado={bloqueado} onCambio={(n) => cambiar(() => setTotales(n))} />
+          <FilaContador texto="Clases dictadas" valor={dictadas} deshabilitado={bloqueado} onCambio={(n) => cambiar({ dictadas: n, asistidas: Math.min(asistidas, n) })} />
+          <FilaContador texto="Fuiste a" valor={asistidas} max={dictadas} deshabilitado={bloqueado} onCambio={(n) => cambiar({ asistidas: n })} />
+          <FilaContador texto="Total del semestre" ayuda="Opcional, para saber cuántas faltas te quedan" valor={totales} deshabilitado={bloqueado} onCambio={(n) => cambiar({ totales: n })} />
           {r.faltasDisponibles != null && (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, backgroundColor: sem.fondo, borderRadius: radio.m, padding: espacio.m, marginTop: espacio.s }}>
               <Ionicons name={r.faltasDisponibles < 0 ? 'alert-circle' : 'calendar-clear'} size={18} color={sem.texto} />
@@ -230,7 +233,7 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
       {error ? (
         <View style={{ marginTop: espacio.s, gap: espacio.s }}>
           <Mensaje tipo="error" texto={error} />
-          <Boton texto="Reintentar" variante="secundario" compacto icono="refresh-outline" onPress={reintentar} estilo={{ alignSelf: 'flex-start' }} />
+          <Boton texto="Reintentar" variante="secundario" compacto icono="refresh-outline" onPress={guardarYa} estilo={{ alignSelf: 'flex-start' }} />
         </View>
       ) : null}
     </View>
