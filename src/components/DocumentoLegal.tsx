@@ -86,7 +86,7 @@ export function PantallaLegal({ documento: d }: { documento: DocumentoLegal }) {
         ))}
       </View>
 
-      <Text style={est.pie}>Portal FCQ - Centro de Estudiantes de Química</Text>
+      <Text style={est.pie}>Portal FCQ - CEQ y representantes estudiantiles</Text>
     </Pantalla>
   );
 }

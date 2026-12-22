@@ -357,7 +357,7 @@ export default function Perfil() {
         onConfirmar={borrarDeVerdad}
       />
       <Text style={{ fontFamily: fuentes.regular, fontSize: 11.5, color: colores.textoTenue, textAlign: 'center', marginTop: espacio.l }}>
-        Portal FCQ - Centro de Estudiantes de Química{VERSION_APP ? `\nVersión ${VERSION_APP}` : ''}
+        Portal FCQ - CEQ y representantes estudiantiles{VERSION_APP ? `\nVersión ${VERSION_APP}` : ''}
       </Text>
     </Pantalla>
   );
