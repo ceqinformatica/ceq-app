@@ -127,7 +127,7 @@ export default function PersonalizarAdmin() {
           const filas = funcionesOrdenadas().filter((x) => (ORDENABLES as readonly string[]).includes(x));
           const k = filas.indexOf(id);
           return (
-            <View key={id} style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
               <View style={{ flex: 1 }}>
                 <Interruptor titulo={f.titulo} detalle={f.detalle} valor={!actual.apagadas.includes(id)} onCambio={(v) => alternar(id, v)} />
               </View>
