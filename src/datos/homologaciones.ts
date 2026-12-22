@@ -73,3 +73,39 @@ export async function borrarHomologacion(id: string) {
   lanzar(error);
   if (!data?.length) throw new Error('No se pudo borrar: la fila ya no existe, es de la carga oficial (solo se oculta) o no tenés permiso.');
 }
+
+/** Materias y correlativas del plan de destino de una carrera (por sigla y año del plan), para calcular "qué me habilitan". */
+export async function cargarPlanDestino(sigla: string, anio: string): Promise<{ materias: { id: string; nombre: string; semestre: number }[]; prerrequisitos: { materiaId: string; requiereId: string }[]; hay: boolean }> {
+  const vacio = { materias: [], prerrequisitos: [], hay: false };
+  const n = Number(anio.replace(/\D/g, ''));
+  if (!Number.isFinite(n) || !n) return vacio;
+  if (MODO_DEMO) {
+    await esperar(100);
+    const carrera = db.carreras.find((c) => (c.sigla ?? '').toUpperCase() === sigla.toUpperCase());
+    const plan = db.planes.find((p) => p.carrera_id === carrera?.id && p.anio === n);
+    if (!plan) return vacio;
+    const materias = db.materias.filter((m) => m.plan_id === plan.id);
+    const ids = new Set(materias.map((m) => m.id));
+    return {
+      hay: true,
+      materias: materias.map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre })),
+      prerrequisitos: db.prerrequisitos.filter((p) => ids.has(p.materia_id)).map((p) => ({ materiaId: p.materia_id, requiereId: p.requiere_id })),
+    };
+  }
+  const { data: carrera, error: e1 } = await supabase.from('carreras').select('id').ilike('sigla', sigla).eq('activa', true).limit(1).maybeSingle();
+  lanzar(e1);
+  if (!carrera) return vacio;
+  const { data: plan, error: e2 } = await supabase.from('planes').select('id').eq('carrera_id', carrera.id).eq('anio', n).limit(1).maybeSingle();
+  lanzar(e2);
+  if (!plan) return vacio;
+  const { data: materias, error: e3 } = await supabase.from('materias').select('id, nombre, semestre').eq('plan_id', plan.id).limit(500);
+  lanzar(e3);
+  const ids = (materias ?? []).map((m) => m.id);
+  let pre: { materia_id: string; requiere_id: string }[] = [];
+  if (ids.length) {
+    const r = await supabase.from('prerrequisitos').select('materia_id, requiere_id').in('materia_id', ids).limit(5000);
+    lanzar(r.error);
+    pre = r.data ?? [];
+  }
+  return { hay: true, materias: materias ?? [], prerrequisitos: pre.map((p) => ({ materiaId: p.materia_id, requiereId: p.requiere_id })) };
+}
