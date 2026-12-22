@@ -588,8 +588,16 @@ export function compararPromedios(params: {
   // Ausentes del EALU: a qué materia van. Un aplazo guardado en esa materia puede ser ese mismo
   // final cargado como aplazo: no se ofrece quitarlo (si no rindió, va "No rendí").
   const ausentes = extracto.ausentes ?? [];
-  const ausentesUbicados = emparejar(ausentes.map((a) => ({ numero: 0, nombre: a.nombre, fecha: a.fecha, acta: null, puntaje: null, nota: null, bloque: null, optativa: false })), materias);
-  const conAusente = new Set(ausentesUbicados.filter((c) => c.materia && c.confianza >= UMBRAL_SEGURO).map((c) => c.materia!.id));
+  // Si otra fila del extracto con el mismo nombre ya tiene materia (la que eligió el estudiante con
+  // "Cambiar", o la emparejada), el ausente va a esa misma; si no, se empareja por nombre.
+  const materiaElegida = new Map<string, string>();
+  for (const r of renglones) if (r.materiaId && delPlan.has(r.materiaId)) materiaElegida.set(claveNombre(r.fila.nombre), r.materiaId);
+  const sueltos = ausentes.filter((a) => !materiaElegida.has(claveNombre(a.nombre)));
+  const ausentesUbicados = emparejar(sueltos.map((a) => ({ numero: 0, nombre: a.nombre, fecha: a.fecha, acta: null, puntaje: null, nota: null, bloque: null, optativa: false })), materias);
+  const conAusente = new Set([
+    ...ausentes.map((a) => materiaElegida.get(claveNombre(a.nombre))).filter((id): id is string => id != null),
+    ...ausentesUbicados.filter((c) => c.materia && c.confianza >= UMBRAL_SEGURO).map((c) => c.materia!.id),
+  ]);
   const ausenteSinUbicar = ausentesUbicados.some((c) => !c.materia || c.confianza < UMBRAL_SEGURO);
   const aplazosConAusente = new Set<string>();
   const conAplazos = new Set([...filasAplazo.keys(), ...despues.filter((f) => f.nota < 2).map((f) => f.materia_id)]);

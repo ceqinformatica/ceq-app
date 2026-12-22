@@ -491,3 +491,13 @@ test('un ausente que no se ubica en la malla bloquea quitar aplazos', () => {
   assert.equal(c.ausentes, 1);
   assert.deepEqual([c.puedeQuitarAplazos, c.motivoNoQuitar], [false, 'ausenteSinUbicar']);
 });
+
+test('el ausente va a la materia que el estudiante eligió con «Cambiar» para ese nombre', () => {
+  // Una fila aprobada de Química Analítica además del ausente, reasignada a mano a Inglés Técnico.
+  const conAprobada = conAplazos.replace(/(13\) Quimica Analitica.*\n)/, '$1' + '14) Quimica Analitica                                                   10/12/2025   10009       80   4 (CUATRO)\n');
+  const r = renglonesDe(conAprobada).map((x) => (x.fila.nombre === 'Quimica Analitica' ? { ...x, materiaId: 'it', incluir: true } : x));
+  const c = compararAntes(conAprobada, [fin('a1', 'it', 1, '2025-07-18'), fin('a2', 'qa', 1, '2025-07-18')], [], r);
+  // El aplazo de Inglés Técnico (la materia elegida) no se ofrece quitar; el de Química Analítica sí.
+  assert.deepEqual(c.aplazosConAusente, ['it']);
+  assert.deepEqual(c.aplazosDeMas.map((a) => a.id), ['a2']);
+});
