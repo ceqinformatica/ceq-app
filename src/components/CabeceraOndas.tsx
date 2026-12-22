@@ -12,11 +12,11 @@ import { useReducido } from './movimiento';
  */
 
 /** Color de la franja de la barra de estado: el mismo que arranca el degradado. */
-export const CELESTE_FCQ = '#299DE1';
+export const CELESTE_FCQ = '#D6EBF9';
 /** Celeste más profundo (#338FCE, secundario de la FCQ) para la onda que pasa detrás del texto. */
-const CELESTE_PROFUNDO = '#338FCE';
-const CELESTE_CLARO = '#5DB8EC';
-const CELESTE_SUAVE = '#7CCBF2';
+const CELESTE_PROFUNDO = '#A9D8F3';
+const CELESTE_CLARO = '#BFE3F7';
+const CELESTE_SUAVE = '#299DE1';
 const BLANCO = '#FFFFFF';
 
 /** Ancho del dibujo de las ondas respecto de la pantalla: sobra para poder correrlo. */
@@ -84,7 +84,7 @@ export const CabeceraOndas = memo(function CabeceraOndas({ alto, children, estil
       <View style={[StyleSheet.absoluteFill, { top: '38%' }]} pointerEvents="none">
         <Capa alto={alto * 0.8} color={CELESTE_PROFUNDO} opacidad={0.6} y={120} amp={60} rango={[0, 0.3]} duracion={9000} />
         <Capa alto={alto * 0.8} color={CELESTE_PROFUNDO} opacidad={0.5} y={205} amp={55} rango={[0.3, 0]} duracion={11000} />
-        <Capa alto={alto * 0.8} color={CELESTE_SUAVE} opacidad={0.5} y={290} amp={45} rango={[0.15, 0.3]} duracion={7000} />
+        <Capa alto={alto * 0.8} color={CELESTE_SUAVE} opacidad={0.55} y={290} amp={45} rango={[0.15, 0.3]} duracion={7000} />
       </View>
       {/* Borde inferior blanco con curva, estático. */}
       <Svg width="100%" height={36} viewBox="0 0 100 36" preserveAspectRatio="none" style={{ position: 'absolute', bottom: -1, left: 0, right: 0 }} pointerEvents="none">

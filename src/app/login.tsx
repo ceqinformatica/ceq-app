@@ -7,6 +7,7 @@ import { BotonProveedor } from '../components/BotonProveedor';
 import { EnlacesLegales } from '../components/EnlacesLegales';
 import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { Flota, Resorte, Sacudir } from '../components/AnimacionesAcceso';
+import { OlaTransicion } from '../components/OlaTransicion';
 import { CELESTE_FCQ, CabeceraOndas } from '../components/CabeceraOndas';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
@@ -20,25 +21,21 @@ import { useTema } from '../context/TemaProvider';
 
 const ENTRAR_CON: Record<Proveedor, () => Promise<string | null>> = { google: entrarConGoogle, microsoft: entrarConMicrosoft };
 
-/** Orden de las pantallas: avanzar desliza hacia arriba, volver desliza hacia abajo. */
-const NIVEL: Record<ModoAcceso, number> = { portada: 0, entrar: 1, registro: 1, recuperar: 2 };
-
 /**
  * Acceso. Siempre empieza en la portada (Iniciar sesión / Crear cuenta). Al
- * elegir, la portada sube y el formulario entra desde abajo, como una sola
- * hoja que se desliza. En cada formulario, abajo, las cuentas habilitadas (Google; Microsoft si se activa).
+ * elegir, una cortina de ondas celestes sube y tapa la pantalla, se cambia de
+ * pantalla y las ondas se van por arriba (OlaTransicion). En cada formulario, abajo, las cuentas habilitadas (Google; Microsoft si se activa).
  */
 export default function Login() {
   useTema();
-  // Íconos claros: arriba hay una cabecera celeste con ondas.
-  useBarraEstado('light');
+  // Íconos oscuros: arriba hay una cabecera celeste muy clara con ondas.
+  useBarraEstado('dark');
   const insets = useSafeAreaInsets();
   const [modo, setModo] = useState<ModoAcceso>('portada');
-  // Transición: la pantalla que se va y cuánto avanzó el deslizamiento (0 → 1).
-  const [saliente, setSaliente] = useState<ModoAcceso | null>(null);
-  const avance = useRef(new Animated.Value(1)).current;
-  const sentido = useRef(1);
-  // true mientras se desliza: un segundo toque no corta la animación a la mitad.
+  // Cortina de ondas entre pantallas: 0 → 0,5 la tapa, 0,5 → 1 la descubre.
+  const ola = useRef(new Animated.Value(0)).current;
+  const [cubriendo, setCubriendo] = useState(false);
+  // true mientras corre la cortina: un segundo toque no corta la animación a la mitad.
   const animando = useRef(false);
   const { height: alto } = useWindowDimensions();
   const [nombre, setNombre] = useState('');
@@ -112,26 +109,8 @@ export default function Login() {
   const cambiarModo = (m: ModoAcceso) => {
     if (m === modo || animando.current) return;
     Keyboard.dismiss();
-    if (movimientoReducido()) {
-      setSaliente(null);
-      avance.setValue(1);
-    } else {
-      sentido.current = NIVEL[m] >= NIVEL[modo] ? 1 : -1;
-      animando.current = true;
-      setSaliente(modo);
-      avance.stopAnimation();
-      avance.setValue(0);
-      Animated.timing(avance, {
-        toValue: 1,
-        duration: 460,
-        easing: Easing.bezier(0.4, 0, 0.2, 1),
-        useNativeDriver: Platform.OS !== 'web',
-      }).start(() => {
-        animando.current = false;
-        setSaliente(null);
-      });
-    }
-    setModo(m);
+    const cambiar = () => {
+      setModo(m);
     setIntentosError(0);
     setError(null);
     setInfo(null);
@@ -140,6 +119,23 @@ export default function Login() {
     // Las contraseñas no pasan de un formulario a otro (registro ↔ ingreso).
     setClave('');
     setRepetida('');
+    };
+    if (movimientoReducido()) {
+      cambiar();
+      return;
+    }
+    // Las ondas suben y tapan la pantalla; con todo tapado se cambia de pantalla y las ondas se van.
+    const nativo = Platform.OS !== 'web';
+    animando.current = true;
+    setCubriendo(true);
+    ola.setValue(0);
+    Animated.timing(ola, { toValue: 0.5, duration: 420, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: nativo }).start(() => {
+      cambiar();
+      Animated.timing(ola, { toValue: 1, duration: 480, easing: Easing.bezier(0.4, 0, 0.2, 1), useNativeDriver: nativo }).start(() => {
+        animando.current = false;
+        setCubriendo(false);
+      });
+    });
   };
 
   // Botón Atrás de Android: vuelve a la pantalla anterior del acceso en vez de cerrar la app.
@@ -200,7 +196,7 @@ export default function Login() {
           <CabeceraOndas alto={Math.max(340, alto * 0.5)}>
             <View style={[est.portada, { paddingTop: insets.top + espacio.xl }]}>
               <View style={{ alignItems: 'center' }}>
-                <Resorte><Flota><LogoAcceso tamano={120} blanco /></Flota></Resorte>
+                <Resorte><Flota><LogoAcceso tamano={120} /></Flota></Resorte>
                 <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal CEQ</Text></Aparecer>
                 <Aparecer retraso={230} distancia={14}><Text style={est.nombre}>Centro de Estudiantes de Química</Text></Aparecer>
               </View>
@@ -401,7 +397,7 @@ export default function Login() {
           <CabeceraOndas alto={insets.top + 210}>
             <View style={[est.cabecera, { paddingTop: insets.top + espacio.m }]}>
               <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
-                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+                <Ionicons name="arrow-back" size={24} color="#0F5F94" />
               </Pressable>
               <Aparecer retraso={140} distancia={14}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
               <Aparecer retraso={200} distancia={14}><Text style={est.sub}>{sub}</Text></Aparecer>
@@ -422,31 +418,15 @@ export default function Login() {
   );
   };
 
-  const pantalla = (m: ModoAcceso) => (m === 'portada' ? portada() : formulario(m));
-  const desplazamiento = (entra: boolean) =>
-    avance.interpolate({ inputRange: [0, 1], outputRange: entra ? [sentido.current * alto, 0] : [0, -sentido.current * alto] });
-  // Las dos pantallas van con su key: la que se va no se vuelve a montar al empezar a salir.
-  const capas = saliente && saliente !== modo ? [saliente, modo] : [modo];
-
   return (
     <EvitaTeclado estilo={{ backgroundColor: fondos.superficieBlanca }}>
       <View style={{ flex: 1, overflow: 'hidden' }}>
         {/* Franja fija bajo la barra de estado: la cabecera celeste se va al desplazar y la hora clara no queda sobre blanco. */}
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top, backgroundColor: CELESTE_FCQ, zIndex: 5 }} />
-        {capas.map((m) => {
-          const entra = m === modo;
-          return (
-            <Animated.View
-              key={m}
-              aria-hidden={!entra}
-              importantForAccessibility={entra ? 'auto' : 'no-hide-descendants'}
-              accessibilityElementsHidden={!entra}
-              style={[StyleSheet.absoluteFill, { pointerEvents: entra ? 'auto' : 'none' }, capas.length > 1 && { transform: [{ translateY: desplazamiento(entra) }] }]}
-            >
-              {pantalla(m)}
-            </Animated.View>
-          );
-        })}
+        <View key={modo} style={StyleSheet.absoluteFill}>
+          {modo === 'portada' ? portada() : formulario(modo)}
+        </View>
+        <OlaTransicion ola={ola} activa={cubriendo} />
       </View>
     </EvitaTeclado>
   );
@@ -455,16 +435,16 @@ export default function Login() {
 const est = crearEstilos(() => ({
   portada: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, paddingBottom: 44 },
   sobre: { width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
-  marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#FFFFFF', letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
-  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#FFFFFF', textAlign: 'center', marginTop: 2 },
+  marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#0F5F94', letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
+  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#1A6FA6', textAlign: 'center', marginTop: 2 },
   lema: { fontFamily: fuentes.regular, fontSize: 14, color: colores.marinoOscuro, marginTop: espacio.l, textAlign: 'center' },
   pie: {
     flexGrow: 1, backgroundColor: fondos.superficieBlanca,
     paddingHorizontal: espacio.xl, paddingTop: espacio.l,
   },
   cabecera: { flexGrow: 1, paddingHorizontal: espacio.xl, paddingBottom: 44 },
-  titulo: { fontFamily: fuentes.bold, fontSize: 28, color: '#FFFFFF', letterSpacing: -0.6, marginTop: espacio.s },
-  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#FFFFFF', marginTop: espacio.xs },
+  titulo: { fontFamily: fuentes.bold, fontSize: 28, color: '#0F5F94', letterSpacing: -0.6, marginTop: espacio.s },
+  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#1A6FA6', marginTop: espacio.xs },
   cuerpo: { flexGrow: 1, backgroundColor: fondos.superficieBlanca, paddingHorizontal: espacio.xl, paddingTop: espacio.s },
   separador: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, marginVertical: espacio.l },
   linea: { flex: 1, height: 1, backgroundColor: colores.regla },

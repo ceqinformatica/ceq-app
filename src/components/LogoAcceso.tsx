@@ -3,9 +3,7 @@ import { esquemaActual } from '../tema';
 import { logoCeq } from './ui';
 
 /** Logo del CEQ para acceso y bloqueo; en el tema oscuro va sobre un círculo blanco para que se vea. */
-export function LogoAcceso({ tamano, blanco }: { tamano: number; blanco?: boolean }) {
-  // Sobre un fondo de color (cabecera del acceso): el logo es de un solo color, se tiñe de blanco y no necesita círculo.
-  if (blanco) return <Image source={logoCeq} tintColor="#FFFFFF" style={{ width: tamano, height: tamano }} accessibilityLabel="Logo del CEQ" />;
+export function LogoAcceso({ tamano }: { tamano: number }) {
   const logo = <Image source={logoCeq} style={{ width: tamano, height: tamano }} accessibilityLabel="Logo del CEQ" />;
   if (esquemaActual() !== 'oscuro') return logo;
   const lado = Math.round(tamano * 1.3);
