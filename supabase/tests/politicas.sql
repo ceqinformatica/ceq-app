@@ -1776,7 +1776,7 @@ select pg_temp.debe_fallar('el admin no puede inventar la fecha',
   $$insert into public.revision_materias (materia_id, revisada_en) values ('30000000-0000-0000-0000-000000000002', now() - interval '1 year')$$);
 select pg_temp.debe_fallar('nadie edita una marca (se marca o se desmarca)',
   $$update public.revision_materias set revisada_en = now() where materia_id = '30000000-0000-0000-0000-000000000001'$$);
--- Validada por la Secretaría (20261221010000): solo validada_en, y quién/cuándo los pone la base.
+-- Validada por la Secretaría (20261223010000): solo validada_en, y quién/cuándo los pone la base.
 select pg_temp.debe_ser('el admin la marca validada por la Secretaría',
   pg_temp.filas($$update public.revision_materias set validada_en = '2000-01-01' where materia_id = '30000000-0000-0000-0000-000000000001'$$), 1);
 select pg_temp.debe_ser('la validación queda a su nombre y con la fecha de la base',
