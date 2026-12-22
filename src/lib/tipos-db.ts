@@ -137,6 +137,8 @@ export type AvisoDb = {
   autor_id: string | null; created_at: string;
   /** Cuándo aparece para los estudiantes (avisos programados). */
   publicar_en?: string; carrera_id?: string | null;
+  /** Partes del aviso con formato (ver aviso-formato.ts). Null en los avisos de solo texto. */
+  contenido?: unknown | null;
 }
 export type CalendarioDb = {
   id: string; clave: string | null; anio: number; semestre: number | null; categoria: CategoriaCalendario;
@@ -235,7 +237,7 @@ export type Database = {
       horario: Tabla<HorarioDb, 'id' | 'usuario_id' | 'materia_id' | 'titulo' | 'aula' | 'aviso_minutos' | 'avisado_el'>;
       eventos: Tabla<EventoDb, 'id' | 'usuario_id' | 'materia_id' | 'plan_id' | 'tipo' | 'aviso_minutos' | 'notificado' | 'created_at'>;
       socios: Tabla<SocioDb, 'id' | 'usuario_id' | 'numero_socio' | 'vigente_hasta' | 'foto_path' | 'updated_at' | 'codigo_qr' | 'activo' | 'pagado_en' | 'observacion' | 'created_at'>;
-      avisos: Tabla<AvisoDb, 'id' | 'imagen_url' | 'notificar' | 'publicado' | 'autor_id' | 'created_at' | 'publicar_en' | 'carrera_id'>;
+      avisos: Tabla<AvisoDb, 'id' | 'imagen_url' | 'notificar' | 'publicado' | 'autor_id' | 'created_at' | 'publicar_en' | 'carrera_id' | 'contenido'>;
       notificaciones: Tabla<NotificacionDb, 'id' | 'tipo' | 'ruta' | 'aviso_id' | 'evento_id' | 'usuario_id' | 'carrera_id' | 'plan_id' | 'programada_para' | 'estado' | 'enviada_en' | 'destinatarios' | 'creada_por' | 'created_at'>;
       tramites: Tabla<TramiteDb, 'id' | 'clave' | 'categoria' | 'descripcion' | 'pasos' | 'requisitos' | 'costo' | 'donde' | 'plazo' | 'contacto' | 'modalidad' | 'formulario_url' | 'fuente_url' | 'orden' | 'publicado' | 'updated_at'>;
       homologaciones: Tabla<HomologacionDb, 'id' | 'clave' | 'nivel_origen' | 'nivel_destino' | 'nota' | 'fuente' | 'publicado' | 'orden' | 'updated_at'>;

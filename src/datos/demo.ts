@@ -137,6 +137,15 @@ export const db = {
   ] as SolicitudCarnetDb[],
   avisos: [
     { id: 'a1', titulo: 'Inscripciones a exámenes finales', cuerpo: 'Recordá que la inscripción a los finales del primer periodo cierra el viernes. Hacela desde el sistema de la facultad y guardá el comprobante.', imagen_url: null, notificar: true, publicado: true, autor_id: null, created_at: enDias(-1) },
+    { id: 'a4', titulo: 'Asamblea general del CEQ', cuerpo: 'Elegimos representantes y charlamos del próximo semestre.', imagen_url: null, notificar: true, publicado: true, autor_id: null, created_at: enDias(0),
+      contenido: { v: 1, bloques: [
+        { t: 'titulo', texto: 'Asamblea general', color: 'celeste' },
+        { t: 'texto', texto: 'Elegimos representantes y charlamos del próximo semestre. **Venite a opinar.**' },
+        { t: 'destacado', texto: 'Jueves 18:00 en el Aula Magna', color: 'naranja' },
+        { t: 'subtitulo', texto: 'Qué vamos a ver' },
+        { t: 'lista', texto: 'Elección de representantes\nCalendario de tutorías\nVenta de batas' },
+        { t: 'boton', texto: 'Confirmar asistencia', url: 'https://ceqinformatica.github.io' },
+      ] } },
     { id: 'a2', titulo: 'Venta de batas y antiparras', cuerpo: 'El CEQ tiene batas y antiparras a precio de socio. Pasá por la sede en el horario de atención.', imagen_url: null, notificar: false, publicado: true, autor_id: null, created_at: enDias(-4) },
     { id: 'a3', titulo: 'Tutorías de Fisicoquímica', cuerpo: 'Arrancan las tutorías entre pares de Fisicoquímica I. Martes y jueves a las 17:00 en el Aula 5.', imagen_url: null, notificar: false, publicado: true, autor_id: null, created_at: enDias(-8) },
   ] as AvisoDb[],

@@ -53,8 +53,8 @@ export async function borrarVentana(id: string) {
   lanzar(error);
 }
 
-/** Sube una imagen elegida del teléfono y devuelve su enlace público. */
-export async function subirImagenVentana(uri: string, tipo: string | undefined): Promise<string> {
+/** Sube una imagen elegida del teléfono a un bucket público y devuelve su enlace. */
+export async function subirImagenPublica(bucket: 'ventanas' | 'avisos', uri: string, tipo: string | undefined): Promise<string> {
   if (MODO_DEMO) {
     await esperar(300);
     return 'https://ceqinformatica.github.io/logo-ceq.png';
@@ -68,10 +68,16 @@ export async function subirImagenVentana(uri: string, tipo: string | undefined):
     const b = await new File(uri).bytes();
     cuerpo = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   }
-  const { error } = await supabase.storage.from('ventanas').upload(path, cuerpo, { contentType: tipo ?? 'image/jpeg', upsert: false });
+  const { error } = await supabase.storage.from(bucket).upload(path, cuerpo, { contentType: tipo ?? 'image/jpeg', upsert: false });
   lanzar(error);
-  return supabase.storage.from('ventanas').getPublicUrl(path).data.publicUrl;
+  return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
+
+/** Imagen de una ventana flotante. */
+export const subirImagenVentana = (uri: string, tipo: string | undefined) => subirImagenPublica('ventanas', uri, tipo);
+
+/** Foto de un aviso (bucket "avisos": solo admins, hasta 3 MB). */
+export const subirImagenAviso = (uri: string, tipo: string | undefined) => subirImagenPublica('avisos', uri, tipo);
 
 /** Las ventanas que el estudiante puede ver ahora (RLS filtra fechas y carrera). */
 export async function cargarVentanasParaMi(): Promise<VentanaDb[]> {

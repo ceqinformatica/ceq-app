@@ -1,0 +1,185 @@
+/**
+ * Contenido con formato de un aviso (títulos, negritas, colores, fotos…).
+ *
+ * Se guarda en `avisos.contenido` (jsonb). El texto simple de siempre (`cuerpo`) y la
+ * imagen de portada (`imagen_url`) se siguen guardando a la par: salen de este contenido.
+ * Así las notificaciones, la lista de avisos y los celulares con una versión vieja de la
+ * app (que solo conocen `cuerpo` e `imagen_url`) siguen mostrando bien cualquier aviso.
+ *
+ * Los colores son nombres, no códigos: cada uno tiene una versión para el modo claro y otra
+ * para el oscuro, ya revisadas para que se lean (ver el test).
+ */
+import { LIMITE_AVISO } from './programacion.ts';
+
+export const COLORES_AVISO = ['celeste', 'rojo', 'verde', 'naranja', 'violeta', 'gris'] as const;
+export type ColorAviso = (typeof COLORES_AVISO)[number];
+export type Alineacion = 'izquierda' | 'centro';
+
+export type BloqueAviso =
+  | { t: 'titulo'; texto: string; color?: ColorAviso; alinear?: Alineacion }
+  | { t: 'subtitulo'; texto: string; color?: ColorAviso; alinear?: Alineacion }
+  | { t: 'texto'; texto: string; negrita?: boolean; cursiva?: boolean; color?: ColorAviso; alinear?: Alineacion }
+  | { t: 'lista'; texto: string; numerada?: boolean }
+  | { t: 'imagen'; url: string; pie?: string }
+  | { t: 'destacado'; texto: string; color: ColorAviso }
+  | { t: 'boton'; texto: string; url: string }
+  | { t: 'separador' };
+
+export type ContenidoAviso = { v: 1; bloques: BloqueAviso[] };
+
+export const MAX_BLOQUES = 40;
+export const MAX_IMAGENES = 8;
+export const MAX_TEXTO_BLOQUE = 3000;
+
+/** Colores del texto y de los recuadros destacados, por tema. Todos con contraste ≥ 4,5:1. */
+export const PALETA_AVISO: Record<ColorAviso, { nombre: string; claro: { texto: string; fondo: string }; oscuro: { texto: string; fondo: string } }> = {
+  celeste: { nombre: 'Celeste', claro: { texto: '#14689C', fondo: '#E1F2FC' }, oscuro: { texto: '#8CCDF2', fondo: '#0F2F47' } },
+  rojo: { nombre: 'Rojo', claro: { texto: '#B3261E', fondo: '#FDECEA' }, oscuro: { texto: '#FF9A93', fondo: '#3A1B1A' } },
+  verde: { nombre: 'Verde', claro: { texto: '#1B7A3E', fondo: '#E6F5EA' }, oscuro: { texto: '#7FD99A', fondo: '#14301E' } },
+  naranja: { nombre: 'Naranja', claro: { texto: '#A04A00', fondo: '#FDF0E1' }, oscuro: { texto: '#FFB878', fondo: '#3A2A12' } },
+  violeta: { nombre: 'Violeta', claro: { texto: '#6B3FB0', fondo: '#F0EAFB' }, oscuro: { texto: '#C6A8FF', fondo: '#2A2040' } },
+  gris: { nombre: 'Gris', claro: { texto: '#4B5A68', fondo: '#EEF2F7' }, oscuro: { texto: '#B7C2CC', fondo: '#1A2436' } },
+};
+
+const esHttps = (u: unknown): u is string => typeof u === 'string' && /^https:\/\/[^\s<>"\\]+$/i.test(u) && u.length <= 600;
+const esColor = (c: unknown): c is ColorAviso => typeof c === 'string' && (COLORES_AVISO as readonly string[]).includes(c);
+const esAlinear = (a: unknown): a is Alineacion => a === 'izquierda' || a === 'centro';
+const txt = (x: unknown) => (typeof x === 'string' ? x.slice(0, MAX_TEXTO_BLOQUE) : '');
+
+/**
+ * Lee lo que vino de la base (puede ser null, de una versión vieja o estar roto) y devuelve
+ * un contenido seguro, o null si no hay nada que mostrar con formato.
+ */
+export function leerContenido(crudo: unknown): ContenidoAviso | null {
+  if (!crudo || typeof crudo !== 'object') return null;
+  const lista = (crudo as { bloques?: unknown }).bloques;
+  if (!Array.isArray(lista)) return null;
+  const bloques: BloqueAviso[] = [];
+  for (const b of lista.slice(0, MAX_BLOQUES)) {
+    if (!b || typeof b !== 'object') continue;
+    const x = b as Record<string, unknown>;
+    const color = esColor(x.color) ? x.color : undefined;
+    const alinear = esAlinear(x.alinear) ? x.alinear : undefined;
+    switch (x.t) {
+      case 'titulo':
+      case 'subtitulo':
+        bloques.push({ t: x.t, texto: txt(x.texto), color, alinear });
+        break;
+      case 'texto':
+        bloques.push({ t: 'texto', texto: txt(x.texto), negrita: x.negrita === true, cursiva: x.cursiva === true, color, alinear });
+        break;
+      case 'lista':
+        bloques.push({ t: 'lista', texto: txt(x.texto), numerada: x.numerada === true });
+        break;
+      case 'imagen':
+        if (esHttps(x.url)) bloques.push({ t: 'imagen', url: x.url, pie: txt(x.pie).slice(0, 200) || undefined });
+        break;
+      case 'destacado':
+        bloques.push({ t: 'destacado', texto: txt(x.texto), color: color ?? 'celeste' });
+        break;
+      case 'boton':
+        if (esHttps(x.url)) bloques.push({ t: 'boton', texto: txt(x.texto).slice(0, 60), url: x.url });
+        break;
+      case 'separador':
+        bloques.push({ t: 'separador' });
+        break;
+    }
+  }
+  return bloques.length ? { v: 1, bloques } : null;
+}
+
+/** Un tramo de un texto con **negrita** (los asteriscos no se ven). */
+export type Tramo = { texto: string; negrita: boolean };
+
+export function partirNegritas(texto: string): Tramo[] {
+  const tramos: Tramo[] = [];
+  texto.split('**').forEach((parte, i) => {
+    if (parte) tramos.push({ texto: parte, negrita: i % 2 === 1 });
+  });
+  // Un ** sin cerrar no deja el resto en negrita: se muestra como texto común.
+  if (texto.split('**').length % 2 === 0 && tramos.length) {
+    const ult = tramos[tramos.length - 1];
+    ult.texto = `**${ult.texto}`;
+    ult.negrita = false;
+  }
+  return tramos;
+}
+
+export const sinMarcas = (texto: string) => texto.replace(/\*\*/g, '');
+
+export function itemsDeLista(texto: string): string[] {
+  return texto.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+/** El mismo contenido como texto simple: para `cuerpo`, la lista y la notificación. */
+export function aTextoPlano(c: ContenidoAviso): string {
+  const partes: string[] = [];
+  for (const b of c.bloques) {
+    if (b.t === 'titulo' || b.t === 'subtitulo' || b.t === 'texto' || b.t === 'destacado') {
+      const t = sinMarcas(b.texto).trim();
+      if (t) partes.push(t);
+    } else if (b.t === 'lista') {
+      const items = itemsDeLista(sinMarcas(b.texto));
+      if (items.length) partes.push(items.map((it, i) => (b.numerada ? `${i + 1}. ${it}` : `• ${it}`)).join('\n'));
+    } else if (b.t === 'boton') {
+      partes.push(`${b.texto.trim() ? `${b.texto.trim()}: ` : ''}${b.url}`);
+    }
+  }
+  return partes.join('\n\n').slice(0, LIMITE_AVISO);
+}
+
+export const portadaDe = (c: ContenidoAviso | null): string | null => c?.bloques.find((b): b is Extract<BloqueAviso, { t: 'imagen' }> => b.t === 'imagen')?.url ?? null;
+
+/** Revisa antes de guardar. Devuelve el mensaje para la persona, o null si está bien. */
+export function validarContenido(c: ContenidoAviso): string | null {
+  if (!c.bloques.length) return 'Escribí algo en el aviso.';
+  if (c.bloques.length > MAX_BLOQUES) return `El aviso puede tener hasta ${MAX_BLOQUES} partes.`;
+  if (c.bloques.filter((b) => b.t === 'imagen').length > MAX_IMAGENES) return `Podés poner hasta ${MAX_IMAGENES} fotos por aviso.`;
+  for (const b of c.bloques) {
+    if (b.t === 'imagen' && !esHttps(b.url)) return 'Una de las fotos no se subió bien. Sacala y volvé a subirla.';
+    if (b.t === 'boton') {
+      if (!b.texto.trim()) return 'Al botón de enlace le falta el texto.';
+      if (!esHttps(b.url.trim())) return 'El enlace del botón tiene que empezar con https://';
+    }
+    if ((b.t === 'titulo' || b.t === 'subtitulo' || b.t === 'destacado') && !b.texto.trim()) return 'Hay un título o recuadro vacío: escribile algo o sacalo.';
+    if (b.t === 'texto' && !b.texto.trim()) return 'Hay un texto vacío: escribilo o sacalo.';
+    if (b.t === 'lista' && !itemsDeLista(b.texto).length) return 'Hay una lista vacía: escribí un punto por línea o sacala.';
+  }
+  if (!aTextoPlano(c).trim()) return 'Escribí algo de texto en el aviso.';
+  return null;
+}
+
+/** Un contenido de partida para un aviso viejo (solo texto), para poder editarlo con el editor nuevo. */
+export function desdeTextoPlano(cuerpo: string, imagenUrl?: string | null): ContenidoAviso {
+  const bloques: BloqueAviso[] = [];
+  if (imagenUrl && esHttps(imagenUrl)) bloques.push({ t: 'imagen', url: imagenUrl });
+  for (const p of cuerpo.split(/\n{2,}/)) if (p.trim()) bloques.push({ t: 'texto', texto: p.trim().slice(0, MAX_TEXTO_BLOQUE) });
+  return { v: 1, bloques };
+}
+
+/** Mueve una parte una posición arriba (-1) o abajo (+1). Devuelve una lista nueva. */
+export function moverBloque<T>(lista: T[], i: number, dir: -1 | 1): T[] {
+  const j = i + dir;
+  if (i < 0 || i >= lista.length || j < 0 || j >= lista.length) return lista;
+  const copia = lista.slice();
+  [copia[i], copia[j]] = [copia[j], copia[i]];
+  return copia;
+}
+
+/**
+ * Pone o saca la **negrita** de lo elegido en un texto. Si lo elegido ya está entre ** **
+ * (o los incluye), se los saca; si no, se los pone. Con nada elegido no cambia nada.
+ */
+export function alternarNegrita(texto: string, desde: number, hasta: number): { texto: string; desde: number; hasta: number } {
+  const a = Math.max(0, Math.min(desde, hasta));
+  const b = Math.min(texto.length, Math.max(desde, hasta));
+  if (a === b) return { texto, desde: a, hasta: b };
+  const elegido = texto.slice(a, b);
+  if (elegido.length >= 4 && elegido.startsWith('**') && elegido.endsWith('**')) {
+    return { texto: texto.slice(0, a) + elegido.slice(2, -2) + texto.slice(b), desde: a, hasta: b - 4 };
+  }
+  if (texto.slice(a - 2, a) === '**' && texto.slice(b, b + 2) === '**') {
+    return { texto: texto.slice(0, a - 2) + elegido + texto.slice(b + 2), desde: a - 2, hasta: b - 2 };
+  }
+  return { texto: `${texto.slice(0, a)}**${elegido}**${texto.slice(b)}`, desde: a, hasta: b + 4 };
+}

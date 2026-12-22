@@ -10,8 +10,23 @@ import type { AvisoDb, Carrera, NotificacionDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { aTextoPlano, desdeTextoPlano, leerContenido, portadaDe, validarContenido, type BloqueAviso, type ContenidoAviso } from '../../lib/aviso-formato';
+import { EditorAviso } from '../../components/editor-aviso';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/avisos'));
+
+/** Saca los espacios de sobra de cada parte antes de guardar. */
+function limpiar(bloques: BloqueAviso[]): ContenidoAviso {
+  return {
+    v: 1,
+    bloques: bloques.map((b) => {
+      if (b.t === 'imagen') return { ...b, pie: b.pie?.trim() || undefined };
+      if (b.t === 'separador') return b;
+      if (b.t === 'boton') return { ...b, texto: b.texto.trim(), url: b.url.trim() };
+      return { ...b, texto: b.texto.trim() } as BloqueAviso;
+    }),
+  };
+}
 
 export default function EditarAviso() {
   useTema();
@@ -22,8 +37,7 @@ export default function EditarAviso() {
   const [notif, setNotif] = useState<NotificacionDb | null>(null);
   const [carreras, setCarreras] = useState<Carrera[]>([]);
   const [titulo, setTitulo] = useState('');
-  const [cuerpo, setCuerpo] = useState('');
-  const [imagen, setImagen] = useState('');
+  const [bloques, setBloques] = useState<BloqueAviso[]>([]);
   const [carrera, setCarrera] = useState<string | null>(null);
   const [cuando, setCuando] = useState<Cuando>(cuandoAhora());
   const [notificar, setNotificar] = useState(true);
@@ -46,8 +60,8 @@ export default function EditarAviso() {
       setOriginal(a);
       if (a) {
         setTitulo(a.titulo);
-        setCuerpo(a.cuerpo);
-        setImagen(a.imagen_url ?? '');
+        // Un aviso de solo texto (de antes del editor) se abre como partes sueltas, sin perder nada.
+        setBloques((leerContenido(a.contenido) ?? desdeTextoPlano(a.cuerpo, a.imagen_url)).bloques);
         setCarrera(a.carrera_id ?? null);
         setCuando(cuandoDesde(a.publicar_en));
         setNotificar(a.notificar);
@@ -75,14 +89,10 @@ export default function EditarAviso() {
   // Revisa todo antes de guardar (y antes de pedir confirmación): null si hay un error, que queda a la vista.
   const validar = () => {
     setError(null);
-    const e = validarMensaje(titulo, cuerpo, { limiteCuerpo: LIMITE_AVISO });
+    const contenido = limpiar(bloques);
+    const e = validarContenido(contenido) ?? validarMensaje(titulo, aTextoPlano(contenido), { limiteCuerpo: LIMITE_AVISO });
     if (e) {
       setError(e);
-      return null;
-    }
-    const img = imagen.trim();
-    if (img && !/^https:\/\/\S+$/i.test(img)) {
-      setError('La imagen tiene que ser un enlace que empiece con https://');
       return null;
     }
     const r = resolverCuando(cuando);
@@ -90,19 +100,19 @@ export default function EditarAviso() {
       setError(r.error);
       return null;
     }
-    return { img, r };
+    return { contenido, r };
   };
 
   const guardar = async () => {
     const v = validar();
     if (!v) return;
-    const { img, r } = v;
+    const { contenido, r } = v;
     // Un aviso que ya salió conserva su fecha original al editarlo.
     const publicarEn = cuando.modo === 'ahora' && yaPublicado && original ? (original.publicar_en ?? original.created_at) : r.fecha.toISOString();
     setGuardando(true);
     try {
       await guardarAviso(id ?? null, {
-        titulo: titulo.trim(), cuerpo: cuerpo.trim(), imagen_url: img || null, notificar, publicado: visible, publicar_en: publicarEn, carrera_id: carrera,
+        titulo: titulo.trim(), cuerpo: aTextoPlano(contenido), imagen_url: portadaDe(contenido), contenido, notificar, publicado: visible, publicar_en: publicarEn, carrera_id: carrera,
       });
       volver();
     } catch (err) {
@@ -156,8 +166,7 @@ export default function EditarAviso() {
         placeholder="Ej.: Asamblea general del CEQ"
         ayuda={titulo.length > TITULO_RECOMENDADO ? 'En la notificación se puede cortar: mejor un título corto.' : undefined}
       />
-      <Campo etiqueta="Texto" value={cuerpo} onChangeText={setCuerpo} multiline placeholder="Qué, cuándo y dónde." />
-      <Campo etiqueta="Imagen (opcional)" value={imagen} onChangeText={setImagen} placeholder="https://…" autoCapitalize="none" keyboardType="url" ayuda="Enlace a una imagen ya publicada (por ejemplo, la de Instagram o la web)." />
+      <EditorAviso bloques={bloques} onCambio={setBloques} onError={setError} />
 
       <SelectorCarrera carreras={carreras} valor={carrera} onCambio={setCarrera} mostrarAlcance={notificar} />
 
@@ -183,7 +192,7 @@ export default function EditarAviso() {
         )}
       </Tarjeta>
 
-      {notificar && !sinReenvio && <VistaPrevia titulo={titulo} cuerpo={cuerpo} />}
+      {notificar && !sinReenvio && <VistaPrevia titulo={titulo} cuerpo={aTextoPlano({ v: 1, bloques })} />}
 
       <Mensaje texto={error} />
       <Boton
