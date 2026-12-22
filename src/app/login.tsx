@@ -7,6 +7,7 @@ import { BotonProveedor } from '../components/BotonProveedor';
 import { EnlacesLegales } from '../components/EnlacesLegales';
 import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { Flota, Resorte, Sacudir } from '../components/AnimacionesAcceso';
+import { CabeceraOndas } from '../components/CabeceraOndas';
 import { LogoAcceso } from '../components/LogoAcceso';
 import { Boton, Campo, EvitaTeclado, Mensaje, s, useBarraEstado } from '../components/ui';
 import { NOMBRE_PROVEEDOR, problemaRegistro, type ModoAcceso, type Proveedor } from '../lib/acceso';
@@ -19,9 +20,6 @@ import { useTema } from '../context/TemaProvider';
 
 const ENTRAR_CON: Record<Proveedor, () => Promise<string | null>> = { google: entrarConGoogle, microsoft: entrarConMicrosoft };
 
-/** Radio de las curvas de las cabeceras celestes. */
-const CURVA = 44;
-
 /** Orden de las pantallas: avanzar desliza hacia arriba, volver desliza hacia abajo. */
 const NIVEL: Record<ModoAcceso, number> = { portada: 0, entrar: 1, registro: 1, recuperar: 2 };
 
@@ -32,8 +30,8 @@ const NIVEL: Record<ModoAcceso, number> = { portada: 0, entrar: 1, registro: 1, 
  */
 export default function Login() {
   useTema();
-  // Íconos oscuros: arriba es celeste claro (portada) o blanco (formularios).
-  useBarraEstado('dark');
+  // Íconos claros: arriba hay una cabecera azul con ondas.
+  useBarraEstado('light');
   const insets = useSafeAreaInsets();
   const [modo, setModo] = useState<ModoAcceso>('portada');
   // Transición: la pantalla que se va y cuánto avanzó el deslizamiento (0 → 1).
@@ -199,19 +197,20 @@ export default function Login() {
   const portada = () => (
       <View style={{ flex: 1, backgroundColor: fondos.superficieBlanca }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1 }} bounces={false}>
-          <View style={[est.portada, { paddingTop: insets.top + espacio.xxl }]}>
-            <Regla estilo={{ top: '30%' }} />
-            <View style={{ alignItems: 'center' }}>
-              <Resorte><Flota><LogoAcceso tamano={112} /></Flota></Resorte>
-              <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal CEQ</Text></Aparecer>
-              <Aparecer retraso={230} distancia={14}><Text style={est.nombre}>Centro de Estudiantes de Química</Text></Aparecer>
-              <Aparecer retraso={320} distancia={14}><Text style={est.lema}>Tu vida académica en la FCQ, en un solo lugar.</Text></Aparecer>
+          <CabeceraOndas alto={Math.max(340, alto * 0.5)}>
+            <View style={[est.portada, { paddingTop: insets.top + espacio.xl }]}>
+              <View style={{ alignItems: 'center' }}>
+                <Resorte><Flota><View style={est.logoBlanco}><LogoAcceso tamano={84} /></View></Flota></Resorte>
+                <Aparecer retraso={140} distancia={14}><Text style={est.marca} accessibilityRole="header">Portal CEQ</Text></Aparecer>
+                <Aparecer retraso={230} distancia={14}><Text style={est.nombre}>Centro de Estudiantes de Química</Text></Aparecer>
+              </View>
             </View>
-          </View>
-          <View style={{ backgroundColor: fondos.cabeceraAcceso, flexGrow: 1 }}>
+          </CabeceraOndas>
+          <View style={{ backgroundColor: fondos.superficieBlanca, flexGrow: 1 }}>
             <View style={[est.pie, { paddingBottom: insets.bottom + espacio.xl }]}>
               <View style={{ width: '100%', maxWidth: 440, alignSelf: 'center', gap: espacio.s }}>
                 {avisoConfig}
+                <Aparecer retraso={200} distancia={12}><Text style={est.lema}>Tu vida académica en la FCQ, en un solo lugar.</Text></Aparecer>
                 <Aparecer retraso={260} distancia={20}><Boton texto="Iniciar sesión" onPress={() => cambiarModo('entrar')} /></Aparecer>
                 <Aparecer retraso={320} distancia={20}><Boton texto="Crear cuenta" variante="secundario" onPress={() => cambiarModo('registro')} /></Aparecer>
                 <Aparecer retraso={380} distancia={12}><EnlacesLegales /></Aparecer>
@@ -252,6 +251,14 @@ export default function Login() {
   const ofrecerReenvio = correoValido(correo) && (porConfirmar || error === CORREO_SIN_CONFIRMAR);
   const mensajes = (
     <>
+      {/* Correo enviado (confirmar cuenta o recuperar): el sobre entra con resorte, como en la referencia. */}
+      {info && (porConfirmar || yaPidioEnlace) && (
+        <Resorte estilo={{ alignItems: 'center', marginVertical: espacio.m }}>
+          <View style={est.sobre}>
+            <Ionicons name="mail-open-outline" size={34} color={colores.marino} />
+          </View>
+        </Resorte>
+      )}
       <Mensaje texto={error} />
       <Mensaje texto={info} tipo="exito" />
       {ofrecerReenvio && (
@@ -391,15 +398,16 @@ export default function Login() {
   return (
       // Como la maqueta animada: arriba blanco (sigue al blanco de la portada al deslizar) y el
       // formulario sobre celeste, unidos por la misma curva en S que la portada.
-      <ScrollView style={{ flex: 1, backgroundColor: fondos.cabeceraAcceso }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
-          <View style={[est.cabecera, { paddingTop: insets.top + espacio.l }]}>
-            <Regla estilo={{ top: insets.top + espacio.s }} corta />
-            <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
-              <Ionicons name="arrow-back" size={24} color={colores.marinoOscuro} />
-            </Pressable>
-            <Aparecer retraso={140} distancia={14}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
-            <Aparecer retraso={200} distancia={14}><Text style={est.sub}>{sub}</Text></Aparecer>
-          </View>
+      <ScrollView style={{ flex: 1, backgroundColor: fondos.superficieBlanca }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled" bounces={false}>
+          <CabeceraOndas alto={insets.top + 190}>
+            <View style={[est.cabecera, { paddingTop: insets.top + espacio.m }]}>
+              <Pressable onPress={() => cambiarModo(volverA)} accessibilityRole="button" accessibilityLabel="Volver" hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: espacio.xs }}>
+                <Ionicons name="arrow-back" size={24} color="#FFFFFF" />
+              </Pressable>
+              <Aparecer retraso={140} distancia={14}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
+              <Aparecer retraso={200} distancia={14}><Text style={est.sub}>{sub}</Text></Aparecer>
+            </View>
+          </CabeceraOndas>
           <View style={{ flexGrow: 1, backgroundColor: fondos.superficieBlanca }}>
             <View style={[est.cuerpo, { paddingBottom: insets.bottom + espacio.xl }]}>
               <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
@@ -443,40 +451,21 @@ export default function Login() {
   );
 }
 
-/** Marcas de regla (como una probeta) en el borde derecho de la cabecera. Decorativas. */
-function Regla({ estilo, corta }: { estilo?: object; corta?: boolean }) {
-  const marcas = corta ? 7 : 17;
-  return (
-    <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[{ position: 'absolute', right: 0, alignItems: 'flex-end', gap: corta ? 6 : 8 }, estilo]}>
-      {Array.from({ length: marcas }, (_, i) => (
-        <View key={i} style={{ height: 1, width: i % 4 === 0 ? 30 : 16, backgroundColor: colores.regla }} />
-      ))}
-    </View>
-  );
-}
-
 const est = crearEstilos(() => ({
-  portada: {
-    minHeight: 440, flexGrow: 2, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, paddingBottom: espacio.xxl,
-    backgroundColor: fondos.cabeceraAcceso, borderBottomRightRadius: CURVA * 1.5, overflow: 'hidden',
-  },
-  marca: { fontFamily: fuentes.bold, fontSize: 40, color: colores.marinoOscuro, letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
-  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: colores.texto, textAlign: 'center', marginTop: 2 },
+  portada: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, paddingBottom: 44 },
+  sobre: { width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
+  logoBlanco: { width: 112, height: 112, borderRadius: 56, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
+  marca: { fontFamily: fuentes.bold, fontSize: 38, color: '#FFFFFF', letterSpacing: -0.8, textAlign: 'center', marginTop: espacio.l },
+  nombre: { fontFamily: fuentes.semibold, fontSize: 15, color: '#E6F4FC', textAlign: 'center', marginTop: 2 },
   lema: { fontFamily: fuentes.regular, fontSize: 14, color: colores.marinoOscuro, marginTop: espacio.l, textAlign: 'center' },
   pie: {
-    flexGrow: 1, backgroundColor: fondos.superficieBlanca, borderTopLeftRadius: CURVA * 1.5,
-    paddingHorizontal: espacio.xl, paddingTop: espacio.xxl,
+    flexGrow: 1, backgroundColor: fondos.superficieBlanca,
+    paddingHorizontal: espacio.xl, paddingTop: espacio.l,
   },
-  cabecera: {
-    backgroundColor: fondos.superficieBlanca, borderBottomRightRadius: CURVA * 1.5, overflow: 'hidden',
-    paddingHorizontal: espacio.xl, paddingBottom: espacio.xl + espacio.s,
-  },
-  titulo: { fontFamily: fuentes.bold, fontSize: 28, color: colores.marinoOscuro, letterSpacing: -0.6, marginTop: espacio.m },
-  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: colores.marinoOscuro, marginTop: espacio.xs },
-  cuerpo: {
-    flexGrow: 1, backgroundColor: fondos.cabeceraAcceso, borderTopLeftRadius: CURVA * 1.5,
-    paddingHorizontal: espacio.xl, paddingTop: espacio.xl + espacio.s,
-  },
+  cabecera: { flex: 1, paddingHorizontal: espacio.xl, paddingBottom: 30 },
+  titulo: { fontFamily: fuentes.bold, fontSize: 28, color: '#FFFFFF', letterSpacing: -0.6, marginTop: espacio.s },
+  sub: { fontFamily: fuentes.regular, fontSize: 13.5, color: '#E6F4FC', marginTop: espacio.xs },
+  cuerpo: { flexGrow: 1, backgroundColor: fondos.superficieBlanca, paddingHorizontal: espacio.xl, paddingTop: espacio.s },
   separador: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, marginVertical: espacio.l },
   linea: { flex: 1, height: 1, backgroundColor: colores.regla },
   ojo: { position: 'absolute', right: 14, top: 38 },
