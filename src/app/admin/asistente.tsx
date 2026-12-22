@@ -50,7 +50,7 @@ export default function AsistenteAdmin() {
       <Pantalla refrescando={refrescando} onRefrescar={recargar}>
         <BarraSuperior titulo="Asistente de reglamentos" onVolver={volver} />
         <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-          El asistente responde solo con los textos que cargues acá (y con la guía de trámites). Pegá el texto de cada reglamento o disposición; cuando haya uno nuevo, agregalo, y si cambia, editalo: se actualiza al instante.
+          El asistente responde solo con los textos que cargues acá (y con la guía de trámites). Pegá el texto de cada reglamento o disposición; cuando haya uno nuevo, agregalo, y si cambia, editalo: se actualiza al instante. Ojo: los números que cambies en "Reglamento" (recuperatorio, pesos, escala) no cambian estos textos; si los modificás, editá también el documento.
         </Text>
 
         {datos?.resumen && (

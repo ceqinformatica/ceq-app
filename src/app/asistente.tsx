@@ -47,6 +47,9 @@ export default function Asistente() {
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
         Respondo con los reglamentos y la guía de trámites que cargó el CEQ, y te muestro de dónde sale cada dato. No reemplazo a Secretaría Académica: ante la duda, confirmalo ahí.
       </Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
+        Para redactar la respuesta, tu pregunta (sin tu nombre) se envía a un servicio externo de inteligencia artificial, que puede conservarla. Por eso no escribas datos personales.
+      </Text>
 
       {apagado ? (
         <Mensaje tipo="info" titulo="El asistente está apagado por ahora" texto={ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica.'} />
@@ -60,7 +63,7 @@ export default function Asistente() {
             multiline
             maxLength={MAX_PREGUNTA}
             editable={!preguntando}
-            ayuda="No escribas datos personales (cédula, notas, teléfono)."
+            ayuda="Sin datos personales: ni cédula, ni notas, ni teléfono."
           />
           <Boton texto="Preguntar" icono="send-outline" onPress={() => preguntar()} cargando={preguntando} deshabilitado={!pregunta.trim()} />
           <Mensaje texto={error} />

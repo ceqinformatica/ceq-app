@@ -21,16 +21,17 @@ export default function EditarDocumentoAsistente() {
   const [guardando, setGuardando] = useState(false);
   const [confirmarBorrar, setConfirmarBorrar] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [noCargo, setNoCargo] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     cargarDocumentoAsistente(id)
       .then((d) => {
-        if (!d) return setError('Este documento ya no existe.');
+        if (!d) { setNoCargo(true); return setError('Este documento ya no existe.'); }
         setF({ titulo: d.titulo, categoria: d.categoria, fuente_url: d.fuente_url ?? '', texto: d.texto });
         setVisible(d.publicado);
       })
-      .catch((e) => setError(textoError(e, 'No se pudo cargar el documento.')))
+      .catch((e) => { setNoCargo(true); setError(textoError(e, 'No se pudo cargar el documento.')); })
       .finally(() => setCargando(false));
   }, [id]);
 
@@ -110,8 +111,8 @@ export default function EditarDocumentoAsistente() {
       </Tarjeta>
 
       <Mensaje texto={error} />
-      <Boton texto={editando ? 'Guardar cambios' : 'Agregar documento'} icono="checkmark" onPress={guardar} cargando={guardando} />
-      {editando && (
+      <Boton texto={editando ? 'Guardar cambios' : 'Agregar documento'} icono="checkmark" onPress={guardar} cargando={guardando} deshabilitado={noCargo} />
+      {editando && !noCargo && (
         <>
           {confirmarBorrar && <Mensaje texto="¿Seguro? El asistente deja de usar este documento. Si solo querés pausarlo, apagá 'Lo usa el asistente'. Tocá de nuevo para borrarlo." />}
           <Boton texto={confirmarBorrar ? 'Sí, borrar' : 'Borrar documento'} variante="peligro" icono="trash-outline" onPress={borrar} deshabilitado={guardando} estilo={{ marginTop: espacio.m }} />

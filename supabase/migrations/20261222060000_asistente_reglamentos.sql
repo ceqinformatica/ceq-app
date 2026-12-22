@@ -3,9 +3,9 @@ do $control$
 declare hay boolean := false;
 begin
   if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
-    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261222010000_asistente_reglamentos';
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261222060000_asistente_reglamentos';
     if hay then
-      raise exception 'La migración 20261222010000_asistente_reglamentos es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+      raise exception 'La migración 20261222060000_asistente_reglamentos es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
     end if;
   end if;
 end $control$;
@@ -22,10 +22,11 @@ end $control$;
 -- Se puede volver a ejecutar sin pisar lo que se editó en el panel.
 -- =============================================================
 
--- 1. Texto sin tildes ni mayúsculas, para que "matricula" encuentre "matrícula".
+-- 1. Texto sin tildes ni mayúsculas (y con -ciones/-siones en singular), para que
+--    "matricula" encuentre "matrícula" y "obligacion" encuentre "obligaciones".
 create or replace function public.asistente_normalizar(p_texto text) returns text
 language sql immutable parallel safe
-as $$ select translate(lower(p_texto), 'áéíóúüàèìòùâêîôûñ', 'aeiouuaeiouaeioun') $$;
+as $$ select regexp_replace(translate(lower(normalize(p_texto, NFC)), 'áéíóúüàèìòùâêîôûñ', 'aeiouuaeiouaeioun'), '([cs]i)ones\y', '\1on', 'g') $$;
 
 -- 2. Documentos (editables por el admin).
 create table if not exists public.asistente_documentos (
@@ -71,13 +72,28 @@ begin
   delete from public.asistente_fragmentos where documento_id = p_documento;
   if v_texto is null then return; end if;
 
-  foreach v_parrafo in array regexp_split_to_array(replace(v_texto, E'\r', ''), E'\n[ \t]*\n') loop
+  -- Cada artículo empieza un pasaje nuevo, aunque el texto venga sin líneas en blanco.
+  v_texto := regexp_replace(replace(v_texto, E'\r', ''), E'\n[ \t]*(Art(\\.|ículo|iculo)[ \t]*[0-9])', E'\n\n\\1', 'gi');
+
+  foreach v_parrafo in array regexp_split_to_array(v_texto, E'\n[ \t]*\n') loop
     v_parrafo := btrim(v_parrafo);
     continue when v_parrafo = '';
-    -- Un párrafo larguísimo se corta en un espacio, cerca de los 1500 caracteres.
+    -- Un párrafo larguísimo se corta en un salto de línea, un punto o un espacio cerca de los
+    -- 1500 caracteres, y el pasaje siguiente repite las últimas ~150 letras para no perder el hilo.
     while char_length(v_parrafo) > 1500 loop
-      v_pos := strpos(reverse(left(v_parrafo, 1500)), ' ');
-      v_corte := case when v_pos between 1 and 300 then 1500 - v_pos + 1 else 1500 end;
+      v_corte := 1500;
+      v_pos := strpos(reverse(left(v_parrafo, 1500)), E'\n');
+      if v_pos > 0 and 1500 - v_pos + 1 >= 600 then
+        v_corte := 1500 - v_pos + 1;
+      else
+        v_pos := strpos(reverse(left(v_parrafo, 1500)), ' .');
+        if v_pos > 0 and 1500 - v_pos >= 600 then
+          v_corte := 1500 - v_pos;
+        else
+          v_pos := strpos(reverse(left(v_parrafo, 1500)), ' ');
+          if v_pos > 0 and 1500 - v_pos + 1 >= 600 then v_corte := 1500 - v_pos + 1; end if;
+        end if;
+      end if;
       if v_acum <> '' then
         v_n := v_n + 1;
         insert into public.asistente_fragmentos (documento_id, orden, texto) values (p_documento, v_n, v_acum);
@@ -85,7 +101,7 @@ begin
       end if;
       v_n := v_n + 1;
       insert into public.asistente_fragmentos (documento_id, orden, texto) values (p_documento, v_n, btrim(left(v_parrafo, v_corte)));
-      v_parrafo := btrim(substr(v_parrafo, v_corte + 1));
+      v_parrafo := btrim(substr(v_parrafo, v_corte - 150 + 1));
     end loop;
     continue when v_parrafo = '';
     if v_acum <> '' and char_length(v_acum) + char_length(v_parrafo) + 2 > 1200 then
@@ -187,7 +203,10 @@ declare
 begin
   select * into a from public.asistente_ajustes where id;
   if not coalesce(a.activo, false) then return 'desactivado'; end if;
-  perform pg_advisory_xact_lock(hashtext('asistente:' || p_usuario::text));
+  -- Un bloqueo global: si no, varias personas a la vez pasarían el tope total.
+  perform pg_advisory_xact_lock(hashtext('asistente:total'));
+  -- Solo se guarda cuánto se consultó: los registros de más de 90 días se borran.
+  delete from public.asistente_consultas where creada_en < now() - interval '90 days';
   if (select count(*) from public.asistente_consultas where usuario_id = p_usuario and creada_en >= desde) >= a.limite_usuario then
     return 'limite_usuario';
   end if;
@@ -202,29 +221,39 @@ revoke all on function public.asistente_turno(uuid) from public, anon, authentic
 grant execute on function public.asistente_turno(uuid) to service_role;
 
 -- Busca los pasajes que más se parecen a la pregunta: documentos publicados y guía de trámites.
+-- Cuenta cuántas palabras DISTINTAS de la pregunta aparecen en cada pasaje (también en el título
+-- del documento) y ordena por eso; las palabras de relleno ("puedo", "veces"…) no cuentan.
 create or replace function public.asistente_buscar(p_pregunta text, p_limite integer default 6)
 returns table (doc_titulo text, doc_url text, doc_texto text)
 language plpgsql stable security definer set search_path = public, pg_temp
 as $$
 declare
-  v_terminos text;
+  v_terminos text[];
   v_q tsquery;
+  v_relleno constant text[] := array['cuantas','cuantos','cuanto','cuanta','veces','puedo','puede','pueden','podes','podria','necesito','necesita',
+    'quiero','quiere','debo','debe','hacer','hago','cual','cuales','donde','cuando','tengo','tiene','tener','sobre','dice','segun','hay','esta','esto',
+    'estoy','como','para','por','con','los','las','una','uno','del','que','mas','muy','ser','son','fue','art','articulo','dime','decime','favor'];
 begin
-  select string_agg(distinct w, ' | ') into v_terminos
+  select array_agg(distinct w) into v_terminos
   from regexp_split_to_table(public.asistente_normalizar(left(coalesce(p_pregunta, ''), 500)), '[^a-z0-9]+') as w
-  where char_length(w) >= 3;
+  where (char_length(w) >= 3 or w ~ '^[0-9]+$') and not (w = any (v_relleno));
   if v_terminos is null then return; end if;
-  v_q := to_tsquery('spanish', v_terminos);
+  v_q := to_tsquery('spanish', array_to_string(v_terminos, ' | '));
   if v_q is null or numnode(v_q) = 0 then return; end if;
 
   return query
   select x.t, x.u, x.c from (
-    select d.titulo as t, d.fuente_url as u, f.texto as c, ts_rank_cd(f.tsv, v_q, 1) as r
+    select d.titulo as t, d.fuente_url as u, f.texto as c,
+      (select count(*) from unnest(v_terminos) w where f.tsv @@ to_tsquery('spanish', w))
+        + (select count(*) from unnest(v_terminos) w where to_tsvector('spanish', public.asistente_normalizar(d.titulo)) @@ to_tsquery('spanish', w)) as n,
+      ts_rank_cd(f.tsv, v_q, 1) as r
     from public.asistente_fragmentos f
     join public.asistente_documentos d on d.id = f.documento_id
-    where d.publicado and f.tsv @@ v_q
+    where d.publicado and (f.tsv @@ v_q or to_tsvector('spanish', public.asistente_normalizar(d.titulo)) @@ v_q)
     union all
-    select 'Guía de trámites: ' || tr.nombre, tr.fuente_url, left(tr.contenido, 1800), ts_rank_cd(to_tsvector('spanish', public.asistente_normalizar(tr.contenido)), v_q, 1)
+    select 'Guía de trámites: ' || tr.nombre, tr.fuente_url, left(tr.contenido, 1800),
+      (select count(*) from unnest(v_terminos) w where to_tsvector('spanish', public.asistente_normalizar(tr.contenido)) @@ to_tsquery('spanish', w)),
+      ts_rank_cd(to_tsvector('spanish', public.asistente_normalizar(tr.contenido)), v_q, 1)
     from (
       select t2.nombre, t2.fuente_url,
         concat_ws(E'\n', t2.nombre, t2.descripcion,
@@ -235,7 +264,7 @@ begin
     ) tr
     where to_tsvector('spanish', public.asistente_normalizar(tr.contenido)) @@ v_q
   ) x
-  order by x.r desc
+  order by x.n desc, x.r desc
   limit least(greatest(coalesce(p_limite, 6), 1), 10);
 end;
 $$;
@@ -263,9 +292,9 @@ grant execute on function public.asistente_resumen() to authenticated;
 
 -- 8. Documento inicial: resumen de los artículos del régimen académico que ya usa la app.
 insert into public.asistente_documentos (clave, titulo, categoria, fuente_url, texto, orden) values
-  ('regimen-academico-resumen', 'Régimen Académico FCQ: firma, parciales, finales y notas (Res. CSU 0108-00-2024)', 'Reglamento',
+  ('regimen-academico-resumen', 'Resumen del CEQ del Régimen Académico FCQ: firma, parciales, finales y notas (Res. CSU 0108-00-2024)', 'Reglamento',
    'https://www.qui.una.py/v3/wp-content/uploads/2024/06/Resol-108_00_2024-ACTUALIZA_Reglamento-regimen-academico-2.pdf',
-   $texto$Resumen de artículos del Reglamento del Régimen Académico (no es el texto completo del reglamento).
+   $texto$Resumen del CEQ de artículos del Reglamento del Régimen Académico. NO es el texto completo: ante la duda, confirmá en Secretaría Académica.
 
 Fuente: Resolución CSU N.º 0108-00-2024, "Reglamento del Régimen Académico de las Carreras de Grado de la FCQ (sede central y filial)", vigente desde el 14/02/2024.
 PDF: https://www.qui.una.py/v3/wp-content/uploads/2024/06/Resol-108_00_2024-ACTUALIZA_Reglamento-regimen-academico-2.pdf
@@ -292,11 +321,6 @@ Parciales — Art. 35, 40, 41
 - Puede faltar a 1 parcial teórico sin justificar → rinde "regularización" (sobre todo el programa) en el 1.er o 2.º periodo de finales. Con 2 ausencias ya no puede regularizar.
 - Art. 31: se concede regularizar una sola práctica de laboratorio por periodo, con justificativo.
 
-Vigencia de la firma — Art. 49, 50, 62
-- La habilitación dura 2 periodos académicos consecutivos en que se oferte la asignatura.
-- Si reprueba 3 veces o no aprueba en 2 periodos consecutivos: recursa (teoría y práctica).
-- Art. 45: al recursar conserva el promedio de laboratorio, no la asistencia teórica.
-
 Calificación final — Art. 57 y 58
 - CF = 0,40 × PG + 0,60 × EF; el Examen Final (EF) debe ser ≥ 60 % para ponderarse.
 - Aprobación: rendimiento ponderado ≥ 60 %.
@@ -310,24 +334,17 @@ Calificación final — Art. 57 y 58
 
 Otros datos útiles
 - Art. 3: 2 semestres de 15 semanas efectivas; 3 convocatorias de finales por semestre (2 semanas cada una).
-- Art. 7–9: no se puede inscribir sin los prerrequisitos aprobados; máximo 7 asignaturas por semestre (sin contar optativas, seminarios, pasantías, semestre opuesto ni materias con firma ya obtenida).
-- Art. 7 c / 23: semestre opuesto (solo parciales y finales) si ya tiene prácticas aprobadas y asistencia; no aplica a asignaturas del plan 2018 ni equivalentes 2008 en la oferta.
-- Art. 11: plazo máximo de permanencia = doble de la duración de la carrera.
 - Art. 32: tolerancia 15 min; 30 min en prácticas los días de lluvia.
 - Art. 38: resultados de parciales en máximo 15 días calendario.
 
-Semestre opuesto — Art. 7 c y Art. 23 
-- Art. 7 c: se puede inscribir para "llevar asignaturas de semestre opuesto" si: 1) tiene aprobadas las prácticas (cuando corresponda) y la asistencia a teoría cumplida; y 2) no obtuvo promedio suficiente para la firma después de rendir todos los parciales y/o el examen de recuperación/regularización, o no aprobó el examen final.
-- Art. 23: en el semestre opuesto, a pedido de al menos un estudiante, la asignatura se oferta solo para parciales y finales, sin examen de recuperación. Las asignaturas del plan 2018 y las equivalentes del plan 2008 que estén en la oferta no pueden ofertarse como semestre opuesto. (El plan 2026 no se menciona: es posterior.)
-- Art. 9: las de semestre opuesto no cuentan para el tope de 7 materias.
-- Art. 62 (texto): quien reprobó 3 veces la misma asignatura o no la aprobó en 2 periodos académicos consecutivos en que esté ofertada debe cursarla de nuevo (teoría y práctica) y pierde el derecho a cursarla en el semestre opuesto.
+Recursar — Art. 45
 - Art. 45: quien no logró la firma (parciales, regularización o recuperación) debe recursar, conservando el promedio de prácticas.
-- Art. 49/50: la firma vale 2 periodos académicos consecutivos en que se oferte la materia (incluido el periodo en que se obtuvo por recu/regu).$texto$, 10)
+$texto$, 10)
 on conflict (clave) do nothing;
 
 -- control-migracion: registro
 do $control$ begin
   if to_regclass('public.migraciones_aplicadas') is not null then
-    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261222010000_asistente_reglamentos';
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261222060000_asistente_reglamentos';
   end if;
 end $control$;

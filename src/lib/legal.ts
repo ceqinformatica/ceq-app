@@ -148,6 +148,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { titulo: 'Supabase', texto: 'almacenamiento de los datos de la App, con acceso protegido por usuario.' },
             { titulo: 'Google o Microsoft', texto: 'inicio de sesión, cuando el Usuario ingresa con esas cuentas.' },
             { titulo: 'Expo', texto: 'envío de notificaciones, que entrega a través de Google (Android) o Apple (iPhone).' },
+            { titulo: 'Servicio de inteligencia artificial', texto: 'asistente de reglamentos: la pregunta que el Usuario escribe se envía, sin su nombre, a un servicio externo para redactar la respuesta, y ese servicio puede conservarla según sus propios términos. El Usuario no debe escribir datos personales. El CEQ solo guarda cuántas consultas hace cada cuenta por día (no la pregunta) y borra ese registro a los 90 días.' },
             { titulo: 'Brevo', texto: 'envío de los correos de la App, como la confirmación de la cuenta, la recuperación de la contraseña o la recuperación del PIN.' },
           ],
         },

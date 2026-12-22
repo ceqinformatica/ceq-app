@@ -434,6 +434,16 @@ select pg_temp.debe_ser('la búsqueda ignora tildes y mayúsculas', (select (cou
 select pg_temp.debe_ser('una pregunta de puras palabras vacías no encuentra nada', (select count(*) from public.asistente_buscar('de la el en un')), 0);
 select pg_temp.debe_ser('una pregunta con símbolos raros no rompe', (select (count(*) >= 0)::int from public.asistente_buscar($$'; drop table x; -- & | ! ( ) :*$$)), 1);
 select pg_temp.debe_ser('la guía de trámites también se busca', (select (count(*) >= 1)::int from public.asistente_buscar('desmatricularme de una materia') where doc_titulo like 'Guía de trámites:%'), 1);
+select pg_temp.debe_ser('"qué necesito para rendir el final" trae el Art. 43', (select count(*) from public.asistente_buscar('¿Qué necesito para rendir el final?') where doc_texto like '%Art. 43%' and doc_texto like '%Promedio ≥ 60 %'), 1);
+select pg_temp.debe_ser('el singular encuentra el plural', (select (count(*) >= 1)::int from public.asistente_buscar('obligación administrativa') where doc_texto like '%obligaciones administrativas%'), 1);
+select pg_temp.debe_ser('se busca por número de artículo', (select (count(*) >= 1)::int from public.asistente_buscar('¿qué dice el art. 43?') where doc_texto like '%Art. 43%'), 1);
+select pg_temp.debe_ser('"cuántas veces puedo faltar a un parcial" trae los parciales', (select (count(*) >= 1)::int from public.asistente_buscar('¿Cuántas veces puedo faltar a un parcial?') where doc_texto like '%faltar a 1 parcial%'), 1);
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-titulo', 'Becas de comedor universitario', 'Texto sin esa palabra: se otorgan a estudiantes de bajos recursos.');
+select pg_temp.debe_ser('el título del documento también se busca', (select (count(*) >= 1)::int from public.asistente_buscar('comedor') where doc_titulo = 'Becas de comedor universitario'), 1);
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-pdf', 'Texto pegado de un PDF', (select string_agg('Art. ' || g || ' El estudiante deberá cumplir lo dispuesto en la presente resolución para el artículo número ' || g || ' del reglamento interno de la facultad.', E'\n') from generate_series(1, 60) g));
+select pg_temp.debe_ser('con saltos simples los pasajes empiezan en un artículo', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-pdf' and f.texto !~ '^Art\. '), 0);
+select pg_temp.debe_ser('con saltos simples se parte en varios pasajes', (select (count(*) >= 3)::int from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-pdf'), 1);
+delete from public.asistente_documentos where clave in ('doc-titulo', 'doc-pdf');
 delete from public.asistente_documentos where clave = 'doc-largo';
 select pg_temp.debe_ser('al borrar el documento se borran sus pasajes', (select count(*) from public.asistente_fragmentos f where not exists (select 1 from public.asistente_documentos d where d.id = f.documento_id)), 0);
 update public.asistente_ajustes set limite_usuario = 2, limite_total = 3;
