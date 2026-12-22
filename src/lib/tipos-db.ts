@@ -44,6 +44,11 @@ export type ReglamentoAjustesDb = {
   final_minimo: number; peso_firma: number; peso_final: number; actualizado_en: string;
   nota_2_desde?: number; nota_3_desde?: number; nota_4_desde?: number; nota_5_desde?: number;
 }
+export type AsistenteDocumentoDb = {
+  id: string; clave: string | null; titulo: string; categoria: string; fuente_url: string | null; texto: string;
+  publicado: boolean; orden: number; updated_at: string;
+}
+export type AsistenteAjustesDb = { id: boolean; activo: boolean; limite_usuario: number; limite_total: number; aviso: string | null; actualizado_en: string }
 export type TextoAppDb = { clave: string; valor: unknown; actualizado_en: string }
 export type Perfil = {
   id: string; nombre: string | null; ci: string | null; carrera_id: string | null; plan_id: string | null;
@@ -219,6 +224,8 @@ export type Database = {
       prerrequisitos: Tabla<PrerrequisitoDb, 'tipo'>;
       textos_app: Tabla<TextoAppDb, 'actualizado_en'>;
       reglamento_ajustes: Tabla<ReglamentoAjustesDb, 'actualizado_en'>;
+      asistente_documentos: Tabla<AsistenteDocumentoDb, 'id' | 'clave' | 'categoria' | 'fuente_url' | 'publicado' | 'orden' | 'updated_at'>;
+      asistente_ajustes: Tabla<AsistenteAjustesDb, 'actualizado_en'>;
       reglas_firma: Tabla<ReglaFirmaDb, 'id' | 'materia_id' | 'minimo_teoria' | 'minimo_laboratorio' | 'minimo_asistencia' | 'minimo_asistencia_lab' | 'modo_laboratorio' | 'peso_laboratorio' | 'notas'>;
       perfiles: Tabla<Perfil, 'nombre' | 'ci' | 'carrera_id' | 'plan_id' | 'anio_ingreso' | 'rol' | 'avatar_url' | 'created_at' | 'updated_at'>;
       materias_estudiante: Tabla<MateriaEstudianteDb, 'usuario_id' | 'estado' | 'nota_final' | 'fecha' | 'periodo' | 'updated_at' | 'nota_desde_final' | 'promedio_firma' | 'respaldo_recursada' | 'semestre_opuesto'>;
@@ -248,6 +255,7 @@ export type Database = {
       resultados_encuesta: { Row: { encuesta_id: string; opcion_id: string; texto: string; votos: number }; Relationships: [] };
     };
     Functions: {
+      asistente_resumen: { Args: Record<string, never>; Returns: unknown };
       votar: { Args: { p_encuesta: string; p_opcion: string }; Returns: undefined };
       recursar_materia: { Args: { p_materia: string }; Returns: undefined };
       cursar_semestre_opuesto: { Args: { p_materia: string }; Returns: undefined };

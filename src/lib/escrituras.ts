@@ -43,6 +43,7 @@ export const RPC_QUE_GUARDAN: ReadonlySet<string> = new Set([
 /** Funciones que solo leen, o que no cambian nada que se vea en pantalla. */
 export const RPC_SIN_CAMBIOS_VISIBLES: ReadonlySet<string> = new Set([
   'alcance_notificacion',
+  'asistente_resumen',
   'buscar_estudiantes',
   'es_admin_original',
   'listar_admins_originales',

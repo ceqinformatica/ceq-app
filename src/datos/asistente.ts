@@ -1,0 +1,120 @@
+/**
+ * Asistente de reglamentos. Los estudiantes preguntan a la función de Supabase
+ * "preguntar-reglamento" (la clave de la IA vive allá, nunca en la app). El panel
+ * lee y edita los documentos con los que responde y sus ajustes (RLS: solo admin).
+ */
+import { lanzar } from '../lib/errores';
+import { leerRespuesta, type AjustesAsistenteNuevos, type DocumentoNuevo, type RespuestaAsistente } from '../lib/asistente';
+import { supabase } from '../lib/supabase';
+import type { AsistenteAjustesDb, AsistenteDocumentoDb } from '../lib/tipos-db';
+import { esperar, MODO_DEMO } from './demo';
+
+export async function preguntarAlAsistente(pregunta: string): Promise<RespuestaAsistente> {
+  if (MODO_DEMO) {
+    await esperar(600);
+    return {
+      estado: 'ok', modo: 'ia',
+      respuesta: 'Podés faltar a un parcial teórico sin justificar y regularizarlo con un examen en el 1.er o 2.º periodo de finales [1].',
+      fuentes: [{ n: 1, titulo: 'Régimen Académico FCQ (Res. CSU 0108-00-2024)', url: 'https://www.qui.una.py/', texto: 'Parciales — Art. 35, 40, 41. Puede faltar a 1 parcial teórico sin justificar y rinde "regularización".' }],
+    };
+  }
+  const { data, error } = await supabase.functions.invoke('preguntar-reglamento', { body: { pregunta } });
+  if (error) {
+    // Un 400 trae el motivo en el cuerpo (pregunta muy corta o larga).
+    const ctx = (error as { context?: unknown }).context;
+    if (ctx instanceof Response && ctx.status === 400) {
+      const cuerpo = (await ctx.json().catch(() => null)) as { mensaje?: unknown } | null;
+      if (typeof cuerpo?.mensaje === 'string') throw new Error(cuerpo.mensaje);
+    }
+    lanzar(error);
+  }
+  const r = leerRespuesta(data);
+  if (!r) throw new Error('No pudimos leer la respuesta. Actualizá la app y probá de nuevo.');
+  return r;
+}
+
+/** Aviso del panel y si está encendido (lo lee cualquier cuenta con sesión). */
+export async function cargarAjustesAsistente(): Promise<AsistenteAjustesDb | null> {
+  if (MODO_DEMO) return { id: true, activo: true, limite_usuario: 15, limite_total: 500, aviso: null, actualizado_en: new Date().toISOString() };
+  const { data, error } = await supabase.from('asistente_ajustes').select('*').eq('id', true).maybeSingle();
+  lanzar(error);
+  return data;
+}
+
+export async function guardarAjustesAsistente(a: AjustesAsistenteNuevos) {
+  if (MODO_DEMO) return esperar();
+  const { error } = await supabase.from('asistente_ajustes').update(a).eq('id', true);
+  lanzar(error);
+}
+
+export type ResumenAsistente = { hoy: number; semana: number; documentos: number; fragmentos: number };
+
+export async function cargarResumenAsistente(): Promise<ResumenAsistente | null> {
+  if (MODO_DEMO) return { hoy: 12, semana: 80, documentos: 1, fragmentos: 6 };
+  const { data, error } = await supabase.rpc('asistente_resumen');
+  lanzar(error);
+  const d = data as Partial<ResumenAsistente> | null;
+  return d ? { hoy: d.hoy ?? 0, semana: d.semana ?? 0, documentos: d.documentos ?? 0, fragmentos: d.fragmentos ?? 0 } : null;
+}
+
+let demoDocs: AsistenteDocumentoDb[] = [];
+
+/** Panel: todos los documentos, también los ocultos (sin el texto: pesa mucho). */
+export type ResumenDocumento = Omit<AsistenteDocumentoDb, 'texto'>;
+
+export async function cargarDocumentosAsistente(): Promise<ResumenDocumento[]> {
+  if (MODO_DEMO) {
+    await esperar();
+    return demoDocs.map(({ texto: _texto, ...d }) => d);
+  }
+  const { data, error } = await supabase
+    .from('asistente_documentos')
+    .select('id, clave, titulo, categoria, fuente_url, publicado, orden, updated_at')
+    .order('orden')
+    .order('titulo');
+  lanzar(error);
+  return data ?? [];
+}
+
+export async function cargarDocumentoAsistente(id: string): Promise<AsistenteDocumentoDb | null> {
+  if (MODO_DEMO) return demoDocs.find((d) => d.id === id) ?? null;
+  const { data, error } = await supabase.from('asistente_documentos').select('*').eq('id', id).maybeSingle();
+  lanzar(error);
+  return data;
+}
+
+export async function guardarDocumentoAsistente(id: string | null, doc: DocumentoNuevo, publicado: boolean): Promise<string> {
+  if (MODO_DEMO) {
+    await esperar();
+    const ahora = new Date().toISOString();
+    if (id) {
+      demoDocs = demoDocs.map((d) => (d.id === id ? { ...d, ...doc, publicado, updated_at: ahora } : d));
+      return id;
+    }
+    const nuevo: AsistenteDocumentoDb = { ...doc, id: `d${demoDocs.length + 1}`, clave: null, publicado, orden: (demoDocs.length + 1) * 10, updated_at: ahora };
+    demoDocs.push(nuevo);
+    return nuevo.id;
+  }
+  if (id) {
+    const { error } = await supabase.from('asistente_documentos').update({ ...doc, publicado }).eq('id', id);
+    lanzar(error);
+    return id;
+  }
+  const { data: ultimo } = await supabase.from('asistente_documentos').select('orden').order('orden', { ascending: false }).limit(1).maybeSingle();
+  const { data, error } = await supabase
+    .from('asistente_documentos')
+    .insert({ ...doc, publicado, orden: (ultimo?.orden ?? 0) + 10 })
+    .select('id')
+    .single();
+  lanzar(error);
+  return data!.id;
+}
+
+export async function borrarDocumentoAsistente(id: string) {
+  if (MODO_DEMO) {
+    demoDocs = demoDocs.filter((d) => d.id !== id);
+    return;
+  }
+  const { error } = await supabase.from('asistente_documentos').delete().eq('id', id);
+  lanzar(error);
+}

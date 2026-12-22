@@ -397,6 +397,57 @@ select pg_temp.debe_ser('Ana no edita trámites', pg_temp.filas($q$update public
 select pg_temp.debe_ser('Ana no borra trámites', pg_temp.filas($q$delete from public.tramites$q$), 0);
 reset role;
 
+-- Asistente de reglamentos -------------------------------------------
+select pg_temp.debe_ser('el documento inicial se cargó', (select count(*) from public.asistente_documentos where clave = 'regimen-academico-resumen'), 1);
+select pg_temp.debe_ser('el documento inicial se partió en pasajes', (select (count(*) >= 3)::int from public.asistente_fragmentos), 1);
+select pg_temp.debe_ser('ningún pasaje pasa de 1500 caracteres', (select count(*) from public.asistente_fragmentos where char_length(texto) > 1500), 0);
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee documentos del asistente', 'select * from public.asistente_documentos');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana lee los documentos publicados', (select (count(*) >= 1)::int from public.asistente_documentos), 1);
+select pg_temp.debe_fallar('Ana no lee los pasajes', 'select * from public.asistente_fragmentos');
+select pg_temp.debe_fallar('Ana no lee las consultas de otros', 'select * from public.asistente_consultas');
+select pg_temp.debe_fallar('Ana no crea documentos', $$insert into public.asistente_documentos (titulo, texto) values ('Trucho', 'Texto de prueba que no debería entrar')$$);
+select pg_temp.debe_ser('Ana no edita documentos', pg_temp.filas($q$update public.asistente_documentos set publicado = false$q$), 0);
+select pg_temp.debe_ser('Ana no borra documentos', pg_temp.filas($q$delete from public.asistente_documentos$q$), 0);
+select pg_temp.debe_ser('Ana no edita los ajustes', pg_temp.filas($q$update public.asistente_ajustes set activo = false$q$), 0);
+select pg_temp.debe_fallar('Ana no puede pedir un turno', $$select public.asistente_turno('00000000-0000-0000-0000-00000000000a')$$);
+select pg_temp.debe_fallar('Ana no puede buscar pasajes a mano', $$select * from public.asistente_buscar('firma')$$);
+select pg_temp.debe_fallar('Ana no ve el resumen del asistente', 'select public.asistente_resumen()');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('admin ve el resumen', (select (public.asistente_resumen()->>'documentos')::int >= 1)::int, 1);
+select pg_temp.debe_fallar('documento con enlace inseguro', $$insert into public.asistente_documentos (titulo, texto, fuente_url) values ('Doc', 'Texto de prueba con enlace inseguro', 'http://x.com')$$);
+insert into public.asistente_documentos (clave, titulo, texto, publicado) values ('doc-largo', 'Resolución de prueba', (select string_agg('Artículo ' || g || '. El estudiante de la matrícula deberá presentar la constancia de pago en Perceptoría antes del vencimiento.', E'\n\n') from generate_series(1, 40) g), true);
+reset role;
+select pg_temp.debe_ser('un texto largo se parte en varios pasajes', (select (count(*) >= 3)::int from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-largo'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+update public.asistente_documentos set texto = 'Texto nuevo y corto sobre la beca de movilidad estudiantil.' where clave = 'doc-largo';
+reset role;
+select pg_temp.debe_ser('al editar el texto se rearman los pasajes', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-largo'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+update public.asistente_documentos set publicado = false where clave = 'doc-largo';
+reset role;
+select pg_temp.debe_ser('un documento oculto no se encuentra', (select count(*) from public.asistente_buscar('beca movilidad estudiantil') where doc_titulo = 'Resolución de prueba'), 0);
+update public.asistente_documentos set publicado = true where clave = 'doc-largo';
+select pg_temp.debe_ser('un documento publicado se encuentra', (select count(*) from public.asistente_buscar('beca de movilidad') where doc_titulo = 'Resolución de prueba'), 1);
+select pg_temp.debe_ser('la búsqueda ignora tildes y mayúsculas', (select (count(*) >= 1)::int from public.asistente_buscar('HABILITACION a final') where doc_texto ilike '%Habilitación%'), 1);
+select pg_temp.debe_ser('una pregunta de puras palabras vacías no encuentra nada', (select count(*) from public.asistente_buscar('de la el en un')), 0);
+select pg_temp.debe_ser('una pregunta con símbolos raros no rompe', (select (count(*) >= 0)::int from public.asistente_buscar($$'; drop table x; -- & | ! ( ) :*$$)), 1);
+select pg_temp.debe_ser('la guía de trámites también se busca', (select (count(*) >= 1)::int from public.asistente_buscar('desmatricularme de una materia') where doc_titulo like 'Guía de trámites:%'), 1);
+delete from public.asistente_documentos where clave = 'doc-largo';
+select pg_temp.debe_ser('al borrar el documento se borran sus pasajes', (select count(*) from public.asistente_fragmentos f where not exists (select 1 from public.asistente_documentos d where d.id = f.documento_id)), 0);
+update public.asistente_ajustes set limite_usuario = 2, limite_total = 3;
+select pg_temp.debe_ser('turno 1', (public.asistente_turno('00000000-0000-0000-0000-00000000000a') = 'ok')::int, 1);
+select pg_temp.debe_ser('turno 2', (public.asistente_turno('00000000-0000-0000-0000-00000000000a') = 'ok')::int, 1);
+select pg_temp.debe_ser('tope diario por persona', (public.asistente_turno('00000000-0000-0000-0000-00000000000a') = 'limite_usuario')::int, 1);
+select pg_temp.debe_ser('otra persona sigue', (public.asistente_turno('00000000-0000-0000-0000-00000000000b') = 'ok')::int, 1);
+select pg_temp.debe_ser('tope diario total', (public.asistente_turno('00000000-0000-0000-0000-0000000000ad') = 'limite_total')::int, 1);
+update public.asistente_ajustes set activo = false;
+select pg_temp.debe_ser('apagado desde el panel', (public.asistente_turno('00000000-0000-0000-0000-0000000000ad') = 'desactivado')::int, 1);
+update public.asistente_ajustes set activo = true, limite_usuario = 15, limite_total = 500;
+delete from public.asistente_consultas;
+select pg_temp.debe_fallar('tope por persona fuera de rango', 'update public.asistente_ajustes set limite_usuario = 0');
+
 -- Carnet de socio con QR (solo quien pagó, verificable) -------------
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000c1', 'vale@ejemplo.com', '{"full_name":"Vale"}'),

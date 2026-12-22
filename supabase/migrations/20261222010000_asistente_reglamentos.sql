@@ -1,0 +1,333 @@
+-- control-migracion: no volver a correr una migración vieja
+do $control$
+declare hay boolean := false;
+begin
+  if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261222010000_asistente_reglamentos';
+    if hay then
+      raise exception 'La migración 20261222010000_asistente_reglamentos es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+    end if;
+  end if;
+end $control$;
+
+-- =============================================================
+-- App CEQ: asistente que responde preguntas sobre reglamentos
+--  * asistente_documentos: los textos (reglamentos, disposiciones, resoluciones)
+--    que el admin carga y edita desde el panel; el asistente responde SOLO con ellos
+--  * asistente_fragmentos: los textos partidos en pasajes buscables (se rearman solos)
+--  * asistente_ajustes: encendido, topes de consultas por día y aviso
+--  * asistente_consultas: solo cuenta consultas por usuario y día (no guarda la pregunta)
+-- La función de Supabase "preguntar-reglamento" es la única que busca y cuenta
+-- (con la clave de servicio); la app nunca ve la clave de la IA.
+-- Se puede volver a ejecutar sin pisar lo que se editó en el panel.
+-- =============================================================
+
+-- 1. Texto sin tildes ni mayúsculas, para que "matricula" encuentre "matrícula".
+create or replace function public.asistente_normalizar(p_texto text) returns text
+language sql immutable parallel safe
+as $$ select translate(lower(p_texto), 'áéíóúüàèìòùâêîôûñ', 'aeiouuaeiouaeioun') $$;
+
+-- 2. Documentos (editables por el admin).
+create table if not exists public.asistente_documentos (
+  id uuid primary key default gen_random_uuid(),
+  clave text unique,
+  titulo text not null check (char_length(btrim(titulo)) between 3 and 200),
+  categoria text not null default 'Reglamento' check (char_length(btrim(categoria)) between 1 and 60),
+  fuente_url text check (fuente_url is null or fuente_url ~* '^https://[^[:space:]]+$'),
+  texto text not null check (char_length(btrim(texto)) between 20 and 300000),
+  publicado boolean not null default true,
+  orden integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+drop trigger if exists asistente_documentos_actualizado on public.asistente_documentos;
+create trigger asistente_documentos_actualizado before update on public.asistente_documentos
+  for each row execute function public.set_updated_at();
+
+-- 3. Pasajes buscables.
+create table if not exists public.asistente_fragmentos (
+  id bigint generated always as identity primary key,
+  documento_id uuid not null references public.asistente_documentos(id) on delete cascade,
+  orden integer not null,
+  texto text not null,
+  tsv tsvector generated always as (to_tsvector('spanish', public.asistente_normalizar(texto))) stored
+);
+create index if not exists asistente_fragmentos_tsv on public.asistente_fragmentos using gin (tsv);
+create index if not exists asistente_fragmentos_doc on public.asistente_fragmentos (documento_id, orden);
+
+-- Parte el texto de un documento en pasajes de hasta ~1200 caracteres, por párrafos.
+create or replace function public.asistente_rearmar(p_documento uuid) returns void
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_texto text;
+  v_parrafo text;
+  v_acum text := '';
+  v_n integer := 0;
+  v_pos integer;
+  v_corte integer;
+begin
+  select texto into v_texto from public.asistente_documentos where id = p_documento;
+  delete from public.asistente_fragmentos where documento_id = p_documento;
+  if v_texto is null then return; end if;
+
+  foreach v_parrafo in array regexp_split_to_array(replace(v_texto, E'\r', ''), E'\n[ \t]*\n') loop
+    v_parrafo := btrim(v_parrafo);
+    continue when v_parrafo = '';
+    -- Un párrafo larguísimo se corta en un espacio, cerca de los 1500 caracteres.
+    while char_length(v_parrafo) > 1500 loop
+      v_pos := strpos(reverse(left(v_parrafo, 1500)), ' ');
+      v_corte := case when v_pos between 1 and 300 then 1500 - v_pos + 1 else 1500 end;
+      if v_acum <> '' then
+        v_n := v_n + 1;
+        insert into public.asistente_fragmentos (documento_id, orden, texto) values (p_documento, v_n, v_acum);
+        v_acum := '';
+      end if;
+      v_n := v_n + 1;
+      insert into public.asistente_fragmentos (documento_id, orden, texto) values (p_documento, v_n, btrim(left(v_parrafo, v_corte)));
+      v_parrafo := btrim(substr(v_parrafo, v_corte + 1));
+    end loop;
+    continue when v_parrafo = '';
+    if v_acum <> '' and char_length(v_acum) + char_length(v_parrafo) + 2 > 1200 then
+      v_n := v_n + 1;
+      insert into public.asistente_fragmentos (documento_id, orden, texto) values (p_documento, v_n, v_acum);
+      v_acum := v_parrafo;
+    else
+      v_acum := case when v_acum = '' then v_parrafo else v_acum || E'\n\n' || v_parrafo end;
+    end if;
+  end loop;
+  if v_acum <> '' then
+    v_n := v_n + 1;
+    insert into public.asistente_fragmentos (documento_id, orden, texto) values (p_documento, v_n, v_acum);
+  end if;
+end;
+$$;
+revoke all on function public.asistente_rearmar(uuid) from public, anon, authenticated;
+
+create or replace function public.asistente_documento_rearmar() returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+begin
+  if tg_op = 'INSERT' or new.texto is distinct from old.texto then
+    perform public.asistente_rearmar(new.id);
+  end if;
+  return null;
+end;
+$$;
+revoke all on function public.asistente_documento_rearmar() from public, anon, authenticated;
+
+drop trigger if exists asistente_documentos_rearmar on public.asistente_documentos;
+create trigger asistente_documentos_rearmar after insert or update of texto on public.asistente_documentos
+  for each row execute function public.asistente_documento_rearmar();
+
+-- 4. Ajustes (una sola fila).
+create table if not exists public.asistente_ajustes (
+  id boolean primary key default true check (id),
+  activo boolean not null default true,
+  limite_usuario integer not null default 15 check (limite_usuario between 1 and 200),
+  limite_total integer not null default 500 check (limite_total between 1 and 50000),
+  aviso text check (aviso is null or char_length(aviso) <= 500),
+  actualizado_en timestamptz not null default now()
+);
+insert into public.asistente_ajustes (id) values (true) on conflict do nothing;
+
+drop trigger if exists asistente_ajustes_actualizado on public.asistente_ajustes;
+create or replace function public.asistente_ajustes_fecha() returns trigger
+language plpgsql as $$ begin new.actualizado_en := now(); return new; end; $$;
+create trigger asistente_ajustes_actualizado before update on public.asistente_ajustes
+  for each row execute function public.asistente_ajustes_fecha();
+
+-- 5. Cuenta de consultas (sin el texto de la pregunta).
+create table if not exists public.asistente_consultas (
+  id bigint generated always as identity primary key,
+  usuario_id uuid not null references auth.users(id) on delete cascade,
+  creada_en timestamptz not null default now()
+);
+create index if not exists asistente_consultas_usuario on public.asistente_consultas (usuario_id, creada_en desc);
+create index if not exists asistente_consultas_fecha on public.asistente_consultas (creada_en desc);
+
+-- 6. Seguridad por fila.
+alter table public.asistente_documentos enable row level security;
+alter table public.asistente_fragmentos enable row level security;
+alter table public.asistente_ajustes enable row level security;
+alter table public.asistente_consultas enable row level security;
+
+revoke all on public.asistente_documentos, public.asistente_fragmentos, public.asistente_ajustes, public.asistente_consultas from anon, authenticated;
+grant select, insert, update, delete on public.asistente_documentos to authenticated;
+grant select, update on public.asistente_ajustes to authenticated;
+
+drop policy if exists "leer documentos del asistente" on public.asistente_documentos;
+create policy "leer documentos del asistente" on public.asistente_documentos for select to authenticated
+  using (publicado or (select public.es_admin()));
+drop policy if exists "admin crea documentos del asistente" on public.asistente_documentos;
+create policy "admin crea documentos del asistente" on public.asistente_documentos for insert to authenticated
+  with check ((select public.es_admin()));
+drop policy if exists "admin edita documentos del asistente" on public.asistente_documentos;
+create policy "admin edita documentos del asistente" on public.asistente_documentos for update to authenticated
+  using ((select public.es_admin())) with check ((select public.es_admin()));
+drop policy if exists "admin borra documentos del asistente" on public.asistente_documentos;
+create policy "admin borra documentos del asistente" on public.asistente_documentos for delete to authenticated
+  using ((select public.es_admin()));
+
+drop policy if exists "leer ajustes del asistente" on public.asistente_ajustes;
+create policy "leer ajustes del asistente" on public.asistente_ajustes for select to authenticated using (true);
+drop policy if exists "admin edita ajustes del asistente" on public.asistente_ajustes;
+create policy "admin edita ajustes del asistente" on public.asistente_ajustes for update to authenticated
+  using ((select public.es_admin())) with check ((select public.es_admin()));
+-- Fragmentos y consultas: sin políticas, solo los toca la función de Supabase.
+
+-- 7. Funciones que usa solo la función de Supabase (clave de servicio).
+-- Da el turno: revisa que esté encendido y los topes del día (hora de Asunción), y cuenta la consulta.
+create or replace function public.asistente_turno(p_usuario uuid) returns text
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  a public.asistente_ajustes;
+  desde timestamptz := date_trunc('day', now() at time zone 'America/Asuncion') at time zone 'America/Asuncion';
+begin
+  select * into a from public.asistente_ajustes where id;
+  if not coalesce(a.activo, false) then return 'desactivado'; end if;
+  perform pg_advisory_xact_lock(hashtext('asistente:' || p_usuario::text));
+  if (select count(*) from public.asistente_consultas where usuario_id = p_usuario and creada_en >= desde) >= a.limite_usuario then
+    return 'limite_usuario';
+  end if;
+  if (select count(*) from public.asistente_consultas where creada_en >= desde) >= a.limite_total then
+    return 'limite_total';
+  end if;
+  insert into public.asistente_consultas (usuario_id) values (p_usuario);
+  return 'ok';
+end;
+$$;
+revoke all on function public.asistente_turno(uuid) from public, anon, authenticated;
+grant execute on function public.asistente_turno(uuid) to service_role;
+
+-- Busca los pasajes que más se parecen a la pregunta: documentos publicados y guía de trámites.
+create or replace function public.asistente_buscar(p_pregunta text, p_limite integer default 6)
+returns table (doc_titulo text, doc_url text, doc_texto text)
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  v_terminos text;
+  v_q tsquery;
+begin
+  select string_agg(distinct w, ' | ') into v_terminos
+  from regexp_split_to_table(public.asistente_normalizar(left(coalesce(p_pregunta, ''), 500)), '[^a-z0-9]+') as w
+  where char_length(w) >= 3;
+  if v_terminos is null then return; end if;
+  v_q := to_tsquery('spanish', v_terminos);
+  if v_q is null or numnode(v_q) = 0 then return; end if;
+
+  return query
+  select x.t, x.u, x.c from (
+    select d.titulo as t, d.fuente_url as u, f.texto as c, ts_rank_cd(f.tsv, v_q, 1) as r
+    from public.asistente_fragmentos f
+    join public.asistente_documentos d on d.id = f.documento_id
+    where d.publicado and f.tsv @@ v_q
+    union all
+    select 'Guía de trámites: ' || tr.nombre, tr.fuente_url, left(tr.contenido, 1800), ts_rank_cd(to_tsvector('spanish', public.asistente_normalizar(tr.contenido)), v_q, 1)
+    from (
+      select t2.nombre, t2.fuente_url,
+        concat_ws(E'\n', t2.nombre, t2.descripcion,
+          nullif('Pasos: ' || array_to_string(t2.pasos, ' '), 'Pasos: '),
+          nullif('Requisitos: ' || array_to_string(t2.requisitos, '; '), 'Requisitos: '),
+          'Costo: ' || t2.costo, 'Dónde: ' || t2.donde, 'Plazo: ' || t2.plazo, 'Contacto: ' || t2.contacto) as contenido
+      from public.tramites t2 where t2.publicado
+    ) tr
+    where to_tsvector('spanish', public.asistente_normalizar(tr.contenido)) @@ v_q
+  ) x
+  order by x.r desc
+  limit least(greatest(coalesce(p_limite, 6), 1), 10);
+end;
+$$;
+revoke all on function public.asistente_buscar(text, integer) from public, anon, authenticated;
+grant execute on function public.asistente_buscar(text, integer) to service_role;
+
+-- Para el panel: consultas de hoy y de los últimos 7 días (solo admin).
+create or replace function public.asistente_resumen() returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  hoy timestamptz := date_trunc('day', now() at time zone 'America/Asuncion') at time zone 'America/Asuncion';
+begin
+  if not public.es_admin() then raise exception 'Solo la administración'; end if;
+  return jsonb_build_object(
+    'hoy', (select count(*) from public.asistente_consultas where creada_en >= hoy),
+    'semana', (select count(*) from public.asistente_consultas where creada_en >= hoy - interval '6 days'),
+    'documentos', (select count(*) from public.asistente_documentos where publicado),
+    'fragmentos', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.publicado)
+  );
+end;
+$$;
+revoke all on function public.asistente_resumen() from public, anon;
+grant execute on function public.asistente_resumen() to authenticated;
+
+-- 8. Documento inicial: resumen de los artículos del régimen académico que ya usa la app.
+insert into public.asistente_documentos (clave, titulo, categoria, fuente_url, texto, orden) values
+  ('regimen-academico-resumen', 'Régimen Académico FCQ: firma, parciales, finales y notas (Res. CSU 0108-00-2024)', 'Reglamento',
+   'https://www.qui.una.py/v3/wp-content/uploads/2024/06/Resol-108_00_2024-ACTUALIZA_Reglamento-regimen-academico-2.pdf',
+   $texto$Resumen de artículos del Reglamento del Régimen Académico (no es el texto completo del reglamento).
+
+Fuente: Resolución CSU N.º 0108-00-2024, "Reglamento del Régimen Académico de las Carreras de Grado de la FCQ (sede central y filial)", vigente desde el 14/02/2024.
+PDF: https://www.qui.una.py/v3/wp-content/uploads/2024/06/Resol-108_00_2024-ACTUALIZA_Reglamento-regimen-academico-2.pdf
+
+Habilitación a examen final ("firma") — Art. 43
+Para tener derecho a examen final el estudiante debe:
+- a) Promedio ≥ 60 % en las Evaluaciones Parciales Prácticas (si las hay).
+- b) Promedio ≥ 50 % en las Evaluaciones Parciales Teóricas, o ≥ 60 % en el Examen de Recuperación.
+- c) Cumplir los requisitos propios de la cátedra (programa de estudios).
+- d) Asistir como mínimo al 60 % de las clases teóricas y haber cumplido y aprobado el 100 % de las clases prácticas.
+- e) Estar al día con obligaciones administrativas y financieras.
+
+Promedio General (PG) — Art. 44
+PG = (promedio parciales teóricos + promedio parciales prácticos) / 2, salvo excepciones por asignatura aprobadas por el Consejo Directivo.
+
+Examen de recuperación — Art. 46
+- Solo en el 1.er periodo de exámenes finales.
+- Puede optar quien tenga promedio teórico < 50 % pero ≥ 30 %, y haya cumplido asistencia y todas las pruebas prácticas y parciales.
+- Si saca ≥ 60 % en la recuperación, reemplaza la nota parcial teórica más baja.
+- Después de la recuperación necesita PG ≥ 50 % para habilitar el final.
+
+Parciales — Art. 35, 40, 41
+- Mínimo 2 parciales teóricos por semestre.
+- Puede faltar a 1 parcial teórico sin justificar → rinde "regularización" (sobre todo el programa) en el 1.er o 2.º periodo de finales. Con 2 ausencias ya no puede regularizar.
+- Art. 31: se concede regularizar una sola práctica de laboratorio por periodo, con justificativo.
+
+Vigencia de la firma — Art. 49, 50, 62
+- La habilitación dura 2 periodos académicos consecutivos en que se oferte la asignatura.
+- Si reprueba 3 veces o no aprueba en 2 periodos consecutivos: recursa (teoría y práctica).
+- Art. 45: al recursar conserva el promedio de laboratorio, no la asistencia teórica.
+
+Calificación final — Art. 57 y 58
+- CF = 0,40 × PG + 0,60 × EF; el Examen Final (EF) debe ser ≥ 60 % para ponderarse.
+- Aprobación: rendimiento ponderado ≥ 60 %.
+- Escala:
+  - 0–59 %: nota 1 (Insuficiente (reprobado))
+  - 60–70 %: nota 2 (Aceptable)
+  - 71–80 %: nota 3 (Bueno)
+  - 81–90 %: nota 4 (Distinguido)
+  - 91–100 %: nota 5 (Sobresaliente)
+- Redondeo: fracción ≥ 0,5 sube al entero superior.
+
+Otros datos útiles
+- Art. 3: 2 semestres de 15 semanas efectivas; 3 convocatorias de finales por semestre (2 semanas cada una).
+- Art. 7–9: no se puede inscribir sin los prerrequisitos aprobados; máximo 7 asignaturas por semestre (sin contar optativas, seminarios, pasantías, semestre opuesto ni materias con firma ya obtenida).
+- Art. 7 c / 23: semestre opuesto (solo parciales y finales) si ya tiene prácticas aprobadas y asistencia; no aplica a asignaturas del plan 2018 ni equivalentes 2008 en la oferta.
+- Art. 11: plazo máximo de permanencia = doble de la duración de la carrera.
+- Art. 32: tolerancia 15 min; 30 min en prácticas los días de lluvia.
+- Art. 38: resultados de parciales en máximo 15 días calendario.
+
+Semestre opuesto — Art. 7 c y Art. 23 
+- Art. 7 c: se puede inscribir para "llevar asignaturas de semestre opuesto" si: 1) tiene aprobadas las prácticas (cuando corresponda) y la asistencia a teoría cumplida; y 2) no obtuvo promedio suficiente para la firma después de rendir todos los parciales y/o el examen de recuperación/regularización, o no aprobó el examen final.
+- Art. 23: en el semestre opuesto, a pedido de al menos un estudiante, la asignatura se oferta solo para parciales y finales, sin examen de recuperación. Las asignaturas del plan 2018 y las equivalentes del plan 2008 que estén en la oferta no pueden ofertarse como semestre opuesto. (El plan 2026 no se menciona: es posterior.)
+- Art. 9: las de semestre opuesto no cuentan para el tope de 7 materias.
+- Art. 62 (texto): quien reprobó 3 veces la misma asignatura o no la aprobó en 2 periodos académicos consecutivos en que esté ofertada debe cursarla de nuevo (teoría y práctica) y pierde el derecho a cursarla en el semestre opuesto.
+- Art. 45: quien no logró la firma (parciales, regularización o recuperación) debe recursar, conservando el promedio de prácticas.
+- Art. 49/50: la firma vale 2 periodos académicos consecutivos en que se oferte la materia (incluido el periodo en que se obtuvo por recu/regu).$texto$, 10)
+on conflict (clave) do nothing;
+
+-- control-migracion: registro
+do $control$ begin
+  if to_regclass('public.migraciones_aplicadas') is not null then
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261222010000_asistente_reglamentos';
+  end if;
+end $control$;
