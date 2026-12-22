@@ -1913,6 +1913,8 @@ update public.avisos set cuerpo = 'Texto corregido desde un APK viejo' where id 
 select pg_temp.debe_ser('editar solo el texto descarta el formato viejo', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is null), 1);
 update public.avisos set cuerpo = 'Otra vez', contenido = '{"v":1,"bloques":[{"t":"texto","texto":"Otra vez"}]}' where id = '60000000-0000-0000-0000-0000000000f1';
 select pg_temp.debe_ser('si el formato cambia a la par, se conserva', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is not null), 1);
+update public.avisos set cuerpo = 'Solo cambió el título', contenido = jsonb_build_object('v', 1, 'guardado', now()::text, 'bloques', contenido->'bloques') where id = '60000000-0000-0000-0000-0000000000f1';
+select pg_temp.debe_ser('el editor nuevo conserva el formato aunque cambie solo el cuerpo derivado', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000000f1' and contenido is not null), 1);
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select pg_temp.debe_ser('Beto no cambia el formato de un aviso', pg_temp.filas($q$update public.avisos set contenido = null where id = '60000000-0000-0000-0000-0000000000f1'$q$), 0);
 reset role;

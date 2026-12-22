@@ -76,7 +76,7 @@ function Bloque({ b }: { b: BloqueAviso }) {
         </View>
       );
     case 'imagen':
-      return <Foto url={b.url} pie={b.pie} />;
+      return <Foto key={b.url} url={b.url} pie={b.pie} />;
     case 'destacado': {
       const p = PALETA_AVISO[b.color][esquemaActual()];
       return (

@@ -121,6 +121,7 @@ export function EditorAviso({ bloques, onCambio, onError, onOcupado }: { bloques
       placeholderTextColor={colores.textoTenue}
       accessibilityLabel={opc.etiqueta}
       multiline={opc.multilinea}
+      editable={!subiendo}
       maxLength={opc.max ?? MAX_TEXTO_BLOQUE}
       style={[s.campo, opc.multilinea && { minHeight: 96, paddingTop: espacio.m, textAlignVertical: 'top' }]}
     />

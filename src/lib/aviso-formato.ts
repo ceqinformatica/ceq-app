@@ -25,7 +25,8 @@ export type BloqueAviso =
   | { t: 'boton'; texto: string; url: string }
   | { t: 'separador' };
 
-export type ContenidoAviso = { v: 1; bloques: BloqueAviso[] };
+/** `guardado` lo pone el editor en cada guardado: así la base sabe que el formato está al día (ver la migración). */
+export type ContenidoAviso = { v: 1; bloques: BloqueAviso[]; guardado?: string };
 
 export const MAX_BLOQUES = 40;
 export const MAX_IMAGENES = 8;
@@ -149,7 +150,8 @@ export function validarContenido(c: ContenidoAviso): string | null {
     if (b.t === 'texto' && !b.texto.trim()) return 'Hay un texto vacío: escribilo o sacalo.';
     if (b.t === 'lista' && !itemsDeLista(b.texto).length) return 'Hay una lista vacía: escribí un punto por línea o sacala.';
   }
-  if (textoPlanoCompleto(c).length > LIMITE_AVISO) return `El texto del aviso es demasiado largo: el máximo es ${LIMITE_AVISO} letras en total. Acortalo o dividilo en dos avisos.`;
+  // Un aviso viejo partido en varias partes suma algún salto de línea de más: se da un pequeño margen.
+  if (textoPlanoCompleto(c).length > LIMITE_AVISO + 20) return `El texto del aviso es demasiado largo: el máximo es ${LIMITE_AVISO} letras en total. Acortalo o dividilo en dos avisos.`;
   // La base guarda hasta 60.000 caracteres de contenido: se deja margen.
   if (new TextEncoder().encode(JSON.stringify(c)).length > 50000) return 'El aviso es demasiado largo o tiene demasiadas partes. Acortalo o dividilo en dos avisos.';
   // Un aviso puede ser solo un afiche (con su título): no hace falta texto si hay foto.
@@ -175,7 +177,22 @@ export function partirLargo(t: string, max = MAX_TEXTO_BLOQUE): string[] {
 export function desdeTextoPlano(cuerpo: string, imagenUrl?: string | null): ContenidoAviso {
   const bloques: BloqueAviso[] = [];
   if (imagenUrl && esHttps(imagenUrl)) bloques.push({ t: 'imagen', url: imagenUrl });
-  for (const p of cuerpo.split(/\n{2,}/)) for (const trozo of partirLargo(p.trim())) bloques.push({ t: 'texto', texto: trozo });
+  // Con muchos párrafos se juntan (sin perder nada) para no pasar el máximo de partes.
+  const parrafos = cuerpo.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const juntar = parrafos.length > MAX_BLOQUES - 5;
+  let acumulado = '';
+  for (const p of parrafos) {
+    if (juntar && acumulado && acumulado.length + p.length + 2 <= MAX_TEXTO_BLOQUE) acumulado += `\n\n${p}`;
+    else {
+      if (acumulado) for (const t of partirLargo(acumulado)) bloques.push({ t: 'texto', texto: t });
+      acumulado = p;
+    }
+    if (!juntar) {
+      for (const t of partirLargo(acumulado)) bloques.push({ t: 'texto', texto: t });
+      acumulado = '';
+    }
+  }
+  if (acumulado) for (const t of partirLargo(acumulado)) bloques.push({ t: 'texto', texto: t });
   return { v: 1, bloques };
 }
 
@@ -196,12 +213,14 @@ export function alternarNegrita(texto: string, desde: number, hasta: number): { 
   const a = Math.min(texto.length, Math.max(0, Math.min(desde, hasta)));
   const b = Math.min(texto.length, Math.max(0, Math.max(desde, hasta)));
   if (a === b) return { texto, desde: a, hasta: b };
+  // Si ya había negritas adentro, se sacan antes de envolver (no se invierten).
   const elegido = texto.slice(a, b);
+  const limpio = elegido.replace(/\*\*/g, '');
   if (elegido.length >= 4 && elegido.startsWith('**') && elegido.endsWith('**') && !elegido.slice(2, -2).includes('**')) {
     return { texto: texto.slice(0, a) + elegido.slice(2, -2) + texto.slice(b), desde: a, hasta: b - 4 };
   }
   if (!elegido.includes('**') && texto.slice(a - 2, a) === '**' && texto.slice(b, b + 2) === '**') {
     return { texto: texto.slice(0, a - 2) + elegido + texto.slice(b + 2), desde: a - 2, hasta: b - 2 };
   }
-  return { texto: `${texto.slice(0, a)}**${elegido}**${texto.slice(b)}`, desde: a, hasta: b + 4 };
+  return { texto: `${texto.slice(0, a)}**${limpio}**${texto.slice(b)}`, desde: a, hasta: a + limpio.length + 4 };
 }

@@ -62,7 +62,8 @@ test('negritas: pares, sin cerrar y alternar', () => {
   assert.deepEqual(partirNegritas('a **b'), [{ texto: 'a **b', negrita: false }]);
   assert.deepEqual(partirNegritas('Hola a todos **'), [{ texto: 'Hola a todos **', negrita: false }]);
   assert.equal(alternarNegrita('corto', 10, 20).texto, 'corto');
-  assert.equal(alternarNegrita('**a** y **b**', 0, 13).texto, '****a** y **b****');
+  assert.equal(alternarNegrita('hola **mundo** chau', 0, 19).texto, '**hola mundo chau**');
+  assert.equal(alternarNegrita('**a** y **b**', 0, 13).texto, '**a y b**');
   assert.equal(alternarNegrita('hola mundo', 5, 10).texto, 'hola **mundo**');
   assert.equal(alternarNegrita('hola **mundo**', 7, 12).texto, 'hola mundo');
   assert.equal(alternarNegrita('hola **mundo**', 5, 14).texto, 'hola mundo');
@@ -110,4 +111,12 @@ test('enlaces con usuario o clave o muy largos no valen', () => {
   assert.equal(leerContenido({ bloques: [{ t: 'boton', texto: 'Ir', url: 'https://banco.com@malo.com/x' }] }), null);
   const larga = `https://x.test/${'a'.repeat(1500)}`;
   assert.equal(leerContenido({ bloques: [{ t: 'imagen', url: larga }] })!.bloques.length, 1);
+});
+
+test('un aviso viejo con muchos párrafos o casi 5000 letras se puede volver a guardar', () => {
+  const muchos = desdeTextoPlano(Array.from({ length: 60 }, (_, i) => `Párrafo ${i}`).join('\n\n'));
+  assert.equal(validarContenido(muchos), null);
+  assert.ok(aTextoPlano(muchos).includes('Párrafo 59'));
+  const casi = desdeTextoPlano('palabra '.repeat(625).trim());
+  assert.equal(validarContenido(casi), null);
 });

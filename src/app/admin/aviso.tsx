@@ -22,6 +22,7 @@ const cuerpoDe = (c: ContenidoAviso, titulo: string) => aTextoPlano(c).trim() ||
 function limpiar(bloques: BloqueAviso[]): ContenidoAviso {
   return {
     v: 1,
+    guardado: new Date().toISOString(),
     bloques: bloques.map((b) => {
       if (b.t === 'imagen') return { ...b, pie: b.pie?.trim() || undefined };
       if (b.t === 'separador') return b;
