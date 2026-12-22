@@ -146,13 +146,19 @@ export async function cargarHistorial(limite = 100): Promise<(CambioAdmin & { au
 
 /** Vuelve a poner lo que había antes de un cambio (solo se llama con el último de su clave). Queda en el historial. */
 export async function deshacerCambio(c: CambioAdmin): Promise<void> {
+  // Por si otro admin guardó mientras tanto: volver atrás pisaría su cambio.
+  const { data: nuevos, error: errorNuevos } = await supabase.from('cambios_admin').select('id').eq('tabla', c.tabla).eq('clave', c.clave).gt('id', c.id).limit(1);
+  lanzar(errorNuevos);
+  if (nuevos?.length) throw new Error('Hubo un cambio más nuevo mientras mirabas. Volvé a abrir el historial.');
   if (c.tabla === 'textos_app') {
     await guardarTextoApp(c.clave as Parameters<typeof guardarTextoApp>[0], c.antes ?? null);
     return;
   }
   const valores = valoresDeReglamento(c.antes, camposQueCambiaron(c.antes, c.despues));
   if (!valores) throw new Error('No hay valores anteriores para volver.');
-  const { error } = await supabase.from('reglamento_ajustes').upsert({ id: true, ...valores } as never);
+  // UPDATE y no upsert: el upsert completa lo que falta con valores por defecto y choca con la escala guardada.
+  const { data, error } = await supabase.from('reglamento_ajustes').update(valores as never).eq('id', true).select('id');
   lanzar(error);
+  if (!data?.length) throw new Error('No se pudo volver atrás: no se encontró el reglamento.');
   await actualizarAjustes();
 }

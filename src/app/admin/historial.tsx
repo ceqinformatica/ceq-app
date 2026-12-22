@@ -66,7 +66,7 @@ export default function HistorialAdmin() {
             <Text style={s.filaDetalle}>{`${cuando(elegido.creado_en)} · ${elegido.autor ?? 'Sin identificar'}`}</Text>
             <Text style={[s.filaTitulo, { marginTop: espacio.s }]}>{resumenDelCambio(elegido)}</Text>
             {!esUltimoDeSuClave(elegido, lista) ? (
-              <Mensaje tipo="info" texto="Hubo cambios más nuevos en esto. Para no perderlos, deshacé primero el más reciente." />
+              <Mensaje tipo="info" texto="Hubo cambios más nuevos en esto: solo se puede volver atrás el último. Para corregir lo de ahora, editalo en su pantalla." />
             ) : sePuedeDeshacer(elegido) ? (
               <>
                 {confirmar && <Mensaje texto="¿Seguro? Se vuelve a lo que había antes de este cambio y lo ven todos los estudiantes. Tocá de nuevo para confirmar." />}

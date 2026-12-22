@@ -1932,6 +1932,10 @@ select pg_temp.debe_fallar('anon no lee el historial', $$select 1 from public.ca
 reset role;
 delete from public.textos_app where clave = 'ajustes';
 update public.reglamento_ajustes set final_minimo = 60;
+update public.reglamento_ajustes set nota_2_desde = 50, nota_3_desde = 55, nota_4_desde = 60, nota_5_desde = 65;
+update public.reglamento_ajustes set nota_5_desde = 70;
+select pg_temp.debe_ser('deshacer un solo número con una escala no original funciona (update, no upsert)', pg_temp.filas($q$update public.reglamento_ajustes set nota_5_desde = 65 where id$q$), 1);
+update public.reglamento_ajustes set nota_2_desde = 60, nota_3_desde = 71, nota_4_desde = 81, nota_5_desde = 91;
 delete from public.cambios_admin;
 
 -- Todas las tablas públicas tienen RLS ------------------------------
