@@ -62,3 +62,9 @@ test('tope de redes, etiqueta larga, caracteres invisibles e ida y vuelta', () =
 test('enlaces que engañan se rechazan', () => {
   for (const u of ['https://www.instagram.com@evil.com/x', 'https://a.', 'https://a.py\\x']) assert.equal(validarRed({ etiqueta: 'X', enlace: u }).hasOwnProperty('error'), true, u);
 });
+
+test('nombre de red invisible se rechaza y enlaces con @ en la ruta valen', () => {
+  assert.ok('error' in validarRed({ etiqueta: '\u200B\u200B', enlace: 'https://a.py' }));
+  assert.ok('red' in validarRed({ etiqueta: 'TikTok', enlace: 'https://www.tiktok.com/@ceq' }));
+  assert.deepEqual(validarTextoApp('ceq.titulo', 'Hola\nmundo'), { texto: 'Hola mundo' });
+});

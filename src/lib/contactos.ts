@@ -60,7 +60,7 @@ export function validarContacto(c: Partial<Contacto>): { contacto: Contacto } | 
   const enlace = texto(c.enlace, 300);
   if (correo && !CORREO.test(correo)) return { error: 'El correo no parece válido.' };
   if (telefono && !TELEFONO.test(telefono)) return { error: 'El teléfono no parece válido (solo números, espacios, + y guiones).' };
-  if (enlace && !enlaceValido(enlace)) return { error: 'El enlace tiene que empezar con https://' };
+  if (enlace && !enlaceValido(enlace)) return { error: 'El enlace no es válido: copialo completo, empezando con https://' };
   if (!correo && !telefono && !enlace) return { error: 'Poné al menos un medio de contacto: correo, teléfono o enlace.' };
   const grupo: GrupoContacto = c.grupo === 'ceq' ? 'ceq' : 'repres';
   return { contacto: { grupo, nombre, cargo, correo, telefono, enlace } };

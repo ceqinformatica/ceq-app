@@ -49,7 +49,7 @@ const defectoTexto = new Map<string, (typeof TEXTOS)[number]>(TEXTOS.map((t) => 
 function limpiarRed(x: unknown): Red | null {
   if (!x || typeof x !== 'object') return null;
   const { etiqueta, enlace } = x as Partial<Red>;
-  const e = typeof etiqueta === 'string' ? etiqueta.trim() : '';
+  const e = typeof etiqueta === 'string' ? etiqueta.replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim() : '';
   const u = typeof enlace === 'string' ? enlace.trim() : '';
   return e && e.length <= 40 && enlaceValido(u) ? { etiqueta: e, enlace: u } : null;
 }
@@ -89,7 +89,7 @@ export const hayTextoPropio = (id: IdTexto) => guardados.textos[id] != null;
 
 export function validarTextoApp(id: IdTexto, valor: string): { texto: string } | { error: string } {
   const def = defectoTexto.get(id);
-  const t = valor.replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF\r\n]/g, '').trim();
+  const t = valor.replace(/[\r\n]+/g, ' ').replace(/[\u200B\u200C\u200E\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim();
   if (!def) return { error: 'Ese texto no se puede cambiar.' };
   if (!t) return { error: 'Escribí el texto, o usá "Volver al original".' };
   if (t.length > def.max) return { error: `Es muy largo: hasta ${def.max} letras.` };
@@ -97,11 +97,11 @@ export function validarTextoApp(id: IdTexto, valor: string): { texto: string } |
 }
 
 export function validarRed(r: Partial<Red>): { red: Red } | { error: string } {
-  const etiqueta = (r.etiqueta ?? '').trim();
+  const etiqueta = (r.etiqueta ?? '').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g, '').trim();
   const enlace = (r.enlace ?? '').trim();
   if (!etiqueta) return { error: 'Escribí el nombre (por ejemplo, Instagram).' };
   if (etiqueta.length > 40) return { error: 'El nombre es muy largo: hasta 40 letras.' };
-  if (!enlaceValido(enlace)) return { error: 'El enlace tiene que empezar con https://' };
+  if (!enlaceValido(enlace)) return { error: 'El enlace no es válido: copialo completo, empezando con https://' };
   return { red: { etiqueta, enlace } };
 }
 
