@@ -49,7 +49,7 @@ export function Arranque() {
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fondo }}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel="Portal CEQ. Cargando"
+      accessibilityLabel="Portal FCQ. Cargando"
     >
       <Animated.View
         style={{

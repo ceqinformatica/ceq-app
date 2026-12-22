@@ -98,16 +98,16 @@ begin
   quien := coalesce(quien, 'Un admin del CEQ');
   vence := to_char(inv.vence_en at time zone 'America/Asuncion', 'DD/MM/YYYY');
   destinatario := inv.email;
-  asunto := 'Te invitaron a ser admin del Portal CEQ';
+  asunto := 'Te invitaron a ser admin del Portal FCQ';
   html := '<div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;color:#1d2433">'
-       || '<h2 style="color:#173874">Te invitaron a ser admin del Portal CEQ</h2>'
-       || '<p>' || public.texto_html(quien) || ' te invitó a administrar el Portal CEQ, la app del Centro de Estudiantes de Química.</p>'
+       || '<h2 style="color:#173874">Te invitaron a ser admin del Portal FCQ</h2>'
+       || '<p>' || public.texto_html(quien) || ' te invitó a administrar el Portal FCQ, la app del Centro de Estudiantes de Química.</p>'
        || '<p>Como admin vas a poder publicar avisos, mandar notificaciones, validar carnets y editar carreras, horarios y el reglamento.</p>'
-       || '<p style="margin:28px 0"><a href="' || enlace || '" style="background:#2A8FCC;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:12px;display:inline-block">Ser admin del Portal CEQ</a></p>'
+       || '<p style="margin:28px 0"><a href="' || enlace || '" style="background:#2A8FCC;color:#ffffff;text-decoration:none;font-weight:bold;padding:14px 22px;border-radius:12px;display:inline-block">Ser admin del Portal FCQ</a></p>'
        || '<p>El link abre la app. Entrá con este mismo correo (' || public.texto_html(inv.email) || ') y tocá <strong>Aceptar</strong>. Si todavía no tenés cuenta, creala con este correo.</p>'
        || '<p style="color:#5b6577;font-size:13px">La invitación vence el ' || vence || '. Si no esperabas este correo, ignoralo: sin aceptar no cambia nada.</p>'
        || '</div>';
-  texto := quien || ' te invitó a ser admin del Portal CEQ.' || chr(10) || chr(10)
+  texto := quien || ' te invitó a ser admin del Portal FCQ.' || chr(10) || chr(10)
         || 'Para aceptar, abrí este link y entrá con este mismo correo (' || inv.email || '): ' || enlace || chr(10) || chr(10)
         || 'Si todavía no tenés cuenta, creala con este correo. La invitación vence el ' || vence
         || '. Si no esperabas este correo, ignoralo: sin aceptar no cambia nada.';

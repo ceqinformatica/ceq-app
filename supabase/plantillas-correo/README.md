@@ -12,7 +12,7 @@ Supabase → Authentication → Emails → **SMTP Settings** → Enable custom S
 | Campo | Valor |
 | --- | --- |
 | Sender email | un remitente verificado en Brevo (por ejemplo, el del CEQ) |
-| Sender name | `Portal CEQ` |
+| Sender name | `Portal FCQ` |
 | Host | `smtp-relay.brevo.com` |
 | Port | `587` |
 | Username | el "Login" SMTP que muestra Brevo (SMTP & API → SMTP) |
@@ -41,9 +41,9 @@ Authentication → Emails → Templates:
 
 | Plantilla | Asunto | Archivo |
 | --- | --- | --- |
-| Confirm signup | Confirmá tu cuenta del Portal CEQ | `confirmar-cuenta.html` |
-| Reset password | Tu contraseña nueva del Portal CEQ | `restablecer-contrasena.html` |
-| Magic link | Recuperá tu PIN del Portal CEQ | `enlace-magico.html` |
+| Confirm signup | Confirmá tu cuenta del Portal FCQ | `confirmar-cuenta.html` |
+| Reset password | Tu contraseña nueva del Portal FCQ | `restablecer-contrasena.html` |
+| Magic link | Recuperá tu PIN del Portal FCQ | `enlace-magico.html` |
 
 El "Magic link" solo lo usa "¿Olvidaste tu PIN?" (la app no inicia sesión
 con enlace), por eso habla del PIN.
@@ -108,5 +108,5 @@ select r, has_schema_privilege(r, 'net', 'USAGE') as usa_net,
 La versión anterior mandaba el correo por la API de Brevo (secretos de Vault
 `brevo_api_key` y `correo_remitente`). Ya no se usan: se pueden borrar de Vault
 (`delete from vault.secrets where name in ('brevo_api_key', 'correo_remitente');`),
-y en Brevo la clave de API "Portal CEQ invitaciones admin" y la IP de Supabase
+y en Brevo la clave de API "Portal FCQ invitaciones admin" y la IP de Supabase
 que se había autorizado.
