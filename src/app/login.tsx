@@ -473,8 +473,8 @@ export default function Login() {
             <Ionicons name="arrow-back" size={24} color="#0F5F94" />
           </Pressable>
           <View key={modoForm} pointerEvents="none" style={{ paddingRight: 70, opacity: K ? 0 : 1 }}>
-            <Aparecer retraso={40} distancia={16}><Text style={est.titulo} accessibilityRole="header">{titulo}</Text></Aparecer>
-            <Aparecer retraso={90} distancia={16}><Text style={est.sub}>{sub}</Text></Aparecer>
+            <Aparecer retraso={40} distancia={16}><Text style={est.titulo} accessibilityRole="header" maxFontSizeMultiplier={1.6}>{titulo}</Text></Aparecer>
+            <Aparecer retraso={90} distancia={16}><Text style={est.sub} maxFontSizeMultiplier={1.6}>{sub}</Text></Aparecer>
           </View>
         </Animated.View>
 
