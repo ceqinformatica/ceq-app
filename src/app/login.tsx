@@ -96,14 +96,19 @@ export default function Login() {
     };
   }, []);
 
+  /** Cuenta los fallos reales (no el tecleo): hace sacudir el formulario. */
+  const [intentosError, setIntentosError] = useState(0);
+
   const ejecutar = async (clave: string, accion: () => Promise<string | null>, exito?: string) => {
     setCargando(clave);
     setError(null);
     setInfo(null);
     const e = await accion().catch(() => 'No se pudo completar. Probá de nuevo.');
     setCargando(null);
-    if (e) setError(e);
-    else if (exito) setInfo(exito);
+    if (e) {
+      setError(e);
+      setIntentosError((n) => n + 1);
+    } else if (exito) setInfo(exito);
   };
 
   const cambiarModo = (m: ModoAcceso) => {
@@ -129,6 +134,7 @@ export default function Login() {
       });
     }
     setModo(m);
+    setIntentosError(0);
     setError(null);
     setInfo(null);
     setPorConfirmar(false);
@@ -155,7 +161,6 @@ export default function Login() {
     }, [modo]),
   );
 
-  const [intentosError, setIntentosError] = useState(0);
   const problema = problemaRegistro({ nombre, apellido, correoOk: correoValido(correo), clave, repetida }, CLAVE_MINIMA);
   // La diferencia entre las dos contraseñas ya se avisa debajo del campo.
   const noCoinciden = !!repetida && repetida !== clave;
@@ -171,7 +176,10 @@ export default function Login() {
     const completo = `${nombre.trim()} ${apellido.trim()}`;
     const r = await registrarseConCorreo(correo, clave, completo).catch(() => ({ error: 'No se pudo crear la cuenta. Probá de nuevo.' }));
     setCargando(null);
-    if ('error' in r) return setError(r.error);
+    if ('error' in r) {
+      setIntentosError((n) => n + 1);
+      return setError(r.error);
+    }
     // 'adentro': la sesión ya cambió y la app pasa sola a la pantalla principal.
     if (r.resultado === 'confirmar') {
       setPorConfirmar(true);
@@ -397,7 +405,7 @@ export default function Login() {
               <View style={{ width: '100%', maxWidth: 480, alignSelf: 'center' }}>
                 {avisoConfig}
                 <Aparecer retraso={180} distancia={28}>
-                  <Sacudir disparo={error ? `${intentosError}|${error}` : noCoinciden ? `${intentosError}|nc` : null}>{cuerpo}</Sacudir>
+                  <Sacudir disparo={intentosError}>{cuerpo}</Sacudir>
                 </Aparecer>
                 <EnlacesLegales />
               </View>
