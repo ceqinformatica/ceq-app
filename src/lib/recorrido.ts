@@ -30,7 +30,7 @@ export type PasoRecorrido = {
 export const PASOS_RECORRIDO: readonly PasoRecorrido[] = [
   {
     id: 'bienvenida',
-    titulo: 'Te damos la bienvenida al Portal CEQ',
+    titulo: 'Te damos la bienvenida al Portal FCQ',
     texto: 'En un minuto te mostramos cómo usar la app. Podés saltar el recorrido cuando quieras y volver a verlo desde tu perfil.',
     icono: 'sparkles',
   },

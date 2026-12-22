@@ -71,7 +71,7 @@ const claro = {
   optativa: '#6A58C7',
   optativaFondo: '#EEEAFB',
 
-  // Franja superior de las pantallas (barra "Portal CEQ") y burbuja decorativa del título
+  // Franja superior de las pantallas (barra "Portal FCQ") y burbuja decorativa del título
   franja: '#F2F2F7',
   burbuja: '#E1F0FA',
 

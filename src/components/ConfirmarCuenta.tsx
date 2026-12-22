@@ -92,7 +92,7 @@ export function ConfirmarCuenta({ onConfirmado, onCancelar }: { onConfirmado: ()
     setError(null);
     setErrorCorreo(null);
     if (!correoValido(correo)) return setErrorCorreo('Escribí tu correo completo, por ejemplo nombre@gmail.com.');
-    if (!mismoCorreo(correo, metodos.correo)) return setErrorCorreo('Ese no es el correo de esta cuenta. Escribí el mismo con el que entrás al Portal CEQ.');
+    if (!mismoCorreo(correo, metodos.correo)) return setErrorCorreo('Ese no es el correo de esta cuenta. Escribí el mismo con el que entrás al Portal FCQ.');
     setCargando('pedir');
     if (MODO_DEMO) {
       await new Promise((r) => setTimeout(r, 400));

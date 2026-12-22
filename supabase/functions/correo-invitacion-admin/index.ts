@@ -122,7 +122,7 @@ export async function atender(pedido: Request): Promise<Response> {
       socketTimeout: 20000,
     });
     await transporte.sendMail({
-      from: { name: 'Portal CEQ', address: remitente },
+      from: { name: 'Portal FCQ', address: remitente },
       to: correo.destinatario,
       // El sobre SMTP va fijo a esa única dirección, aunque nodemailer
       // interpretara distinto el encabezado To.

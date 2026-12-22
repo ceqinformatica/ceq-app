@@ -1,6 +1,6 @@
 /**
  * Pantalla de arranque (la animación que mandó Josie): el logo del CEQ,
- * "Portal" con una línea, "CEQ" grande y una barrita que va y viene
+ * "Portal" con una línea, "FCQ" grande y una barrita que va y viene
  * debajo con "Cargando…". Se ve mientras se abre la sesión.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -49,7 +49,7 @@ export function Arranque() {
       style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.fondo }}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel="Portal CEQ. Cargando"
+      accessibilityLabel="Portal FCQ. Cargando"
     >
       <Animated.View
         style={{
@@ -68,7 +68,7 @@ export function Arranque() {
             <Text style={{ fontFamily: fuentes.medium, fontSize: 15, color: c.suave }}>Portal</Text>
             <View style={{ flex: 1, height: 1.5, backgroundColor: c.linea, borderRadius: 1 }} />
           </View>
-          <Text style={{ fontFamily: fuentes.bold, fontSize: 46, lineHeight: 50, letterSpacing: -0.5, color: c.texto, marginTop: -2 }}>CEQ</Text>
+          <Text style={{ fontFamily: fuentes.bold, fontSize: 46, lineHeight: 50, letterSpacing: -0.5, color: c.texto, marginTop: -2 }}>FCQ</Text>
         </View>
 
         <View

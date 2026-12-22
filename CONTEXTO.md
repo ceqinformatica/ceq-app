@@ -4,7 +4,7 @@ Foto del 14/12/2026, sobre `main` en `c250aae`. Lo que dice sobre PRs y migracio
 
 ## Cómo usar este documento
 
-Este es el contexto de **Portal CEQ** (repo `ceqinformatica/ceq-app`) para quien lo audite: leelo antes de reportar hallazgos. Describe el estado de `main` en el commit `c250aae` (merge del PR #166, 14/12/2026) y de los PRs #167 a #171 (el #171 ya se unió).
+Este es el contexto de **Portal FCQ** (repo `ceqinformatica/ceq-app`) para quien lo audite: leelo antes de reportar hallazgos. Describe el estado de `main` en el commit `c250aae` (merge del PR #166, 14/12/2026) y de los PRs #167 a #171 (el #171 ya se unió).
 
 Lo crucial es la sección **Reglas de la facultad: cómo debería funcionar la app**. Explica, regla por regla, qué dice el reglamento de la FCQ, qué tiene que hacer la app y dónde está en el código, para que compares lo que hace con lo que debería hacer.
 
@@ -19,7 +19,7 @@ Pedidos para el auditor:
 
 ## Qué es la app y para quién
 
-Portal CEQ es la app del Centro de Estudiantes de Química (CEQ) de la Facultad de Ciencias Químicas de la Universidad Nacional de Asunción (FCQ-UNA, Paraguay). Ya la usan estudiantes reales. La mantiene CEQ Informática.
+Portal FCQ es la app del Centro de Estudiantes de Química (CEQ) de la Facultad de Ciencias Químicas de la Universidad Nacional de Asunción (FCQ-UNA, Paraguay). Ya la usan estudiantes reales. La mantiene CEQ Informática.
 
 - **Para quién:** estudiantes de grado de la FCQ (14 planes de estudio, planes 2018 y 2026) y el CEQ como administrador.
 - **Qué resuelve:** seguir la carrera (malla con correlativas, progreso), calcular la **firma** de cada materia (habilitación a final) según el reglamento, registrar finales, agenda y horario, carnet de socio digital con QR, y los servicios del CEQ (avisos, encuestas, sugerencias, guía de trámites, calendario académico).
