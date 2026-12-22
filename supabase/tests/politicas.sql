@@ -473,7 +473,12 @@ select pg_temp.debe_ser('los incisos sueltos dicen de qué artículo son', (sele
 insert into public.asistente_documentos (clave, titulo, texto) values ('doc-p6', 'Reglamento largo de prueba',
   (select string_agg('Art. ' || g || ' ' || repeat('El estudiante deberá cumplir las normas de la facultad y de la cátedra. ', 3) || case when g = 43 then 'Aquí se habla de la 43 exclusiva zeta.' else 'El 43 y el 2 se repiten acá. ' end, E'\n\n') from generate_series(1, 120) g));
 select pg_temp.debe_ser('"art. 43" trae el artículo 43 primero', (select count(*) from (select doc_texto from public.asistente_buscar('¿Qué dice el art. 43 zeta?') limit 1) q where doc_texto like '%Art. 43 %zeta%'), 1);
-delete from public.asistente_documentos where clave in ('doc-p3', 'doc-p4', 'doc-p5', 'doc-p6');
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-cap', 'Capítulos y artículos',
+  'Art. 12 ' || repeat('El estudiante debe presentar la solicitud en término y forma. ', 4) || E'.\nCAPÍTULO II\nDE LAS SANCIONES\nArt. 13 ' || repeat('Las sanciones se aplican según la gravedad de la falta cometida. ', 30));
+select pg_temp.debe_ser('un título de capítulo corta antes del artículo siguiente', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-cap' and f.texto like '%Art. 13%' and f.texto like '%Art. 12, continuación%'), 0);
+insert into public.asistente_documentos (clave, titulo, texto) values ('doc-cap2', 'Capítulo suelto', E'Art. 5 ' || repeat('Texto del artículo cinco con varias palabras. ', 6) || E'\n\nCAPÍTULO III\nDe los docentes\n\n' || repeat('Los docentes deben presentar el programa de estudios completo cada semestre. ', 4));
+select pg_temp.debe_ser('un capítulo no hereda el artículo anterior', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.clave = 'doc-cap2' and f.texto like '%CAPÍTULO III%' and f.texto like '%Art. 5, continuación%'), 0);
+delete from public.asistente_documentos where clave in ('doc-p3', 'doc-p4', 'doc-p5', 'doc-p6', 'doc-cap', 'doc-cap2');
 delete from public.asistente_documentos where clave = 'doc-largo';
 select pg_temp.debe_ser('al borrar el documento se borran sus pasajes', (select count(*) from public.asistente_fragmentos f where not exists (select 1 from public.asistente_documentos d where d.id = f.documento_id)), 0);
 update public.asistente_ajustes set limite_usuario = 2, limite_total = 3;

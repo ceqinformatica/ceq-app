@@ -38,6 +38,40 @@ test('un número que no está en los pasajes citados invalida la respuesta', () 
   assert.equal(validarRespuesta('El final debe ser mayor o igual a 60 % [1].', PASAJES), null, '60 % está en otro pasaje, no en el citado');
 });
 
+// Pasajes reales del documento inicial: las cifras chicas (0 a 100) no se pueden "colar" por ser pedazos de otras.
+const REALES = [
+  'Habilitación a examen final ("firma") — Art. 43\nPara tener derecho a examen final el estudiante debe:\n- a) Promedio ≥ 60 % en las Evaluaciones Parciales Prácticas (si las hay).\n- b) Promedio ≥ 50 % en las Evaluaciones Parciales Teóricas, o ≥ 60 % en el Examen de Recuperación.\n- d) Asistir como mínimo al 60 % de las clases teóricas y haber cumplido y aprobado el 100 % de las clases prácticas.',
+  'Parciales — Art. 35, 40, 41\n- Mínimo 2 parciales teóricos por semestre.\n- Puede faltar a 1 parcial teórico sin justificar → rinde "regularización" en el 1.er o 2.º periodo de finales.',
+];
+
+test('los números se comparan completos, no por pedazos', () => {
+  assert.ok(validarRespuesta('Necesitás promedio de 50 % en los parciales teóricos [1].', REALES));
+  assert.equal(validarRespuesta('Necesitás promedio de 5 % en los parciales teóricos [1].', REALES), null, '5 no es 50');
+  assert.equal(validarRespuesta('Necesitás 6 % de asistencia a las clases teóricas [1].', REALES), null, '6 no es 60');
+  assert.equal(validarRespuesta('Podés faltar a 3 parciales teóricos sin justificar [2].', REALES), null, '3 no está en el pasaje');
+  assert.equal(validarRespuesta('Podés faltar a 54 parciales teóricos sin justificar [2].', REALES), null, '54 sale de juntar 35, 40, 41 en el pasaje');
+  assert.ok(validarRespuesta('Podés faltar a 1 parcial teórico sin justificar [2].', REALES));
+});
+
+test('cada oración se controla con sus propias citas', () => {
+  assert.equal(validarRespuesta('Podés faltar a 100 parciales [2]. La firma pide 60 % de asistencia [1].', REALES), null, '100 está en [1], no en [2]');
+  assert.ok(validarRespuesta('Podés faltar a 1 parcial teórico sin justificar [2]. La firma pide 60 % de asistencia a teoría [1].', REALES));
+});
+
+test('las respuestas correctas de siempre no se rechazan de más', () => {
+  assert.ok(validarRespuesta('Según lo establecido en el Art. 43, necesitás 60 % de asistencia a las clases teóricas [1].', REALES), 'Art. no corta la oración');
+  assert.ok(validarRespuesta('Para rendir el examen final necesitás:\n- Promedio de 60 % en los parciales prácticos [1].\n- Promedio de 50 % en los parciales teóricos [1].', REALES), 'intro de lista');
+  assert.ok(validarRespuesta('Podés faltar a 1 parcial teórico sin justificar [2]. Ante la duda, consultá en Secretaría Académica.', REALES), 'cierre que deriva');
+  assert.equal(validarRespuesta('Podés faltar a 1 parcial teórico sin justificar [2]. Consultá en Secretaría Académica antes de los 5 días.', REALES), null, 'la derivación no puede traer cifras');
+  assert.equal(validarRespuesta('Lo siento, pero no encontré eso en los reglamentos.', REALES), MENSAJE_NO_ENCONTRADO);
+  assert.equal(validarRespuesta('La información sobre becas no se encuentra en los pasajes.', REALES), MENSAJE_NO_ENCONTRADO);
+});
+
+test('una cantidad en letras obliga a citar', () => {
+  assert.equal(validarRespuesta('Podés faltar a cinco parciales. Además, la regularización es en finales [2].', REALES), null);
+  assert.equal(validarRespuesta('Podés faltar a dos. Regularizás en finales [2].', REALES), null);
+});
+
 test('sin citas no se muestra lo que dijo la IA', () => {
   assert.equal(validarRespuesta('Se permiten 5 faltas.', PASAJES), null);
   assert.equal(validarRespuesta('', PASAJES), null);

@@ -76,13 +76,17 @@ begin
   if v_texto is null then return; end if;
 
   -- Cada artículo empieza un pasaje nuevo, aunque el texto venga sin líneas en blanco
-  -- (solo si la línea anterior cerró una oración: una referencia "…en el\nArt. 12" no corta).
-  v_texto := regexp_replace(replace(v_texto, E'\r', ''), E'([.;:)])[ \t]*\n[ \t]*((Art\\.|ART\\.|Artículo|ARTÍCULO|Articulo)[ \t]*[0-9])', E'\\1\n\n\\2', 'g');
+  -- (salvo que la línea anterior termine en minúscula o coma: una referencia "…en el\nArt. 12" no corta;
+  -- un título de capítulo o un número de página sí).
+  v_texto := regexp_replace(replace(v_texto, E'\r', ''), E'([^a-záéíóúüñ,\\s])[ \t]*\n[ \t]*((Art\\.|ART\\.|Artículo|ARTÍCULO|Articulo)[ \t]*[0-9])', E'\\1\n\n\\2', 'g');
 
   foreach v_parrafo in array regexp_split_to_array(v_texto, E'\n[ \t]*\n') loop
     v_parrafo := btrim(v_parrafo);
     continue when v_parrafo = '';
     v_art := (regexp_match(v_parrafo, '^(Art(\.|ículo|iculo)\s*[0-9]+[º°.]?)', 'i'))[1];
+    if v_art is null and v_parrafo ~* '^(cap[ií]tulo|t[ií]tulo|secci[oó]n|anexo|disposici[oó]n|disposiciones)' then
+      v_vigente := null;  -- un título de capítulo o un anexo no pertenece al artículo anterior
+    end if;
     if v_art is not null then
       v_vigente := v_art;
     else
