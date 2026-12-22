@@ -71,7 +71,7 @@ las horas semanales sumen el total que da la resolución.
 `homologacion-2008-2018.json` tiene la tabla oficial de equivalencias entre el
 plan 2008 y el 2018 de las 7 carreras ([Res. CSU 0506-00-2019](https://www.qui.una.py/v3/wp-content/uploads/2024/03/7.-Homologacion-de-asignaturas-entre-los-planes-academicos-2008-y-2018-para-las-carreras-de-F-B-IQ-QI-CTA-N-e-IA-de-la-FCQ-UNA.pdf)).
 Los nombres del lado 2018 coinciden con los de los JSON de esta carpeta. Va a la
-tabla `homologaciones` con la migración `20261222050000_homologaciones.sql` (316 filas,
+tabla `homologaciones` con la migración `20261222080000_homologaciones.sql` (316 filas,
 editables desde el panel del CEQ; el plan 2018 a 2026 no está publicado y se carga ahí).
 
 El plan 2008 en sí no se cargó como plan: la facultad solo publica la malla 2008
