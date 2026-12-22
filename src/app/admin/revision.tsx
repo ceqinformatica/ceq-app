@@ -151,7 +151,7 @@ export default function RevisionMaterias() {
         <>
           <Mensaje tipo={faltan ? 'info' : 'exito'} texto={datos?.errorRevisiones ? null : (faltan ? `Faltan revisar ${faltan} de ${items.length}.` : 'Ya están todas revisadas.') + (datos?.conValidacion && sinValidar ? ` ${sinValidar === 1 ? 'Una revisada espera' : `${sinValidar} revisadas esperan`} la confirmación de la Secretaría.` : '') + (items.length < MATERIAS_A_REVISAR.length ? ` Hay ${MATERIAS_A_REVISAR.length - items.length} de la lista que no se encontraron (¿cambiaste el nombre?).` : '')} />
           {datos && !datos.errorRevisiones && !datos.conValidacion ? (
-            <Mensaje tipo="info" texto="Para anotar qué se confirmó con la Secretaría falta aplicar la migración 20261221010000 en Supabase. Mientras tanto se marcan solo las revisadas." />
+            <Mensaje tipo="info" texto="Para anotar qué se confirmó con la Secretaría falta aplicar la migración 20261223010000 en Supabase. Mientras tanto se marcan solo las revisadas." />
           ) : null}
           {grupos.map(({ carrera: c, items: deEsta }) => (
             <Tarjeta key={c} estilo={{ paddingVertical: espacio.xs, marginTop: espacio.s }}>
