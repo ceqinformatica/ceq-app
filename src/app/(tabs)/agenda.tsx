@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ZONA_HORIZONTAL } from '../../lib/deslizar-pestanas';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
 import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../../components/aviso-permiso';
@@ -120,9 +120,44 @@ export default function Agenda() {
   );
   const nombreClase = (h: HorarioDb) => h.titulo || (h.materia_id && datos?.nombres.get(h.materia_id)) || 'Clase';
 
+  // En Semana, al bajar hasta las clases de la noche, los días quedan fijos arriba de la grilla.
+  const conGrilla = vista === 'horario' && modoHorario === 'semana' && (datos?.horario.length ?? 0) > 0;
+  const refGrillaSemana = useRef<ComponentRef<typeof View>>(null);
+  const refCabeceraSemana = useRef<ComponentRef<typeof View>>(null);
+  const refTope = useRef<ComponentRef<typeof View>>(null);
+  const [diasFijos, setDiasFijos] = useState(false);
+  // Al salir de la grilla (Por día, Fechas) se sueltan los días fijos; se recalculan al volver a desplazar.
+  const [conGrillaAntes, setConGrillaAntes] = useState(conGrilla);
+  if (conGrilla !== conGrillaAntes) {
+    setConGrillaAntes(conGrilla);
+    setDiasFijos(false);
+  }
+  const revisarDiasFijos = () => {
+    const [tope, cabecera, grilla] = [refTope.current, refCabeceraSemana.current, refGrillaSemana.current];
+    if (!tope || !cabecera || !grilla) return setDiasFijos(false);
+    tope.measureInWindow((_x, yTope) => {
+      cabecera.measureInWindow((_a, yCab, _b, altoCab) => {
+        grilla.measureInWindow((_c, yGrilla, _d, altoGrilla) => {
+          // Fijos solo mientras la fila de arriba ya no se ve y todavía queda grilla debajo.
+          setDiasFijos(yCab + altoCab <= yTope && yGrilla + altoGrilla > yTope + altoCab * 2);
+        });
+      });
+    });
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
       <Pantalla
+        onDesplazar={conGrilla ? revisarDiasFijos : undefined}
+        superpuesto={conGrilla ? (
+          <View ref={refTope} collapsable={false} pointerEvents="box-none">
+            {diasFijos && conGrilla ? (
+              <View style={est.diasFijos}>
+                <DiasSemana dias={diasDeGrilla(datos!.horario)} onDia={(n) => { setDia(n); setModoHorario('dia'); setDiasFijos(false); }} fija />
+              </View>
+            ) : null}
+          </View>
+        ) : undefined}
         cabecera={<CabeceraMarca titulo="Agenda" sub={vista === 'horario' ? 'Tu semana de clases' : 'Tus exámenes, entregas y recordatorios'} compacta derecha={<BotonIcono icono="calendar-outline" etiqueta="Calendario de la facultad" plano onPress={() => router.push('/calendario')} />} sinConexion={sinConexion && datos ? error : null} />}
         refrescando={refrescando}
         onRefrescar={recargar}
@@ -168,7 +203,7 @@ export default function Agenda() {
             ) : null}
             {modoHorario === 'semana' ? (
               datos && datos.horario.length > 0 ? (
-                <GrillaSemana clases={datos.horario} nombre={nombreClase} onElegir={setClaseElegida} onDia={(n) => { setDia(n); setModoHorario('dia'); }} />
+                <GrillaSemana clases={datos.horario} nombre={nombreClase} onElegir={setClaseElegida} onDia={(n) => { setDia(n); setModoHorario('dia'); }} refGrilla={refGrillaSemana} refCabecera={refCabeceraSemana} />
               ) : (
                 <Tarjeta>
                   <EstadoVacio
@@ -289,7 +324,8 @@ export default function Agenda() {
       <FormClase
         visible={nuevaClase || editando != null}
         clase={editando}
-        diaInicial={dia}
+        // En la vista Día se propone ese día; en Semana arranca sin día elegido (M8).
+        diaInicial={modoHorario === 'dia' ? dia : null}
         datos={datos}
         recordatoriosApagados={perfil?.notif_recordatorios === false}
         onPermiso={alPedirPermiso}
@@ -595,7 +631,7 @@ const listaDias = (dias: number[]) => {
 };
 
 function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, onPermiso, onCursando, onCerrar, onListo }: PropsForm & {
-  clase: HorarioDb | null; diaInicial: number; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void;
+  clase: HorarioDb | null; diaInicial: number | null; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void;
 }) {
   const celularBloquea = useNotificacionesBloqueadas();
   // Las que cursás, y también las que ya firmaste en este
@@ -608,7 +644,7 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
   const unica = cursando.length === 1 ? cursando[0].id : null;
   const [materia, setMateria] = useState<string | null>(null);
   const [titulo, setTitulo] = useState('');
-  const [dias, setDias] = useState<number[]>([diaInicial]);
+  const [dias, setDias] = useState<number[]>(diaInicial ? [diaInicial] : []);
   const [inicio, setInicio] = useState('');
   const [fin, setFin] = useState('');
   const [aula, setAula] = useState('');
@@ -624,7 +660,7 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
       setInicio(hora(clase.hora_inicio)); setFin(hora(clase.hora_fin)); setAula(clase.aula ?? ''); setTipo(clase.tipo_clase); setAviso(clase.aviso_minutos);
     } else {
       // Si cursás una sola materia, ya queda elegida.
-      setMateria(unica); setTitulo(''); setDias([diaInicial]); setInicio(''); setFin(''); setAula(''); setTipo('teoria'); setAviso(null);
+      setMateria(unica); setTitulo(''); setDias(diaInicial ? [diaInicial] : []); setInicio(''); setFin(''); setAula(''); setTipo('teoria'); setAviso(null);
     }
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -643,7 +679,7 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
   };
   const alternarDia = (n: number) => {
     if (clase) { setDias([n]); return; }
-    setDias((d) => (d.includes(n) ? (d.length > 1 ? d.filter((x) => x !== n) : d) : [...d, n].sort()));
+    setDias((d) => (d.includes(n) ? d.filter((x) => x !== n) : [...d, n].sort()));
   };
 
   const hi = horaParaBase(inicio);
@@ -681,7 +717,7 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
       pie={eleccion.mostrar && datos ? undefined : (
         <>
           <Mensaje texto={error} />
-          <Boton texto={clase ? 'Guardar cambios' : dias.length > 3 ? `Agregar en ${dias.length} días` : dias.length > 1 ? `Agregar ${listaDias(dias)}` : 'Agregar al horario'} icono={clase ? 'checkmark' : 'add'} onPress={guardar} cargando={guardando} deshabilitado={!valido} />
+          <Boton texto={clase ? 'Guardar cambios' : dias.length > 3 ? `Agregar en ${dias.length} días` : dias.length > 0 ? `Agregar ${listaDias(dias)}` : 'Elegí al menos un día'} icono={clase ? 'checkmark' : 'add'} onPress={guardar} cargando={guardando} deshabilitado={!valido} />
         </>
       )}
     >
@@ -732,31 +768,43 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
 
 /** La semana entera en una grilla: cada clase es un bloque en su día y su hora. */
 const ALTO_HORA = 46;
-function GrillaSemana({ clases, nombre, onElegir, onDia }: {
-  clases: HorarioDb[]; nombre: (h: HorarioDb) => string; onElegir?: (h: HorarioDb) => void; onDia?: (n: number) => void;
-}) {
-  // En el celular las columnas son finas: las clases que se pisan van en un solo bloque que abre el día (M20).
-  const { dosColumnas, barraLateral } = useDisposicion();
-  const unirSolapadas = !dosColumnas && !barraLateral;
-  const conDomingo = clases.some((c) => c.dia_semana === 7);
-  const dias = conDomingo ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6];
-  const { desde, hasta } = rangoSemana(clases);
-  const horas = Array.from({ length: (hasta - desde) / 60 }, (_, i) => desde + i * 60);
-  const alto = ((hasta - desde) / 60) * ALTO_HORA;
+/** Fila con los días de la grilla (arriba, repetida abajo y fija al desplazar). */
+function DiasSemana({ dias, onDia, abajo = false, fija = false }: { dias: number[]; onDia?: (n: number) => void; abajo?: boolean; fija?: boolean }) {
   const hoy = diaSemanaHoy();
-  const cabecera = (abajo: boolean) => (
+  // La de abajo y la fija repiten la de arriba: el lector de pantalla las salta.
+  const oculta = abajo || fija;
+  return (
     <View style={{ flexDirection: 'row' }}>
       <View style={{ width: 34 }} />
       {dias.map((d) => (
-        <Pressable key={d} onPress={onDia ? () => onDia(d) : undefined} disabled={!onDia} accessibilityRole="button" accessibilityLabel={`Ver ${DIAS[d - 1]}`} accessibilityElementsHidden={abajo} importantForAccessibility={abajo ? 'no-hide-descendants' : 'auto'} style={[est.grillaCabecera, abajo && { paddingBottom: 0, paddingTop: espacio.s }]}>
+        <Pressable key={d} onPress={onDia ? () => onDia(d) : undefined} disabled={!onDia} accessibilityRole="button" accessibilityLabel={`Ver ${DIAS[d - 1]}`} accessibilityElementsHidden={oculta} importantForAccessibility={oculta ? 'no-hide-descendants' : 'auto'} style={[est.grillaCabecera, abajo && { paddingBottom: 0, paddingTop: espacio.s }, fija && { paddingBottom: 0 }]}>
           <Text style={[est.grillaDia, d === hoy && { color: colores.blanco, backgroundColor: fondos.marino }]}>{DIAS_CORTOS[d - 1]}</Text>
         </Pressable>
       ))}
     </View>
   );
+}
+
+const diasDeGrilla = (clases: HorarioDb[]) => (clases.some((c) => c.dia_semana === 7) ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6]);
+
+function GrillaSemana({ clases, nombre, onElegir, onDia, refGrilla, refCabecera }: {
+  clases: HorarioDb[]; nombre: (h: HorarioDb) => string; onElegir?: (h: HorarioDb) => void; onDia?: (n: number) => void;
+  /** Para saber, al desplazar, si los días de arriba ya se fueron de la pantalla. */
+  refGrilla?: Ref<ComponentRef<typeof View>>; refCabecera?: Ref<ComponentRef<typeof View>>;
+}) {
+  // En el celular las columnas son finas: las clases que se pisan van en un solo bloque que abre el día (M20).
+  const { dosColumnas, barraLateral } = useDisposicion();
+  const unirSolapadas = !dosColumnas && !barraLateral;
+  const dias = diasDeGrilla(clases);
+  const { desde, hasta } = rangoSemana(clases);
+  const horas = Array.from({ length: (hasta - desde) / 60 }, (_, i) => desde + i * 60);
+  const alto = ((hasta - desde) / 60) * ALTO_HORA;
+  const hoy = diaSemanaHoy();
   return (
-    <View style={est.grilla} accessibilityLabel="Horario de la semana">
-      {cabecera(false)}
+    <View ref={refGrilla} collapsable={false} style={est.grilla} accessibilityLabel="Horario de la semana">
+      <View ref={refCabecera} collapsable={false}>
+        <DiasSemana dias={dias} onDia={onDia} />
+      </View>
       <View style={{ flexDirection: 'row', height: alto }}>
         <View style={{ width: 34 }}>
           {horas.map((h, i) => (
@@ -824,7 +872,7 @@ function GrillaSemana({ clases, nombre, onElegir, onDia }: {
         ))}
       </View>
       {/* Con una semana larga, los días se repiten abajo: al ver las clases de la noche no se pierde qué columna es cada día (M20). */}
-      {horas.length >= 8 && cabecera(true)}
+      {horas.length >= 8 && <DiasSemana dias={dias} onDia={onDia} abajo />}
     </View>
   );
 }
@@ -1000,6 +1048,7 @@ const est = crearEstilos(() => ({
   fechaDia: { fontFamily: fuentes.bold, fontSize: 21, color: colores.marino, lineHeight: 24 },
   grilla: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, paddingVertical: espacio.s, paddingRight: espacio.s, ...sombras.suave },
   grillaCabecera: { flex: 1, alignItems: 'center', paddingBottom: espacio.s },
+  diasFijos: { backgroundColor: fondos.superficieBlanca, paddingVertical: espacio.xs + 2, paddingRight: espacio.s, borderBottomLeftRadius: radio.m, borderBottomRightRadius: radio.m, ...sombras.suave },
   grillaDia: { fontFamily: fuentes.semibold, fontSize: 12, color: colores.marino, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
   grillaHora: { position: 'absolute', right: 6, fontFamily: fuentes.regular, fontSize: 10, color: colores.textoSuave },
   grillaColumna: { flex: 1, position: 'relative', borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colores.borde },
