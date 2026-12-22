@@ -113,6 +113,7 @@ export default function Ceq() {
         <Acceso icono="card" texto="Carnet" onPress={() => router.push('/carnet')} />
       </View>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+        <Fila icono="sparkles-outline" titulo="Preguntale al reglamento" detalle="Consultas sobre reglamentos y disposiciones, con la fuente" onPress={() => router.push('/asistente')} />
         <Fila icono="school-outline" titulo="Fechas de finales" detalle="Cuándo rendís cada materia, según el horario oficial" onPress={() => router.push('/finales-fechas')} />
         <Fila icono="swap-horizontal-outline" titulo="Materias homologables" detalle="Qué materias se reconocen al pasar de un plan a otro" onPress={() => router.push('/homologaciones')} />
         <Fila

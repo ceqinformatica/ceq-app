@@ -84,8 +84,8 @@ const CEQ_COMPLETO =
 
 export const PRIVACIDAD: DocumentoLegal = {
   titulo: 'Política de privacidad',
-  version: '1.0',
-  actualizado: '18 de diciembre de 2026',
+  version: '1.1',
+  actualizado: '22 de diciembre de 2026',
   revisado: false,
   intro:
     `La presente Política de Privacidad (en adelante, la «Política») informa de qué manera el ${CEQ_COMPLETO} trata los datos personales de quienes utilizan Portal FCQ (en adelante, la «App»), su aplicación para ayudar a los estudiantes a organizar su vida académica: malla de la carrera, cálculo de firma, notas, horario, calendario, carnet de socio y comunicados del CEQ. Los términos con mayúscula inicial tienen el significado que les asignan los Términos y Condiciones.`,
@@ -115,6 +115,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { titulo: 'Solicitud de carnet', texto: 'si el Usuario solicita su carnet desde la App, el nombre, la cédula, la vigencia y la foto del carnet físico que envía para su revisión por el CEQ. La foto se conserva hasta que el Usuario elimine su cuenta.' },
             { titulo: 'Extracto de notas', texto: 'si el Usuario importa su extracto de notas, el archivo se lee una sola vez en su celular para cargar sus materias y no se guarda.' },
             { titulo: 'Notificaciones', texto: 'si el Usuario las activa, un identificador de su celular para enviarle avisos y recordatorios. Este identificador se borra al cerrar sesión o al eliminar la cuenta, salvo una copia en el registro de envíos recientes, que se borra automáticamente a los dos (2) días.' },
+            { titulo: 'Consultas al asistente de reglamentos', texto: 'la pregunta que el Usuario escribe se envía, sin su nombre, a un servicio externo de inteligencia artificial para redactar la respuesta y no se guarda en la App; el CEQ solo registra la cuenta y la hora de cada consulta, para limitar cuántas se pueden hacer por día, y lo borra a los noventa (90) días.' },
             { titulo: 'Sugerencias y encuestas', texto: 'el texto de las sugerencias que envíe el Usuario y su voto en las encuestas.' },
           ],
         },
@@ -148,6 +149,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { titulo: 'Supabase', texto: 'almacenamiento de los datos de la App, con acceso protegido por usuario.' },
             { titulo: 'Google o Microsoft', texto: 'inicio de sesión, cuando el Usuario ingresa con esas cuentas.' },
             { titulo: 'Expo', texto: 'envío de notificaciones, que entrega a través de Google (Android) o Apple (iPhone).' },
+            { titulo: 'Servicio de inteligencia artificial', texto: 'asistente de reglamentos: la pregunta que el Usuario escribe se envía, sin su nombre, a un servicio externo para redactar la respuesta, y ese servicio puede conservarla según sus propios términos. El Usuario no debe escribir datos personales. El CEQ solo guarda cuántas consultas hace cada cuenta por día (no la pregunta) y borra ese registro a los 90 días.' },
             { titulo: 'Brevo', texto: 'envío de los correos de la App, como la confirmación de la cuenta, la recuperación de la contraseña o la recuperación del PIN.' },
           ],
         },

@@ -8,7 +8,7 @@ import { CORREO_CONTACTO } from './legal.ts';
 
 export const SIN_CONEXION = 'Sin conexión a internet. Revisá tu conexión y probá de nuevo.';
 
-const RED = /network request failed|failed to fetch|networkerror|network error|load failed|timed? ?out|timeout|econn|enotfound|internet connection appears to be offline|could not connect/i;
+const RED = /failed to send a request to the edge function|network request failed|failed to fetch|networkerror|network error|load failed|timed? ?out|timeout|econn|enotfound|internet connection appears to be offline|could not connect/i;
 
 const TECNICOS: [RegExp, string][] = [
   [/row-level security|permission denied|not authorized/i, 'No tenés permiso para hacer esto. Si recién entraste, cerrá sesión y volvé a entrar.'],

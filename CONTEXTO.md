@@ -196,7 +196,7 @@ La app tiene cinco pestañas en una barra flotante en cápsula, más pantallas a
 | Validar carnet | Para `validador` y `admin`: escanea el QR y muestra si el socio está vigente |
 | Perfil | Datos, cambiar carrera o plan, PIN y huella, glosario, recorrido de bienvenida, escribir al CEQ, cerrar sesión, eliminar la cuenta |
 | Acceso | Entrar con Google, Microsoft o correo; recuperar PIN y contraseña por enlace del correo |
-| Panel (`admin/`) | Avisos y notificaciones push, ventanas flotantes, encuestas, sugerencias, socios y solicitudes de carnet, estudiantes y roles, carreras, planes, materias, reglamento editable, calendario, horarios de clases y de finales (subiendo el PDF oficial, con OCR), trámites y textos de la app |
+| Panel (`admin/`) | Avisos y notificaciones push, ventanas flotantes, encuestas, sugerencias, socios y solicitudes de carnet, estudiantes y roles, carreras, planes, materias, reglamento editable, calendario, horarios de clases y de finales (subiendo el PDF oficial, con OCR), trámites, asistente de reglamentos (documentos, topes y apagado) y textos de la app |
 
 Otras piezas: recorrido de bienvenida (una vez por cuenta, o a pedido desde Perfil), modo claro y oscuro, widget de Android, y el modo demo para revisar el diseño sin Supabase (nunca entra en las compilaciones de EAS).
 
@@ -349,3 +349,11 @@ Lo más valioso es contrastar la lógica académica con el reglamento; la seguri
 5. **Seguridad nueva:** cualquier tabla o función agregada desde el 14/12, con RLS y su prueba en `politicas.sql`.
 
 Para correr todo: `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `npx expo export` (Android y web), y la base en un Postgres 16 temporal con `supabase/tests/stub_supabase.sql`, las migraciones en orden y `supabase/tests/politicas.sql`, como hace `verificar.yml`.
+
+
+## Asistente de reglamentos (22/12/2026)
+
+- Pantalla `/asistente` (Inicio del CEQ > "Preguntale al reglamento"). La app llama a la función de Supabase `preguntar-reglamento`; la clave de la IA vive solo en sus secretos (`IA_CLAVE`, opcionales `IA_URL` e `IA_MODELO`; por defecto Google AI Studio, capa gratuita, pero sirve cualquier endpoint compatible con OpenAI).
+- Responde SOLO con los pasajes que encuentra en `asistente_documentos` (cargados en el panel: Asistente de reglamentos) y en la guía de trámites, y muestra las fuentes. Sin pasajes parecidos no llama a la IA ("no lo encontré"). Sin clave o si la IA falla, devuelve los pasajes tal cual.
+- Topes por persona y por día, total diario y apagado se editan en el panel (`asistente_ajustes`). No se guarda el texto de las preguntas, solo la cuenta (`asistente_consultas`).
+- El documento inicial es un resumen del CEQ de los artículos 3, 31, 32, 35, 38, 40 a 46, 57 y 58 (los confirmados contra el PDF), no el texto completo: el CEQ debe pegar el reglamento completo y las resoluciones en el panel.

@@ -3,3 +3,8 @@
 # verifica JWT; se protege con el secreto compartido x-ceq-secreto.
 [functions.correo-invitacion-admin]
 verify_jwt = false
+
+# La llama la app con la sesión del estudiante (verifica el JWT y además la
+# función comprueba el usuario). La clave de la IA es un secreto de la función.
+[functions.preguntar-reglamento]
+verify_jwt = true
