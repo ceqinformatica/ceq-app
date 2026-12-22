@@ -11,7 +11,7 @@ begin
 end $control$;
 
 -- =============================================================
--- Nombre de la app: Portal FCQ pasa a llamarse Portal FCQ. Se redefinen las tres
+-- Nombre de la app: Portal CEQ pasa a llamarse Portal FCQ. Se redefinen las tres
 -- funciones vigentes que arman el texto de la invitación para ser admin
 -- (aviso en la app, correo y aviso de aceptación). Solo cambia el nombre en los
 -- textos. Se puede volver a ejecutar sin romper nada.
