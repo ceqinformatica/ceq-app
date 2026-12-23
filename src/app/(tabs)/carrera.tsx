@@ -519,6 +519,8 @@ export default function Carrera() {
                         />
                       );
                     })}
+                    {/* Huecos del mismo ancho que una ficha: la última fila no se estira. */}
+                    {Array.from({ length: porFila - fila.length }, (_, k) => <View key={`v${k}`} style={{ flex: 1 }} />)}
                   </View>
                 ))}</View>
               </View>
