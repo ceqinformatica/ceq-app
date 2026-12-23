@@ -1,13 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useLayoutEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Modal, Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { useRecorrido } from '../context/RecorridoProvider';
 import { useTema } from '../context/TemaProvider';
 import { funcionActiva } from '../lib/ajustes-app';
-import { pasosVisibles } from '../lib/recorrido';
-import { pasosRecorrido } from '../lib/textos-app';
+import { huecoCircular, medirObjetivoConEspera } from '../lib/objetivos-recorrido';
+import { pasosDelRecorrido } from '../lib/textos-app';
 import { posicionVentana, zonaPestana, type Rect } from '../lib/recorrido';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 import { useDisposicion } from './disposicion';
@@ -35,12 +35,32 @@ export function Recorrido() {
   const [aparicion] = useState(() => new Animated.Value(0));
 
   // El paso de Curie no sale si el CEQ apagó el asistente desde el panel.
-  const PASOS = pasosVisibles(pasosRecorrido(), funcionActiva('asistente'));
+  const PASOS = pasosDelRecorrido(funcionActiva('asistente'));
   const p = PASOS[paso] ?? PASOS[0];
   const ultimo = paso === PASOS.length - 1;
   // Misma cápsula que dibuja BarraPestanas (src/lib/barra-flotante.ts).
-  const zona = p.pestana == null ? null : zonaPestana(p.pestana, width, height, { barraLateral, inferior: insets.bottom, arriba: insets.top });
-  const pos = posicionVentana(zona, width, height, { barraLateral, altoVentana, arriba: insets.top });
+  // Los íconos de la cabecera (Curie, perfil) se miden en pantalla una vez que se abrió la pantalla del paso.
+  const claveMedida = `${paso}|${p.objetivo ?? ''}|${p.ruta ?? ''}|${width}x${height}`;
+  const [medida, setMedida] = useState<{ clave: string; rect: Rect | null } | null>(null);
+  const objetivo = p.pestana == null ? p.objetivo : undefined;
+  useEffect(() => {
+    if (!activo || !objetivo) return;
+    let vigente = true;
+    medirObjetivoConEspera(objetivo, { ancho: width, alto: height }, 14, 120, () => vigente).then((rect) => {
+      if (vigente) setMedida({ clave: claveMedida, rect });
+    });
+    return () => { vigente = false; };
+  }, [activo, objetivo, claveMedida, width, height]);
+  const medido = objetivo && medida?.clave === claveMedida ? medida.rect : null;
+  const circulo = p.forma === 'circulo';
+  const zona: Rect | null =
+    p.pestana != null
+      ? zonaPestana(p.pestana, width, height, { barraLateral, inferior: insets.bottom, arriba: insets.top })
+      : medido
+        ? circulo ? huecoCircular(medido) : { x: medido.x - 4, y: medido.y - 4, ancho: medido.ancho + 8, alto: medido.alto + 8 }
+        : null;
+  const redondeoHueco = p.pestana != null ? (barraLateral ? 18 : (zona?.alto ?? 0) / 2) : circulo ? (zona?.ancho ?? 0) / 2 : 14;
+  const pos = posicionVentana(zona, width, height, { barraLateral, altoVentana, arriba: insets.top, debajo: p.pestana == null && zona != null });
 
   // Cada paso entra con un fundido y un pequeño desplazamiento (sin movimiento si el celular lo pide).
   useLayoutEffect(() => {
@@ -59,7 +79,7 @@ export function Recorrido() {
 
   if (!activo) return null;
 
-  const desplazamiento = aparicion.interpolate({ inputRange: [0, 1], outputRange: [pos.flecha?.lado === 'izquierda' ? 0 : 10, 0] });
+  const desplazamiento = aparicion.interpolate({ inputRange: [0, 1], outputRange: [pos.flecha?.lado === 'izquierda' ? 0 : pos.flecha?.lado === 'arriba' ? -10 : 10, 0] });
   const lateral = aparicion.interpolate({ inputRange: [0, 1], outputRange: [pos.flecha?.lado === 'izquierda' ? -10 : 0, 0] });
 
   return (
@@ -68,12 +88,12 @@ export function Recorrido() {
         {/* Fondo oscuro con el hueco en la pestaña. Tocarlo no hace nada: se avanza con los botones. */}
         <Svg width={width} height={height} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
           {/* En la cápsula, el hueco es redondo como la lente de la pestaña. */}
-          <Path d={caminoConHueco(width, height, zona, barraLateral || !zona ? 18 : zona.alto / 2)} fill="rgba(6, 22, 34, 0.62)" fillRule="evenodd" />
+          <Path d={caminoConHueco(width, height, zona, redondeoHueco)} fill="rgba(6, 22, 34, 0.62)" fillRule="evenodd" />
         </Svg>
         {zona && (
           <View
             pointerEvents="none"
-            style={{ position: 'absolute', left: zona.x - 3, top: zona.y - 3, width: zona.ancho + 6, height: zona.alto + 6, borderRadius: barraLateral ? 21 : zona.alto / 2 + 3, borderWidth: 2.5, borderColor: colores.celesteVivo }}
+            style={{ position: 'absolute', left: zona.x - 3, top: zona.y - 3, width: zona.ancho + 6, height: zona.alto + 6, borderRadius: redondeoHueco + 3, borderWidth: 2.5, borderColor: colores.celesteVivo }}
           />
         )}
 
@@ -93,6 +113,8 @@ export function Recorrido() {
                 est.flecha,
                 pos.flecha.lado === 'abajo'
                   ? { bottom: -7, left: Math.min(Math.max(pos.flecha.desplazamiento - 7, 18), pos.ancho - 32) }
+                  : pos.flecha.lado === 'arriba'
+                  ? { top: -7, left: Math.min(Math.max(pos.flecha.desplazamiento - 7, 18), pos.ancho - 32) }
                   : { left: -7, top: Math.min(Math.max(pos.flecha.desplazamiento - 7, 18), altoVentana - 32) },
               ]}
             />

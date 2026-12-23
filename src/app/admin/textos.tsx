@@ -5,7 +5,7 @@ import { BarraSuperior, Boton, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, P
 import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
 import { usarDatos } from '../../datos/usarDatos';
 import { textoError } from '../../lib/errores';
-import { avisoCarnet, glosario, hayAvisoCarnetPropio, hayGlosarioPropio, terminosQueFaltan, validarAvisoCarnet, hayTextoDePaso, fijarTextos, pasosRecorrido, validarPaso, validarTermino, type TerminoGlosario, type TextoPaso } from '../../lib/textos-app';
+import { avisoCarnet, glosario, hayAvisoCarnetPropio, hayGlosarioPropio, terminosQueFaltan, validarAvisoCarnet, hayTextoDePaso, fijarTextos, pasosRecorrido, recorridoPropioGuardado, validarPaso, validarTermino, type TerminoGlosario, type TextoPaso } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
@@ -139,7 +139,7 @@ export default function TextosAdmin() {
       {hayGlosarioPropio() && <Boton texto="Volver al glosario original" variante="fantasma" icono="refresh" onPress={() => guardarGlosario(null)} deshabilitado={guardando} />}
 
       <Seccion>Recorrido de bienvenida</Seccion>
-      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Se editan el título y el texto de cada paso; el orden y la pestaña que resalta son fijos.</Text>
+      {recorridoPropioGuardado() ? <Mensaje tipo="info" texto="El recorrido ahora se arma desde el Editor con vista previa (en la compu). Lo que se cambie acá ya no se aplica; para volver a usar esta lista, restaurá el recorrido original desde el editor." /> : <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Se editan el título y el texto de cada paso; el orden y la pestaña que resalta son fijos.</Text>}
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         {pasos.map((p, i) => (
           <Fila
@@ -147,7 +147,7 @@ export default function TextosAdmin() {
             titulo={p.titulo}
             detalle={p.texto}
             derecha={hayTextoDePaso(p.id) ? <Insignia texto="Editado" color={colores.azul} fondo={fondos.tarjeta} /> : undefined}
-            onPress={() => { setError(null); setEdicion({ tipo: 'paso', id: p.id, t: { titulo: p.titulo, texto: p.texto } }); }}
+            onPress={recorridoPropioGuardado() ? undefined : () => { setError(null); setEdicion({ tipo: 'paso', id: p.id, t: { titulo: p.titulo, texto: p.texto } }); }}
             ultima={i === pasos.length - 1}
           />
         ))}

@@ -107,7 +107,7 @@ export async function cargarTextosAdmin(): Promise<{ clave: string; valor: unkno
 }
 
 /** Guarda un texto (valor null = volver al original de la app) y lo aplica ya en este celular. */
-export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'carnet' | 'contactos' | 'ajustes', valor: unknown | null): Promise<void> {
+export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'recorrido_pasos' | 'carnet' | 'contactos' | 'ajustes', valor: unknown | null): Promise<void> {
   if (MODO_DEMO) {
     await esperar(120);
     if (valor == null) textosDemo.delete(clave);
@@ -115,10 +115,18 @@ export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'carnet'
     fijarTextos([...textosDemo].map(([c, v]) => ({ clave: c, valor: v })));
     return;
   }
-  const { error } = valor == null
-    ? await supabase.from('textos_app').delete().eq('clave', clave)
-    : await supabase.from('textos_app').upsert({ clave, valor: valor as never });
+  const { data: escritas, error } = valor == null
+    ? await supabase.from('textos_app').delete().eq('clave', clave).select('clave')
+    : await supabase.from('textos_app').upsert({ clave, valor: valor as never }).select('clave');
   lanzar(error);
+  // La seguridad de la base puede filtrar la escritura sin dar error (por ejemplo, el recorrido solo lo cambia el admin original).
+  if (valor != null && !escritas?.length) throw new Error('No se pudo guardar: tu cuenta no tiene permiso para cambiar esto.');
+  if (valor == null && !escritas?.length) {
+    // Borrar algo que no existía está bien; si sigue ahí, la base no dejó borrarlo.
+    const { data: sigue, error: errorControl } = await supabase.from('textos_app').select('clave').eq('clave', clave);
+    lanzar(errorControl);
+    if (sigue?.length) throw new Error('No se pudo volver atrás: tu cuenta no tiene permiso para cambiar esto.');
+  }
   // Si la relectura falla, se deja lo que había: vaciar la memoria haría creer que se perdió todo.
   const { data, error: errorLeer } = await supabase.from('textos_app').select('clave, valor');
   if (!errorLeer && data) fijarTextos(data);

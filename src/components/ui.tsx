@@ -14,6 +14,7 @@ import { useHuecoBarraPestanas } from './BarraPestanas';
 import { usePathname } from 'expo-router';
 import { funcionActiva } from '../lib/ajustes-app';
 import { IconoCurie } from './IconoCurie';
+import { ObjetivoRecorrido } from './ObjetivoRecorrido';
 import { esPestana, ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
 import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
 import { useHoja } from './uso-hoja';
@@ -181,12 +182,12 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
         </View>
         {derecha || !sinPerfil ? (
           <View style={s.cabeceraAcciones}>
-            {asistente && <Pressable accessibilityLabel="Preguntale a Curie" accessibilityRole="button" onPress={() => router.push('/asistente')} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+            {asistente && <ObjetivoRecorrido id="curie"><Pressable accessibilityLabel="Preguntale a Curie" accessibilityRole="button" onPress={() => router.push('/asistente')} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
               <IconoCurie tamano={30} />
-            </Pressable>}
+            </Pressable></ObjetivoRecorrido>}
             {derecha}
             {derecha && !sinPerfil ? <View style={s.cabeceraSeparador} /> : null}
-            {!sinPerfil ? <BotonIcono icono="person-circle" etiqueta="Abrir mi perfil" plano tamano={30} onPress={() => router.push('/perfil')} /> : null}
+            {!sinPerfil ? <ObjetivoRecorrido id="perfil"><BotonIcono icono="person-circle" etiqueta="Abrir mi perfil" plano tamano={30} onPress={() => router.push('/perfil')} /></ObjetivoRecorrido> : null}
           </View>
         ) : null}
       </View>

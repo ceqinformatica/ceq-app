@@ -2075,6 +2075,28 @@ select pg_temp.debe_ser('el recordatorio privado de Ana no se tocó', (select co
 delete from public.notificaciones;
 delete from public.avisos where id in ('60000000-0000-0000-0000-0000000000b1', '60000000-0000-0000-0000-0000000000b2');
 
+-- Recorrido editable: solo el admin original escribe 'recorrido_pasos' ----
+reset role;
+\ir ../migrations/20261227040000_recorrido_editable_admin_original.sql
+update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
+insert into public.admins_por_correo (email) values ('admin@ejemplo.com') on conflict do nothing;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el admin original escribe el recorrido', pg_temp.filas($q$insert into public.textos_app (clave, valor) values ('recorrido_pasos', '{"pasos":[],"version":2}'::jsonb)$q$), 1);
+select pg_temp.debe_ser('el admin original lo modifica', pg_temp.filas($q$update public.textos_app set valor = '{"pasos":[],"version":3}'::jsonb where clave = 'recorrido_pasos'$q$), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('otro admin lee el recorrido', (select count(*) from public.textos_app where clave = 'recorrido_pasos'), 1);
+select pg_temp.debe_ser('un admin que no es original no modifica el recorrido', pg_temp.filas($q$update public.textos_app set valor = '{"pasos":[]}'::jsonb where clave = 'recorrido_pasos'$q$), 0);
+select pg_temp.debe_ser('un admin que no es original no borra el recorrido', pg_temp.filas($q$delete from public.textos_app where clave = 'recorrido_pasos'$q$), 0);
+select pg_temp.debe_fallar('un admin que no es original no crea otro recorrido', $$insert into public.textos_app (clave, valor) values ('recorrido_pasos', '{}'::jsonb) on conflict (clave) do update set valor = excluded.valor$$);
+select pg_temp.debe_ser('el resto de textos sigue para cualquier admin', pg_temp.filas($q$insert into public.textos_app (clave, valor) values ('ajustes', '{}'::jsonb)$q$), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_fallar('quien no es admin no escribe el recorrido', $$insert into public.textos_app (clave, valor) values ('recorrido_pasos', '{}'::jsonb)$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el admin original lo borra (volver al original)', pg_temp.filas($q$delete from public.textos_app where clave = 'recorrido_pasos'$q$), 1);
+reset role;
+delete from public.textos_app where clave in ('recorrido_pasos', 'ajustes');
+delete from public.admins_por_correo where email = 'admin@ejemplo.com';
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

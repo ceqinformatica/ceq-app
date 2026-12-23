@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SystemUI from 'expo-system-ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Appearance, Easing, Platform, StyleSheet, View, useColorScheme } from 'react-native';
+import { ES_PREVIA } from '../lib/es-previa';
 import { fijarEsquema, fondos, type Esquema } from '../tema';
 
 /** Lo que elige la persona en Perfil: seguir al celular o forzar un tema. */
@@ -116,7 +117,8 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
 
   const cambiarPreferencia = useCallback((p: PreferenciaTema) => {
     setPreferencia(p);
-    AsyncStorage.setItem(CLAVE, p).catch(() => {});
+    // La vista previa del editor comparte almacenamiento con el editor: su tema no se guarda.
+    if (!ES_PREVIA) AsyncStorage.setItem(CLAVE, p).catch(() => {});
   }, []);
 
   const fijarSoloClaro = useCallback((activo: boolean) => setSoloClaro(activo), []);

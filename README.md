@@ -24,9 +24,11 @@ materias, reglamento, calendario, horarios y trámites.
 Notas de diseño:
 - Las pestañas son Inicio, Mi carrera, Firma, Agenda y CEQ. **Firma** lista las materias en curso con sus parciales y el avance de la firma.
 - Hay tres roles: `estudiante`, `validador` (solo verifica carnets) y `admin`.
-- La app es solo móvil (Android). La versión web de Expo sirve únicamente para
-  desarrollo: allí la sesión queda en `localStorage` sin cifrar, así que no
-  conviene publicarla tal cual.
+- La app es solo móvil (Android). La web es **solo el editor del administrador**
+  (`/admin/editor`, ver `.github/workflows/publicar-editor.yml`): en la web real
+  no se abre nada de la app de estudiantes y quien no sea admin ve un aviso. La
+  sesión web queda en `localStorage` sin cifrar, por eso el editor exige un admin
+  original y la base vuelve a controlarlo.
 - Todos los perfiles de EAS (`eas.json`) apuntan al mismo proyecto de Supabase;
   no hay un entorno de pruebas separado.
 
