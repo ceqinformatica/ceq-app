@@ -1,13 +1,13 @@
-import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { Pressable, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDisposicion } from './disposicion';
+import { IconoCurie } from './IconoCurie';
 import { medidasCapsula } from '../lib/barra-flotante';
 import { funcionActiva } from '../lib/ajustes-app';
 import { ALTO_BOTON_AGENDA, esPestana, mostrarBotonPasteur, NOMBRE_ASISTENTE } from '../lib/pasteur';
 import { useTema } from '../context/TemaProvider';
-import { colores, espacio, fondos, sombras } from '../tema';
+import { espacio, sombras } from '../tema';
 
 const CANTIDAD_PESTANAS = 5;
 
@@ -27,10 +27,10 @@ export function BotonPasteur() {
       accessibilityLabel={`Preguntale a ${NOMBRE_ASISTENTE}`}
       style={({ pressed }) => ({
         position: 'absolute', right: espacio.l + insets.right, bottom: hueco + espacio.m + (ruta === '/agenda' ? ALTO_BOTON_AGENDA : 0), width: 54, height: 54, borderRadius: 27,
-        alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? fondos.marinoProfundo : colores.marinoFijo, ...sombras.fuerte,
+        alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? '#E3F1FB' : '#FFFFFF', borderWidth: 1, borderColor: '#D3E6F4', ...sombras.fuerte,
       })}
     >
-      <Ionicons name="chatbubble-ellipses" size={26} color={colores.blanco} />
+      <IconoCurie tamano={34} />
     </Pressable>
   );
 }
