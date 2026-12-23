@@ -164,7 +164,7 @@ export async function borrarHistorialNotificaciones(ids?: string[]): Promise<num
   }
   const { data, error } = await supabase.rpc('borrar_historial_notificaciones', { p_ids: ids ?? null });
   if (error) {
-    if (/borrar_historial_notificaciones|schema cache|does not exist/i.test(error.message)) throw new Error('Falta activar esta función en la base de datos. Avisale a quien administra la app.');
+    if (error.code === 'PGRST202' || /Could not find the function/i.test(error.message)) throw new Error('Falta activar esta función en la base de datos. Avisale a quien administra la app.');
     lanzar(error);
   }
   return data ?? 0;

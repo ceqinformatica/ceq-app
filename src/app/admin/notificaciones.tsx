@@ -34,7 +34,7 @@ export default function NotificacionesAdmin() {
   const [carreras, setCarreras] = useState<Carrera[]>([]);
   const [cancelando, setCancelando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
-  const [borrar, setBorrar] = useState<{ ids?: string[]; cuantas: number } | null>(null);
+  const [borrar, setBorrar] = useState<{ ids?: string[] } | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
 
@@ -97,12 +97,12 @@ export default function NotificacionesAdmin() {
               <Tarjeta><EstadoVacio icono="time-outline" titulo="Nada programado" texto="Programá un recordatorio para que salga solo el día y la hora que elijas." /></Tarjeta>
             )}
 
-            <Seccion estilo={{ marginTop: espacio.l }} accion={historial.length ? { texto: 'Borrar todo', onPress: () => { setErrorBorrar(null); setBorrar({ cuantas: historial.length }); } } : undefined}>Historial</Seccion>
+            <Seccion estilo={{ marginTop: espacio.l }} accion={historial.length ? { texto: 'Borrar todo', onPress: () => { setErrorBorrar(null); setBorrar({}); } } : undefined}>Historial</Seccion>
             {error && <Mensaje texto={error} />}
             {historial.length ? (
               historial.map((n) => (
                 <Item key={n.id} n={n}>
-                  <Boton texto="Borrar del historial" variante="fantasma" compacto icono="trash-outline" onPress={() => { setErrorBorrar(null); setBorrar({ ids: [n.id], cuantas: 1 }); }} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+                  <Boton texto="Borrar del historial" variante="fantasma" compacto icono="trash-outline" onPress={() => { setErrorBorrar(null); setBorrar({ ids: [n.id] }); }} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
                 </Item>
               ))
             ) : (
@@ -116,7 +116,7 @@ export default function NotificacionesAdmin() {
         <Text style={s.filaDetalle}>
           {borrar?.ids
             ? 'Esta notificación deja de figurar en el historial del panel.'
-            : `Se sacan del panel las ${borrar?.cuantas ?? 0} notificaciones del historial.`}
+            : 'Se sacan del panel todas las notificaciones del historial.'}
         </Text>
         <Mensaje tipo="info" texto="Solo se borra el registro del panel. Las notificaciones que ya llegaron a los celulares siguen ahí, y los avisos de los estudiantes no se tocan. Las programadas tampoco." />
         <Mensaje texto={errorBorrar} />

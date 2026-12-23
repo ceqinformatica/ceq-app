@@ -2043,9 +2043,19 @@ select pg_temp.debe_ser('el mensaje enviado se borró', (select count(*) from pu
 select pg_temp.debe_ser('lo programado no se toca', (select count(*) from public.notificaciones where titulo = 'Mensaje programado'), 1);
 select pg_temp.debe_ser('una segunda vez no quita nada', public.borrar_historial_notificaciones(), 0);
 reset role;
+insert into public.avisos (id, titulo, cuerpo, publicado, notificar, publicar_en) values ('60000000-0000-0000-0000-0000000000b2', 'Aviso cancelado', 'x', true, true, now() + interval '1 day');
+update public.avisos set publicado = false where id = '60000000-0000-0000-0000-0000000000b2';
+select pg_temp.debe_ser('despublicar cancela la notificación del aviso', (select count(*) from public.notificaciones where aviso_id = '60000000-0000-0000-0000-0000000000b2' and estado = 'cancelada'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el admin borra la notificación cancelada de un aviso', public.borrar_historial_notificaciones(), 1);
+reset role;
+update public.avisos set publicado = true where id = '60000000-0000-0000-0000-0000000000b2';
+select pg_temp.debe_ser('al republicar queda pendiente y visible', (select count(*) from public.notificaciones where aviso_id = '60000000-0000-0000-0000-0000000000b2' and estado = 'pendiente' and not oculta), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+reset role;
 select pg_temp.debe_ser('el recordatorio privado de Ana no se tocó', (select count(*) from public.notificaciones where titulo = 'Privado de Ana'), 1);
 delete from public.notificaciones;
-delete from public.avisos where id = '60000000-0000-0000-0000-0000000000b1';
+delete from public.avisos where id in ('60000000-0000-0000-0000-0000000000b1', '60000000-0000-0000-0000-0000000000b2');
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
