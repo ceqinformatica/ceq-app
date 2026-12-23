@@ -14,38 +14,56 @@ export const MAX_CONTEXTO = 3000;
 
 const sinAcentos = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-/** Preguntas que arrancan pidiendo un dato general (cómo, cuándo, dónde…): nunca llevan el resumen. */
-const GENERICA = /^(donde|como|cuando|por que|cuantas veces|cuantos dias|que documentos|que tramite|que tengo que hacer|que debo hacer|que hay que hacer|cuanto falta para|cuanto tiempo)\b/;
-
-/** Palabras que, tras "puedo rendir/cursar…", indican una pregunta general y no una materia concreta. */
-const NO_MATERIA = '(un|una|unos|unas|el|la|los|las|lo|mi|mis|si|sin|por|en|con|a|al|mas|menos|dos|tres|otra|otro|esta|este|que|cuando|como|donde|finales?|parciales?|examen|examenes|materias?|calculadora|cuantas|cuantos|todas?|todos?)';
-
 /**
- * Frases que hablan de la situación propia. Se prefiere no mandar ante la duda: un falso negativo solo da una
- * respuesta general, un falso positivo envía notas sin motivo.
+ * ¿La pregunta es sobre la situación propia? Lista POSITIVA de frases enteras: ante la duda no se manda nada
+ * (un falso negativo solo da una respuesta general; un falso positivo enviaría las notas sin motivo).
  */
-const PERSONAL = [
-  /\bmis (notas?|materias?|finales?|parciales?|firmas?|aprobadas?|correlativas?)\b/,
-  /\bmi (promedio|avance|situacion|progreso)\b/,
-  /\b(aprobe|regularice|ya pase|ya curse|ya rendi|ya firme)\b/,
-  /\b(llevo|estoy cursando|estoy llevando|tengo aprobad[oa]s?|tengo firmad[oa]s?|estoy habilitad[oa]|me habilitan?|que me habilita)\b/,
-  /\bque (notas?|materias|finales|optativas) (tengo|debo|saque|me quedan?|me faltan?)\b/,
-  /\b(materias|finales|optativas) (tengo|debo) (pendientes?|aprobadas?|firmadas?)\b/,
-  /\bque nota saque\b/,
-  /\bque (materias|finales|optativas) (pendientes|me quedan|me faltan)\b/,
-  /\b(materias|finales) pendientes (tengo|debo)\b/,
-  /\bque me (falta|faltan|queda|quedan)\b/,
-  /\bcuantas? (materias|finales|optativas|creditos) me (falta|faltan|queda|quedan)\b/,
-  /\bme (falta|faltan) (rendir|aprobar|cursar|firmar)\b/,
-  new RegExp(`\\b(puedo|podria|debo) (rendir|cursar|firmar) (?!${NO_MATERIA}\\b)[a-z0-9]`),
-  /\b(voy bien|voy atrasad[oa]|estoy atrasad[oa]|en que semestre (estoy|voy)|me recibo|recibirme|cuantas optativas hice)\b/,
+const FRASES_PERSONALES = [
+  /^(cual es |mostrame |decime |quiero ver |ver )?mi (promedio|avance|progreso|situacion)( actual| academico| academica)?$/,
+  /^(cuales son |mostrame |decime |quiero ver |ver )?mis (notas|finales|materias aprobadas|materias firmadas|aprobadas|firmadas)( actuales)?$/,
+  /^que (notas|materias) (tengo|aprobe|firme)( aprobadas| firmadas)?$/,
+  /^que nota saque en .{3,60}$/,
+  /^que (finales|materias|optativas) (me faltan|me quedan|debo|tengo pendientes|tengo que rendir|tengo que cursar)( para recibirme| para terminar la carrera)?$/,
+  /^que (finales|materias) pendientes tengo$/,
+  /^que me (falta|queda)( para recibirme| para terminar| para terminar la carrera)?$/,
+  /^cuantas? (materias|finales|optativas|creditos) me (faltan|quedan|falta|queda)( para recibirme| para terminar la carrera)?$/,
+  /^(voy bien|como voy)( con la carrera| en la carrera)?$/,
+  /^en que semestre (estoy|voy)$/,
+  /^cuantas optativas (hice|aprobe|llevo)$/,
 ];
 
-/** ¿La pregunta es sobre la situación propia? Si no, no se manda nada de su carrera. */
-export function preguntaPersonal(texto: string): boolean {
-  const t = sinAcentos(texto).replace(/^[^a-z0-9]+/, '');
-  if (GENERICA.test(t)) return false;
-  return PERSONAL.some((r) => r.test(t));
+/** Frases que hablan de una materia concreta: solo cuentan si nombran una materia del plan. */
+const FRASES_DE_MATERIA = [
+  /^(puedo|podria|debo) (rendir|cursar|firmar) (.+)$/,
+  /^(me habilitan?|estoy habilitad[oa]) para (cursar|rendir) (.+)$/,
+  /^que me habilita (.+)$/,
+  /^(ya )?(tengo|aprobe|firme) (aprobada |firmada )?(.+)$/,
+  /^cuando puedo rendir (.+)$/,
+];
+
+const limpiar = (texto: string) =>
+  sinAcentos(texto)
+    .replace(/[¿?¡!.,;:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^((hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|che|curie|pasteur|por favor|disculpa|una consulta|una pregunta)\b ?)+/, '')
+    .trim();
+
+/** ¿Habla de una materia concreta? Entonces hace falta mirar los nombres de las materias del plan. */
+export function frasePorMateria(texto: string): boolean {
+  const t = limpiar(texto);
+  return FRASES_DE_MATERIA.some((r) => r.test(t));
+}
+
+/** `nombresMaterias`: materias del plan (opcional); solo hace falta para las frases que nombran una materia. */
+export function preguntaPersonal(texto: string, nombresMaterias: string[] = []): boolean {
+  const t = limpiar(texto);
+  if (FRASES_PERSONALES.some((r) => r.test(t))) return true;
+  if (!nombresMaterias.length || !FRASES_DE_MATERIA.some((r) => r.test(t))) return false;
+  return nombresMaterias.some((n) => {
+    const nombre = sinAcentos(n).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+    return nombre.length >= 5 && new RegExp(`(^| )${nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`).test(t);
+  });
 }
 
 /** Recorta una lista de nombres para que entre en `presupuesto` letras, avisando cuántas quedan afuera. */

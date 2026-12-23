@@ -2,13 +2,30 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { consultaPersonal } from '../curie.ts';
 import { PREGUNTAS_EJEMPLO } from '../asistente.ts';
-import { MAX_CONTEXTO, preguntaPersonal, resumenAcademico, textoMateriasCursando, type MateriaResumen } from '../curie-datos.ts';
+import { frasePorMateria, MAX_CONTEXTO, preguntaPersonal, resumenAcademico, textoMateriasCursando, type MateriaResumen } from '../curie-datos.ts';
 
 const m = (nombre: string, estado: MateriaResumen['estado'], nota: number | null = null, semestre = 1): MateriaResumen => ({ nombre, semestre, estado, nota, optativa: false });
 
-test('solo las preguntas sobre la situación propia llevan el resumen', () => {
-  for (const p of ['¿Qué me falta para recibirme?', 'puedo rendir Física II', 'ya pasé Física I?', 'qué materias pendientes tengo', 'voy bien con la carrera?', 'cuál es mi promedio', 'mis notas', 'qué me habilita Cálculo II', 'qué notas tengo', 'qué nota saqué en Física I', 'qué materias tengo aprobadas', 'qué finales debo', 'tengo aprobada Física I', 'me habilitan para cursar Física II', 'puedo rendir Simulación de Procesos', 'puedo cursar Síntesis Orgánica', 'cuántas optativas hice', 'en qué semestre voy']) assert.equal(preguntaPersonal(p), true, p);
-  for (const p of ['¿Cuántos parciales se pueden recuperar?', 'Requisitos para homologar materias', 'me pasás el teléfono del CEQ', '¿Cómo tramito mi carnet?', 'cuál es la nota mínima para aprobar', 'cuándo es la mesa de la cursada', '¿Cuántas veces puedo rendir un final?', 'cuántas veces puedo cursar una materia', 'puedo rendir un parcial si falté', 'cuándo puedo rendir finales', 'puedo rendir un examen extraordinario', 'qué tengo que hacer para homologar materias', 'qué debo hacer para cambiar de plan', 'cómo puedo inscribirme a un final', 'dónde puedo hacer mi carnet', 'puedo hacer un cambio de carrera', 'qué documentos debo llevar', 'puedo llevar calculadora al examen', 'cuánto falta para las vacaciones', 'cuántos días me quedan para reclamar una nota', 'cuánto me falta para que venza el carnet', 'dónde veo mis notas', 'mi carrera tiene pasantía', 'qué pasa si curse dos veces la misma materia', 'la mesa sigue firme?', ...PREGUNTAS_EJEMPLO]) assert.equal(preguntaPersonal(p), false, p);
+const PLAN = ['Física I', 'Física II', 'Simulación de Procesos', 'Síntesis Orgánica', 'Cálculo II'];
+
+test('solo las frases claramente sobre la situación propia llevan el resumen', () => {
+  for (const p of ['¿Qué me falta para recibirme?', 'cuál es mi promedio', 'mis notas', 'Hola Curie, ¿qué materias tengo aprobadas?', 'qué finales debo', 'qué materias me faltan para recibirme', 'qué nota saqué en Física I', 'voy bien con la carrera?', 'en qué semestre voy', 'cuántas optativas hice', 'cuántas materias me faltan']) assert.equal(preguntaPersonal(p), true, p);
+  for (const p of ['puedo rendir Física II', 'puedo cursar Síntesis Orgánica', 'puedo rendir Simulación de Procesos', 'me habilitan para cursar Física II', 'qué me habilita Cálculo II', 'tengo aprobada Física I', '¿Puedo rendir Física II?']) { assert.equal(frasePorMateria(p), true, p); assert.equal(preguntaPersonal(p), false, p); assert.equal(preguntaPersonal(p, PLAN), true, p); }
+});
+
+test('las preguntas generales nunca llevan el resumen', () => {
+  const generales = [
+    '¿Cuántos parciales se pueden recuperar?', 'Requisitos para homologar materias', 'me pasás el teléfono del CEQ', '¿Cómo tramito mi carnet?', 'cuál es la nota mínima para aprobar', 'cuándo es la mesa de la cursada',
+    '¿Cuántas veces puedo rendir un final?', 'cuántas veces puedo cursar una materia', 'puedo rendir un parcial si falté', 'cuándo puedo rendir finales', 'puedo rendir un examen extraordinario',
+    'qué tengo que hacer para homologar materias', 'qué debo hacer para cambiar de plan', 'cómo puedo inscribirme a un final', 'dónde puedo hacer mi carnet', 'puedo hacer un cambio de carrera',
+    'qué documentos debo llevar', 'puedo llevar calculadora al examen', 'cuánto falta para las vacaciones', 'cuántos días me quedan para reclamar una nota', 'cuánto me falta para que venza el carnet',
+    'dónde veo mis notas', 'mi carrera tiene pasantía', 'qué pasa si curse dos veces la misma materia', 'la mesa sigue firme?',
+    '¿Puedo rendir online?', '¿Puedo rendir libre?', '¿Puedo rendir después de la fecha?', '¿Puedo cursar trabajando?', '¿Puedo cursar optativas de otra carrera?', '¿Debo firmar asistencia?',
+    'Hola, ¿dónde veo mis notas?', 'Hola Curie, ¿cómo reclamo mis notas?', '¿A dónde reclamo mis notas?', '¿Quién carga mis notas?', '¿Mis notas son privadas?', '¿Cuánto duran mis firmas?', '¿Para qué sirve mi promedio?',
+    '¿Qué nota tengo que sacar para aprobar?', '¿Qué nota debo sacar para exonerar?', '¿Qué materias tengo que aprobar para la pasantía?', '¿Qué necesito para recibirme?', '¿Qué me falta para inscribirme?',
+    '¿Qué pasa si no aprobé el final en tres oportunidades?', 'Si ya firmé, ¿cuántos años vale la firma?', ...PREGUNTAS_EJEMPLO,
+  ];
+  for (const p of generales) { assert.equal(preguntaPersonal(p, PLAN), false, p); assert.equal(preguntaPersonal(p), false, p); }
 });
 
 test('el resumen lista cursando, firmadas, aprobadas con nota y pendientes, sin datos personales', () => {

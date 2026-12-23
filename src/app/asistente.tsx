@@ -21,7 +21,7 @@ import { conLimite } from '../lib/reintento';
 import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
 import { textoClasesHoy, textoProximoExamen } from '../lib/curie-agenda';
 import { cargarDatosCarrera } from '../datos/curie-datos';
-import { preguntaPersonal, resumenAcademico, textoMateriasCursando } from '../lib/curie-datos';
+import { frasePorMateria, preguntaPersonal, resumenAcademico, textoMateriasCursando } from '../lib/curie-datos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
@@ -191,13 +191,21 @@ export default function Asistente() {
       // Solo si la pregunta es sobre su situación se manda un resumen de sus materias (sin nombre ni cédula).
       let contexto: string | null = null;
       let sinDatos = false;
-      if (perfil?.plan_id && preguntaPersonal(contextual)) {
-        try {
-          const datos = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 15000);
-          contexto = resumenAcademico(datos.carrera, datos.plan, datos.materias, datos.grupos);
-        } catch {
-          contexto = null; // sin sus datos igual responde con los reglamentos
-          sinDatos = true;
+      if (perfil?.plan_id) {
+        // Se mira la pregunta y, si es una repregunta, la anterior; una frase sobre una materia concreta necesita los nombres del plan.
+        const previa = contextual !== limpia ? ultimaPregunta.current : null;
+        const directa = preguntaPersonal(limpia) || (previa != null && preguntaPersonal(previa));
+        const porMateria = !directa && (frasePorMateria(limpia) || (previa != null && frasePorMateria(previa)));
+        if (directa || porMateria) {
+          try {
+            const datos = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 15000);
+            const nombres = datos.materias.map((m) => m.nombre);
+            if (directa || preguntaPersonal(limpia, nombres) || (previa != null && preguntaPersonal(previa, nombres))) {
+              contexto = resumenAcademico(datos.carrera, datos.plan, datos.materias, datos.grupos);
+            }
+          } catch {
+            sinDatos = directa; // sin sus datos igual responde con los reglamentos
+          }
         }
       }
       const r = await preguntarAlAsistente(contextual, contexto);
