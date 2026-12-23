@@ -104,7 +104,7 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
       .then((reducido) => {
         if (!vivo) return;
         if (reducido) { velo.setValue(0); setColorVelo(null); return; }
-        Animated.timing(velo, { toValue: 0, duration: 420, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' })
+        Animated.timing(velo, { toValue: 0, duration: 250, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' })
           .start(({ finished }) => { if (finished && vivo) setColorVelo(null); });
       });
     return () => { vivo = false; };
