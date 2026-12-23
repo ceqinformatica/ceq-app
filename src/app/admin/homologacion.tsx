@@ -1,9 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
-import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../../components/ui';
 import { borrarHomologacion, cargarHomologacion, guardarHomologacion } from '../../datos/homologaciones';
-import { aFormulario, CARRERAS_FCQ, FUENTE_OFICIAL_2008_2018, LIMITE_MATERIA_HOMOLOGACION, LIMITE_NOTA_HOMOLOGACION, nombreCarrera, validarHomologacion, type FormularioHomologacion } from '../../lib/homologaciones';
+import { aFormulario, CARRERAS_FCQ, FUENTE_OFICIAL_2008_2018, LIMITE_MATERIA_HOMOLOGACION, LIMITE_NOTA_HOMOLOGACION, LIMITE_ORIGEN, nombreCarrera, TIPOS_HOMOLOGACION, validarHomologacion, type FormularioHomologacion, type TipoHomologacion } from '../../lib/homologaciones';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
@@ -12,11 +12,12 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/admi
 
 export default function EditarHomologacion() {
   useTema();
-  const { id, carrera } = useLocalSearchParams<{ id?: string; carrera?: string }>();
+  const { id, carrera, tipo: tipoParam } = useLocalSearchParams<{ id?: string; carrera?: string; tipo?: string }>();
+  const tipoInicial: TipoHomologacion = tipoParam === 'convalidacion' ? 'convalidacion' : 'homologacion';
   const editando = Boolean(id);
   const [cargando, setCargando] = useState(editando);
   const [f, setF] = useState<FormularioHomologacion>({
-    carrera: carrera ?? 'IQ', plan_origen: '2018', plan_destino: '2026', materia_origen: '', materia_destino: '', nivel_origen: '', nivel_destino: '', nota: '', fuente: '',
+    tipo: tipoInicial, carrera: carrera ?? 'IQ', plan_origen: tipoInicial === 'homologacion' ? '2018' : '', plan_destino: tipoInicial === 'homologacion' ? '2026' : '2018', materia_origen: '', materia_destino: '', nivel_origen: '', nivel_destino: '', nota: '', fuente: '',
   });
   const [visible, setVisible] = useState(true);
   const [clave, setClave] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export default function EditarHomologacion() {
     if (!id) return;
     cargarHomologacion(id)
       .then((h) => {
-        if (!h) { setFallaCarga(true); return setError('Esta homologación ya no existe.'); }
+        if (!h) { setFallaCarga(true); return setError('Esta fila ya no existe.'); }
         setF(aFormulario(h));
         setClave(h.clave);
         setVisible(h.publicado);
@@ -71,7 +72,9 @@ export default function EditarHomologacion() {
     }
   };
 
-  const titulo = editando ? 'Editar homologación' : 'Nueva homologación';
+  const info = TIPOS_HOMOLOGACION[f.tipo];
+  const esConv = f.tipo === 'convalidacion';
+  const titulo = `${editando ? 'Editar' : 'Nueva'} ${info.titulo.toLowerCase()}`;
   if (cargando) {
     return (
       <Pantalla>
@@ -96,23 +99,50 @@ export default function EditarHomologacion() {
     <Pantalla>
       <BarraSuperior titulo={titulo} onVolver={volver} />
 
-      <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Carrera</Text>
+      {!editando && (
+        <Segmentado
+          opciones={[{ valor: 'homologacion', texto: 'Homologación' }, { valor: 'convalidacion', texto: 'Convalidación' }]}
+          valor={f.tipo}
+          onCambio={(t) => cambiar('tipo')(t)}
+          estilo={{ marginBottom: espacio.m }}
+        />
+      )}
+      <Text style={[s.filaDetalle, { marginBottom: espacio.l }]}>{info.quees}</Text>
+
+      <Seccion>Carrera de la FCQ</Seccion>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
         {siglas.map((c) => <Chip key={c} texto={nombreCarrera(c)} elegido={f.carrera === c} onPress={() => cambiar('carrera')(c)} />)}
         {!siglas.includes(f.carrera) && <Chip texto={f.carrera} elegido />}
       </View>
 
-      <Seccion>Planes</Seccion>
-      <Campo etiqueta="Plan de origen (el viejo)" value={f.plan_origen} onChangeText={cambiar('plan_origen')} maxLength={20} placeholder="Ej.: 2018" />
-      <Campo etiqueta="Plan de destino (el nuevo)" value={f.plan_destino} onChangeText={cambiar('plan_destino')} maxLength={20} placeholder="Ej.: 2026" />
+      <Seccion>{esConv ? 'De dónde viene la materia' : 'Planes'}</Seccion>
+      <Campo
+        etiqueta={info.origenEtiqueta}
+        value={f.plan_origen}
+        onChangeText={cambiar('plan_origen')}
+        maxLength={esConv ? LIMITE_ORIGEN : 20}
+        placeholder={info.origenEjemplo}
+      />
+      <Campo etiqueta="Plan de destino (el de la FCQ)" value={f.plan_destino} onChangeText={cambiar('plan_destino')} maxLength={20} placeholder="Ej.: 2026" />
 
       <Seccion>Materias</Seccion>
-      <Campo etiqueta="Materia que aprobaste (origen)" value={f.materia_origen} onChangeText={cambiar('materia_origen')} maxLength={LIMITE_MATERIA_HOMOLOGACION} placeholder="Ej.: Cálculo I" ayuda={'Si la facultad pide dos materias juntas, escribilas con "y": Física I y Física II.'} />
-      <Campo etiqueta="Se reconoce como (destino)" value={f.materia_destino} onChangeText={cambiar('materia_destino')} maxLength={LIMITE_MATERIA_HOMOLOGACION} placeholder="Ej.: Cálculo" />
-      <Campo etiqueta="Nivel de origen (opcional)" value={f.nivel_origen} onChangeText={cambiar('nivel_origen')} maxLength={40} placeholder="Ej.: 3" />
-      <Campo etiqueta="Nivel de destino (opcional)" value={f.nivel_destino} onChangeText={cambiar('nivel_destino')} maxLength={40} placeholder="Ej.: 3" />
-      <Campo etiqueta="Aclaración (opcional)" value={f.nota} onChangeText={cambiar('nota')} maxLength={LIMITE_NOTA_HOMOLOGACION} multiline placeholder="Ej.: Solo si aprobaste también el laboratorio." />
-      <Campo etiqueta="Fuente" value={f.fuente} onChangeText={cambiar('fuente')} maxLength={200} placeholder={FUENTE_OFICIAL_2008_2018} ayuda="Resolución o nota de Secretaría Académica de donde sale. Tiene que ser una fuente oficial." />
+      <Campo
+        etiqueta={esConv ? 'Materia aprobada en la otra institución' : 'Materia que aprobaste (origen)'}
+        value={f.materia_origen}
+        onChangeText={cambiar('materia_origen')}
+        maxLength={LIMITE_MATERIA_HOMOLOGACION}
+        placeholder="Ej.: Cálculo I"
+        ayuda={'Si la facultad pide dos materias juntas, escribilas con "y": Física I y Física II.'}
+      />
+      <Campo etiqueta="Se reconoce como (materia de la FCQ)" value={f.materia_destino} onChangeText={cambiar('materia_destino')} maxLength={LIMITE_MATERIA_HOMOLOGACION} placeholder="Ej.: Cálculo" />
+
+      <Seccion>Datos opcionales</Seccion>
+      <Campo etiqueta="Nivel de origen" value={f.nivel_origen} onChangeText={cambiar('nivel_origen')} maxLength={40} placeholder="Ej.: 3" />
+      <Campo etiqueta="Nivel de destino" value={f.nivel_destino} onChangeText={cambiar('nivel_destino')} maxLength={40} placeholder="Ej.: 3" />
+      <Campo etiqueta="Aclaración para el estudiante" value={f.nota} onChangeText={cambiar('nota')} maxLength={LIMITE_NOTA_HOMOLOGACION} multiline placeholder="Ej.: Solo si aprobaste también el laboratorio." />
+
+      <Seccion>De dónde sale</Seccion>
+      <Campo etiqueta="Fuente" value={f.fuente} onChangeText={cambiar('fuente')} maxLength={200} placeholder={FUENTE_OFICIAL_2008_2018} ayuda="Resolución o nota de Secretaría Académica. Tiene que ser una fuente oficial." />
 
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila
@@ -125,14 +155,14 @@ export default function EditarHomologacion() {
       </Tarjeta>
 
       <Mensaje texto={error} />
-      <Boton texto={editando ? 'Guardar cambios' : 'Agregar homologación'} icono="checkmark" onPress={guardar} cargando={guardando} />
+      <Boton texto={editando ? 'Guardar cambios' : `Agregar ${info.titulo.toLowerCase()}`} icono="checkmark" onPress={guardar} cargando={guardando} />
       {editando && deLaCarga && (
         <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>Esta fila es de la carga oficial de la FCQ: para sacarla de la app, apagá "Visible en la app".</Text>
       )}
       {editando && !deLaCarga && (
         <>
           {confirmarBorrar && <Mensaje texto="¿Seguro? Desaparece de la app para todos. Si solo querés esconderla, apagá Visible. Tocá de nuevo para borrarla." />}
-          <Boton texto={confirmarBorrar ? 'Sí, borrar' : 'Borrar homologación'} variante="peligro" icono="trash-outline" onPress={borrar} deshabilitado={guardando} estilo={{ marginTop: espacio.m }} />
+          <Boton texto={confirmarBorrar ? 'Sí, borrar' : `Borrar ${info.titulo.toLowerCase()}`} variante="peligro" icono="trash-outline" onPress={borrar} deshabilitado={guardando} estilo={{ marginTop: espacio.m }} />
         </>
       )}
       <View style={{ height: espacio.xl }} />

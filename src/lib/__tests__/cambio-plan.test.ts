@@ -4,7 +4,7 @@ import { buscarEnTabla, calcularCambioPlan, paresDisponibles } from '../cambio-p
 import type { HomologacionDb } from '../homologaciones.ts';
 
 const fila = (o: string, d: string, extra: Partial<HomologacionDb> = {}): HomologacionDb => ({
-  id: o + d, clave: null, publicado: true, orden: 1, updated_at: '', carrera: 'F', plan_origen: '2008', plan_destino: '2018',
+  id: o + d, clave: null, publicado: true, orden: 1, updated_at: '', tipo: 'homologacion', carrera: 'F', plan_origen: '2008', plan_destino: '2018',
   materia_origen: o, materia_destino: d, nivel_origen: null, nivel_destino: null, nota: null, fuente: 'Res. X', ...extra,
 });
 const plan = {

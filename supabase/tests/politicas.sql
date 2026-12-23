@@ -586,6 +586,20 @@ select pg_temp.debe_ser('Ana no edita homologaciones', pg_temp.filas($q$update p
 select pg_temp.debe_ser('Ana no borra homologaciones', pg_temp.filas($q$delete from public.homologaciones$q$), 0);
 reset role;
 
+-- Homologación y convalidación por separado ---
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('la carga oficial quedó como homologación', (select count(*) from public.homologaciones where clave like 'h2008-2018-%' and tipo = 'homologacion'), 316);
+insert into public.homologaciones (tipo, carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('convalidacion', 'IQ', 'Facultad Politécnica, Ing. Electrónica', '2018', 'Física I', 'Física', 'Prueba convalidación');
+select pg_temp.debe_fallar('tipo inventado', $$insert into public.homologaciones (tipo, carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('regalo', 'IQ', '2018', '2026', 'A', 'B', 'F')$$);
+select pg_temp.debe_fallar('origen de más de 80 letras', $$insert into public.homologaciones (tipo, carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('convalidacion', 'IQ', repeat('x', 81), '2018', 'A', 'B', 'F')$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana ve la convalidación publicada', (select count(*) from public.homologaciones where tipo = 'convalidacion' and fuente = 'Prueba convalidación'), 1);
+select pg_temp.debe_fallar('Ana no crea convalidaciones', $$insert into public.homologaciones (tipo, carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('convalidacion', 'IQ', 'X', '2018', 'A', 'B', 'F')$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('admin no borra filas oficiales', pg_temp.filas($q$delete from public.homologaciones where clave = 'h2008-2018-IQ-02'$q$), 0);
+select pg_temp.debe_ser('admin sí borra las propias', pg_temp.filas($q$delete from public.homologaciones where fuente = 'Prueba convalidación'$q$), 1);
+reset role;
+
 -- Carnet de socio con QR (solo quien pagó, verificable) -------------
 insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000c1', 'vale@ejemplo.com', '{"full_name":"Vale"}'),

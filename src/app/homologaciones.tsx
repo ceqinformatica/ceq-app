@@ -2,11 +2,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Chip, EstadoVacio, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
+import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Chip, EstadoVacio, Insignia, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
 import { cargarHomologaciones } from '../datos/homologaciones';
 import { usarDatos } from '../datos/usarDatos';
-import { agruparHomologaciones, carrerasConDatos, etiquetaNivel, nombreCarrera } from '../lib/homologaciones';
-import { colores, espacio } from '../tema';
+import { agruparHomologaciones, carrerasConDatos, etiquetaNivel, nombreCarrera, soloTipo, tituloGrupo, TIPOS_HOMOLOGACION, type TipoHomologacion } from '../lib/homologaciones';
+import { colores, espacio, fondos } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
@@ -14,63 +14,92 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'
 export default function Homologaciones() {
   useTema();
   const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(cargarHomologaciones, [], { cache: 'homologaciones' });
+  const [tipo, setTipo] = useState<TipoHomologacion>('homologacion');
   const [elegida, setElegida] = useState<string | null>(null);
   const [busqueda, setBusqueda] = useState('');
+  const info = TIPOS_HOMOLOGACION[tipo];
 
-  const carreras = useMemo(() => carrerasConDatos(datos ?? []), [datos]);
+  const delTipo = useMemo(() => soloTipo(datos ?? [], tipo), [datos, tipo]);
+  const carreras = useMemo(() => carrerasConDatos(delTipo), [delTipo]);
   const carrera = elegida && carreras.includes(elegida) ? elegida : carreras[0] ?? null;
-  const grupos = useMemo(() => (carrera ? agruparHomologaciones(datos ?? [], carrera, busqueda) : []), [datos, carrera, busqueda]);
-
-  const hay2026 = useMemo(() => (datos ?? []).some((h) => h.carrera === carrera && h.plan_origen === '2018' && h.plan_destino === '2026'), [datos, carrera]);
+  const grupos = useMemo(() => (carrera ? agruparHomologaciones(delTipo, carrera, busqueda, tipo) : []), [delTipo, carrera, busqueda, tipo]);
+  const hay2026 = useMemo(
+    () => soloTipo(datos ?? [], 'homologacion').some((h) => h.carrera === carrera && h.plan_origen === '2018' && h.plan_destino === '2026'),
+    [datos, carrera],
+  );
 
   return (
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
-      <BarraSuperior titulo="Materias homologables" onVolver={volver} />
+      <BarraSuperior titulo="Homologación y convalidación" onVolver={volver} />
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
-      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-        Si aprobaste la materia del plan viejo, la facultad te la reconoce como la del plan nuevo. Cuando figuran dos materias unidas con "y" (por ejemplo Física I y Física II), tenés que haber aprobado las dos (salvo que la "y" sea parte del nombre de una sola materia).
-      </Text>
 
-      <Boton texto="Calcular qué me reconocen si me cambio de plan" variante="suave" icono="calculator-outline" onPress={() => router.push('/cambio-plan')} estilo={{ marginBottom: espacio.m }} />
+      <Segmentado
+        opciones={[{ valor: 'homologacion', texto: 'Homologación' }, { valor: 'convalidacion', texto: 'Convalidación' }]}
+        valor={tipo}
+        onCambio={(t) => { setTipo(t); setElegida(null); setBusqueda(''); }}
+        estilo={{ marginBottom: espacio.m }}
+      />
+
+      <Tarjeta variante="celeste" estilo={{ marginBottom: espacio.l }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s }}>
+          <Ionicons name={info.icono} size={20} color={colores.marino} />
+          <Text style={[s.filaTitulo, { color: colores.marino }]} accessibilityRole="header">{`¿Qué es la ${info.titulo.toLowerCase()}?`}</Text>
+        </View>
+        <Text style={s.filaDetalle}>{info.quees}</Text>
+        <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>{info.comoSeResuelve}</Text>
+        <View style={{ marginTop: espacio.m }}>
+          <Boton texto={`Cómo se pide la ${info.titulo.toLowerCase()}`} icono="document-text-outline" variante="secundario" compacto onPress={() => router.push(`/tramite/clave:${info.tramite}`)} />
+        </View>
+      </Tarjeta>
 
       {cargando && !datos ? (
         <Cargando />
-      ) : !datos?.length ? (
-        <EstadoVacio icono="swap-horizontal-outline" titulo={error ? 'No pudimos cargar las homologaciones' : 'Todavía no hay homologaciones cargadas'} texto={error ?? 'El CEQ las va a ir publicando.'} />
+      ) : !delTipo.length ? (
+        <EstadoVacio icono={info.icono} titulo={error ? 'No pudimos cargar la lista' : info.vacio} texto={error ?? undefined} />
       ) : (
         <>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espacio.s, paddingBottom: espacio.m }}>
-            {carreras.map((c) => <Chip key={c} texto={nombreCarrera(c)} elegido={carrera === c} onPress={() => setElegida(c)} />)}
-          </ScrollView>
+          {carreras.length > 1 && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espacio.s, paddingBottom: espacio.m }}>
+              {carreras.map((c) => <Chip key={c} texto={nombreCarrera(c)} elegido={carrera === c} onPress={() => setElegida(c)} />)}
+            </ScrollView>
+          )}
+          {carrera && carreras.length === 1 && (
+            <View style={{ flexDirection: 'row', marginBottom: espacio.m }}><Insignia texto={nombreCarrera(carrera)} color={colores.marino} fondo={fondos.celeste} /></View>
+          )}
           <Campo etiqueta="Buscar materia" value={busqueda} onChangeText={setBusqueda} placeholder="Ej.: Cálculo, Física" autoCorrect={false} limpiable />
           {!grupos.length ? (
-            <EstadoVacio icono="search-outline" titulo="No encontramos esa materia" texto="Probá con otra palabra. Solo figuran las materias que la facultad homologa." />
+            <EstadoVacio icono="search-outline" titulo="No encontramos esa materia" texto="Probá con otra palabra. Solo figuran las materias que la facultad reconoce." />
           ) : (
             grupos.map((g) => (
               <View key={g.clave}>
-                <Seccion>{`Plan ${g.origen} a plan ${g.destino} (${g.filas.length})`}</Seccion>
+                <Seccion>{`${tituloGrupo(tipo, g.origen, g.destino)} (${g.filas.length})`}</Seccion>
                 <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-                  {g.filas.map((f, i) => (
-                    <View
-                      key={f.id}
-                      accessible
-                      accessibilityLabel={[
-                        `${f.materia_origen}, plan ${g.origen}${etiquetaNivel(f.nivel_origen) ? `, ${etiquetaNivel(f.nivel_origen)}` : ''}`,
-                        `se reconoce como ${f.materia_destino}, plan ${g.destino}${etiquetaNivel(f.nivel_destino) ? `, ${etiquetaNivel(f.nivel_destino)}` : ''}`,
-                        f.nota ?? '',
-                      ].filter(Boolean).join('. ')}
-                      style={{ paddingVertical: espacio.m, borderBottomWidth: i === g.filas.length - 1 ? 0 : 1, borderBottomColor: colores.linea }}
-                    >
-                      <Text style={[s.filaDetalle]}>{[`Plan ${g.origen}`, etiquetaNivel(f.nivel_origen)].filter(Boolean).join(' · ')}</Text>
-                      <Text style={[s.filaTitulo, { color: colores.marino }]}>{f.materia_origen}</Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginVertical: 4 }}>
-                        <Ionicons name="arrow-down" size={16} color={colores.azul} />
-                        <Text style={s.filaDetalle}>{[`Plan ${g.destino}`, etiquetaNivel(f.nivel_destino)].filter(Boolean).join(' · ')}</Text>
+                  {g.filas.map((f, i) => {
+                    const nivelO = etiquetaNivel(f.nivel_origen);
+                    const nivelD = etiquetaNivel(f.nivel_destino);
+                    return (
+                      <View
+                        key={f.id}
+                        accessible
+                        accessibilityLabel={[
+                          `${f.materia_origen}${nivelO ? `, ${nivelO}` : ''}`,
+                          `se reconoce como ${f.materia_destino}${nivelD ? `, ${nivelD}` : ''}`,
+                          f.nota ?? '',
+                        ].filter(Boolean).join('. ')}
+                        style={{ paddingVertical: espacio.m, borderBottomWidth: i === g.filas.length - 1 ? 0 : 1, borderBottomColor: colores.linea }}
+                      >
+                        <Text style={[s.filaTitulo, { color: colores.marino }]}>{f.materia_origen}</Text>
+                        {nivelO ? <Text style={s.filaDetalle}>{nivelO}</Text> : null}
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginVertical: 6 }}>
+                          <Ionicons name="arrow-down" size={16} color={colores.azul} />
+                          <Text style={[s.filaDetalle, { flex: 1 }]}>se reconoce como</Text>
+                        </View>
+                        <Text style={[s.filaTitulo, { color: colores.marino }]}>{f.materia_destino}</Text>
+                        {nivelD ? <Text style={s.filaDetalle}>{nivelD}</Text> : null}
+                        {f.nota ? <Text style={[s.filaDetalle, { marginTop: 6 }]}>{f.nota}</Text> : null}
                       </View>
-                      <Text style={[s.filaTitulo, { color: colores.marino }]}>{f.materia_destino}</Text>
-                      {f.nota ? <Text style={[s.filaDetalle, { marginTop: 4 }]}>{f.nota}</Text> : null}
-                    </View>
-                  ))}
+                    );
+                  })}
                 </Tarjeta>
                 <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{`Fuente: ${g.fuentes.join('; ')}`}</Text>
               </View>
@@ -79,12 +108,13 @@ export default function Homologaciones() {
         </>
       )}
 
-      {datos && carrera && !hay2026 && (
+      {tipo === 'homologacion' && datos && !hay2026 && (
         <Mensaje
           tipo="info"
           texto="Del plan 2018 al 2026 todavía no hay una equivalencia oficial publicada por la FCQ para esta carrera: cuando salga, el CEQ la carga acá. Mientras tanto, consultá en Secretaría Académica."
         />
       )}
+      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{`Diferencia entre las dos: ${info.fuente}.`}</Text>
       <View style={{ height: espacio.xl }} />
     </Pantalla>
   );
