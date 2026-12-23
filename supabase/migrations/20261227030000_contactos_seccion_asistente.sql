@@ -3,9 +3,9 @@ do $control$
 declare hay boolean := false;
 begin
   if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
-    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261227020000_contactos_seccion_asistente';
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261227030000_contactos_seccion_asistente';
     if hay then
-      raise exception 'La migración 20261227020000_contactos_seccion_asistente es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+      raise exception 'La migración 20261227030000_contactos_seccion_asistente es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
     end if;
   end if;
 end $control$;
@@ -23,7 +23,7 @@ declare
   v_nuevo constant text := $r$nullif('Cargo: ' || coalesce(e->>'cargo', ''), 'Cargo: '), nullif('Sección: ' || coalesce(e->>'seccion', ''), 'Sección: '),$r$;
 begin
   v_def := pg_get_functiondef('public.asistente_buscar(text, integer)'::regprocedure);
-  if position('Sección: ' in v_def) > 0 then
+  if position(v_nuevo in v_def) > 0 then
     return;
   end if;
   if position(v_ref in v_def) = 0 then
@@ -35,6 +35,6 @@ end $seccion$;
 -- control-migracion: registro
 do $control$ begin
   if to_regclass('public.migraciones_aplicadas') is not null then
-    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261227020000_contactos_seccion_asistente';
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261227030000_contactos_seccion_asistente';
   end if;
 end $control$;
