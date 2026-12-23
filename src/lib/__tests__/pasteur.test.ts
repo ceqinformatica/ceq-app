@@ -1,0 +1,100 @@
+/// <reference types="node" />
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { AYUDA, consultaPersonal, destinoDe, esPestana, mostrarBotonPasteur, preguntaConContexto, respuestaBasica } from '../pasteur.ts';
+import { textoClasesHoy, textoProximoExamen } from '../pasteur-agenda.ts';
+import { MAX_PREGUNTA } from '../asistente.ts';
+
+test('lo básico se responde sin consultar y lo demás va a buscar', () => {
+  for (const f of ['Hola!', 'buenas tardes', 'hola pasteur', 'holaaa', 'qué tal', '¿Quién sos?', 'hola, cómo estás?']) assert.match(respuestaBasica(f) ?? '', /Pasteur|Todo bien/, f);
+  for (const f of ['Muchas gracias', 'gracias!!', 'gracias pasteur', 'listo, gracias']) assert.match(respuestaBasica(f) ?? '', /De nada/, f);
+  for (const f of ['chau', 'chau gracias', 'hasta luego']) assert.match(respuestaBasica(f) ?? '', /Hasta luego/, f);
+  for (const f of ['¿Qué podés hacer?', 'ayuda', 'hola ayuda', 'qué sabés', 'cómo funciona esto']) assert.equal(respuestaBasica(f), AYUDA, f);
+  for (const f of ['hola, cuántas veces puedo faltar a un parcial', '¿Cuántas veces puedo faltar?', 'muchas gracias, y el final?', 'muchas gracias cuando es el final', 'gracias por nada pero cuántas faltas hay', 'mil', 'hasta', 'dia', '   ']) assert.equal(respuestaBasica(f), null, f);
+});
+
+test('una repregunta corta hereda el tema; una pregunta nueva va sola', () => {
+  const antes = '¿Cuántas veces puedo faltar a un parcial?';
+  assert.equal(preguntaConContexto(null, '¿y si falto a dos?'), '¿y si falto a dos?');
+  assert.equal(preguntaConContexto(antes, '¿y si falto a dos?'), `${antes} ¿y si falto a dos?`);
+  assert.equal(preguntaConContexto(antes, 'y en el laboratorio'), `${antes} y en el laboratorio`);
+  assert.equal(preguntaConContexto(antes, '¿y para el final de laboratorio de química?'), `${antes} ¿y para el final de laboratorio de química?`);
+  assert.equal(preguntaConContexto(antes, 'esa materia se puede homologar con otra'), `${antes} esa materia se puede homologar con otra`);
+  assert.equal(preguntaConContexto(antes, 'a dos'), `${antes} a dos`);
+  for (const nueva of ['¿Cómo me desmatriculo?', 'homologar Física I', 'contacto CEQ', 'horario de secretaría', '¿Qué es firma?', 'becas', 'cuántas materias por semestre', '¿Puedo homologar Física General en Ingeniería Química?', 'si me cambio de plan qué pierdo', 'por qué', 'en qué momento es la matriculación']) assert.equal(preguntaConContexto(antes, nueva), nueva, nueva);
+});
+
+test('el contexto nunca pasa el máximo y lo nuevo se conserva', () => {
+  const larga = 'palabra '.repeat(80).trim();
+  const r = preguntaConContexto(larga, '¿y si falto a dos?');
+  assert.ok(r.length <= MAX_PREGUNTA);
+  assert.ok(r.endsWith('¿y si falto a dos?'));
+  const casiLlena = 'y ' + 'a'.repeat(MAX_PREGUNTA - 5);
+  assert.equal(preguntaConContexto('algo anterior', casiLlena), casiLlena);
+});
+
+test('el botón flotante se oculta en acceso, seguridad, panel, importar extracto y Mi carrera', () => {
+  for (const r of ['/', '/ceq', '/agenda', '/firma', '/materia/abc', '/tramites', '/perfil', '/homologaciones']) assert.equal(mostrarBotonPasteur(r), true, r);
+  for (const r of ['/asistente', '/login', '/onboarding', '/pin', '/auth/callback', '/admin', '/admin/asistente', '/privacidad', '/terminos', '/verificar', '/carnet-validar', '/invitacion-admin', '/extracto', '/carrera']) assert.equal(mostrarBotonPasteur(r), false, r);
+  assert.equal(mostrarBotonPasteur(''), false);
+  assert.equal(mostrarBotonPasteur('/asistentes-otros'), true);
+  assert.equal(esPestana('/ceq'), true);
+  assert.equal(esPestana('/tramites'), false);
+});
+
+test('"llevame a…" lleva a la pantalla; una pregunta de reglamento no', () => {
+  assert.equal(destinoDe('llevame a trámites')?.ruta, '/tramites');
+  assert.equal(destinoDe('Abrí el calendario')?.ruta, '/calendario');
+  assert.equal(destinoDe('quiero ver las materias homologables')?.ruta, '/homologaciones');
+  assert.equal(destinoDe('llevame al cambio de plan')?.ruta, '/cambio-plan');
+  assert.equal(destinoDe('llevame a mi agenda')?.ruta, '/agenda');
+  assert.equal(destinoDe('abrime el carnet')?.ruta, '/carnet');
+  assert.equal(destinoDe('¿Qué trámites necesito para homologar?'), null);
+  assert.equal(destinoDe('trámites'), null);
+  assert.equal(destinoDe('pasteur llevame a trámites')?.ruta, '/tramites');
+  assert.equal(destinoDe('llevame a la guía de trámites')?.ruta, '/tramites');
+  assert.equal(destinoDe('hola pasteur, abrí el calendario')?.ruta, '/calendario');
+  assert.equal(destinoDe('por favor llevame a firma')?.ruta, '/firma');
+  assert.equal(destinoDe('me llevás al CEQ')?.ruta, '/ceq');
+  assert.equal(destinoDe('llevame a trámites', (f) => f !== 'tramites'), null);
+  for (const f of ['quiero ver cuántos finales puedo rendir', 'ir a finales sin firma se puede', 'abrir una mesa de finales extraordinaria', 'quiero ver si puedo homologar Física I', 'quiero ver qué necesito para homologar', 'mostrame los requisitos del trámite de título', 'quiero ver el horario de secretaría', 'mostrame el horario de atención', 'quiero ver las materias correlativas de Química', 'quiero ver en qué materias me puedo inscribir']) assert.equal(destinoDe(f), null, f);
+  assert.equal(destinoDe('llevame a un lugar que no existe en la app'), null);
+});
+
+test('las preguntas sobre la agenda propia se reconocen, las de una materia puntual no', () => {
+  for (const f of ['¿Qué clases tengo hoy?', 'que tengo hoy', 'mis clases de hoy', 'qué materias tengo hoy']) assert.equal(consultaPersonal(f), 'clases_hoy', f);
+  for (const f of ['¿Cuándo es mi próximo examen?', 'cuando rindo el final', 'próximo parcial', 'cuándo es mi proximo final']) assert.equal(consultaPersonal(f), 'proximo_examen', f);
+  for (const f of ['qué clase tengo hoy', 'tengo clases hoy', 'a qué hora tengo clase hoy', 'pasteur, qué clases tengo hoy']) assert.equal(consultaPersonal(f), 'clases_hoy', f);
+  for (const f of ['qué exámenes tengo', 'hola pasteur cuándo es mi próximo parcial']) assert.equal(consultaPersonal(f), 'proximo_examen', f);
+  for (const f of ['si falto al próximo parcial qué pasa', 'puedo faltar al próximo parcial', 'qué necesito para el próximo final', 'cómo me inscribo al próximo final', 'qué pasa si no voy al próximo examen', 'cuándo es el final extraordinario', 'cuándo es el examen recuperatorio', 'cuándo es el final química', 'cuándo es el final del semestre', 'qué tengo hoy que hacer para inscribirme', 'qué clases tengo hoy y mañana']) assert.equal(consultaPersonal(f), null, f);
+  for (const f of ['¿Cuándo es el final de química orgánica?', '¿Cuántas veces puedo faltar a un parcial?', 'qué necesito para rendir el final']) assert.equal(consultaPersonal(f), null, f);
+});
+
+test('texto de clases de hoy y de próximo examen', () => {
+  assert.match(textoClasesHoy([]), /no tenés clases/);
+  const t = textoClasesHoy([
+    { titulo: 'Química', hora_inicio: '10:00:00', hora_fin: '12:00:00', aula: null, dia_semana: 1 },
+    { titulo: 'Física', hora_inicio: '08:00:00', hora_fin: '10:00:00', aula: 'B2', dia_semana: 1 },
+  ]);
+  assert.ok(t.indexOf('Física') < t.indexOf('Química'));
+  assert.match(t, /2 clases/);
+  assert.match(t, /08:00 a 10:00: Física \(B2\)/);
+  const ahora = new Date(2026, 11, 22, 15, 0, 0);
+  const ev = [
+    { titulo: 'Parcial viejo', tipo: 'examen', fecha: new Date(2026, 11, 20, 9, 0, 0).toISOString() },
+    { titulo: 'Clase extra', tipo: 'clase', fecha: new Date(2026, 11, 23, 9, 0, 0).toISOString() },
+    { titulo: 'Final de Física', tipo: 'examen', fecha: new Date(2026, 11, 28, 8, 30, 0).toISOString() },
+    { titulo: 'Final de Química', tipo: 'examen', fecha: new Date(2026, 11, 24, 12, 0, 1).toISOString() },
+  ];
+  const sinHora = (iso: string) => new Date(iso).getSeconds() === 1;
+  assert.match(textoProximoExamen(ev, ahora, sinHora), /Final de Química: jueves 24 de diciembre \(en 2 días\)/);
+  assert.doesNotMatch(textoProximoExamen(ev, ahora, sinHora), /a las/);
+  assert.match(textoProximoExamen([ev[2]], ahora, sinHora), /a las 08:30/);
+  assert.match(textoProximoExamen([ev[0], ev[1]], ahora, sinHora), /No tenés exámenes/);
+  const hoyTemprano = { titulo: 'Segundo parcial', tipo: 'examen', fecha: new Date(2026, 11, 22, 8, 0, 0).toISOString(), materia: 'Física' };
+  assert.match(textoProximoExamen([hoyTemprano, ev[2]], ahora, sinHora), /Final de Física/);
+  const hoyTarde = { ...hoyTemprano, fecha: new Date(2026, 11, 22, 18, 0, 0).toISOString() };
+  assert.match(textoProximoExamen([hoyTarde, ev[2]], ahora, sinHora), /Segundo parcial de Física: martes 22 de diciembre a las 18:00 \(hoy\)/);
+  const hoySinHora = { titulo: 'Final', tipo: 'examen', fecha: new Date(2026, 11, 22, 12, 0, 1).toISOString() };
+  assert.match(textoProximoExamen([hoySinHora], ahora, sinHora), /\(hoy\)/);
+});
