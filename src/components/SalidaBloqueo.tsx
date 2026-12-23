@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Image, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ANCHO_BARRA_LATERAL } from './BarraPestanas';
+import { useDisposicion } from './disposicion';
+import { espacio } from '../tema';
 import { posicionLogo } from '../lib/posicion-logo-bloqueo';
 import { useReducido } from './movimiento';
 import { logoCeq } from './ui';
@@ -19,6 +22,7 @@ export function SalidaBloqueo({ terminar }: { terminar: () => void }) {
   const { width, height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const reducido = useReducido();
+  const { barraLateral, anchoMaximo } = useDisposicion();
   const paso = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reducido) { terminar(); return; }
@@ -31,8 +35,11 @@ export function SalidaBloqueo({ terminar }: { terminar: () => void }) {
   // Parte de la posición y el tamaño reales del logo en el bloqueo (si no se midió, del centro).
   const origen = posicionLogo() ?? { x: width / 2 - 40, y: height / 2 - 40, tamano: 80 };
   const tamano = origen.tamano;
-  const destinoX = 20 + 17 - (origen.x + tamano / 2);
-  const destinoY = top + 30 - (origen.y + tamano / 2);
+  // Destino: donde queda el logo de la cabecera (junto a la barra lateral en tablet horizontal, dentro del ancho máximo).
+  const izq = barraLateral ? ANCHO_BARRA_LATERAL : 0;
+  const margen = anchoMaximo ? Math.max(0, (width - izq - anchoMaximo) / 2) : 0;
+  const destinoX = izq + margen + espacio.l + 17 - (origen.x + tamano / 2);
+  const destinoY = top + 32 - (origen.y + tamano / 2);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: FONDO_BLOQUEO, opacity: curva([0, 0.2, 1], [1, 1, 0]) }]} />
