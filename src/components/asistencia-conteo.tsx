@@ -51,7 +51,8 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
   deshabilitado?: boolean;
 }) {
   const contada = esAsistenciaContada(valor);
-  const inicial = useRef(valor);
+  // Lo guardado cuando se abrió (o cambió por otro lado): decide el aviso; no cambia con cada guardado propio.
+  const [inicial, setInicial] = useState(valor);
   const [dictadas, setDictadas] = useState(contada ? valor!.clases_dictadas : 0);
   const [asistidas, setAsistidas] = useState(contada ? valor!.clases_asistidas : 0);
   const [totales, setTotales] = useState(contada ? valor!.clases_totales ?? 0 : 0);
@@ -110,6 +111,7 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
     if (tocado || error || usarCola().ocupado() || (base.current !== '?' && claveFila(base.current) === claveFila(nueva))) return;
     base.current = nueva;
     previa.current = previaDe(valor);
+    setInicial(valor);
     const c = esAsistenciaContada(valor);
     const cum = esAsistenciaCumplida(valor);
     const n = { cumplida: cum, dictadas: c ? valor!.clases_dictadas : 0, asistidas: c ? valor!.clases_asistidas : 0, totales: c ? valor!.clases_totales ?? 0 : 0 };
@@ -173,12 +175,16 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
   const escrito = porcentajeEscrito(valor);
   const bloqueado = !!deshabilitado;
   // Aviso fijo según lo que había al abrir la pantalla y lo que se ve (no cambia con cada guardado).
-  const nota = dictadas > 0 || totales > 0
+  const nota = totales > 0 && dictadas === 0
+    ? 'Cargá las clases dictadas para saber cuántas faltas te quedan.'
+    : totales > 0 && totales < dictadas
+      ? 'El total del semestre no puede ser menor que las clases dictadas.'
+      : dictadas > 0
     ? 'Cargá el total del semestre para saber cuántas faltas te quedan.'
-    : esAsistenciaSupuesta(inicial.current)
+    : esAsistenciaSupuesta(inicial)
       ? 'No la cargaste: al guardar la firma dimos por cumplido el mínimo. Marcala o contá tus clases para dejarla registrada.'
-      : porcentajeEscrito(inicial.current) != null
-        ? `Tenías anotado ${pct(porcentajeEscrito(inicial.current)!)}. Si contás tus clases, se reemplaza.`
+      : porcentajeEscrito(inicial) != null
+        ? `Tenías anotado ${pct(porcentajeEscrito(inicial)!)}. Si contás tus clases, se reemplaza.`
         : `Si no cargás nada, damos por cumplido el mínimo de ${minimo}\u00a0%.`;
   const semEscrito = escrito == null ? null : coloresSemaforo[escrito >= minimo ? 'verde' : 'rojo'];
 

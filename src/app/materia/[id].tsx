@@ -139,6 +139,10 @@ export default function DetalleMateria() {
   const [intentoEvaluaciones, setIntentoEvaluaciones] = useState(0);
   // Reintentar tocado: gira hasta que la relectura termine (bien o mal).
   const [releyendo, setReleyendo] = useState(false);
+  // Se guardó asistencia y la pantalla todavía no se volvió a leer: Guardar firma espera (sin cambiar textos).
+  const [relecturaPendiente, setRelecturaPendiente] = useState(false);
+  // Sube con cada guardado de asistencia: una lectura tomada antes no se aplica (traería lo de antes).
+  const versionAsistencia = useRef(0);
   // Hoja de evaluación abierta: una para editar o 'nueva'.
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
   // Con qué tipo arranca la evaluación nueva (Regu o Recu directos).
@@ -218,7 +222,7 @@ export default function DetalleMateria() {
   const [confirmarDeshacerCambios, setConfirmarDeshacerCambios] = useState(false);
   // Asistencia escrita que todavía no se guardó: mientras tanto no se guarda ni se deshace la firma.
   const [pendientes, setPendientes] = useState<Record<string, EstadoPendiente>>({});
-  const asistenciaPendiente = Object.values(pendientes).some((p) => p != null);
+  const asistenciaPendiente = relecturaPendiente || Object.values(pendientes).some((p) => p != null);
   const esperaDeError = Object.values(pendientes).includes('revisar');
   const textoPendiente = esperaDeError ? 'Tenés asistencia sin guardar: revisala arriba.' : 'Guardando tu asistencia…';
   const marcarPendiente = (comp: string) => (p: EstadoPendiente) => {
@@ -294,11 +298,15 @@ export default function DetalleMateria() {
   useEffect(() => {
     if (!estimar || !malla || !id) return;
     let vivo = true;
+    const version = versionAsistencia.current;
     setEvaluaciones((e) => (e?.id === id && e.error ? null : e));
     cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })
       .then((firmas) => {
         if (!vivo) return;
         setReleyendo(false);
+        // Se guardó asistencia después de pedir esta lectura: ya no es lo último; la relectura diferida trae lo nuevo.
+        if (version !== versionAsistencia.current) return;
+        setRelecturaPendiente(false);
         const f = firmas.get(id);
         setEvaluaciones({ id, lista: f?.evaluacionesDb ?? [], asistencia: f?.asistencia ?? null, asistenciaLab: f?.asistenciaLab ?? null });
         if (!f) {
@@ -332,6 +340,8 @@ export default function DetalleMateria() {
       .catch((e) => {
         if (!vivo) return;
         setReleyendo(false);
+        if (version !== versionAsistencia.current) return;
+        setRelecturaPendiente(false);
         // Si ya había notas cargadas de esta materia (una relectura tras guardar o deshacer,
         // por ejemplo sin conexión), se dejan como están: no se desmontan los campos ni se
         // pierde lo escrito. El error con Reintentar es solo para la primera carga.
@@ -823,6 +833,8 @@ export default function DetalleMateria() {
               setEvaluaciones((e) => (e?.id === materia.id ? { ...e, ...(a.componente === 'teoria' ? { asistencia: a } : { asistenciaLab: a }) } : e));
               // El estado de la materia (firma con o sin respaldo) depende de la asistencia: se vuelve a leer
               // cuando termina de tocar, no con cada guardado.
+              versionAsistencia.current += 1;
+              setRelecturaPendiente(true);
               pedirRelecturaAsistencia();
             };
             return (
