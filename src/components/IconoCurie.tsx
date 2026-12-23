@@ -66,6 +66,10 @@ export function EmblemaCurie({ tamano = 88, estado, onTermino }: { tamano?: numb
   const giro = useRef(new Animated.Value(0)).current;
   const nucleo = useRef(new Animated.Value(1)).current;
   const luz = useRef(SEGMENTOS.map(() => new Animated.Value(1))).current;
+  const montado = useRef(true);
+  const activoRef = useRef(vivo);
+  activoRef.current = vivo;
+  useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
   const alTermino = useRef(onTermino);
   alTermino.current = onTermino;
 
@@ -82,6 +86,7 @@ export function EmblemaCurie({ tamano = 88, estado, onTermino }: { tamano?: numb
     }
     let anim: Animated.CompositeAnimation | null = null;
     let cancelado = false;
+    if (estado !== 'respuesta') luz.forEach((l) => { l.stopAnimation(); l.setValue(1); });
     if (estado === 'reposo') {
       anim = Animated.loop(Animated.sequence([
         Animated.timing(nucleo, { toValue: 1.14, duration: 1300, easing: Easing.inOut(Easing.sin), useNativeDriver: nativo }),
@@ -109,7 +114,7 @@ export function EmblemaCurie({ tamano = 88, estado, onTermino }: { tamano?: numb
     return () => {
       cancelado = true;
       anim?.stop();
-      if (estado === 'esperando') {
+      if (estado === 'esperando' && montado.current && activoRef.current) {
         // Retorno suave: termina la vuelta que llevaba en vez de saltar a la posición inicial.
         giro.stopAnimation((v) => {
           const resto = v % 1;

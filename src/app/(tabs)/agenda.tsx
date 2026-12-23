@@ -223,7 +223,9 @@ export default function Agenda() {
                 const n = i + 1;
                 const activo = n === dia;
                 const fechaDia = hoy();
-                const desfase = n - diaSemanaHoy();
+                // Domingo sin clases: la vista pasa a la semana que empieza mañana.
+                const base = diaSemanaHoy() === 7 && !hayDomingo ? 0 : diaSemanaHoy();
+                const desfase = n - base;
                 fechaDia.setDate(fechaDia.getDate() + desfase);
                 const cantidad = datos?.horario.filter((h) => h.dia_semana === n).length ?? 0;
                 return (

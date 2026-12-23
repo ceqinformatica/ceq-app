@@ -21,7 +21,7 @@ export const AYUDA =
   'Después podés repreguntar ("¿y si falto a dos?") y entiendo que seguimos con el mismo tema.';
 
 /** Textos que pueden venir del servidor o del panel y todavía nombrar al asistente con su nombre anterior. */
-export const aCurie = (t: string): string => t.replace(/\bPasteur\b/g, NOMBRE_ASISTENTE).replace(/\bpasteur\b/g, NOMBRE_ASISTENTE.toLowerCase());
+export const aCurie = (t: string): string => t.replace(/(?<!Louis )\bPasteur\b/g, NOMBRE_ASISTENTE).replace(/(?<!louis )\bpasteur\b/g, NOMBRE_ASISTENTE.toLowerCase());
 
 const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const palabras = (t: string) => sinAcentos(t).replace(/[^a-zñ0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
@@ -117,7 +117,7 @@ function normalizarOrden(texto: string): string {
   let t = sinAcentos(texto).replace(/[^a-zñ0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
   const cortesias = new RegExp(`^(${['hola', NOMBRE_MINUSCULA, 'pasteur', 'por favor', 'porfa', 'porfis', 'oye', 'che', 'decime', 'dime', 'y'].join('|')}) `);
   for (let i = 0; i < 4 && cortesias.test(t); i++) t = t.replace(cortesias, '');
-  return t.replace(/ (por favor|porfa|pasteur)$/, '');
+  return t.replace(new RegExp(` (por favor|porfa|${NOMBRE_MINUSCULA}|pasteur)$`), '');
 }
 
 /** Pantalla → cómo se la nombra (la frase entera, sin nada más). */

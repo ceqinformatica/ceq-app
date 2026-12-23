@@ -156,7 +156,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
  */
 export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPerfil?: boolean }) {
   const ruta = usePathname();
-  const asistente = esPestana(ruta) && mostrarBotonPasteur(ruta) && funcionActiva('asistente');
+  const asistente = esPestana(ruta) && funcionActiva('asistente');
   const insets = useSafeAreaInsets();
   const { anchoMaximo } = useDisposicion();
   const { oscuro } = useTema();

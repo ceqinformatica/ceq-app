@@ -72,7 +72,7 @@ export default function Parciales() {
   return (
     <Pantalla
       cabecera={
-        <CabeceraMarca titulo="Firma" sub={datos ? datos.actuales.length + ' materias en seguimiento' : 'Evaluaciones y asistencia'} sinConexion={sinConexion && datos ? error : null} />
+        <CabeceraMarca titulo="Firma" sub={datos ? datos.actuales.length + (datos.actuales.length === 1 ? ' materia en seguimiento' : ' materias en seguimiento') : 'Evaluaciones y asistencia'} sinConexion={sinConexion && datos ? error : null} />
       }
       refrescando={refrescando}
       onRefrescar={recargar}

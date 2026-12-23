@@ -52,6 +52,8 @@ test('"llevame a…" lleva a la pantalla; una pregunta de reglamento no', () => 
   assert.equal(destinoDe('¿Qué trámites necesito para homologar?'), null);
   assert.equal(destinoDe('trámites'), null);
   assert.equal(destinoDe('curie llevame a trámites')?.ruta, '/tramites');
+  assert.equal(destinoDe('llevame a trámites curie')?.ruta, '/tramites');
+  assert.equal(destinoDe('llevame a trámites pasteur')?.ruta, '/tramites');
   assert.equal(destinoDe('llevame a la guía de trámites')?.ruta, '/tramites');
   assert.equal(destinoDe('hola curie, abrí el calendario')?.ruta, '/calendario');
   assert.equal(destinoDe('por favor llevame a firma')?.ruta, '/firma');
