@@ -31,14 +31,14 @@ const claro = {
   tarjeta: '#E8F4FC',       // relleno teñido de azul (íconos, avisos suaves)
 
   // Superficies y texto
-  fondo: '#F2F2F7',         // fondo agrupado de iOS
+  fondo: '#EFF7FD',         // fondo agrupado de iOS
   fondoSuave: '#F7F7FA',
   superficieBlanca: '#FFFFFF',
-  texto: '#0B0B0F',
-  textoSuave: '#6C6C72',
-  textoTenue: '#8E8E93',
-  linea: '#D1D1D6',         // separadores
-  lineaSuave: '#E5E5EA',
+  texto: '#102F46',
+  textoSuave: '#4F677A',
+  textoTenue: '#63798B',
+  linea: '#D5E4EF',         // separadores
+  lineaSuave: '#DFEBF4',
   blanco: '#FFFFFF',
 
   // Estados (semáforo de firma, avisos)
@@ -58,7 +58,7 @@ const claro = {
   primario: '#1870A8',
   primarioSuave: '#E8F4FC',
   superficie: '#E8F4FC',
-  borde: '#D1D1D6',
+  borde: '#D5E4EF',
 
   // Marino de marca que no cambia con el tema (texto sobre fondos blancos fijos: logo, QR, botón claro)
   marinoFijo: '#1870A8',
@@ -72,20 +72,20 @@ const claro = {
   optativaFondo: '#EEEAFB',
 
   // Franja superior de las pantallas (barra "Portal FCQ") y burbuja decorativa del título
-  franja: '#F2F2F7',
+  franja: '#CDE7F8',
   burbuja: '#E1F0FA',
 
   // Rellenos neutros al estilo iOS: pista de controles segmentados, chips, buscador
-  relleno: '#E9E9EE',
+  relleno: '#DCECF8',
   // Segmento elegido / superficie elevada
   seleccion: '#FFFFFF',
   // Barra de pestañas (material casi opaco)
   barra: 'rgba(249, 249, 251, 0.94)',
   // Cápsula flotante de pestañas (material casi opaco: el contenido se adivina por debajo),
   // su borde finito y la "lente" gris que marca la pestaña elegida
-  barraFlotante: 'rgba(255, 255, 255, 0.94)',
+  barraFlotante: 'rgba(255, 255, 255, 0.98)',
   bordeBarra: 'rgba(0, 0, 0, 0.06)',
-  lente: 'rgba(120, 120, 128, 0.16)',
+  lente: '#1876AE',
 
   // Pantallas de acceso (portada, iniciar sesión, crear cuenta): cabecera celeste claro y marcas de regla
   cabeceraAcceso: '#C6E3F7',
@@ -108,12 +108,12 @@ const tintaOscura: Paleta = {
 
   fondo: '#000000',
   fondoSuave: '#0A0A0C',
-  superficieBlanca: '#1C1C1E',
+  superficieBlanca: '#131B22',
   texto: '#F5F5F7',
   textoSuave: '#A1A1A8',
   textoTenue: '#7C7C83',
   linea: '#38383A',
-  lineaSuave: '#2C2C2E',
+  lineaSuave: '#1B2A37',
   blanco: '#FFFFFF',
 
   verde: '#7CC3EE',
@@ -125,7 +125,7 @@ const tintaOscura: Paleta = {
   rojo: '#F08A80',
   rojoFondo: '#3B1B19',
   gris: '#9AA8B5',
-  grisFondo: '#2C2C2E',
+  grisFondo: '#1B2A37',
 
   primario: '#8CCDF2',
   primarioSuave: '#12283A',
@@ -136,14 +136,14 @@ const tintaOscura: Paleta = {
   ramaDespues: '#5FD3C5',
   optativa: '#B9AEF2',
   optativaFondo: '#2A2547',
-  franja: '#000000',
+  franja: '#112C40',
   burbuja: '#132A3D',
-  relleno: '#2C2C2E',
-  seleccion: '#5A5A5F',
+  relleno: '#1B2A37',
+  seleccion: '#264A64',
   barra: 'rgba(22, 22, 24, 0.94)',
-  barraFlotante: 'rgba(28, 28, 30, 0.94)',
+  barraFlotante: 'rgba(28, 28, 30, 0.98)',
   bordeBarra: 'rgba(255, 255, 255, 0.10)',
-  lente: 'rgba(120, 120, 128, 0.32)',
+  lente: '#206894',
   cabeceraAcceso: '#163248',
   regla: '#35607F',
 };
@@ -184,7 +184,7 @@ const fondoClaro: Paleta = {
   azul: '#299DE1',
   azulHover: '#1F8BCB',
   verde: '#299DE1',
-  primario: '#299DE1',
+  primario: '#1776AD',
   celesteMarca: '#299DE1',
 };
 
@@ -253,7 +253,7 @@ export const fuentes = {
  * tamaño: negativo en los títulos grandes y casi cero en el texto corrido.
  */
 export const texto = {
-  display: { fontFamily: fuentes.bold, fontSize: 34, lineHeight: 41, letterSpacing: -0.9 },
+  display: { fontFamily: fuentes.bold, fontSize: 35, lineHeight: 41, letterSpacing: -1.45 },
   titulo: { fontFamily: fuentes.bold, fontSize: 22, lineHeight: 28, letterSpacing: -0.45 },
   subtitulo: { fontFamily: fuentes.semibold, fontSize: 17, lineHeight: 22, letterSpacing: -0.3 },
   cuerpo: { fontFamily: fuentes.regular, fontSize: 16, lineHeight: 22, letterSpacing: -0.2 },
@@ -264,7 +264,7 @@ export const texto = {
 };
 
 export const espacio = { xxs: 2, xs: 4, s: 8, m: 12, l: 16, xl: 24, xxl: 32, xxxl: 48 };
-export const radio = { s: 8, m: 12, l: 14, xl: 20, pill: 9999 };
+export const radio = { s: 8, m: 12, l: 21, xl: 26, pill: 9999 };
 
 /** Sombras neutras y muy suaves, como en iOS (en las listas agrupadas casi no se ven). */
 function sombra(altura: number, opacidad: number, desenfoque: number, elevacion: number): ViewStyle {

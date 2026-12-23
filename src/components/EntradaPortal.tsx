@@ -20,7 +20,7 @@ export function EntradaPortal({ esperando, terminar }: { esperando: boolean; ter
   const paso = useRef(new Animated.Value(0)).current;
   const borde = Math.max(0, (width - (anchoMaximo || width)) / 2);
   const origen = top + 203 + Math.max(0, fontScale - 1) * 240 + (width < 370 ? 40 : 0);
-  const destino = borde + espacio.l + 15 - width / 2;
+  const destino = borde + espacio.l + 17 - width / 2;
   useEffect(() => {
     if (esperando) return;
     if (reducido) { terminar(); return; }
@@ -39,7 +39,7 @@ export function EntradaPortal({ esperando, terminar }: { esperando: boolean; ter
         opacity: curva([0, .15, .7], [1, 1, 0]) }]} />
       <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: origen, height,
         backgroundColor: '#F9FDFF', borderTopLeftRadius: 38, borderTopRightRadius: 38,
-        transform: [{ translateY: curva([0, .12, .95], [0, -5, height]) }] }}>
+        opacity: curva([0, .28, .84], [1, 1, 0]), transform: [{ translateY: curva([0, .72], [0, top + 146 - origen]) }] }}>
         {esperando && <ActivityIndicator color="#1A7BB8" style={{ marginTop: 48 }} />}
       </Animated.View>
       <Animated.View style={{ position: 'absolute', width: '100%', top: origen - 84,
@@ -53,7 +53,7 @@ export function EntradaPortal({ esperando, terminar }: { esperando: boolean; ter
         transform: [
           { translateX: curva([0, .94], [0, destino]) },
           { translateY: curva([0, .3, .94], [0, 5, espacio.s + 22 - 62]) },
-          { scale: curva([0, .2, .94], [.59, .65, .22]) },
+          { scale: curva([0, .2, .94], [.59, .65, .34]) },
         ] }}>
         <Emblema />
       </Animated.View>

@@ -101,6 +101,7 @@ export default function Ceq() {
         )}
       </View>
 
+      {carnet.datos?.socio && <Boton variante="suave" texto="Mostrar mi código QR" icono="qr-code-outline" onPress={()=>router.push('/carnet')} />}
       {error && !datos && <Mensaje texto={error} />}
 
       {perfil?.rol === 'admin' && (
@@ -339,10 +340,10 @@ function FormSugerencia({ visible, onCerrar, onEnviada }: { visible: boolean; on
 
 const est = crearEstilos(() => ({
   iconoGrande: { width: 48, height: 48, borderRadius: 14, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },
-  accesos: { flexDirection: 'row', gap: espacio.s, marginTop: espacio.l, marginBottom: espacio.s },
-  acceso: { flex: 1, alignItems: 'center', gap: 6, backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, paddingVertical: espacio.m, ...sombras.suave },
-  accesoIcono: { width: 44, height: 44, borderRadius: 14, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },
-  accesoTexto: { fontFamily: fuentes.semibold, fontSize: 12, color: colores.marino },
+  accesos: { flexDirection: 'row', flexWrap:'wrap', gap: 10, marginBottom: espacio.l },
+  acceso: { flexGrow:1,flexBasis:'46%',flexDirection:'row',alignItems:'center',gap:8,backgroundColor:fondos.superficieBlanca,borderRadius:18,padding:12,...sombras.suave },
+  accesoIcono: {width:36,height:36,borderRadius:12,backgroundColor:fondos.tarjeta,alignItems:'center',justifyContent:'center'},
+  accesoTexto: {flexShrink:1, fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto },
   avisoFecha: { fontFamily: fuentes.semibold, fontSize: 11, color: colores.azul, letterSpacing: 0.4, marginBottom: 4, textTransform: 'uppercase' },
   opcion: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, borderWidth: 1, borderColor: colores.lineaSuave, borderRadius: radio.m, padding: espacio.m, marginBottom: espacio.s },
 }));

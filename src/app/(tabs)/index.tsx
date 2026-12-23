@@ -1,13 +1,13 @@
+import { textoApp } from '../../lib/ajustes-app';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { ZONA_HORIZONTAL } from '../../lib/deslizar-pestanas';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { pct, semaforoVisible } from '../../components/academico';
 import { Columnas } from '../../components/disposicion';
-import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
-import { BarraProgreso } from '../../components/graficos';
+import { Aparecer, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
+import { EscalaCarrera } from '../../components/graficos';
 import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { InicioVisible } from '../../components/EntradaPortal';
 import { useSesion } from '../../context/SesionProvider';
@@ -25,7 +25,6 @@ import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '.
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { AvisoFinalesPublicados } from '../../components/aviso-finales';
-import { textoApp } from '../../lib/ajustes-app';
 import { infoTipoClase, nombreConTipo } from '../../lib/tipo-clase';
 import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type NotasMateria } from '../../lib/como-te-fue';
 
@@ -87,47 +86,32 @@ export default function Inicio() {
           titulo={primerNombre ? `¡Hola, ${primerNombre}!` : `¡${saludo}!`}
           sub={fecha.charAt(0).toUpperCase() + fecha.slice(1)}
           sinConexion={sinConexion && datos ? error : null}
-        />
+        >
+          <Pressable onLayout={mostrarInicio} accessibilityRole="button" onPress={()=>router.navigate('/carrera')} style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,marginTop:14,opacity:pressed ? .72 : 1})}>
+            <View style={{flex:1}}>
+              <Text style={{fontFamily:fuentes.semibold,color:colores.marinoOscuro,fontSize:13,letterSpacing:.35}}>Avance de carrera</Text>
+              {datos?.progreso?.obligatoriasTotales ? <>
+                <Text style={{fontFamily:fuentes.bold,fontSize:40,color:colores.texto,letterSpacing:-1.6}}>{materiasContadas(datos.progreso).aprobadas}<Text style={{fontSize:23,letterSpacing:-.7,color:colores.textoSuave}}> / {materiasContadas(datos.progreso).total}</Text></Text>
+                <Text style={s.filaDetalle}>materias aprobadas</Text>
+              </> : <Text style={s.filaDetalle}>{error&&!datos?'Avance no disponible':cargando?'Cargando…':'Tu malla está en preparación'}</Text>}
+              <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:10}}>
+                <Text style={{fontFamily:fuentes.bold,color:colores.marinoOscuro,fontSize:14}}>Ver mi carrera</Text>
+                <Ionicons name="arrow-forward" size={16} color={colores.marinoOscuro}/>
+              </View>
+            </View>
+            {datos?.progreso?.obligatoriasTotales ? <EscalaCarrera valor={datos.progreso.porcentaje}/> : null}
+          </Pressable>
+        </CabeceraMarca>
       }
       refrescando={refrescando}
       onRefrescar={recargar}
     >
-      {/* Progreso de carrera */}
-      <Tarjeta estilo={[est.avance, { marginTop: -espacio.xl }]} onPress={() => router.navigate('/carrera')} etiqueta="Ver mi carrera">
-        <View onLayout={mostrarInicio} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
-          <View style={est.avanceIcono}><Ionicons name="school-outline" size={24} color={colores.blanco} /></View>
-          <Text style={est.avanceTitulo}>Avance de carrera</Text>
-          <Ionicons name="arrow-forward" size={22} color={colores.blanco} />
-        </View>
-        {cargando && !datos ? (
-          <View style={{ gap: 8, marginTop: espacio.l }}><Esqueleto alto={36} ancho="45%" /><Esqueleto alto={12} ancho="60%" /></View>
-        ) : (
-          <>
-            {/* Sin datos por un error de carga no se muestra 0 %: parecería que se perdió el avance. */}
-            {error && !datos ? (
-              <Text style={est.avanceNumero} accessibilityLabel="Avance sin cargar">–</Text>
-            ) : (
-              <NumeroAnimado
-                valor={datos?.progreso?.porcentaje ?? 0}
-                decimales={Number.isInteger(datos?.progreso?.porcentaje ?? 0) ? 0 : 1}
-                sufijo="%"
-                estilo={est.avanceNumero}
-              >%</NumeroAnimado>
-            )}
-            <Text style={est.avanceDetalle}>
-              {datos?.progreso?.obligatoriasTotales
-                ? (({ aprobadas, total }) => `${aprobadas} de ${total} materias aprobadas`)(materiasContadas(datos.progreso))
-                : error && !datos
-                  ? 'No pudimos cargar tu avance'
-                  : 'Tu malla está en preparación'}
-            </Text>
-            <View style={{ marginTop: espacio.m }}>
-              <BarraProgreso valor={datos?.progreso?.porcentaje ?? 0} alto={7} color={colores.blanco} fondo="rgba(255,255,255,0.25)" />
-            </View>
-          </>
-        )}
-      </Tarjeta>
-
+      <View style={est.accesos}>
+        <Acceso icono="layers-outline" texto="Malla" retraso={0} onPress={() => router.navigate({ pathname: '/carrera', params: { ver: 'materias' } })} />
+        <Acceso icono="calculator-outline" texto="Firma" retraso={45} onPress={() => router.navigate('/firma')} />
+        <Acceso icono="calendar-outline" texto="Agenda" retraso={90} onPress={() => router.navigate('/agenda')} />
+        <Acceso icono="card-outline" texto="Carnet" retraso={135} onPress={() => router.push('/carnet')} />
+      </View>
       {/* Invitación para ser admin (si la cuenta tiene una vigente) */}
       <AvisoInvitacionAdmin />
 
@@ -142,12 +126,6 @@ export default function Inicio() {
         </Tarjeta>
       )}
 
-      {/* Accesos rápidos */}
-      <View style={est.accesos}>
-        {/* Firma y Agenda ya están en la barra de abajo: acá solo el acceso que lleva directo al listado. */}
-        <Acceso icono="git-network-outline" texto="Mis materias por nivel" retraso={120} onPress={() => router.navigate({ pathname: '/carrera', params: { ver: 'materias' } })} />
-      </View>
-
       {error && !datos ? (
         <Tarjeta estilo={{ marginTop: espacio.m }}>
           <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar tu inicio" texto={error} accion={{ texto: 'Reintentar', onPress: recargar }} />
@@ -161,7 +139,7 @@ export default function Inicio() {
       {cargando && !datos ? (
         <Esqueleto alto={84} estilo={{ borderRadius: radio.l }} />
       ) : datos?.clasesHoy.length ? (
-        <ScrollView horizontal {...ZONA_HORIZONTAL} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: espacio.s, paddingBottom: espacio.s, paddingRight: espacio.l }} style={{ marginHorizontal: -espacio.l, paddingLeft: espacio.l }}>
+        <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {datos.clasesHoy.map((h, i) => (
             <Pressable
               key={h.id}
@@ -170,20 +148,23 @@ export default function Inicio() {
               accessibilityLabel={`${nombreConTipo(h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase', h.tipo_clase)}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}. Ver detalle`}
               style={({ pressed }) => pressed && { opacity: 0.85 }}
             >
-            <Aparecer retraso={250 + i * 90} distancia={10} estilo={est.clase}>
-              <Text style={est.claseHora}>{hora(h.hora_inicio)} – {hora(h.hora_fin)}{((t) => (t ? ` · ${t.texto}` : ''))(infoTipoClase(h.tipo_clase))}</Text>
-              <Text style={est.claseNombre} numberOfLines={2}>{h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}</Text>
-              {h.aula ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 'auto' }}>
-                  <Ionicons name="location" size={13} color={colores.marino} />
-                  <Text style={est.claseAula}>{h.aula}</Text>
+              <Aparecer retraso={180 + Math.min(i, 3) * 60} distancia={6} estilo={[est.clase, i < datos.clasesHoy.length - 1 && s.filaLinea]}>
+                <View style={est.horas}>
+                  <Text style={est.claseHora}>{hora(h.hora_inicio)}</Text>
+                  <Text style={est.claseAula}>{hora(h.hora_fin)}</Text>
                 </View>
-              ) : null}
-              <View style={est.claseIcono}><Ionicons name="time-outline" size={22} color={colores.marino} /></View>
-            </Aparecer>
+                <View style={est.separadorHora} />
+                <View style={{ flex: 1 }}>
+                  <Text style={est.claseNombre}>{h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}</Text>
+                  {(infoTipoClase(h.tipo_clase) || h.aula) && (
+                    <Text style={est.claseAula}>{[infoTipoClase(h.tipo_clase)?.texto, h.aula].filter(Boolean).join(' · ')}</Text>
+                  )}
+                </View>
+                <Ionicons name="chevron-forward" size={17} color={colores.marino} />
+              </Aparecer>
             </Pressable>
           ))}
-        </ScrollView>
+        </Tarjeta>
       ) : (
         <Tarjeta variante="celeste">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
@@ -239,7 +220,7 @@ export default function Inicio() {
                   <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.filaTitulo} numberOfLines={1}>{e.titulo}</Text>
+                  <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
                   <Text style={s.filaDetalle} numberOfLines={1}>
                     {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(' · ')}
                   </Text>
@@ -249,12 +230,13 @@ export default function Inicio() {
             );
           })
         ) : (
-          <EstadoVacio
-            icono="calendar-clear-outline"
-            titulo="Sin fechas cargadas"
-            texto="Agregá tus parciales, finales y entregas, según tu cursada."
-            accion={{ texto: 'Agregar fecha', onPress: () => router.navigate('/agenda?nueva=fecha') }}
-          />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s }}>
+            <Ionicons name="calendar-clear-outline" size={22} color={colores.marino} />
+            <View style={{ flex: 1 }}>
+              <Text style={est.claseNombre}>Sin fechas cargadas</Text>
+              <Text style={s.filaDetalle}>Agregá tus parciales, finales y entregas.</Text>
+            </View>
+          </View>
         )}
       </Tarjeta>
 
@@ -338,24 +320,20 @@ function Acceso({ icono, texto, onPress, retraso }: { icono: NombreIcono; texto:
       accessibilityLabel={texto}
       style={[est.acceso, { opacity, transform: [{ translateY }, { scale: escala }] }]}
     >
-      <Ionicons name={icono} size={21} color={colores.marino} />
+      <View style={{width:51,height:49,borderRadius:17,alignItems:"center",justifyContent:"center",backgroundColor:fondos.superficieBlanca,...sombras.suave}}><Ionicons name={icono} size={24} color={colores.marino} /></View>
       <Text style={est.accesoTexto}>{texto}</Text>
     </PressableAnimado>
   );
 }
 
 const est = crearEstilos(() => ({
-  avance: { backgroundColor: fondos.celesteMarca, borderWidth: 0, padding: espacio.l, borderRadius: radio.xl, ...sombras.media },
-  avanceIcono: { width: 44, height: 44, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  avanceTitulo: { flex: 1, fontFamily: fuentes.bold, fontSize: 18, color: colores.blanco },
-  avanceNumero: { fontFamily: fuentes.bold, fontSize: 42, lineHeight: 50, color: colores.blanco, marginTop: espacio.m, letterSpacing: -1 },
-  avanceDetalle: { fontFamily: fuentes.regular, fontSize: 14, color: colores.blanco },
-  accesos: { flexDirection: 'row', gap: espacio.s, marginTop: espacio.xs, marginBottom: espacio.xs },
-  acceso: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: espacio.m, backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, borderWidth: 1, borderColor: colores.lineaSuave, ...sombras.suave },
-  accesoTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.texto },
-  clase: { width: 250, minHeight: 96, backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.m, paddingRight: 56, gap: 4, borderWidth: 1, borderColor: colores.lineaSuave, ...sombras.suave },
-  claseIcono: { position: 'absolute', right: espacio.m, top: espacio.m, width: 36, height: 36, borderRadius: 10, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },
-  claseHora: { fontFamily: fuentes.semibold, fontSize: 12.5, color: colores.marino },
+  accesos: { flexDirection:'row',marginTop:-30,marginBottom:14,gap:6 },
+  acceso: { flex:1,alignItems:'center',justifyContent:'center',gap:7 },
+  accesoTexto: { fontFamily:fuentes.semibold,fontSize:13,color:colores.texto },
+  clase: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.m },
+  horas: { alignItems: 'center', gap: 2 },
+  separadorHora: { width: 3, borderRadius: 3, height: 36, backgroundColor: fondos.celesteMarca },
+  claseHora: { fontFamily: fuentes.bold, fontSize: 16, color: colores.marino },
   claseNombre: { fontFamily: fuentes.bold, fontSize: 17, lineHeight: 22, color: colores.texto },
   claseAula: { fontFamily: fuentes.regular, fontSize: 12.5, color: colores.textoSuave },
   evento: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s + 2 },

@@ -3,14 +3,14 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentRef } from 'react';
-import { BackHandler, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FichaMateria, nombreNivel, nota, type EstadoVisual } from '../../components/academico';
 import { useDisposicion } from '../../components/disposicion';
 import { AnilloProgreso, BarraProgreso } from '../../components/graficos';
 import { Diagrama } from '../../components/Diagrama';
 import { TutorialDiagrama } from '../../components/TutorialDiagrama';
 import { marcarTutorialVisto, tutorialVisto } from '../../lib/tutorial-diagrama';
-import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, Dato, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
+import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useSesion } from '../../context/SesionProvider';
 import { cargarMalla, deshacerCursando, guardarEstadosEnBloque, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
@@ -38,12 +38,14 @@ export default function Carrera() {
   useTema();
   // Materias por fila: 2 en el celular, 3 o 4 en tablet.
   const { dosColumnas, barraLateral } = useDisposicion();
-  const porFila = barraLateral ? 4 : dosColumnas ? 3 : 2;
+  const porFila = barraLateral ? 3 : dosColumnas ? 2 : 1;
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
   const { datos: malla, cargando, error, refrescando, recargar, setDatos, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
   /** 'materias' = la lista de siempre; 'diagrama' = lienzo con las correlativas. */
   const [modo, setModoBase] = useState<'materias' | 'diagrama'>('materias');
+  const [gestion, setGestion] = useState(false);
+  const [buscar, setBuscar] = useState(false);
   const [tutorial, setTutorial] = useState(false);
   // Alto real de la barra de "Marcar las que curso" (crece con la letra grande): se deja ese hueco al final de la lista.
   const [altoBarraSeleccion, setAltoBarraSeleccion] = useState(72);
@@ -342,30 +344,18 @@ export default function Carrera() {
             onCambio={setModo}
           />
           <Tarjeta onPress={() => router.push('/estadisticas')} etiqueta="Ver promedio y estadísticas">
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.l }}>
-              <AnilloProgreso porcentaje={vista.progreso.porcentaje} tamano={112} etiqueta="de la carrera" />
-              <View style={{ flex: 1, gap: espacio.m }}>
-                <View style={{ flexDirection: 'row' }}>
-                  <Dato valor={`${vista.progreso.obligatoriasAprobadas}/${vista.progreso.obligatoriasTotales}`} etiqueta="Obligatorias" />
-                  <Dato valor={nota(vista.promedio)} etiqueta="Promedio" />
-                </View>
-                <View style={{ flexDirection: 'row' }}>
-                  <Dato valor={String(vista.cursando)} etiqueta="Cursando" color={colores.amarillo} />
-                  <Dato
-                    valor={vista.progreso.optativas.reduce((a, o) => a + Math.min(o.aprobadas, o.exigidas), 0) + '/' + vista.progreso.optativas.reduce((a, o) => a + o.exigidas, 0)}
-                    etiqueta="Optativas"
-                  />
-                </View>
+            <View style={{flexDirection:'row',alignItems:'center',gap:16}}>
+              <AnilloProgreso porcentaje={vista.progreso.porcentaje} tamano={86} grosor={8}/>
+              <View style={{flex:1,gap:6}}>
+                <Text style={s.filaDetalle}>Promedio con aplazos</Text>
+                <Text style={{fontFamily:fuentes.bold,fontSize:32,color:colores.texto,letterSpacing:-1}}>{nota(vista.promedio)}</Text>
+                <Text style={s.filaDetalle}>{vista.progreso.obligatoriasAprobadas}/{vista.progreso.obligatoriasTotales} obligatorias · {vista.cursando} en curso</Text>
               </View>
-            </View>
-            <View style={est.verEstadisticas}>
-              <Ionicons name="stats-chart" size={16} color={colores.marino} />
-              <Text style={est.verEstadisticasTexto}>Ver promedio y estadísticas</Text>
-              <Ionicons name="chevron-forward" size={16} color={colores.marino} />
+              <Ionicons name="chevron-forward" size={18} color={colores.marino}/>
             </View>
           </Tarjeta>
 
-          {vista.progreso.optativas.length > 0 && (
+          {gestion && vista.progreso.optativas.length > 0 && (
             <Tarjeta variante="celeste">
               {vista.progreso.optativas.map((o) => (
                 <View key={o.grupo.id} style={{ gap: 6 }}>
@@ -441,14 +431,22 @@ export default function Carrera() {
             </Tarjeta>
           ) : (
             <>
-              <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+              <View style={{flexDirection:'row',gap:10,marginBottom:6}}>
+                <Boton texto="Importar EALU" compacto variante="suave" icono="download-outline" estilo={{flex:1}} onPress={()=>router.push('/extracto')}/>
+                <Boton texto={gestion?'Listo':'Gestionar'} compacto variante="suave" icono="options-outline" estilo={{flex:1}} onPress={()=>setGestion(v=>!v)}/>
+              </View>
+              {gestion && <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop:8 }}>
                 {/* Mismo orden que el recorrido y los primeros pasos de Inicio: sin aprobadas cargadas, "las que curso" casi no deja elegir nada (IDIOTA D). */}
-                <Fila simple icono="document-text-outline" titulo="Importar extracto del EALU" onPress={() => router.push('/extracto')} />
+
                 <Fila simple icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={() => empezarSeleccion('aprobadas')} />
                 <Fila simple icono="book-outline" titulo="Marcar las que curso" onPress={() => empezarSeleccion('cursando')} ultima />
-              </Tarjeta>
+              </Tarjeta>}
+              <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
               <Text ref={refMaterias} style={est.misMaterias} accessibilityRole="header">Mis materias</Text>
-              <Campo
+              <Pressable accessibilityRole="button" onPress={()=>{if(buscar){setBusqueda('');setFiltro('todas')}setBuscar(v=>!v)}} style={{flexDirection:'row',gap:6,paddingVertical:12,alignItems:'center'}}>
+                <Ionicons name={buscar?'close':'search'} size={18} color={colores.marino}/><Text style={{fontFamily:fuentes.semibold,color:colores.marino}}>{buscar?'Limpiar':'Buscar'}</Text>
+              </Pressable></View>
+              {buscar && <><Campo
                 etiqueta="Buscar materia"
                 placeholder="Nombre de la materia"
                 value={busqueda}
@@ -461,7 +459,7 @@ export default function Carrera() {
                 {FILTROS.map((f) => (
                   <Chip key={f.valor} texto={f.texto} elegido={filtro === f.valor} onPress={() => setFiltro(f.valor)} />
                 ))}
-              </View>
+              </View></>}
             </>
           )}
           {error && !sinConexion && <Mensaje texto={error} />}
@@ -483,12 +481,14 @@ export default function Carrera() {
                     {sem === OPTATIVAS ? 'Optativas' : nombreNivel(sem)}
                   </Text>
                   <View style={est.semestreLinea} />
+                  <Text style={s.filaDetalle}>{aprobadas} de {materias.length}</Text>
                   {seleccion && objetivo === 'aprobadas' && obligSem.length > 0 ? (
                     <Boton texto={semCompleto ? 'Quitar' : 'Todo el nivel'} icono={semCompleto ? 'close' : 'checkmark-done'} variante="suave" compacto onPress={() => semestreCompleto(sem)} />
                   ) : null}
                 </View>
+                <View style={{borderRadius:20,backgroundColor:fondos.superficieBlanca,overflow:'hidden'}}>
                 {filas.map((fila, i) => (
-                  <View key={i} style={{ flexDirection: 'row', gap: espacio.s, marginBottom: espacio.s }}>
+                  <View key={i} style={{ flexDirection: 'row', gap: espacio.s, borderBottomWidth:i === filas.length - 1?0:StyleSheet.hairlineWidth,borderBottomColor:colores.lineaSuave }}>
                     {fila.map((m, j) => {
                       const { estado, faltan } = vista.estadoDe(m.id);
                       return (
@@ -507,7 +507,7 @@ export default function Carrera() {
                     })}
                     {Array.from({ length: porFila - fila.length }, (_, j) => <View key={`v${j}`} style={{ flex: 1, flexBasis: 0, padding: espacio.m, borderWidth: 1, borderColor: 'transparent' }} />)}
                   </View>
-                ))}
+                ))}</View>
               </View>
             );
           })}

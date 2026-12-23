@@ -1,9 +1,10 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { pct, resumenFirma, semaforoVisible } from '../../components/academico';
 import { BarraProgreso } from '../../components/graficos';
-import { CabeceraMarca, Cargando, EstadoVacio, Fila, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { Boton, CabeceraMarca, Cargando, EstadoVacio, Fila, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
@@ -62,6 +63,7 @@ const nombrePeriodo = (p: string | null) => {
 
 export default function Parciales() {
   useTema();
+  const [verReglas, setVerReglas] = useState(false);
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
   const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargar(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `firmas:${planId}` });
@@ -70,27 +72,17 @@ export default function Parciales() {
   return (
     <Pantalla
       cabecera={
-        <CabeceraMarca titulo="Firma" sub="Tus evaluaciones y el avance de tu firma" sinConexion={sinConexion && datos ? error : null} />
+        <CabeceraMarca titulo="Firma" sub={datos ? datos.actuales.length + ' materias en seguimiento' : 'Evaluaciones y asistencia'} sinConexion={sinConexion && datos ? error : null} />
       }
       refrescando={refrescando}
       onRefrescar={recargar}
     >
       <View style={{ marginTop: -espacio.xl }}>
-        <Tarjeta onPress={() => router.push('/calculadora-firma')} etiqueta="Calculá una firma" estilo={{ marginBottom: espacio.m }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
-            <View style={{ width: 44, height: 44, borderRadius: 12, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="calculator-outline" size={24} color={colores.marino} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[s.filaTitulo, { fontSize: 16, color: colores.texto }]}>Calculá una firma</Text>
-              <Text style={s.filaDetalle}>Probá cualquier materia sin cargar exámenes, la tuya o la de otra persona.</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colores.textoTenue} />
-          </View>
-        </Tarjeta>
-        {datos && (datos.actuales.length > 0 || datos.anteriores.length > 0) && (
-          <Requisitos />
-        )}
+        <View style={{flexDirection:'row',gap:10,marginBottom:10}}>
+          <Boton compacto icono="calculator-outline" variante="suave" texto="Calcular" estilo={{flex:1}} onPress={()=>router.push('/calculadora-firma')}/>
+          <Boton compacto icono={verReglas?'chevron-up':'book-outline'} variante="suave" texto="Requisitos" estilo={{flex:1}} onPress={()=>setVerReglas(v=>!v)}/>
+        </View>
+        {verReglas && <Requisitos/>}
         {cargando && !datos ? (
           <Tarjeta><Cargando /></Tarjeta>
         ) : error && !datos ? (
@@ -119,15 +111,11 @@ export default function Parciales() {
                   <Text style={[s.filaTitulo, { flex: 1, fontSize: 18, color: colores.texto }]}>{materia.nombre}</Text>
                   <Ionicons name="chevron-forward" size={18} color={colores.textoTenue} />
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m, backgroundColor: estado.fondo, borderRadius: radio.l, padding: espacio.m, marginTop: espacio.s }}>
-                  <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: estado.circulo, alignItems: 'center', justifyContent: 'center' }}>
-                    <Ionicons name={estado.icono} size={22} color={colores.blanco} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: fuentes.bold, fontSize: 16, color: estado.color }}>{estado.titulo}</Text>
-                    <Text style={[s.filaDetalle, { marginTop: 1, color: colores.texto }]}>{estado.detalle}</Text>
-                  </View>
+                <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:8}}>
+                  <Ionicons name={estado.icono} size={17} color={estado.color}/>
+                  <Text style={{fontFamily:fuentes.bold,fontSize:14,color:estado.color}}>{estado.titulo}</Text>
                 </View>
+                <Text style={[s.filaDetalle,{marginTop:3}]}>{estado.detalle}</Text>
                 {sinRespaldo ? (
                   <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
                     <Ionicons name="alert-circle-outline" size={16} color={colores.amarillo} />
@@ -200,9 +188,9 @@ function grupos(items: Item[]) {
   const nivel = (i: Item) => (i.firmada || i.resultado.firma ? 3 : i.semaforo === 'rojo' ? 0 : i.semaforo === 'amarillo' ? 1 : 2);
   const orden = [...items].sort((a, b) => nivel(a) - nivel(b) || a.materia.nombre.localeCompare(b.materia.nombre));
   const defs = [
-    { clave: 'atencion', titulo: 'Necesitan atención', detalle: 'Mirá primero estas materias: les falta para llegar a la firma.', icono: 'alert-circle-outline' as const, ok: (n: number) => n <= 1 },
+    { clave: 'atencion', titulo: 'Necesitan atención', detalle: '', icono: 'alert-circle-outline' as const, ok: (n: number) => n <= 1 },
     { clave: 'camino', titulo: 'En camino', detalle: '', icono: 'trending-up-outline' as const, ok: (n: number) => n === 2 },
-    { clave: 'firma', titulo: 'Con firma o a punto', detalle: '', icono: 'ribbon-outline' as const, ok: (n: number) => n === 3 },
+    { clave: 'firma', titulo: 'Al día', detalle: '', icono: 'ribbon-outline' as const, ok: (n: number) => n === 3 },
   ];
   return defs.map((d) => ({ ...d, items: orden.filter((i) => d.ok(nivel(i))) })).filter((g) => g.items.length > 0);
 }
@@ -259,7 +247,7 @@ function estadoFicha(a: { firmada: boolean; firmaOk: boolean; semaforo: keyof ty
   if (a.firmaOk) return { titulo: '¡Llegás a la firma!', detalle: a.resumen, color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
   if (!a.cargadas) return { titulo: 'Sin datos todavía', detalle: a.resumen, color: colores.gris, circulo: fondos.gris, fondo: fondos.grisFondo, icono: 'ellipsis-horizontal-circle' };
   if (a.semaforo === 'rojo') return { titulo: 'No alcanza', detalle: a.resumen, color: colores.rojo, circulo: fondos.rojo, fondo: fondos.rojoFondo, icono: 'close-circle' };
-  if (a.semaforo === 'amarillo') return { titulo: 'En riesgo', detalle: a.resumen, color: colores.alerta, circulo: fondos.alerta, fondo: fondos.alertaFondo, icono: 'warning' };
+  if (a.semaforo === 'amarillo') return { titulo: 'En riesgo', detalle: a.resumen, color: colores.rojo, circulo: fondos.rojo, fondo: fondos.rojoFondo, icono: 'warning' };
   return { titulo: 'Vas bien', detalle: a.resumen, color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
 }
 

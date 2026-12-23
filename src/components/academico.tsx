@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ResultadoFirma, Semaforo } from '../lib/firma';
 import type { EstadoMateria } from '../lib/progreso';
 import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../tema';
-import { Insignia, type NombreIcono } from './ui';
+import { Segmentado, Insignia, type NombreIcono } from './ui';
 import { PressableAnimado, useAparecer, usePresion, vibrar } from './movimiento';
 
 export type EstadoVisual = EstadoMateria | 'bloqueada';
@@ -44,24 +44,15 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
         { opacity, transform: [{ translateY }, { scale: escala }] },
       ]}
     >
-      <View style={est.fichaArriba}>
-        <Text style={est.codigo} numberOfLines={1}>{codigo ?? ''}</Text>
-        {modoSeleccion ? (
-          <View style={[est.casilla, seleccionada && { backgroundColor: fondos.marino, borderColor: colores.marino }]}>
-            {seleccionada && <Ionicons name="checkmark" size={15} color={colores.blanco} />}
-          </View>
-        ) : (
-          <Ionicons name="chevron-forward" size={17} color={colores.textoTenue} />
-        )}
+      <View style={{width:37,height:37,alignItems:'center',justifyContent:'center',borderRadius:13,backgroundColor:seleccionada?fondos.primario:fondos.tarjeta}}>
+        <Ionicons name={modoSeleccion ? seleccionada?'checkmark':'square-outline':c.icono as NombreIcono} size={20} color={seleccionada?colores.blanco:colores.marino}/>
       </View>
-      <Text style={[est.fichaNombre, estado === 'bloqueada' && { color: colores.gris }]} numberOfLines={3}>{nombre}</Text>
-      <View style={est.fichaPie}>
-        <Ionicons name={c.icono as NombreIcono} size={16} color={c.texto} />
-        <Text style={[est.fichaEstado, { color: c.texto }]} numberOfLines={1}>
-          {estado === 'bloqueada' && faltan ? `Faltan ${faltan}` : c.nombre}
-        </Text>
-        {notaFinal != null ? <Text style={est.notaTexto}>Nota {nota(notaFinal)}</Text> : null}
+      <View style={{flex:1,gap:3}}>
+        <Text style={est.fichaNombre}>{nombre}</Text>
+        <Text style={[est.fichaEstado,{color:colores.textoSuave}]}>{[codigo,estado==='bloqueada' && faltan?'Faltan '+faltan:c.nombre].filter(Boolean).join(' · ')}</Text>
       </View>
+      {notaFinal!=null && <Text style={{fontFamily:fuentes.bold,fontSize:19,color:colores.marino}}>{nota(notaFinal)}</Text>}
+      {!modoSeleccion && <Ionicons name="chevron-forward" size={16} color={colores.textoTenue}/>}
     </PressableAnimado>
   );
 }
@@ -127,6 +118,10 @@ export function SelectorEstado({ valor, onCambio, bloqueada, sinFirma, opciones:
   sinFirma?: boolean;
 }) {
   const opciones: VistaMateria[] = opcionesPropias ?? (sinFirma && valor !== 'firmada' ? ['pendiente', 'cursando', 'aprobada'] : ['pendiente', 'cursando', 'firmada', 'finales']);
+  if (opciones.length === 2 && opciones[0] === 'firmada' && opciones[1] === 'finales') {
+    return <Segmentado<VistaMateria> opciones={[{ valor: 'firmada', texto: nombreFirma }, { valor: 'finales', texto: 'Finales' }]} valor={valor} onCambio={onCambio} deshabilitadas={bloqueada ? opciones : []} />;
+  }
+
   return (
     <View style={est.selector}>
       {opciones.map((o) => {
@@ -155,8 +150,7 @@ export function SelectorEstado({ valor, onCambio, bloqueada, sinFirma, opciones:
 }
 
 const est = crearEstilos(() => ({
-  ficha: { flex: 1, flexBasis: 0, minWidth: 0, minHeight: 118, borderRadius: radio.l, borderWidth: 1, borderColor: colores.linea, backgroundColor: fondos.superficieBlanca, padding: espacio.m, gap: 6 },
-  casilla: { width: 22, height: 22, borderRadius: 7, borderWidth: 2, borderColor: colores.linea, backgroundColor: fondos.superficieBlanca, alignItems: 'center', justifyContent: 'center' },
+  ficha: { flex:1,flexDirection:'row',alignItems:'center',padding:14,gap:12 },
   fichaArriba: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   codigo: { flex: 1, fontFamily: fuentes.semibold, fontSize: 11.5, letterSpacing: 0.5, color: colores.textoSuave },
   fichaNombre: { fontFamily: fuentes.semibold, fontSize: 16, lineHeight: 21, color: colores.texto },

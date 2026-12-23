@@ -156,18 +156,18 @@ export default function Perfil() {
     }
   };
 
-  const inicial = (perfil?.nombre?.[0] ?? sesion?.user.email?.[0] ?? '?').toUpperCase();
+  const inicial = (perfil?.nombre?.trim().split(/ +/).slice(0,2).map(n=>n[0]).join('') || sesion?.user.email?.[0] || '?').toUpperCase();
 
   return (
     <Pantalla
       cabecera={
         <CabeceraMarca titulo={textoApp('perfil.titulo')} compacta sinPerfil derecha={<BotonIcono icono="close" etiqueta="Cerrar perfil" plano onPress={volver} />}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.l, marginTop: espacio.l }}>
-            <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: fondos.burbuja, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ alignItems: 'center', gap: 10, marginTop: espacio.s }}>
+            <View style={{ width: 78, height: 78, borderRadius: 28, backgroundColor: fondos.superficieBlanca, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontFamily: fuentes.bold, fontSize: 32, color: colores.marino }}>{inicial}</Text>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: fuentes.bold, fontSize: 21, color: colores.marinoOscuro }} numberOfLines={2}>{perfil?.nombre ?? 'Sin nombre'}</Text>
+            <View style={{alignItems:"center"}}>
+              <Text style={{ fontFamily: fuentes.bold, fontSize: 24, color: colores.marinoOscuro }} numberOfLines={2}>{perfil?.nombre ?? 'Sin nombre'}</Text>
               <Text style={{ fontFamily: fuentes.regular, fontSize: 14, color: colores.marinoOscuro, marginTop: 2 }} numberOfLines={1}>{carrera ?? sesion?.user.email}</Text>
             </View>
           </View>
@@ -175,19 +175,23 @@ export default function Perfil() {
       }
     >
       <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop: -espacio.m }}>
-        <Fila simple icono="stats-chart-outline" titulo="Mi progreso académico" onPress={() => router.push('/estadisticas')} />
+        <Fila icono="stats-chart-outline" titulo="Mi progreso académico" onPress={() => router.push('/estadisticas')} ultima />
+      </Tarjeta>
+      <Seccion>Apariencia</Seccion>
+      <Tarjeta estilo={{paddingVertical:4}}>
         <Fila
-          simple
           icono="moon-outline"
           titulo="Modo oscuro"
           detalle={preferencia === 'sistema' ? 'Ahora sigue el modo de tu celular.' : 'Elegido por vos. Tocá "Usar el modo del celular" para volver.'}
           derecha={<Interruptor valor={oscuro} onCambio={(v) => cambiarTema(v ? 'oscuro' : 'claro')} etiqueta="Modo oscuro" />}
         />
         {preferencia !== 'sistema' && (
-          <Fila simple icono="phone-portrait-outline" titulo="Usar el modo del celular" onPress={() => cambiarTema('sistema')} />
+          <Fila icono="phone-portrait-outline" titulo="Usar el modo del celular" onPress={() => cambiarTema('sistema')} />
         )}
+      </Tarjeta>
+      <Seccion>Ayuda y contacto</Seccion>
+      <Tarjeta estilo={{paddingVertical:4}}>
         <Fila
-          simple
           icono="help-circle-outline"
           titulo="Recorrido de bienvenida"
           detalle="Ver de nuevo cómo se usa la app"
@@ -199,18 +203,19 @@ export default function Perfil() {
             setTimeout(() => recorrido.iniciar(), 350);
           }}
         />
-        <Fila simple icono="book-outline" titulo="Glosario de términos" detalle="Qué significan firma, Regu, Recu y otros" onPress={() => setGlosario(true)} />
+        <Fila icono="book-outline" titulo="Glosario de términos" detalle="Qué significan firma, Regu, Recu y otros" onPress={() => setGlosario(true)} />
         <Fila
-          simple
           icono="mail-outline"
           titulo="Escribir al CEQ"
           detalle={`Dudas o problemas con la app: ${CORREO_SOPORTE}`}
           onPress={() => Linking.openURL(`mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent(`Portal FCQ ${VERSION_APP}`)}`).catch(() => setErrorSalir(`Escribinos a ${CORREO_SOPORTE}.`))}
         />
-        <Fila simple icono="shield-checkmark-outline" titulo="Política de privacidad" detalle="Qué datos usa la app y quién los ve" onPress={() => router.push('/privacidad')} />
-        <Fila simple icono="document-text-outline" titulo="Términos y condiciones" detalle="Las reglas para usar Portal FCQ" onPress={() => router.push('/terminos')} />
+      </Tarjeta>
+      <Seccion>Privacidad y cuenta</Seccion>
+      <Tarjeta estilo={{paddingVertical:4}}>
+        <Fila icono="shield-checkmark-outline" titulo="Política de privacidad" detalle="Qué datos usa la app y quién los ve" onPress={() => router.push('/privacidad')} />
+        <Fila icono="document-text-outline" titulo="Términos y condiciones" detalle="Las reglas para usar Portal FCQ" onPress={() => router.push('/terminos')} />
         <Fila
-          simple
           icono="log-out-outline"
           titulo="Cerrar sesión"
           onPress={() => { setErrorSalir(null); setPreguntaSalir(true); }}
@@ -232,12 +237,12 @@ export default function Perfil() {
 
       <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Situación académica</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-        <Fila simple icono="school-outline" titulo={carrera ?? (falloSituacion ? 'No pudimos cargarla' : '…')} detalle="Carrera" />
-        <Fila simple icono="git-network-outline" titulo={plan ?? (falloSituacion ? 'No pudimos cargarlo' : '…')} detalle="Plan de estudios" />
+        <Fila icono="school-outline" titulo={carrera ?? (falloSituacion ? 'No pudimos cargarla' : '…')} detalle="Carrera" />
+        <Fila icono="git-network-outline" titulo={plan ?? (falloSituacion ? 'No pudimos cargarlo' : '…')} detalle="Plan de estudios" />
         {falloSituacion && (!carrera || !plan) ? (
           <Fila icono="refresh-outline" titulo="Reintentar" detalle="Revisá tu conexión" onPress={() => setIntentoSituacion((n) => n + 1)} />
         ) : null}
-        <Fila simple icono="calendar-outline" titulo={perfil?.anio_ingreso ? String(perfil.anio_ingreso) : 'Sin cargar'} detalle="Año de ingreso" ultima />
+        <Fila icono="calendar-outline" titulo={perfil?.anio_ingreso ? String(perfil.anio_ingreso) : 'Sin cargar'} detalle="Año de ingreso" ultima />
       </Tarjeta>
       <Boton
         texto="Cambiar carrera o plan"
@@ -251,7 +256,7 @@ export default function Perfil() {
         <>
           <Seccion icono="qr-code-outline" estilo={{ marginTop: espacio.xl }}>CEQ</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            <Fila simple icono="qr-code-outline" titulo="Consultar vigencia de un carnet" detalle="Escanear el QR de un socio para ver si está al día" onPress={() => router.push('/verificar')} ultima />
+            <Fila icono="qr-code-outline" titulo="Consultar vigencia de un carnet" detalle="Escanear el QR de un socio para ver si está al día" onPress={() => router.push('/verificar')} ultima />
           </Tarjeta>
         </>
       )}
@@ -260,7 +265,7 @@ export default function Perfil() {
         <>
           <Seccion icono="construct-outline" estilo={{ marginTop: espacio.xl }}>Administración</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            <Fila simple icono="construct-outline" titulo="Panel del CEQ" detalle="Socios, avisos, notificaciones, encuestas y sugerencias" onPress={() => router.push('/admin')} ultima />
+            <Fila icono="construct-outline" titulo="Panel del CEQ" detalle="Socios, avisos, notificaciones, encuestas y sugerencias" onPress={() => router.push('/admin')} ultima />
           </Tarjeta>
         </>
       )}
@@ -277,14 +282,12 @@ export default function Perfil() {
       )}
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila
-          simple
           icono="megaphone-outline"
           titulo="Avisos del CEQ"
           detalle="Comunicados, fechas importantes y novedades."
           derecha={<Interruptor valor={perfil?.notif_avisos ?? true} onCambio={(v) => cambiarPreferencia('notif_avisos', v)} etiqueta="Avisos del CEQ" />}
         />
         <Fila
-          simple
           icono="alarm-outline"
           titulo="Recordatorios de mi agenda"
           detalle="Un aviso antes de cada parcial, final o entrega que cargues."
@@ -300,7 +303,7 @@ export default function Perfil() {
       <Seccion icono="lock-closed-outline" estilo={{ marginTop: espacio.xl }}>{textoApp('perfil.seguridad')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         {bio && !bio.disponible ? (
-          <Fila simple icono="finger-print" titulo="Desbloqueo biométrico" detalle="Este dispositivo no tiene huella ni rostro configurados. Podés usar un PIN." />
+          <Fila icono="finger-print" titulo="Desbloqueo biométrico" detalle="Este dispositivo no tiene huella ni rostro configurados. Podés usar un PIN." />
         ) : (
           <Fila
           simple
@@ -321,7 +324,6 @@ export default function Perfil() {
           />
         )}
         <Fila
-          simple
           icono="keypad-outline"
           titulo="PIN de la app"
           detalle={bio?.activa ? 'Para entrar si la huella no funciona, o en vez de ella.' : 'Pide un PIN de 4 a 6 números al abrir la app en este dispositivo.'}
@@ -338,9 +340,9 @@ export default function Perfil() {
           }
           ultima={!conPin && !conClave}
         />
-        {conPin && <Fila simple icono="create-outline" titulo="Cambiar PIN" onPress={() => router.push('/pin?modo=cambiar')} ultima={!conClave} />}
+        {conPin && <Fila icono="create-outline" titulo="Cambiar PIN" onPress={() => router.push('/pin?modo=cambiar')} ultima={!conClave} />}
         {conClave && (
-          <Fila simple icono="key-outline" titulo="Cambiar contraseña" detalle="La de tu cuenta con correo." onPress={() => router.push('/auth/restablecer?modo=cambiar')} ultima />
+          <Fila icono="key-outline" titulo="Cambiar contraseña" detalle="La de tu cuenta con correo." onPress={() => router.push('/auth/restablecer?modo=cambiar')} ultima />
         )}
       </Tarjeta>
 

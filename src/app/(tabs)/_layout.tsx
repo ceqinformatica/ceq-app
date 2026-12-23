@@ -5,7 +5,7 @@ import { PanResponder, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ANCHO_BARRA_LATERAL, BarraPestanas, HuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useDisposicion } from '../../components/disposicion';
-import { movimientoReducido } from '../../components/movimiento';
+import { useReducido } from '../../components/movimiento';
 import { VentanasDelCeq } from '../../components/Ventana';
 import { useTema } from '../../context/TemaProvider';
 import { medidasCapsula } from '../../lib/barra-flotante';
@@ -33,7 +33,7 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const hueco = barraLateral ? 0 : medidasCapsula(width, insets.bottom, RUTAS.length, insets.left, insets.right).hueco;
-  const quieto = movimientoReducido();
+  const quieto = useReducido();
   // El deslizador nativo cambiaba con el mínimo roce y le ganaba a las listas
   // de costado (como "Hoy"): el gesto es propio, con umbrales más exigentes.
   const pathname = usePathname();

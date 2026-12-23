@@ -1,3 +1,4 @@
+import { Cristal } from '../components/Cristal';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -133,7 +134,12 @@ export default function Asistente() {
       <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
         {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Pasteur igual te dice tus clases de hoy y tu próximo examen.'} />}
-        {mensajes.map((m) => (
+        {soloBienvenida && <View style={{alignItems:'center', gap:6, paddingVertical:12}}>
+          <Cristal tamano={84}/>
+          <Text style={{fontFamily:fuentes.bold,fontSize:30,letterSpacing:-1,color:colores.texto}}>Hola, soy {NOMBRE_ASISTENTE}</Text>
+          <Text style={{fontFamily:fuentes.regular,fontSize:16,color:colores.textoSuave,textAlign:'center',lineHeight:22}}>Consultá tu agenda, trámites y reglamentos de la FCQ.</Text>
+        </View>}
+        {mensajes.slice(1).map((m) => (
           m.de === 'yo' ? (
             <View key={m.id} style={[e.fila, { justifyContent: 'flex-end' }]}>
               <View style={[e.burbuja, e.mia]} accessible accessibilityLabel={`Vos: ${m.texto}`}><Text style={[e.texto, { color: colores.blanco }]} selectable>{m.texto}</Text></View>
@@ -175,6 +181,14 @@ export default function Asistente() {
             <View style={[e.burbuja, e.suya]}><Text style={[e.texto, { color: colores.textoSuave }]}>{NOMBRE_ASISTENTE} está buscando…</Text></View>
           </View>
         )}
+        {soloBienvenida && <View style={{gap:8}}>
+          {['¿Qué clases tengo hoy?', '¿Cuándo es mi próximo examen?'].map((p,i)=>
+            <Pressable key={p} accessibilityRole="button" onPress={()=>enviar(p)} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,borderRadius:18,padding:16,backgroundColor:pressed?fondos.cielo:fondos.superficieBlanca})}>
+              <Ionicons name={i?'school-outline':'calendar-outline'} color={colores.marino} size={22}/>
+              <Text style={{flex:1,fontFamily:fuentes.semibold,color:colores.texto,fontSize:15}}>{p}</Text>
+              <Ionicons name="arrow-forward" color={colores.marino} size={17}/>
+            </Pressable>)}
+        </View>}
         {soloBienvenida && !apagado && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
             {PREGUNTAS_EJEMPLO.map((p) => <Chip key={p} texto={p} elegido={false} onPress={() => enviar(p)} />)}
