@@ -40,7 +40,7 @@ export function Recorrido() {
   const ultimo = paso === PASOS.length - 1;
   // Misma cápsula que dibuja BarraPestanas (src/lib/barra-flotante.ts).
   // Los íconos de la cabecera (Curie, perfil) se miden en pantalla una vez que se abrió la pantalla del paso.
-  const claveMedida = `${paso}|${p.objetivo ?? ''}|${width}x${height}`;
+  const claveMedida = `${paso}|${p.objetivo ?? ''}|${p.ruta ?? ''}|${width}x${height}`;
   const [medida, setMedida] = useState<{ clave: string; rect: Rect | null } | null>(null);
   const objetivo = p.pestana == null ? p.objetivo : undefined;
   useEffect(() => {

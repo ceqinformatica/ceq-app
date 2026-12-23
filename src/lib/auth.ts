@@ -16,7 +16,15 @@ import { borrarTodosLosHistorialesCurie } from '../datos/historial-curie';
 WebBrowser.maybeCompleteAuthSession();
 
 /** Dirección a la que Google vuelve después de iniciar sesión (ej. ceqapp://auth/callback). */
-export const urlRetorno = () => Linking.createURL('auth/callback');
+export const urlRetorno = () => urlDeLaApp('auth/callback');
+
+/** En la web publicada (subcarpeta de GitHub Pages) hay que sumar la carpeta: createURL la ignora. */
+function urlDeLaApp(ruta: string): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && process.env.EXPO_PUBLIC_BASE_URL) {
+    return `${window.location.origin}${process.env.EXPO_PUBLIC_BASE_URL.replace(/\/$/, '')}/${ruta}`;
+  }
+  return Linking.createURL(ruta);
+}
 
 /** Para el correo de confirmación: pasa por la página del CEQ (ver PAGINA_ENLACES). */
 const urlConfirmacion = () => urlParaCorreo(urlRetorno(), 'auth/callback');
@@ -188,7 +196,7 @@ export async function proveedoresDisponibles(): Promise<Proveedor[]> {
 }
 
 /** Dirección del enlace del correo para elegir una contraseña nueva. */
-export const urlRestablecer = () => urlParaCorreo(Linking.createURL('auth/restablecer'), 'auth/restablecer');
+export const urlRestablecer = () => urlParaCorreo(urlDeLaApp('auth/restablecer'), 'auth/restablecer');
 
 /**
  * Manda el correo con el enlace para elegir una contraseña nueva. Por
@@ -207,7 +215,7 @@ export async function cambiarClave(nueva: string): Promise<string | null> {
 }
 
 /** Dirección del enlace del correo para recuperar el PIN. */
-export const urlEnlacePin = () => urlParaCorreo(Linking.createURL('auth/pin'), 'auth/pin');
+export const urlEnlacePin = () => urlParaCorreo(urlDeLaApp('auth/pin'), 'auth/pin');
 
 const paraPin = (m: string) => m.replace('"¿Olvidaste tu contraseña?"', '"¿Olvidaste tu PIN?"');
 

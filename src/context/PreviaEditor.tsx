@@ -1,5 +1,5 @@
 import { router, usePathname } from 'expo-router';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ES_PREVIA } from '../lib/es-previa';
 import { esMensajeAPrevia, ORIGEN_MENSAJE, type MensajeDePrevia } from '../lib/editor-previa';
 import { fijarTextos } from '../lib/textos-app';
@@ -27,10 +27,12 @@ function avisar(m: SinOrigen<MensajeDePrevia>) {
  */
 export function PreviaEditor({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0);
+  // Estable: si cambiara en cada dibujo, el receptor se volvería a armar y avisaría "listo" una y otra vez.
+  const alBorrador = useCallback(() => setVersion((v) => v + 1), []);
   if (!ES_PREVIA) return <>{children}</>;
   return (
     <VersionCtx.Provider value={version}>
-      <Receptor alBorrador={() => setVersion((v) => v + 1)} />
+      <Receptor alBorrador={alBorrador} />
       {children}
     </VersionCtx.Provider>
   );
@@ -62,9 +64,11 @@ function Receptor({ alBorrador }: { alBorrador: () => void }) {
       else if (m.tipo === 'editar') setEditando(m.activo);
     };
     window.addEventListener('message', alMensaje);
-    avisar({ tipo: 'listo' });
     return () => window.removeEventListener('message', alMensaje);
   }, [alBorrador, cambiarPreferencia, previsualizar]);
+
+  // Un solo "listo" por carga de la vista previa.
+  useEffect(() => avisar({ tipo: 'listo' }), []);
 
   useEffect(() => avisar({ tipo: 'ruta', ruta }), [ruta]);
   useEffect(() => avisar({ tipo: 'paso', paso: activo ? paso : null }), [activo, paso]);

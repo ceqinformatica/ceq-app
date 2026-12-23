@@ -39,6 +39,7 @@ jobs:
       - name: Editor (con la base real; la clave "publishable" es pública)
         env:
           EXPO_BASE_URL: /ceq-app
+          EXPO_PUBLIC_BASE_URL: /ceq-app
           EXPO_PUBLIC_URL_VISTA: /ceq-app/vista/
           EXPO_PUBLIC_SUPABASE_URL: https://yyuaoqwdmuculvqrtpiv.supabase.co
           EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_haGiYUiSnokxtvNq-4HGUA_n6nxTgdA

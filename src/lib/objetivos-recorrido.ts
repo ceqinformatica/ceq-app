@@ -58,10 +58,13 @@ const casiIgual = (a: Rect, b: Rect) => Math.abs(a.x - b.x) < 2 && Math.abs(a.y 
  */
 export async function medirObjetivoConEspera(id: string, ventana: Ventana, intentos = 12, cadaMs = 120, vigente: () => boolean = () => true): Promise<Rect | null> {
   let anterior: Rect | null = null;
+  let iguales = 0;
   for (let i = 0; i < intentos; i++) {
     if (!vigente()) return null;
     const r = await medirObjetivo(id, ventana);
-    if (r && anterior && casiIgual(r, anterior)) return r;
+    if (r && anterior && casiIgual(r, anterior)) {
+      if (++iguales >= 2) return r;
+    } else iguales = 0;
     anterior = r;
     await new Promise((res) => setTimeout(res, cadaMs));
   }

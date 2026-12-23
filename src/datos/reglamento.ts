@@ -123,7 +123,8 @@ export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'recorri
   if (valor != null && !escritas?.length) throw new Error('No se pudo guardar: tu cuenta no tiene permiso para cambiar esto.');
   if (valor == null && !escritas?.length) {
     // Borrar algo que no existía está bien; si sigue ahí, la base no dejó borrarlo.
-    const { data: sigue } = await supabase.from('textos_app').select('clave').eq('clave', clave);
+    const { data: sigue, error: errorControl } = await supabase.from('textos_app').select('clave').eq('clave', clave);
+    lanzar(errorControl);
     if (sigue?.length) throw new Error('No se pudo volver atrás: tu cuenta no tiene permiso para cambiar esto.');
   }
   // Si la relectura falla, se deja lo que había: vaciar la memoria haría creer que se perdió todo.

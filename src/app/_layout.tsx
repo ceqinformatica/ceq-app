@@ -168,7 +168,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: fondos.fondo }}>
         <EstadoVacio icono="lock-closed-outline" titulo="Esta web es para el equipo del CEQ" texto="La app para estudiantes está en el celular (Portal FCQ). Entrá con una cuenta de administración para usar el editor." />
-        <Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" onPress={() => { supabase.auth.signOut().catch(() => {}); }} />
+        <Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" onPress={() => { supabase.auth.signOut({ scope: 'local' }).catch(() => {}); }} />
       </View>
     );
   }
@@ -177,7 +177,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 24, backgroundColor: fondos.fondo }}>
         {perfilPendiente ? <ActivityIndicator /> : <Mensaje texto="No encontramos el perfil de esta cuenta." />}
-        <Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" onPress={() => { supabase.auth.signOut().catch(() => {}); }} />
+        <Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" onPress={() => { supabase.auth.signOut({ scope: 'local' }).catch(() => {}); }} />
       </View>
     );
   }

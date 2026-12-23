@@ -64,7 +64,7 @@ export default function Editor() {
   const [mensaje, setMensaje] = useState<{ tipo: 'error' | 'exito'; texto: string } | null>(null);
   const [zona, setZona] = useState({ ancho: 600, alto: 700 });
   const nIr = useRef(0);
-  const cerrarSesion = () => { supabase.auth.signOut().catch(() => {}); };
+  const cerrarSesion = () => { supabase.auth.signOut({ scope: 'local' }).catch(() => {}); };
 
   const cargar = useCallback(async () => {
     setEstado('cargando');
