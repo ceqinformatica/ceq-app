@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { cuandoAhora, estadoNotificacion, resolverCuando, SelectorCarrera, SelectorCuando, VistaPrevia, type Cuando } from '../../components/admin';
 import { BarraSuperior, Boton, BotonFlotante, Campo, Cargando, Chip, EstadoVacio, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
-import { cancelarNotificacion, cargarCarreras, cargarNotificaciones, programarNotificacion } from '../../datos/admin';
+import { borrarHistorialNotificaciones, cancelarNotificacion, cargarCarreras, cargarNotificaciones, programarNotificacion } from '../../datos/admin';
 import { usarDatos } from '../../datos/usarDatos';
 import { LIMITE_CUERPO, LIMITE_TITULO, TITULO_RECOMENDADO, validarMensaje } from '../../lib/programacion';
 import type { Carrera, NotificacionDb } from '../../lib/tipos-db';
@@ -34,6 +34,9 @@ export default function NotificacionesAdmin() {
   const [carreras, setCarreras] = useState<Carrera[]>([]);
   const [cancelando, setCancelando] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [borrar, setBorrar] = useState<{ ids?: string[] } | null>(null);
+  const [borrando, setBorrando] = useState(false);
+  const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
 
   useEffect(() => {
     cargarCarreras().then(setCarreras).catch(() => setAviso('No se pudieron cargar las carreras: sin la lista no se puede elegir a quién le llega.'));
@@ -51,6 +54,22 @@ export default function NotificacionesAdmin() {
       setAviso(textoError(e, 'No se pudo cancelar.'));
     } finally {
       setCancelando(null);
+    }
+  };
+
+  const confirmarBorrado = async () => {
+    if (!borrar) return;
+    setBorrando(true);
+    setErrorBorrar(null);
+    try {
+      await borrarHistorialNotificaciones(borrar.ids);
+      setBorrar(null);
+      setAviso(borrar.ids ? 'Listo: la sacamos del historial.' : 'Listo: el historial quedó vacío.');
+      await recargar();
+    } catch (e) {
+      setErrorBorrar(textoError(e, 'No se pudo borrar.'));
+    } finally {
+      setBorrando(false);
     }
   };
 
@@ -78,13 +97,32 @@ export default function NotificacionesAdmin() {
               <Tarjeta><EstadoVacio icono="time-outline" titulo="Nada programado" texto="Programá un recordatorio para que salga solo el día y la hora que elijas." /></Tarjeta>
             )}
 
-            <Seccion estilo={{ marginTop: espacio.l }}>Historial</Seccion>
+            <Seccion estilo={{ marginTop: espacio.l }} accion={historial.length ? { texto: 'Borrar todo', onPress: () => { setErrorBorrar(null); setBorrar({}); } } : undefined}>Historial</Seccion>
             {error && <Mensaje texto={error} />}
-            {historial.length ? historial.map((n) => <Item key={n.id} n={n} />) : <Text style={s.filaDetalle}>Todavía no se envió nada.</Text>}
+            {historial.length ? (
+              historial.map((n) => (
+                <Item key={n.id} n={n}>
+                  <Boton texto="Borrar del historial" variante="fantasma" compacto icono="trash-outline" onPress={() => { setErrorBorrar(null); setBorrar({ ids: [n.id] }); }} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+                </Item>
+              ))
+            ) : (
+              <Text style={s.filaDetalle}>Todavía no se envió nada.</Text>
+            )}
           </>
         )}
         <View style={{ height: 72 }} />
       </Pantalla>
+      <Hoja visible={borrar != null} titulo={borrar?.ids ? 'Borrar del historial' : 'Borrar todo el historial'} onCerrar={() => setBorrar(null)}>
+        <Text style={s.filaDetalle}>
+          {borrar?.ids
+            ? 'Esta notificación deja de figurar en el historial del panel.'
+            : 'Se sacan del panel todas las notificaciones del historial.'}
+        </Text>
+        <Mensaje tipo="info" texto="Solo se borra el registro del panel. Las notificaciones que ya llegaron a los celulares siguen ahí, y los avisos de los estudiantes no se tocan. Las programadas tampoco." />
+        <Mensaje texto={errorBorrar} />
+        <Boton texto={borrar?.ids ? 'Sí, borrar' : 'Sí, borrar todo'} variante="peligro" icono="trash-outline" onPress={confirmarBorrado} cargando={borrando} />
+        <Boton texto="No, dejarlo" variante="fantasma" onPress={() => setBorrar(null)} />
+      </Hoja>
       <BotonFlotante icono="notifications" etiqueta="Nueva notificación" onPress={() => setAbierta(true)} />
       <Formulario
         visible={abierta}

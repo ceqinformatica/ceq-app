@@ -181,6 +181,8 @@ export type NotificacionDb = {
   evento_id: string | null; usuario_id: string | null; carrera_id: string | null; plan_id: string | null;
   programada_para: string; estado: EstadoNotificacion; enviada_en: string | null; destinatarios: number | null;
   creada_por: string | null; created_at: string;
+  /** Solo avisos ya enviados: borrados del panel pero con la fila guardada para no reenviar al editar. */
+  oculta?: boolean;
 }
 export type ResumenAdmin = { usuarios: number; celulares: number; sugerencias_nuevas: number; programadas: number };
 export type PendientesPanel = { carnets_pendientes: number; ventanas_activas: number; horarios_borrador: number; clases_borrador?: number };
@@ -298,6 +300,7 @@ export type Database = {
       aprobar_solicitud_carnet: { Args: { p_id: string; p_version: string }; Returns: string };
       rechazar_solicitud_carnet: { Args: { p_id: string; p_motivo: string | null }; Returns: undefined };
       eliminar_mi_cuenta: { Args: Record<string, never>; Returns: undefined };
+      borrar_historial_notificaciones: { Args: { p_ids?: string[] | null }; Returns: number };
       pendientes_panel: { Args: Record<string, never>; Returns: PendientesPanel };
       publicar_horario_finales: { Args: { p_id: string; p_notificar?: boolean }; Returns: number };
       publicar_horario_clases: { Args: { p_id: string; p_notificar?: boolean }; Returns: number };
