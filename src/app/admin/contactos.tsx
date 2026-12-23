@@ -4,13 +4,13 @@ import { Text } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
 import { usarDatos } from '../../datos/usarDatos';
-import { BUZON_FACULTAD, contactosDe, datosContactos, fijarContactos, hayContactosPropios, MAX_CONTACTOS, TITULO_GRUPO, validarBuzon, validarContacto, valorGuardable, type Contacto, type DatosContactos, type GrupoContacto } from '../../lib/contactos';
+import { BUZON_FACULTAD, datosContactos, nombresDeSeccion, seccionesDe, fijarContactos, hayContactosPropios, MAX_CONTACTOS, TITULO_GRUPO, validarBuzon, validarContacto, valorGuardable, type Contacto, type DatosContactos, type GrupoContacto } from '../../lib/contactos';
 import { textoError } from '../../lib/errores';
 import { espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
-const VACIO: Contacto = { grupo: 'repres', nombre: '', cargo: '', correo: '', telefono: '', enlace: '' };
+const VACIO: Contacto = { grupo: 'repres', seccion: '', nombre: '', cargo: '', correo: '', telefono: '', enlace: '' };
 
 type Edicion = { tipo: 'buzon'; url: string } | { tipo: 'contacto'; indice: number | null; c: Contacto };
 
@@ -98,15 +98,22 @@ export default function ContactosAdmin() {
       </Tarjeta>
 
       {(['repres', 'ceq'] as GrupoContacto[]).map((g) => {
-        const filas = contactosDe(actual, g);
+        const secciones = seccionesDe(actual, g);
         return (
           <Fragment key={g}>
             <Seccion accion={{ texto: '+ Agregar', onPress: () => abrir({ tipo: 'contacto', indice: null, c: { ...VACIO, grupo: g } }) }}>{TITULO_GRUPO[g]}</Seccion>
-            <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-              {filas.length ? filas.map((c, k) => (
-                <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono, c.enlace].filter(Boolean).join(' · ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === filas.length - 1} />
-              )) : <Text style={[s.filaDetalle, { padding: espacio.m }]}>Todavía no hay nadie cargado.</Text>}
-            </Tarjeta>
+            {secciones.length ? secciones.map((sec, n) => (
+              <Fragment key={`${sec.titulo}-${n}`}>
+                {!!sec.titulo && <Text style={[s.filaDetalle, { fontWeight: '700', marginBottom: espacio.xs }]}>{sec.titulo}</Text>}
+                <Tarjeta estilo={{ paddingVertical: espacio.xs, marginBottom: espacio.s }}>
+                  {sec.contactos.map((c, k) => (
+                    <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono, c.enlace].filter(Boolean).join(' · ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === sec.contactos.length - 1} />
+                  ))}
+                </Tarjeta>
+              </Fragment>
+            )) : (
+              <Tarjeta estilo={{ paddingVertical: espacio.xs }}><Text style={[s.filaDetalle, { padding: espacio.m }]}>Todavía no hay nadie cargado.</Text></Tarjeta>
+            )}
           </Fragment>
         );
       })}
@@ -141,6 +148,10 @@ export default function ContactosAdmin() {
             <Text style={s.filaDetalle}>Grupo</Text>
             {(['repres', 'ceq'] as GrupoContacto[]).map((g) => (
               <Chip key={g} texto={TITULO_GRUPO[g]} elegido={edicion.c.grupo === g} onPress={() => setEdicion({ ...edicion, c: { ...edicion.c, grupo: g } })} />
+            ))}
+            <Campo etiqueta="Sección (opcional)" value={edicion.c.seccion} onChangeText={(seccion) => setEdicion({ ...edicion, c: { ...edicion.c, seccion } })} maxLength={60} ayuda="Ej.: Consejo Superior Universitario, Presidencia, Finanzas. Escribí una nueva para crearla, o elegí una que ya existe." />
+            {nombresDeSeccion(actual, edicion.c.grupo).map((n) => (
+              <Chip key={n} texto={n} elegido={edicion.c.seccion.trim().toLowerCase() === n.toLowerCase()} onPress={() => setEdicion({ ...edicion, c: { ...edicion.c, seccion: n } })} />
             ))}
             <Campo etiqueta="Nombre" value={edicion.c.nombre} onChangeText={(nombre) => setEdicion({ ...edicion, c: { ...edicion.c, nombre } })} maxLength={80} />
             <Campo etiqueta="Cargo (opcional)" value={edicion.c.cargo} onChangeText={(cargo) => setEdicion({ ...edicion, c: { ...edicion.c, cargo } })} maxLength={80} />

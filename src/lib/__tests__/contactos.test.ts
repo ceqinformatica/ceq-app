@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUZON_FACULTAD, contactosDe, datosContactos, enlaceValido, fijarContactos, validarBuzon, validarContacto } from '../contactos.ts';
+import { BUZON_FACULTAD, contactosDe, nombresDeSeccion, seccionesDe, datosContactos, enlaceValido, fijarContactos, validarBuzon, validarContacto } from '../contactos.ts';
 import { fijarTextos } from '../textos-app.ts';
 
 test('sin nada guardado solo está el buzón oficial y ningún contacto', () => {
@@ -48,4 +48,24 @@ test('elementos nulos o raros no rompen y las otras claves se aplican', () => {
 
 test('solo se aceptan enlaces https', () => {
   assert.equal(enlaceValido('http://www.qui.una.py/x'), false);
+});
+
+test('las secciones agrupan por grupo, sin distinguir mayúsculas, y los viejos van sin título', () => {
+  fijarTextos([{ clave: 'contactos', valor: { contactos: [
+    { grupo: 'repres', nombre: 'Viejo', correo: 'v@e.co' },
+    { grupo: 'repres', seccion: 'Consejo Superior Universitario', nombre: 'Ana', correo: 'a@e.co' },
+    { grupo: 'repres', seccion: 'Asamblea Universitaria', nombre: 'Beto', correo: 'b@e.co' },
+    { grupo: 'repres', seccion: 'consejo superior universitario ', nombre: 'Cora', correo: 'c@e.co' },
+    { grupo: 'ceq', seccion: 'Finanzas', nombre: 'Dani', telefono: '+595 981 000 000' },
+    { grupo: 'ceq', seccion: 7, nombre: 'Eli', correo: 'e@e.co' },
+  ] } }]);
+  const d = datosContactos();
+  const r = seccionesDe(d, 'repres');
+  assert.deepEqual(r.map((x) => [x.titulo, x.contactos.map((c) => c.nombre)]), [['', ['Viejo']], ['Consejo Superior Universitario', ['Ana', 'Cora']], ['Asamblea Universitaria', ['Beto']]]);
+  assert.deepEqual(nombresDeSeccion(d, 'ceq'), ['Finanzas']);
+  assert.equal(seccionesDe(d, 'ceq').length, 2);
+  assert.ok('error' in validarContacto({ nombre: 'X' }));
+  const largo = validarContacto({ nombre: 'X', correo: 'a@b.co', seccion: 'x'.repeat(61) });
+  assert.equal('contacto' in largo && largo.contacto.seccion, '');
+  fijarTextos([]);
 });
