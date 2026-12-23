@@ -128,9 +128,8 @@ async function consultarIa(pregunta: string, fuentes: Fuente[], correccion: stri
         temperature: 0.1,
         max_tokens: 1200,
         messages: [
-          { role: 'system', content: INSTRUCCIONES },
+          { role: 'system', content: correccion ? `${INSTRUCCIONES}\n\n${correccion}` : INSTRUCCIONES },
           { role: 'user', content: `<pasajes>\n${pasajes}\n</pasajes>\n\nPregunta del estudiante: ${pregunta}` },
-          ...(correccion ? [{ role: 'system', content: correccion }] : []),
         ],
       }),
     });
