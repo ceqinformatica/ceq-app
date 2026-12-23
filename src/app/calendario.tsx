@@ -120,10 +120,10 @@ export default function Calendario() {
             </>
           )}
           {!verPasadas && hayPasadas && (
-            <Boton texto="Ver también lo que ya pasó" variante="fantasma" icono="time-outline" onPress={() => { irAHoy.current = true; setVerPasadas(true); setTimeout(() => { irAHoy.current = false; }, 1500); }} />
+            <Boton texto="Ver también lo que ya pasó" variante="suave" icono="time-outline" onPress={() => { irAHoy.current = true; setVerPasadas(true); setTimeout(() => { irAHoy.current = false; }, 1500); }} />
           )}
           {verPasadas && mesDestino != null && (
-            <Boton texto="Volver a hoy" variante="fantasma" icono="today-outline" onPress={volverAHoy} />
+            <Boton texto="Volver a hoy" variante="suave" icono="today-outline" onPress={volverAHoy} />
           )}
           {meses.length === 0 && enCurso.length === 0 ? (
             <EstadoVacio icono="calendar-clear-outline" titulo="No hay fechas por delante" texto="El CEQ carga el calendario nuevo apenas la facultad lo publica." />
@@ -153,7 +153,7 @@ export default function Calendario() {
         tipo="info"
         texto="Fechas del calendario oficial de la FCQ. Pueden cambiar por resolución: ante la duda, confirmá en la Dirección Académica."
       />
-      <Boton texto="Ver el calendario en qui.una.py" variante="fantasma" icono="open-outline" onPress={() => WebBrowser.openBrowserAsync(FUENTE_CALENDARIO).catch(() => {})} />
+      <Boton texto="Ver el calendario en qui.una.py" variante="suave" icono="open-outline" onPress={() => WebBrowser.openBrowserAsync(FUENTE_CALENDARIO).catch(() => {})} />
       <View style={{ height: espacio.xl }} />
 
       <Hoja visible={elegido != null} titulo={elegido?.titulo ?? ''} onCerrar={() => setElegido(null)}>
