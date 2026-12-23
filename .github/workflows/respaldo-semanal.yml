@@ -1,12 +1,18 @@
 # Copia de seguridad semanal de la base de Supabase (el plan gratis no hace copias).
-# Cada domingo hace un volcado completo (pg_dump), lo cifra con una contraseña y lo sube a un repositorio
+# Cada domingo hace un volcado (pg_dump, formato custom), lo cifra con una contraseña y lo sube a un repositorio
 # PRIVADO aparte (ceqinformatica/ceq-respaldos). Este repositorio es público: la copia NUNCA se guarda acá
 # ni como artefacto de Actions (los artefactos de un repo público se pueden bajar).
 # Secretos necesarios (Settings > Secrets and variables > Actions):
-#   SUPABASE_DB_URL   cadena de conexión "Session pooler" de Supabase (con la contraseña de la base)
-#   RESPALDO_CLAVE    contraseña para cifrar la copia (guardala en un lugar tuyo: sin ella no se puede abrir)
-#   RESPALDO_TOKEN    token de GitHub "fine-grained" con permiso Contents: Read and write SOLO sobre ceq-respaldos
-# Para restaurar: gpg --decrypt respaldo-AAAA-MM-DD.sql.gz.gpg | gunzip | psql "<conexión>"
+#   SUPABASE_DB_HOST   host del "Session pooler" (aws-...pooler.supabase.com), puerto 5432
+#   SUPABASE_DB_USER   usuario del pooler (postgres.<ref del proyecto>)
+#   SUPABASE_DB_CLAVE  contraseña de la base, tal cual, sin codificar
+#   RESPALDO_CLAVE     contraseña para cifrar la copia (guardala aparte: sin ella no se puede abrir)
+#   RESPALDO_TOKEN     token "fine-grained", Contents: Read and write SOLO sobre ceq-respaldos
+# Para restaurar: 1) proyecto Supabase nuevo; 2) aplicar supabase/migrations (crean permisos, RLS y crons);
+#   3) gpg --decrypt respaldo-AAAA-MM-DD.dump.gpg > copia.dump
+#      pg_restore --data-only --no-owner -d "<conexión>" copia.dump
+#   NO restaurar la estructura desde la copia: quedarían abiertos permisos que las migraciones revocan.
+#   No incluye los archivos de Storage (PDF, fotos) ni los secretos de Vault.
 name: Respaldo semanal de la base
 
 on:
@@ -25,56 +31,82 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      RESPALDO_CLAVE: ${{ secrets.RESPALDO_CLAVE }}
-      RESPALDO_TOKEN: ${{ secrets.RESPALDO_TOKEN }}
       REPO_RESPALDOS: ceqinformatica/ceq-respaldos
       COPIAS_A_GUARDAR: "26"
     steps:
       - name: Comprobar que están los secretos
+        env:
+          SUPABASE_DB_HOST: ${{ secrets.SUPABASE_DB_HOST }}
+          SUPABASE_DB_USER: ${{ secrets.SUPABASE_DB_USER }}
+          SUPABASE_DB_CLAVE: ${{ secrets.SUPABASE_DB_CLAVE }}
+          RESPALDO_CLAVE: ${{ secrets.RESPALDO_CLAVE }}
+          RESPALDO_TOKEN: ${{ secrets.RESPALDO_TOKEN }}
         run: |
-          for v in SUPABASE_DB_URL RESPALDO_CLAVE RESPALDO_TOKEN; do
+          for v in SUPABASE_DB_HOST SUPABASE_DB_USER SUPABASE_DB_CLAVE RESPALDO_CLAVE RESPALDO_TOKEN; do
             if [ -z "${!v}" ]; then echo "::error::Falta el secreto $v"; exit 1; fi
           done
 
       - name: Instalar pg_dump 17 (igual a la versión de Supabase)
         run: |
+          set -euo pipefail
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsS -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client-17
 
-      - name: Volcar y cifrar la base
+      - name: Volcar, cifrar y verificar
+        env:
+          PGHOST: ${{ secrets.SUPABASE_DB_HOST }}
+          PGPORT: "5432"
+          PGUSER: ${{ secrets.SUPABASE_DB_USER }}
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_CLAVE }}
+          PGDATABASE: postgres
+          PGSSLMODE: require
+          RESPALDO_CLAVE: ${{ secrets.RESPALDO_CLAVE }}
         run: |
           set -euo pipefail
           umask 077
+          bin=/usr/lib/postgresql/17/bin
           fecha=$(date -u +%F)
-          # Solo los esquemas de la app y de los usuarios; sin las tablas internas de Supabase que se regeneran.
-          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" --no-owner --no-privileges \
-            --schema=public --schema=auth --schema=storage --schema=cron \
-            | gzip -9 \
-            | gpg --batch --yes --pinentry-mode loopback --passphrase "$RESPALDO_CLAVE" --symmetric --cipher-algo AES256 \
-                  -o "respaldo-$fecha.sql.gz.gpg"
-          tam=$(stat -c %s "respaldo-$fecha.sql.gz.gpg")
+          archivo="respaldo-$fecha.dump.gpg"
+          "$bin/pg_dump" --format=custom --compress=9 --no-owner \
+            --schema=public --schema=auth --schema=storage \
+            --exclude-table-data=auth.schema_migrations --exclude-table-data=storage.migrations \
+            | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+                  --s2k-digest-algo SHA512 --s2k-count 65011712 -o "$archivo" 3<<<"$RESPALDO_CLAVE"
+          tam=$(stat -c %s "$archivo")
           echo "Tamaño de la copia cifrada: $tam bytes"
-          if [ "$tam" -lt 20000 ]; then echo "::error::La copia salió demasiado chica ($tam bytes): algo falló"; exit 1; fi
+          if [ "$tam" -lt 20000 ]; then echo "::error::La copia salió demasiado chica ($tam bytes)"; exit 1; fi
+          # Se abre de verdad y tiene los datos que importan (no se imprime nada del contenido).
+          descifrar() { gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt "$archivo" 3<<<"$RESPALDO_CLAVE"; }
+          descifrar | "$bin/pg_restore" --list > indice.txt
+          grep -q 'TABLE DATA auth users ' indice.txt || { echo "::error::Faltan los usuarios en la copia"; exit 1; }
+          grep -q 'TABLE DATA public ' indice.txt || { echo "::error::Faltan los datos de public"; exit 1; }
+          descifrar | "$bin/pg_restore" --file=/dev/null
+          rm -f indice.txt
           echo "FECHA=$fecha" >> "$GITHUB_ENV"
 
       - name: Subir al repositorio privado y borrar copias viejas
+        env:
+          RESPALDO_TOKEN: ${{ secrets.RESPALDO_TOKEN }}
         run: |
           set -euo pipefail
           umask 077
-          echo "::add-mask::$RESPALDO_TOKEN"
-          git clone --quiet "https://x-access-token:${RESPALDO_TOKEN}@github.com/${REPO_RESPALDOS}.git" destino
+          # El token se lee del entorno: no va en la URL ni queda en .git/config.
+          AYUDANTE='!f() { echo username=x-access-token; echo "password=$RESPALDO_TOKEN"; }; f'
+          git -c credential.helper= -c credential.helper="$AYUDANTE" \
+            clone --quiet --depth 1 "https://github.com/${REPO_RESPALDOS}.git" destino
           cd destino
+          git config credential.helper "$AYUDANTE"
           git config user.name "Respaldo semanal"
           git config user.email "respaldos@users.noreply.github.com"
           mkdir -p copias
-          mv "../respaldo-$FECHA.sql.gz.gpg" copias/
-          # Se guardan las últimas N copias (cada semana una); el resto se borra.
-          ls -1 copias/respaldo-*.sql.gz.gpg | sort | head -n -"$COPIAS_A_GUARDAR" | xargs -r git rm -q --
-          git add copias
-          git commit -q -m "Copia del $FECHA" || { echo "Nada para subir"; exit 0; }
-          git push --quiet origin HEAD
+          mv "../respaldo-$FECHA.dump.gpg" copias/
+          find copias -name 'respaldo-*.dump.gpg' | sort | head -n -"$COPIAS_A_GUARDAR" | xargs -r rm -f --
+          # Un solo commit sin historial: lo rotado deja de estar en el historial.
+          git checkout -q --orphan copia-nueva
+          git add -A
+          git commit -q -m "Copias hasta $FECHA"
+          git push --quiet --force origin HEAD:main
           echo "Copia del $FECHA subida."
