@@ -820,7 +820,7 @@ export const s = crearEstilos(() => ({
   inicioHoja: { backgroundColor: fondos.fondo, borderTopLeftRadius: 34, borderTopRightRadius: 34 },
   cabeceraBarra: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.m, paddingHorizontal: espacio.l, paddingBottom: espacio.s },
   cabeceraLogo: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
-  cabeceraMarca: { fontFamily: fuentes.bold, fontSize: 19, letterSpacing: -0.65, color: colores.marinoOscuro },
+  cabeceraMarca: { fontFamily: fuentes.bold, fontSize: 19, letterSpacing: -0.65, flexShrink: 1, color: colores.marinoOscuro },
   cabeceraMarcaSub: { fontFamily: fuentes.medium, fontSize: 12, color: colores.textoSuave, flexShrink: 1 },
   cabeceraAcciones: { borderRadius: 24, paddingHorizontal: 5, backgroundColor: fondos.superficieBlanca, flexDirection: 'row', alignItems: 'center', gap: 2 },
   cabeceraSeparador: { width: StyleSheet.hairlineWidth, height: 17, backgroundColor: colores.linea },
