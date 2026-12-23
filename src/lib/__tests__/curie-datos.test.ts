@@ -9,8 +9,8 @@ const m = (nombre: string, estado: MateriaResumen['estado'], nota: number | null
 const PLAN = ['Física I', 'Física II', 'Simulación de Procesos', 'Síntesis Orgánica', 'Cálculo II'];
 
 test('solo las frases claramente sobre la situación propia llevan el resumen', () => {
-  for (const p of ['¿Qué me falta para recibirme?', 'cuál es mi promedio', 'mis notas', 'Hola Curie, ¿qué materias tengo aprobadas?', 'qué finales debo', 'qué materias me faltan para recibirme', 'qué nota saqué en Física I', 'voy bien con la carrera?', 'en qué semestre voy', 'cuántas optativas hice', 'cuántas materias me faltan']) assert.equal(preguntaPersonal(p), true, p);
-  for (const p of ['puedo rendir Física II', 'puedo cursar Síntesis Orgánica', 'puedo rendir Simulación de Procesos', 'me habilitan para cursar Física II', 'qué me habilita Cálculo II', 'tengo aprobada Física I', '¿Puedo rendir Física II?']) { assert.equal(frasePorMateria(p), true, p); assert.equal(preguntaPersonal(p), false, p); assert.equal(preguntaPersonal(p, PLAN), true, p); }
+  for (const p of ['¿Qué me falta para recibirme?', 'cuál es mi promedio', 'mis notas', 'Hola Curie, ¿qué materias tengo aprobadas?', 'qué finales debo', 'qué materias me faltan para recibirme', 'voy bien con la carrera?', 'en qué semestre voy', 'cuántas optativas hice', 'cuántas materias me faltan']) assert.equal(preguntaPersonal(p), true, p);
+  for (const p of ['puedo rendir Física II', 'puedo cursar Síntesis Orgánica', 'puedo rendir Simulación de Procesos', 'me habilitan para cursar Física II', 'qué me habilita Cálculo II', 'tengo aprobada Física I', 'qué nota saqué en Física I', 'ya aprobé Cálculo II', '¿Puedo rendir Física II?']) { assert.equal(frasePorMateria(p), true, p); assert.equal(preguntaPersonal(p), false, p); assert.equal(preguntaPersonal(p, PLAN), true, p); }
 });
 
 test('las preguntas generales nunca llevan el resumen', () => {
@@ -22,7 +22,7 @@ test('las preguntas generales nunca llevan el resumen', () => {
     'dónde veo mis notas', 'mi carrera tiene pasantía', 'qué pasa si curse dos veces la misma materia', 'la mesa sigue firme?',
     '¿Puedo rendir online?', '¿Puedo rendir libre?', '¿Puedo rendir después de la fecha?', '¿Puedo cursar trabajando?', '¿Puedo cursar optativas de otra carrera?', '¿Debo firmar asistencia?',
     'Hola, ¿dónde veo mis notas?', 'Hola Curie, ¿cómo reclamo mis notas?', '¿A dónde reclamo mis notas?', '¿Quién carga mis notas?', '¿Mis notas son privadas?', '¿Cuánto duran mis firmas?', '¿Para qué sirve mi promedio?',
-    '¿Qué nota tengo que sacar para aprobar?', '¿Qué nota debo sacar para exonerar?', '¿Qué materias tengo que aprobar para la pasantía?', '¿Qué necesito para recibirme?', '¿Qué me falta para inscribirme?',
+    '¿Qué nota tengo que sacar para aprobar?', '¿Qué nota debo sacar para exonerar?', '¿Qué materias tengo que aprobar para la pasantía?', '¿Qué necesito para recibirme?', 'tengo clase de Física I mañana', 'tengo el libro de Cálculo II', 'tengo una duda sobre Física I', 'tengo que comprar guardapolvo para Física I', 'tengo examen de física', 'debo firmar la lista de Física I', 'puedo cursar Cálculo II en otra facultad', 'puedo firmar Cálculo II con 60% de asistencia', 'qué me habilita el título de Síntesis Orgánica', 'qué nota saqué en el final se promedia', 'qué nota saque en cada parcial cuenta', '¿Qué me falta para inscribirme?',
     '¿Qué pasa si no aprobé el final en tres oportunidades?', 'Si ya firmé, ¿cuántos años vale la firma?', ...PREGUNTAS_EJEMPLO,
   ];
   for (const p of generales) { assert.equal(preguntaPersonal(p, PLAN), false, p); assert.equal(preguntaPersonal(p), false, p); }

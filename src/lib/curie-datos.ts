@@ -22,7 +22,6 @@ const FRASES_PERSONALES = [
   /^(cual es |mostrame |decime |quiero ver |ver )?mi (promedio|avance|progreso|situacion)( actual| academico| academica)?$/,
   /^(cuales son |mostrame |decime |quiero ver |ver )?mis (notas|finales|materias aprobadas|materias firmadas|aprobadas|firmadas)( actuales)?$/,
   /^que (notas|materias) (tengo|aprobe|firme)( aprobadas| firmadas)?$/,
-  /^que nota saque en .{3,60}$/,
   /^que (finales|materias|optativas) (me faltan|me quedan|debo|tengo pendientes|tengo que rendir|tengo que cursar)( para recibirme| para terminar la carrera)?$/,
   /^que (finales|materias) pendientes tengo$/,
   /^que me (falta|queda)( para recibirme| para terminar| para terminar la carrera)?$/,
@@ -32,37 +31,51 @@ const FRASES_PERSONALES = [
   /^cuantas optativas (hice|aprobe|llevo)$/,
 ];
 
-/** Frases que hablan de una materia concreta: solo cuentan si nombran una materia del plan. */
+/** Frases que hablan de una materia concreta: el último grupo capturado debe ser EXACTAMENTE el nombre de una materia del plan. */
 const FRASES_DE_MATERIA = [
-  /^(puedo|podria|debo) (rendir|cursar|firmar) (.+)$/,
-  /^(me habilitan?|estoy habilitad[oa]) para (cursar|rendir) (.+)$/,
+  /^(?:puedo|podria|debo) (?:rendir|cursar|firmar) (.+)$/,
+  /^(?:me habilitan?|estoy habilitad[oa]) para (?:cursar|rendir) (.+)$/,
   /^que me habilita (.+)$/,
-  /^(ya )?(tengo|aprobe|firme) (aprobada |firmada )?(.+)$/,
+  /^(?:ya )?(?:tengo|aprobe|firme) (?:aprobada|firmada) (.+)$/,
+  /^(?:ya )?(?:aprobe|firme) (.+)$/,
   /^cuando puedo rendir (.+)$/,
+  /^que nota saque en (.+)$/,
 ];
 
-const limpiar = (texto: string) =>
+const normalizar = (texto: string) =>
   sinAcentos(texto)
-    .replace(/[¿?¡!.,;:]/g, ' ')
+    .replace(/[^a-z0-9 ]/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim()
+    .trim();
+
+const limpiar = (texto: string) =>
+  normalizar(texto.replace(/[¿?¡!.,;:]/g, ' '))
     .replace(/^((hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|che|curie|pasteur|por favor|disculpa|una consulta|una pregunta)\b ?)+/, '')
     .trim();
 
-/** ¿Habla de una materia concreta? Entonces hace falta mirar los nombres de las materias del plan. */
-export function frasePorMateria(texto: string): boolean {
+/** Lo que la frase dice que es la materia (sin confirmar), o null si no es una frase sobre una materia. */
+function materiaDeLaFrase(texto: string): string | null {
   const t = limpiar(texto);
-  return FRASES_DE_MATERIA.some((r) => r.test(t));
+  for (const r of FRASES_DE_MATERIA) {
+    const m = r.exec(t);
+    if (m) return m[1].trim();
+  }
+  return null;
+}
+
+/** ¿Es una frase sobre una materia concreta? Entonces hace falta mirar los nombres de las materias del plan. */
+export function frasePorMateria(texto: string): boolean {
+  return materiaDeLaFrase(texto) != null;
 }
 
 /** `nombresMaterias`: materias del plan (opcional); solo hace falta para las frases que nombran una materia. */
 export function preguntaPersonal(texto: string, nombresMaterias: string[] = []): boolean {
-  const t = limpiar(texto);
-  if (FRASES_PERSONALES.some((r) => r.test(t))) return true;
-  if (!nombresMaterias.length || !FRASES_DE_MATERIA.some((r) => r.test(t))) return false;
+  if (FRASES_PERSONALES.some((r) => r.test(limpiar(texto)))) return true;
+  const dicha = materiaDeLaFrase(texto);
+  if (!dicha || !nombresMaterias.length) return false;
   return nombresMaterias.some((n) => {
-    const nombre = sinAcentos(n).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-    return nombre.length >= 5 && new RegExp(`(^| )${nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( |$)`).test(t);
+    const nombre = normalizar(n);
+    return nombre.length >= 4 && nombre === dicha;
   });
 }
 
