@@ -72,7 +72,7 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
       accessibilityRole="tablist"
       style={
         lateral
-          ? { position: 'absolute', left: -ANCHO_BARRA_LATERAL, top: 0, bottom: 0, width: ANCHO_BARRA_LATERAL, paddingTop: insets.top + 12, gap: 6, backgroundColor: fondos.barra, borderColor: colores.linea, borderRightWidth: StyleSheet.hairlineWidth }
+          ? { position: 'absolute', left: -ANCHO_BARRA_LATERAL, top: 0, bottom: 0, width: ANCHO_BARRA_LATERAL, zIndex: 2, paddingTop: insets.top + 12, gap: 6, borderColor: colores.linea, borderRightWidth: StyleSheet.hairlineWidth }
           : [
               {
                 position: 'absolute',
@@ -91,6 +91,12 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
             ]
       }
     >
+      {lateral ? (
+        // Opaca: si no, las pestañas vecinas se ven a través de la barra.
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: fondos.fondo }]}>
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: fondos.barra }]} />
+        </View>
+      ) : null}
       {lateral ? null : (
         // Una sola lente que se desliza de una pestaña a otra.
         <Animated.View
