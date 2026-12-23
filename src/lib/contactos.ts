@@ -7,10 +7,12 @@
 export const BUZON_FACULTAD = 'https://www.qui.una.py/buzon-de-sugerencias/';
 
 export type GrupoContacto = 'repres' | 'ceq';
-export type Contacto = { grupo: GrupoContacto; nombre: string; cargo: string; correo: string; telefono: string; enlace: string };
+/** `seccion` es opcional y libre ("Consejo Superior Universitario", "Finanzas"…); los contactos viejos no la tienen. */
+export type Contacto = { grupo: GrupoContacto; seccion: string; nombre: string; cargo: string; correo: string; telefono: string; enlace: string };
+export type SeccionContactos = { titulo: string; contactos: Contacto[] };
 export type DatosContactos = { buzon: string; contactos: Contacto[] };
 
-export const MAX_CONTACTOS = 40;
+export const MAX_CONTACTOS = 80;
 export const TITULO_GRUPO: Record<GrupoContacto, string> = { repres: 'Representantes estudiantiles', ceq: 'Comisión directiva del CEQ' };
 
 const texto = (v: unknown, max: number): string => (typeof v === 'string' && v.trim().length <= max ? v.trim() : '');
@@ -55,6 +57,7 @@ export function validarContacto(c: Partial<Contacto>): { contacto: Contacto } | 
   const nombre = texto(c.nombre, 80);
   if (!nombre) return { error: 'Escribí el nombre (hasta 80 letras).' };
   const cargo = texto(c.cargo, 80);
+  const seccion = texto(c.seccion, 60);
   const correo = texto(c.correo, 120);
   const telefono = texto(c.telefono, 30);
   const enlace = texto(c.enlace, 300);
@@ -63,7 +66,7 @@ export function validarContacto(c: Partial<Contacto>): { contacto: Contacto } | 
   if (enlace && !enlaceValido(enlace)) return { error: 'El enlace no es válido: copialo completo, empezando con https://' };
   if (!correo && !telefono && !enlace) return { error: 'Poné al menos un medio de contacto: correo, teléfono o enlace.' };
   const grupo: GrupoContacto = c.grupo === 'ceq' ? 'ceq' : 'repres';
-  return { contacto: { grupo, nombre, cargo, correo, telefono, enlace } };
+  return { contacto: { grupo, seccion, nombre, cargo, correo, telefono, enlace } };
 }
 
 export function validarBuzon(v: string): { buzon: string } | { error: string } {
@@ -78,3 +81,27 @@ export const valorGuardable = (d: DatosContactos): DatosContactos => ({ buzon: d
 export const contactosDe = (d: DatosContactos, grupo: GrupoContacto) => d.contactos.filter((c) => c.grupo === grupo);
 
 export const telefonoParaLlamar = (t: string) => t.replace(/[^\d+]/g, '');
+
+const clave = (t: string) => t.trim().toLowerCase();
+
+/**
+ * Los contactos de un grupo partidos en secciones, en el orden en que aparece
+ * cada una. Los que no tienen sección van primero, sin título. "Finanzas" y
+ * "finanzas " son la misma sección (se usa la escritura de la primera).
+ */
+export function seccionesDe(d: DatosContactos, grupo: GrupoContacto): SeccionContactos[] {
+  const sin: Contacto[] = [];
+  const mapa = new Map<string, SeccionContactos>();
+  for (const c of contactosDe(d, grupo)) {
+    if (!c.seccion) { sin.push(c); continue; }
+    const k = clave(c.seccion);
+    const sec = mapa.get(k);
+    if (sec) sec.contactos.push(c);
+    else mapa.set(k, { titulo: c.seccion, contactos: [c] });
+  }
+  return [...(sin.length ? [{ titulo: '', contactos: sin }] : []), ...mapa.values()];
+}
+
+/** Los nombres de sección ya usados en un grupo (para elegirlos al cargar otro contacto). */
+export const nombresDeSeccion = (d: DatosContactos, grupo: GrupoContacto): string[] =>
+  seccionesDe(d, grupo).map((x) => x.titulo).filter(Boolean);

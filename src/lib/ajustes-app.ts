@@ -13,7 +13,7 @@ import { enlaceValido } from './contactos.ts';
 export const FUNCIONES = [
   { id: 'asistente', titulo: 'Asistente Curie', detalle: 'La fila "Preguntale a Curie" de la pestaña CEQ, el acceso de la cabecera y el botón flotante de chat' },
   { id: 'finales_fechas', titulo: 'Fechas de finales', detalle: 'La fila con los horarios oficiales de finales' },
-  { id: 'homologaciones', titulo: 'Materias homologables', detalle: 'La fila de equivalencias entre planes' },
+  { id: 'homologaciones', titulo: 'Materias homologables', detalle: 'La fila de homologación y convalidación de materias' },
   { id: 'calendario', titulo: 'Calendario académico', detalle: 'La fila del calendario de la facultad en la pestaña CEQ' },
   { id: 'tramites', titulo: 'Guía de trámites', detalle: 'El acceso y la lista de trámites de la pestaña CEQ' },
   { id: 'sugerencias', titulo: 'Sugerencias al CEQ', detalle: 'El botón para mandar sugerencias' },

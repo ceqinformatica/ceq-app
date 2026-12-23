@@ -525,11 +525,12 @@ update public.homologaciones set publicado = false where materia_origen = 'Zeta 
 select pg_temp.debe_ser('una homologación oculta no se usa', (select count(*) from public.asistente_buscar('¿me homologan Zeta Materia Vieja?') where doc_texto like '%Zeta Materia Nueva%'), 0);
 delete from public.homologaciones where materia_origen = 'Zeta Materia Vieja';
 select pg_temp.debe_ser('sin contactos cargados no inventa ninguno', (select count(*) from public.asistente_buscar('teléfono del representante estudiantil') where doc_titulo like 'Contacto:%'), 0);
-insert into public.textos_app (clave, valor) values ('contactos', '{"buzon":"https://www.qui.una.py/buzon-de-sugerencias/","contactos":[{"grupo":"repres","nombre":"Ana Prueba","cargo":"Representante","correo":"ana@ejemplo.com","telefono":"+595 981 000000","enlace":""},{"grupo":"ceq","nombre":"Sin Medios"},null,"texto",{"grupo":"ceq","nombre":"Enlace Malo","correo":"x@ejemplo.com","enlace":"javascript:alert(1)"}]}'::jsonb) on conflict (clave) do update set valor = excluded.valor;
+insert into public.textos_app (clave, valor) values ('contactos', '{"buzon":"https://www.qui.una.py/buzon-de-sugerencias/","contactos":[{"grupo":"repres","seccion":"Consejo Superior Universitario","nombre":"Ana Prueba","cargo":"Representante","correo":"ana@ejemplo.com","telefono":"+595 981 000000","enlace":""},{"grupo":"ceq","nombre":"Sin Medios"},null,"texto",{"grupo":"ceq","nombre":"Enlace Malo","correo":"x@ejemplo.com","enlace":"javascript:alert(1)"}]}'::jsonb) on conflict (clave) do update set valor = excluded.valor;
 select pg_temp.debe_ser('un contacto sin medios no se publica', (select count(*) from public.asistente_buscar('quiero el número de teléfono de Sin Medios') where doc_titulo = 'Contacto: Sin Medios'), 0);
 select pg_temp.debe_ser('un enlace que no es https no aparece', (select count(*) from public.asistente_buscar('quiero el correo de Enlace Malo') where doc_titulo = 'Contacto: Enlace Malo' and doc_texto like '%javascript%'), 0);
 select pg_temp.debe_ser('sin contexto de contacto no salen contactos', (select count(*) from public.asistente_buscar('¿Con qué número de cédula me matriculo?', 10) where doc_titulo like 'Contacto:%'), 0);
 select pg_temp.debe_ser('el contacto cargado en el panel se encuentra con su teléfono', (select count(*) from public.asistente_buscar('quiero el número de teléfono de un representante') where doc_titulo = 'Contacto: Ana Prueba' and doc_texto like '%+595 981 000000%'), 1);
+select pg_temp.debe_ser('el contacto trae su sección para que Curie sepa a quién corresponde', (select count(*) from public.asistente_buscar('quiero el número de teléfono de un representante') where doc_titulo = 'Contacto: Ana Prueba' and doc_texto like '%Sección: Consejo Superior Universitario%'), 1);
 select pg_temp.debe_ser('el buzón de la facultad se encuentra con su enlace', (select count(*) from public.asistente_buscar('¿dónde está el buzón de sugerencias?') where doc_titulo = 'Buzón de sugerencias de la facultad' and doc_url like 'https://%'), 1);
 delete from public.textos_app where clave = 'contactos';
 insert into public.textos_app (clave, valor) values ('ajustes', '{"apagadas":["asistente"],"textos":{},"redes":[]}'::jsonb) on conflict (clave) do update set valor = excluded.valor;
@@ -584,6 +585,23 @@ select pg_temp.debe_ser('Ana ve la homologación nueva', (select count(*) from p
 select pg_temp.debe_fallar('Ana no crea homologaciones', $$insert into public.homologaciones (carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('IQ', '2018', '2026', 'A', 'B', 'F')$$);
 select pg_temp.debe_ser('Ana no edita homologaciones', pg_temp.filas($q$update public.homologaciones set nota = 'x'$q$), 0);
 select pg_temp.debe_ser('Ana no borra homologaciones', pg_temp.filas($q$delete from public.homologaciones$q$), 0);
+reset role;
+
+-- Homologación y convalidación por separado ---
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('la carga oficial quedó como homologación', (select count(*) from public.homologaciones where clave like 'h2008-2018-%' and tipo = 'homologacion'), 316);
+insert into public.homologaciones (tipo, carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('convalidacion', 'IQ', 'Facultad Politécnica, plan 2018', '2026', 'Física I', 'Física', 'Prueba convalidación');
+select pg_temp.debe_fallar('tipo inventado', $$insert into public.homologaciones (tipo, carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('regalo', 'IQ', '2018', '2026', 'A', 'B', 'F')$$);
+select pg_temp.debe_fallar('origen de más de 80 letras', $$insert into public.homologaciones (tipo, carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('convalidacion', 'IQ', repeat('x', 81), '2018', 'A', 'B', 'F')$$);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana ve la convalidación publicada', (select count(*) from public.homologaciones where tipo = 'convalidacion' and fuente = 'Prueba convalidación'), 1);
+select pg_temp.debe_fallar('Ana no crea convalidaciones', $$insert into public.homologaciones (tipo, carrera, plan_origen, plan_destino, materia_origen, materia_destino, fuente) values ('convalidacion', 'IQ', 'X', '2018', 'A', 'B', 'F')$$);
+reset role;
+select pg_temp.debe_ser('Curie encuentra la convalidación con su título', (select count(*) from public.asistente_buscar('convalidación Física I Facultad Politécnica', 12) where doc_titulo like 'Convalidación de materias%Politécnica%'), 1);
+select pg_temp.debe_ser('Curie no toma la convalidación por un plan', (select count(*) from public.asistente_buscar('convalidación Física I Facultad Politécnica', 12) where doc_titulo like 'Homologación de materias%Politécnica%'), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('admin no borra filas oficiales', pg_temp.filas($q$delete from public.homologaciones where clave = 'h2008-2018-IQ-02'$q$), 0);
+select pg_temp.debe_ser('admin sí borra las propias', pg_temp.filas($q$delete from public.homologaciones where fuente = 'Prueba convalidación'$q$), 1);
 reset role;
 
 -- Carnet de socio con QR (solo quien pagó, verificable) -------------
@@ -2059,7 +2077,7 @@ delete from public.avisos where id in ('60000000-0000-0000-0000-0000000000b1', '
 
 -- Recorrido editable: solo el admin original escribe 'recorrido_pasos' ----
 reset role;
-\ir ../migrations/20261227010000_recorrido_editable_admin_original.sql
+\ir ../migrations/20261227040000_recorrido_editable_admin_original.sql
 update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-00000000000a';
 insert into public.admins_por_correo (email) values ('admin@ejemplo.com') on conflict do nothing;
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
