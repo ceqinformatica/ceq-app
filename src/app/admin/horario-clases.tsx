@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { abrirArchivoPdf } from '../../lib/abrir-pdf';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../../lib/selector-propio';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Columnas } from '../../components/disposicion';
@@ -326,7 +326,11 @@ export default function HorarioClasesAdmin() {
 
   const verPdf = async () => {
     const url = await urlPdfHorarioClases(horario?.pdf_path ?? null);
-    if (url) await WebBrowser.openBrowserAsync(url);
+    try {
+      if (url) await abrirArchivoPdf(url, horario?.titulo ?? 'Horario de clases');
+    } catch (e) {
+      setError(textoError(e, 'No se pudo abrir el PDF.'));
+    }
   };
 
   const agregarAMano = () => {

@@ -6,6 +6,7 @@ import { crearClases, DIAS, hora, type Agenda } from '../datos/agenda';
 import { horarioOficialDe, PERIODO_HORARIOS_FCQ } from '../datos/horario-oficial';
 import { cargarHorarioClasesPublicado, urlPdfHorarioClases } from '../datos/horarios-clases';
 import { clasesDeMisMaterias, seccionSugerida } from '../lib/clases-oficiales';
+import { abrirArchivoPdf } from '../lib/abrir-pdf';
 import { textoError } from '../lib/errores';
 import { infoTipoClase } from '../lib/tipo-clase';
 import type { ClaseOficialDb, HorarioClasesDb } from '../lib/tipos-db';
@@ -72,7 +73,7 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
     try {
       const firmado = await urlPdfHorarioClases(oficial.horario.pdf_path);
       if (!firmado) throw new Error('No se pudo abrir el PDF');
-      await WebBrowser.openBrowserAsync(firmado);
+      await abrirArchivoPdf(firmado, oficial.horario.titulo);
     } catch (e) {
       setErrorPdf(textoError(e));
     }

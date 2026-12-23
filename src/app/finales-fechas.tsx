@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { abrirArchivoPdf } from '../lib/abrir-pdf';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Insignia, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
@@ -56,8 +56,12 @@ export default function FechasDeFinales() {
 
   const abrirPdf = async () => {
     const url = await urlPdfHorario(horario?.pdf_path ?? null);
-    if (url) await WebBrowser.openBrowserAsync(url);
-    else setAviso({ tipo: 'error', texto: 'No se pudo abrir el PDF. Probá de nuevo con internet.' });
+    try {
+      if (!url) throw new Error('sin enlace');
+      await abrirArchivoPdf(url, horario?.titulo ?? 'Horario de finales');
+    } catch {
+      setAviso({ tipo: 'error', texto: 'No se pudo abrir el PDF. Probá de nuevo con internet.' });
+    }
   };
 
   return (
