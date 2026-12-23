@@ -6,7 +6,7 @@ import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Chip, EstadoVa
 import { cargarHomologaciones, cargarPlanDestino } from '../datos/homologaciones';
 import { usarDatos } from '../datos/usarDatos';
 import { buscarEnTabla, calcularCambioPlan, paresDisponibles } from '../lib/cambio-plan';
-import { carrerasConDatos, nombreCarrera } from '../lib/homologaciones';
+import { carrerasConDatos, nombreCarrera, soloHomologaciones } from '../lib/homologaciones';
 import { colores, espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
@@ -24,11 +24,13 @@ export default function CambioDePlan() {
   const [falloPlan, setFalloPlan] = useState(false);
   const [reintento, setReintento] = useState(0);
 
-  const carreras = useMemo(() => carrerasConDatos(datos ?? []), [datos]);
+  // La convalidación (materias de otra facultad) no es un cambio de plan: acá solo cuentan las homologaciones.
+  const homologaciones = useMemo(() => soloHomologaciones(datos ?? []), [datos]);
+  const carreras = useMemo(() => carrerasConDatos(homologaciones), [homologaciones]);
   const carrera = elegida && carreras.includes(elegida) ? elegida : carreras[0] ?? null;
-  const pares = useMemo(() => (carrera ? paresDisponibles(datos ?? [], carrera) : []), [datos, carrera]);
+  const pares = useMemo(() => (carrera ? paresDisponibles(homologaciones, carrera) : []), [homologaciones, carrera]);
   const par = pares.find((p) => `${p.origen}>${p.destino}` === parElegido) ?? pares[0] ?? null;
-  const filas = useMemo(() => (datos ?? []).filter((h) => h.carrera === carrera && par && h.plan_origen === par.origen && h.plan_destino === par.destino), [datos, carrera, par]);
+  const filas = useMemo(() => homologaciones.filter((h) => h.carrera === carrera && par && h.plan_origen === par.origen && h.plan_destino === par.destino), [homologaciones, carrera, par]);
   const materiasOrigen = useMemo(() => [...new Set(filas.map((f) => f.materia_origen))], [filas]);
   const hay2026 = useMemo(() => pares.some((p) => p.origen === '2018' && p.destino === '2026'), [pares]);
 
@@ -77,7 +79,7 @@ export default function CambioDePlan() {
 
       {cargando && !datos ? (
         <Cargando />
-      ) : !datos?.length ? (
+      ) : !homologaciones.length ? (
         <EstadoVacio icono="swap-horizontal-outline" titulo={error ? 'No pudimos cargar las equivalencias' : 'Todavía no hay equivalencias publicadas'} texto={error ?? 'El CEQ las va a ir publicando.'} />
       ) : (
         <>
