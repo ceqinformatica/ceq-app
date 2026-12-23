@@ -56,6 +56,25 @@ $$;
 revoke all on function public.asistente_devolver_turno(uuid) from public, anon, authenticated;
 grant execute on function public.asistente_devolver_turno(uuid) to service_role;
 
+-- El resumen del panel mide lo mismo que los topes: las consultas devueltas no cuentan.
+create or replace function public.asistente_resumen() returns jsonb
+language plpgsql stable security definer set search_path = public, pg_temp
+as $r$
+declare
+  hoy timestamptz := date_trunc('day', now() at time zone 'America/Asuncion') at time zone 'America/Asuncion';
+begin
+  if not public.es_admin() then raise exception 'Solo la administración'; end if;
+  return jsonb_build_object(
+    'hoy', (select count(*) from public.asistente_consultas where creada_en >= hoy and devuelta_en is null),
+    'semana', (select count(*) from public.asistente_consultas where creada_en >= hoy - interval '6 days' and devuelta_en is null),
+    'documentos', (select count(*) from public.asistente_documentos where publicado),
+    'fragmentos', (select count(*) from public.asistente_fragmentos f join public.asistente_documentos d on d.id = f.documento_id where d.publicado)
+  );
+end;
+$r$;
+revoke all on function public.asistente_resumen() from public, anon;
+grant execute on function public.asistente_resumen() to authenticated;
+
 -- control-migracion: registro
 do $control$ begin
   if to_regclass('public.migraciones_aplicadas') is not null then

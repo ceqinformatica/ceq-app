@@ -147,7 +147,7 @@ export function validarContenido(c: ContenidoAviso): string | null {
   if (c.bloques.length > MAX_BLOQUES) return `El aviso puede tener hasta ${MAX_BLOQUES} partes.`;
   if (c.bloques.filter((b) => b.t === 'imagen').length > MAX_IMAGENES) return `Podés poner hasta ${MAX_IMAGENES} fotos por aviso.`;
   for (const b of c.bloques) {
-    if (b.t === 'imagen' && !esFotoPropia(b.url)) return 'Una de las fotos no se subió bien. Sacala y volvé a subirla.';
+    if (b.t === 'imagen' && !esFotoPropia(b.url)) return 'Una de las fotos no se subió desde la app. Sacala y volvé a subirla.';
     if (b.t === 'boton') {
       if (!b.texto.trim()) return 'Al botón de enlace le falta el texto.';
       if (!esHttps(b.url.trim())) return 'El enlace del botón tiene que empezar con https:// (y no puede pasar de 2000 letras ni llevar usuario o clave).';

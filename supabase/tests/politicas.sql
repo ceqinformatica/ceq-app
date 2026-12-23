@@ -136,7 +136,9 @@ update public.examenes_finales set fecha = current_date where nota = 5 and mater
 select public.cambiar_estado_materia('30000000-0000-0000-0000-000000000001', 'firmada', null, '2025-2');
 select pg_temp.debe_ser('volver a firmada borra el final aprobado', (select count(*) from public.examenes_finales where nota >= 2), 0);
 select pg_temp.debe_ser('y deja la materia firmada', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'firmada' and nota_final is null), 1);
-select pg_temp.debe_fallar('aprobada sin nota', $$select public.cambiar_estado_materia('30000000-0000-0000-0000-000000000001', 'aprobada', null, '2025-2')$$);
+select pg_temp.debe_fallar('aprobada con nota fuera de escala', $$select public.cambiar_estado_materia('30000000-0000-0000-0000-000000000001', 'aprobada', 1::smallint, '2025-2')$$);
+select public.cambiar_estado_materia('30000000-0000-0000-0000-000000000001', 'aprobada', null, '2025-2');
+select pg_temp.debe_ser('un seminario se aprueba sin nota', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada' and nota_final is null), 1);
 select public.cambiar_estado_materia('30000000-0000-0000-0000-000000000001', 'pendiente', null, null);
 select pg_temp.debe_ser('pendiente borra la materia', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001'), 0);
 insert into public.examenes_finales (materia_id, nota) values ('30000000-0000-0000-0000-000000000002', 3);

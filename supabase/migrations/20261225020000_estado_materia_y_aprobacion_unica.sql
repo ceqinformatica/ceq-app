@@ -25,7 +25,8 @@ begin
   if u is null then
     raise exception 'Necesitás iniciar sesión';
   end if;
-  if p_estado = 'aprobada' and (p_nota is null or p_nota < 2 or p_nota > 5) then
+  -- Un seminario se aprueba sin nota: la app exige la nota en las demás materias.
+  if p_nota is not null and (p_nota < 2 or p_nota > 5) then
     raise exception 'La nota final va de 2 a 5.';
   end if;
   -- Mismo bloqueo que usan los finales: dos cambios a la vez de la misma materia se hacen de a uno.
@@ -74,8 +75,11 @@ begin
   return new;
 end;
 $$;
+-- Corre después de examenes_finales_origen (los disparadores van en orden alfabético): así las filas de un APK viejo
+-- que se importan sin decir el origen ya llegan marcadas como 'extracto'.
 drop trigger if exists examenes_finales_aprobacion_unica on public.examenes_finales;
-create trigger examenes_finales_aprobacion_unica before insert or update on public.examenes_finales
+drop trigger if exists examenes_finales_z_aprobacion_unica on public.examenes_finales;
+create trigger examenes_finales_z_aprobacion_unica before insert or update on public.examenes_finales
   for each row execute function public.examenes_finales_aprobacion_unica();
 
 -- Aprobar saca el "resultado pendiente" de la misma cursada: ya no se espera ninguna nota.
