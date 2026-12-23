@@ -174,7 +174,7 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
         </View>
         {derecha || !sinPerfil ? (
           <View style={s.cabeceraAcciones}>
-            {asistente && <Pressable accessibilityLabel="Preguntale a Curie" accessibilityRole="button" onPress={() => router.push('/asistente')} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+            {asistente && <Pressable accessibilityLabel="Preguntale a Curie" accessibilityRole="button" onPress={() => router.push('/asistente')} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
               <IconoCurie tamano={30} />
             </Pressable>}
             {derecha}
