@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ajustesLimpios, erroresDelBorrador, filasDeBorrador, partesCambiadas, PASOS_ORIGINALES, valoresAGuardar, type Borrador } from '../editor-borrador.ts';
 import { elementoDeTexto, esMensajeAPrevia, esMensajeDePrevia, esVistaPrevia, indiceEditable, indiceVisible, ORIGEN_MENSAJE, valoresDeTextos } from '../editor-previa.ts';
 import { aEditable, aPasoRecorrido, leerRecorridoPropio, moverPaso, normalizarPaso, pasoEnBlanco, validarPasoEditable } from '../recorrido-editable.ts';
-import { fijarTextos, pasosRecorrido, versionRecorrido } from '../textos-app.ts';
+import { fijarTextos, pasosDelRecorrido, pasosRecorrido, versionRecorrido } from '../textos-app.ts';
 import { PASOS_RECORRIDO, VERSION_RECORRIDO, posicionVentana } from '../recorrido.ts';
 import { huecoCircular, medirObjetivo, registrarObjetivo } from '../objetivos-recorrido.ts';
 
@@ -164,4 +164,37 @@ test('la ventanita va debajo de lo resaltado arriba', () => {
   const p = posicionVentana(zona, 390, 844, { barraLateral: false, altoVentana: 200, arriba: 0, debajo: true });
   assert.ok(p.y >= zona.y + zona.alto);
   assert.equal(p.flecha?.lado, 'arriba');
+});
+
+test('sin ningún paso visible la app usa los originales (no se cae)', () => {
+  const solo = { ...pasoEnBlanco([]), id: 'solo', resalta: 'curie' as const, pantalla: 0 };
+  fijarTextos([{ clave: 'recorrido_pasos', valor: { pasos: [solo], version: 2 } }]);
+  assert.equal(pasosDelRecorrido(true).length, 1);
+  // Con el asistente apagado el único paso (que encierra a Curie) no se ve: se usan los originales.
+  assert.equal(pasosDelRecorrido(false).length, pasosDelRecorrido(false).filter((p) => p.objetivo !== 'curie').length);
+  assert.ok(pasosDelRecorrido(false).length >= 1);
+  assert.ok(pasosDelRecorrido(false).every((p) => p.id !== 'solo'));
+  fijarTextos([]);
+});
+
+test('el editor no deja publicar un recorrido que quedaría vacío sin Curie', () => {
+  const solo = { ...pasoEnBlanco([]), id: 'solo', resalta: 'curie' as const, pantalla: 0 };
+  const b = borrador({ pasos: [solo], ajustes: { ...vacio, apagadas: ['asistente'] } });
+  assert.ok(erroresDelBorrador(b).some((e) => e.includes('ningún paso')));
+  assert.deepEqual(erroresDelBorrador(borrador({ pasos: [solo] })), []);
+});
+
+test('volver a los pasos originales no hace retroceder la versión ya publicada', () => {
+  const v = valoresAGuardar(borrador({ versionPublicada: 4 }));
+  assert.equal(v.recorrido?.version, 4);
+  assert.equal(valoresAGuardar(borrador({ versionPublicada: VERSION_RECORRIDO })).recorrido, null);
+});
+
+test('objetivos: con varias cabeceras montadas se elige la que está dentro de la ventana', async () => {
+  const fuera = registrarObjetivo('perfil', async () => ({ x: 1878, y: 20, ancho: 48, alto: 48 }));
+  const dentroDe = registrarObjetivo('perfil', async () => ({ x: 300, y: 20, ancho: 48, alto: 48 }));
+  const otraFuera = registrarObjetivo('perfil', async () => ({ x: -400, y: 20, ancho: 48, alto: 48 }));
+  assert.deepEqual(await medirObjetivo('perfil', { ancho: 390, alto: 844 }), { x: 300, y: 20, ancho: 48, alto: 48 });
+  fuera(); dentroDe(); otraFuera();
+  assert.equal(await medirObjetivo('perfil', { ancho: 390, alto: 844 }), null);
 });

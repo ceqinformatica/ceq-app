@@ -78,16 +78,6 @@ export function PanelTextos({ ajustes, onCambio, enfoque }: { ajustes: AjustesAp
   );
 }
 
-/** Lo que no se puede escribir en textos: se ve acá para que quede claro qué no cambia. */
-export function erroresTextos(a: AjustesApp): string[] {
-  const errores: string[] = [];
-  for (const [id, v] of Object.entries(a.textos)) {
-    const r = validarTextoApp(id as IdTexto, v ?? '');
-    if ('error' in r && v !== undefined && v !== TEXTOS.find((t) => t.id === id)?.defecto) errores.push(`${TEXTOS.find((t) => t.id === id)?.donde ?? id}: ${r.error}`);
-  }
-  return errores;
-}
-
 /* ---------------- Qué se muestra y en qué orden ---------------- */
 
 export function PanelFunciones({ ajustes, onCambio }: { ajustes: AjustesApp; onCambio: (a: AjustesApp) => void }) {
@@ -154,19 +144,12 @@ export function PanelRedes({ ajustes, onCambio }: { ajustes: AjustesApp; onCambi
   );
 }
 
-export function erroresRedes(a: AjustesApp): string[] {
-  return a.redes.flatMap((r, i) => {
-    const v = validarRed(r);
-    return 'error' in v ? [`Red ${i + 1}: ${v.error}`] : [];
-  });
-}
-
 /* ---------------- Recorrido de bienvenida ---------------- */
 
 export function PanelRecorrido({
   pasos, elegido, onElegir, onCambio, verDeNuevo, onVerDeNuevo, hayPropio, onOriginal,
 }: {
-  pasos: PasoEditable[]; elegido: number; onElegir: (i: number) => void; onCambio: (p: PasoEditable[]) => void;
+  pasos: PasoEditable[]; elegido: number; onElegir: (i: number, lista?: PasoEditable[]) => void; onCambio: (p: PasoEditable[]) => void;
   verDeNuevo: boolean; onVerDeNuevo: (v: boolean) => void; hayPropio: boolean; onOriginal: () => void;
 }) {
   useTema();
@@ -184,19 +167,20 @@ export function PanelRecorrido({
     const nuevo = moverPaso(pasos, elegido, delta);
     if (nuevo) {
       onCambio(nuevo);
-      onElegir(elegido + delta);
+      onElegir(elegido + delta, nuevo);
     }
   };
   const quitar = () => {
     if (pasos.length <= 1) return;
-    onCambio(pasos.filter((_, i) => i !== elegido));
-    onElegir(Math.max(0, elegido - 1));
+    const lista = pasos.filter((_, i) => i !== elegido);
+    onCambio(lista);
+    onElegir(Math.max(0, elegido - 1), lista);
   };
   const agregar = () => {
     const nuevo = pasoEnBlanco(pasos.map((x) => x.id));
     const lista = [...pasos.slice(0, elegido + 1), nuevo, ...pasos.slice(elegido + 1)];
     onCambio(lista);
-    onElegir(elegido + 1);
+    onElegir(elegido + 1, lista);
   };
   const forma = p ? formaValida(p.resalta, p.forma) : 'redondeado';
   return (

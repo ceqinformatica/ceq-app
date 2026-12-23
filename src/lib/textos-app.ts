@@ -7,7 +7,7 @@ import { AVISO_CARNET_PAGO } from './carnet.ts';
 import { fijarAjustesApp } from './ajustes-app.ts';
 import { fijarContactos } from './contactos.ts';
 import { GLOSARIO } from './glosario.ts';
-import { PASOS_RECORRIDO, VERSION_RECORRIDO, type PasoRecorrido } from './recorrido.ts';
+import { PASOS_RECORRIDO, pasosVisibles, VERSION_RECORRIDO, type PasoRecorrido } from './recorrido.ts';
 import { aPasoRecorrido, leerRecorridoPropio, type RecorridoPropio } from './recorrido-editable.ts';
 
 export type TerminoGlosario = { termino: string; texto: string };
@@ -54,6 +54,16 @@ export const glosario = (): readonly TerminoGlosario[] => glosarioGuardado ?? GL
 /** Los pasos del recorrido con los textos que cambió el CEQ (el orden, íconos y pestañas son fijos). */
 export const pasosRecorrido = (): readonly PasoRecorrido[] =>
   recorridoPropio ? recorridoPropio.pasos.map(aPasoRecorrido) : PASOS_RECORRIDO.map((p) => (pasosGuardados[p.id] ? { ...p, ...pasosGuardados[p.id] } : p));
+
+/**
+ * Los pasos que se muestran de verdad. Si el recorrido propio se queda sin
+ * ningún paso visible (por ejemplo, solo Curie con el asistente apagado), se
+ * usan los originales: así la app nunca se cae por una configuración.
+ */
+export function pasosDelRecorrido(asistenteActivo: boolean): PasoRecorrido[] {
+  const visibles = pasosVisibles(pasosRecorrido(), asistenteActivo);
+  return visibles.length ? visibles : pasosVisibles(PASOS_RECORRIDO, asistenteActivo);
+}
 
 /** Recorrido armado desde el editor web (null = se usa el original de la app). */
 export const recorridoPropioGuardado = (): RecorridoPropio | null => recorridoPropio;

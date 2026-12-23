@@ -4,8 +4,8 @@
  */
 import { TEXTOS, validarRed, validarTextoApp, valorGuardable, type AjustesApp, type IdTexto } from './ajustes-app.ts';
 import type { FilaBorrador } from './editor-previa.ts';
-import { PASOS_RECORRIDO } from './recorrido.ts';
-import { aEditable, normalizarPaso, valorRecorridoGuardable, validarPasoEditable, type PasoEditable } from './recorrido-editable.ts';
+import { PASOS_RECORRIDO, pasosVisibles, VERSION_RECORRIDO } from './recorrido.ts';
+import { aEditable, aPasoRecorrido, normalizarPaso, valorRecorridoGuardable, validarPasoEditable, type PasoEditable } from './recorrido-editable.ts';
 
 export type Borrador = {
   ajustes: AjustesApp;
@@ -48,6 +48,7 @@ export function erroresDelBorrador(b: Borrador): string[] {
     if ('error' in v) errores.push(`Paso ${i + 1}: ${v.error}`);
   });
   if (!b.pasos.length) errores.push('El recorrido necesita al menos un paso.');
+  else if (!pasosVisibles(b.pasos.map(aPasoRecorrido), !b.ajustes.apagadas.includes('asistente')).length) errores.push('Con Curie apagado, el recorrido quedaría sin ningún paso: agregá otro.');
   return errores;
 }
 
@@ -67,7 +68,8 @@ export function pasosValidos(pasos: readonly PasoEditable[]): PasoEditable[] {
 export function valoresAGuardar(b: Borrador): { ajustes: AjustesApp | null; recorrido: { pasos: PasoEditable[]; version: number } | null } {
   const pasos = pasosValidos(b.pasos);
   const version = b.verDeNuevo ? b.versionPublicada + 1 : b.versionPublicada;
-  const esOriginal = igual(pasos, PASOS_ORIGINALES) && !b.verDeNuevo;
+  // Solo se vuelve a "nada guardado" si no hay que recordar una versión mayor (si no, retrocedería y quien ya vio esa versión no la vería de nuevo).
+  const esOriginal = igual(pasos, PASOS_ORIGINALES) && version <= VERSION_RECORRIDO;
   return { ajustes: valorGuardable(ajustesLimpios(b.ajustes)), recorrido: esOriginal ? null : valorRecorridoGuardable(pasos, version) };
 }
 

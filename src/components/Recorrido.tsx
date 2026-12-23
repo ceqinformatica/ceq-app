@@ -7,8 +7,7 @@ import { useRecorrido } from '../context/RecorridoProvider';
 import { useTema } from '../context/TemaProvider';
 import { funcionActiva } from '../lib/ajustes-app';
 import { huecoCircular, medirObjetivoConEspera } from '../lib/objetivos-recorrido';
-import { pasosVisibles } from '../lib/recorrido';
-import { pasosRecorrido } from '../lib/textos-app';
+import { pasosDelRecorrido } from '../lib/textos-app';
 import { posicionVentana, zonaPestana, type Rect } from '../lib/recorrido';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 import { useDisposicion } from './disposicion';
@@ -36,7 +35,7 @@ export function Recorrido() {
   const [aparicion] = useState(() => new Animated.Value(0));
 
   // El paso de Curie no sale si el CEQ apagó el asistente desde el panel.
-  const PASOS = pasosVisibles(pasosRecorrido(), funcionActiva('asistente'));
+  const PASOS = pasosDelRecorrido(funcionActiva('asistente'));
   const p = PASOS[paso] ?? PASOS[0];
   const ultimo = paso === PASOS.length - 1;
   // Misma cápsula que dibuja BarraPestanas (src/lib/barra-flotante.ts).
@@ -47,11 +46,11 @@ export function Recorrido() {
   useEffect(() => {
     if (!activo || !objetivo) return;
     let vigente = true;
-    medirObjetivoConEspera(objetivo, 10, 150, () => vigente).then((rect) => {
+    medirObjetivoConEspera(objetivo, { ancho: width, alto: height }, 14, 120, () => vigente).then((rect) => {
       if (vigente) setMedida({ clave: claveMedida, rect });
     });
     return () => { vigente = false; };
-  }, [activo, objetivo, claveMedida]);
+  }, [activo, objetivo, claveMedida, width, height]);
   const medido = objetivo && medida?.clave === claveMedida ? medida.rect : null;
   const circulo = p.forma === 'circulo';
   const zona: Rect | null =

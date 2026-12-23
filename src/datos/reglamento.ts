@@ -115,10 +115,17 @@ export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'recorri
     fijarTextos([...textosDemo].map(([c, v]) => ({ clave: c, valor: v })));
     return;
   }
-  const { error } = valor == null
-    ? await supabase.from('textos_app').delete().eq('clave', clave)
-    : await supabase.from('textos_app').upsert({ clave, valor: valor as never });
+  const { data: escritas, error } = valor == null
+    ? await supabase.from('textos_app').delete().eq('clave', clave).select('clave')
+    : await supabase.from('textos_app').upsert({ clave, valor: valor as never }).select('clave');
   lanzar(error);
+  // La seguridad de la base puede filtrar la escritura sin dar error (por ejemplo, el recorrido solo lo cambia el admin original).
+  if (valor != null && !escritas?.length) throw new Error('No se pudo guardar: tu cuenta no tiene permiso para cambiar esto.');
+  if (valor == null && !escritas?.length) {
+    // Borrar algo que no existía está bien; si sigue ahí, la base no dejó borrarlo.
+    const { data: sigue } = await supabase.from('textos_app').select('clave').eq('clave', clave);
+    if (sigue?.length) throw new Error('No se pudo volver atrás: tu cuenta no tiene permiso para cambiar esto.');
+  }
   // Si la relectura falla, se deja lo que había: vaciar la memoria haría creer que se perdió todo.
   const { data, error: errorLeer } = await supabase.from('textos_app').select('clave, valor');
   if (!errorLeer && data) fijarTextos(data);

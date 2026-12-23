@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { alFallarSalida, recibirEnlacePin } from '../lib/auth';
-import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { EntradaPortal, InicioVisible } from '../components/EntradaPortal';
 import { Bloqueo } from '../components/Bloqueo';
@@ -172,6 +172,15 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       </View>
     );
   }
+  // Sin perfil todavía (o sin fila de perfil) las rutas protegidas se redirigen entre sí: mejor esperar acá.
+  if (soloEditorWeb && sesion && !perfil) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16, padding: 24, backgroundColor: fondos.fondo }}>
+        {perfilPendiente ? <ActivityIndicator /> : <Mensaje texto="No encontramos el perfil de esta cuenta." />}
+        <Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" onPress={() => { supabase.auth.signOut().catch(() => {}); }} />
+      </View>
+    );
+  }
   const conCarrera = Boolean(perfil?.plan_id) && !soloEditorWeb;
   const esAdmin = perfil?.rol === 'admin' && (conCarrera || soloEditorWeb);
   // Adónde ir cuando la pantalla abierta queda prohibida (p. ej. al iniciar
@@ -210,6 +219,8 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
         <Stack.Screen name="finales-fechas" />
         <Stack.Screen name="finales-restantes" />
         <Stack.Screen name="invitacion-admin" />
+        <Stack.Screen name="homologaciones" />
+        <Stack.Screen name="cambio-plan" />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && esAdmin} redirectTo={inicio}>
         <Stack.Screen name="admin" />

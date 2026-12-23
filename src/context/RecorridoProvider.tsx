@@ -5,8 +5,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { MODO_DEMO } from '../datos/demo';
 import { funcionActiva } from '../lib/ajustes-app';
 import { ES_PREVIA } from '../lib/es-previa';
-import { CAMPO_CUENTA, claveRecorrido, pasosVisibles, yaVioRecorrido } from '../lib/recorrido';
-import { pasosRecorrido, versionRecorrido } from '../lib/textos-app';
+import { CAMPO_CUENTA, claveRecorrido, yaVioRecorrido } from '../lib/recorrido';
+import { pasosDelRecorrido, versionRecorrido } from '../lib/textos-app';
 import { supabase } from '../lib/supabase';
 import { useSesion } from './SesionProvider';
 
@@ -92,7 +92,7 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
   const visible = abiertoPara !== null && abiertoPara === uid && listo;
 
   const irA = useCallback((n: number) => {
-    const p = pasosVisibles(pasosRecorrido(), funcionActiva('asistente'))[n];
+    const p = pasosDelRecorrido(funcionActiva('asistente'))[n];
     if (!p) return;
     setPaso(n);
     if (p.ruta) {
@@ -125,7 +125,7 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
   }, [uid]);
 
   const siguiente = useCallback(() => {
-    if (paso >= pasosVisibles(pasosRecorrido(), funcionActiva('asistente')).length - 1) terminar();
+    if (paso >= pasosDelRecorrido(funcionActiva('asistente')).length - 1) terminar();
     else irA(paso + 1);
   }, [paso, irA, terminar]);
 

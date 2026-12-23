@@ -99,8 +99,8 @@ export const PASOS_RECORRIDO: readonly PasoRecorrido[] = [
 ];
 
 /** Pasos que se muestran: el de Curie sale solo si el asistente está encendido. */
-export function pasosVisibles<T extends { id: string }>(pasos: readonly T[], asistenteActivo: boolean): T[] {
-  return pasos.filter((p) => p.id !== 'curie' || asistenteActivo);
+export function pasosVisibles<T extends { id: string; objetivo?: string }>(pasos: readonly T[], asistenteActivo: boolean): T[] {
+  return pasos.filter((p) => asistenteActivo || (p.id !== 'curie' && p.objetivo !== 'curie'));
 }
 
 /**

@@ -35,7 +35,9 @@ export function Marco({ dispositivo, ancho, alto, oscuro, filas, ir, editar, pas
   const { ancho: aw, alto: ah } = TAMANOS[dispositivo];
   const escala = Math.max(0.2, Math.min(1, (ancho - 24) / (aw + 24), (alto - 24) / (ah + 24)));
   const marco = useRef<HTMLIFrameElement | null>(null);
-  const [listo, setListo] = useState(false);
+  // Sube cada vez que la vista previa avisa que arrancó (también si se recarga): todo se vuelve a mandar.
+  const [cargas, setCargas] = useState(0);
+  const listo = cargas > 0;
 
   const enviar = (m: DistributiveOmit<MensajeAPrevia, 'origen'>) => marco.current?.contentWindow?.postMessage({ origen: ORIGEN_MENSAJE, ...m }, window.location.origin);
 
@@ -43,7 +45,7 @@ export function Marco({ dispositivo, ancho, alto, oscuro, filas, ir, editar, pas
     const alMensaje = (e: MessageEvent) => {
       if (e.source !== marco.current?.contentWindow || e.origin !== window.location.origin || !esMensajeDePrevia(e.data)) return;
       const m = e.data;
-      if (m.tipo === 'listo') setListo(true);
+      if (m.tipo === 'listo') setCargas((n) => n + 1);
       else if (m.tipo === 'ruta') alRuta(m.ruta);
       else if (m.tipo === 'paso') alPaso(m.paso);
       else if (m.tipo === 'toque') alToque(m.texto, m.ruta);
@@ -53,15 +55,19 @@ export function Marco({ dispositivo, ancho, alto, oscuro, filas, ir, editar, pas
   });
 
   // Cada cambio se manda cuando la vista previa ya avisó que está lista (y de nuevo si se recarga).
-  useEffect(() => { if (listo) enviar({ tipo: 'tema', oscuro }); }, [listo, oscuro]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (listo) enviar({ tipo: 'tema', oscuro }); }, [cargas, oscuro]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!listo) return;
-    const espera = setTimeout(() => enviar({ tipo: 'borrador', filas }), 250);
+    // El borrador va primero y el paso del recorrido después: si se agregó un paso, ya existe cuando se pide verlo.
+    const espera = setTimeout(() => {
+      enviar({ tipo: 'borrador', filas });
+      enviar({ tipo: 'recorrido', paso });
+    }, 250);
     return () => clearTimeout(espera);
-  }, [listo, filas]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (listo && ir) enviar({ tipo: 'ir', ruta: ir.ruta }); }, [listo, ir]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (listo) enviar({ tipo: 'editar', activo: editar }); }, [listo, editar]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (listo) enviar({ tipo: 'recorrido', paso }); }, [listo, paso]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [cargas, filas]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (listo && ir) enviar({ tipo: 'ir', ruta: ir.ruta }); }, [cargas, ir]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (listo) enviar({ tipo: 'editar', activo: editar }); }, [cargas, editar]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (listo) enviar({ tipo: 'recorrido', paso }); }, [cargas, paso]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const radioMarco = dispositivo === 'telefono' ? 44 : 28;
   return (
@@ -73,7 +79,6 @@ export function Marco({ dispositivo, ancho, alto, oscuro, filas, ir, editar, pas
             ref: marco,
             src: URL_VISTA,
             title: `Vista previa en ${TAMANOS[dispositivo].nombre.toLowerCase()}`,
-            onLoad: () => setListo(false),
             style: { width: aw, height: ah, border: 0, borderRadius: radioMarco - 12, background: '#fff', display: 'block' },
           })}
         </View>

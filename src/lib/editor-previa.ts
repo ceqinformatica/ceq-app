@@ -7,7 +7,8 @@
  * contiene a la vista previa y del mismo origen, y solo cambia textos de
  * pantalla en la copia de ejemplo; nunca toca la base.
  */
-import { FUNCIONES, TEXTOS, type AjustesApp } from './ajustes-app.ts';
+import { TEXTOS, type AjustesApp } from './ajustes-app.ts';
+import { pasosVisibles } from './recorrido.ts';
 import type { PasoEditable } from './recorrido-editable.ts';
 
 export const ORIGEN_MENSAJE = 'ceq-editor';
@@ -133,12 +134,6 @@ export function valoresDeTextos(a: Pick<AjustesApp, 'textos'>): Record<string, s
   return v;
 }
 
-/** Cantidad de cambios sin publicar, para el botón del editor. */
-export function contarCambios(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) !== JSON.stringify(b);
-}
-
-export const FUNCIONES_IDS = FUNCIONES.map((f) => f.id);
 
 /* ---------------- Pasos del recorrido: lista del editor vs. lista que ve la app ---------------- */
 
@@ -146,16 +141,16 @@ export const FUNCIONES_IDS = FUNCIONES.map((f) => f.id);
  * La app saltea el paso de Curie cuando el asistente está apagado: el número
  * de paso que ve la vista previa no es el de la lista del editor.
  */
-export function indiceVisible(pasos: readonly { id: string }[], i: number, asistenteActivo: boolean): number | null {
+export function indiceVisible(pasos: readonly { id: string; objetivo?: string }[], i: number, asistenteActivo: boolean): number | null {
   if (i < 0 || i >= pasos.length) return null;
-  const visibles = pasos.filter((p) => p.id !== 'curie' || asistenteActivo);
+  const visibles = pasosVisibles(pasos, asistenteActivo);
   const k = visibles.indexOf(pasos[i]);
   return k >= 0 ? k : null;
 }
 
 /** El inverso: de un número de paso de la vista previa al de la lista del editor. */
-export function indiceEditable(pasos: readonly { id: string }[], k: number, asistenteActivo: boolean): number | null {
-  const visibles = pasos.filter((p) => p.id !== 'curie' || asistenteActivo);
+export function indiceEditable(pasos: readonly { id: string; objetivo?: string }[], k: number, asistenteActivo: boolean): number | null {
+  const visibles = pasosVisibles(pasos, asistenteActivo);
   const paso = visibles[k];
   return paso ? pasos.indexOf(paso) : null;
 }

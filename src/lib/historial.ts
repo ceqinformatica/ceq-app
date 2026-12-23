@@ -15,7 +15,8 @@ export type CambioAdmin = {
 export const NOMBRE_CLAVE: Record<string, string> = {
   ajustes: 'Personalizar la app',
   glosario: 'Glosario',
-  recorrido: 'Recorrido de bienvenida',
+  recorrido: 'Recorrido de bienvenida (textos)',
+  recorrido_pasos: 'Recorrido de bienvenida (editor web)',
   carnet: 'Texto del carnet',
   contactos: 'Contactos y buzón',
   reglamento: 'Reglamento',

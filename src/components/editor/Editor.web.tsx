@@ -9,9 +9,10 @@ import { ajustesApp, type AjustesApp } from '../../lib/ajustes-app';
 import { erroresDelBorrador, filasDeBorrador, partesCambiadas, PASOS_ORIGINALES, valoresAGuardar, type Borrador } from '../../lib/editor-borrador';
 import { elementoDeTexto, indiceEditable, indiceVisible, valoresDeTextos } from '../../lib/editor-previa';
 import { textoError } from '../../lib/errores';
-import { aEditable } from '../../lib/recorrido-editable';
+import { aEditable, aPasoRecorrido } from '../../lib/recorrido-editable';
 import { fijarTextos, pasosRecorrido, recorridoPropioGuardado, versionRecorrido } from '../../lib/textos-app';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../../tema';
+import { supabase } from '../../lib/supabase';
 import { Boton, Mensaje } from '../ui';
 import { Marco, TAMANOS, type Dispositivo } from './Marco.web';
 import { PanelFunciones, PanelRecorrido, PanelRedes, PanelTextos } from './Paneles';
@@ -63,6 +64,7 @@ export default function Editor() {
   const [mensaje, setMensaje] = useState<{ tipo: 'error' | 'exito'; texto: string } | null>(null);
   const [zona, setZona] = useState({ ancho: 600, alto: 700 });
   const nIr = useRef(0);
+  const cerrarSesion = () => { supabase.auth.signOut().catch(() => {}); };
 
   const cargar = useCallback(async () => {
     setEstado('cargando');
@@ -95,7 +97,7 @@ export default function Editor() {
   }, [cambios.length]);
 
   const asistenteActivo = !borrador?.ajustes.apagadas.includes('asistente');
-  const pasoPrevia = seccion === 'recorrido' && borrador ? indiceVisible(borrador.pasos, pasoElegido, asistenteActivo) : null;
+  const pasoPrevia = seccion === 'recorrido' && borrador ? indiceVisible(borrador.pasos.map(aPasoRecorrido), pasoElegido, asistenteActivo) : null;
 
   const irA = (r: string) => setIr({ ruta: r, n: ++nIr.current });
   const elegirSeccion = (s: Seccion) => {
@@ -122,9 +124,9 @@ export default function Editor() {
 
   const alPasoDePrevia = (k: number | null) => {
     if (!borrador) return;
-    setPasoVisto(k == null ? null : indiceEditable(borrador.pasos, k, asistenteActivo));
+    setPasoVisto(k == null ? null : indiceEditable(borrador.pasos.map(aPasoRecorrido), k, asistenteActivo));
     if (k != null && seccion === 'recorrido') {
-      const i = indiceEditable(borrador.pasos, k, asistenteActivo);
+      const i = indiceEditable(borrador.pasos.map(aPasoRecorrido), k, asistenteActivo);
       if (i != null) setPasoElegido(i);
     }
   };
@@ -162,7 +164,7 @@ export default function Editor() {
       <View style={est.centro}>
         <Text style={est.titulo}>Esta herramienta es solo para el administrador original</Text>
         <Text style={est.sub}>Si necesitás cambiar algo, usá “Personalizar la app” en el panel del celular o pedíselo a quien administra.</Text>
-        <Boton texto="Volver al panel" variante="secundario" onPress={() => router.replace('/admin')} />
+        <Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" onPress={cerrarSesion} />
       </View>
     );
   }
@@ -171,6 +173,7 @@ export default function Editor() {
       <View style={est.centro}>
         <Mensaje texto={errorCarga ?? 'No se pudo cargar.'} />
         <Boton texto="Reintentar" icono="refresh" onPress={cargar} />
+        <Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" onPress={cerrarSesion} />
       </View>
     );
   }
@@ -179,7 +182,7 @@ export default function Editor() {
       <View style={est.centro}>
         <Text style={est.titulo}>Abrilo en una pantalla más grande</Text>
         <Text style={est.sub}>El editor necesita lugar para la vista previa, el formulario y el menú. Probá desde una compu o con el navegador a pantalla completa.</Text>
-        <Boton texto="Volver al panel" variante="secundario" onPress={() => router.replace('/admin')} />
+        <Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" onPress={cerrarSesion} />
       </View>
     );
   }
@@ -193,9 +196,6 @@ export default function Editor() {
     <View style={est.pagina}>
       {/* Barra de arriba */}
       <View style={est.barra}>
-        <Pressable onPress={() => router.replace('/admin')} accessibilityRole="button" accessibilityLabel="Volver al panel" style={est.botonRedondo}>
-          <Ionicons name="arrow-back" size={18} color={colores.marino} />
-        </Pressable>
         <Text style={est.barraTitulo}>Editor del Portal FCQ</Text>
         <View style={est.grupoBarra}>
           {(Object.keys(TAMANOS) as Dispositivo[]).map((d) => (
@@ -231,6 +231,7 @@ export default function Editor() {
           <View style={est.grupoBarra}>
             <Boton texto="Descartar" variante="suave" compacto deshabilitado={!hayCambios} onPress={() => setAccion('descartar')} />
             <Boton texto="Publicar" icono="cloud-upload-outline" compacto deshabilitado={!hayCambios || errores.length > 0} onPress={() => setAccion('publicar')} />
+            <Boton texto="Cerrar sesión" icono="log-out-outline" variante="fantasma" compacto onPress={cerrarSesion} />
           </View>
         )}
       </View>
@@ -292,9 +293,9 @@ export default function Editor() {
             <PanelRecorrido
               pasos={borrador.pasos}
               elegido={Math.min(pasoElegido, borrador.pasos.length - 1)}
-              onElegir={(i) => {
+              onElegir={(i, lista) => {
                 setPasoElegido(i);
-                const p = borrador.pasos[i];
+                const p = (lista ?? borrador.pasos)[i];
                 if (p?.pantalla != null) irA(['/', '/carrera', '/firma', '/agenda', '/ceq'][p.pantalla]);
               }}
               onCambio={(pasos) => poner({ pasos })}
