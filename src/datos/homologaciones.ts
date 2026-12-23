@@ -55,7 +55,7 @@ export async function guardarHomologacion(id: string | null, fila: HomologacionN
   if (id) {
     const { data, error } = await supabase.from('homologaciones').update(datos).eq('id', id).select('id');
     lanzar(error);
-    if (!data?.length) throw new Error('Esta homologación ya no existe o no tenés permiso para editarla.');
+    if (!data?.length) throw new Error('Esta fila ya no existe o no tenés permiso para editarla.');
     return id;
   }
   const { data: ultima } = await supabase.from('homologaciones').select('orden').eq('carrera', fila.carrera).order('orden', { ascending: false }).limit(1).maybeSingle();

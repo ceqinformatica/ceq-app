@@ -47,8 +47,11 @@ export default function Homologaciones() {
         </View>
         <Text style={s.filaDetalle}>{info.quees}</Text>
         <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>{info.comoSeResuelve}</Text>
-        <View style={{ marginTop: espacio.m }}>
+        <View style={{ marginTop: espacio.m, gap: espacio.s }}>
           <Boton texto={`Cómo se pide la ${info.titulo.toLowerCase()}`} icono="document-text-outline" variante="secundario" compacto onPress={() => router.push(`/tramite/clave:${info.tramite}`)} />
+          {tipo === 'homologacion' && (
+            <Boton texto="Calcular qué me reconocen si me cambio de plan" variante="suave" icono="calculator-outline" compacto onPress={() => router.push('/cambio-plan')} />
+          )}
         </View>
       </Tarjeta>
 
@@ -66,6 +69,9 @@ export default function Homologaciones() {
           {carrera && carreras.length === 1 && (
             <View style={{ flexDirection: 'row', marginBottom: espacio.m }}><Insignia texto={nombreCarrera(carrera)} color={colores.marino} fondo={fondos.celeste} /></View>
           )}
+          <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
+            Cuando figuran dos materias unidas con "y" (por ejemplo Física I y Física II), tenés que haber aprobado las dos, salvo que la "y" sea parte del nombre de una sola materia.
+          </Text>
           <Campo etiqueta="Buscar materia" value={busqueda} onChangeText={setBusqueda} placeholder="Ej.: Cálculo, Física" autoCorrect={false} limpiable />
           {!grupos.length ? (
             <EstadoVacio icono="search-outline" titulo="No encontramos esa materia" texto="Probá con otra palabra. Solo figuran las materias que la facultad reconoce." />

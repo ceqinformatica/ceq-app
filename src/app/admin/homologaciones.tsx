@@ -81,7 +81,7 @@ export default function HomologacionesAdmin() {
                         key={f.id}
                         icono="swap-horizontal-outline"
                         titulo={f.materia_origen}
-                        detalle={`se reconoce como ${f.materia_destino}${f.publicado ? '' : ' (oculta)'}`}
+                        detalle={`se reconoce como ${f.materia_destino}`}
                         derecha={f.publicado ? undefined : <Insignia texto="Oculta" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />}
                         onPress={() => router.push(`/admin/homologacion?id=${f.id}`)}
                         ultima={i === g.filas.length - 1}

@@ -103,7 +103,7 @@ export default function EditarHomologacion() {
         <Segmentado
           opciones={[{ valor: 'homologacion', texto: 'Homologación' }, { valor: 'convalidacion', texto: 'Convalidación' }]}
           valor={f.tipo}
-          onCambio={(t) => cambiar('tipo')(t)}
+          onCambio={(t) => setF((x) => (x.tipo === t ? x : { ...x, tipo: t, plan_origen: t === 'homologacion' ? '2018' : '', plan_destino: t === 'homologacion' ? '2026' : '2018' }))}
           estilo={{ marginBottom: espacio.m }}
         />
       )}
