@@ -656,7 +656,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   const importado = fila?.origen === 'extracto';
   const yaAprobo = otros.some((f) => !f.cursada_anterior && (f.tipo ?? 'final') === 'final' && f.nota != null && f.nota >= 2);
   // Dos aprobaciones en la misma cursada se contradicen: no se guarda la segunda (se corrige la que ya está).
-  const segundaAprobacion = yaAprobo && quePaso === 'nota' && nota != null && nota >= 2;
+  const filaYaAprobada = fila != null && (fila.tipo ?? 'final') === 'final' && fila.nota != null && fila.nota >= 2;
+  const segundaAprobacion = yaAprobo && !filaYaAprobada && quePaso === 'nota' && nota != null && nota >= 2;
   const valido = (quePaso !== 'nota' || valorValido) && fechaValida(fecha) && !(ocupado && esParcialEnFinales(ocupado)) && !pasaDeLlamados && !segundaAprobacion;
 
   const motivoNoGuardar = segundaAprobacion
