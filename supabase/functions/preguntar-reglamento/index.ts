@@ -88,6 +88,20 @@ async function usuarioDe(autorizacion: string | null): Promise<string | null> {
   return typeof u.id === 'string' && UUID.test(u.id) ? u.id : null;
 }
 
+/** ¿El token es de un administrador? Se consulta con el token de la persona para que es_admin() vea su sesión. */
+async function esAdmin(autorizacion: string | null): Promise<boolean> {
+  const token = /^Bearer\s+(\S+)$/i.exec(autorizacion ?? '')?.[1];
+  if (!token) return false;
+  const { url, clave } = config();
+  const r = await fetch(`${url}/rest/v1/rpc/es_admin`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(ESPERA_BASE_MS),
+    headers: { apikey: clave, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  return r.ok && (await r.text()).trim() === 'true';
+}
+
 const INSTRUCCIONES = [
   'Sos Curie, la asistente del Centro de Estudiantes de la Facultad de Ciencias Químicas (FCQ-UNA, Paraguay).',
   'Respondés preguntas de estudiantes usando ÚNICAMENTE los pasajes numerados que van entre <pasajes> y </pasajes>.',
@@ -224,6 +238,17 @@ Deno.serve(async (pedido) => {
     } catch {
       return responder(400, { mensaje: 'Pedido inválido' });
     }
+    // Prueba del respaldo, solo para administradores: una consulta fija, sin datos de nadie y sin gastar el cupo de los estudiantes.
+    if ((cuerpo as { probar_respaldo?: unknown } | null)?.probar_respaldo === true) {
+      if (!(await esAdmin(pedido.headers.get('authorization')))) return responder(403, { mensaje: 'Solo para administradores.' });
+      const respaldo = proveedores().find((p) => p.nombre === 'respaldo');
+      if (!respaldo) return responder(200, { estado: 'prueba', respaldo: 'sin_configurar' });
+      const prueba: Fuente[] = [{ n: 1, titulo: 'Prueba', url: null, texto: 'El servicio de respaldo de Curie está funcionando.' }];
+      const r = await consultarIa(respaldo, 'Respondé si el servicio de respaldo funciona.', prueba, null, 15_000);
+      // `respondio`: el proveedor contestó (aunque la revisión de citas haya descartado el texto); `motivo` dice qué pasó.
+      return responder(200, { estado: 'prueba', respaldo: r.motivo, respondio: !noAtendio(r.motivo) });
+    }
+
     const bruta = (cuerpo as { pregunta?: unknown } | null)?.pregunta;
     const pregunta = typeof bruta === 'string' ? bruta.replace(/\s+/g, ' ').trim() : '';
     if (pregunta.length < MIN_PREGUNTA) return responder(400, { mensaje: 'Escribí tu pregunta con un poco más de detalle.' });
