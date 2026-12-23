@@ -20,6 +20,8 @@ import { funcionActiva } from '../lib/ajustes-app';
 import { conLimite } from '../lib/reintento';
 import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
 import { textoClasesHoy, textoProximoExamen } from '../lib/curie-agenda';
+import { cargarDatosCarrera } from '../datos/curie-datos';
+import { preguntaPersonal, resumenAcademico, textoMateriasCursando } from '../lib/curie-datos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
@@ -165,6 +167,12 @@ export default function Asistente() {
     setPensando(true);
     setFase('esperando');
     try {
+      if (personal === 'materias_cursando') {
+        if (!perfil?.plan_id) { resp({ texto: 'Todavía no elegiste tu plan de estudios. Elegilo desde tu perfil y te cuento qué materias llevás.', aviso: true }); return; }
+        const datos = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 20000);
+        resp({ texto: textoMateriasCursando(datos.materias), ir: { ruta: '/carrera', nombre: 'Mi carrera' } });
+        return;
+      }
       if (personal) {
         const agenda = await conLimite(cargarAgenda(perfil?.plan_id, perfil?.fin_clases), 20000);
         if (personal === 'clases_hoy') {
@@ -180,7 +188,17 @@ export default function Asistente() {
         resp({ texto: ajustes?.aviso?.trim() || 'El asistente está apagado por ahora, pero todavía puedo decirte tus clases de hoy, tu próximo examen o llevarte a una pantalla. Para lo demás, mirá la guía de trámites o consultá en Secretaría Académica.', aviso: true });
         return;
       }
-      const r = await preguntarAlAsistente(contextual);
+      // Solo si la pregunta es sobre su situación se manda un resumen de sus materias (sin nombre ni cédula).
+      let contexto: string | null = null;
+      if (perfil?.plan_id && preguntaPersonal(limpia)) {
+        try {
+          const datos = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 15000);
+          contexto = resumenAcademico(datos.carrera, datos.plan, datos.materias, datos.promedio);
+        } catch {
+          contexto = null; // sin sus datos igual responde con los reglamentos
+        }
+      }
+      const r = await preguntarAlAsistente(contextual, contexto);
       // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.
       if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {
@@ -257,7 +275,7 @@ export default function Asistente() {
       {(
         <View style={[e.barra, { paddingBottom: teclado ? espacio.m : Math.max(insets.bottom, espacio.m) }]}>
           <Text style={e.privacidad} numberOfLines={teclado ? 1 : undefined}>
-            Para redactar la respuesta, tu pregunta (y la anterior, si repreguntás) se envía sin tu nombre a Cloudflare, el servicio de IA que usa el CEQ, que puede conservarla según sus términos. No escribas datos personales: ni cédula, ni notas, ni teléfono. Ante la duda, confirmalo en Secretaría Académica.
+            Para redactar la respuesta, tu pregunta (y la anterior, si repreguntás) se envía sin tu nombre a un servicio de inteligencia artificial externo: Cloudflare o, si ese no responde, Groq. Pueden conservarla según sus términos. Si preguntás por tu situación, también se envía un resumen de tus materias, estados y notas, sin tu nombre, cédula ni correo. No escribas datos personales. Ante la duda, confirmalo en Secretaría Académica.
           </Text>
           {error ? <Text style={e.error} accessibilityLiveRegion="polite">{error}</Text> : null}
           <View style={e.entrada}>

@@ -84,7 +84,7 @@ const CEQ_COMPLETO =
 
 export const PRIVACIDAD: DocumentoLegal = {
   titulo: 'Política de privacidad',
-  version: '1.2',
+  version: '1.3',
   actualizado: '23 de diciembre de 2026',
   revisado: false,
   intro:
@@ -115,7 +115,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { titulo: 'Solicitud de carnet', texto: 'si el Usuario solicita su carnet desde la App, el nombre, la cédula, la vigencia y la foto del carnet físico que envía para su revisión por el CEQ. La foto se conserva hasta que el Usuario elimine su cuenta.' },
             { titulo: 'Extracto de notas', texto: 'si el Usuario importa su extracto de notas, el archivo se lee una sola vez en su celular para cargar sus materias y no se guarda.' },
             { titulo: 'Notificaciones', texto: 'si el Usuario las activa, un identificador de su celular para enviarle avisos y recordatorios. Este identificador se borra al cerrar sesión o al eliminar la cuenta, salvo una copia en el registro de envíos recientes, que se borra automáticamente a los dos (2) días.' },
-            { titulo: 'Consultas al asistente de reglamentos', texto: 'la pregunta que el Usuario escribe (y la anterior, si repregunta) se envía, sin su nombre, a un servicio externo de inteligencia artificial para redactar la respuesta y el CEQ no la guarda en sus servidores; la conversación con el asistente (preguntas y respuestas, hasta los últimos 40 mensajes) queda solo en el celular del Usuario, separada por cuenta, y se borra con el botón de la papelera del chat, al cerrar sesión o al eliminar la cuenta; el CEQ solo registra la cuenta y la hora de cada consulta, para limitar cuántas se pueden hacer por día, y lo borra a los noventa (90) días.' },
+            { titulo: 'Consultas al asistente de reglamentos', texto: 'la pregunta que el Usuario escribe (y la anterior, si repregunta) se envía, sin su nombre, a un servicio externo de inteligencia artificial para redactar la respuesta y, cuando la pregunta es sobre su situación académica, también un resumen de sus materias con su estado y sus notas, sin nombre, cédula ni correo; el CEQ no guarda ni la pregunta ni el resumen en sus servidores; la conversación con el asistente (preguntas y respuestas, hasta los últimos 40 mensajes) queda solo en el celular del Usuario, separada por cuenta, y se borra con el botón de la papelera del chat, al cerrar sesión o al eliminar la cuenta; el CEQ solo registra la cuenta y la hora de cada consulta, para limitar cuántas se pueden hacer por día, y lo borra a los noventa (90) días.' },
             { titulo: 'Sugerencias y encuestas', texto: 'el texto de las sugerencias que envíe el Usuario y su voto en las encuestas.' },
           ],
         },
@@ -149,7 +149,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { titulo: 'Supabase', texto: 'almacenamiento de los datos de la App, con acceso protegido por usuario.' },
             { titulo: 'Google o Microsoft', texto: 'inicio de sesión, cuando el Usuario ingresa con esas cuentas.' },
             { titulo: 'Expo', texto: 'envío de notificaciones, que entrega a través de Google (Android) o Apple (iPhone).' },
-            { titulo: 'Servicio de inteligencia artificial', texto: 'asistente de reglamentos: la pregunta que el Usuario escribe (y la anterior, si repregunta) se envía, sin su nombre, a un servicio externo para redactar la respuesta, y ese servicio puede conservarla según sus propios términos. El Usuario no debe escribir datos personales. El CEQ solo guarda en sus servidores cuántas consultas hace cada cuenta por día (no la pregunta) y borra ese registro a los 90 días. El historial del chat se guarda únicamente en el celular del Usuario.' },
+            { titulo: 'Servicios de inteligencia artificial (Cloudflare y, como respaldo, Groq)', texto: 'asistente Curie: se envía, sin su nombre, la pregunta del Usuario (y la anterior, si repregunta) y, cuando la pregunta es sobre su situación académica, un resumen de sus materias con su estado y sus notas, sin nombre, cédula ni correo. Esos servicios pueden conservarlo según sus propios términos. El Usuario no debe escribir datos personales. El CEQ solo guarda en sus servidores cuántas consultas hace cada cuenta por día (no la pregunta) y borra ese registro a los 90 días. El historial del chat se guarda únicamente en el celular del Usuario.' },
             { titulo: 'Brevo', texto: 'envío de los correos de la App, como la confirmación de la cuenta, la recuperación de la contraseña o la recuperación del PIN.' },
           ],
         },
