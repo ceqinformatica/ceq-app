@@ -4,11 +4,12 @@
 //
 // Cómo funciona:
 //   1. Verifica la sesión del estudiante (header Authorization).
-//   2. Busca en la base los pasajes que más se parecen a la pregunta
+//   2. Pide el turno (asistente_turno): apagado desde el panel y topes de
+//      consultas por persona y por día. Se pide ANTES de buscar, así nadie carga
+//      la base con búsquedas sin gastar cupo.
+//   3. Busca en la base los pasajes que más se parecen a la pregunta
 //      (asistente_buscar). Si no hay ninguno, responde que no lo encontró y NO
 //      llama a la IA: así no se inventa nada.
-//   3. Pide el turno (asistente_turno): apagado desde el panel y topes de
-//      consultas por persona y por día.
 //   4. Si hay clave de IA, le manda a un modelo SOLO esos pasajes y la pregunta;
 //      la respuesta cita los pasajes con [1], [2]… Si la IA falla o no está
 //      configurada, devuelve los pasajes tal cual ("extractos"): sigue siendo útil.
@@ -82,7 +83,7 @@ async function usuarioDe(autorizacion: string | null): Promise<string | null> {
 }
 
 const INSTRUCCIONES = [
-  'Sos el asistente del Centro de Estudiantes de la Facultad de Ciencias Químicas (FCQ-UNA, Paraguay).',
+  'Sos Curie, la asistente del Centro de Estudiantes de la Facultad de Ciencias Químicas (FCQ-UNA, Paraguay).',
   'Respondés preguntas de estudiantes usando ÚNICAMENTE los pasajes numerados que van entre <pasajes> y </pasajes>.',
   'Reglas:',
   '- Si la respuesta no está en los pasajes, decí que no la encontraste en los reglamentos cargados y sugerí consultar en Secretaría Académica o al CEQ. No completes con conocimiento propio.',
@@ -153,14 +154,23 @@ Deno.serve(async (pedido) => {
     if (pregunta.length < MIN_PREGUNTA) return responder(400, { mensaje: 'Escribí tu pregunta con un poco más de detalle.' });
     if (pregunta.length > MAX_PREGUNTA) return responder(400, { mensaje: `La pregunta es muy larga (máximo ${MAX_PREGUNTA} letras).` });
 
-    const encontrados = ((await rpc('asistente_buscar', { p_pregunta: pregunta, p_limite: MAX_PASAJES })) as Pasaje[] | null) ?? [];
-    if (!encontrados.length) return responder(200, { estado: 'sin_resultados', fuentes: [] });
-
     const turno = await rpc('asistente_turno', { p_usuario: usuario });
     if (turno !== 'ok') return responder(200, { estado: String(turno), fuentes: [] });
 
+    let encontrados: Pasaje[];
+    try {
+      encontrados = ((await rpc('asistente_buscar', { p_pregunta: pregunta, p_limite: MAX_PASAJES })) as Pasaje[] | null) ?? [];
+    } catch (e) {
+      // Si la búsqueda falla, la persona no recibió nada: el turno se le devuelve.
+      await rpc('asistente_devolver_turno', { p_usuario: usuario }).catch(() => {});
+      throw e;
+    }
+    if (!encontrados.length) return responder(200, { estado: 'sin_resultados', fuentes: [] });
+
     const fuentes: Fuente[] = encontrados.map((p, i) => ({ n: i + 1, titulo: p.doc_titulo, url: p.doc_url, texto: p.doc_texto }));
     const texto = await preguntarALaIa(pregunta, fuentes);
+    // Con la IA configurada pero caída, la consulta no se descuenta (solo recibe extractos).
+    if (!texto && Deno.env.get('IA_CLAVE')) await rpc('asistente_devolver_turno', { p_usuario: usuario }).catch(() => {});
     return responder(200, { estado: 'ok', modo: texto ? 'ia' : 'extractos', respuesta: texto, fuentes });
   } catch (e) {
     console.error('preguntar-reglamento', e instanceof Error ? e.message : e);

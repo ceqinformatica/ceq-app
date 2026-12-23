@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ResultadoFirma, Semaforo } from '../lib/firma';
 import type { EstadoMateria } from '../lib/progreso';
-import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../tema';
+import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, } from '../tema';
 import { Segmentado, Insignia, type NombreIcono } from './ui';
 import { PressableAnimado, useAparecer, usePresion, vibrar } from './movimiento';
 

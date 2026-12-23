@@ -14,7 +14,7 @@ import { useHuecoBarraPestanas } from './BarraPestanas';
 import { usePathname } from 'expo-router';
 import { funcionActiva } from '../lib/ajustes-app';
 import { IconoCurie } from './IconoCurie';
-import { esPestana, ALTO_BOTON_PASTEUR, mostrarBotonPasteur } from '../lib/pasteur';
+import { esPestana, ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
 import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
 import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
@@ -98,8 +98,8 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
   // El acceso flotante a Curie queda encima del final de la pantalla: se deja su alto para poder llevar lo último por encima.
   const ruta = usePathname();
-  const conBoton = scroll && !esPestana(ruta) && mostrarBotonPasteur(ruta) && funcionActiva('asistente');
-  const extraBoton = conBoton ? ALTO_BOTON_PASTEUR : 0;
+  const conBoton = scroll && !esPestana(ruta) && mostrarBotonCurie(ruta) && funcionActiva('asistente');
+  const extraBoton = conBoton ? ALTO_BOTON_CURIE : 0;
   const finalLibre = huecoBarra > 0 ? { paddingBottom: huecoBarra + (scroll ? espacio.xl : espacio.s) + extraBoton } : conBoton ? { paddingBottom: espacio.xxxl + espacio.xl + extraBoton } : null;
   const contenido = <View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre]}>{children}</View>;
   // Con CabeceraMarca, la barra "Portal FCQ" queda fija arriba y el resto se desplaza.
@@ -169,7 +169,7 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
           <View style={s.cabeceraLogo}>
             <Image source={logoCeq} style={{ width: 34, height: 34, tintColor: oscuro ? colores.marinoOscuro : undefined }} accessibilityLabel="Logo del CEQ" />
           </View>
-          <Text style={s.cabeceraMarca} numberOfLines={1}>Portal FCQ</Text>
+          <Text style={s.cabeceraMarca} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Portal FCQ</Text>
           {!derecha && <Text style={s.cabeceraMarcaSub} numberOfLines={1}>· UNA</Text>}
         </View>
         {derecha || !sinPerfil ? (
@@ -851,9 +851,9 @@ export const s = crearEstilos(() => ({
   filaDetalle: { fontFamily: fuentes.regular, fontSize: 13, lineHeight: 18, letterSpacing: -0.05, color: colores.textoSuave },
 
   boton: { minHeight: 50, borderRadius: radio.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio.xl, marginTop: espacio.s },
-  botonCompacto: { minHeight: 36, paddingHorizontal: espacio.l, marginTop: 0 },
+  botonCompacto: { minHeight: 44, paddingHorizontal: espacio.l, marginTop: 0 },
   botonTexto: { fontFamily: fuentes.semibold, fontSize: 17, letterSpacing: -0.35 },
-  botonIcono: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  botonIcono: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   flotante: {
     position: 'absolute', right: espacio.l, bottom: espacio.l, flexDirection: 'row', alignItems: 'center', gap: espacio.s,
     backgroundColor: fondos.marino, paddingHorizontal: espacio.l, height: 52, borderRadius: radio.pill, ...sombras.fuerte,
@@ -878,7 +878,7 @@ export const s = crearEstilos(() => ({
   radioPunto: { width: 10, height: 10, borderRadius: 5, backgroundColor: colores.marino },
 
   chip: {
-    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: espacio.m + 2, height: 32, borderRadius: radio.pill,
+    flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: espacio.m + 2, minHeight: 40, paddingVertical: 6, borderRadius: radio.pill,
     backgroundColor: fondos.relleno,
   },
   chipTexto: { fontFamily: fuentes.semibold, fontSize: 14, letterSpacing: -0.15, color: colores.texto },

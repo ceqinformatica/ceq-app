@@ -2,7 +2,7 @@ import { router, usePathname } from 'expo-router';
 import { Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { funcionActiva } from '../lib/ajustes-app';
-import { esPestana, mostrarBotonPasteur, NOMBRE_ASISTENTE } from '../lib/pasteur';
+import { esPestana, mostrarBotonCurie, NOMBRE_ASISTENTE } from '../lib/curie';
 import { useTema } from '../context/TemaProvider';
 import { colores, espacio, fondos, sombras } from '../tema';
 import { IconoCurie } from './IconoCurie';
@@ -11,11 +11,11 @@ import { IconoCurie } from './IconoCurie';
  * Acceso flotante a Curie en las pantallas secundarias (con sesión iniciada y carrera elegida).
  * En las cinco pestañas principales el acceso está en la cabecera (BarraPortal).
  */
-export function BotonPasteur() {
+export function BotonCurie() {
   useTema();
   const ruta = usePathname();
   const insets = useSafeAreaInsets();
-  if (esPestana(ruta) || !mostrarBotonPasteur(ruta) || !funcionActiva('asistente')) return null;
+  if (esPestana(ruta) || !mostrarBotonCurie(ruta) || !funcionActiva('asistente')) return null;
   return (
     <Pressable
       onPress={() => router.push('/asistente')}

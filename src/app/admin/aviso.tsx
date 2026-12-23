@@ -54,7 +54,7 @@ export default function EditarAviso() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    cargarCarreras().then(setCarreras).catch(() => {});
+    cargarCarreras().then(setCarreras).catch(() => setError('No se pudieron cargar las carreras. Salí y volvé a entrar antes de publicar: sin la lista no se puede elegir a quién le llega.'));
   }, []);
 
   useEffect(() => {
@@ -72,6 +72,8 @@ export default function EditarAviso() {
         setNotificar(a.notificar);
         setVisible(a.publicado);
         setNotif(await notificacionDeAviso(a.id));
+      } else {
+        setError('Este aviso ya no existe: otro administrador lo borró. Volvé a la lista.');
       }
     })()
       .catch((e) => setError(textoError(e, 'No se pudo cargar el aviso.')))
@@ -129,7 +131,7 @@ export default function EditarAviso() {
 
   const borrar = async () => {
     if (!id) return;
-    if (!confirmarBorrar) return setConfirmarBorrar(true);
+    setConfirmarBorrar(false);
     setGuardando(true);
     try {
       await borrarAviso(id);
@@ -173,7 +175,7 @@ export default function EditarAviso() {
       />
       <EditorAviso bloques={bloques} onCambio={setBloques} onError={setError} onOcupado={setSubiendoFoto} />
 
-      <SelectorCarrera carreras={carreras} valor={carrera} onCambio={setCarrera} mostrarAlcance={notificar} />
+      <SelectorCarrera carreras={carreras} valor={carrera} onCambio={setCarrera} mostrarAlcance={notificar && !sinReenvio} />
 
       <Seccion>Cuándo se publica</Seccion>
       <SelectorCuando valor={cuando} onCambio={setCuando} textoAhora={editando && yaPublicado ? 'Ya publicado' : 'Ahora'} />
@@ -218,7 +220,7 @@ export default function EditarAviso() {
           setConfirmarPublicar(true);
         }}
         cargando={guardando}
-        deshabilitado={subiendoFoto}
+        deshabilitado={subiendoFoto || (editando && !original)}
       />
       <Confirmacion
         visible={confirmarPublicar}
@@ -232,8 +234,18 @@ export default function EditarAviso() {
       />
       {editando && (
         <>
-          {confirmarBorrar && <Mensaje texto="¿Seguro? El aviso desaparece de la app para todos. Tocá de nuevo para borrarlo." />}
-          <Boton texto={confirmarBorrar ? 'Sí, borrar' : 'Borrar aviso'} variante="peligro" icono="trash-outline" onPress={borrar} deshabilitado={guardando} estilo={{ marginTop: espacio.m }} />
+          <Boton texto="Borrar aviso" variante="peligro" icono="trash-outline" onPress={() => setConfirmarBorrar(true)} deshabilitado={guardando} estilo={{ marginTop: espacio.m }} />
+          <Confirmacion
+            visible={confirmarBorrar}
+            titulo="¿Borrar este aviso?"
+            detalle="El aviso desaparece de la app para todos. No se puede deshacer."
+            textoBoton="Sí, borrar"
+            icono="trash-outline"
+            tono="peligro"
+            cargando={guardando}
+            onConfirmar={() => void borrar()}
+            onCancelar={() => setConfirmarBorrar(false)}
+          />
         </>
       )}
       <Text style={{ height: espacio.xl }} />

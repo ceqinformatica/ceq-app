@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { FormRegla, Interruptor } from '../../components/admin-catalogo';
-import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Hoja, Mensaje, Opcion, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../../components/ui';
+import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Hoja, Mensaje, Opcion, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { borrarMateria, cargarPlanAdmin, guardarMateria, type PlanAdmin } from '../../datos/catalogo-admin';
 import { usarDatos } from '../../datos/usarDatos';
 import {

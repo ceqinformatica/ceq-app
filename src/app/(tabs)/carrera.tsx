@@ -16,7 +16,7 @@ import { useSesion } from '../../context/SesionProvider';
 import { cargarMalla, deshacerCursando, guardarEstadosEnBloque, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { promedios } from '../../lib/finales';
-import { aprobadasConCorrelativasPendientes, calcularProgreso, elegiblesParaCursar, requisitosFaltantes, textoCorrelativasPendientes } from '../../lib/progreso';
+import { aprobadasConCorrelativasPendientes, calcularProgreso, materiasContadas, elegiblesParaCursar, requisitosFaltantes, textoCorrelativasPendientes } from '../../lib/progreso';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
@@ -349,7 +349,7 @@ export default function Carrera() {
               <View style={{flex:1,gap:6}}>
                 <Text style={s.filaDetalle}>Promedio con aplazos</Text>
                 <Text style={{fontFamily:fuentes.bold,fontSize:32,color:colores.texto,letterSpacing:-1}}>{nota(vista.promedio)}</Text>
-                <Text style={s.filaDetalle}>{vista.progreso.obligatoriasAprobadas}/{vista.progreso.obligatoriasTotales} obligatorias · {vista.cursando} en curso</Text>
+                <Text style={s.filaDetalle}>{materiasContadas(vista.progreso).aprobadas}/{materiasContadas(vista.progreso).total} materias aprobadas · {vista.cursando} en curso</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colores.marino}/>
             </View>

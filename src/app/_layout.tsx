@@ -11,7 +11,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { EntradaPortal, InicioVisible } from '../components/EntradaPortal';
 import { Bloqueo } from '../components/Bloqueo';
 import { Recorrido } from '../components/Recorrido';
-import { BotonPasteur } from '../components/BotonPasteur';
+import { BotonCurie } from '../components/BotonCurie';
 import { Arranque, ArranqueActivo } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
@@ -208,7 +208,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     </InicioVisible.Provider>
     {/* Ventanitas de bienvenida: la primera vez que la cuenta entra (o al pedirlo desde el perfil). */}
     {conCarrera && <Recorrido />}
-    {sesion && conCarrera && arranqueVisto && !revelando && !perfilPendiente && <BotonPasteur />}
+    {sesion && conCarrera && arranqueVisto && !revelando && !perfilPendiente && <BotonCurie />}
     {!arranqueVisto && carga}
     {sesion && arranqueVisto && (revelando || perfilPendiente) && (
       <EntradaPortal esperando={perfilPendiente || (conCarrera && !inicioVisible)} terminar={terminar} />

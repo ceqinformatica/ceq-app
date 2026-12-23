@@ -119,7 +119,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
   const valido =
     nombre.trim().length > 0 &&
     (rendida !== 'si' ||
-      (modo === 'porcentaje' ? num(porcentaje) != null && num(porcentaje)! >= 0 && num(porcentaje)! <= 100 : num(obtenido) != null && num(total) != null && num(total)! > 0 && num(obtenido)! <= num(total)!));
+      (modo === 'porcentaje' ? Number.isFinite(num(porcentaje)) && num(porcentaje)! >= 0 && num(porcentaje)! <= 100 : Number.isFinite(num(obtenido)) && Number.isFinite(num(total)) && num(total)! > 0 && num(obtenido)! >= 0 && num(obtenido)! <= num(total)!));
 
   const vistaPrevia = modo === 'puntaje' && num(obtenido) != null && num(total) ? (num(obtenido)! / num(total)!) * 100 : null;
 

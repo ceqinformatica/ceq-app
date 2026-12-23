@@ -184,7 +184,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
   const grupos = useMemo(() => agruparPorSemestre(historial, nivel), [historial, nivel]);
 
   const titulo = aprobada
-    ? 'Materia aprobada'
+    ? 'Mis finales'
     : recursar
       ? 'Recursada pendiente'
       : porConfirmar
@@ -310,10 +310,10 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
           <Enlace ancho texto="Me confirmaron que venció: volver a cursar" onPress={() => setHojaRecursar('obligatoria')} />
         </>
       )}
-      {recursar && <Boton texto="Recursar materia" onPress={() => setHojaRecursar('obligatoria')} estilo={{ marginTop: espacio.m }} />}
+      {recursar && !errorCarga && <Boton texto="Recursar materia" onPress={() => setHojaRecursar('obligatoria')} estilo={{ marginTop: espacio.m }} />}
       {msg && <Mensaje texto={msg.texto} tipo={msg.tipo} />}
 
-      {!aprobada && !recursar && pendiente && <Boton texto="Completar nota" icono="create-outline" onPress={() => setHoja({ fila: pendiente })} estilo={{ marginTop: espacio.m }} />}
+      {!aprobada && !recursar && !errorCarga && pendiente && <Boton texto="Completar nota" icono="create-outline" onPress={() => setHoja({ fila: pendiente })} estilo={{ marginTop: espacio.m }} />}
       {actualizando && todos != null && !errorCarga && !aprobada && !recursar && !pendiente && (
         <Text style={[s.filaDetalle, { marginTop: espacio.m }]} accessibilityLiveRegion="polite">{sinConexion ? 'Sin conexión: lo que ves es de antes de tu último cambio. Cuando vuelva la red vas a poder registrar.' : 'Actualizando tus datos… En un momento podés registrar.'}</Text>
       )}
@@ -338,7 +338,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
                 ultima={i === g.filas.length - 1}
                 conLinea={i < g.filas.length - 1}
                 // El Recu y la Regu se cambian desde Parciales.
-                onPress={() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : router.push(`/firma/${materiaId}`)) : setHoja({ fila: f }))}
+                onPress={() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : router.push(`/firma/${materiaId}`)) : errorCarga ? undefined : setHoja({ fila: f }))}
               />
             ))}
           </Tarjeta>
@@ -654,10 +654,14 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   const otros = finales.filter((f) => f.id !== fila?.id && f.id !== ocupado?.id);
   const pasaDeLlamados = quePaso !== 'ausente' && (sinUbicar ? otros.filter((f) => !f.cursada_anterior && esFinalRendido(f.tipo)).length : llamadosUsados(otros)) + 1 > LLAMADOS_POR_MATERIA;
   const importado = fila?.origen === 'extracto';
-  const yaAprobo = otros.some((f) => (f.tipo ?? 'final') === 'final' && f.nota != null && f.nota >= 2);
-  const valido = (quePaso !== 'nota' || valorValido) && fechaValida(fecha) && !(ocupado && esParcialEnFinales(ocupado)) && !pasaDeLlamados;
+  const yaAprobo = otros.some((f) => !f.cursada_anterior && (f.tipo ?? 'final') === 'final' && f.nota != null && f.nota >= 2);
+  // Dos aprobaciones en la misma cursada se contradicen: no se guarda la segunda (se corrige la que ya está).
+  const segundaAprobacion = yaAprobo && quePaso === 'nota' && nota != null && nota >= 2;
+  const valido = (quePaso !== 'nota' || valorValido) && fechaValida(fecha) && !(ocupado && esParcialEnFinales(ocupado)) && !pasaDeLlamados && !segundaAprobacion;
 
-  const motivoNoGuardar = quePaso === 'nota' && !valorValido
+  const motivoNoGuardar = segundaAprobacion
+    ? 'Esta materia ya tiene una nota aprobada. Corregí esa nota en el historial en lugar de cargar otra.'
+    : quePaso === 'nota' && !valorValido
     ? (conPorcentaje ? 'Escribí tu porcentaje del final (0 a 100) para guardar.' : 'Escribí tu nota (1 a 5) para guardar.')
     : null;
 
@@ -878,7 +882,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
         estilo={{ marginTop: espacio.m }}
       />
       {pasaDeLlamados && <Mensaje texto={`Ya registraste los ${LLAMADOS_POR_MATERIA} finales de esta cursada (en semestre normal u opuesto son los mismos). Si uno está mal, corregilo o eliminalo.`} />}
-      {yaAprobo && quePaso !== 'ausente' && <Mensaje tipo="info" texto="Ya tenés un final aprobado en esta materia. ¿Seguro que rendiste este?" />}
+      {yaAprobo && quePaso !== 'ausente' && <Mensaje tipo={segundaAprobacion ? 'error' : 'info'} texto={segundaAprobacion ? 'Ya tenés un final aprobado en esta materia: no se puede cargar otra aprobación. Corregí la que ya está.' : 'Ya tenés un final aprobado en esta materia. ¿Seguro que rendiste este?'} />}
       {!sinUbicar && puedeNoRecordar && <Enlace ancho icono="help-circle-outline" texto="No recuerdo el semestre o el llamado" onPress={() => setNoRecuerdo(true)} />}
       <Mensaje texto={error} />
       {importado && fila?.llamado == null && (

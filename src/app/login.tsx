@@ -15,7 +15,7 @@ import { entrarConCorreo, entrarConGoogle, entrarConMicrosoft, pedirRecuperarCla
 import { CORREO_SIN_CONFIRMAR } from '../lib/errores-acceso';
 import { CLAVE_MINIMA, correoValido } from '../lib/recuperacion';
 import { supabaseConfigurado } from '../lib/supabase';
-import { colores, crearEstilos, espacio, fondos, fuentes } from '../tema';
+import { colores, crearEstilos, espacio, fuentes } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
 const ENTRAR_CON: Record<Proveedor, () => Promise<string | null>> = { google: entrarConGoogle, microsoft: entrarConMicrosoft };

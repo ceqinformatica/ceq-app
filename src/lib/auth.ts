@@ -321,14 +321,24 @@ async function cerrarGoogleNativo() {
   }
 }
 
-/** Borra del almacenamiento las fotos de carnet de la cuenta (carpeta con su id). */
+/**
+ * Borra del almacenamiento las fotos de carnet de la cuenta (carpeta con su id), de a tandas hasta
+ * vaciarla. Si algo falla, lanza el error: la cuenta no se borra con fotos personales sin borrar.
+ */
 async function borrarFotosPropias() {
   const { data } = await supabase.auth.getUser();
   const uid = data.user?.id;
   if (!uid) return;
   for (const bucket of ['carnets', 'solicitudes-carnet']) {
-    const { data: archivos } = await supabase.storage.from(bucket).list(uid, { limit: 100 });
-    if (archivos?.length) await supabase.storage.from(bucket).remove(archivos.map((a) => `${uid}/${a.name}`));
+    // Tope de vueltas por seguridad (50 tandas de 100 archivos).
+    for (let vuelta = 0; vuelta < 50; vuelta++) {
+      const { data: archivos, error } = await supabase.storage.from(bucket).list(uid, { limit: 100 });
+      if (error) throw error;
+      if (!archivos?.length) break;
+      const { error: errorBorrar } = await supabase.storage.from(bucket).remove(archivos.map((a) => `${uid}/${a.name}`));
+      if (errorBorrar) throw errorBorrar;
+      if (archivos.length < 100) break;
+    }
   }
 }
 
@@ -338,7 +348,12 @@ async function borrarFotosPropias() {
  */
 export async function eliminarCuenta(): Promise<string | null> {
   // Las fotos del carnet (dos buckets privados) se borran antes: después ya no hay sesión para hacerlo.
-  await borrarFotosPropias().catch(() => {});
+  // Si no se pueden borrar, la cuenta queda como estaba y se avisa (se puede volver a intentar).
+  try {
+    await borrarFotosPropias();
+  } catch {
+    return `No se pudieron borrar tus fotos del carnet. Revisá tu conexión y probá de nuevo, o escribí a ${CORREO_CONTACTO}.`;
+  }
   // Los celulares registrados se borran en cascada con la cuenta.
   const { error } = await supabase.rpc('eliminar_mi_cuenta');
   if (error) return `No se pudo borrar la cuenta. Probá de nuevo o escribí a ${CORREO_CONTACTO}.`;

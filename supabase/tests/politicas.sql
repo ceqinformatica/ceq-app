@@ -412,6 +412,7 @@ select pg_temp.debe_ser('Ana no edita documentos', pg_temp.filas($q$update publi
 select pg_temp.debe_ser('Ana no borra documentos', pg_temp.filas($q$delete from public.asistente_documentos$q$), 0);
 select pg_temp.debe_ser('Ana no edita los ajustes', pg_temp.filas($q$update public.asistente_ajustes set activo = false$q$), 0);
 select pg_temp.debe_fallar('Ana no puede pedir un turno', $$select public.asistente_turno('00000000-0000-0000-0000-00000000000a')$$);
+select pg_temp.debe_fallar('Ana no puede devolver turnos', $$select public.asistente_devolver_turno('00000000-0000-0000-0000-00000000000a')$$);
 select pg_temp.debe_fallar('Ana no puede buscar pasajes a mano', $$select * from public.asistente_buscar('firma')$$);
 select pg_temp.debe_fallar('Ana no ve el resumen del asistente', 'select public.asistente_resumen()');
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
@@ -541,6 +542,9 @@ update public.asistente_ajustes set limite_usuario = 2, limite_total = 3;
 select pg_temp.debe_ser('turno 1', (public.asistente_turno('00000000-0000-0000-0000-00000000000a') = 'ok')::int, 1);
 select pg_temp.debe_ser('turno 2', (public.asistente_turno('00000000-0000-0000-0000-00000000000a') = 'ok')::int, 1);
 select pg_temp.debe_ser('tope diario por persona', (public.asistente_turno('00000000-0000-0000-0000-00000000000a') = 'limite_usuario')::int, 1);
+select public.asistente_devolver_turno('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('turno devuelto: vuelve a haber cupo', (public.asistente_turno('00000000-0000-0000-0000-00000000000a') = 'ok')::int, 1);
+select pg_temp.debe_ser('y otra vez el tope', (public.asistente_turno('00000000-0000-0000-0000-00000000000a') = 'limite_usuario')::int, 1);
 select pg_temp.debe_ser('otra persona sigue', (public.asistente_turno('00000000-0000-0000-0000-00000000000b') = 'ok')::int, 1);
 select pg_temp.debe_ser('tope diario total', (public.asistente_turno('00000000-0000-0000-0000-0000000000ad') = 'limite_total')::int, 1);
 update public.asistente_ajustes set activo = false;
