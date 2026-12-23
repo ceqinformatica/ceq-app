@@ -100,13 +100,16 @@ async function entrarConNavegador(proveedor: Proveedor): Promise<string | null> 
     provider: proveedor === 'microsoft' ? 'azure' : 'google',
     options: {
       redirectTo,
-      skipBrowserRedirect: true,
+      // En la web el navegador bloquea la ventana emergente: se navega en la misma pestaña.
+      skipBrowserRedirect: Platform.OS !== 'web',
       // Microsoft necesita el permiso "email" para dar el correo de la cuenta.
       scopes: proveedor === 'microsoft' ? 'email' : undefined,
       queryParams: { prompt: 'select_account' },
     },
   });
   if (error || !data?.url) return traducirErrorProveedor(error?.message, proveedor);
+  // En la web la página ya se fue al proveedor; al volver, auth/callback canjea el código.
+  if (Platform.OS === 'web') return null;
 
   const resultado = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
   if (resultado.type !== 'success') return resultado.type === 'cancel' || resultado.type === 'dismiss' ? null : 'Se interrumpió el inicio de sesión.';
