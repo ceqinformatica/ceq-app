@@ -14,22 +14,37 @@ export const MAX_CONTEXTO = 3000;
 
 const sinAcentos = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
-/** Frases que hablan de la situación propia: "mis notas", "qué me falta", "puedo rendir Física"… Una palabra suelta como "me" o "nota" no alcanza. */
+/** Preguntas que arrancan pidiendo un dato general (cómo, cuándo, dónde…): nunca llevan el resumen. */
+const GENERICA = /^(donde|como|cuando|por que|cuantas veces|cuantos dias|que documentos|que tramite|que tengo que hacer|que debo hacer|que hay que hacer|cuanto falta para|cuanto tiempo)\b/;
+
+/** Palabras que, tras "puedo rendir/cursar…", indican una pregunta general y no una materia concreta. */
+const NO_MATERIA = '(un|una|unos|unas|el|la|los|las|lo|mi|mis|si|sin|por|en|con|a|al|mas|menos|dos|tres|otra|otro|esta|este|que|cuando|como|donde|finales?|parciales?|examen|examenes|materias?|calculadora|cuantas|cuantos|todas?|todos?)';
+
+/**
+ * Frases que hablan de la situación propia. Se prefiere no mandar ante la duda: un falso negativo solo da una
+ * respuesta general, un falso positivo envía notas sin motivo.
+ */
 const PERSONAL = [
-  /\bmis (notas?|materias?|finales?|parciales?|firmas?|correlativas?|aprobadas?)\b/,
-  /\bmi (promedio|avance|carrera|situacion|plan|progreso)\b/,
-  /\b(aprobe|firme|regularice|cursé|curse|llevo|estoy cursando|estoy llevando|ya pase|ya aprobe|ya firme|ya curse)\b/,
-  /\bque me (falta|faltan|queda|quedan|habilita|habilitan|conviene)\b/,
-  /\bcuanto(s)? (me )?(falta|faltan|queda|quedan)\b/,
-  /\bme (falta|faltan|queda|quedan)\b/,
-  /\b(puedo|podria|debo|tengo que|me conviene) (rendir|cursar|firmar|anotarme|inscribirme|tomar|hacer|llevar)\b(?! (por|en un|en el mismo|al mismo|a la vez|mas de|cuantas|cuantos|sin|si))/,
-  /\b(voy bien|voy atrasad[oa]|estoy atrasad[oa]|en que semestre estoy|que semestre estoy|materias pendientes|me recibo|recibirme)\b/,
-  /\bpara (rendir|cursar) (el|la|los|las)? ?[a-z0-9 ]{3,40} (que|me) (necesito|falta|tengo)\b/,
+  /\bmis (notas?|materias?|finales?|parciales?|firmas?|aprobadas?|correlativas?)\b/,
+  /\bmi (promedio|avance|situacion|progreso)\b/,
+  /\b(aprobe|regularice|ya pase|ya curse|ya rendi|ya firme)\b/,
+  /\b(llevo|estoy cursando|estoy llevando|tengo aprobad[oa]s?|tengo firmad[oa]s?|estoy habilitad[oa]|me habilitan?|que me habilita)\b/,
+  /\bque (notas?|materias|finales|optativas) (tengo|debo|saque|me quedan?|me faltan?)\b/,
+  /\b(materias|finales|optativas) (tengo|debo) (pendientes?|aprobadas?|firmadas?)\b/,
+  /\bque nota saque\b/,
+  /\bque (materias|finales|optativas) (pendientes|me quedan|me faltan)\b/,
+  /\b(materias|finales) pendientes (tengo|debo)\b/,
+  /\bque me (falta|faltan|queda|quedan)\b/,
+  /\bcuantas? (materias|finales|optativas|creditos) me (falta|faltan|queda|quedan)\b/,
+  /\bme (falta|faltan) (rendir|aprobar|cursar|firmar)\b/,
+  new RegExp(`\\b(puedo|podria|debo) (rendir|cursar|firmar) (?!${NO_MATERIA}\\b)[a-z0-9]`),
+  /\b(voy bien|voy atrasad[oa]|estoy atrasad[oa]|en que semestre (estoy|voy)|me recibo|recibirme|cuantas optativas hice)\b/,
 ];
 
 /** ¿La pregunta es sobre la situación propia? Si no, no se manda nada de su carrera. */
 export function preguntaPersonal(texto: string): boolean {
-  const t = sinAcentos(texto);
+  const t = sinAcentos(texto).replace(/^[^a-z0-9]+/, '');
+  if (GENERICA.test(t)) return false;
   return PERSONAL.some((r) => r.test(t));
 }
 
