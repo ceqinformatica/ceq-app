@@ -66,7 +66,7 @@ export default function FinalesRestantes() {
           )}
           <Grilla>
             {r.materias.map((f) => (
-              <Tarjeta key={f.materiaId} onPress={() => router.push(`/materia/${f.materiaId}`)} etiqueta={`${f.nombre}: ${f.debeRecursar ? 'hay que recursar' : f.restantes == null ? 'sin calcular' : `${f.restantes} de ${LLAMADOS_POR_MATERIA} finales disponibles`}`}>
+              <Tarjeta key={f.materiaId} onPress={() => router.push(`/materia/${f.materiaId}?vista=finales`)} etiqueta={`${f.nombre}: ${f.debeRecursar ? 'hay que recursar' : f.restantes == null ? 'sin calcular' : `${f.restantes} de ${LLAMADOS_POR_MATERIA} finales disponibles`}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
                   <View style={{ flex: 1 }}>
                     <Text style={[s.filaTitulo, { fontSize: 17, color: colores.texto }]}>{f.nombre}</Text>

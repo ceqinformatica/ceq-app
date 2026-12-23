@@ -183,7 +183,7 @@ export default function Agenda() {
           </>
         ) : vista === 'horario' ? (
           <>
-            <View style={{ flexDirection: 'row', gap: espacio.s, paddingBottom: espacio.m }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, paddingBottom: espacio.m }}>
               <Chip texto="Semana" icono="grid-outline" elegido={modoHorario === 'semana'} onPress={() => setModoHorario('semana')} />
               <Chip texto="Por día" icono="list-outline" elegido={modoHorario === 'dia'} onPress={() => setModoHorario('dia')} />
               {datos && datos.horario.length > 0 ? (

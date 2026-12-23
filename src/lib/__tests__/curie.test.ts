@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AYUDA, consultaPersonal, destinoDe, esPestana, mostrarBotonPasteur, preguntaConContexto, respuestaBasica } from '../pasteur.ts';
-import { textoClasesHoy, textoProximoExamen } from '../pasteur-agenda.ts';
+import { AYUDA, consultaPersonal, destinoDe, esPestana, mostrarBotonCurie, preguntaConContexto, respuestaBasica } from '../curie.ts';
+import { textoClasesHoy, textoProximoExamen } from '../curie-agenda.ts';
 import { MAX_PREGUNTA } from '../asistente.ts';
 
 test('lo básico se responde sin consultar y lo demás va a buscar', () => {
@@ -34,10 +34,10 @@ test('el contexto nunca pasa el máximo y lo nuevo se conserva', () => {
 });
 
 test('el botón flotante se oculta en acceso, seguridad, panel, importar extracto y Mi carrera', () => {
-  for (const r of ['/', '/ceq', '/agenda', '/firma', '/materia/abc', '/tramites', '/perfil', '/homologaciones']) assert.equal(mostrarBotonPasteur(r), true, r);
-  for (const r of ['/asistente', '/login', '/onboarding', '/pin', '/auth/callback', '/admin', '/admin/asistente', '/privacidad', '/terminos', '/verificar', '/carnet-validar', '/invitacion-admin', '/extracto', '/carrera']) assert.equal(mostrarBotonPasteur(r), false, r);
-  assert.equal(mostrarBotonPasteur(''), false);
-  assert.equal(mostrarBotonPasteur('/asistentes-otros'), true);
+  for (const r of ['/', '/ceq', '/agenda', '/firma', '/materia/abc', '/tramites', '/perfil', '/homologaciones']) assert.equal(mostrarBotonCurie(r), true, r);
+  for (const r of ['/asistente', '/login', '/onboarding', '/pin', '/auth/callback', '/admin', '/admin/asistente', '/privacidad', '/terminos', '/verificar', '/carnet-validar', '/invitacion-admin', '/extracto', '/carrera']) assert.equal(mostrarBotonCurie(r), false, r);
+  assert.equal(mostrarBotonCurie(''), false);
+  assert.equal(mostrarBotonCurie('/asistentes-otros'), true);
   assert.equal(esPestana('/ceq'), true);
   assert.equal(esPestana('/tramites'), false);
 });
@@ -99,4 +99,10 @@ test('texto de clases de hoy y de próximo examen', () => {
   assert.match(textoProximoExamen([hoyTarde, ev[2]], ahora, sinHora), /Segundo parcial de Física: martes 22 de diciembre a las 18:00 \(hoy\)/);
   const hoySinHora = { titulo: 'Final', tipo: 'examen', fecha: new Date(2026, 11, 22, 12, 0, 1).toISOString() };
   assert.match(textoProximoExamen([hoySinHora], ahora, sinHora), /\(hoy\)/);
+});
+
+test('aCurie cambia el nombre del asistente pero no los términos científicos', async () => {
+  const { aCurie } = await import('../curie.ts');
+  assert.equal(aCurie('Soy Pasteur, tu asistente.'), 'Soy Curie, tu asistente.');
+  assert.equal(aCurie('Usá una pipeta Pasteur. Louis Pasteur. Instituto Pasteur.'), 'Usá una pipeta Pasteur. Louis Pasteur. Instituto Pasteur.');
 });

@@ -14,8 +14,8 @@ import { MAX_PREGUNTA, mensajeSinRespuesta, PREGUNTAS_EJEMPLO, validarPregunta, 
 import { textoError } from '../lib/errores';
 import { funcionActiva } from '../lib/ajustes-app';
 import { conLimite } from '../lib/reintento';
-import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/pasteur';
-import { textoClasesHoy, textoProximoExamen } from '../lib/pasteur-agenda';
+import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
+import { textoClasesHoy, textoProximoExamen } from '../lib/curie-agenda';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
@@ -202,7 +202,7 @@ export default function Asistente() {
       </ScrollView>
       {(
         <View style={[e.barra, { paddingBottom: teclado ? espacio.m : Math.max(insets.bottom, espacio.m) }]}>
-          <Text style={e.privacidad}>
+          <Text style={e.privacidad} numberOfLines={teclado ? 1 : undefined}>
             Para redactar la respuesta, tu pregunta (y la anterior, si repreguntás) se envía sin tu nombre a Cloudflare, el servicio de IA que usa el CEQ, que puede conservarla según sus términos. No escribas datos personales: ni cédula, ni notas, ni teléfono. Ante la duda, confirmalo en Secretaría Académica.
           </Text>
           {error ? <Text style={e.error} accessibilityLiveRegion="polite">{error}</Text> : null}

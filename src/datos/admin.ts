@@ -93,8 +93,10 @@ export async function guardarAviso(id: string | null, aviso: AvisoNuevo): Promis
     return nuevo.id;
   }
   if (id) {
-    const { error } = await supabase.from('avisos').update(aviso).eq('id', id);
+    const { data, error } = await supabase.from('avisos').update(aviso).eq('id', id).select('id');
     lanzar(errorFormato(error));
+    // Si otro admin lo borró, la base no da error pero no cambia nada: no se hace como si se hubiera guardado.
+    if (!data?.length) throw new Error('Este aviso ya no existe: otro administrador lo borró. Volvé a la lista.');
     void liberarFotosSinUso();
     return id;
   }

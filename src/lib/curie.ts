@@ -21,7 +21,11 @@ export const AYUDA =
   'Después podés repreguntar ("¿y si falto a dos?") y entiendo que seguimos con el mismo tema.';
 
 /** Textos que pueden venir del servidor o del panel y todavía nombrar al asistente con su nombre anterior. */
-export const aCurie = (t: string): string => t.replace(/(?<!Louis )\bPasteur\b/g, NOMBRE_ASISTENTE).replace(/(?<!louis )\bpasteur\b/g, NOMBRE_ASISTENTE.toLowerCase());
+export const aCurie = (t: string): string =>
+  // Solo cuando Pasteur es el nombre del asistente ("soy Pasteur", "asistente Pasteur", "Pasteur te ayuda"):
+  // "Louis Pasteur", "Instituto Pasteur" o "pipeta Pasteur" son otra cosa y no se tocan.
+  t.replace(/\b(soy|me llamo|llamo|asistente|asistenta|bot|hola,? soy|con) Pasteur\b/gi, (_, previa: string) => `${previa} ${NOMBRE_ASISTENTE}`)
+    .replace(/(^|[.!?¡¿]\s*)Pasteur(?=[,:]| te | puede| est[aá]| busca| responde)/g, (_, ini: string) => `${ini}${NOMBRE_ASISTENTE}`);
 
 const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const palabras = (t: string) => sinAcentos(t).replace(/[^a-zñ0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
@@ -90,7 +94,7 @@ export function preguntaConContexto(anterior: string | null, nueva: string): str
 /** Pantallas donde NO se muestra el botón flotante (acceso, seguridad, el propio chat, el panel y donde tapa controles). */
 const SIN_BOTON = ['/asistente', '/login', '/onboarding', '/pin', '/auth', '/admin', '/privacidad', '/terminos', '/verificar', '/carnet-validar', '/invitacion-admin', '/extracto', '/carrera'];
 
-export function mostrarBotonPasteur(ruta: string | null | undefined): boolean {
+export function mostrarBotonCurie(ruta: string | null | undefined): boolean {
   if (!ruta) return false;
   return !SIN_BOTON.some((r) => ruta === r || ruta.startsWith(`${r}/`));
 }
@@ -104,7 +108,7 @@ export function esPestana(ruta: string): boolean {
 export const ALTO_BOTON_AGENDA = 52 + 12;
 
 /** Alto del botón flotante más su separación: el final de las pantallas deja este lugar. */
-export const ALTO_BOTON_PASTEUR = 54 + 12;
+export const ALTO_BOTON_CURIE = 54 + 12;
 
 /* ------------------------------------------------------------------ */
 /* Cosas básicas: llevar a una pantalla y consultar "mi" agenda        */

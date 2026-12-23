@@ -1,5 +1,5 @@
 import { Stack } from 'expo-router';
-import { colores, fondos } from '../../tema';
+import { fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
 export default function AdminLayout() {

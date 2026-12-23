@@ -36,7 +36,7 @@ export default function NotificacionesAdmin() {
   const [aviso, setAviso] = useState<string | null>(null);
 
   useEffect(() => {
-    cargarCarreras().then(setCarreras).catch(() => {});
+    cargarCarreras().then(setCarreras).catch(() => setAviso('No se pudieron cargar las carreras: sin la lista no se puede elegir a quién le llega.'));
   }, []);
 
   const programadas = (datos ?? []).filter((n) => n.estado === 'pendiente').sort((a, b) => a.programada_para.localeCompare(b.programada_para));

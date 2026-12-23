@@ -68,7 +68,7 @@ export default function EditarVentana() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    cargarCarreras().then(setCarreras).catch(() => {});
+    cargarCarreras().then(setCarreras).catch(() => setError('No se pudieron cargar las carreras: sin la lista no se puede elegir a quién le llega.'));
   }, []);
 
   useEffect(() => {
