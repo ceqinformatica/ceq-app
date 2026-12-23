@@ -1,8 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { claveHistorial, leerHistorial, PREFIJO_HISTORIAL, textoHistorial, type MensajeGuardado } from '../lib/historial-curie';
 
-export async function cargarHistorialCurie(uid: string): Promise<MensajeGuardado[]> {
-  return leerHistorial(await AsyncStorage.getItem(claveHistorial(uid)).catch(() => null));
+/** null = no se pudo leer (distinto de "no hay nada": en ese caso no se pisa lo guardado). */
+export async function cargarHistorialCurie(uid: string): Promise<MensajeGuardado[] | null> {
+  try {
+    return leerHistorial(await AsyncStorage.getItem(claveHistorial(uid)));
+  } catch {
+    return null;
+  }
 }
 
 export async function guardarHistorialCurie(uid: string, mensajes: MensajeGuardado[]): Promise<void> {
@@ -11,7 +16,7 @@ export async function guardarHistorialCurie(uid: string, mensajes: MensajeGuarda
 }
 
 export async function borrarHistorialCurie(uid: string): Promise<void> {
-  await AsyncStorage.removeItem(claveHistorial(uid)).catch(() => {});
+  await AsyncStorage.removeItem(claveHistorial(uid));
 }
 
 /** Al cerrar sesión o eliminar la cuenta: se borra el de todas las cuentas de este celular. */

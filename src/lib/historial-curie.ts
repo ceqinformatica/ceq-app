@@ -10,8 +10,8 @@ const MAX_FUENTES = 6;
 
 export type FuenteGuardada = { n: number; titulo: string; url: string | null; texto: string };
 export type MensajeGuardado =
-  | { id: number; de: 'yo'; texto: string }
-  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteGuardada[]; automatica?: boolean; soloTextos?: boolean; ir?: { ruta: string; nombre: string; funcion?: 'finales_fechas' | 'homologaciones' | 'calendario' | 'tramites' } };
+  | { id: number; de: 'yo'; texto: string; en?: number }
+  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteGuardada[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: { ruta: string; nombre: string; funcion?: 'finales_fechas' | 'homologaciones' | 'calendario' | 'tramites' } };
 
 const FUNCIONES = new Set(['finales_fechas', 'homologaciones', 'calendario', 'tramites']);
 const esTexto = (x: unknown): x is string => typeof x === 'string';
@@ -36,18 +36,20 @@ export function leerHistorial(crudo: string | null): MensajeGuardado[] {
     const m = x as Record<string, unknown>;
     if (typeof m.id !== 'number' || !esTexto(m.texto) || !m.texto) continue;
     const texto = m.texto.slice(0, MAX_TEXTO);
-    if (m.de === 'yo') { salida.push({ id: m.id, de: 'yo', texto }); continue; }
+    const en = typeof m.en === 'number' && Number.isFinite(m.en) ? m.en : undefined;
+    if (m.de === 'yo') { salida.push({ id: m.id, de: 'yo', texto, ...(en != null ? { en } : {}) }); continue; }
     if (m.de !== 'bot') continue;
     const bot: MensajeGuardado = { id: m.id, de: 'bot', texto };
     if (m.aviso === true) bot.aviso = true;
     if (m.automatica === true) bot.automatica = true;
     if (m.soloTextos === true) bot.soloTextos = true;
+    if (en != null) bot.en = en;
     if (Array.isArray(m.fuentes)) {
       const fs = m.fuentes.slice(0, MAX_FUENTES).map(fuenteValida).filter((f): f is FuenteGuardada => f != null);
       if (fs.length) bot.fuentes = fs;
     }
     const ir = m.ir as Record<string, unknown> | undefined;
-    if (ir && esTexto(ir.ruta) && ir.ruta.startsWith('/') && esTexto(ir.nombre)) {
+    if (ir && esTexto(ir.ruta) && /^\/(?!\/)/.test(ir.ruta) && esTexto(ir.nombre)) {
       bot.ir = { ruta: ir.ruta, nombre: ir.nombre.slice(0, 80), ...(esTexto(ir.funcion) && FUNCIONES.has(ir.funcion) ? { funcion: ir.funcion as 'tramites' } : {}) };
     }
     salida.push(bot);
@@ -61,3 +63,20 @@ export function textoHistorial(mensajes: MensajeGuardado[]): string {
 }
 
 export const claveHistorial = (uid: string) => `${PREFIJO_HISTORIAL}${uid}`;
+
+const mismoDia = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
+
+/**
+ * "Hoy tenés 2 clases" o "tu examen es mañana" solo valen el día en que se dijeron:
+ * las respuestas de agenda de otro día (o sin fecha) se descartan, junto con la pregunta que las originó.
+ */
+export function sinRespuestasVencidas(mensajes: MensajeGuardado[], ahora: number): MensajeGuardado[] {
+  const fuera = new Set<number>();
+  mensajes.forEach((m, i) => {
+    if (m.de !== 'bot' || m.ir?.ruta !== '/agenda') return;
+    if (m.en != null && mismoDia(m.en, ahora)) return;
+    fuera.add(i);
+    if (i > 0 && mensajes[i - 1].de === 'yo') fuera.add(i - 1);
+  });
+  return mensajes.filter((_, i) => !fuera.has(i));
+}

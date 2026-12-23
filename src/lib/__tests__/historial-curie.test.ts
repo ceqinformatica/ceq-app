@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { claveHistorial, leerHistorial, MAX_MENSAJES_GUARDADOS, textoHistorial, type MensajeGuardado } from '../historial-curie.ts';
+import { claveHistorial, leerHistorial, MAX_MENSAJES_GUARDADOS, sinRespuestasVencidas, textoHistorial, type MensajeGuardado } from '../historial-curie.ts';
 
 test('el historial se guarda y se lee igual', () => {
   const m: MensajeGuardado[] = [
@@ -33,4 +33,24 @@ test('solo se guardan los últimos mensajes y la clave es por cuenta', () => {
   assert.equal(r.length, MAX_MENSAJES_GUARDADOS);
   assert.equal(r[r.length - 1].id, 100);
   assert.notEqual(claveHistorial('a'), claveHistorial('b'));
+});
+
+test('una ruta que parece enlace externo se descarta', () => {
+  const r = leerHistorial(JSON.stringify([{ id: 1, de: 'bot', texto: 'x', ir: { ruta: '//sitio.com', nombre: 'x' } }]));
+  assert.equal((r[0] as { ir?: unknown }).ir, undefined);
+});
+
+test('las respuestas de agenda de otro día se descartan con su pregunta', () => {
+  const ayer = new Date(2026, 11, 22, 10).getTime();
+  const hoy = new Date(2026, 11, 23, 9).getTime();
+  const m: MensajeGuardado[] = [
+    { id: 1, de: 'yo', texto: '¿Qué clases tengo hoy?', en: ayer },
+    { id: 2, de: 'bot', texto: 'Hoy tenés 2 clases', en: ayer, ir: { ruta: '/agenda', nombre: 'Agenda' } },
+    { id: 3, de: 'yo', texto: '¿Cuántas veces puedo faltar?', en: ayer },
+    { id: 4, de: 'bot', texto: 'Según el reglamento…', en: ayer },
+    { id: 5, de: 'yo', texto: '¿Qué clases tengo hoy?', en: hoy },
+    { id: 6, de: 'bot', texto: 'Hoy tenés 1 clase', en: hoy, ir: { ruta: '/agenda', nombre: 'Agenda' } },
+    { id: 7, de: 'bot', texto: 'Sin fecha', ir: { ruta: '/agenda', nombre: 'Agenda' } },
+  ];
+  assert.deepEqual(sinRespuestasVencidas(m, hoy).map((x) => x.id), [3, 4, 5, 6]);
 });

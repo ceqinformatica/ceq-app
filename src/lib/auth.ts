@@ -359,12 +359,12 @@ export async function eliminarCuenta(): Promise<string | null> {
   // Los celulares registrados se borran en cascada con la cuenta.
   const { error } = await supabase.rpc('eliminar_mi_cuenta');
   if (error) return `No se pudo borrar la cuenta. Probá de nuevo o escribí a ${CORREO_CONTACTO}.`;
+  await borrarTodosLosHistorialesCurie();
   await desactivarBiometria().catch(() => {});
   await borrarPin().catch(() => {});
   await cerrarGoogleNativo();
   // El usuario ya no existe en el servidor: se cierra la sesión solo en este celular.
   await supabase.auth.signOut({ scope: 'local' });
-  await borrarTodosLosHistorialesCurie();
   return null;
 }
 
