@@ -31,7 +31,7 @@ export type HomologacionDb = HomologacionNueva & { id: string; clave: string | n
  * "recomiendan al Rectorado de la UNA la convalidación de asignaturas".
  */
 export const TIPOS_HOMOLOGACION: Record<TipoHomologacion, {
-  titulo: string; plural: string; icono: 'swap-horizontal-outline' | 'git-compare-outline'; quees: string; comoSeResuelve: string; fuente: string; tramite: string; vacio: string;
+  titulo: string; plural: string; icono: 'swap-horizontal-outline' | 'git-compare-outline'; quees: string; comoSeResuelve: string; fuente: string; tramite: string; vacio: string; vacioTexto?: string;
   origenEtiqueta: string; origenEjemplo: string;
 }> = {
   homologacion: {
@@ -54,7 +54,8 @@ export const TIPOS_HOMOLOGACION: Record<TipoHomologacion, {
     comoSeResuelve: 'No hay una lista oficial: la Facultad lo estudia caso por caso con los programas de la otra institución, y el Consejo Directivo lo recomienda al Rectorado de la UNA. Se pide con la Solicitud de Convalidación. Acá figuran los casos ya resueltos que el CEQ cargó, como referencia.',
     fuente: 'Formularios de la FCQ (Solicitud de Convalidación) y resoluciones del Consejo Directivo. El Régimen Académico vigente no tiene un artículo propio',
     tramite: 'convalidacion',
-    vacio: 'Todavía no hay casos de convalidación cargados. Cada pedido se resuelve por separado.',
+    vacio: 'Todavía no hay casos cargados',
+    vacioTexto: 'Cada pedido de convalidación se resuelve por separado.',
     origenEtiqueta: 'Facultad o carrera de origen',
     origenEjemplo: 'Ej.: Facultad Politécnica, Ing. Electrónica',
   },

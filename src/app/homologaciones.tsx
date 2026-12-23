@@ -55,7 +55,7 @@ export default function Homologaciones() {
       {cargando && !datos ? (
         <Cargando />
       ) : !delTipo.length ? (
-        <EstadoVacio icono={info.icono} titulo={error ? 'No pudimos cargar la lista' : info.vacio} texto={error ?? undefined} />
+        <EstadoVacio icono={info.icono} titulo={error ? 'No pudimos cargar la lista' : info.vacio} texto={error ?? info.vacioTexto} />
       ) : (
         <>
           {carreras.length > 1 && (
@@ -114,7 +114,7 @@ export default function Homologaciones() {
           texto="Del plan 2018 al 2026 todavía no hay una equivalencia oficial publicada por la FCQ para esta carrera: cuando salga, el CEQ la carga acá. Mientras tanto, consultá en Secretaría Académica."
         />
       )}
-      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{`Diferencia entre las dos: ${info.fuente}.`}</Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{`Fuente de esta definición: ${info.fuente}.`}</Text>
       <View style={{ height: espacio.xl }} />
     </Pantalla>
   );
