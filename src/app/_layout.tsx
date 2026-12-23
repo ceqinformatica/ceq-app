@@ -126,6 +126,12 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   const estabaBloqueado = useRef(false);
   const [desbloqueando, setDesbloqueando] = useState(false);
   const terminarDesbloqueo = useCallback(() => setDesbloqueando(false), []);
+  // Si por algún motivo la transición no llega a montarse (por ejemplo, pantalla de error), no queda pendiente para después.
+  useEffect(() => {
+    if (!desbloqueando) return;
+    const t = setTimeout(terminarDesbloqueo, 1500);
+    return () => clearTimeout(t);
+  }, [desbloqueando, terminarDesbloqueo]);
   useLayoutEffect(() => {
     if (cargando) return;
     const habia = estabaBloqueado.current;

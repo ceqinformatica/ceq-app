@@ -505,8 +505,8 @@ export default function Carrera() {
                     {fila.map((m, j) => {
                       const { estado, faltan } = vista.estadoDe(m.id);
                       return (
+                        <View key={m.id} style={{ flex: 1, minWidth: 0 }}>
                         <FichaMateria
-                          key={m.id}
                           retraso={Math.min(i * porFila + j, 8) * 45}
                           separador={j > 0}
                           nombre={m.nombre}
@@ -517,10 +517,11 @@ export default function Carrera() {
                           seleccionada={seleccion && seleccionable(m.id) ? seleccion.has(m.id) : undefined}
                           onPress={() => (seleccion ? seleccionable(m.id) && alternar(m.id) : router.push(`/materia/${m.id}`))}
                         />
+                        </View>
                       );
                     })}
                     {/* Huecos del mismo ancho que una ficha: la última fila no se estira. */}
-                    {Array.from({ length: porFila - fila.length }, (_, k) => <View key={`v${k}`} style={{ flex: 1 }} />)}
+                    {Array.from({ length: porFila - fila.length }, (_, k) => <View key={`v${k}`} style={{ flex: 1, minWidth: 0 }} />)}
                   </View>
                 ))}</View>
               </View>
