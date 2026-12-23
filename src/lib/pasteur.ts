@@ -121,7 +121,7 @@ function normalizarOrden(texto: string): string {
 const DESTINOS: { nombres: RegExp; destino: Destino }[] = [
   { nombres: /^(cambio de plan|cambiarme de plan|si me cambio de plan)$/, destino: { ruta: '/cambio-plan', nombre: 'Si me cambio de plan' } },
   { nombres: /^(materias )?(homologables|homologaciones|equivalencias|convalidaciones)$/, destino: { ruta: '/homologaciones', nombre: 'Materias homologables', funcion: 'homologaciones' } },
-  { nombres: /^(la guia de )?tramites$/, destino: { ruta: '/tramites', nombre: 'Trámites', funcion: 'tramites' } },
+  { nombres: /^(guia de )?tramites$/, destino: { ruta: '/tramites', nombre: 'Trámites', funcion: 'tramites' } },
   { nombres: /^calendario( academico)?$/, destino: { ruta: '/calendario', nombre: 'Calendario académico', funcion: 'calendario' } },
   { nombres: /^(fechas de )?finales$/, destino: { ruta: '/finales-fechas', nombre: 'Fechas de finales', funcion: 'finales_fechas' } },
   { nombres: /^(agenda|horario)$/, destino: { ruta: '/agenda', nombre: 'Agenda' } },
