@@ -161,3 +161,12 @@ export function useEntradaFlotante(visible: boolean) {
   }, [visible, r, progreso]);
   return { montado, progreso };
 }
+
+/**
+ * Transición al abrir o cerrar pantallas: un fundido con una leve subida (en Android);
+ * en iOS queda la animación nativa. Con "Reducir movimiento", solo un fundido corto.
+ */
+export function animacionDePantallas(reducido: boolean): 'fade' | 'fade_from_bottom' | 'default' {
+  if (reducido) return 'fade';
+  return Platform.OS === 'android' ? 'fade_from_bottom' : 'default';
+}

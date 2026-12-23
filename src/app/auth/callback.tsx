@@ -39,7 +39,7 @@ export default function Callback() {
   if (listo && (!error || sesion)) return <Redirect href="/" />;
   if (listo) {
     return (
-      <Pantalla>
+      <Pantalla sinFranja>
         <Titulo>No pudimos abrir el enlace</Titulo>
         <Mensaje texto={error} />
         <Boton texto="Ir a iniciar sesión" icono="log-in-outline" onPress={() => router.replace('/')} />

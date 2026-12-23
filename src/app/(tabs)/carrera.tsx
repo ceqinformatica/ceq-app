@@ -488,13 +488,14 @@ export default function Carrera() {
                 </View>
                 <View style={{borderRadius:20,backgroundColor:fondos.superficieBlanca,overflow:'hidden'}}>
                 {filas.map((fila, i) => (
-                  <View key={i} style={{ flexDirection: 'row', gap: espacio.s, borderBottomWidth:i === filas.length - 1?0:StyleSheet.hairlineWidth,borderBottomColor:colores.lineaSuave }}>
+                  <View key={i} style={{ flexDirection: 'row', borderBottomWidth:i === filas.length - 1?0:StyleSheet.hairlineWidth,borderBottomColor:colores.lineaSuave }}>
                     {fila.map((m, j) => {
                       const { estado, faltan } = vista.estadoDe(m.id);
                       return (
                         <FichaMateria
                           key={m.id}
                           retraso={Math.min(i * porFila + j, 8) * 45}
+                          separador={j > 0}
                           nombre={m.nombre}
                           codigo={m.grupo_optativa_id ? `${m.semestre}º NIVEL` : m.codigo}
                           estado={estado}
@@ -505,7 +506,6 @@ export default function Carrera() {
                         />
                       );
                     })}
-                    {Array.from({ length: porFila - fila.length }, (_, j) => <View key={`v${j}`} style={{ flex: 1, flexBasis: 0, padding: espacio.m, borderWidth: 1, borderColor: 'transparent' }} />)}
                   </View>
                 ))}</View>
               </View>

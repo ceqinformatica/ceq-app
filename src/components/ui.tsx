@@ -82,8 +82,10 @@ export type NombreIcono = ComponentProps<typeof Ionicons>['name'];
  * Contenedor de cada pantalla. Con una `CabeceraMarca`, la barra "Portal FCQ"
  * queda fija arriba y el título se desplaza con el contenido.
  */
-export function Pantalla({ children, scroll = true, estilo, cabecera, refrescando, onRefrescar, refScroll, onDesplazar, superpuesto }: {
+export function Pantalla({ children, scroll = true, estilo, cabecera, refrescando, onRefrescar, refScroll, onDesplazar, superpuesto, sinFranja }: {
   children: ReactNode; scroll?: boolean; estilo?: ViewStyle; cabecera?: ReactNode;
+  /** Pantallas que no llevan BarraSuperior: el borde de arriba queda del color del fondo. */
+  sinFranja?: boolean;
   /** Se llama mientras se desplaza la pantalla (cada ~50 ms). */
   onDesplazar?: () => void;
   /** Algo que queda fijo arriba del contenido que se desplaza (por ejemplo, los días de la semana). */
@@ -93,6 +95,9 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   refScroll?: Ref<ComponentRef<typeof ScrollView>>;
 }) {
   const { anchoMaximo } = useDisposicion();
+  // El alto de la barra de estado sale del proveedor raíz (ya conocido al montar), no de la propia pantalla:
+  // así no hay un salto hacia arriba mientras la pantalla entra.
+  const { top: altoEstado } = useSafeAreaInsets();
   // En las pestañas, la cápsula flotante va encima del contenido: se deja su hueco al final.
   const huecoBarra = useHuecoBarraPestanas();
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
@@ -132,8 +137,10 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   );
   return (
     <EvitaTeclado estilo={s.pantalla}>
-    <SafeAreaView style={s.pantalla} edges={marca ? ['left', 'right'] : ['top', 'left', 'right']}>
+    <SafeAreaView style={s.pantalla} edges={marca || !sinFranja ? ['left', 'right'] : ['top', 'left', 'right']}>
       {barra}
+      {/* Sin BarraPortal, la barra de estado toma el color de la franja de BarraSuperior, de borde a borde. */}
+      {!marca && !sinFranja ? <View style={{ height: altoEstado, backgroundColor: fondos.franja }} /> : null}
 
       {/* Sin fundido de la pantalla entera: mientras entra, una pantalla semitransparente dejaba ver la anterior detrás. */}
       <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
@@ -253,9 +260,13 @@ export function Encabezado({ derecha }: { derecha?: ReactNode }) {
 /** Barra de pantallas internas: volver + título. */
 export function BarraSuperior({ titulo, onVolver, derecha }: { titulo: string; onVolver?: () => void; derecha?: ReactNode }) {
   useBarraEstado('dark');
+  // En tablet el contenido tiene ancho máximo y queda centrado: la franja se estira hasta los bordes de la pantalla.
+  const { width } = useWindowDimensions();
+  const { anchoMaximo } = useDisposicion();
+  const lateral = anchoMaximo ? Math.max(0, (width - anchoMaximo) / 2) : 0;
   return (
-    <View style={{ marginHorizontal: -espacio.l, marginTop: -espacio.l, backgroundColor: fondos.franja }}>
-    <View style={s.barraSuperior}>
+    <View style={{ marginHorizontal: -(espacio.l + lateral), marginTop: -espacio.l, backgroundColor: fondos.franja }}>
+    <View style={[s.barraSuperior, { paddingHorizontal: espacio.l + lateral }]}>
       {onVolver ? <BotonIcono icono="chevron-back" etiqueta="Volver" onPress={onVolver} /> : <View style={{ width: 40 }} />}
       <Text style={s.barraTitulo} numberOfLines={1} accessibilityRole="header">{titulo}</Text>
       {derecha ?? <View style={{ width: 40 }} />}
