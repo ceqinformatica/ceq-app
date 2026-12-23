@@ -6,6 +6,7 @@ import { crearClases, DIAS, hora, type Agenda } from '../datos/agenda';
 import { horarioOficialDe, PERIODO_HORARIOS_FCQ } from '../datos/horario-oficial';
 import { cargarHorarioClasesPublicado, urlPdfHorarioClases } from '../datos/horarios-clases';
 import { clasesDeMisMaterias, seccionSugerida } from '../lib/clases-oficiales';
+import { abrirArchivoPdf } from '../lib/abrir-pdf';
 import { textoError } from '../lib/errores';
 import { infoTipoClase } from '../lib/tipo-clase';
 import type { ClaseOficialDb, HorarioClasesDb } from '../lib/tipos-db';
@@ -63,18 +64,23 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
   // Con un horario publicado que trae su PDF, se abre ese (y se nombra su
   // periodo); si no, el enlace fijo de la facultad con su periodo.
   const conPdf = !!oficial?.horario.pdf_path;
+  const [abriendoPdf, setAbriendoPdf] = useState(false);
   const abrirPdf = async () => {
     setErrorPdf(null);
     if (!oficial?.horario.pdf_path) {
       WebBrowser.openBrowserAsync(url);
       return;
     }
+    if (abriendoPdf) return;
+    setAbriendoPdf(true);
     try {
       const firmado = await urlPdfHorarioClases(oficial.horario.pdf_path);
       if (!firmado) throw new Error('No se pudo abrir el PDF');
-      await WebBrowser.openBrowserAsync(firmado);
+      await abrirArchivoPdf(firmado, oficial.horario.titulo);
     } catch (e) {
-      setErrorPdf(textoError(e));
+      setErrorPdf(textoError(e, 'No se pudo abrir el PDF. Probá de nuevo con internet.'));
+    } finally {
+      setAbriendoPdf(false);
     }
   };
 
@@ -92,7 +98,7 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
         <Fila
           icono="document-text-outline"
           titulo={conPdf ? 'PDF original del horario' : deTuCarrera ? 'PDF del horario de tu carrera' : 'Horarios oficiales de la FCQ'}
-          detalle={conPdf ? `${oficial!.horario.titulo}. El original que subió el CEQ.` : `${PERIODO_HORARIOS_FCQ}. Abrilo y copiá tus clases con el botón Clase.`}
+          detalle={abriendoPdf ? 'Abriendo el PDF…' : conPdf ? `${oficial!.horario.titulo}. El original que subió el CEQ.` : `${PERIODO_HORARIOS_FCQ}. Abrilo y copiá tus clases con el botón Clase.`}
           onPress={abrirPdf}
           ultima
         />

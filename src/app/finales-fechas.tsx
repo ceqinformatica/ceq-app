@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { abrirArchivoPdf } from '../lib/abrir-pdf';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Insignia, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
@@ -54,10 +54,19 @@ export default function FechasDeFinales() {
     }
   };
 
+  const [abriendoPdf, setAbriendoPdf] = useState(false);
   const abrirPdf = async () => {
-    const url = await urlPdfHorario(horario?.pdf_path ?? null);
-    if (url) await WebBrowser.openBrowserAsync(url);
-    else setAviso({ tipo: 'error', texto: 'No se pudo abrir el PDF. Probá de nuevo con internet.' });
+    if (abriendoPdf) return;
+    setAbriendoPdf(true);
+    try {
+      const url = await urlPdfHorario(horario?.pdf_path ?? null);
+      if (!url) throw new Error('No se pudo abrir el PDF. Probá de nuevo con internet.');
+      await abrirArchivoPdf(url, horario?.titulo ?? 'Horario de finales');
+    } catch (e) {
+      setAviso({ tipo: 'error', texto: textoError(e, 'No se pudo abrir el PDF. Probá de nuevo con internet.') });
+    } finally {
+      setAbriendoPdf(false);
+    }
   };
 
   return (
@@ -81,7 +90,7 @@ export default function FechasDeFinales() {
               <Text style={[s.filaDetalle, { marginTop: 2 }]}>
                 Publicado por el CEQ. Las fechas pueden cambiar: ante cualquier duda, mirá el PDF oficial.
               </Text>
-              {horario.pdf_path ? <Boton texto="Ver PDF oficial" icono="document-text-outline" variante="secundario" compacto onPress={abrirPdf} estilo={{ marginTop: espacio.m, alignSelf: 'flex-start' }} /> : null}
+              {horario.pdf_path ? <Boton texto="Ver PDF oficial" icono="document-text-outline" variante="secundario" compacto cargando={abriendoPdf} onPress={abrirPdf} estilo={{ marginTop: espacio.m, alignSelf: 'flex-start' }} /> : null}
             </Tarjeta>
           )}
 
