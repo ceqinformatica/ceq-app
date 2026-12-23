@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { useReducido } from './movimiento';
+import { movimientoReducido, useReducido } from './movimiento';
 
-/** Colores propios del icono de Pasteur (fijos: se ve igual en claro y oscuro). */
+/** Colores propios del icono de Pasteur. Se dibuja siempre sobre un fondo blanco (ver FondoCurie). */
 const AZUL_OSCURO = '#285C96';
 const AZUL_MEDIO = '#4A9AD6';
 const AZUL_CLARO = '#7CCBF5';
@@ -35,9 +35,9 @@ export function IconoCurie({ tamano = 26 }: { tamano?: number }) {
 function SimboloRadiacion({ tamano }: { tamano: number }) {
   return (
     <Svg width={tamano} height={tamano} viewBox="0 0 100 100">
-      <Path d={aspa(-120, -60, 14, 44)} fill={SIMBOLO} />
-      <Path d={aspa(0, 60, 14, 44)} fill={SIMBOLO} />
-      <Path d={aspa(120, 180, 14, 44)} fill={SIMBOLO} />
+      <Path d={aspa(60, 120, 14, 44)} fill={SIMBOLO} />
+      <Path d={aspa(180, 240, 14, 44)} fill={SIMBOLO} />
+      <Path d={aspa(300, 360, 14, 44)} fill={SIMBOLO} />
       <Circle cx={50} cy={50} r={8} fill={SIMBOLO} />
     </Svg>
   );
@@ -49,7 +49,7 @@ function SimboloRadiacion({ tamano }: { tamano: number }) {
  */
 export function IconoCurieAnimado({ tamano = 88 }: { tamano?: number }) {
   const reducido = useReducido();
-  const t = useRef(new Animated.Value(0)).current;
+  const t = useRef(new Animated.Value(movimientoReducido() ? 1 : 0)).current;
   useEffect(() => {
     if (reducido) { t.setValue(1); return; }
     t.setValue(0);
@@ -67,13 +67,23 @@ export function IconoCurieAnimado({ tamano = 88 }: { tamano?: number }) {
   const capa = { position: 'absolute' as const, left: 0, top: 0, width: tamano, height: tamano };
 
   return (
-    <View style={{ width: tamano, height: tamano }} accessible accessibilityRole="image" accessibilityLabel="Pasteur">
-      <Animated.View style={[capa, { opacity: opacidadSimbolo, transform: [{ rotate: giroSimbolo }, { scale: escalaSimbolo }] }]} pointerEvents="none">
+    <View style={{ width: tamano, height: tamano }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View style={[capa, { opacity: opacidadSimbolo, transform: [{ rotate: giroSimbolo }, { scale: escalaSimbolo }] }]}>
         <SimboloRadiacion tamano={tamano} />
       </Animated.View>
-      <Animated.View style={[capa, { opacity: opacidadIcono, transform: [{ rotate: giroIcono }, { scale: escalaIcono }] }]} pointerEvents="none">
+      <Animated.View style={[capa, { opacity: opacidadIcono, transform: [{ rotate: giroIcono }, { scale: escalaIcono }] }]}>
         <IconoCurie tamano={tamano} />
       </Animated.View>
+    </View>
+  );
+}
+
+/** Disco blanco bajo la animación: así se ve igual en tema claro y oscuro. */
+export function FondoCurie({ tamano = 120 }: { tamano?: number }) {
+  const interno = Math.round(tamano * 0.7);
+  return (
+    <View style={{ width: tamano, height: tamano, borderRadius: tamano / 2, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#D3E6F4', alignItems: 'center', justifyContent: 'center' }}>
+      <IconoCurieAnimado tamano={interno} />
     </View>
   );
 }

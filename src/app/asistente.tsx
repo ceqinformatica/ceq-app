@@ -5,7 +5,7 @@ import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import { BarraSuperior, Chip, Fila, Mensaje, Pantalla } from '../components/ui';
-import { IconoCurieAnimado } from '../components/IconoCurie';
+import { FondoCurie } from '../components/IconoCurie';
 import { useSesion } from '../context/SesionProvider';
 import { cargarAgenda, diaSemanaHoy, sinHora } from '../datos/agenda';
 import { cargarAjustesAsistente, preguntarAlAsistente } from '../datos/asistente';
@@ -49,6 +49,7 @@ export default function Asistente() {
 
   // Al enviar se baja hasta el final; cuando llega la respuesta se muestra desde su principio (no solo la última fuente).
   useEffect(() => {
+    if (mensajes.length === 1) return; // solo la bienvenida: queda arriba, con el icono a la vista
     const ultimo = mensajes[mensajes.length - 1];
     const t = setTimeout(() => {
       if (!ultimo) return;
@@ -133,7 +134,7 @@ export default function Asistente() {
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
       <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
-        {soloBienvenida && <View style={{ alignItems: 'center', paddingVertical: espacio.m }}><IconoCurieAnimado tamano={96} /></View>}
+        {soloBienvenida && <View style={{ alignItems: 'center', paddingVertical: espacio.m }}><FondoCurie tamano={120} /></View>}
         {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Pasteur igual te dice tus clases de hoy y tu próximo examen.'} />}
         {mensajes.map((m) => (
           m.de === 'yo' ? (
