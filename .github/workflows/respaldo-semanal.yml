@@ -8,9 +8,17 @@
 #   SUPABASE_DB_CLAVE  contraseña de la base, tal cual, sin codificar
 #   RESPALDO_CLAVE     contraseña para cifrar la copia (guardala aparte: sin ella no se puede abrir)
 #   RESPALDO_TOKEN     token "fine-grained", Contents: Read and write SOLO sobre ceq-respaldos
-# Para restaurar: 1) proyecto Supabase nuevo; 2) aplicar supabase/migrations (crean permisos, RLS y crons);
+# Para restaurar: 1) proyecto Supabase NUEVO; 2) aplicar supabase/migrations (crean permisos, RLS y crons);
 #   3) gpg --decrypt respaldo-AAAA-MM-DD.dump.gpg > copia.dump
-#      pg_restore --data-only --no-owner -d "<conexión>" copia.dump
+#   4) en bash, con pg_restore 17. Vacía lo que siembran las migraciones y apaga los triggers mientras carga
+#      (si no, chocan perfiles, tramites, buckets... y esas tablas quedan sin restaurar):
+#      set -euo pipefail
+#      { echo "set session_replication_role = replica;"
+#        echo "do \$\$ declare t text; begin select string_agg(format('%I.%I', schemaname, tablename), ', ') into t from pg_tables where schemaname = 'public'; execute 'truncate ' || t; end \$\$;"
+#        echo "delete from storage.buckets;"
+#        pg_restore --data-only --no-owner -f - copia.dump
+#      } | psql "<conexión>" -v ON_ERROR_STOP=1 --single-transaction
+#   OJO: borra los datos de public del destino. Nunca correrlo contra la base en uso.
 #   NO restaurar la estructura desde la copia: quedarían abiertos permisos que las migraciones revocan.
 #   No incluye los archivos de Storage (PDF, fotos) ni los secretos de Vault.
 name: Respaldo semanal de la base
@@ -73,6 +81,7 @@ jobs:
           "$bin/pg_dump" --format=custom --compress=9 --no-owner \
             --schema=public --schema=auth --schema=storage \
             --exclude-table-data=auth.schema_migrations --exclude-table-data=storage.migrations \
+            --exclude-table=storage.buckets_vectors --exclude-table=storage.vector_indexes \
             | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 --symmetric --cipher-algo AES256 \
                   --s2k-digest-algo SHA512 --s2k-count 65011712 -o "$archivo" 3<<<"$RESPALDO_CLAVE"
           tam=$(stat -c %s "$archivo")
@@ -80,7 +89,8 @@ jobs:
           if [ "$tam" -lt 20000 ]; then echo "::error::La copia salió demasiado chica ($tam bytes)"; exit 1; fi
           # Se abre de verdad y tiene los datos que importan (no se imprime nada del contenido).
           descifrar() { gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 --decrypt "$archivo" 3<<<"$RESPALDO_CLAVE"; }
-          descifrar | "$bin/pg_restore" --list > indice.txt
+          # El "cat" lee el resto: pg_restore --list corta antes y gpg fallaría por tubería rota.
+          descifrar | { "$bin/pg_restore" --list > indice.txt; cat > /dev/null; }
           grep -q 'TABLE DATA auth users ' indice.txt || { echo "::error::Faltan los usuarios en la copia"; exit 1; }
           grep -q 'TABLE DATA public ' indice.txt || { echo "::error::Faltan los datos de public"; exit 1; }
           descifrar | "$bin/pg_restore" --file=/dev/null
