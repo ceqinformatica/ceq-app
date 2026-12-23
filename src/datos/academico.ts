@@ -235,7 +235,8 @@ export async function guardarEstadoMateria(materiaId: string, estado: EstadoMate
     const previo = db.estados.find((e) => e.materia_id === materiaId);
     db.estados = db.estados.filter((e) => e.materia_id !== materiaId);
     if (estado !== 'pendiente') {
-      const periodo = periodoAlCambiar(previo?.estado ?? null, previo?.periodo ?? null, estado);
+      const base = periodoAlCambiar(previo?.estado ?? null, previo?.periodo ?? null, estado);
+      const periodo = estado === 'firmada' ? base ?? periodoDe() : base;
       db.estados.push({ usuario_id: UID_DEMO, materia_id: materiaId, estado, nota_final: nota, fecha: null, periodo, updated_at: new Date().toISOString(), semestre_opuesto: previo?.semestre_opuesto ?? false });
     }
     return;
@@ -245,9 +246,9 @@ export async function guardarEstadoMateria(materiaId: string, estado: EstadoMate
   const previo = await supabase.from('materias_estudiante').select('estado, periodo').eq('materia_id', materiaId).maybeSingle();
   lanzar(previo.error);
   const antes = previo.data as { estado: EstadoMateria; periodo: string | null } | null;
-  // Una materia aprobada por un final puede no tener semestre: al volver a firmada o cursando toma el actual.
+  // Una materia aprobada por un final puede no tener semestre: al volver a firmada toma el actual (cursando no lleva semestre).
   const periodoBase = estado === 'pendiente' ? null : periodoAlCambiar(antes?.estado ?? null, antes?.periodo ?? null, estado);
-  const periodo = estado === 'pendiente' || estado === 'aprobada' ? periodoBase : periodoBase ?? periodoDe();
+  const periodo = estado === 'firmada' ? periodoBase ?? periodoDe() : periodoBase;
   const { error } = await supabase.rpc('cambiar_estado_materia', { p_materia: materiaId, p_estado: estado, p_nota: nota, p_periodo: periodo });
   lanzar(error);
 }
