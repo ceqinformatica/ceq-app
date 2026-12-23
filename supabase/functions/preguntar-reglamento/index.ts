@@ -34,8 +34,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_PREGUNTA = 5;
 const MAX_PREGUNTA = 500;
 const MAX_PASAJES = 6;
-const ESPERA_IA_MS = 15_000;
+const ESPERA_IA_MS = 22_000;
 const ESPERA_REINTENTO_MS = 8_000;
+/** La app corta a los 45 s: la IA (primer intento y reintento) no debe pasar de este tiempo desde que entra el pedido. */
+const PRESUPUESTO_IA_MS = 36_000;
 const ESPERA_BASE_MS = 6_000;
 
 const CABECERAS = {
@@ -102,10 +104,13 @@ type Resultado = { texto: string | null; caida: boolean; motivo: Motivo };
 type Motivo = 'ok' | 'sin_clave' | 'ia_rechazo' | 'ia_caida' | 'cortada' | 'vacia' | 'no_valida' | 'tiempo';
 
 /** Pide la respuesta a la IA; si la respuesta llega pero no pasa la revisión, repite UNA vez avisándole qué corregir. */
-async function preguntarALaIa(pregunta: string, fuentes: Fuente[]): Promise<Resultado> {
-  const primero = await consultarIa(pregunta, fuentes, null);
+async function preguntarALaIa(pregunta: string, fuentes: Fuente[], inicio: number): Promise<Resultado> {
+  const resto = () => PRESUPUESTO_IA_MS - (Date.now() - inicio);
+  const primero = await consultarIa(pregunta, fuentes, null, Math.max(3_000, Math.min(ESPERA_IA_MS, resto())));
   if (primero.motivo !== 'no_valida' && primero.motivo !== 'vacia') return primero;
-  const segundo = await consultarIa(pregunta, fuentes, 'Tu respuesta anterior se descartó. Respondé de nuevo más corto (máximo 80 palabras): cada oración termina con una cita [n] de un pasaje que existe, no uses ningún número que no esté escrito en el pasaje citado y no uses corchetes para otra cosa.', ESPERA_REINTENTO_MS);
+  const queda = Math.min(ESPERA_REINTENTO_MS, resto());
+  if (queda < 3_000) return primero;
+  const segundo = await consultarIa(pregunta, fuentes, 'Tu respuesta anterior se descartó. Respondé de nuevo más corto (máximo 80 palabras): cada oración termina con una cita [n] de un pasaje que existe, no uses ningún número que no esté escrito en el pasaje citado y no uses corchetes para otra cosa.', queda);
   return segundo.motivo === 'ok' ? segundo : primero;
 }
 
@@ -126,7 +131,9 @@ async function consultarIa(pregunta: string, fuentes: Fuente[], correccion: stri
       body: JSON.stringify({
         model: Deno.env.get('IA_MODELO') || IA_MODELO_POR_DEFECTO,
         temperature: 0.1,
-        max_tokens: 1200,
+        max_tokens: 700,
+        // Gemma 4 en Cloudflare razona antes de responder (lento): se apaga. Solo se manda a Cloudflare, otros proveedores rechazan campos que no conocen.
+        ...(/^https:\/\/api\.cloudflare\.com\//i.test(direccion) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
         messages: [
           { role: 'system', content: correccion ? `${INSTRUCCIONES}\n\n${correccion}` : INSTRUCCIONES },
           { role: 'user', content: `<pasajes>\n${pasajes}\n</pasajes>\n\nPregunta del estudiante: ${pregunta}` },
@@ -170,6 +177,7 @@ Deno.serve(async (pedido) => {
   if (pedido.method !== 'POST') return responder(405, { mensaje: 'Método no permitido' });
 
   try {
+    const inicio = Date.now();
     const usuario = await usuarioDe(pedido.headers.get('authorization'));
     if (!usuario) return responder(401, { mensaje: 'Iniciá sesión para preguntar.' });
 
@@ -191,7 +199,7 @@ Deno.serve(async (pedido) => {
     if (!encontrados.length) return responder(200, { estado: 'sin_resultados', fuentes: [] });
 
     const fuentes: Fuente[] = encontrados.map((p, i) => ({ n: i + 1, titulo: p.doc_titulo, url: p.doc_url, texto: p.doc_texto }));
-    const { texto, caida, motivo } = await preguntarALaIa(pregunta, fuentes);
+    const { texto, caida, motivo } = await preguntarALaIa(pregunta, fuentes, inicio);
     // Con la IA caída (no atendió), la consulta no se descuenta: solo recibe extractos.
     if (caida) await rpc('asistente_devolver_turno', { p_usuario: usuario }).catch(() => {});
     if (!texto) console.error('Sin redacción de la IA, motivo:', motivo);
