@@ -6,6 +6,7 @@
  * El QR lleva "CEQ1:" + un código al azar (sin nombre ni C.I.); quien
  * verifica lo consulta en la base con verificar_carnet().
  */
+import { hoyPy } from './calendario.ts';
 
 export const PREFIJO_QR = 'CEQ1:';
 
@@ -75,11 +76,8 @@ export function formatearCi(ci: string) {
   return /^\d+$/.test(n) ? n.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : n;
 }
 
-/** Fecha de hoy en Paraguay como AAAA-MM-DD. */
-export function hoyPy(ahora = new Date()) {
-  const py = new Date(ahora.getTime() - 3 * 3600 * 1000); // UTC-3 todo el año desde 2024
-  return py.toISOString().slice(0, 10);
-}
+/** Fecha de hoy en Paraguay como AAAA-MM-DD (la misma de calendario.ts: una sola definición del huso). */
+export { hoyPy };
 
 export function estadoCarnet(socio: { activo?: boolean | null; vigente_hasta: string | null }, ahora = new Date()): EstadoCarnet {
   if (socio.activo === false) return 'inactivo';

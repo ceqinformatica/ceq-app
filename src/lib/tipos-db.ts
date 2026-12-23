@@ -267,6 +267,7 @@ export type Database = {
       cursar_semestre_opuesto: { Args: { p_materia: string }; Returns: undefined };
       guardar_llamados: { Args: { p_materia: string; p_periodos: string[]; p_filas: unknown[] }; Returns: undefined };
       guardar_final: { Args: { p_materia: string; p_id: string | null; p_version: number | null; p_fila: Record<string, unknown>; p_reemplaza?: string | null; p_reemplaza_version?: number | null }; Returns: string };
+      cambiar_estado_materia: { Args: { p_materia: string; p_estado: Database['public']['Enums']['estado_materia']; p_nota: number | null; p_periodo: string | null }; Returns: undefined };
       borrar_final: { Args: { p_id: string; p_version: number }; Returns: undefined };
       guardar_parcial: { Args: { p_materia: string; p_eval_id: string; p_eval: Record<string, unknown>; p_uso: Record<string, unknown> | null; p_liberar?: boolean }; Returns: string };
       borrar_parcial: { Args: { p_eval_id: string; p_liberar?: boolean }; Returns: undefined };

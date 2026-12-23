@@ -6,7 +6,8 @@
 //   1. Verifica la sesión del estudiante (header Authorization).
 //   2. Pide el turno (asistente_turno): apagado desde el panel y topes de
 //      consultas por persona y por día. Se pide ANTES de buscar, así nadie carga
-//      la base con búsquedas sin gastar cupo.
+//      la base con búsquedas sin gastar cupo. Si la IA no atiende (429, 5xx o corte),
+//      el turno se devuelve, hasta 5 veces por persona y día.
 //   3. Busca en la base los pasajes que más se parecen a la pregunta
 //      (asistente_buscar). Si no hay ninguno, responde que no lo encontró y NO
 //      llama a la IA: así no se inventa nada.
@@ -106,6 +107,7 @@ async function consultarIa(pregunta: string, fuentes: Fuente[]): Promise<string 
   const direccion = Deno.env.get('IA_URL') || IA_URL_POR_DEFECTO;
   if (!/^https:\/\//i.test(direccion)) return null;
   const pasajes = fuentes.map((f) => `[${f.n}] (${f.titulo})\n${f.texto}`).join('\n\n');
+  let respondio = false;
   const control = new AbortController();
   const reloj = setTimeout(() => control.abort(), ESPERA_IA_MS);
   try {
@@ -123,6 +125,7 @@ async function consultarIa(pregunta: string, fuentes: Fuente[]): Promise<string 
         ],
       }),
     });
+    respondio = true;
     if (!r.ok) {
       console.error('La IA respondió', r.status);
       return r.status === 429 || r.status >= 500 ? { texto: null, caida: true } : null;
@@ -135,8 +138,8 @@ async function consultarIa(pregunta: string, fuentes: Fuente[]): Promise<string 
     return typeof crudo === 'string' ? validarRespuesta(crudo, fuentes.map((f) => f.texto)) : null;
   } catch (e) {
     console.error('No se pudo consultar a la IA', e instanceof Error ? e.name : e);
-    // Un tiempo agotado puede haber gastado cuota del proveedor: solo un corte de red cuenta como caída.
-    return e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError') ? null : { texto: null, caida: true };
+    // Solo cuenta como caída un corte antes de que el proveedor responda; un tiempo agotado o un cuerpo roto pudieron gastar cuota.
+    return !respondio && !(e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError')) ? { texto: null, caida: true } : null;
   } finally {
     clearTimeout(reloj);
   }

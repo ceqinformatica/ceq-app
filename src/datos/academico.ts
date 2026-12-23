@@ -240,20 +240,13 @@ export async function guardarEstadoMateria(materiaId: string, estado: EstadoMate
     }
     return;
   }
-  if (borrarAprobados) {
-    const r = await supabase.from('examenes_finales').delete().eq('materia_id', materiaId).eq('cursada_anterior', false).eq('tipo', 'final').gte('nota', 2);
-    lanzar(r.error);
-  }
-  if (estado === 'pendiente') {
-    const { error } = await supabase.from('materias_estudiante').delete().eq('materia_id', materiaId);
-    lanzar(error);
-    return;
-  }
+  // Una sola operación en la base: borrar los finales aprobados (si corresponde) y guardar el estado
+  // van juntos o no va nada, para que un corte a mitad no deje la materia a medias.
   const previo = await supabase.from('materias_estudiante').select('estado, periodo').eq('materia_id', materiaId).maybeSingle();
   lanzar(previo.error);
   const antes = previo.data as { estado: EstadoMateria; periodo: string | null } | null;
-  const periodo = periodoAlCambiar(antes?.estado ?? null, antes?.periodo ?? null, estado);
-  const { error } = await supabase.from('materias_estudiante').upsert({ materia_id: materiaId, estado, nota_final: nota, nota_desde_final: false, respaldo_recursada: null, periodo }, { onConflict: 'usuario_id,materia_id' });
+  const periodo = estado === 'pendiente' ? null : periodoAlCambiar(antes?.estado ?? null, antes?.periodo ?? null, estado);
+  const { error } = await supabase.rpc('cambiar_estado_materia', { p_materia: materiaId, p_estado: estado, p_nota: nota, p_periodo: periodo });
   lanzar(error);
 }
 

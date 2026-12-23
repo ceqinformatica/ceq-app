@@ -38,6 +38,9 @@ export function hoyPy(ahora = new Date()): string {
   return new Date(ahora.getTime() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
+/** Hoy en Paraguay como fecha (mediodía local), para comparar con fechas de documentos sin depender de la zona del celular. */
+export const ahoraPy = (): Date => new Date(`${hoyPy()}T12:00:00`);
+
 export function momento(e: Pick<EventoCalendario, 'desde' | 'hasta'>, hoy: string): Momento {
   if (e.hasta < hoy) return 'pasado';
   if (e.desde > hoy) return 'proximo';

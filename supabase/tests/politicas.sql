@@ -127,6 +127,18 @@ select pg_temp.debe_ser('pasar ese final a cursada anterior devuelve la aprobada
 update public.examenes_finales set cursada_anterior = false where nota = 5 and materia_id = '30000000-0000-0000-0000-000000000001';
 delete from public.examenes_finales where nota = 5 and materia_id = '30000000-0000-0000-0000-000000000001';
 select pg_temp.debe_ser('borrar ese final devuelve la aprobada a mano con su nota', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'aprobada' and not nota_desde_final and estado_antes_final is null), 4);
+-- Auditoría 23/12: una sola aprobación por cursada, la aprobación saca el pendiente y el cambio de estado es de una vez.
+insert into public.examenes_finales (materia_id, periodo, llamado, tipo) values ('30000000-0000-0000-0000-000000000001', '2025-2', 1, 'pendiente');
+insert into public.examenes_finales (materia_id, periodo, llamado, nota) values ('30000000-0000-0000-0000-000000000001', '2025-2', 2, 5);
+select pg_temp.debe_ser('aprobar saca el resultado pendiente', (select count(*) from public.examenes_finales where tipo = 'pendiente'), 0);
+select pg_temp.debe_fallar('una segunda aprobación en la misma cursada', $$insert into public.examenes_finales (materia_id, periodo, llamado, nota) values ('30000000-0000-0000-0000-000000000001', '2025-2', 3, 3)$$);
+update public.examenes_finales set fecha = current_date where nota = 5 and materia_id = '30000000-0000-0000-0000-000000000001';
+select public.cambiar_estado_materia('30000000-0000-0000-0000-000000000001', 'firmada', null, '2025-2');
+select pg_temp.debe_ser('volver a firmada borra el final aprobado', (select count(*) from public.examenes_finales where nota >= 2), 0);
+select pg_temp.debe_ser('y deja la materia firmada', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001' and estado = 'firmada' and nota_final is null), 1);
+select pg_temp.debe_fallar('aprobada sin nota', $$select public.cambiar_estado_materia('30000000-0000-0000-0000-000000000001', 'aprobada', null, '2025-2')$$);
+select public.cambiar_estado_materia('30000000-0000-0000-0000-000000000001', 'pendiente', null, null);
+select pg_temp.debe_ser('pendiente borra la materia', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000001'), 0);
 insert into public.examenes_finales (materia_id, nota) values ('30000000-0000-0000-0000-000000000002', 3);
 update public.examenes_finales set materia_id = '30000000-0000-0000-0000-000000000001' where materia_id = '30000000-0000-0000-0000-000000000002';
 select pg_temp.debe_ser('mover un intento desaprueba la materia vieja', (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'aprobada'), 0);
@@ -550,6 +562,10 @@ select pg_temp.debe_ser('tope diario total', (public.asistente_turno('00000000-0
 update public.asistente_ajustes set activo = false;
 select pg_temp.debe_ser('apagado desde el panel', (public.asistente_turno('00000000-0000-0000-0000-0000000000ad') = 'desactivado')::int, 1);
 update public.asistente_ajustes set activo = true, limite_usuario = 15, limite_total = 500;
+delete from public.asistente_consultas;
+select public.asistente_turno('00000000-0000-0000-0000-00000000000a') from generate_series(1, 7);
+select public.asistente_devolver_turno('00000000-0000-0000-0000-00000000000a') from generate_series(1, 7);
+select pg_temp.debe_ser('las devoluciones tienen tope de 5 por día', (select count(*) from public.asistente_consultas where devuelta_en is not null), 5);
 delete from public.asistente_consultas;
 select pg_temp.debe_fallar('tope por persona fuera de rango', 'update public.asistente_ajustes set limite_usuario = 0');
 -- Homologaciones: carga oficial, solo admin edita, estudiantes ven las publicadas ---

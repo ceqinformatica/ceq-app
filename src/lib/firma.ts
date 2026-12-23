@@ -150,7 +150,9 @@ export function evaluarComponente(evals: Evaluacion[], minimo: number): Resultad
     }
   }
   const pesoTotal = pesoRendido + pesoPendiente;
-  const actual = pesoRendido > 0 ? redondear(sumaRendida / pesoRendido) : null;
+  const bruto = pesoRendido > 0 ? sumaRendida / pesoRendido : null;
+  // El redondeo a 2 decimales no puede hacer llegar al mínimo a quien no llegó (59,996 % no es 60,00 %).
+  const actual = bruto == null ? null : bruto < minimo && redondear(bruto) >= minimo ? Math.floor(bruto * 100) / 100 : redondear(bruto);
 
   if (pesoTotal === 0) {
     return { actual: null, minimo, necesario: null, asegurado: false, imposible: false, semaforo: 'sin_datos' };

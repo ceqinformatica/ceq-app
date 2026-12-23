@@ -16,6 +16,7 @@ export const RPC_QUE_GUARDAN: ReadonlySet<string> = new Set([
   'aprobar_solicitud_carnet',
   'borrar_final',
   'borrar_parcial',
+  'cambiar_estado_materia',
   'cambiar_rol',
   'cursar_semestre_opuesto',
   'deshacer_recursada',
