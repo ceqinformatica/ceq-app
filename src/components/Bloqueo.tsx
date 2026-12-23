@@ -1,11 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSesion } from '../context/SesionProvider';
 import { salir } from '../lib/auth';
 import { descartarResultadoSinTomar, escucharResultadoPin, resultadoPin } from '../lib/enlace-pin';
 import { biometriaActiva, biometriaDisponible, desactivarBiometria } from '../lib/biometria';
+import { guardarPosicionLogo } from '../lib/posicion-logo-bloqueo';
 import { problemaPin } from '../lib/pin';
 import { esperaPin, largoPin, reiniciarIntentosPin } from '../lib/pinGuardado';
 import { colores, crearEstilos, espacio, fondos, fuentes } from '../tema';
@@ -25,6 +26,7 @@ export function Bloqueo() {
   const [vista, setVista] = useState<Vista>('pin');
   const [pinNuevo, setPinNuevo] = useState('');
   const insets = useSafeAreaInsets();
+  const logoRef = useRef<ComponentRef<typeof View>>(null);
   const [metodos, setMetodos] = useState<Metodos | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [espera, setEspera] = useState(0);
@@ -231,7 +233,11 @@ export function Bloqueo() {
         bounces={false}
       >
         <View style={est.centro}>
-          <View style={{ marginBottom: espacio.m }}>
+          <View
+            style={{ marginBottom: espacio.m }}
+            ref={logoRef}
+            onLayout={() => logoRef.current?.measureInWindow((x, y, w) => guardarPosicionLogo({ x, y, tamano: w }))}
+          >
             <LogoAcceso tamano={conPinActivo ? 64 : 92} />
           </View>
           <Text style={est.titulo} accessibilityRole="header">Desbloqueá tu portal</Text>

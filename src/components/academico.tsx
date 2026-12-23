@@ -1,10 +1,11 @@
+import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ResultadoFirma, Semaforo } from '../lib/firma';
 import type { EstadoMateria } from '../lib/progreso';
 import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { Segmentado, Insignia, type NombreIcono } from './ui';
-import { PressableAnimado, useAparecer, usePresion, vibrar } from './movimiento';
+import { PressableAnimado, useAparecer, vibrar } from './movimiento';
 
 export type EstadoVisual = EstadoMateria | 'bloqueada';
 
@@ -30,21 +31,23 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
   const c = coloresEstado[estado];
   const modoSeleccion = seleccionada !== undefined;
   const { opacity, translateY } = useAparecer(retraso, 10);
-  const { escala, onPressIn, onPressOut } = usePresion(0.95);
+  // Sin achicar la ficha: al estar pegada a otras dentro de una tarjeta, achicarla deja huecos blancos. Se tiñe el fondo.
+  const [presionada, setPresionada] = useState(false);
   return (
     <PressableAnimado
       onPress={() => { vibrar(); onPress(); }}
-      onPressIn={onPressIn}
-      onPressOut={onPressOut}
+      onPressIn={() => setPresionada(true)}
+      onPressOut={() => setPresionada(false)}
       accessibilityRole={modoSeleccion ? 'checkbox' : 'button'}
       accessibilityState={modoSeleccion ? { checked: seleccionada } : undefined}
       accessibilityLabel={`${nombre}, ${c.nombre}${notaFinal != null ? `, nota ${notaFinal}` : ''}`}
       style={[
         est.ficha,
         estado === 'bloqueada' && { backgroundColor: fondos.grisFondo },
+        presionada && !seleccionada && { backgroundColor: fondos.franja },
         separador && !seleccionada && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colores.lineaSuave },
         seleccionada && { borderColor: colores.marino, borderWidth: 2, backgroundColor: fondos.cielo },
-        { opacity, transform: [{ translateY }, { scale: escala }] },
+        { opacity, transform: [{ translateY }] },
       ]}
     >
       <View style={{width:37,height:37,alignItems:'center',justifyContent:'center',borderRadius:13,backgroundColor:seleccionada?fondos.primario:fondos.tarjeta}}>
