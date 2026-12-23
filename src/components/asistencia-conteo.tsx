@@ -51,6 +51,8 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
   deshabilitado?: boolean;
 }) {
   const contada = esAsistenciaContada(valor);
+  // Lo guardado cuando se abrió (o cambió por otro lado): decide el aviso; no cambia con cada guardado propio.
+  const [inicial, setInicial] = useState(valor);
   const [dictadas, setDictadas] = useState(contada ? valor!.clases_dictadas : 0);
   const [asistidas, setAsistidas] = useState(contada ? valor!.clases_asistidas : 0);
   const [totales, setTotales] = useState(contada ? valor!.clases_totales ?? 0 : 0);
@@ -109,6 +111,7 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
     if (tocado || error || usarCola().ocupado() || (base.current !== '?' && claveFila(base.current) === claveFila(nueva))) return;
     base.current = nueva;
     previa.current = previaDe(valor);
+    setInicial(valor);
     const c = esAsistenciaContada(valor);
     const cum = esAsistenciaCumplida(valor);
     const n = { cumplida: cum, dictadas: c ? valor!.clases_dictadas : 0, asistidas: c ? valor!.clases_asistidas : 0, totales: c ? valor!.clases_totales ?? 0 : 0 };
@@ -171,6 +174,18 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
   const sem = coloresSemaforo[r.semaforo];
   const escrito = porcentajeEscrito(valor);
   const bloqueado = !!deshabilitado;
+  // Aviso fijo según lo que había al abrir la pantalla y lo que se ve (no cambia con cada guardado).
+  const nota = totales > 0 && dictadas === 0
+    ? 'Cargá las clases dictadas para saber cuántas faltas te quedan.'
+    : totales > 0 && totales < dictadas
+      ? 'El total del semestre no puede ser menor que las clases dictadas.'
+      : dictadas > 0
+    ? 'Cargá el total del semestre para saber cuántas faltas te quedan.'
+    : esAsistenciaSupuesta(inicial)
+      ? 'No la cargaste: al guardar la firma dimos por cumplido el mínimo. Marcala o contá tus clases para dejarla registrada.'
+      : porcentajeEscrito(inicial) != null
+        ? `Tenías anotado ${pct(porcentajeEscrito(inicial)!)}. Si contás tus clases, se reemplaza.`
+        : `Si no cargás nada, damos por cumplido el mínimo de ${minimo}\u00a0%.`;
   const semEscrito = escrito == null ? null : coloresSemaforo[escrito >= minimo ? 'verde' : 'rojo'];
 
   return (
@@ -204,30 +219,27 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
         <Text style={s.filaDetalle}>Quedó marcada: no hace falta contar las clases. Desmarcala si querés contarlas.</Text>
       ) : (
         <>
-          {esAsistenciaSupuesta(valor) && (
-            <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>No la cargaste: al guardar la firma dimos por cumplido el mínimo. Marcala o contá tus clases para dejarla registrada.</Text>
-          )}
-          {valor == null || (!contada && escrito == null && !esAsistenciaSupuesta(valor)) ? (
-            <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>{`Si no cargás nada, damos por cumplido el mínimo de ${minimo}\u00a0%.`}</Text>
-          ) : null}
-          {escrito != null && !contada && (
-            <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Tenías anotado {pct(escrito)}. Si contás tus clases, se reemplaza.</Text>
-          )}
           <FilaContador texto="Clases dictadas" valor={dictadas} deshabilitado={bloqueado} onCambio={(n) => cambiar({ dictadas: n, asistidas: Math.min(asistidas, n) })} />
           <FilaContador texto="Fuiste a" valor={asistidas} max={dictadas} deshabilitado={bloqueado} onCambio={(n) => cambiar({ asistidas: n })} />
           <FilaContador texto="Total del semestre" ayuda="Opcional, para saber cuántas faltas te quedan" valor={totales} deshabilitado={bloqueado} onCambio={(n) => cambiar({ totales: n })} />
-          {r.faltasDisponibles != null && (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, backgroundColor: sem.fondo, borderRadius: radio.m, padding: espacio.m, marginTop: espacio.s }}>
-              <Ionicons name={r.faltasDisponibles < 0 ? 'alert-circle' : 'calendar-clear'} size={18} color={sem.texto} />
-              <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: sem.texto, flex: 1 }}>
-                {r.faltasDisponibles < 0
-                  ? `Te pasaste por ${-r.faltasDisponibles} ${-r.faltasDisponibles === 1 ? 'falta' : 'faltas'}`
-                  : r.faltasDisponibles === 0
-                    ? 'No podés faltar más'
-                    : `Podés faltar ${r.faltasDisponibles} ${r.faltasDisponibles === 1 ? 'clase' : 'clases'} más`}
-              </Text>
-            </View>
-          )}
+          {/* Lugar reservado debajo de los contadores: lo que aparece o cambia acá (faltas que quedan, avisos)
+              no mueve los botones mientras se cuenta. */}
+          <View style={{ minHeight: 64, justifyContent: 'center' }}>
+            {r.faltasDisponibles != null ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, backgroundColor: sem.fondo, borderRadius: radio.m, padding: espacio.m }}>
+                <Ionicons name={r.faltasDisponibles < 0 ? 'alert-circle' : 'calendar-clear'} size={18} color={sem.texto} />
+                <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: sem.texto, flex: 1 }}>
+                  {r.faltasDisponibles < 0
+                    ? `Te pasaste por ${-r.faltasDisponibles} ${-r.faltasDisponibles === 1 ? 'falta' : 'faltas'}`
+                    : r.faltasDisponibles === 0
+                      ? 'No podés faltar más'
+                      : `Podés faltar ${r.faltasDisponibles} ${r.faltasDisponibles === 1 ? 'clase' : 'clases'} más`}
+                </Text>
+              </View>
+            ) : (
+              <Text style={s.filaDetalle}>{nota}</Text>
+            )}
+          </View>
         </>
       )}
       {error ? (
