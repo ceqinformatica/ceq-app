@@ -6,7 +6,7 @@
 export const PREFIJO_HISTORIAL = 'ceq.curie.historial.';
 export const MAX_MENSAJES_GUARDADOS = 40;
 const MAX_TEXTO = 6000;
-const MAX_FUENTES = 6;
+const MAX_FUENTES = 7;
 
 export type FuenteGuardada = { n: number; titulo: string; url: string | null; texto: string };
 export type MensajeGuardado =

@@ -162,7 +162,7 @@ export function destinoDe(texto: string, activa: (f: NonNullable<Destino['funcio
   return null;
 }
 
-export type ConsultaPersonal = 'clases_hoy' | 'proximo_examen';
+export type ConsultaPersonal = 'clases_hoy' | 'proximo_examen' | 'materias_cursando';
 
 const CLASES_HOY = [
   /^(que |cuales |cuantas )?clases? (tengo|hay|me tocan?) hoy$/,
@@ -179,10 +179,19 @@ const PROXIMO_EXAMEN = [
   /^(que |cuales )?examenes tengo$/,
 ];
 
+const MATERIAS_CURSANDO = [
+  /^(que |cuales )?materias (llevo|curso|estoy cursando|estoy llevando|tengo cursando)( ahora| este semestre| actualmente)?$/,
+  /^(mis materias|mis materias actuales|cuales son mis materias|materias que (llevo|curso|estoy cursando))$/,
+  /^(que|cuales|cuantas) materias (tengo|llevo|curso)( cursando)?( este (semestre|ano|periodo))?$/,
+  /^cuantas materias (llevo|curso|estoy cursando)( ahora| este (semestre|ano))?$/,
+  /^que (estoy cursando|curso|llevo)( ahora| este semestre)?$/,
+];
+
 /** Preguntas sobre la agenda propia, que se contestan con los datos del celular y no con los reglamentos (frase entera: nada de "si falto al próximo parcial…"). */
 export function consultaPersonal(texto: string): ConsultaPersonal | null {
   const t = normalizarOrden(texto);
   if (CLASES_HOY.some((r) => r.test(t))) return 'clases_hoy';
   if (PROXIMO_EXAMEN.some((r) => r.test(t))) return 'proximo_examen';
+  if (MATERIAS_CURSANDO.some((r) => r.test(t))) return 'materias_cursando';
   return null;
 }
