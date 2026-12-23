@@ -61,7 +61,7 @@ export function Carnet({
   return (
     <View
       onLayout={(e) => setAncho(e.nativeEvent.layout.width || ANCHO_BASE)}
-      style={[{ width: '100%', aspectRatio: PROPORCION, borderRadius: 14 * u, overflow: 'hidden', backgroundColor: '#FFFFFF' }, sombras.media]}
+      style={[{ width: '100%', maxWidth: 480, alignSelf: 'center', aspectRatio: PROPORCION, borderRadius: 14 * u, overflow: 'hidden', backgroundColor: '#FFFFFF' }, sombras.media]}
       accessibilityLabel={etiqueta}
     >
       <Svg width={ancho} height={alto} style={{ position: 'absolute' }}>
