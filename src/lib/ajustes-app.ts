@@ -24,6 +24,11 @@ export type IdFuncion = (typeof FUNCIONES)[number]['id'];
 
 /** Textos que se pueden cambiar. `defecto` es lo que dice la app si el CEQ no escribió nada. */
 export const TEXTOS = [
+  { id: 'pestana.inicio', grupo: 'Pestañas de abajo', donde: 'Nombre de la primera pestaña', defecto: 'Inicio', max: 10 },
+  { id: 'pestana.carrera', grupo: 'Pestañas de abajo', donde: 'Nombre de la segunda pestaña', defecto: 'Mi carrera', max: 10 },
+  { id: 'pestana.firma', grupo: 'Pestañas de abajo', donde: 'Nombre de la tercera pestaña', defecto: 'Firma', max: 10 },
+  { id: 'pestana.agenda', grupo: 'Pestañas de abajo', donde: 'Nombre de la cuarta pestaña', defecto: 'Agenda', max: 10 },
+  { id: 'pestana.ceq', grupo: 'Pestañas de abajo', donde: 'Nombre de la quinta pestaña', defecto: 'CEQ', max: 10 },
   { id: 'ceq.titulo', grupo: 'Pestaña CEQ', donde: 'Título de la pantalla CEQ (la pestaña de abajo no cambia)', defecto: 'Centro de estudiantes', max: 40 },
   { id: 'ceq.subtitulo', grupo: 'Pestaña CEQ', donde: 'Subtítulo bajo el título', defecto: 'Facultad de Ciencias Químicas · UNA', max: 60 },
   { id: 'ceq.servicios', grupo: 'Pestaña CEQ', donde: 'Título del bloque de accesos', defecto: 'Servicios', max: 30 },

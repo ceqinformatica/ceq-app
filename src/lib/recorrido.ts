@@ -14,7 +14,11 @@ export const claveRecorrido = (uid: string) => `ceq.recorrido.${uid}`;
 /** Campo en los datos de la cuenta (Supabase Auth) para no repetirlo en otro celular. */
 export const CAMPO_CUENTA = 'recorrido_visto';
 
-export type Icono = 'sparkles' | 'home' | 'school' | 'calculator' | 'calendar' | 'people' | 'person-circle';
+export type Icono = 'sparkles' | 'home' | 'school' | 'calculator' | 'calendar' | 'people' | 'person-circle' | 'megaphone' | 'card' | 'chatbubbles' | 'bulb' | 'star' | 'heart' | 'notifications' | 'information-circle' | 'help-circle' | 'book';
+
+/** Qué se resalta fuera de las pestañas: los íconos de arriba (Curie y perfil). */
+export type ObjetivoCabecera = 'curie' | 'perfil';
+export type FormaHueco = 'circulo' | 'redondeado';
 
 export type PasoRecorrido = {
   id: string;
@@ -25,6 +29,10 @@ export type PasoRecorrido = {
   pestana?: number;
   /** Ruta que se abre antes de mostrar el paso. */
   ruta?: '/' | '/carrera' | '/firma' | '/agenda' | '/ceq';
+  /** Ícono de la cabecera que se resalta (sin pestaña). */
+  objetivo?: ObjetivoCabecera;
+  /** Forma del hueco que encierra lo resaltado (círculo solo para los íconos de la cabecera). */
+  forma?: FormaHueco;
 };
 
 export const PASOS_RECORRIDO: readonly PasoRecorrido[] = [
@@ -99,12 +107,12 @@ export function pasosVisibles<T extends { id: string }>(pasos: readonly T[], asi
  * ¿Ya vio el recorrido? Alcanza con que lo diga el celular o la cuenta
  * (así no se repite al entrar desde otro celular).
  */
-export function yaVioRecorrido(guardadoLocal: string | null | undefined, datosCuenta: unknown): boolean {
+export function yaVioRecorrido(guardadoLocal: string | null | undefined, datosCuenta: unknown, version: number = VERSION_RECORRIDO): boolean {
   const local = Number(guardadoLocal);
-  if (Number.isFinite(local) && local >= VERSION_RECORRIDO) return true;
+  if (Number.isFinite(local) && local >= version) return true;
   if (datosCuenta && typeof datosCuenta === 'object') {
     const v = Number((datosCuenta as Record<string, unknown>)[CAMPO_CUENTA]);
-    if (Number.isFinite(v) && v >= VERSION_RECORRIDO) return true;
+    if (Number.isFinite(v) && v >= version) return true;
   }
   return false;
 }
@@ -159,12 +167,18 @@ export function posicionVentana(
   zona: Rect | null,
   ancho: number,
   alto: number,
-  opciones: { barraLateral: boolean; altoVentana: number; arriba: number },
-): { x: number; y: number; ancho: number; flecha: null | { lado: 'abajo' | 'izquierda'; desplazamiento: number } } {
+  opciones: { barraLateral: boolean; altoVentana: number; arriba: number; /** Lo resaltado está arriba (íconos de la cabecera): la ventana va debajo. */ debajo?: boolean },
+): { x: number; y: number; ancho: number; flecha: null | { lado: 'abajo' | 'izquierda' | 'arriba'; desplazamiento: number } } {
   const margen = 16;
   const anchoVentana = Math.min(ancho - margen * 2, 400);
   if (!zona) {
     return { x: (ancho - anchoVentana) / 2, y: Math.max(opciones.arriba + margen, (alto - opciones.altoVentana) / 2), ancho: anchoVentana, flecha: null };
+  }
+  if (opciones.debajo) {
+    const centro = zona.x + zona.ancho / 2;
+    const x = Math.min(Math.max(margen, centro - anchoVentana / 2), ancho - anchoVentana - margen);
+    const y = Math.min(zona.y + zona.alto + 14, Math.max(margen, alto - opciones.altoVentana - margen));
+    return { x, y, ancho: anchoVentana, flecha: { lado: 'arriba', desplazamiento: centro - x } };
   }
   if (opciones.barraLateral) {
     const x = zona.x + zona.ancho + 18;

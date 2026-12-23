@@ -20,6 +20,9 @@ import { configurarNotificaciones, registrarEsteCelular, rutaDeNotificacion } fr
 import { fondos } from '../tema';
 import { useAjustesReglamento } from '../datos/reglamento';
 import { RecorridoProvider } from '../context/RecorridoProvider';
+import { PreviaEditor, useVersionPrevia } from '../context/PreviaEditor';
+import { MODO_DEMO } from '../datos/demo';
+import { supabase } from '../lib/supabase';
 import { TemaProvider, useCargarPreferenciaTema, useTema } from '../context/TemaProvider';
 import { useOrientacionPorDispositivo } from '../components/disposicion';
 
@@ -91,6 +94,7 @@ function useNotificaciones(uid: string | null, lista: boolean) {
 function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   const { fijarSoloClaro } = useTema();
   const reducido = useReducido();
+  const versionPrevia = useVersionPrevia();
   const { cargando, sesion, perfil, perfilPendiente, errorPerfil, bloqueado, recargarPerfil } = useSesion();
   // Acceso (sin sesión) y bloqueo van siempre en claro, como la maqueta. Antes de dibujar, para que no parpadee.
   const soloClaro = !cargando && (!sesion || bloqueado);
@@ -158,20 +162,30 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     );
   }
 
-  const conCarrera = Boolean(perfil?.plan_id);
-  const esAdmin = conCarrera && perfil?.rol === 'admin';
+  // La web publicada es solo el editor del administrador: nada de la app de los estudiantes.
+  const soloEditorWeb = Platform.OS === 'web' && !MODO_DEMO;
+  if (soloEditorWeb && sesion && perfil && perfil.rol !== 'admin') {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: fondos.fondo }}>
+        <EstadoVacio icono="lock-closed-outline" titulo="Esta web es para el equipo del CEQ" texto="La app para estudiantes está en el celular (Portal FCQ). Entrá con una cuenta de administración para usar el editor." />
+        <Boton texto="Cerrar sesión" icono="log-out-outline" variante="secundario" onPress={() => { supabase.auth.signOut().catch(() => {}); }} />
+      </View>
+    );
+  }
+  const conCarrera = Boolean(perfil?.plan_id) && !soloEditorWeb;
+  const esAdmin = perfil?.rol === 'admin' && (conCarrera || soloEditorWeb);
   // Adónde ir cuando la pantalla abierta queda prohibida (p. ej. al iniciar
   // sesión). Sin esto, expo-router elige la primera pantalla libre, que podía
   // ser auth/pin, y quedaba en blanco.
-  const inicio = !sesion ? '/login' : conCarrera ? '/' : '/onboarding';
+  const inicio = !sesion ? '/login' : soloEditorWeb ? '/admin/editor' : conCarrera ? '/' : '/onboarding';
   return (
     <ArranqueActivo.Provider value={!arranqueVisto}>
     <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantallas(reducido) }}>
+    <Stack key={versionPrevia} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantallas(reducido) }}>
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />
       </Stack.Protected>
-      <Stack.Protected guard={Boolean(sesion) && !conCarrera} redirectTo={inicio}>
+      <Stack.Protected guard={Boolean(sesion) && !conCarrera && !soloEditorWeb} redirectTo={inicio}>
         <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && conCarrera} redirectTo={inicio}>
@@ -246,7 +260,9 @@ export default function RootLayout() {
         <SesionProvider>
           <StatusBar style="dark" />
           <RecorridoProvider>
-            <Navegacion recursosListos={listo} />
+            <PreviaEditor>
+              <Navegacion recursosListos={listo} />
+            </PreviaEditor>
           </RecorridoProvider>
         </SesionProvider>
       </TemaProvider>

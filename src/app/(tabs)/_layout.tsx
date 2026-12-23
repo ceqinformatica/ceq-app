@@ -8,6 +8,7 @@ import { useDisposicion } from '../../components/disposicion';
 import { useReducido } from '../../components/movimiento';
 import { VentanasDelCeq } from '../../components/Ventana';
 import { useTema } from '../../context/TemaProvider';
+import { textoApp } from '../../lib/ajustes-app';
 import { medidasCapsula } from '../../lib/barra-flotante';
 import { esDeslizamientoHorizontal, pestanaAlSoltar, pestanaVecina, zonaHorizontal } from '../../lib/deslizar-pestanas';
 import { fondos } from '../../tema';
@@ -73,11 +74,11 @@ export default function TabsLayout() {
           sceneStyle: { backgroundColor: fondos.fondo },
         }}
       >
-        <TopTabs.Screen name="index" options={{ title: 'Inicio' }} />
-        <TopTabs.Screen name="carrera" options={{ title: 'Mi carrera' }} />
-        <TopTabs.Screen name="firma" options={{ title: 'Firma' }} />
-        <TopTabs.Screen name="agenda" options={{ title: 'Agenda' }} />
-        <TopTabs.Screen name="ceq" options={{ title: 'CEQ' }} />
+        <TopTabs.Screen name="index" options={{ title: textoApp('pestana.inicio') }} />
+        <TopTabs.Screen name="carrera" options={{ title: textoApp('pestana.carrera') }} />
+        <TopTabs.Screen name="firma" options={{ title: textoApp('pestana.firma') }} />
+        <TopTabs.Screen name="agenda" options={{ title: textoApp('pestana.agenda') }} />
+        <TopTabs.Screen name="ceq" options={{ title: textoApp('pestana.ceq') }} />
       </TopTabs>
       </HuecoBarraPestanas.Provider>
       {/* Carteles que arma el CEQ desde el panel. */}

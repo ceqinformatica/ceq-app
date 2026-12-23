@@ -50,6 +50,7 @@ const GRUPOS: { titulo: string; filas: Entrada[] }[] = [
   {
     titulo: 'Contenido de la app',
     filas: [
+      { icono: 'desktop-outline', titulo: 'Editor con vista previa', ruta: '/admin/editor', detalle: () => 'Desde la compu: ver los cambios en un teléfono y una tablet antes de publicar', palabras: 'web compu vista previa recorrido bienvenida ayuda editar publicar' },
       { icono: 'options-outline', titulo: 'Personalizar la app', ruta: '/admin/personalizar', detalle: () => 'Qué se muestra, títulos y redes del CEQ', palabras: 'titulos textos ocultar mostrar funciones redes instagram colores nombre' },
       { icono: 'chatbox-ellipses-outline', titulo: 'Textos de la app', ruta: '/admin/textos', detalle: () => 'Glosario, recorrido de bienvenida y carnet', palabras: 'glosario recorrido bienvenida carnet explicacion' },
       { icono: 'call-outline', titulo: 'Contactos y buzón', ruta: '/admin/contactos', detalle: () => 'Representantes, comisión directiva y buzón de la facultad', palabras: 'telefono correo whatsapp representantes buzon' },

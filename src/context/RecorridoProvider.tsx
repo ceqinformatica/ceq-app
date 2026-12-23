@@ -1,9 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
+import { Platform } from 'react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MODO_DEMO } from '../datos/demo';
 import { funcionActiva } from '../lib/ajustes-app';
-import { CAMPO_CUENTA, claveRecorrido, PASOS_RECORRIDO, pasosVisibles, VERSION_RECORRIDO, yaVioRecorrido } from '../lib/recorrido';
+import { ES_PREVIA } from '../lib/es-previa';
+import { CAMPO_CUENTA, claveRecorrido, pasosVisibles, yaVioRecorrido } from '../lib/recorrido';
+import { pasosRecorrido, versionRecorrido } from '../lib/textos-app';
 import { supabase } from '../lib/supabase';
 import { useSesion } from './SesionProvider';
 
@@ -17,10 +20,12 @@ type ValorRecorrido = {
   anterior: () => void;
   /** Cierra el recorrido (terminado o salteado) y recuerda que ya se vio. */
   terminar: () => void;
+  /** Solo para la vista previa del editor: muestra el paso `n` (null lo cierra) sin guardar nada. */
+  previsualizar: (n: number | null) => void;
 };
 
 const Ctx = createContext<ValorRecorrido>({
-  activo: false, paso: 0, iniciar: () => {}, siguiente: () => {}, anterior: () => {}, terminar: () => {},
+  activo: false, paso: 0, iniciar: () => {}, siguiente: () => {}, anterior: () => {}, terminar: () => {}, previsualizar: () => {},
 });
 
 /** Espera antes de abrir el recorrido solo, para que se dibuje el inicio detrás. */
@@ -53,7 +58,8 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
       setPaso(0);
       return;
     }
-    if (!listo || revisado.current === uid) return;
+    // En la web (editor del administrador) el recorrido no se abre solo; en la vista previa lo manda el editor.
+    if (!listo || revisado.current === uid || ES_PREVIA || Platform.OS === 'web') return;
     revisado.current = uid;
     let vigente = true;
     let decidido = false;
@@ -63,9 +69,9 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
       .then((local) => {
         if (!vigente) return;
         decidido = true;
-        if (yaVioRecorrido(local, datosCuenta.current)) {
+        if (yaVioRecorrido(local, datosCuenta.current, versionRecorrido())) {
           // Lo vio en otro celular: se anota acá para no consultarlo de nuevo.
-          if (!local) AsyncStorage.setItem(claveRecorrido(uid), String(VERSION_RECORRIDO)).catch(() => {});
+          if (!local) AsyncStorage.setItem(claveRecorrido(uid), String(versionRecorrido())).catch(() => {});
           return;
         }
         espera = setTimeout(() => {
@@ -86,7 +92,7 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
   const visible = abiertoPara !== null && abiertoPara === uid && listo;
 
   const irA = useCallback((n: number) => {
-    const p = pasosVisibles(PASOS_RECORRIDO, funcionActiva('asistente'))[n];
+    const p = pasosVisibles(pasosRecorrido(), funcionActiva('asistente'))[n];
     if (!p) return;
     setPaso(n);
     if (p.ruta) {
@@ -111,15 +117,15 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
   const terminar = useCallback(() => {
     setAbiertoPara(null);
     setPaso(0);
-    if (!uid) return;
-    AsyncStorage.setItem(claveRecorrido(uid), String(VERSION_RECORRIDO)).catch(() => {});
+    if (!uid || ES_PREVIA) return;
+    AsyncStorage.setItem(claveRecorrido(uid), String(versionRecorrido())).catch(() => {});
     if (!MODO_DEMO) {
-      supabase.auth.updateUser({ data: { [CAMPO_CUENTA]: VERSION_RECORRIDO } }).catch(() => {});
+      supabase.auth.updateUser({ data: { [CAMPO_CUENTA]: versionRecorrido() } }).catch(() => {});
     }
   }, [uid]);
 
   const siguiente = useCallback(() => {
-    if (paso >= pasosVisibles(PASOS_RECORRIDO, funcionActiva('asistente')).length - 1) terminar();
+    if (paso >= pasosVisibles(pasosRecorrido(), funcionActiva('asistente')).length - 1) terminar();
     else irA(paso + 1);
   }, [paso, irA, terminar]);
 
@@ -132,7 +138,19 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
     setAbiertoPara(uid);
   }, [uid]);
 
-  const valor = useMemo(() => ({ activo: visible, paso, iniciar, siguiente, anterior, terminar }), [visible, paso, iniciar, siguiente, anterior, terminar]);
+  const previsualizar = useCallback(
+    (n: number | null) => {
+      if (n == null) {
+        setAbiertoPara(null);
+        return;
+      }
+      setAbiertoPara(uid);
+      irA(n);
+    },
+    [uid, irA],
+  );
+
+  const valor = useMemo(() => ({ activo: visible, paso, iniciar, siguiente, anterior, terminar, previsualizar }), [visible, paso, iniciar, siguiente, anterior, terminar, previsualizar]);
   return <Ctx.Provider value={valor}>{children}</Ctx.Provider>;
 }
 

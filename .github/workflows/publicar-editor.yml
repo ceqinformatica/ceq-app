@@ -1,0 +1,68 @@
+# Publica gratis el editor web del administrador en GitHub Pages
+# (https://ceqinformatica.github.io/ceq-app/): la app armada para la web con la
+# base real (solo entra el editor, y solo el administrador original lo usa) y,
+# en /vista/, una copia de ejemplo en modo demo que se muestra dentro del editor.
+# Requiere, una sola vez, Settings > Pages > Source: GitHub Actions.
+name: Publicar editor web
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'app.json'
+      - 'app.config.js'
+      - 'package-lock.json'
+      - '.github/workflows/publicar-editor.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construir:
+    name: Armar el editor y la vista previa
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Editor (con la base real; la clave "publishable" es pública)
+        env:
+          EXPO_BASE_URL: /ceq-app
+          EXPO_PUBLIC_URL_VISTA: /ceq-app/vista/
+          EXPO_PUBLIC_SUPABASE_URL: https://yyuaoqwdmuculvqrtpiv.supabase.co
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_haGiYUiSnokxtvNq-4HGUA_n6nxTgdA
+        run: npx expo export -p web --output-dir sitio
+      - name: Vista previa de ejemplo (modo demo, sin base)
+        env:
+          EXPO_BASE_URL: /ceq-app/vista
+          EXPO_PUBLIC_DEMO: '1'
+        run: npx expo export -p web --output-dir sitio/vista
+      - name: Que las direcciones internas también abran el editor
+        run: cp sitio/index.html sitio/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: sitio
+
+  publicar:
+    name: Publicar en GitHub Pages
+    needs: construir
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

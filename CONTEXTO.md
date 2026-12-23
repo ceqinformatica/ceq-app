@@ -23,7 +23,7 @@ Portal FCQ es la app del Centro de Estudiantes de Química (CEQ) de la Facultad 
 
 - **Para quién:** estudiantes de grado de la FCQ (14 planes de estudio, planes 2018 y 2026) y el CEQ como administrador.
 - **Qué resuelve:** seguir la carrera (malla con correlativas, progreso), calcular la **firma** de cada materia (habilitación a final) según el reglamento, registrar finales, agenda y horario, carnet de socio digital con QR, y los servicios del CEQ (avisos, encuestas, sugerencias, guía de trámites, calendario académico).
-- **Plataforma:** solo Android (APK repartido por EAS, Play Store y tiendas Samsung y Huawei). La versión web de Expo sirve solo para desarrollo: guarda la sesión en `localStorage` sin cifrar y no se publica.
+- **Plataforma:** solo Android (APK repartido por EAS, Play Store y tiendas Samsung y Huawei). La web publicada (GitHub Pages) es solo el editor del administrador original con vista previa (`/admin/editor`; la vista previa es la misma app en modo demo bajo `/vista/`, sin datos reales): guarda la sesión en `localStorage` sin cifrar, así que en la web real no se abre nada de la app de estudiantes.
 - **Proyecto independiente:** no se conecta con los sistemas de reservas ni de guardias del CEQ.
 - **Idioma:** toda la interfaz, los comentarios y los mensajes de error están en español rioplatense.
 
@@ -263,7 +263,7 @@ Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya rev
 | --- | --- |
 | Las claves que aparecen en el repo (clave publicable de Supabase, `google-services.json`, client\_id de Google) son públicas por diseño | Hasta `c250aae` no hay `service_role` ni claves privadas en ningún commit; cualquier clave o secreto nuevo se reporta siempre |
 | Migraciones aplicadas a mano desde el SQL Editor, un solo proyecto de Supabase (producción) | Forma de trabajo elegida; el riesgo de re-correr una vieja lo cubre la guarda |
-| App solo para Android; la web de Expo es solo para desarrollo | `README.md` |
+| App solo para Android; la web es solo el editor del administrador original | `README.md` |
 | La huella acepta también el patrón o PIN del celular | Comportamiento normal de Android (N-B1) |
 | Recuperar el PIN por correo no protege de quien tiene el celular desbloqueado con el correo abierto | Límite conocido (PR #75), sin arreglo desde la app |
 | El panel se oculta en la interfaz, pero se protege en el servidor | RLS, `es_admin()` y `proteger_rol` |
