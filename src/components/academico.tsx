@@ -42,7 +42,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
       style={[
         est.ficha,
         estado === 'bloqueada' && { backgroundColor: fondos.grisFondo },
-        separador && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colores.lineaSuave },
+        separador && !seleccionada && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colores.lineaSuave },
         seleccionada && { borderColor: colores.marino, borderWidth: 2, backgroundColor: fondos.cielo },
         { opacity, transform: [{ translateY }, { scale: escala }] },
       ]}

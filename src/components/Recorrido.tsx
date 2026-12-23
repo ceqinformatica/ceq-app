@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useRecorrido } from '../context/RecorridoProvider';
 import { useTema } from '../context/TemaProvider';
 import { funcionActiva } from '../lib/ajustes-app';
+import { pasosVisibles } from '../lib/recorrido';
 import { pasosRecorrido } from '../lib/textos-app';
 import { posicionVentana, zonaPestana, type Rect } from '../lib/recorrido';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
@@ -34,7 +35,7 @@ export function Recorrido() {
   const [aparicion] = useState(() => new Animated.Value(0));
 
   // El paso de Curie no sale si el CEQ apagó el asistente desde el panel.
-  const PASOS = pasosRecorrido().filter((x) => x.id !== 'curie' || funcionActiva('asistente'));
+  const PASOS = pasosVisibles(pasosRecorrido(), funcionActiva('asistente'));
   const p = PASOS[paso] ?? PASOS[0];
   const ultimo = paso === PASOS.length - 1;
   // Misma cápsula que dibuja BarraPestanas (src/lib/barra-flotante.ts).

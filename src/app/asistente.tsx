@@ -102,6 +102,7 @@ export default function Asistente() {
   }, []);
   const borrarConversacion = async () => {
     setPreguntaBorrar(false);
+    historialListo.current = true;
     generacion.current++; // una respuesta que estaba en camino ya no se agrega
     ultimaPregunta.current = null;
     idRestaurado.current = 0;
@@ -222,7 +223,7 @@ export default function Asistente() {
                 <Text style={e.texto} selectable>{m.texto}</Text>
                 {m.automatica && <Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text>}
               </View>
-              {m.ir && (
+              {m.ir && (!m.ir.funcion || funcionActiva(m.ir.funcion as never)) && (
                 <Pressable onPress={() => router.push(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
                   <Ionicons name="arrow-forward-circle" size={18} color={colores.blanco} />
                   <Text style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Text>

@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { MODO_DEMO } from '../datos/demo';
-import { CAMPO_CUENTA, claveRecorrido, PASOS_RECORRIDO, VERSION_RECORRIDO, yaVioRecorrido } from '../lib/recorrido';
+import { funcionActiva } from '../lib/ajustes-app';
+import { CAMPO_CUENTA, claveRecorrido, PASOS_RECORRIDO, pasosVisibles, VERSION_RECORRIDO, yaVioRecorrido } from '../lib/recorrido';
 import { supabase } from '../lib/supabase';
 import { useSesion } from './SesionProvider';
 
@@ -85,7 +86,7 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
   const visible = abiertoPara !== null && abiertoPara === uid && listo;
 
   const irA = useCallback((n: number) => {
-    const p = PASOS_RECORRIDO[n];
+    const p = pasosVisibles(PASOS_RECORRIDO, funcionActiva('asistente'))[n];
     if (!p) return;
     setPaso(n);
     if (p.ruta) {
@@ -118,7 +119,7 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
   }, [uid]);
 
   const siguiente = useCallback(() => {
-    if (paso >= PASOS_RECORRIDO.length - 1) terminar();
+    if (paso >= pasosVisibles(PASOS_RECORRIDO, funcionActiva('asistente')).length - 1) terminar();
     else irA(paso + 1);
   }, [paso, irA, terminar]);
 

@@ -76,3 +76,10 @@ test('sin pestaña la ventanita va al centro; en la tablet horizontal va a la de
   assert.ok(v.x > z.x + z.ancho);
   assert.ok(v.y >= 24 && v.y + 240 <= 800);
 });
+
+test('el paso de Curie no sale con el asistente apagado', async () => {
+  const { pasosVisibles } = await import('../recorrido.ts');
+  assert.ok(PASOS_RECORRIDO.some((p) => p.id === 'curie'));
+  assert.equal(pasosVisibles(PASOS_RECORRIDO, false).length, PASOS_RECORRIDO.length - 1);
+  assert.equal(pasosVisibles(PASOS_RECORRIDO, true).length, PASOS_RECORRIDO.length);
+});

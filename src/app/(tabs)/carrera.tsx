@@ -343,7 +343,7 @@ export default function Carrera() {
             valor={modo}
             onCambio={setModo}
           />
-          <Tarjeta onPress={() => router.push('/estadisticas')} etiqueta="Ver promedio y estadísticas">
+          <Tarjeta onPress={() => router.push('/estadisticas')} etiqueta={`Ver promedio y estadísticas. ${vista.progreso.porcentaje} por ciento. Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}${vista.progreso.optativas.length ? `. Optativas ${vista.progreso.optativas.reduce((t, o) => t + Math.min(o.aprobadas, o.exigidas), 0)} de ${vista.progreso.optativas.reduce((t, o) => t + o.exigidas, 0)}` : ""}`}>
             <View style={{flexDirection:'row',alignItems:'center',gap:16}}>
               <AnilloProgreso porcentaje={vista.progreso.porcentaje} tamano={86} grosor={8}/>
               <View style={{flex:1,gap:6}}>
@@ -357,8 +357,8 @@ export default function Carrera() {
               const exigidas = vista.progreso.optativas.reduce((t, o) => t + o.exigidas, 0);
               const hechas = vista.progreso.optativas.reduce((t, o) => t + Math.min(o.aprobadas, o.exigidas), 0);
               return (
-                <View style={est.resumenAparte} accessible accessibilityLabel={`Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}. Optativas ${hechas} de ${exigidas}. El porcentaje suma las obligatorias y las optativas que exige tu plan.`}>
-                  <View style={{ flexDirection: 'row', gap: espacio.l }}>
+                <View style={est.resumenAparte} importantForAccessibility="no-hide-descendants" accessibilityLabel={`Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}. Optativas ${hechas} de ${exigidas}. El porcentaje suma las obligatorias y las optativas que exige tu plan.`}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: espacio.l }}>
                     <Text style={est.resumenAparteTexto}>Obligatorias <Text style={est.resumenAparteDato}>{vista.progreso.obligatoriasAprobadas} de {vista.progreso.obligatoriasTotales}</Text></Text>
                     <Text style={est.resumenAparteTexto}>Optativas <Text style={est.resumenAparteDato}>{hechas} de {exigidas}</Text></Text>
                   </View>
