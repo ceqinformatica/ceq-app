@@ -2021,6 +2021,32 @@ delete from public.ventanas where titulo = 'Con foto';
 delete from public.fotos_aviso_sin_uso_desde;
 drop schema storage cascade;
 
+-- Borrar el historial de notificaciones ---------------------------
+reset role;
+-- Más arriba se re-ejecutó la migración vieja de notificaciones (que vuelve a crear la política de borrado original).
+\ir ../migrations/20261226010000_borrar_historial_notificaciones.sql
+delete from public.notificaciones;
+insert into public.avisos (id, titulo, cuerpo, publicado, notificar, publicar_en) values ('60000000-0000-0000-0000-0000000000b1', 'Aviso para historial', 'x', false, false, now());
+insert into public.notificaciones (tipo, titulo, cuerpo, aviso_id, estado, enviada_en, destinatarios, programada_para) values ('aviso', 'Aviso enviado', 'x', '60000000-0000-0000-0000-0000000000b1', 'enviada', now(), 5, now());
+insert into public.notificaciones (tipo, titulo, cuerpo, estado, enviada_en, destinatarios, programada_para) values ('mensaje', 'Mensaje enviado', 'x', 'enviada', now(), 5, now());
+insert into public.notificaciones (tipo, titulo, cuerpo, estado, programada_para) values ('mensaje', 'Mensaje programado', 'x', 'pendiente', now() + interval '1 day');
+insert into public.notificaciones (tipo, titulo, cuerpo, estado, usuario_id, programada_para) values ('recordatorio', 'Privado de Ana', 'x', 'enviada', '00000000-0000-0000-0000-00000000000a', now());
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_fallar('un estudiante no borra el historial', 'select public.borrar_historial_notificaciones()');
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no borra el historial', 'select public.borrar_historial_notificaciones()');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('borrar a mano no puede sacar la fila de un aviso', pg_temp.filas($q$delete from public.notificaciones where tipo = 'aviso'$q$), 0);
+select pg_temp.debe_ser('borrar todo quita el aviso (oculto) y el mensaje enviados', public.borrar_historial_notificaciones(), 2);
+select pg_temp.debe_ser('la fila del aviso se conserva oculta (no se reenvía al editarlo)', (select count(*) from public.notificaciones where tipo = 'aviso' and oculta), 1);
+select pg_temp.debe_ser('el mensaje enviado se borró', (select count(*) from public.notificaciones where titulo = 'Mensaje enviado'), 0);
+select pg_temp.debe_ser('lo programado no se toca', (select count(*) from public.notificaciones where titulo = 'Mensaje programado'), 1);
+select pg_temp.debe_ser('una segunda vez no quita nada', public.borrar_historial_notificaciones(), 0);
+reset role;
+select pg_temp.debe_ser('el recordatorio privado de Ana no se tocó', (select count(*) from public.notificaciones where titulo = 'Privado de Ana'), 1);
+delete from public.notificaciones;
+delete from public.avisos where id = '60000000-0000-0000-0000-0000000000b1';
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

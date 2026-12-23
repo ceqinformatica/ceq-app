@@ -146,11 +146,28 @@ export async function notificacionDeAviso(avisoId: string): Promise<Notificacion
 export async function cargarNotificaciones(): Promise<NotificacionDb[]> {
   if (MODO_DEMO) {
     await esperar();
-    return [...db.notificaciones].sort((a, b) => b.programada_para.localeCompare(a.programada_para));
+    return db.notificaciones.filter((n) => !n.oculta).sort((a, b) => b.programada_para.localeCompare(a.programada_para));
   }
-  const { data, error } = await supabase.from('notificaciones').select('*').order('programada_para', { ascending: false }).limit(100);
+  const { data, error } = await supabase.from('notificaciones').select('*').order('programada_para', { ascending: false }).limit(200);
   lanzar(error);
-  return data ?? [];
+  // Las "borradas" de avisos quedan guardadas (ocultas) para no reenviarlas; se filtran acá porque la columna puede no existir todavía.
+  return (data ?? []).filter((n) => !n.oculta);
+}
+
+/** Saca del panel el historial (ids = una por una; sin ids = todo lo que ya salió). No afecta lo que ya llegó a los celulares. */
+export async function borrarHistorialNotificaciones(ids?: string[]): Promise<number> {
+  if (MODO_DEMO) {
+    await esperar(200);
+    const antes = db.notificaciones.length;
+    db.notificaciones = db.notificaciones.filter((n) => n.estado === 'pendiente' || (ids && !ids.includes(n.id)));
+    return antes - db.notificaciones.length;
+  }
+  const { data, error } = await supabase.rpc('borrar_historial_notificaciones', { p_ids: ids ?? null });
+  if (error) {
+    if (/borrar_historial_notificaciones|schema cache|does not exist/i.test(error.message)) throw new Error('Falta activar esta función en la base de datos. Avisale a quien administra la app.');
+    lanzar(error);
+  }
+  return data ?? 0;
 }
 
 export async function programarNotificacion(n: { titulo: string; cuerpo: string; programada_para: string; carrera_id: string | null; ruta: string | null }) {
