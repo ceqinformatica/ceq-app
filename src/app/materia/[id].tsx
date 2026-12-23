@@ -219,8 +219,41 @@ export default function DetalleMateria() {
   // Asistencia escrita que todavía no se guardó: mientras tanto no se guarda ni se deshace la firma.
   const [pendientes, setPendientes] = useState<Record<string, EstadoPendiente>>({});
   const asistenciaPendiente = Object.values(pendientes).some((p) => p != null);
-  const textoPendiente = Object.values(pendientes).includes('revisar') ? 'Tenés asistencia sin guardar: revisala arriba.' : 'Guardando tu asistencia…';
-  const marcarPendiente = (comp: string) => (p: EstadoPendiente) => setPendientes((x) => ((x[comp] ?? null) === p ? x : { ...x, [comp]: p }));
+  const esperaDeError = Object.values(pendientes).includes('revisar');
+  const textoPendiente = esperaDeError ? 'Tenés asistencia sin guardar: revisala arriba.' : 'Guardando tu asistencia…';
+  const marcarPendiente = (comp: string) => (p: EstadoPendiente) => {
+    pendientesRef.current[comp] = p;
+    setPendientes((x) => ((x[comp] ?? null) === p ? x : { ...x, [comp]: p }));
+  };
+  // Tras guardar la asistencia, la pantalla se vuelve a leer (firma, avisos) solo cuando el estudiante deja de
+  // tocar: así nada se mueve ni aparece mientras cuenta. Al salir de la pantalla se lee igual.
+  const pendientesRef = useRef<Record<string, EstadoPendiente>>({});
+  const relecturaAsistencia = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const relecturaPedida = useRef(false);
+  const leerDeNuevo = useRef<() => void>(() => {});
+  useEffect(() => {
+    leerDeNuevo.current = () => {
+      relecturaPedida.current = false;
+      setIntentoEvaluaciones((n) => n + 1);
+      recargar();
+    };
+  });
+  const pedirRelecturaAsistencia = () => {
+    relecturaPedida.current = true;
+    if (relecturaAsistencia.current) clearTimeout(relecturaAsistencia.current);
+    const esperar = () => {
+      relecturaAsistencia.current = setTimeout(() => {
+        relecturaAsistencia.current = null;
+        if (Object.values(pendientesRef.current).some((p) => p === 'guardando')) esperar();
+        else leerDeNuevo.current();
+      }, 1500);
+    };
+    esperar();
+  };
+  useEffect(() => () => {
+    if (relecturaAsistencia.current) clearTimeout(relecturaAsistencia.current);
+    if (relecturaPedida.current) leerDeNuevo.current();
+  }, []);
   const [deshaciendo, setDeshaciendo] = useState(false);
   const [msgDeshacer, setMsgDeshacer] = useState<string | null>(null);
   const deshacerCambios = async () => {
@@ -788,9 +821,9 @@ export default function DetalleMateria() {
             if (soloLab && !conLab) return null;
             const alGuardar = (a: AsistenciaDb) => {
               setEvaluaciones((e) => (e?.id === materia.id ? { ...e, ...(a.componente === 'teoria' ? { asistencia: a } : { asistenciaLab: a }) } : e));
-              setIntentoEvaluaciones((n) => n + 1);
-              // El estado de la materia (firma con o sin respaldo) depende de la asistencia: se recarga.
-              recargar();
+              // El estado de la materia (firma con o sin respaldo) depende de la asistencia: se vuelve a leer
+              // cuando termina de tocar, no con cada guardado.
+              pedirRelecturaAsistencia();
             };
             return (
               <Tarjeta estilo={{ marginTop: espacio.m, paddingBottom: 0 }}>
@@ -841,15 +874,18 @@ export default function DetalleMateria() {
           {/* Guardar firma se ve siempre (sin firma guardada): activo cuando se puede, y si no, dice qué falta. */}
           {firmaRespaldo == null && (() => {
             const f = firmaEstimada?.id === materia.id ? firmaEstimada : null;
-            const puede = !!f && !f.error && f.valor != null && !!f.puede && !asistenciaPendiente;
-            const motivo = asistenciaPendiente ? textoPendiente
+            const puedeBase = !!f && !f.error && f.valor != null && !!f.puede;
+            const puede = puedeBase && !asistenciaPendiente;
+            // Mientras se guarda, el texto de abajo no cambia (se mueve todo): solo se bloquea el botón.
+            const motivo = asistenciaPendiente && esperaDeError ? textoPendiente
+              : puedeBase ? ''
               : !f ? 'Calculando tu firma…'
               : f.error ? 'No pudimos calcular tu firma ahora. Revisá tu conexión y probá de nuevo.'
               : f.valor == null ? `Cargá todas tus notas${esSoloLaboratorio(materia) ? ' del laboratorio' : materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`
               : f.faltaAsistencia ? 'Tus notas alcanzan, pero la asistencia que pusiste no llega al mínimo. Revisala arriba para poder guardar la firma.'
               : f.completa ? 'Con estas notas todavía no llegás al mínimo para la firma.'
               : `Cargá todas tus notas${esSoloLaboratorio(materia) ? ' del laboratorio' : materia.tiene_laboratorio ? ' (parciales y laboratorio)' : ''} para poder guardar la firma.`;
-            const hastaAhora = !puede && !!f && !f.error && f.valor != null && !f.completa && !f.faltaAsistencia;
+            const hastaAhora = !puedeBase && !!f && !f.error && f.valor != null && !f.completa && !f.faltaAsistencia;
             return (
               <>
                 {/* Firma provisoria: el porcentaje que lleva con lo cargado, aunque falten notas. */}
@@ -860,14 +896,14 @@ export default function DetalleMateria() {
                   </View>
                 )}
                 <Boton
-                  texto={puede ? `Guardar firma (${pct(f!.valor)})` : 'Guardar firma'}
+                  texto={puedeBase ? `Guardar firma (${pct(f!.valor)})` : 'Guardar firma'}
                   icono="ribbon-outline"
                   onPress={() => { if (puede) guardarFirmaDirecta(f!.valor!, f!.sinMarcar); }}
                   cargando={guardandoFirmaDirecta}
                   deshabilitado={!puede}
                   estilo={{ marginTop: hastaAhora ? espacio.s : espacio.m }}
                 />
-                {puede && !!f!.sinMarcar?.length && (
+                {puedeBase && !!f!.sinMarcar?.length && (
                   <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Damos por cumplida la asistencia mínima.</Text>
                 )}
                 {!puede && motivo ? <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{motivo}</Text> : null}
@@ -881,15 +917,16 @@ export default function DetalleMateria() {
             const f = firmaEstimada?.id === materia.id && !firmaEstimada.error ? firmaEstimada : null;
             const distinta = !!f && !!f.completa && f.valor != null && Math.abs(f.valor - firmaRespaldo) >= 0.5;
             const cambio = !!plan?.hayCambios || distinta;
-            const puede = cambio && !!f && f.valor != null && !!f.puede && !asistenciaPendiente;
-            const textoBoton = !cambio && !sinRespaldoHoy ? `Firma guardada (${pct(firmaRespaldo)})` : puede ? `Actualizar firma (${pct(f!.valor)})` : 'Actualizar firma';
-            const detalle = asistenciaPendiente
+            const puedeBase = cambio && !!f && f.valor != null && !!f.puede;
+            const puede = puedeBase && !asistenciaPendiente;
+            const textoBoton = !cambio && !sinRespaldoHoy ? `Firma guardada (${pct(firmaRespaldo)})` : puedeBase ? `Actualizar firma (${pct(f!.valor)})` : 'Actualizar firma';
+            const detalle = asistenciaPendiente && esperaDeError
               ? textoPendiente
               : !cambio && sinRespaldoHoy
               ? `Tenés guardada ${pct(firmaRespaldo)}, pero hoy no la respaldan tus notas.`
               : !cambio
               ? 'Si cambiás una nota o tu asistencia, se habilita para actualizarla.'
-              : puede
+              : puedeBase
                 ? `Tenés guardada ${pct(firmaRespaldo)}.`
                 : !f
                   ? `Tenés guardada ${pct(firmaRespaldo)}. Calculando tu firma con los cambios…`
@@ -909,7 +946,7 @@ export default function DetalleMateria() {
                   estilo={{ marginTop: espacio.m }}
                 />
                 <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{detalle}</Text>
-                {puede && !!f!.sinMarcar?.length && (
+                {puedeBase && !!f!.sinMarcar?.length && (
                   <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Damos por cumplida la asistencia mínima.</Text>
                 )}
                 {plan?.hayCambios && (plan.deshacible ? (
