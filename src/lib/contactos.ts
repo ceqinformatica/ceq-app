@@ -12,7 +12,7 @@ export type Contacto = { grupo: GrupoContacto; seccion: string; nombre: string; 
 export type SeccionContactos = { titulo: string; contactos: Contacto[] };
 export type DatosContactos = { buzon: string; contactos: Contacto[] };
 
-export const MAX_CONTACTOS = 40;
+export const MAX_CONTACTOS = 80;
 export const TITULO_GRUPO: Record<GrupoContacto, string> = { repres: 'Representantes estudiantiles', ceq: 'Comisión directiva del CEQ' };
 
 const texto = (v: unknown, max: number): string => (typeof v === 'string' && v.trim().length <= max ? v.trim() : '');

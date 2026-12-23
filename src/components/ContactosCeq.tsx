@@ -63,7 +63,7 @@ export function ContactosCeq() {
       <Hoja visible={elegido != null} titulo={elegido?.nombre ?? ''} onCerrar={() => setElegido(null)}>
         {elegido && (
           <>
-            {!!(elegido.cargo || elegido.seccion) && <Mensaje texto={`${[elegido.cargo, elegido.seccion].filter(Boolean).join(' · ') || TITULO_GRUPO[elegido.grupo]}`} tipo="info" />}
+            <Mensaje texto={[elegido.cargo, elegido.seccion || TITULO_GRUPO[elegido.grupo]].filter(Boolean).join(' · ')} tipo="info" />
             {!!elegido.correo && <Boton texto={`Escribir a ${elegido.correo}`} icono="mail-outline" onPress={() => abrir(`mailto:${elegido.correo}`)} />}
             {!!elegido.telefono && <Boton texto={`Llamar al ${elegido.telefono}`} icono="call-outline" variante="secundario" onPress={() => abrir(`tel:${telefonoParaLlamar(elegido.telefono)}`)} />}
             {!!elegido.enlace && <Boton texto="Abrir enlace" icono="open-outline" variante="secundario" onPress={() => abrir(elegido.enlace)} />}

@@ -6,7 +6,7 @@ import { cargarTextosAdmin, guardarTextoApp } from '../../datos/reglamento';
 import { usarDatos } from '../../datos/usarDatos';
 import { BUZON_FACULTAD, datosContactos, nombresDeSeccion, seccionesDe, fijarContactos, hayContactosPropios, MAX_CONTACTOS, TITULO_GRUPO, validarBuzon, validarContacto, valorGuardable, type Contacto, type DatosContactos, type GrupoContacto } from '../../lib/contactos';
 import { textoError } from '../../lib/errores';
-import { espacio } from '../../tema';
+import { espacio, fuentes } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
@@ -104,7 +104,7 @@ export default function ContactosAdmin() {
             <Seccion accion={{ texto: '+ Agregar', onPress: () => abrir({ tipo: 'contacto', indice: null, c: { ...VACIO, grupo: g } }) }}>{TITULO_GRUPO[g]}</Seccion>
             {secciones.length ? secciones.map((sec, n) => (
               <Fragment key={`${sec.titulo}-${n}`}>
-                {!!sec.titulo && <Text style={[s.filaDetalle, { fontWeight: '700', marginBottom: espacio.xs }]}>{sec.titulo}</Text>}
+                {!!sec.titulo && <Text style={[s.filaDetalle, { fontFamily: fuentes.bold, marginBottom: espacio.xs }]} accessibilityRole="header">{sec.titulo}</Text>}
                 <Tarjeta estilo={{ paddingVertical: espacio.xs, marginBottom: espacio.s }}>
                   {sec.contactos.map((c, k) => (
                     <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono, c.enlace].filter(Boolean).join(' · ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === sec.contactos.length - 1} />
