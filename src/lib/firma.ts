@@ -94,6 +94,8 @@ export const PG_MINIMO_RECUPERADO = 50;
 /** Margen en puntos sobre el mínimo para considerar "en riesgo" (amarillo). */
 export const MARGEN_RIESGO = 5;
 
+/** Tolerancia de coma flotante: 27/45 debe ser exactamente 60 %. */
+const EPS = 1e-9;
 const redondear = (n: number, dec = 2) => Math.round(n * 10 ** dec) / 10 ** dec;
 
 /** Porcentaje de una evaluación: directo, o puntaje obtenido / total × 100. */
@@ -150,7 +152,9 @@ export function evaluarComponente(evals: Evaluacion[], minimo: number): Resultad
     }
   }
   const pesoTotal = pesoRendido + pesoPendiente;
-  const actual = pesoRendido > 0 ? redondear(sumaRendida / pesoRendido) : null;
+  const bruto = pesoRendido > 0 ? sumaRendida / pesoRendido : null;
+  // El redondeo a 2 decimales no puede hacer llegar al mínimo a quien no llegó (59,996 % no es 60,00 %).
+  const actual = bruto == null ? null : bruto < minimo - EPS && redondear(bruto) >= minimo ? Math.floor(bruto * 100) / 100 : redondear(bruto);
 
   if (pesoTotal === 0) {
     return { actual: null, minimo, necesario: null, asegurado: false, imposible: false, semaforo: 'sin_datos' };
@@ -159,9 +163,9 @@ export function evaluarComponente(evals: Evaluacion[], minimo: number): Resultad
   const necesarioBruto = pesoPendiente > 0 ? (minimo * pesoTotal - sumaRendida) / pesoPendiente : null;
   const necesario = necesarioBruto == null ? null : redondear(Math.max(0, necesarioBruto));
   // Asegurado: aun sacando 0 en lo pendiente llega al mínimo.
-  const asegurado = sumaRendida >= minimo * pesoTotal;
+  const asegurado = sumaRendida >= minimo * pesoTotal - EPS * pesoTotal;
   // Imposible: aun sacando 100 en lo pendiente no llega.
-  const imposible = sumaRendida + 100 * pesoPendiente < minimo * pesoTotal;
+  const imposible = sumaRendida + 100 * pesoPendiente < minimo * pesoTotal - EPS * pesoTotal;
 
   let semaforo: Semaforo;
   if (asegurado) semaforo = 'verde';

@@ -253,3 +253,16 @@ test('requisitos incumplidos: teoría y asistencia a teoría', () => {
   const r = evaluarFirma({ regla: fcq, tieneLaboratorio: false, evaluaciones: [ev({ ponderacion: 50, porcentaje: 30 }), ev({ ponderacion: 50, porcentaje: 40 })], asistencia: { clasesDictadas: 100, clasesAsistidas: 59 } });
   assert.deepEqual(requisitosIncumplidos(r), ['teoria', 'asistencia']);
 });
+
+test('el redondeo no hace llegar al mínimo a quien no llegó', () => {
+  const r = evaluarComponente([{ nombre: 'P', componente: 'teoria', ponderacion: 1000, rendida: true, porcentaje: 59.996 } as never], 60);
+  assert.ok(r.actual != null && r.actual < 60);
+  assert.equal(r.semaforo, 'rojo');
+});
+
+test('llegar justo al mínimo (27/45 = 60 %) cuenta como llegar', () => {
+  const ev = [[5, 15], [15, 15], [7, 15]].map(([o, t], i) => ({ nombre: `P${i}`, componente: 'teoria' as const, ponderacion: 100 / 3, rendida: true, puntajeObtenido: o, puntajeTotal: t }));
+  const r = evaluarComponente(ev as never, 60);
+  assert.ok(r.actual != null && r.actual >= 60);
+  assert.equal(r.asegurado, true);
+});

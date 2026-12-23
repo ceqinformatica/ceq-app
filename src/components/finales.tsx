@@ -307,7 +307,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
             tipo="info"
             texto={`Según tus registros usaste llamados en ${porConfirmar.periodos.map(nombreSemestre).join(' y ').toLowerCase()} sin aprobar. La firma vence después de dos periodos en que se ofrece la materia (Art. 49 y 62), y eso no lo sabemos: confirmalo en Secretaría Académica. Si te dijeron que venció, recursá desde acá.`}
           />
-          <Enlace ancho texto="Me confirmaron que venció: volver a cursar" onPress={() => setHojaRecursar('obligatoria')} />
+          {!errorCarga && <Enlace ancho texto="Me confirmaron que venció: volver a cursar" onPress={() => setHojaRecursar('obligatoria')} />}
         </>
       )}
       {recursar && !errorCarga && <Boton texto="Recursar materia" onPress={() => setHojaRecursar('obligatoria')} estilo={{ marginTop: espacio.m }} />}
@@ -319,7 +319,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
       )}
       {puedeRegistrar && <Boton texto="Registrar resultado" icono="add" onPress={() => (semestreLleno ? setHojaLlena(true) : setHoja({ fila: null }))} estilo={{ marginTop: espacio.m }} />}
       {/* Única alternativa a "Registrar resultado": quien solo sabe su nota final. */}
-      {todos != null && !aprobada && !recursar && onSoloNota && !actualizando && <Enlace ancho texto="Solo sé mi nota final" onPress={onSoloNota} />}
+      {todos != null && !errorCarga && !aprobada && !recursar && onSoloNota && !actualizando && <Enlace ancho texto="Solo sé mi nota final" onPress={onSoloNota} />}
 
       <Seccion icono="time-outline">Historial</Seccion>
       {todos == null && <Tarjeta><Text style={s.filaDetalle}>Cargando…</Text></Tarjeta>}
@@ -339,6 +339,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
                 conLinea={i < g.filas.length - 1}
                 // El Recu y la Regu se cambian desde Parciales.
                 onPress={() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : router.push(`/firma/${materiaId}`)) : errorCarga ? undefined : setHoja({ fila: f }))}
+                soloLectura={!!errorCarga && !esParcialEnFinales(f)}
               />
             ))}
           </Tarjeta>
@@ -352,14 +353,14 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
           </View>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {anteriores.map((f, i) => (
-              <FilaResultado key={f.id} f={f} ultima={i === anteriores.length - 1} conLinea={i < anteriores.length - 1} onPress={() => setAnteriorAbierto(f)} />
+              <FilaResultado key={f.id} f={f} ultima={i === anteriores.length - 1} conLinea={i < anteriores.length - 1} onPress={errorCarga ? undefined : () => setAnteriorAbierto(f)} soloLectura={!!errorCarga} />
             ))}
           </Tarjeta>
         </View>
       )}
 
       {/* Con algún aplazo se puede elegir volver a cursar antes, por ejemplo en el semestre opuesto. */}
-      {!aprobada && !recursar && !porConfirmar && cursada.aplazos > 0 && (
+      {!aprobada && !recursar && !porConfirmar && !errorCarga && cursada.aplazos > 0 && (
         <Boton texto={textoOtraCursada} icono="refresh-outline" variante="secundario" onPress={() => setHojaRecursar('elegir')} estilo={{ marginTop: espacio.m }} />
       )}
 
@@ -391,7 +392,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
           }}
         />
         <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
-          {!aprobada && !recursar && !porConfirmar && cursada.aplazos > 0 && (
+          {!aprobada && !recursar && !porConfirmar && !errorCarga && cursada.aplazos > 0 && (
             <Boton texto={ofreceOpuesto ? 'Tomar opuesto' : 'Volver a cursar'} variante="secundario" onPress={abrirOtraCursada} estilo={{ flex: 2 }} />
           )}
           <Boton texto="Listo" variante="fantasma" onPress={() => setHojaLlena(false)} estilo={{ flex: 1 }} />
@@ -658,6 +659,10 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   // Dos aprobaciones en la misma cursada se contradicen: no se guarda la segunda (se corrige la que ya está).
   const filaYaAprobada = fila != null && (fila.tipo ?? 'final') === 'final' && fila.nota != null && fila.nota >= 2;
   const segundaAprobacion = yaAprobo && !filaYaAprobada && quePaso === 'nota' && nota != null && nota >= 2;
+  // La fecha y el semestre elegido no pueden quedar a más de un año de distancia sin avisar (no frena: puede ser un caso real).
+  const anioSemestre = !sinUbicar ? Number(/^(\d{4})-/.exec(periodo ?? '')?.[1]) : NaN;
+  const anioFecha = fechaValida(fecha) && fecha.trim() ? Number(fecha.trim().slice(0, 4)) : NaN;
+  const fechaLejos = Number.isFinite(anioSemestre) && Number.isFinite(anioFecha) && Math.abs(anioFecha - anioSemestre) > 1;
   const valido = (quePaso !== 'nota' || valorValido) && fechaValida(fecha) && !(ocupado && esParcialEnFinales(ocupado)) && !pasaDeLlamados && !segundaAprobacion;
 
   const motivoNoGuardar = segundaAprobacion
@@ -883,6 +888,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
         estilo={{ marginTop: espacio.m }}
       />
       {pasaDeLlamados && <Mensaje texto={`Ya registraste los ${LLAMADOS_POR_MATERIA} finales de esta cursada (en semestre normal u opuesto son los mismos). Si uno está mal, corregilo o eliminalo.`} />}
+      {fechaLejos && <Mensaje tipo="info" texto={`La fecha (${fecha.trim().slice(0, 4)}) queda lejos del semestre que elegiste (${periodo}). Revisá que estén bien los dos.`} />}
       {yaAprobo && quePaso !== 'ausente' && <Mensaje tipo={segundaAprobacion ? 'error' : 'info'} texto={segundaAprobacion ? 'Ya tenés un final aprobado en esta materia: no se puede cargar otra aprobación. Corregí la que ya está.' : 'Ya tenés un final aprobado en esta materia. ¿Seguro que rendiste este?'} />}
       {!sinUbicar && puedeNoRecordar && <Enlace ancho icono="help-circle-outline" texto="No recuerdo el semestre o el llamado" onPress={() => setNoRecuerdo(true)} />}
       <Mensaje texto={error} />

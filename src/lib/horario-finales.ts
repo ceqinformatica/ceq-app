@@ -14,6 +14,7 @@
  * Lo que no reconoce lo devuelve igual (sin materia) para que el admin lo
  * corrija antes de publicar.
  */
+import { ahoraPy } from './calendario.ts';
 
 export interface FilaFinal {
   /** Nombre de la materia como está en la malla, o null si no se reconoció. */
@@ -369,7 +370,7 @@ export function aulaEn(texto: string): string | null {
  * `materias`: nombres de las materias de la carrera (de todos sus planes).
  * `referencia`: cuándo se sube (para completar el año de fechas sin año).
  */
-export function leerHorarioFinales(texto: string, materias: string[], referencia = new Date(), opciones: OpcionesLectura = {}): LecturaHorario {
+export function leerHorarioFinales(texto: string, materias: string[], referencia = ahoraPy(), opciones: OpcionesLectura = {}): LecturaHorario {
   const lista = patrones(materias);
   referencia = referenciaDelDocumento(texto) ?? referencia;
   // Planilla con fechas "25-nov": los "10-07" son códigos de materia, no fechas.

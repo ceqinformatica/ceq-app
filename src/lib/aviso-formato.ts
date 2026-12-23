@@ -45,6 +45,12 @@ export const PALETA_AVISO: Record<ColorAviso, { nombre: string; claro: { texto: 
 /** https sin usuario ni clave en la dirección (https://banco.com@otro.com engaña sobre el destino). */
 const esHttps = (u: unknown): u is string =>
   typeof u === 'string' && /^https:\/\/[^\s<>"\\]+$/i.test(u) && u.length <= 2048 && !u.slice('https://'.length).split(/[/?#]/)[0].includes('@');
+/**
+ * Las fotos de un aviso se suben al almacenamiento de la propia app: con la dirección de la base conocida,
+ * una foto de cualquier otro sitio no se acepta (ni al guardar ni al mostrar). Sin ella (pruebas, demo) basta https.
+ */
+const BASE_PROPIA = (typeof process !== 'undefined' ? process.env.EXPO_PUBLIC_SUPABASE_URL : undefined)?.replace(/\/+$/, '');
+const esFotoPropia = (u: unknown): u is string => esHttps(u) && (!BASE_PROPIA || u.startsWith(`${BASE_PROPIA}/storage/v1/`));
 const esColor = (c: unknown): c is ColorAviso => typeof c === 'string' && (COLORES_AVISO as readonly string[]).includes(c);
 const esAlinear = (a: unknown): a is Alineacion => a === 'izquierda' || a === 'centro';
 const txt = (x: unknown) => (typeof x === 'string' ? x.slice(0, MAX_TEXTO_BLOQUE) : '');
@@ -75,7 +81,7 @@ export function leerContenido(crudo: unknown): ContenidoAviso | null {
         bloques.push({ t: 'lista', texto: txt(x.texto), numerada: x.numerada === true });
         break;
       case 'imagen':
-        if (esHttps(x.url)) bloques.push({ t: 'imagen', url: x.url, pie: txt(x.pie).slice(0, 200) || undefined });
+        if (esFotoPropia(x.url)) bloques.push({ t: 'imagen', url: x.url, pie: txt(x.pie).slice(0, 200) || undefined });
         break;
       case 'destacado':
         bloques.push({ t: 'destacado', texto: txt(x.texto), color: color ?? 'celeste' });
@@ -141,7 +147,7 @@ export function validarContenido(c: ContenidoAviso): string | null {
   if (c.bloques.length > MAX_BLOQUES) return `El aviso puede tener hasta ${MAX_BLOQUES} partes.`;
   if (c.bloques.filter((b) => b.t === 'imagen').length > MAX_IMAGENES) return `Podés poner hasta ${MAX_IMAGENES} fotos por aviso.`;
   for (const b of c.bloques) {
-    if (b.t === 'imagen' && !esHttps(b.url)) return 'Una de las fotos no se subió bien. Sacala y volvé a subirla.';
+    if (b.t === 'imagen' && !esFotoPropia(b.url)) return 'Una de las fotos no se subió desde la app. Sacala y volvé a subirla.';
     if (b.t === 'boton') {
       if (!b.texto.trim()) return 'Al botón de enlace le falta el texto.';
       if (!esHttps(b.url.trim())) return 'El enlace del botón tiene que empezar con https:// (y no puede pasar de 2000 letras ni llevar usuario o clave).';
