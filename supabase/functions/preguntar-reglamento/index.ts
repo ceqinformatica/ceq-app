@@ -22,6 +22,8 @@
 //               de Google AI Studio (capa gratuita); sirven también Groq,
 //               OpenRouter o Cloudflare Workers AI cambiando URL, modelo y clave.
 //   IA_MODELO   nombre del modelo (por defecto gemini-2.5-flash-lite)
+//   IA_CLAVE_2, IA_URL_2, IA_MODELO_2   segundo proveedor de respaldo (por ejemplo Groq): se usa solo si el
+//               primero no atiende (cupo agotado, 429, error del servidor o se cuelga). Sin IA_CLAVE_2 no hay respaldo.
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo.
 //
 //   supabase functions deploy preguntar-reglamento
@@ -103,22 +105,46 @@ const INSTRUCCIONES = [
 type Resultado = { texto: string | null; caida: boolean; motivo: Motivo };
 type Motivo = 'ok' | 'sin_clave' | 'ia_rechazo' | 'ia_caida' | 'cortada' | 'vacia' | 'no_valida' | 'tiempo';
 
-/** Pide la respuesta a la IA; si la respuesta llega pero no pasa la revisión, repite UNA vez avisándole qué corregir. */
-async function preguntarALaIa(pregunta: string, fuentes: Fuente[], inicio: number): Promise<Resultado> {
-  const resto = () => PRESUPUESTO_IA_MS - (Date.now() - inicio);
-  const primero = await consultarIa(pregunta, fuentes, null, Math.max(3_000, Math.min(ESPERA_IA_MS, resto())));
-  if (primero.motivo !== 'no_valida' && primero.motivo !== 'vacia') return primero;
-  const queda = Math.min(ESPERA_REINTENTO_MS, resto());
-  if (queda < 3_000) return primero;
-  const segundo = await consultarIa(pregunta, fuentes, 'Tu respuesta anterior se descartó. Respondé de nuevo más corto (máximo 80 palabras): cada oración termina con una cita [n] de un pasaje que existe, no uses ningún número que no esté escrito en el pasaje citado y no uses corchetes para otra cosa.', queda);
-  return segundo.motivo === 'ok' ? segundo : primero;
+type Proveedor = { clave: string; url: string; modelo: string; nombre: string };
+
+/** Proveedores configurados, en orden: el principal y, si hay clave, el de respaldo. */
+function proveedores(): Proveedor[] {
+  const lista: Proveedor[] = [];
+  const c1 = Deno.env.get('IA_CLAVE');
+  if (c1) lista.push({ clave: c1, url: Deno.env.get('IA_URL') || IA_URL_POR_DEFECTO, modelo: Deno.env.get('IA_MODELO') || IA_MODELO_POR_DEFECTO, nombre: 'principal' });
+  const c2 = Deno.env.get('IA_CLAVE_2');
+  const u2 = Deno.env.get('IA_URL_2');
+  const m2 = Deno.env.get('IA_MODELO_2');
+  if (c2 && u2 && m2) lista.push({ clave: c2, url: u2, modelo: m2, nombre: 'respaldo' });
+  return lista;
 }
 
-async function consultarIa(pregunta: string, fuentes: Fuente[], correccion: string | null, espera = ESPERA_IA_MS): Promise<Resultado> {
-  const clave = Deno.env.get('IA_CLAVE');
+/** El proveedor no pudo atender (no es culpa de la respuesta): corresponde probar con el de respaldo. */
+const noAtendio = (m: Motivo) => m === 'ia_caida' || m === 'tiempo' || m === 'ia_rechazo';
+
+/** Pide la respuesta a la IA; si el principal no atiende, prueba con el de respaldo; si la respuesta llega pero no pasa la revisión, repite UNA vez avisándole qué corregir. */
+async function preguntarALaIa(pregunta: string, fuentes: Fuente[], inicio: number): Promise<Resultado> {
+  const resto = () => PRESUPUESTO_IA_MS - (Date.now() - inicio);
+  const lista = proveedores();
+  if (!lista.length) return { texto: null, caida: false, motivo: 'sin_clave' };
+  let ultimo: Resultado = { texto: null, caida: false, motivo: 'sin_clave' };
+  for (const prov of lista) {
+    if (resto() < 3_000) break;
+    const primero = await consultarIa(prov, pregunta, fuentes, null, Math.max(3_000, Math.min(ESPERA_IA_MS, resto())));
+    if (noAtendio(primero.motivo)) { ultimo = primero; continue; }
+    if (primero.motivo !== 'no_valida' && primero.motivo !== 'vacia') return primero;
+    const queda = Math.min(ESPERA_REINTENTO_MS, resto());
+    if (queda < 3_000) return primero;
+    const segundo = await consultarIa(prov, pregunta, fuentes, 'Tu respuesta anterior se descartó. Respondé de nuevo más corto (máximo 80 palabras): cada oración termina con una cita [n] de un pasaje que existe, no uses ningún número que no esté escrito en el pasaje citado y no uses corchetes para otra cosa.', queda);
+    return segundo.motivo === 'ok' ? segundo : primero;
+  }
+  // Ninguno atendió: `ultimo` ya dice si fue caída (turno devuelto) o tiempo agotado / rechazo (no se devuelve).
+  return ultimo;
+}
+
+async function consultarIa(prov: Proveedor, pregunta: string, fuentes: Fuente[], correccion: string | null, espera = ESPERA_IA_MS): Promise<Resultado> {
   const sin = (motivo: Motivo): Resultado => ({ texto: null, caida: false, motivo });
-  if (!clave) return sin('sin_clave');
-  const direccion = Deno.env.get('IA_URL') || IA_URL_POR_DEFECTO;
+  const { clave, url: direccion } = prov;
   if (!/^https:\/\//i.test(direccion)) return sin('sin_clave');
   const pasajes = fuentes.map((f) => `[${f.n}] (${f.titulo})\n${f.texto}`).join('\n\n');
   const control = new AbortController();
@@ -129,11 +155,13 @@ async function consultarIa(pregunta: string, fuentes: Fuente[], correccion: stri
       signal: control.signal,
       headers: { Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: Deno.env.get('IA_MODELO') || IA_MODELO_POR_DEFECTO,
+        model: prov.modelo,
         temperature: 0.1,
         max_tokens: 700,
         // Gemma 4 en Cloudflare razona antes de responder (lento): se apaga. Solo se manda a Cloudflare, otros proveedores rechazan campos que no conocen.
         ...(/^https:\/\/api\.cloudflare\.com\//i.test(direccion) ? { chat_template_kwargs: { enable_thinking: false } } : {}),
+        // Los modelos gpt-oss de Groq razonan: en esfuerzo bajo contestan rápido y sin gastar el tope de largo.
+        ...(/^https:\/\/api\.groq\.com\//i.test(direccion) && /gpt-oss/i.test(prov.modelo) ? { reasoning_effort: 'low' } : {}),
         messages: [
           { role: 'system', content: correccion ? `${INSTRUCCIONES}\n\n${correccion}` : INSTRUCCIONES },
           { role: 'user', content: `<pasajes>\n${pasajes}\n</pasajes>\n\nPregunta del estudiante: ${pregunta}` },
@@ -141,7 +169,7 @@ async function consultarIa(pregunta: string, fuentes: Fuente[], correccion: stri
       }),
     });
     if (!r.ok) {
-      console.error('La IA respondió', r.status);
+      console.error('La IA', prov.nombre, 'respondió', r.status);
       return r.status === 429 || r.status >= 500 ? { texto: null, caida: true, motivo: 'ia_caida' } : sin('ia_rechazo');
     }
     const datos = (await r.json()) as { choices?: { message?: { content?: unknown }; finish_reason?: unknown }[] };
