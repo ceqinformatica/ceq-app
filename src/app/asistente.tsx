@@ -184,7 +184,7 @@ export default function Asistente() {
       {(
         <View style={[e.barra, { paddingBottom: teclado ? espacio.m : Math.max(insets.bottom, espacio.m) }]}>
           <Text style={e.privacidad}>
-            Tu pregunta (y la anterior, si repreguntás) se envía sin tu nombre a un servicio externo de IA cuando el CEQ lo activa, y ese servicio puede conservarla. No escribas datos personales: ni cédula, ni notas, ni teléfono. Podés ir a Secretaría Académica para confirmar.
+            Para redactar la respuesta, tu pregunta (y la anterior, si repreguntás) se envía sin tu nombre a Cloudflare, el servicio de IA que usa el CEQ, que puede conservarla según sus términos. No escribas datos personales: ni cédula, ni notas, ni teléfono. Ante la duda, confirmalo en Secretaría Académica.
           </Text>
           {error ? <Text style={e.error} accessibilityLiveRegion="polite">{error}</Text> : null}
           <View style={e.entrada}>
