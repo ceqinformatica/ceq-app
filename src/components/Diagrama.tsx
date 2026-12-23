@@ -619,7 +619,7 @@ const ResplandorElegida = React.memo(function ResplandorElegida({ caja, color }:
   const aro = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (movimientoReducido()) { entrada.setValue(1); return; }
-    const resorte = Animated.spring(entrada, { toValue: 1, friction: 5, tension: 120, useNativeDriver: Platform.OS !== 'web' });
+    const resorte = Animated.spring(entrada, { toValue: 1, friction: 14, tension: 120, overshootClamping: true, useNativeDriver: Platform.OS !== 'web' });
     resorte.start();
     const bucle = Animated.loop(Animated.sequence([
       Animated.timing(aro, { toValue: 1, duration: 1500, easing: CURVA_SALIDA, useNativeDriver: Platform.OS !== 'web' }),

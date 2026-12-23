@@ -57,7 +57,7 @@ export function useAparecer(retraso = 0, distancia = 8) {
       v.setValue(1);
       return;
     }
-    const a = Animated.timing(v, { toValue: 1, duration: 360, delay: retraso, easing: CURVA_SALIDA, useNativeDriver: Platform.OS !== 'web' });
+    const a = Animated.timing(v, { toValue: 1, duration: 240, delay: retraso, easing: CURVA_SALIDA, useNativeDriver: Platform.OS !== 'web' });
     a.start();
     return () => a.stop();
   }, [v, retraso, r]);
