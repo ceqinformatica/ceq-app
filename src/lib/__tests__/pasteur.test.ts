@@ -6,8 +6,8 @@ import { textoClasesHoy, textoProximoExamen } from '../pasteur-agenda.ts';
 import { MAX_PREGUNTA } from '../asistente.ts';
 
 test('lo básico se responde sin consultar y lo demás va a buscar', () => {
-  for (const f of ['Hola!', 'buenas tardes', 'hola pasteur', 'holaaa', 'qué tal', '¿Quién sos?', 'hola, cómo estás?']) assert.match(respuestaBasica(f) ?? '', /Pasteur|Todo bien/, f);
-  for (const f of ['Muchas gracias', 'gracias!!', 'gracias pasteur', 'listo, gracias']) assert.match(respuestaBasica(f) ?? '', /De nada/, f);
+  for (const f of ['Hola!', 'buenas tardes', 'hola curie', 'hola pasteur', 'holaaa', 'qué tal', '¿Quién sos?', 'hola, cómo estás?']) assert.match(respuestaBasica(f) ?? '', /Curie|Todo bien/, f);
+  for (const f of ['Muchas gracias', 'gracias!!', 'gracias curie', 'listo, gracias']) assert.match(respuestaBasica(f) ?? '', /De nada/, f);
   for (const f of ['chau', 'chau gracias', 'hasta luego']) assert.match(respuestaBasica(f) ?? '', /Hasta luego/, f);
   for (const f of ['¿Qué podés hacer?', 'ayuda', 'hola ayuda', 'qué sabés', 'cómo funciona esto']) assert.equal(respuestaBasica(f), AYUDA, f);
   for (const f of ['hola, cuántas veces puedo faltar a un parcial', '¿Cuántas veces puedo faltar?', 'muchas gracias, y el final?', 'muchas gracias cuando es el final', 'gracias por nada pero cuántas faltas hay', 'mil', 'hasta', 'dia', '   ']) assert.equal(respuestaBasica(f), null, f);
@@ -51,9 +51,11 @@ test('"llevame a…" lleva a la pantalla; una pregunta de reglamento no', () => 
   assert.equal(destinoDe('abrime el carnet')?.ruta, '/carnet');
   assert.equal(destinoDe('¿Qué trámites necesito para homologar?'), null);
   assert.equal(destinoDe('trámites'), null);
-  assert.equal(destinoDe('pasteur llevame a trámites')?.ruta, '/tramites');
+  assert.equal(destinoDe('curie llevame a trámites')?.ruta, '/tramites');
+  assert.equal(destinoDe('llevame a trámites curie')?.ruta, '/tramites');
+  assert.equal(destinoDe('llevame a trámites pasteur')?.ruta, '/tramites');
   assert.equal(destinoDe('llevame a la guía de trámites')?.ruta, '/tramites');
-  assert.equal(destinoDe('hola pasteur, abrí el calendario')?.ruta, '/calendario');
+  assert.equal(destinoDe('hola curie, abrí el calendario')?.ruta, '/calendario');
   assert.equal(destinoDe('por favor llevame a firma')?.ruta, '/firma');
   assert.equal(destinoDe('me llevás al CEQ')?.ruta, '/ceq');
   assert.equal(destinoDe('llevame a trámites', (f) => f !== 'tramites'), null);
@@ -64,8 +66,8 @@ test('"llevame a…" lleva a la pantalla; una pregunta de reglamento no', () => 
 test('las preguntas sobre la agenda propia se reconocen, las de una materia puntual no', () => {
   for (const f of ['¿Qué clases tengo hoy?', 'que tengo hoy', 'mis clases de hoy', 'qué materias tengo hoy']) assert.equal(consultaPersonal(f), 'clases_hoy', f);
   for (const f of ['¿Cuándo es mi próximo examen?', 'cuando rindo el final', 'próximo parcial', 'cuándo es mi proximo final']) assert.equal(consultaPersonal(f), 'proximo_examen', f);
-  for (const f of ['qué clase tengo hoy', 'tengo clases hoy', 'a qué hora tengo clase hoy', 'pasteur, qué clases tengo hoy']) assert.equal(consultaPersonal(f), 'clases_hoy', f);
-  for (const f of ['qué exámenes tengo', 'hola pasteur cuándo es mi próximo parcial']) assert.equal(consultaPersonal(f), 'proximo_examen', f);
+  for (const f of ['qué clase tengo hoy', 'tengo clases hoy', 'a qué hora tengo clase hoy', 'curie, qué clases tengo hoy']) assert.equal(consultaPersonal(f), 'clases_hoy', f);
+  for (const f of ['qué exámenes tengo', 'hola curie cuándo es mi próximo parcial']) assert.equal(consultaPersonal(f), 'proximo_examen', f);
   for (const f of ['si falto al próximo parcial qué pasa', 'puedo faltar al próximo parcial', 'qué necesito para el próximo final', 'cómo me inscribo al próximo final', 'qué pasa si no voy al próximo examen', 'cuándo es el final extraordinario', 'cuándo es el examen recuperatorio', 'cuándo es el final química', 'cuándo es el final del semestre', 'qué tengo hoy que hacer para inscribirme', 'qué clases tengo hoy y mañana']) assert.equal(consultaPersonal(f), null, f);
   for (const f of ['¿Cuándo es el final de química orgánica?', '¿Cuántas veces puedo faltar a un parcial?', 'qué necesito para rendir el final']) assert.equal(consultaPersonal(f), null, f);
 });

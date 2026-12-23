@@ -1,11 +1,11 @@
 /**
- * Pasteur, el asistente del Portal FCQ: lo que se resuelve sin consultar a la base
+ * Curie, el asistente del Portal FCQ: lo que se resuelve sin consultar a la base
  * (saludos, ayuda), cómo se entienden las repreguntas y dónde se muestra el botón flotante.
  * Puro (sin React ni Supabase) para poder probarlo.
  */
 import { MAX_PREGUNTA, limpiarPregunta } from './asistente.ts';
 
-export const NOMBRE_ASISTENTE = 'Pasteur';
+export const NOMBRE_ASISTENTE = 'Curie';
 
 export const BIENVENIDA =
   `Hola, soy ${NOMBRE_ASISTENTE}. Te ayudo con el reglamento, los trámites, las materias que se pueden homologar, las correlativas y los contactos del CEQ. También te digo qué clases tenés hoy, cuándo es tu próximo examen y te llevo a una pantalla. Escribime tu duda como se la preguntarías a un compañero.`;
@@ -19,6 +19,9 @@ export const AYUDA =
   '• ¿Qué clases tengo hoy? / ¿Cuándo es mi próximo examen?\n' +
   '• Llevame a trámites (o al calendario, la agenda, el carnet…)\n' +
   'Después podés repreguntar ("¿y si falto a dos?") y entiendo que seguimos con el mismo tema.';
+
+/** Textos que pueden venir del servidor o del panel y todavía nombrar al asistente con su nombre anterior. */
+export const aCurie = (t: string): string => t.replace(/(?<!Louis )\bPasteur\b/g, NOMBRE_ASISTENTE).replace(/(?<!louis )\bpasteur\b/g, NOMBRE_ASISTENTE.toLowerCase());
 
 const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const palabras = (t: string) => sinAcentos(t).replace(/[^a-zñ0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
@@ -35,7 +38,7 @@ const NUCLEO_DESPEDIDA = new Set(['chau', 'chao', 'adios', 'bye', 'luego', 'vemo
  * una consulta del día. Devuelve null si hay que buscar en los textos.
  */
 export function respuestaBasica(texto: string): string | null {
-  const p = palabras(texto).filter((w) => w !== NOMBRE_MINUSCULA);
+  const p = palabras(texto).filter((w) => w !== NOMBRE_MINUSCULA && w !== 'pasteur');
   if (p.length === 0 || p.length > 6) return null;
   const todas = (c: Set<string>) => p.every((w) => c.has(w));
   const algunaDe = (c: Set<string>) => p.some((w) => c.has(w));
@@ -97,7 +100,7 @@ export function esPestana(ruta: string): boolean {
   return ['/', '/index', '/carrera', '/firma', '/agenda', '/ceq'].includes(ruta);
 }
 
-/** En Agenda hay otro botón flotante ("+ Clase") en la misma esquina: Pasteur va encima. */
+/** En Agenda hay otro botón flotante ("+ Clase") en la misma esquina: Curie va encima. */
 export const ALTO_BOTON_AGENDA = 52 + 12;
 
 /** Alto del botón flotante más su separación: el final de las pantallas deja este lugar. */
@@ -109,12 +112,12 @@ export const ALTO_BOTON_PASTEUR = 54 + 12;
 
 export type Destino = { ruta: string; nombre: string; funcion?: 'finales_fechas' | 'homologaciones' | 'calendario' | 'tramites' };
 
-/** Texto sin acentos ni signos, y sin el nombre ni las cortesías del principio ("hola pasteur, por favor…"). */
+/** Texto sin acentos ni signos, y sin el nombre ni las cortesías del principio ("hola curie, por favor…"). */
 function normalizarOrden(texto: string): string {
   let t = sinAcentos(texto).replace(/[^a-zñ0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  const cortesias = new RegExp(`^(${['hola', NOMBRE_MINUSCULA, 'por favor', 'porfa', 'porfis', 'oye', 'che', 'decime', 'dime', 'y'].join('|')}) `);
+  const cortesias = new RegExp(`^(${['hola', NOMBRE_MINUSCULA, 'pasteur', 'por favor', 'porfa', 'porfis', 'oye', 'che', 'decime', 'dime', 'y'].join('|')}) `);
   for (let i = 0; i < 4 && cortesias.test(t); i++) t = t.replace(cortesias, '');
-  return t.replace(/ (por favor|porfa|pasteur)$/, '');
+  return t.replace(new RegExp(` (por favor|porfa|${NOMBRE_MINUSCULA}|pasteur)$`), '');
 }
 
 /** Pantalla → cómo se la nombra (la frase entera, sin nada más). */

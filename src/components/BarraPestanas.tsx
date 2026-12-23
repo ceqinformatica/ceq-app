@@ -4,7 +4,7 @@ import { createContext, useContext, type ComponentProps } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { medidasCapsula, RELLENO_CAPSULA } from '../lib/barra-flotante';
 import { colores, esquemaActual, fondos, fuentes } from '../tema';
-import { vibrar } from './movimiento';
+import { useReducido, vibrar } from './movimiento';
 
 type Icono = ComponentProps<typeof Ionicons>['name'];
 
@@ -57,6 +57,12 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
   const cantidad = state.routes.length;
   const capsula = medidasCapsula(width, insets.bottom, cantidad, insets.left, insets.right);
   const altoLente = capsula.alto - RELLENO_CAPSULA * 2;
+  const quieto = useReducido();
+  // La lente se estira entre dos destinos y recupera su forma al llegar.
+  const pasos = Array.from({ length: cantidad * 2 - 1 }, (_, i) => i / 2);
+  const estirar = cantidad > 1 && !quieto ? position.interpolate({
+    inputRange: pasos, outputRange: pasos.map(v => Number.isInteger(v) ? 1 : 1.16), extrapolate: 'clamp',
+  }) : 1;
   const deslizar = cantidad > 1
     ? position.interpolate({ inputRange: [0, cantidad - 1], outputRange: [0, capsula.anchoPestana * (cantidad - 1)], extrapolate: 'clamp' })
     : 0;
@@ -97,7 +103,7 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
             height: altoLente,
             borderRadius: altoLente / 2,
             backgroundColor: fondos.lente,
-            transform: [{ translateX: deslizar }],
+            transform: [{ translateX: deslizar }, { scaleX: estirar }],
           }}
         />
       )}
@@ -108,7 +114,7 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
         // 1 en la página propia y 0 en las vecinas, con todos los valores intermedios al deslizar.
         const cerca = position.interpolate({ inputRange: [i - 1, i, i + 1], outputRange: [0, 1, 0], extrapolate: 'clamp' });
         const base = ICONOS_PESTANAS[route.name] ?? 'ellipse';
-        const apagado = lateral ? colores.textoTenue : colores.texto;
+        const apagado = colores.textoSuave;
         const tocar = () => {
           const ev = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
           vibrar();
@@ -122,9 +128,12 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
             accessibilityRole="tab"
             accessibilityState={{ selected: elegida }}
             accessibilityLabel={titulo}
-            style={lateral ? { alignItems: 'center', paddingVertical: 8 } : { width: capsula.anchoPestana, alignItems: 'center', justifyContent: 'center' }}
+            style={({ pressed }) => [lateral ? { alignItems: 'center', paddingVertical: 8 } : { width: capsula.anchoPestana, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}
           >
-            <View style={{ width: 56, height: lateral ? 34 : 26, alignItems: 'center', justifyContent: 'center' }}>
+            <Animated.View style={{ transform: quieto ? [] : [
+              { translateY: cerca.interpolate({inputRange: [0, .55, 1], outputRange: [0, -3, 0]}) },
+              { scale: cerca.interpolate({inputRange: [0, .65, 1], outputRange: [1, 1.13, 1]}) },
+            ], width: 56, height: lateral ? 34 : 26, alignItems: 'center', justifyContent: 'center' }}>
               {lateral ? (
                 <Animated.View
                   style={{ position: 'absolute', width: 56, height: 34, borderRadius: 10, backgroundColor: fondos.relleno, opacity: cerca }}
@@ -132,16 +141,16 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
               ) : null}
               {/* Contorno y relleno superpuestos: el relleno aparece a medida que la página llega. */}
               <Animated.View style={{ position: 'absolute', opacity: cerca.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }}>
-                <Ionicons name={`${base}-outline` as Icono} color={apagado} size={lateral ? 24 : 23} />
+                <Ionicons name={`${base}-outline` as Icono} color={elegida && !lateral ? colores.blanco : apagado} size={lateral ? 24 : 23} />
               </Animated.View>
               <Animated.View style={{ opacity: cerca }}>
-                <Ionicons name={base as Icono} color={colores.marino} size={lateral ? 24 : 23} />
+                <Ionicons name={base as Icono} color={lateral ? colores.marino : colores.blanco} size={lateral ? 24 : 23} />
               </Animated.View>
-            </View>
+            </Animated.View>
             <Text
               numberOfLines={1}
               maxFontSizeMultiplier={1.3}
-              style={{ fontFamily: elegida ? fuentes.semibold : fuentes.medium, fontSize: 10.5, letterSpacing: 0.1, marginTop: lateral ? 1 : 2, color: elegida ? colores.marino : apagado }}
+              style={{ fontFamily: elegida ? fuentes.semibold : fuentes.medium, fontSize: 10.5, letterSpacing: 0.1, marginTop: lateral ? 1 : 2, color: elegida ? lateral ? colores.marino : colores.blanco : apagado }}
             >
               {titulo}
             </Text>

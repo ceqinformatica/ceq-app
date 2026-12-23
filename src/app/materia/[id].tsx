@@ -502,20 +502,20 @@ export default function DetalleMateria() {
   return (
     <>
     <Pantalla>
-      <BarraSuperior titulo={materia.nombre} onVolver={volver} derecha={<BotonGlosario />} />
+      <BarraSuperior titulo={nombreNivel(materia.semestre)} onVolver={volver} derecha={<BotonGlosario />} />
       <AvisoSinConexion texto={sinConexion && malla ? error : null} />
 
-      <Tarjeta>
+      <View style={{ paddingHorizontal: 4, marginBottom: 18 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s, flexWrap: 'wrap' }}>
-          <Insignia texto={nombreEstadoMateria(claveEstado, c.nombre)} color={c.texto} fondo={c.fondo} icono={c.icono as never} />
+          {seminario && <Insignia texto={nombreEstadoMateria(claveEstado, c.nombre)} color={c.texto} fondo={c.fondo} icono={c.icono as never} />}
           {materia.grupo_optativa_id && <Insignia texto="Optativa" />}
           {materia.tiene_laboratorio && <Insignia texto="Con laboratorio" icono="flask" />}
         </View>
         <Text style={[texto.titulo, { color: colores.marino }]} accessibilityRole="header">{materia.nombre}</Text>
         <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-          {[nombreNivel(materia.semestre), materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' - ')}
+          {[materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' · ')}
         </Text>
-      </Tarjeta>
+      </View>
 
       {/* Un solo cálculo para el aviso y el botón (auditoría externa): si con las notas de ahora
           ya se puede guardar la firma, el aviso de "faltan datos" no se muestra. */}
@@ -531,8 +531,8 @@ export default function DetalleMateria() {
           {/* El estado va aparte de las secciones: Parciales y Finales son pantallas, Pendiente y Cursando son el estado. */}
           <Tarjeta onPress={() => { setBorrador(actual?.estado ?? 'pendiente'); setMsg(null); setCambiandoEstado(true); }} etiqueta={`Estado: ${nombreEstadoMateria(claveEstado, c.nombre)}. Cambiar`}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text style={s.cuerpo}>Estado: <Text style={{ fontFamily: fuentes.semibold }}>{nombreEstadoMateria(claveEstado, c.nombre)}</Text></Text>
-              <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} />
+              <Insignia texto={nombreEstadoMateria(claveEstado, c.nombre)} color={c.texto} fondo={c.fondo} icono={c.icono as never} />
+              <Text style={{color: colores.marino, fontFamily: fuentes.semibold}}>Cambiar estado</Text>
             </View>
           </Tarjeta>
           <SelectorEstado valor={vista === 'cursando' ? 'firmada' : vista} onCambio={(v) => {

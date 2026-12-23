@@ -1,36 +1,32 @@
 import { router, usePathname } from 'expo-router';
-import { Pressable, useWindowDimensions } from 'react-native';
+import { Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useDisposicion } from './disposicion';
-import { IconoCurie } from './IconoCurie';
-import { medidasCapsula } from '../lib/barra-flotante';
 import { funcionActiva } from '../lib/ajustes-app';
-import { ALTO_BOTON_AGENDA, esPestana, mostrarBotonPasteur, NOMBRE_ASISTENTE } from '../lib/pasteur';
+import { esPestana, mostrarBotonPasteur, NOMBRE_ASISTENTE } from '../lib/pasteur';
 import { useTema } from '../context/TemaProvider';
-import { espacio, sombras } from '../tema';
+import { colores, espacio, fondos, sombras } from '../tema';
+import { IconoCurie } from './IconoCurie';
 
-const CANTIDAD_PESTANAS = 5;
-
-/** Botón flotante para hablar con Pasteur desde cualquier pantalla (con sesión iniciada y carrera elegida). */
+/**
+ * Acceso flotante a Curie en las pantallas secundarias (con sesión iniciada y carrera elegida).
+ * En las cinco pestañas principales el acceso está en la cabecera (BarraPortal).
+ */
 export function BotonPasteur() {
   useTema();
   const ruta = usePathname();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const { barraLateral } = useDisposicion();
-  if (!mostrarBotonPasteur(ruta) || !funcionActiva('asistente')) return null;
-  const hueco = esPestana(ruta) && !barraLateral ? medidasCapsula(width, insets.bottom, CANTIDAD_PESTANAS, insets.left, insets.right).hueco : insets.bottom;
+  if (esPestana(ruta) || !mostrarBotonPasteur(ruta) || !funcionActiva('asistente')) return null;
   return (
     <Pressable
       onPress={() => router.push('/asistente')}
       accessibilityRole="button"
       accessibilityLabel={`Preguntale a ${NOMBRE_ASISTENTE}`}
       style={({ pressed }) => ({
-        position: 'absolute', right: espacio.l + insets.right, bottom: hueco + espacio.m + (ruta === '/agenda' ? ALTO_BOTON_AGENDA : 0), width: 54, height: 54, borderRadius: 27,
-        alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? '#E3F1FB' : '#FFFFFF', borderWidth: 1, borderColor: '#D3E6F4', ...sombras.fuerte,
+        position: 'absolute', right: espacio.l + insets.right, bottom: insets.bottom + espacio.m, width: 54, height: 54, borderRadius: 19, transform: [{ scale: pressed ? 0.94 : 1 }],
+        alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? fondos.relleno : fondos.superficieBlanca, borderWidth: 1, borderColor: colores.lineaSuave, ...sombras.fuerte,
       })}
     >
-      <IconoCurie tamano={34} />
+      <IconoCurie tamano={36} />
     </Pressable>
   );
 }

@@ -13,8 +13,10 @@ import { useDisposicion } from './disposicion';
 import { useHuecoBarraPestanas } from './BarraPestanas';
 import { usePathname } from 'expo-router';
 import { funcionActiva } from '../lib/ajustes-app';
-import { ALTO_BOTON_PASTEUR, mostrarBotonPasteur } from '../lib/pasteur';
-import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useEntradaFlotante, usePresion, vibrar } from './movimiento';
+import { IconoCurie } from './IconoCurie';
+import { esPestana, ALTO_BOTON_PASTEUR, mostrarBotonPasteur } from '../lib/pasteur';
+import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
+import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 
 /**
@@ -94,9 +96,9 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   // En las pestañas, la cápsula flotante va encima del contenido: se deja su hueco al final.
   const huecoBarra = useHuecoBarraPestanas();
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
-  // El botón flotante de Pasteur queda encima del final de la pantalla: se deja su alto para poder llevar lo último por encima.
+  // El acceso flotante a Curie queda encima del final de la pantalla: se deja su alto para poder llevar lo último por encima.
   const ruta = usePathname();
-  const conBoton = scroll && mostrarBotonPasteur(ruta) && funcionActiva('asistente');
+  const conBoton = scroll && !esPestana(ruta) && mostrarBotonPasteur(ruta) && funcionActiva('asistente');
   const extraBoton = conBoton ? ALTO_BOTON_PASTEUR : 0;
   const finalLibre = huecoBarra > 0 ? { paddingBottom: huecoBarra + (scroll ? espacio.xl : espacio.s) + extraBoton } : conBoton ? { paddingBottom: espacio.xxxl + espacio.xl + extraBoton } : null;
   const contenido = <View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre]}>{children}</View>;
@@ -132,7 +134,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
     <EvitaTeclado estilo={s.pantalla}>
     <SafeAreaView style={s.pantalla} edges={marca ? ['left', 'right'] : ['top', 'left', 'right']}>
       {barra}
-      {/* Como en iOS, la barra fija tiene el mismo color que el fondo y una línea finita la separa del contenido que se desplaza. */}
+
       {/* Sin fundido de la pantalla entera: mientras entra, una pantalla semitransparente dejaba ver la anterior detrás. */}
       <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
         {cuerpo}
@@ -153,8 +155,11 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
  * Pantalla la deja fija arriba cuando la pantalla usa CabeceraMarca.
  */
 export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPerfil?: boolean }) {
+  const ruta = usePathname();
+  const asistente = esPestana(ruta) && funcionActiva('asistente');
   const insets = useSafeAreaInsets();
   const { anchoMaximo } = useDisposicion();
+  const { oscuro } = useTema();
   useBarraEstado('dark');
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
   return (
@@ -162,13 +167,16 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
       <View style={[s.cabeceraBarra, { paddingTop: insets.top + espacio.s }, ancho]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, flexShrink: 1 }}>
           <View style={s.cabeceraLogo}>
-            <Image source={logoCeq} style={{ width: 22, height: 22 }} accessibilityLabel="Logo del CEQ" />
+            <Image source={logoCeq} style={{ width: 34, height: 34, tintColor: oscuro ? colores.marinoOscuro : undefined }} accessibilityLabel="Logo del CEQ" />
           </View>
           <Text style={s.cabeceraMarca} numberOfLines={1}>Portal FCQ</Text>
-          <Text style={s.cabeceraMarcaSub} numberOfLines={1}>FCQ · UNA</Text>
+          {!derecha && <Text style={s.cabeceraMarcaSub} numberOfLines={1}>· UNA</Text>}
         </View>
         {derecha || !sinPerfil ? (
           <View style={s.cabeceraAcciones}>
+            {asistente && <Pressable accessibilityLabel="Preguntale a Curie" accessibilityRole="button" onPress={() => router.push('/asistente')} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+              <IconoCurie tamano={30} />
+            </Pressable>}
             {derecha}
             {derecha && !sinPerfil ? <View style={s.cabeceraSeparador} /> : null}
             {!sinPerfil ? <BotonIcono icono="person-circle" etiqueta="Abrir mi perfil" plano tamano={30} onPress={() => router.push('/perfil')} /> : null}
@@ -193,8 +201,8 @@ export function CabeceraMarca({ titulo, sub, children, compacta, sinConexion }: 
   const { anchoMaximo } = useDisposicion();
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
   return (
-    <View>
-      <View style={[s.cabeceraCuerpo, { paddingBottom: compacta ? espacio.xl + espacio.s : espacio.xxl + espacio.m }]}>
+    <View style={{ backgroundColor: fondos.franja }}>
+      <View style={[s.cabeceraCuerpo, { paddingBottom: compacta ? 16 : 20 }]}>
         <View style={ancho}>
           {titulo ? <Text style={s.cabeceraTitulo} accessibilityRole="header">{titulo}</Text> : null}
           <Aparecer distancia={10}>
@@ -209,6 +217,7 @@ export function CabeceraMarca({ titulo, sub, children, compacta, sinConexion }: 
           ) : null}
         </View>
       </View>
+      <View pointerEvents="none" style={[s.inicioHoja, { height: compacta ? 24 : 48 }]} />
     </View>
   );
 }
@@ -245,10 +254,13 @@ export function Encabezado({ derecha }: { derecha?: ReactNode }) {
 export function BarraSuperior({ titulo, onVolver, derecha }: { titulo: string; onVolver?: () => void; derecha?: ReactNode }) {
   useBarraEstado('dark');
   return (
+    <View style={{ marginHorizontal: -espacio.l, marginTop: -espacio.l, backgroundColor: fondos.franja }}>
     <View style={s.barraSuperior}>
       {onVolver ? <BotonIcono icono="chevron-back" etiqueta="Volver" onPress={onVolver} /> : <View style={{ width: 40 }} />}
       <Text style={s.barraTitulo} numberOfLines={1} accessibilityRole="header">{titulo}</Text>
       {derecha ?? <View style={{ width: 40 }} />}
+    </View>
+    <View style={[s.inicioHoja, { height: 20 }]} />
     </View>
   );
 }
@@ -409,7 +421,7 @@ export function Boton({
 }
 
 const variantesBoton = (): Record<string, { caja: ViewStyle; presionado: ViewStyle; color: string }> => ({
-  primario: { caja: { backgroundColor: fondos.marino }, presionado: { opacity: 0.85 }, color: colores.blanco },
+  primario: { caja: { backgroundColor: fondos.primario }, presionado: { opacity: 0.85 }, color: colores.blanco },
   // Botón "teñido" de iOS: relleno suave del color de marca, sin borde.
   secundario: { caja: { backgroundColor: fondos.tarjeta }, presionado: { opacity: 0.75 }, color: colores.marino },
   // Acción secundaria dentro de una ficha: cápsula celeste suave, visible sobre fondo blanco.
@@ -556,14 +568,37 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, deshab
   deshabilitadas?: T[];
   estilo?: ViewStyle;
 }) {
+  // Medimos la opción real para respetar ancho, dirección y rotación del dispositivo.
+  const [medidas, setMedidas] = useState<Record<string, { x: number; width: number }>>({});
+  const destino = medidas[valor];
+  const posicion = useRef(new Animated.Value(0)).current;
+  const anterior = useRef<number | undefined>(undefined);
+  const quieto = useReducido();
+  useEffect(() => {
+    if (!destino) return;
+    const salto = quieto || anterior.current !== destino.width;
+    anterior.current = destino.width;
+    if (salto) { posicion.setValue(destino.x); return; }
+    const movimiento = Animated.spring(posicion, {
+      toValue: destino.x, stiffness: 440, damping: 42, mass: 1, useNativeDriver: Platform.OS !== 'web',
+    });
+    movimiento.start();
+  }, [destino, posicion, quieto]);
   return (
     <View style={[s.segmentado, estilo]} accessibilityRole="tablist">
+      {destino && <Animated.View pointerEvents="none" style={[s.segmentoActivo, {
+        position: 'absolute', top: 2, bottom: 2, left: 0, width: destino.width, borderRadius: 22,
+        transform: [{ translateX: posicion }],
+      }]} />}
       {opciones.map((o) => {
         const activo = o.valor === valor;
         const apagada = !activo && !!deshabilitadas?.includes(o.valor);
         return (
-          <Pressable key={o.valor} onPress={apagada ? undefined : () => onCambio(o.valor)} disabled={apagada} accessibilityRole="tab" accessibilityState={{ selected: activo, disabled: apagada }} style={[s.segmento, activo && s.segmentoActivo, apagada && { opacity: 0.45 }]}>
-            <Text style={[s.segmentoTexto, activo && { color: colores.texto, fontFamily: fuentes.semibold }]}>{o.texto}</Text>
+          <Pressable key={o.valor} onLayout={({ nativeEvent: { layout: { x, width } } }) => {
+            setMedidas(prev => prev[o.valor]?.x === x && prev[o.valor]?.width === width
+              ? prev : { ...prev, [o.valor]: { x, width } });
+          }} onPress={apagada ? undefined : () => onCambio(o.valor)} disabled={apagada} accessibilityRole="tab" accessibilityState={{ selected: activo, disabled: apagada }} style={({ pressed }) => [s.segmento, activo && !destino && s.segmentoActivo, apagada && { opacity: 0.45 }, pressed && { opacity: 0.65 }]}>
+            <Text style={[s.segmentoTexto, activo && { color: colores.marino, fontFamily: fuentes.bold }]}>{o.texto}</Text>
           </Pressable>
         );
       })}
@@ -704,7 +739,7 @@ export function Hoja({ visible, titulo, onCerrar, children, pie }: { visible: bo
     ? { width: '92%', maxWidth: 640, alignSelf: 'center', borderRadius: radio.xl, flexShrink: 1, maxHeight: Math.max(320, height - insets.top - insets.bottom - espacio.xl * 2), paddingBottom: espacio.l }
     : { paddingBottom: insets.bottom + espacio.l };
   // El velo se funde y la hoja sube sola (con animationType="slide" subía también el velo oscuro, como una cortina).
-  const { montado, progreso } = useEntradaFlotante(visible);
+  const { montado, progreso, alto, medir, handlers } = useHoja(visible, centrada, onCerrar);
   // Mientras baja, se sigue viendo lo último que tenía (quien la usa suele vaciar su estado al cerrar).
   const ultimo = useRef({ titulo, children, pie });
   if (visible) ultimo.current = { titulo, children, pie };
@@ -712,7 +747,10 @@ export function Hoja({ visible, titulo, onCerrar, children, pie }: { visible: bo
   const opacidad = progreso.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
   const movimiento = centrada
     ? { opacity: opacidad, transform: [{ scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }
-    : { transform: [{ translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }] };
+    : { transform: [
+        { translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [alto || height, 0] }) },
+        { scaleX: progreso.interpolate({ inputRange: [0, 0.65, 1], outputRange: [0.96, 0.99, 1] }) },
+      ] };
   if (!montado) return null;
   return (
     <Modal
@@ -731,14 +769,19 @@ export function Hoja({ visible, titulo, onCerrar, children, pie }: { visible: bo
         <Animated.View style={[StyleSheet.absoluteFill, s.veloFondo, { opacity: opacidad }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onCerrar} accessibilityLabel="Cerrar" />
         </Animated.View>
-        <Animated.View style={[s.hoja, estiloHoja, movimiento]} pointerEvents={visible ? 'auto' : 'none'}>
-          {!centrada && <View style={s.hojaAsa} />}
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: espacio.l, paddingTop: centrada ? espacio.m : 0 }}>
+        <Animated.View onLayout={e => medir(e.nativeEvent.layout.height)} style={[s.hoja, estiloHoja, movimiento]} pointerEvents={visible ? 'auto' : 'none'}>
+          <View {...handlers} style={Platform.OS === 'web' && !centrada ? { touchAction: 'none', userSelect: 'none' } as ViewStyle : undefined}>
+          {!centrada && <Animated.View style={[s.hojaAsa, { transform: [{scaleX: progreso.interpolate({inputRange: [0, 1], outputRange: [1.65, 1]})}] }]} />}
+          <Animated.View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: espacio.l, paddingTop: centrada ? espacio.m : 0,
+            opacity: progreso.interpolate({ inputRange: [0.46, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [{translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [22, 0] })}],
+          }}>
             <View style={{ width: 30 }} />
             <Text style={s.barraTitulo} numberOfLines={2} accessibilityRole="header">{mostrado.titulo}</Text>
             <Pressable onPress={onCerrar} accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={10} style={({ pressed }) => [s.hojaCerrar, pressed && { opacity: 0.5 }]}>
               <Ionicons name="close" size={18} color={colores.textoSuave} />
             </Pressable>
+          </Animated.View>
           </View>
           <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={centrada} indicatorStyle={oscuro ? 'white' : 'default'} style={{ flexShrink: 1 }}>
             {mostrado.children}
@@ -773,21 +816,22 @@ export const s = crearEstilos(() => ({
   pantalla: { flex: 1, backgroundColor: fondos.fondo },
   contenido: { padding: espacio.l, paddingBottom: espacio.xxxl + espacio.xl },
 
-  cabecera: { backgroundColor: fondos.fondo, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colores.linea },
+  cabecera: { backgroundColor: fondos.franja },
+  inicioHoja: { backgroundColor: fondos.fondo, borderTopLeftRadius: 34, borderTopRightRadius: 34 },
   cabeceraBarra: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.m, paddingHorizontal: espacio.l, paddingBottom: espacio.s },
-  cabeceraLogo: { width: 30, height: 30, borderRadius: 8, backgroundColor: fondos.blanco, alignItems: 'center', justifyContent: 'center' },
-  cabeceraMarca: { fontFamily: fuentes.bold, fontSize: 17, letterSpacing: -0.35, color: colores.texto },
-  cabeceraMarcaSub: { fontFamily: fuentes.regular, fontSize: 13, color: colores.textoSuave, flexShrink: 1 },
-  cabeceraAcciones: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  cabeceraSeparador: { width: 0 },
-  cabeceraCuerpo: { paddingHorizontal: espacio.l, paddingTop: espacio.m },
+  cabeceraLogo: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  cabeceraMarca: { fontFamily: fuentes.bold, fontSize: 19, letterSpacing: -0.65, flexShrink: 1, color: colores.marinoOscuro },
+  cabeceraMarcaSub: { fontFamily: fuentes.medium, fontSize: 12, color: colores.textoSuave, flexShrink: 1 },
+  cabeceraAcciones: { borderRadius: 24, paddingHorizontal: 5, backgroundColor: fondos.superficieBlanca, flexDirection: 'row', alignItems: 'center', gap: 2 },
+  cabeceraSeparador: { width: StyleSheet.hairlineWidth, height: 17, backgroundColor: colores.linea },
+  cabeceraCuerpo: { paddingHorizontal: 21, paddingTop: espacio.s },
   cabeceraTitulo: { ...texto.display, color: colores.texto },
-  cabeceraSub: { fontFamily: fuentes.regular, fontSize: 15, lineHeight: 20, letterSpacing: -0.15, color: colores.textoSuave, marginTop: 2 },
+  cabeceraSub: { fontFamily: fuentes.medium, fontSize: 14, lineHeight: 20, letterSpacing: -0.15, color: colores.textoSuave, marginTop: 2 },
 
   encabezado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: espacio.xl },
   marca: { fontFamily: fuentes.bold, fontSize: 22, color: colores.marino, letterSpacing: 1 },
-  barraSuperior: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.l },
-  barraTitulo: { flex: 1, textAlign: 'center', fontFamily: fuentes.bold, fontSize: 17, letterSpacing: -0.35, color: colores.texto },
+  barraSuperior: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, padding: espacio.l },
+  barraTitulo: { flex: 1, textAlign: 'center', fontFamily: fuentes.bold, fontSize: 18, letterSpacing: -0.45, color: colores.marinoOscuro },
 
   titulo: { ...texto.titulo, fontSize: 28, lineHeight: 34, letterSpacing: -0.7, color: colores.texto },
   sub: { fontFamily: fuentes.regular, fontSize: 15, lineHeight: 20, color: colores.textoSuave, marginTop: 4 },
@@ -796,12 +840,12 @@ export const s = crearEstilos(() => ({
   seccionBoton: { marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32, paddingHorizontal: espacio.m, borderRadius: radio.pill, backgroundColor: fondos.cielo },
   seccionBotonTexto: { fontFamily: fuentes.semibold, fontSize: 14, letterSpacing: -0.15, color: colores.marino },
 
-  tarjeta: { borderRadius: radio.l, padding: espacio.l, marginBottom: espacio.m },
+  tarjeta: { ...sombras.suave, borderRadius: radio.l, padding: espacio.l, marginBottom: espacio.m },
 
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, minHeight: 48 },
   filaCuerpo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingVertical: espacio.m - 1, alignSelf: 'stretch' },
   filaLinea: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colores.linea },
-  filaIcono: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  filaIcono: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   filaIconoSimple: { width: 26, alignItems: 'center', justifyContent: 'center' },
   filaTitulo: { fontFamily: fuentes.semibold, fontSize: 16, lineHeight: 21, letterSpacing: -0.25, color: colores.texto },
   filaDetalle: { fontFamily: fuentes.regular, fontSize: 13, lineHeight: 18, letterSpacing: -0.05, color: colores.textoSuave },
@@ -830,7 +874,7 @@ export const s = crearEstilos(() => ({
   },
   opcionElegida: {},
   opcionTexto: { fontFamily: fuentes.semibold, fontSize: 16, letterSpacing: -0.25, color: colores.texto },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colores.linea, alignItems: 'center', justifyContent: 'center' },
+  radio: { width: 22, height: 22, borderRadius: 22, borderWidth: 1.5, borderColor: colores.linea, alignItems: 'center', justifyContent: 'center' },
   radioPunto: { width: 10, height: 10, borderRadius: 5, backgroundColor: colores.marino },
 
   chip: {
@@ -841,9 +885,9 @@ export const s = crearEstilos(() => ({
   insignia: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: radio.pill, alignSelf: 'flex-start' },
   insigniaTexto: { fontFamily: fuentes.semibold, fontSize: 12, letterSpacing: 0 },
 
-  segmentado: { flexDirection: 'row', backgroundColor: fondos.relleno, borderRadius: 9, padding: 2, marginBottom: espacio.l },
-  segmento: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 7 },
-  segmentoActivo: { backgroundColor: fondos.seleccion, ...sombras.media },
+  segmentado: { flexDirection: 'row', backgroundColor: fondos.relleno, borderRadius: 24, padding: 2, marginBottom: espacio.l },
+  segmento: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
+  segmentoActivo: { backgroundColor: fondos.seleccion, ...sombras.suave },
   segmentoTexto: { fontFamily: fuentes.semibold, fontSize: 13.5, letterSpacing: -0.1, color: colores.texto },
 
   contador: { flexDirection: 'row', alignItems: 'center', backgroundColor: fondos.relleno, borderRadius: 9, padding: 2 },
@@ -870,14 +914,14 @@ export const s = crearEstilos(() => ({
   punto: { width: 6, height: 6, borderRadius: 3, backgroundColor: colores.marino, marginTop: 8 },
   seccion: { ...texto.etiqueta, color: colores.textoSuave, marginBottom: espacio.s, marginTop: espacio.m },
   seccionFila: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.m, marginTop: espacio.m },
-  seccionTexto: { fontFamily: fuentes.bold, fontSize: 20, letterSpacing: -0.45, color: colores.texto },
+  seccionTexto: { flexShrink: 1, fontFamily: fuentes.bold, fontSize: 22, letterSpacing: -0.85, color: colores.texto },
 
   veloFondo: { backgroundColor: 'rgba(0, 0, 0, 0.32)' },
   hoja: {
     backgroundColor: fondos.fondo, borderTopLeftRadius: radio.xl + 6, borderTopRightRadius: radio.xl + 6, paddingHorizontal: espacio.l,
     paddingTop: espacio.s - 2, maxHeight: '90%',
   },
-  hojaAsa: { alignSelf: 'center', width: 36, height: 5, borderRadius: 3, backgroundColor: fondos.linea, marginBottom: espacio.m },
+  hojaAsa: { alignSelf: 'center', width: 44, height: 5, borderRadius: 3, backgroundColor: fondos.linea, marginBottom: espacio.m },
   hojaCerrar: { width: 30, height: 30, borderRadius: 15, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
 }));
 

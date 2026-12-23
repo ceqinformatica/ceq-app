@@ -52,7 +52,7 @@ export default function Agenda() {
   useEffect(() => {
     if (dia === 7 && datos && !hayDomingo) setDia(1);
   }, [dia, datos, hayDomingo]);
-  const [modoHorario, setModoHorario] = useState<'semana' | 'dia'>('semana');
+  const [modoHorario, setModoHorario] = useState<'semana' | 'dia'>('dia');
   const [nuevaClase, setNuevaClase] = useState(false);
   const [editando, setEditando] = useState<HorarioDb | null>(null);
   const [nuevoEvento, setNuevoEvento] = useState(false);
@@ -169,7 +169,7 @@ export default function Agenda() {
             <Boton texto="Cerrar" variante="fantasma" compacto onPress={() => setAvisoPermiso(null)} />
           </View>
         ) : null}
-        <View style={{ marginTop: espacio.m }}>
+        <View>
           <Segmentado opciones={[{ valor: 'horario', texto: 'Horario' }, { valor: 'fechas', texto: 'Fechas' }]} valor={vista} onCambio={setVista} />
         </View>
 
@@ -222,17 +222,19 @@ export default function Agenda() {
               {DIAS_CORTOS.slice(0, hayDomingo ? 7 : 6).map((d, i) => {
                 const n = i + 1;
                 const activo = n === dia;
-                const hoy = n === diaSemanaHoy();
+                const fechaDia = hoy();
+                // Domingo sin clases: la vista pasa a la semana que empieza mañana.
+                const base = diaSemanaHoy() === 7 && !hayDomingo ? 0 : diaSemanaHoy();
+                const desfase = n - base;
+                fechaDia.setDate(fechaDia.getDate() + desfase);
                 const cantidad = datos?.horario.filter((h) => h.dia_semana === n).length ?? 0;
                 return (
                   <Pressable key={d} onPress={() => setDia(n)} accessibilityRole="tab" accessibilityState={{ selected: activo }} accessibilityLabel={`${DIAS[i]}, ${cantidad} ${cantidad === 1 ? 'clase' : 'clases'}`} style={[est.dia, activo && est.diaActivo]}>
                     <Text style={[est.diaTexto, activo && { color: colores.blanco }]}>{d}</Text>
-                    <View style={{ flexDirection: 'row', gap: 3, height: 6, marginTop: 4 }}>
-                      {Array.from({ length: Math.min(cantidad, 4) }).map((_, k) => (
-                        <View key={k} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: activo ? colores.blanco : fondos.marino, opacity: activo ? 1 : 0.5 }} />
-                      ))}
-                    </View>
-                    {hoy && <Text style={[est.hoy, activo && { color: colores.blanco }]}>HOY</Text>}
+                    <Text style={{fontFamily:fuentes.bold,fontSize:19,color:activo?colores.blanco:colores.texto,marginTop:4}}>
+                      {fechaDia.getDate()}
+                    </Text>
+                    {desfase === 0 && <Text style={[est.hoy, activo && { color: colores.blanco }]}>HOY</Text>}
                   </Pressable>
                 );
               })}
@@ -425,7 +427,7 @@ function ListaEventos({ datos, onElegir }: { datos: DatosAgenda; onElegir: (e: E
               <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
             </View>
             <View style={{ flex: 1, gap: 3 }}>
-              <Text style={s.filaTitulo} numberOfLines={1}>{e.titulo}</Text>
+              <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
               <Text style={s.filaDetalle} numberOfLines={1}>
                 {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(' · ')}
               </Text>
@@ -1034,15 +1036,15 @@ function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onPerm
 }
 
 const est = crearEstilos(() => ({
-  dia: { flex: 1, minHeight: 58, paddingVertical: espacio.s, borderRadius: radio.m, alignItems: 'center', backgroundColor: fondos.superficieBlanca, ...sombras.suave },
+  dia: { flex: 1, minHeight: 73, paddingVertical: espacio.s, borderRadius: 24, alignItems: 'center', backgroundColor: fondos.superficieBlanca, ...sombras.suave },
   diaActivo: { backgroundColor: fondos.marino },
   diaTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
   hoy: { fontFamily: fuentes.bold, fontSize: 9, letterSpacing: 0.8, color: colores.azul, marginTop: 2 },
   clase: { flexDirection: 'row', gap: espacio.m, marginBottom: espacio.s },
-  claseHora: { width: 48, paddingTop: espacio.m, alignItems: 'flex-end' },
-  horaInicio: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
+  claseHora: { width: 55, paddingTop: espacio.l, alignItems: 'flex-end' },
+  horaInicio: { fontFamily: fuentes.bold, fontSize: 17, color: colores.marino },
   horaFin: { fontFamily: fuentes.regular, fontSize: 12, color: colores.textoSuave, marginTop: 2 },
-  claseCuerpo: { flex: 1, backgroundColor: fondos.superficieBlanca, borderRadius: radio.m, padding: espacio.m, borderLeftWidth: 4, ...sombras.suave },
+  claseCuerpo: { flex: 1, backgroundColor: fondos.superficieBlanca, borderRadius: 19, padding: espacio.l, borderLeftWidth: 4, ...sombras.suave },
   claseNombre: { fontFamily: fuentes.semibold, fontSize: 15, color: colores.texto },
   evento: { flexDirection: 'row', gap: espacio.m, alignItems: 'center', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.m, marginBottom: espacio.s, ...sombras.suave },
   fecha: { width: 54, height: 58, borderRadius: radio.m, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },

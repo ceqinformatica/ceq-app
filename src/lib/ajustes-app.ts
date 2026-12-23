@@ -11,7 +11,7 @@ import { enlaceValido } from './contactos.ts';
 
 /** Funciones que el CEQ puede mostrar u ocultar. Apagar una solo oculta el acceso: no borra datos. */
 export const FUNCIONES = [
-  { id: 'asistente', titulo: 'Asistente Pasteur', detalle: 'La fila "Preguntale a Pasteur" de la pestaña CEQ y el botón flotante de chat' },
+  { id: 'asistente', titulo: 'Asistente Curie', detalle: 'La fila "Preguntale a Curie" de la pestaña CEQ, el acceso de la cabecera y el botón flotante de chat' },
   { id: 'finales_fechas', titulo: 'Fechas de finales', detalle: 'La fila con los horarios oficiales de finales' },
   { id: 'homologaciones', titulo: 'Materias homologables', detalle: 'La fila de equivalencias entre planes' },
   { id: 'calendario', titulo: 'Calendario académico', detalle: 'La fila del calendario de la facultad en la pestaña CEQ' },

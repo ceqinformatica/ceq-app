@@ -5,7 +5,7 @@ import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import { BarraSuperior, Chip, Fila, Mensaje, Pantalla } from '../components/ui';
-import { FondoCurie } from '../components/IconoCurie';
+import { EmblemaCurie, type EstadoCurie } from '../components/IconoCurie';
 import { useSesion } from '../context/SesionProvider';
 import { cargarAgenda, diaSemanaHoy, sinHora } from '../datos/agenda';
 import { cargarAjustesAsistente, preguntarAlAsistente } from '../datos/asistente';
@@ -14,7 +14,7 @@ import { MAX_PREGUNTA, mensajeSinRespuesta, PREGUNTAS_EJEMPLO, validarPregunta, 
 import { textoError } from '../lib/errores';
 import { funcionActiva } from '../lib/ajustes-app';
 import { conLimite } from '../lib/reintento';
-import { BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/pasteur';
+import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/pasteur';
 import { textoClasesHoy, textoProximoExamen } from '../lib/pasteur-agenda';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -33,6 +33,7 @@ export default function Asistente() {
   const [mensajes, setMensajes] = useState<Burbuja[]>([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
   const [texto, setTexto] = useState('');
   const [pensando, setPensando] = useState(false);
+  const [fase, setFase] = useState<EstadoCurie>('reposo');
   const [error, setError] = useState<string | null>(null);
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
   const lista = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -69,8 +70,9 @@ export default function Asistente() {
   }, []);
 
   const responder = (m: Omit<Extract<Burbuja, { de: 'bot' }>, 'id' | 'de'>) => {
-    const texto = m.texto;
-    setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', ...m }]);
+    const texto = aCurie(m.texto);
+    setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', ...m, texto }]);
+    setFase('respuesta'); // ciclo breve de iluminación, sin retrasar el texto
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${NOMBRE_ASISTENTE}: ${texto}`);
   };
 
@@ -93,6 +95,7 @@ export default function Asistente() {
     if (destino) return responder({ texto: `Listo: tocá el botón para abrir "${destino.nombre}".`, ir: destino });
     ocupado.current = true;
     setPensando(true);
+    setFase('esperando');
     try {
       if (personal) {
         const agenda = await conLimite(cargarAgenda(perfil?.plan_id, perfil?.fin_clases), 20000);
@@ -126,17 +129,22 @@ export default function Asistente() {
     } finally {
       ocupado.current = false;
       setPensando(false);
+      setFase((f) => (f === 'esperando' ? 'reposo' : f));
     }
   };
 
   const soloBienvenida = mensajes.length === 1;
   return (
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
-      <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} /></View>
+      <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} derecha={soloBienvenida ? undefined : <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><EmblemaCurie tamano={28} estado={fase} onTermino={() => setFase('reposo')} /></View>} /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
-        {soloBienvenida && <View style={{ alignItems: 'center', paddingVertical: espacio.m }}><FondoCurie tamano={120} /></View>}
-        {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Pasteur igual te dice tus clases de hoy y tu próximo examen.'} />}
-        {mensajes.map((m) => (
+        {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={aCurie(ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Curie igual te dice tus clases de hoy y tu próximo examen.')} />}
+        {soloBienvenida && <View style={{alignItems:'center', gap:6, paddingVertical:12}}>
+          <EmblemaCurie tamano={84} estado={fase} onTermino={() => setFase('reposo')} />
+          <Text style={{fontFamily:fuentes.bold,fontSize:30,letterSpacing:-1,color:colores.texto,marginTop:6}} accessibilityRole="header">Hola, soy {NOMBRE_ASISTENTE}</Text>
+          <Text style={{fontFamily:fuentes.regular,fontSize:16,color:colores.textoSuave,textAlign:'center',lineHeight:22}}>Tu asistente académico de la FCQ</Text>
+        </View>}
+        {mensajes.slice(1).map((m) => (
           m.de === 'yo' ? (
             <View key={m.id} style={[e.fila, { justifyContent: 'flex-end' }]}>
               <View style={[e.burbuja, e.mia]} accessible accessibilityLabel={`Vos: ${m.texto}`}><Text style={[e.texto, { color: colores.blanco }]} selectable>{m.texto}</Text></View>
@@ -175,9 +183,17 @@ export default function Asistente() {
         ))}
         {pensando && (
           <View style={{ alignItems: 'flex-start' }} accessibilityLiveRegion="polite">
-            <View style={[e.burbuja, e.suya]}><Text style={[e.texto, { color: colores.textoSuave }]}>{NOMBRE_ASISTENTE} está buscando…</Text></View>
+            <View style={[e.burbuja, e.suya, { flexDirection: 'row', alignItems: 'center', gap: espacio.s }]}><EmblemaCurie tamano={22} estado="esperando" /><Text style={[e.texto, { color: colores.textoSuave }]}>{NOMBRE_ASISTENTE} está buscando…</Text></View>
           </View>
         )}
+        {soloBienvenida && <View style={{gap:8}}>
+          {['¿Qué clases tengo hoy?', '¿Cuándo es mi próximo examen?'].map((p,i)=>
+            <Pressable key={p} accessibilityRole="button" onPress={()=>enviar(p)} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,borderRadius:18,padding:16,backgroundColor:pressed?fondos.cielo:fondos.superficieBlanca})}>
+              <Ionicons name={i?'school-outline':'calendar-outline'} color={colores.marino} size={22}/>
+              <Text style={{flex:1,fontFamily:fuentes.semibold,color:colores.texto,fontSize:15}}>{p}</Text>
+              <Ionicons name="arrow-forward" color={colores.marino} size={17}/>
+            </Pressable>)}
+        </View>}
         {soloBienvenida && !apagado && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
             {PREGUNTAS_EJEMPLO.map((p) => <Chip key={p} texto={p} elegido={false} onPress={() => enviar(p)} />)}

@@ -1,5 +1,5 @@
 import { Animated, Text, View, type ViewStyle } from 'react-native';
-import Svg, { Circle, Polygon } from 'react-native-svg';
+import Svg, { Circle, Polygon, Line } from 'react-native-svg';
 import { colores, fondos, fuentes, radio } from '../tema';
 import { NumeroAnimado, useLlenado } from './movimiento';
 
@@ -69,4 +69,19 @@ export function BarraProgreso({ valor, marca, color = colores.marino, fondo = fo
       )}
     </View>
   );
+}
+
+/** Escala de avance en 50 divisiones con una aguja de lectura continua. */
+export function EscalaCarrera({ valor }: { valor: number }) {
+  const p = Math.max(0, Math.min(100, valor));
+  const avance = useLlenado(p, 880, 60);
+  const arco = 2 * Math.PI * 49 * .75;
+  return <View style={{width:132,height:124,alignItems:'center',justifyContent:'center'}} accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:p}}>
+    <Svg width={132} height={132} viewBox="0 0 132 132" style={{position:'absolute',top:0}}>
+      {Array.from({length:51},(_,i)=><Line key={i} x1={66} y1={2} x2={66} y2={i%5===0?9:6} stroke={colores.marino} strokeWidth={i%5===0?2:1} opacity={i%5===0?1:.48} rotation={-135+i*5.4} origin="66,66"/>)}
+      <Circle cx={66} cy={66} r={49} rotation={135} origin="66,66" fill="none" stroke={fondos.superficieBlanca} strokeWidth={10} strokeLinecap="round" strokeDasharray={[arco,310]}/>
+      {p>0 && <CirculoAnimado cx={66} cy={66} r={49} rotation={135} origin="66,66" fill="none" stroke={colores.marino} strokeWidth={10} strokeLinecap="round" strokeDasharray={[arco,310]} strokeDashoffset={avance.interpolate({inputRange:[0,100],outputRange:[arco,0]})}/>}
+    </Svg>
+    <NumeroAnimado valor={p} decimales={Number.isInteger(p)?0:1} sufijo="%" estilo={{fontFamily:fuentes.bold,fontSize:25,letterSpacing:-1.2,color:colores.texto,marginTop:10}}><Text style={{fontSize:15}}>%</Text></NumeroAnimado>
+  </View>;
 }
