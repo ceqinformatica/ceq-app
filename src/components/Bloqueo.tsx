@@ -259,7 +259,7 @@ export function Bloqueo() {
               onPress={conBiometria}
               accessibilityRole="button"
               accessibilityLabel={`Usar ${metodos.nombreBio}`}
-              style={({ pressed }) => [est.huella, pressed && { backgroundColor: fondos.cielo }]}
+              style={({ pressed }) => [est.huella, pressed && { backgroundColor: fondos.franja }]}
             >
               <Ionicons name={iconoBio} size={40} color={colores.marino} />
             </Pressable>
@@ -275,9 +275,10 @@ export function Bloqueo() {
 
 /** Fondo claro con un círculo decorativo arriba a la izquierda (como la maqueta). */
 function Fondo({ children }: { children: ReactNode }) {
+  const { top } = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo, overflow: 'hidden' }}>
-      <View pointerEvents="none" style={est.circulo} />
+      <View pointerEvents="none" style={[est.franja, { height: top }]} />
       {children}
     </View>
   );
@@ -289,10 +290,10 @@ const est = crearEstilos(() => ({
   titulo: { fontFamily: fuentes.bold, fontSize: 28, color: colores.texto, textAlign: 'center', letterSpacing: -0.4 },
   sub: { fontFamily: fuentes.regular, fontSize: 14.5, color: colores.textoSuave, marginTop: espacio.s, textAlign: 'center' },
   huella: {
-    marginTop: espacio.s, marginBottom: espacio.l, width: 84, height: 84, borderRadius: 42, backgroundColor: fondos.tarjeta,
-    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colores.linea,
+    marginTop: espacio.s, marginBottom: espacio.l, width: 84, height: 84, borderRadius: 26, backgroundColor: fondos.superficieBlanca,
+    alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colores.lineaSuave,
   } as ViewStyle,
-  circulo: { position: 'absolute', top: -110, left: -150, width: 300, height: 300, borderRadius: 150, backgroundColor: fondos.burbuja } as ViewStyle,
+  franja: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: fondos.franja } as ViewStyle,
 }));
 
 function formatoEspera(seg: number): string {

@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { vaciarWidget } from '../datos/widget';
+import { borrarTodosLosHistorialesCurie } from '../datos/historial-curie';
 import { borrarCache, fijarUsuarioCache, guardarCache, leerCache } from '../datos/cache';
 import { olvidarCopiasEnMemoria } from '../datos/deshacer-firma';
 import { db as demo, MODO_DEMO, UID_DEMO } from '../datos/demo';
@@ -147,6 +148,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         sinConexionAlEmpezar.current = false;
         reiniciarTutorial();
         borrarCache();
+        void borrarTodosLosHistorialesCurie(); // la conversación con Curie no queda en el celular si la sesión se cierra
         olvidarCopiasEnMemoria();
         void vaciarWidget();
         // El PIN NO se borra: es de esa cuenta en este celular y se vuelve a

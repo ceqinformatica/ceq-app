@@ -11,6 +11,7 @@ import { estadoAlPedir, leerEnlacePin, leerEstadoEnlace, olvidarEnlacePin, proce
 import { traducirErrorClave } from './recuperacion';
 import { NOMBRE_PROVEEDOR, proveedoresVisibles, resultadoRegistro, urlParaCorreo, type Proveedor } from './acceso';
 import { CORREO_CONTACTO } from './legal';
+import { borrarTodosLosHistorialesCurie } from '../datos/historial-curie';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -299,6 +300,7 @@ export async function salir(): Promise<string | null> {
     oyentesFalloSalida.forEach((f) => f());
     return 'No pudimos cerrar la sesión: revisá tu conexión e intentá de nuevo.';
   }
+  await borrarTodosLosHistorialesCurie(); // las conversaciones con Curie no quedan en el celular
   await cerrarGoogleNativo();
   olvidarEnlacePin();
   // Un enlace pedido por esta cuenta no se espera más (los ya usados se siguen recordando).
@@ -357,6 +359,7 @@ export async function eliminarCuenta(): Promise<string | null> {
   // Los celulares registrados se borran en cascada con la cuenta.
   const { error } = await supabase.rpc('eliminar_mi_cuenta');
   if (error) return `No se pudo borrar la cuenta. Probá de nuevo o escribí a ${CORREO_CONTACTO}.`;
+  await borrarTodosLosHistorialesCurie();
   await desactivarBiometria().catch(() => {});
   await borrarPin().catch(() => {});
   await cerrarGoogleNativo();

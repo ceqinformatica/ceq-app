@@ -1,10 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Confirmacion } from '../components/Confirmacion';
+import { generacionHistorial, sinRespuestasVencidas } from '../lib/historial-curie';
+import { borrarHistorialCurie, cargarHistorialCurie, guardarHistorialCurie } from '../datos/historial-curie';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
-import { BarraSuperior, Chip, Fila, Mensaje, Pantalla } from '../components/ui';
+import { BarraSuperior, Boton, BotonIcono, Chip, Mensaje, Pantalla } from '../components/ui';
+import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { EmblemaCurie, type EstadoCurie } from '../components/IconoCurie';
 import { useSesion } from '../context/SesionProvider';
 import { cargarAgenda, diaSemanaHoy, sinHora } from '../datos/agenda';
@@ -22,8 +26,8 @@ import { useTema } from '../context/TemaProvider';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
 
 type Burbuja =
-  | { id: number; de: 'yo'; texto: string }
-  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; ir?: Destino };
+  | { id: number; de: 'yo'; texto: string; en?: number }
+  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: Destino };
 
 const LARGO_RESUMEN = 380;
 
@@ -35,7 +39,6 @@ export default function Asistente() {
   const [pensando, setPensando] = useState(false);
   const [fase, setFase] = useState<EstadoCurie>('reposo');
   const [error, setError] = useState<string | null>(null);
-  const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
   const lista = useRef<ComponentRef<typeof ScrollView>>(null);
   const { perfil } = useSesion();
   const insets = useSafeAreaInsets();
@@ -44,6 +47,69 @@ export default function Asistente() {
   const contador = useRef(1);
   const ocupado = useRef(false);
   const ultimaPregunta = useRef<string | null>(null);
+
+  // Historial: se guarda en este celular, por cuenta. Se carga una vez y se guarda cuando cambian los mensajes.
+  const uid = perfil?.id ?? null;
+  const historialListo = useRef(false);
+  const idRestaurado = useRef(0);
+  const generacionAlmacen = useRef(0);
+  const generacion = useRef(0);
+  const mensajesRef = useRef(mensajes);
+  mensajesRef.current = mensajes;
+  const uidRef = useRef(uid);
+  uidRef.current = uid;
+  const [preguntaBorrar, setPreguntaBorrar] = useState(false);
+  useEffect(() => {
+    historialListo.current = false;
+    // Otra cuenta (o ninguna): se parte de cero, sin mezclar conversaciones.
+    generacion.current++;
+    ultimaPregunta.current = null;
+    contador.current = 1;
+    idRestaurado.current = 0;
+    setMensajes([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
+    generacionAlmacen.current = generacionHistorial();
+    if (!uid) return;
+    let vivo = true;
+    const gen = generacion.current;
+    cargarHistorialCurie(uid).then((leidos) => {
+      if (!vivo || gen !== generacion.current) return;
+      if (leidos === null) return; // no se pudo leer: no se guarda nada encima de lo que haya
+      const guardados = sinRespuestasVencidas(leidos, Date.now());
+      if (guardados.length) {
+        const mayor = Math.max(...guardados.map((g) => g.id));
+        idRestaurado.current = mayor;
+        contador.current = Math.max(contador.current, mayor + 1);
+        // Lo escrito mientras cargaba va después de lo guardado, con ids nuevos para no repetir.
+        setMensajes((actual) => {
+          const nuevos = actual.slice(1).map((m, k) => ({ ...m, id: mayor + 1 + k }));
+          contador.current = Math.max(contador.current, mayor + 1 + nuevos.length);
+          return [actual[0], ...guardados, ...nuevos];
+        });
+      }
+      historialListo.current = true;
+    });
+    return () => { vivo = false; };
+  }, [uid]);
+  useEffect(() => {
+    if (!uid || !historialListo.current) return;
+    const t = setTimeout(() => { guardarHistorialCurie(uid, mensajes.slice(1), generacionAlmacen.current); }, 400);
+    return () => clearTimeout(t);
+  }, [mensajes, uid]);
+  // Al salir de la pantalla se guarda lo pendiente (no se espera los 400 ms).
+  useEffect(() => () => {
+    const u = uidRef.current;
+    if (u && historialListo.current) void guardarHistorialCurie(u, mensajesRef.current.slice(1), generacionAlmacen.current);
+  }, []);
+  const borrarConversacion = async () => {
+    setPreguntaBorrar(false);
+    historialListo.current = true;
+    generacion.current++; // una respuesta que estaba en camino ya no se agrega
+    ultimaPregunta.current = null;
+    idRestaurado.current = 0;
+    setError(null);
+    setMensajes([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
+    if (uid) await borrarHistorialCurie(uid).catch(() => setError('No pudimos borrar la conversación guardada. Probá de nuevo.'));
+  };
 
   const apagado = ajustes != null && !ajustes.activo;
   const nuevoId = () => contador.current++;
@@ -71,13 +137,15 @@ export default function Asistente() {
 
   const responder = (m: Omit<Extract<Burbuja, { de: 'bot' }>, 'id' | 'de'>) => {
     const texto = aCurie(m.texto);
-    setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', ...m, texto }]);
+    setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', ...m, texto, en: Date.now() }]);
     setFase('respuesta'); // ciclo breve de iluminación, sin retrasar el texto
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${NOMBRE_ASISTENTE}: ${texto}`);
   };
 
   const enviar = async (crudo = texto) => {
     if (ocupado.current) return;
+    const gen = generacion.current;
+    const resp = (m: Parameters<typeof responder>[0]) => { if (gen === generacion.current) responder(m); };
     const limpia = limpiarPregunta(crudo);
     if (!limpia) return;
     const basica = respuestaBasica(limpia);
@@ -90,9 +158,9 @@ export default function Asistente() {
     }
     setError(null);
     setTexto('');
-    setMensajes((m) => [...m, { id: nuevoId(), de: 'yo', texto: limpia }]);
-    if (basica) return responder({ texto: basica });
-    if (destino) return responder({ texto: `Listo: tocá el botón para abrir "${destino.nombre}".`, ir: destino });
+    setMensajes((m) => [...m, { id: nuevoId(), de: 'yo', texto: limpia, en: Date.now() }]);
+    if (basica) return resp({ texto: basica });
+    if (destino) return resp({ texto: `Listo: tocá el botón para abrir "${destino.nombre}".`, ir: destino });
     ocupado.current = true;
     setPensando(true);
     setFase('esperando');
@@ -102,30 +170,30 @@ export default function Asistente() {
         if (personal === 'clases_hoy') {
           const hoy = diaSemanaHoy();
           const clases = agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy).map((h) => ({ ...h, titulo: h.titulo || (h.materia_id && agenda.nombres.get(h.materia_id)) || 'Clase' }));
-          responder({ texto: textoClasesHoy(clases), ir: { ruta: '/agenda', nombre: 'Agenda' } });
+          resp({ texto: textoClasesHoy(clases), ir: { ruta: '/agenda', nombre: 'Agenda' } });
         } else {
-          responder({ texto: textoProximoExamen(agenda.eventos.map((v) => ({ titulo: v.titulo, tipo: v.tipo, fecha: v.fecha, materia: v.materia_id ? agenda.nombres.get(v.materia_id) : null })), new Date(), sinHora), ir: { ruta: '/agenda', nombre: 'Agenda' } });
+          resp({ texto: textoProximoExamen(agenda.eventos.map((v) => ({ titulo: v.titulo, tipo: v.tipo, fecha: v.fecha, materia: v.materia_id ? agenda.nombres.get(v.materia_id) : null })), new Date(), sinHora), ir: { ruta: '/agenda', nombre: 'Agenda' } });
         }
         return;
       }
       if (apagado) {
-        responder({ texto: ajustes?.aviso?.trim() || 'El asistente está apagado por ahora, pero todavía puedo decirte tus clases de hoy, tu próximo examen o llevarte a una pantalla. Para lo demás, mirá la guía de trámites o consultá en Secretaría Académica.', aviso: true });
+        resp({ texto: ajustes?.aviso?.trim() || 'El asistente está apagado por ahora, pero todavía puedo decirte tus clases de hoy, tu próximo examen o llevarte a una pantalla. Para lo demás, mirá la guía de trámites o consultá en Secretaría Académica.', aviso: true });
         return;
       }
       const r = await preguntarAlAsistente(contextual);
       // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.
-      if (contextual === limpia) ultimaPregunta.current = limpia;
+      if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {
         const m = mensajeSinRespuesta(r.estado, ajustes?.aviso);
-        responder({ texto: `${m.titulo}. ${m.texto}`, aviso: true });
+        resp({ texto: `${m.titulo}. ${m.texto}`, aviso: true });
       } else if (r.respuesta) {
-        responder({ texto: r.respuesta, fuentes: r.fuentes, automatica: true });
+        resp({ texto: r.respuesta, fuentes: r.fuentes, automatica: true });
       } else {
-        responder({ texto: 'Esto es lo más parecido que encontré en los textos cargados. Leelo y confirmalo con Secretaría Académica:', fuentes: r.fuentes });
+        resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
       }
     } catch (err) {
-      setTexto((t) => t || limpia);
-      responder({ texto: textoError(err, 'No pude responder ahora. Probá de nuevo en un rato.'), aviso: true });
+      if (gen === generacion.current) setTexto((t) => t || limpia);
+      resp({ texto: textoError(err, 'No pude responder ahora. Probá de nuevo en un rato.'), aviso: true });
     } finally {
       ocupado.current = false;
       setPensando(false);
@@ -136,7 +204,7 @@ export default function Asistente() {
   const soloBienvenida = mensajes.length === 1;
   return (
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
-      <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} derecha={soloBienvenida ? undefined : <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><EmblemaCurie tamano={28} estado={fase} onTermino={() => setFase('reposo')} /></View>} /></View>
+      <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} derecha={soloBienvenida ? undefined : <View style={{ flexDirection: 'row', alignItems: 'center' }}><EmblemaCurie tamano={28} estado={fase} onTermino={() => setFase('reposo')} /><BotonIcono icono="trash-outline" etiqueta="Borrar la conversación" plano onPress={() => setPreguntaBorrar(true)} /></View>} /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
         {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={aCurie(ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Curie igual te dice tus clases de hoy y tu próximo examen.')} />}
         {soloBienvenida && <View style={{alignItems:'center', gap:6, paddingVertical:12}}>
@@ -146,39 +214,25 @@ export default function Asistente() {
         </View>}
         {mensajes.slice(1).map((m) => (
           m.de === 'yo' ? (
-            <View key={m.id} style={[e.fila, { justifyContent: 'flex-end' }]}>
+            <Aparecer key={m.id} estilo={[e.fila, { justifyContent: 'flex-end' }]} distancia={10}>
               <View style={[e.burbuja, e.mia]} accessible accessibilityLabel={`Vos: ${m.texto}`}><Text style={[e.texto, { color: colores.blanco }]} selectable>{m.texto}</Text></View>
-            </View>
+            </Aparecer>
           ) : (
-            <View key={m.id} style={{ alignItems: 'flex-start', gap: espacio.s }} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
-              <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}${m.automatica ? '. Respuesta automática: puede tener errores.' : ''}`} accessible accessibilityLiveRegion="polite">
+            <Aparecer key={m.id} estilo={{ alignItems: 'flex-start', gap: espacio.s }} distancia={10} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
+              <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}${m.automatica ? '. Respuesta automática: puede tener errores.' : ''}`} accessible accessibilityLiveRegion={m.id > idRestaurado.current ? 'polite' : 'none'}>
                 <Text style={e.texto} selectable>{m.texto}</Text>
                 {m.automatica && <Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text>}
               </View>
-              {m.ir && (
+              {m.ir && (!m.ir.funcion || funcionActiva(m.ir.funcion as never)) && (
                 <Pressable onPress={() => router.push(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
                   <Ionicons name="arrow-forward-circle" size={18} color={colores.blanco} />
                   <Text style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Text>
                 </Pressable>
               )}
-              {m.fuentes && m.fuentes.length > 0 && m.fuentes.map((f, i) => {
-                const clave = `${m.id}-${i}`;
-                const abierta = abiertas[clave];
-                const largo = f.texto.length > LARGO_RESUMEN;
-                return (
-                  <View key={clave} style={e.fuente}>
-                    <Text style={e.fuenteTitulo}>{`[${f.n || i + 1}] ${f.titulo}`}</Text>
-                    <Text style={e.fuenteTexto} selectable>{abierta || !largo ? f.texto : `${f.texto.slice(0, LARGO_RESUMEN).trimEnd()}…`}</Text>
-                    {largo && (
-                      <Pressable onPress={() => setAbiertas((a) => ({ ...a, [clave]: !abierta }))} accessibilityRole="button" accessibilityLabel={abierta ? 'Ver menos' : 'Ver completo'} hitSlop={8}>
-                        <Text style={e.enlace}>{abierta ? 'Ver menos' : 'Ver completo'}</Text>
-                      </Pressable>
-                    )}
-                    {f.url ? <Fila icono="open-outline" titulo="Abrir el documento oficial" onPress={() => WebBrowser.openBrowserAsync(f.url!)} ultima /> : null}
-                  </View>
-                );
-              })}
-            </View>
+              {m.fuentes && m.fuentes.length > 0 && m.fuentes.map((f, i) => (
+                <FuenteCita key={`${m.id}-${i}`} fuente={f} numero={m.soloTextos ? null : f.n || i + 1} />
+              ))}
+            </Aparecer>
           )
         ))}
         {pensando && (
@@ -238,7 +292,53 @@ export default function Asistente() {
           </View>
         </View>
       )}
+      <Confirmacion
+        visible={preguntaBorrar}
+        icono="trash-outline"
+        titulo="¿Borrar la conversación?"
+        detalle="Se borra de este celular. Curie no guarda tus conversaciones en el servidor."
+        textoBoton="Borrar"
+        tono="peligro"
+        onCancelar={() => setPreguntaBorrar(false)}
+        onConfirmar={borrarConversacion}
+      />
     </Pantalla>
+  );
+}
+
+/** Un documento citado: cerrado muestra solo el título; al tocarlo se despliega con una animación suave. */
+function FuenteCita({ fuente, numero }: { fuente: FuenteAsistente; numero: number | null }) {
+  useTema();
+  const [abierta, setAbierta] = useState(false);
+  const [completa, setCompleta] = useState(false);
+  const largo = fuente.texto.length > LARGO_RESUMEN;
+  const alternar = (poner: (v: boolean) => void, valor: boolean) => {
+    if (!movimientoReducido()) LayoutAnimation.configureNext({ duration: 220, update: { type: 'easeInEaseOut' } });
+    poner(valor);
+  };
+  return (
+    <View style={e.fuente}>
+      <Pressable
+        onPress={() => alternar(setAbierta, !abierta)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: abierta }}
+        accessibilityLabel={`${numero ? `[${numero}] ` : ''}${fuente.titulo}`}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 48, opacity: pressed ? 0.6 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] })}
+      >
+        <Ionicons name="document-text-outline" size={20} color={colores.marino} />
+        <Text style={[e.fuenteTitulo, { flex: 1 }]} numberOfLines={abierta ? undefined : 2}>{numero ? `[${numero}] ` : ''}{fuente.titulo}</Text>
+        <Ionicons name={abierta ? 'chevron-up' : 'chevron-down'} size={18} color={colores.textoTenue} />
+      </Pressable>
+      {abierta && (
+        <Aparecer distancia={6} estilo={{ gap: espacio.m }}>
+          <Text style={e.fuenteTexto} selectable>{completa || !largo ? fuente.texto : `${fuente.texto.slice(0, LARGO_RESUMEN).trimEnd()}…`}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
+            {largo && <Boton texto={completa ? 'Ver menos' : 'Ver completo'} compacto variante="suave" icono={completa ? 'chevron-up' : 'chevron-down'} onPress={() => alternar(setCompleta, !completa)} />}
+            {fuente.url ? <Boton texto="Documento oficial" compacto variante="suave" icono="open-outline" onPress={() => WebBrowser.openBrowserAsync(fuente.url!)} /> : null}
+          </View>
+        </Aparecer>
+      )}
+    </View>
   );
 }
 
@@ -250,10 +350,9 @@ const e = crearEstilos(() => ({
   aviso: { backgroundColor: fondos.alertaFondo },
   texto: { fontFamily: fuentes.regular, fontSize: 15.5, lineHeight: 22, color: colores.texto },
   nota: { fontFamily: fuentes.regular, fontSize: 12.5, lineHeight: 17, color: colores.texto, marginTop: espacio.s },
-  fuente: { width: '100%', backgroundColor: fondos.superficieBlanca, borderWidth: 1, borderColor: colores.lineaSuave, borderRadius: radio.m, padding: espacio.m, gap: espacio.s },
-  fuenteTitulo: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
-  fuenteTexto: { fontFamily: fuentes.regular, fontSize: 14, lineHeight: 20, color: colores.texto },
-  enlace: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
+  fuente: { width: '100%', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.l, gap: espacio.m },
+  fuenteTitulo: { fontFamily: fuentes.bold, fontSize: 15, color: colores.marino },
+  fuenteTexto: { fontFamily: fuentes.regular, fontSize: 15, lineHeight: 22, color: colores.texto },
   privacidad: { fontFamily: fuentes.regular, fontSize: 12, lineHeight: 17, color: colores.textoSuave, marginBottom: espacio.s },
   ir: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, alignSelf: 'flex-start', backgroundColor: colores.marinoFijo, borderRadius: radio.pill, paddingHorizontal: espacio.m + 2, height: 44 },
   irTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.blanco },

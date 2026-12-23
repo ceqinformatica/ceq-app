@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 
 /**
  * Movimiento de la app: entradas suaves, rebote al tocar, números que
@@ -65,11 +65,11 @@ export function useAparecer(retraso = 0, distancia = 8) {
 }
 
 /** Aparece subiendo un poco y ganando opacidad. `retraso` en ms para escalonar. */
-export function Aparecer({ children, retraso = 0, estilo, distancia = 8 }: {
-  children: ReactNode; retraso?: number; estilo?: StyleProp<ViewStyle>; distancia?: number;
+export function Aparecer({ children, retraso = 0, estilo, distancia = 8, onLayout }: {
+  children: ReactNode; retraso?: number; estilo?: StyleProp<ViewStyle>; distancia?: number; onLayout?: ViewProps['onLayout'];
 }) {
   const { opacity, translateY } = useAparecer(retraso, distancia);
-  return <Animated.View style={[estilo, { opacity, transform: [{ translateY }] }]}>{children}</Animated.View>;
+  return <Animated.View onLayout={onLayout} style={[estilo, { opacity, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 
 /** Pressable que acepta estilos animados (rebote al tocar). */
@@ -160,4 +160,13 @@ export function useEntradaFlotante(visible: boolean) {
     return () => { vivo = false; a.stop(); };
   }, [visible, r, progreso]);
   return { montado, progreso };
+}
+
+/**
+ * Transición al abrir o cerrar pantallas: un fundido con una leve subida (en Android);
+ * en iOS queda la animación nativa. Con "Reducir movimiento", solo un fundido corto.
+ */
+export function animacionDePantallas(reducido: boolean): 'fade' | 'fade_from_bottom' | 'default' {
+  if (reducido) return 'fade';
+  return Platform.OS === 'android' ? 'fade_from_bottom' : 'default';
 }

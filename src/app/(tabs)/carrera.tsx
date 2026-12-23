@@ -343,7 +343,7 @@ export default function Carrera() {
             valor={modo}
             onCambio={setModo}
           />
-          <Tarjeta onPress={() => router.push('/estadisticas')} etiqueta="Ver promedio y estadísticas">
+          <Tarjeta onPress={() => router.push('/estadisticas')} etiqueta={`Ver promedio y estadísticas. ${vista.progreso.porcentaje} por ciento. Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}${vista.progreso.optativas.length ? `. Optativas ${vista.progreso.optativas.reduce((t, o) => t + Math.min(o.aprobadas, o.exigidas), 0)} de ${vista.progreso.optativas.reduce((t, o) => t + o.exigidas, 0)}` : ""}`}>
             <View style={{flexDirection:'row',alignItems:'center',gap:16}}>
               <AnilloProgreso porcentaje={vista.progreso.porcentaje} tamano={86} grosor={8}/>
               <View style={{flex:1,gap:6}}>
@@ -353,6 +353,19 @@ export default function Carrera() {
               </View>
               <Ionicons name="chevron-forward" size={18} color={colores.marino}/>
             </View>
+            {vista.progreso.optativas.length > 0 && (() => {
+              const exigidas = vista.progreso.optativas.reduce((t, o) => t + o.exigidas, 0);
+              const hechas = vista.progreso.optativas.reduce((t, o) => t + Math.min(o.aprobadas, o.exigidas), 0);
+              return (
+                <View style={est.resumenAparte} importantForAccessibility="no-hide-descendants" accessibilityLabel={`Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}. Optativas ${hechas} de ${exigidas}. El porcentaje suma las obligatorias y las optativas que exige tu plan.`}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: espacio.l }}>
+                    <Text style={est.resumenAparteTexto}>Obligatorias <Text style={est.resumenAparteDato}>{vista.progreso.obligatoriasAprobadas} de {vista.progreso.obligatoriasTotales}</Text></Text>
+                    <Text style={est.resumenAparteTexto}>Optativas <Text style={est.resumenAparteDato}>{hechas} de {exigidas}</Text></Text>
+                  </View>
+                  <Text style={est.resumenAparteNota}>El porcentaje suma las obligatorias y las optativas que exige tu plan.</Text>
+                </View>
+              );
+            })()}
           </Tarjeta>
 
           {gestion && vista.progreso.optativas.length > 0 && (
@@ -488,13 +501,14 @@ export default function Carrera() {
                 </View>
                 <View style={{borderRadius:20,backgroundColor:fondos.superficieBlanca,overflow:'hidden'}}>
                 {filas.map((fila, i) => (
-                  <View key={i} style={{ flexDirection: 'row', gap: espacio.s, borderBottomWidth:i === filas.length - 1?0:StyleSheet.hairlineWidth,borderBottomColor:colores.lineaSuave }}>
+                  <View key={i} style={{ flexDirection: 'row', borderBottomWidth:i === filas.length - 1?0:StyleSheet.hairlineWidth,borderBottomColor:colores.lineaSuave }}>
                     {fila.map((m, j) => {
                       const { estado, faltan } = vista.estadoDe(m.id);
                       return (
                         <FichaMateria
                           key={m.id}
                           retraso={Math.min(i * porFila + j, 8) * 45}
+                          separador={j > 0}
                           nombre={m.nombre}
                           codigo={m.grupo_optativa_id ? `${m.semestre}º NIVEL` : m.codigo}
                           estado={estado}
@@ -505,7 +519,6 @@ export default function Carrera() {
                         />
                       );
                     })}
-                    {Array.from({ length: porFila - fila.length }, (_, j) => <View key={`v${j}`} style={{ flex: 1, flexBasis: 0, padding: espacio.m, borderWidth: 1, borderColor: 'transparent' }} />)}
                   </View>
                 ))}</View>
               </View>
@@ -540,6 +553,10 @@ export default function Carrera() {
 const normalizar = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const est = crearEstilos(() => ({
+  resumenAparte: { marginTop: espacio.m, paddingTop: espacio.m, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colores.lineaSuave, gap: 4 },
+  resumenAparteTexto: { fontFamily: fuentes.medium, fontSize: 13, color: colores.textoSuave },
+  resumenAparteDato: { fontFamily: fuentes.bold, color: colores.texto },
+  resumenAparteNota: { fontFamily: fuentes.regular, fontSize: 12, color: colores.textoSuave },
   misMaterias: { fontFamily: fuentes.bold, fontSize: 20, color: colores.texto, marginTop: espacio.l, marginBottom: espacio.s },
   semestre: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, marginTop: espacio.l, marginBottom: espacio.s },
   semestreTitulo: { fontFamily: fuentes.bold, fontSize: 18, color: colores.texto },
