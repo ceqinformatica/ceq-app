@@ -181,7 +181,9 @@ const PROXIMO_EXAMEN = [
 
 const MATERIAS_CURSANDO = [
   /^(que |cuales )?materias (llevo|curso|estoy cursando|estoy llevando|tengo cursando)( ahora| este semestre| actualmente)?$/,
-  /^(mis materias|mis materias actuales|materias que (llevo|curso|estoy cursando))$/,
+  /^(mis materias|mis materias actuales|cuales son mis materias|materias que (llevo|curso|estoy cursando))$/,
+  /^(que|cuales|cuantas) materias (tengo|llevo|curso)( cursando)?( este (semestre|ano|periodo))?$/,
+  /^cuantas materias (llevo|curso|estoy cursando)( ahora| este (semestre|ano))?$/,
   /^que (estoy cursando|curso|llevo)( ahora| este semestre)?$/,
 ];
 

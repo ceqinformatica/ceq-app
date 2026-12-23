@@ -190,12 +190,14 @@ export default function Asistente() {
       }
       // Solo si la pregunta es sobre su situación se manda un resumen de sus materias (sin nombre ni cédula).
       let contexto: string | null = null;
-      if (perfil?.plan_id && preguntaPersonal(limpia)) {
+      let sinDatos = false;
+      if (perfil?.plan_id && preguntaPersonal(contextual)) {
         try {
           const datos = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 15000);
-          contexto = resumenAcademico(datos.carrera, datos.plan, datos.materias, datos.promedio);
+          contexto = resumenAcademico(datos.carrera, datos.plan, datos.materias, datos.grupos);
         } catch {
           contexto = null; // sin sus datos igual responde con los reglamentos
+          sinDatos = true;
         }
       }
       const r = await preguntarAlAsistente(contextual, contexto);
@@ -205,7 +207,7 @@ export default function Asistente() {
         const m = mensajeSinRespuesta(r.estado, ajustes?.aviso);
         resp({ texto: `${m.titulo}. ${m.texto}`, aviso: true });
       } else if (r.respuesta) {
-        resp({ texto: r.respuesta, fuentes: r.fuentes, automatica: true });
+        resp({ texto: sinDatos ? `${r.respuesta}\n\nNo pude leer tus materias ahora, así que respondí en general.` : r.respuesta, fuentes: r.fuentes, automatica: true });
       } else {
         resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
       }
@@ -274,9 +276,6 @@ export default function Asistente() {
       </ScrollView>
       {(
         <View style={[e.barra, { paddingBottom: teclado ? espacio.m : Math.max(insets.bottom, espacio.m) }]}>
-          <Text style={e.privacidad} numberOfLines={teclado ? 1 : undefined}>
-            Para redactar la respuesta, tu pregunta (y la anterior, si repreguntás) se envía sin tu nombre a un servicio de inteligencia artificial externo: Cloudflare o, si ese no responde, Groq. Pueden conservarla según sus términos. Si preguntás por tu situación, también se envía un resumen de tus materias, estados y notas, sin tu nombre, cédula ni correo. No escribas datos personales. Ante la duda, confirmalo en Secretaría Académica.
-          </Text>
           {error ? <Text style={e.error} accessibilityLiveRegion="polite">{error}</Text> : null}
           <View style={e.entrada}>
             <TextInput
@@ -371,7 +370,6 @@ const e = crearEstilos(() => ({
   fuente: { width: '100%', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.l, gap: espacio.m },
   fuenteTitulo: { fontFamily: fuentes.bold, fontSize: 15, color: colores.marino },
   fuenteTexto: { fontFamily: fuentes.regular, fontSize: 15, lineHeight: 22, color: colores.texto },
-  privacidad: { fontFamily: fuentes.regular, fontSize: 12, lineHeight: 17, color: colores.textoSuave, marginBottom: espacio.s },
   ir: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, alignSelf: 'flex-start', backgroundColor: colores.marinoFijo, borderRadius: radio.pill, paddingHorizontal: espacio.m + 2, height: 44 },
   irTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.blanco },
   barra: { paddingHorizontal: espacio.l, paddingTop: espacio.s, backgroundColor: fondos.fondo, borderTopWidth: 1, borderTopColor: colores.lineaSuave },

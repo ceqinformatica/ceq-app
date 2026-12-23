@@ -237,7 +237,8 @@ Deno.serve(async (pedido) => {
     if (turno !== 'ok') return responder(200, { estado: String(turno), fuentes: [] });
 
     const encontrados = ((await rpc('asistente_buscar', { p_pregunta: pregunta, p_limite: MAX_PASAJES })) as Pasaje[] | null) ?? [];
-    if (!encontrados.length && !contexto) return responder(200, { estado: 'sin_resultados', fuentes: [] });
+    // Sin pasajes de reglamento no se llama a la IA aunque haya datos de la persona: así no inventa reglas.
+    if (!encontrados.length) return responder(200, { estado: 'sin_resultados', fuentes: [] });
 
     const fuentes: Fuente[] = encontrados.map((p, i) => ({ n: i + 1, titulo: p.doc_titulo, url: p.doc_url, texto: p.doc_texto }));
     if (contexto) fuentes.push({ n: fuentes.length + 1, titulo: 'Tus datos en la app', url: null, texto: contexto });
@@ -246,7 +247,8 @@ Deno.serve(async (pedido) => {
     if (caida) await rpc('asistente_devolver_turno', { p_usuario: usuario }).catch(() => {});
     if (!texto) console.error('Sin redacción de la IA, motivo:', motivo);
     // `motivo` explica por qué no hubo redacción de la IA (para el registro y para que la app muestre un mensaje a medida).
-    return responder(200, { estado: 'ok', modo: texto ? 'ia' : 'extractos', respuesta: texto, fuentes, motivo });
+    // Sin redacción de la IA solo se muestran los textos oficiales, no el resumen de la persona.
+    return responder(200, { estado: 'ok', modo: texto ? 'ia' : 'extractos', respuesta: texto, fuentes: texto ? fuentes : fuentes.filter((f) => f.titulo !== 'Tus datos en la app'), motivo });
   } catch (e) {
     console.error('preguntar-reglamento', e instanceof Error ? e.message : e);
     return responder(500, { mensaje: 'No pudimos responder ahora. Probá de nuevo en un rato.' });
