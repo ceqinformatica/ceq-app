@@ -13,7 +13,9 @@ export { nombreArchivoPdf };
  */
 export async function abrirArchivoPdf(url: string, titulo: string): Promise<void> {
   const destino = new File(Paths.cache, nombreArchivoPdf(titulo));
-  const archivo = await File.downloadFileAsync(url, destino, { idempotent: true });
+  const archivo = await File.downloadFileAsync(url, destino, { idempotent: true }).catch(() => {
+    throw new Error('No se pudo bajar el PDF. Probá de nuevo con internet.');
+  });
   const opciones = { mimeType: 'application/pdf' };
   if (await archivo.canPreview(opciones)) {
     await archivo.preview({ ...opciones, title: titulo });
