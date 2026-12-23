@@ -116,11 +116,12 @@ function proveedores(): Proveedor[] {
   const u2 = Deno.env.get('IA_URL_2');
   const m2 = Deno.env.get('IA_MODELO_2');
   if (c2 && u2 && m2) lista.push({ clave: c2, url: u2, modelo: m2, nombre: 'respaldo' });
+  else if (c2 || u2 || m2) console.error('El respaldo de IA está incompleto: hacen falta IA_CLAVE_2, IA_URL_2 e IA_MODELO_2');
   return lista;
 }
 
 /** El proveedor no pudo atender (no es culpa de la respuesta): corresponde probar con el de respaldo. */
-const noAtendio = (m: Motivo) => m === 'ia_caida' || m === 'tiempo' || m === 'ia_rechazo';
+const noAtendio = (m: Motivo) => m === 'ia_caida' || m === 'tiempo' || m === 'ia_rechazo' || m === 'sin_clave';
 
 /** Pide la respuesta a la IA; si el principal no atiende, prueba con el de respaldo; si la respuesta llega pero no pasa la revisión, repite UNA vez avisándole qué corregir. */
 async function preguntarALaIa(pregunta: string, fuentes: Fuente[], inicio: number): Promise<Resultado> {
@@ -128,18 +129,24 @@ async function preguntarALaIa(pregunta: string, fuentes: Fuente[], inicio: numbe
   const lista = proveedores();
   if (!lista.length) return { texto: null, caida: false, motivo: 'sin_clave' };
   let ultimo: Resultado = { texto: null, caida: false, motivo: 'sin_clave' };
+  let huboTiempo = false;
   for (const prov of lista) {
     if (resto() < 3_000) break;
     const primero = await consultarIa(prov, pregunta, fuentes, null, Math.max(3_000, Math.min(ESPERA_IA_MS, resto())));
-    if (noAtendio(primero.motivo)) { ultimo = primero; continue; }
+    if (noAtendio(primero.motivo)) {
+      if (primero.motivo === 'tiempo') huboTiempo = true;
+      // Un respaldo mal configurado (clave mala, modelo dado de baja) no debe tapar que el principal había caído.
+      if (!(ultimo.caida && (primero.motivo === 'ia_rechazo' || primero.motivo === 'sin_clave'))) ultimo = primero;
+      continue;
+    }
     if (primero.motivo !== 'no_valida' && primero.motivo !== 'vacia') return primero;
     const queda = Math.min(ESPERA_REINTENTO_MS, resto());
     if (queda < 3_000) return primero;
     const segundo = await consultarIa(prov, pregunta, fuentes, 'Tu respuesta anterior se descartó. Respondé de nuevo más corto (máximo 80 palabras): cada oración termina con una cita [n] de un pasaje que existe, no uses ningún número que no esté escrito en el pasaje citado y no uses corchetes para otra cosa.', queda);
     return segundo.motivo === 'ok' ? segundo : primero;
   }
-  // Ninguno atendió: `ultimo` ya dice si fue caída (turno devuelto) o tiempo agotado / rechazo (no se devuelve).
-  return ultimo;
+  // Ninguno atendió. El turno solo se devuelve si fue caída y ninguno se agotó por tiempo (pudo gastar cuota).
+  return { ...ultimo, caida: ultimo.caida && !huboTiempo };
 }
 
 async function consultarIa(prov: Proveedor, pregunta: string, fuentes: Fuente[], correccion: string | null, espera = ESPERA_IA_MS): Promise<Resultado> {
