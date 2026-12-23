@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Confirmacion } from '../components/Confirmacion';
-import { sinRespuestasVencidas } from '../lib/historial-curie';
+import { generacionHistorial, sinRespuestasVencidas } from '../lib/historial-curie';
 import { borrarHistorialCurie, cargarHistorialCurie, guardarHistorialCurie } from '../datos/historial-curie';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -52,6 +52,7 @@ export default function Asistente() {
   const uid = perfil?.id ?? null;
   const historialListo = useRef(false);
   const idRestaurado = useRef(0);
+  const generacionAlmacen = useRef(0);
   const generacion = useRef(0);
   const mensajesRef = useRef(mensajes);
   mensajesRef.current = mensajes;
@@ -66,18 +67,24 @@ export default function Asistente() {
     contador.current = 1;
     idRestaurado.current = 0;
     setMensajes([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
+    generacionAlmacen.current = generacionHistorial();
     if (!uid) return;
     let vivo = true;
+    const gen = generacion.current;
     cargarHistorialCurie(uid).then((leidos) => {
-      if (!vivo) return;
+      if (!vivo || gen !== generacion.current) return;
       if (leidos === null) return; // no se pudo leer: no se guarda nada encima de lo que haya
       const guardados = sinRespuestasVencidas(leidos, Date.now());
       if (guardados.length) {
         const mayor = Math.max(...guardados.map((g) => g.id));
         idRestaurado.current = mayor;
         contador.current = Math.max(contador.current, mayor + 1);
-        // Lo escrito mientras cargaba va después de lo guardado.
-        setMensajes((actual) => [actual[0], ...guardados, ...actual.slice(1)]);
+        // Lo escrito mientras cargaba va después de lo guardado, con ids nuevos para no repetir.
+        setMensajes((actual) => {
+          const nuevos = actual.slice(1).map((m, k) => ({ ...m, id: mayor + 1 + k }));
+          contador.current = Math.max(contador.current, mayor + 1 + nuevos.length);
+          return [actual[0], ...guardados, ...nuevos];
+        });
       }
       historialListo.current = true;
     });
@@ -85,13 +92,13 @@ export default function Asistente() {
   }, [uid]);
   useEffect(() => {
     if (!uid || !historialListo.current) return;
-    const t = setTimeout(() => { guardarHistorialCurie(uid, mensajes.slice(1)); }, 400);
+    const t = setTimeout(() => { guardarHistorialCurie(uid, mensajes.slice(1), generacionAlmacen.current); }, 400);
     return () => clearTimeout(t);
   }, [mensajes, uid]);
   // Al salir de la pantalla se guarda lo pendiente (no se espera los 400 ms).
   useEffect(() => () => {
     const u = uidRef.current;
-    if (u && historialListo.current) void guardarHistorialCurie(u, mensajesRef.current.slice(1));
+    if (u && historialListo.current) void guardarHistorialCurie(u, mensajesRef.current.slice(1), generacionAlmacen.current);
   }, []);
   const borrarConversacion = async () => {
     setPreguntaBorrar(false);
@@ -184,7 +191,7 @@ export default function Asistente() {
         resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
       }
     } catch (err) {
-      setTexto((t) => t || limpia);
+      if (gen === generacion.current) setTexto((t) => t || limpia);
       resp({ texto: textoError(err, 'No pude responder ahora. Probá de nuevo en un rato.'), aviso: true });
     } finally {
       ocupado.current = false;

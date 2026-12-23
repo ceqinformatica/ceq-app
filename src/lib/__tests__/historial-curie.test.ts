@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { claveHistorial, leerHistorial, MAX_MENSAJES_GUARDADOS, sinRespuestasVencidas, textoHistorial, type MensajeGuardado } from '../historial-curie.ts';
+import { claveHistorial, generacionHistorial, puedeGuardarHistorial, subirGeneracionHistorial, leerHistorial, MAX_MENSAJES_GUARDADOS, sinRespuestasVencidas, textoHistorial, type MensajeGuardado } from '../historial-curie.ts';
 
 test('el historial se guarda y se lee igual', () => {
   const m: MensajeGuardado[] = [
@@ -53,4 +53,12 @@ test('las respuestas de agenda de otro día se descartan con su pregunta', () =>
     { id: 7, de: 'bot', texto: 'Sin fecha', ir: { ruta: '/agenda', nombre: 'Agenda' } },
   ];
   assert.deepEqual(sinRespuestasVencidas(m, hoy).map((x) => x.id), [3, 4, 5, 6]);
+});
+
+test('tras un borrado general, quien cargó antes ya no puede guardar', () => {
+  const antes = generacionHistorial();
+  assert.equal(puedeGuardarHistorial(antes), true);
+  subirGeneracionHistorial();
+  assert.equal(puedeGuardarHistorial(antes), false);
+  assert.equal(puedeGuardarHistorial(generacionHistorial()), true);
 });

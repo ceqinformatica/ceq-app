@@ -80,3 +80,12 @@ export function sinRespuestasVencidas(mensajes: MensajeGuardado[], ahora: number
   });
   return mensajes.filter((_, i) => !fuera.has(i));
 }
+
+/**
+ * Cada borrado general (cerrar sesión, eliminar la cuenta) sube este número de forma síncrona.
+ * Una pantalla que cargó con un número viejo ya no puede volver a escribir su conversación.
+ */
+let generacionAlmacen = 0;
+export const generacionHistorial = () => generacionAlmacen;
+export const subirGeneracionHistorial = () => { generacionAlmacen++; };
+export const puedeGuardarHistorial = (generacion: number | undefined) => generacion === undefined || generacion === generacionAlmacen;
