@@ -13,6 +13,16 @@ import { esperar, MODO_DEMO } from './demo';
 export async function preguntarAlAsistente(pregunta: string): Promise<RespuestaAsistente> {
   if (MODO_DEMO) {
     await esperar(600);
+    // Solo en la demo: una pregunta sobre cambio de plan se contesta sin IA, para ver cómo se muestran los textos citados.
+    if (/plan|convalid|homolog/i.test(pregunta)) {
+      return {
+        estado: 'ok', modo: 'extractos', respuesta: null,
+        fuentes: [
+          { n: 1, titulo: 'Materias homologables 2008 a 2018', url: 'https://www.qui.una.py/', texto: 'Quien cambia de plan puede solicitar la homologación de las materias aprobadas que figuran como equivalentes en la tabla oficial. La solicitud se presenta en Secretaría Académica con el extracto de calificaciones y se resuelve por Dirección Académica. Las materias sin equivalencia deben cursarse en el plan nuevo.' },
+          { n: 2, titulo: 'Régimen Académico FCQ (Res. CSU 0108-00-2024)', url: null, texto: 'Las equivalencias se otorgan por contenido y carga horaria, con nota mínima de aprobación.' },
+        ],
+      };
+    }
     return {
       estado: 'ok', modo: 'ia',
       respuesta: 'Podés faltar a un parcial teórico sin justificar y regularizarlo con un examen en el 1.er o 2.º periodo de finales [1].',
