@@ -1,14 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
-import { BarraSuperior, Chip, Fila, Mensaje, Pantalla, s } from '../components/ui';
+import { BarraSuperior, Chip, Fila, Mensaje, Pantalla } from '../components/ui';
+import { useSesion } from '../context/SesionProvider';
+import { cargarAgenda, diaSemanaHoy, sinHora } from '../datos/agenda';
 import { cargarAjustesAsistente, preguntarAlAsistente } from '../datos/asistente';
 import { usarDatos } from '../datos/usarDatos';
 import { MAX_PREGUNTA, mensajeSinRespuesta, PREGUNTAS_EJEMPLO, validarPregunta, limpiarPregunta, type FuenteAsistente } from '../lib/asistente';
 import { textoError } from '../lib/errores';
-import { BIENVENIDA, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica } from '../lib/pasteur';
+import { BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/pasteur';
+import { textoClasesHoy, textoProximoExamen } from '../lib/pasteur-agenda';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
@@ -16,7 +20,7 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'
 
 type Burbuja =
   | { id: number; de: 'yo'; texto: string }
-  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean };
+  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; ir?: Destino };
 
 const LARGO_RESUMEN = 380;
 
@@ -29,6 +33,11 @@ export default function Asistente() {
   const [error, setError] = useState<string | null>(null);
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
   const lista = useRef<ComponentRef<typeof ScrollView>>(null);
+  const { perfil } = useSesion();
+  const insets = useSafeAreaInsets();
+  const [teclado, setTeclado] = useState(false);
+  const posiciones = useRef<Record<number, number>>({});
+  const irAlFinal = useRef(true);
   const contador = useRef(1);
   const ocupado = useRef(false);
   const ultimaPregunta = useRef<string | null>(null);
@@ -36,42 +45,77 @@ export default function Asistente() {
   const apagado = ajustes != null && !ajustes.activo;
   const nuevoId = () => contador.current++;
 
+  // Al enviar se baja hasta el final; cuando llega la respuesta se muestra desde su principio (no solo la última fuente).
   useEffect(() => {
-    const t = setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 60);
+    const ultimo = mensajes[mensajes.length - 1];
+    const t = setTimeout(() => {
+      if (!ultimo) return;
+      if (ultimo.de === 'bot' && !pensando && posiciones.current[ultimo.id] != null) lista.current?.scrollTo({ y: Math.max(0, posiciones.current[ultimo.id] - 8), animated: true });
+      else lista.current?.scrollToEnd({ animated: true });
+    }, 80);
     return () => clearTimeout(t);
   }, [mensajes, pensando]);
+
+  useEffect(() => {
+    const mostrar = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      setTeclado(true);
+      setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 120);
+    });
+    const ocultar = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setTeclado(false));
+    return () => { mostrar.remove(); ocultar.remove(); };
+  }, []);
+
+  const responder = (m: Omit<Extract<Burbuja, { de: 'bot' }>, 'id' | 'de'>) => {
+    const texto = m.texto;
+    setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', ...m }]);
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${NOMBRE_ASISTENTE}: ${texto}`);
+  };
 
   const enviar = async (crudo = texto) => {
     if (ocupado.current) return;
     const limpia = limpiarPregunta(crudo);
     if (!limpia) return;
     const basica = respuestaBasica(limpia);
-    if (!basica) {
-      const mal = validarPregunta(limpia);
+    const destino = basica ? null : destinoDe(limpia);
+    const personal = basica || destino ? null : consultaPersonal(limpia);
+    const contextual = basica || destino || personal ? limpia : preguntaConContexto(ultimaPregunta.current, limpia);
+    if (!basica && !destino && !personal) {
+      const mal = validarPregunta(contextual);
       if (mal) return setError(mal);
     }
     setError(null);
     setTexto('');
     setMensajes((m) => [...m, { id: nuevoId(), de: 'yo', texto: limpia }]);
-    if (basica) {
-      setMensajes((m) => [...m, { id: nuevoId(), de: 'bot', texto: basica }]);
-      return;
-    }
+    if (basica) return responder({ texto: basica });
+    if (destino) return responder({ texto: `Dale, te llevo a "${destino.nombre}".`, ir: destino });
     ocupado.current = true;
     setPensando(true);
     try {
-      const r = await preguntarAlAsistente(preguntaConContexto(ultimaPregunta.current, limpia));
-      ultimaPregunta.current = limpia;
+      if (personal) {
+        const agenda = await cargarAgenda(perfil?.plan_id, perfil?.fin_clases);
+        if (personal === 'clases_hoy') {
+          const hoy = diaSemanaHoy();
+          const clases = agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy).map((h) => ({ ...h, titulo: (h.materia_id && agenda.nombres.get(h.materia_id)) || h.titulo || 'Clase' }));
+          responder({ texto: textoClasesHoy(clases), ir: { ruta: '/agenda', nombre: 'Agenda' } });
+        } else {
+          responder({ texto: textoProximoExamen(agenda.eventos, new Date(), sinHora), ir: { ruta: '/agenda', nombre: 'Agenda' } });
+        }
+        return;
+      }
+      const r = await preguntarAlAsistente(contextual);
+      // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.
+      if (contextual === limpia) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {
         const m = mensajeSinRespuesta(r.estado, ajustes?.aviso);
-        setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', texto: `${m.titulo}. ${m.texto}`, aviso: true }]);
+        responder({ texto: `${m.titulo}. ${m.texto}`, aviso: true });
       } else if (r.respuesta) {
-        setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', texto: r.respuesta!, fuentes: r.fuentes, automatica: true }]);
+        responder({ texto: r.respuesta, fuentes: r.fuentes, automatica: true });
       } else {
-        setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', texto: 'Esto es lo más parecido que encontré en los textos cargados. Leelo y confirmalo con Secretaría Académica:', fuentes: r.fuentes }]);
+        responder({ texto: 'Esto es lo más parecido que encontré en los textos cargados. Leelo y confirmalo con Secretaría Académica:', fuentes: r.fuentes });
       }
-    } catch (e) {
-      setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', texto: textoError(e, 'No pude responder ahora. Probá de nuevo en un rato.'), aviso: true }]);
+    } catch (err) {
+      setTexto((t) => t || limpia);
+      responder({ texto: textoError(err, 'No pude responder ahora. Probá de nuevo en un rato.'), aviso: true });
     } finally {
       ocupado.current = false;
       setPensando(false);
@@ -81,19 +125,25 @@ export default function Asistente() {
   const soloBienvenida = mensajes.length === 1;
   return (
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
-      <BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} />
+      <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
         {apagado && <Mensaje tipo="info" titulo="El asistente está apagado por ahora" texto={ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica.'} />}
         {mensajes.map((m) => (
           m.de === 'yo' ? (
             <View key={m.id} style={[e.fila, { justifyContent: 'flex-end' }]}>
-              <View style={[e.burbuja, e.mia]}><Text style={[e.texto, { color: colores.blanco }]} selectable>{m.texto}</Text></View>
+              <View style={[e.burbuja, e.mia]} accessible accessibilityLabel={`Vos: ${m.texto}`}><Text style={[e.texto, { color: colores.blanco }]} selectable>{m.texto}</Text></View>
             </View>
           ) : (
-            <View key={m.id} style={{ alignItems: 'flex-start', gap: espacio.s }}>
-              <View style={[e.burbuja, e.suya, m.aviso && e.aviso]}>
+            <View key={m.id} style={{ alignItems: 'flex-start', gap: espacio.s }} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
+              <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}`} accessible>
                 <Text style={e.texto} selectable>{m.texto}</Text>
                 {m.automatica && <Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text>}
+                {m.ir && (
+                  <Pressable onPress={() => router.push(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
+                    <Ionicons name="arrow-forward-circle" size={18} color={colores.blanco} />
+                    <Text style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Text>
+                  </Pressable>
+                )}
               </View>
               {m.fuentes && m.fuentes.length > 0 && m.fuentes.map((f, i) => {
                 const clave = `${m.id}-${i}`;
@@ -116,7 +166,7 @@ export default function Asistente() {
           )
         ))}
         {pensando && (
-          <View style={{ alignItems: 'flex-start' }}>
+          <View style={{ alignItems: 'flex-start' }} accessibilityLiveRegion="polite">
             <View style={[e.burbuja, e.suya]}><Text style={[e.texto, { color: colores.textoSuave }]}>{NOMBRE_ASISTENTE} está buscando…</Text></View>
           </View>
         )}
@@ -125,12 +175,12 @@ export default function Asistente() {
             {PREGUNTAS_EJEMPLO.map((p) => <Chip key={p} texto={p} elegido={false} onPress={() => enviar(p)} />)}
           </View>
         )}
-        <Text style={e.privacidad}>
-          Busco en los textos que cargó el CEQ y no reemplazo a Secretaría Académica. Si el CEQ conecta una IA externa para redactar, tu pregunta (sin tu nombre) se le envía: no escribas datos personales.
-        </Text>
       </ScrollView>
       {!apagado && (
-        <View style={e.barra}>
+        <View style={[e.barra, { paddingBottom: teclado ? espacio.m : Math.max(insets.bottom, espacio.m) }]}>
+          <Text style={e.privacidad}>
+            Tu pregunta (y la anterior, si repreguntás) se envía sin tu nombre a un servicio externo de IA cuando el CEQ lo activa, y ese servicio puede conservarla. No escribas datos personales: ni cédula, ni notas, ni teléfono. Podés ir a Secretaría Académica para confirmar.
+          </Text>
           {error ? <Text style={e.error} accessibilityLiveRegion="polite">{error}</Text> : null}
           <View style={e.entrada}>
             <TextInput
@@ -142,8 +192,14 @@ export default function Asistente() {
               multiline
               maxLength={MAX_PREGUNTA}
               style={e.campo}
+              returnKeyType="send"
+              submitBehavior="submit"
               onSubmitEditing={() => enviar()}
-              blurOnSubmit={false}
+              onKeyPress={(ev) => {
+                // En la web, Enter envía y Shift+Enter hace un salto de línea.
+                const k = ev.nativeEvent as unknown as { key: string; shiftKey?: boolean };
+                if (Platform.OS === 'web' && k.key === 'Enter' && !k.shiftKey) { ev.preventDefault?.(); enviar(); }
+              }}
             />
             <Pressable
               onPress={() => enviar()}
@@ -165,7 +221,7 @@ export default function Asistente() {
 const e = crearEstilos(() => ({
   fila: { flexDirection: 'row' },
   burbuja: { maxWidth: '88%', borderRadius: radio.l, paddingHorizontal: espacio.m + 2, paddingVertical: espacio.m },
-  mia: { backgroundColor: fondos.marino, borderBottomRightRadius: 6 },
+  mia: { backgroundColor: colores.marinoFijo, borderBottomRightRadius: 6 },
   suya: { backgroundColor: fondos.relleno, borderBottomLeftRadius: 6 },
   aviso: { backgroundColor: fondos.alertaFondo },
   texto: { fontFamily: fuentes.regular, fontSize: 15.5, lineHeight: 22, color: colores.texto },
@@ -174,13 +230,15 @@ const e = crearEstilos(() => ({
   fuenteTitulo: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
   fuenteTexto: { fontFamily: fuentes.regular, fontSize: 14, lineHeight: 20, color: colores.texto },
   enlace: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
-  privacidad: { fontFamily: fuentes.regular, fontSize: 12, lineHeight: 17, color: colores.textoTenue, marginTop: espacio.s },
-  barra: { paddingHorizontal: espacio.l, paddingTop: espacio.s, paddingBottom: espacio.m, backgroundColor: fondos.fondo, borderTopWidth: 1, borderTopColor: colores.lineaSuave },
+  privacidad: { fontFamily: fuentes.regular, fontSize: 12, lineHeight: 17, color: colores.textoSuave, marginBottom: espacio.s },
+  ir: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, alignSelf: 'flex-start', marginTop: espacio.m, backgroundColor: colores.marinoFijo, borderRadius: radio.pill, paddingHorizontal: espacio.m + 2, height: 38 },
+  irTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.blanco },
+  barra: { paddingHorizontal: espacio.l, paddingTop: espacio.s, backgroundColor: fondos.fondo, borderTopWidth: 1, borderTopColor: colores.lineaSuave },
   entrada: { flexDirection: 'row', alignItems: 'flex-end', gap: espacio.s },
   campo: {
     flex: 1, maxHeight: 120, minHeight: 46, backgroundColor: fondos.superficieBlanca, borderWidth: 1, borderColor: colores.lineaSuave, borderRadius: 23,
     paddingHorizontal: espacio.l, paddingTop: 12, paddingBottom: 12, fontSize: 16, fontFamily: fuentes.regular, color: colores.texto,
   },
-  enviar: { width: 46, height: 46, borderRadius: 23, backgroundColor: fondos.marino, alignItems: 'center', justifyContent: 'center' },
+  enviar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colores.marinoFijo, alignItems: 'center', justifyContent: 'center' },
   error: { fontFamily: fuentes.medium, fontSize: 13, color: colores.rojo, marginBottom: espacio.xs },
 }));

@@ -208,7 +208,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     </InicioVisible.Provider>
     {/* Ventanitas de bienvenida: la primera vez que la cuenta entra (o al pedirlo desde el perfil). */}
     {conCarrera && <Recorrido />}
-    {sesion && conCarrera && arranqueVisto && <BotonPasteur />}
+    {sesion && conCarrera && arranqueVisto && !revelando && !perfilPendiente && <BotonPasteur />}
     {!arranqueVisto && carga}
     {sesion && arranqueVisto && (revelando || perfilPendiente) && (
       <EntradaPortal esperando={perfilPendiente || (conCarrera && !inicioVisible)} terminar={terminar} />
