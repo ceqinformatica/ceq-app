@@ -26,7 +26,7 @@ export function SalidaBloqueo({ terminar }: { terminar: () => void }) {
   const paso = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (reducido) { terminar(); return; }
-    const anim = Animated.timing(paso, { toValue: 1, duration: 560, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: nativo });
+    const anim = Animated.timing(paso, { toValue: 1, duration: 450, easing: Easing.bezier(0.32, 0.72, 0, 1), useNativeDriver: nativo });
     const id = requestAnimationFrame(() => anim.start(({ finished }) => { if (finished) terminar(); }));
     return () => { cancelAnimationFrame(id); anim.stop(); };
   }, [paso, reducido, terminar]);
@@ -49,9 +49,10 @@ export function SalidaBloqueo({ terminar }: { terminar: () => void }) {
           position: 'absolute', left: origen.x, top: origen.y, width: tamano, height: tamano,
           opacity: curva([0, 0.7, 1], [1, 1, 0]),
           transform: [
-            { translateX: curva([0, 1], [0, destinoX]) },
-            { translateY: curva([0, 1], [0, destinoY]) },
-            { scale: curva([0, 1], [1, 34 / tamano]) },
+            // Se mueve en curva (no en línea recta): X llega antes que Y. Toma impulso con un leve crecimiento y no rebota.
+            { translateX: curva([0, 0.5, 1], [0, destinoX * 0.7, destinoX]) },
+            { translateY: curva([0, 0.5, 1], [0, destinoY * 0.3, destinoY]) },
+            { scale: curva([0, 0.15, 1], [1, 1.06, 34 / tamano]) },
           ],
         }}
       >
