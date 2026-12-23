@@ -75,6 +75,13 @@ export const PASOS_RECORRIDO: readonly PasoRecorrido[] = [
     ruta: '/ceq',
   },
   {
+    id: 'curie',
+    titulo: 'Conocé a Curie',
+    texto: 'Curie es una inteligencia artificial que te ayuda con tus dudas de la FCQ: reglamentos, trámites, materias homologables y correlativas. También te dice qué clases tenés hoy y cuándo es tu próximo examen. Tocá su ícono arriba, junto a tu perfil, para preguntarle. Puede equivocarse: confirmá lo importante en Secretaría Académica.',
+    icono: 'sparkles',
+    ruta: '/',
+  },
+  {
     id: 'perfil',
     titulo: 'Tu perfil',
     texto: 'Tocá el ícono de perfil arriba a la derecha para cambiar de carrera, elegir el modo oscuro, activar el desbloqueo con huella, manejar las notificaciones y ver este recorrido de nuevo.',
