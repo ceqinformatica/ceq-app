@@ -8,7 +8,7 @@ import { MAX_PREGUNTA, limpiarPregunta } from './asistente.ts';
 export const NOMBRE_ASISTENTE = 'Pasteur';
 
 export const BIENVENIDA =
-  `Hola, soy ${NOMBRE_ASISTENTE}. Te ayudo con el reglamento, los trámites, las materias que se pueden homologar, las correlativas y los contactos del CEQ. Escribime tu duda como se la preguntarías a un compañero.`;
+  `Hola, soy ${NOMBRE_ASISTENTE}. Te ayudo con el reglamento, los trámites, las materias que se pueden homologar, las correlativas y los contactos del CEQ. También te digo qué clases tenés hoy, cuándo es tu próximo examen y te llevo a una pantalla. Escribime tu duda como se la preguntarías a un compañero.`;
 
 export const AYUDA =
   'Puedo buscar en los textos que cargó el CEQ y mostrarte de dónde sale cada dato. Probá, por ejemplo:\n' +
@@ -16,6 +16,8 @@ export const AYUDA =
   '• ¿Qué necesito para rendir el final?\n' +
   '• ¿Puedo homologar Física I?\n' +
   '• ¿Con quién hablo en Secretaría de Informática?\n' +
+  '• ¿Qué clases tengo hoy? / ¿Cuándo es mi próximo examen?\n' +
+  '• Llevame a trámites (o al calendario, la agenda, el carnet…)\n' +
   'Después podés repreguntar ("¿y si falto a dos?") y entiendo que seguimos con el mismo tema.';
 
 const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -98,45 +100,82 @@ export function esPestana(ruta: string): boolean {
 /** En Agenda hay otro botón flotante ("+ Clase") en la misma esquina: Pasteur va encima. */
 export const ALTO_BOTON_AGENDA = 52 + 12;
 
+/** Alto del botón flotante más su separación: el final de las pantallas deja este lugar. */
+export const ALTO_BOTON_PASTEUR = 54 + 12;
+
 /* ------------------------------------------------------------------ */
 /* Cosas básicas: llevar a una pantalla y consultar "mi" agenda        */
 /* ------------------------------------------------------------------ */
 
-export type Destino = { ruta: string; nombre: string };
+export type Destino = { ruta: string; nombre: string; funcion?: 'finales_fechas' | 'homologaciones' | 'calendario' | 'tramites' };
 
-const DESTINOS: { re: RegExp; destino: Destino }[] = [
-  { re: /\b(cambio|cambiar|cambiarme|pasarme) (de )?plan\b/, destino: { ruta: '/cambio-plan', nombre: 'Si me cambio de plan' } },
-  { re: /\bhomologa\w*|\bconvalida\w*|\bequivalen\w*/, destino: { ruta: '/homologaciones', nombre: 'Materias homologables' } },
-  { re: /\btramites?\b/, destino: { ruta: '/tramites', nombre: 'Trámites' } },
-  { re: /\bcalendario\b/, destino: { ruta: '/calendario', nombre: 'Calendario académico' } },
-  { re: /\bfechas? de (los )?finales\b|\bfinales\b/, destino: { ruta: '/finales-fechas', nombre: 'Fechas de finales' } },
-  { re: /\bagenda\b|\bhorario\b/, destino: { ruta: '/agenda', nombre: 'Agenda' } },
-  { re: /\bcarnet\b/, destino: { ruta: '/carnet', nombre: 'Carnet' } },
-  { re: /\bestadisticas?\b|\bpromedio\b/, destino: { ruta: '/estadisticas', nombre: 'Promedio y estadísticas' } },
-  { re: /\bcalculadora\b/, destino: { ruta: '/calculadora-firma', nombre: 'Calculadora de firma' } },
-  { re: /\bavisos?\b/, destino: { ruta: '/avisos', nombre: 'Avisos' } },
-  { re: /\bperfil\b/, destino: { ruta: '/perfil', nombre: 'Perfil' } },
-  { re: /\b(mi )?carrera\b|\bmalla\b|\bmaterias\b/, destino: { ruta: '/carrera', nombre: 'Mi carrera' } },
-  { re: /\bcontactos?\b|\brepresentantes?\b|\bbuzon\b/, destino: { ruta: '/ceq', nombre: 'CEQ: contactos y buzón' } },
+/** Texto sin acentos ni signos, y sin el nombre ni las cortesías del principio ("hola pasteur, por favor…"). */
+function normalizarOrden(texto: string): string {
+  let t = sinAcentos(texto).replace(/[^a-zñ0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const cortesias = new RegExp(`^(${['hola', NOMBRE_MINUSCULA, 'por favor', 'porfa', 'porfis', 'oye', 'che', 'decime', 'dime', 'y'].join('|')}) `);
+  for (let i = 0; i < 4 && cortesias.test(t); i++) t = t.replace(cortesias, '');
+  return t.replace(/ (por favor|porfa|pasteur)$/, '');
+}
+
+/** Pantalla → cómo se la nombra (la frase entera, sin nada más). */
+const DESTINOS: { nombres: RegExp; destino: Destino }[] = [
+  { nombres: /^(cambio de plan|cambiarme de plan|si me cambio de plan)$/, destino: { ruta: '/cambio-plan', nombre: 'Si me cambio de plan' } },
+  { nombres: /^(materias )?(homologables|homologaciones|equivalencias|convalidaciones)$/, destino: { ruta: '/homologaciones', nombre: 'Materias homologables', funcion: 'homologaciones' } },
+  { nombres: /^(la guia de )?tramites$/, destino: { ruta: '/tramites', nombre: 'Trámites', funcion: 'tramites' } },
+  { nombres: /^calendario( academico)?$/, destino: { ruta: '/calendario', nombre: 'Calendario académico', funcion: 'calendario' } },
+  { nombres: /^(fechas de )?finales$/, destino: { ruta: '/finales-fechas', nombre: 'Fechas de finales', funcion: 'finales_fechas' } },
+  { nombres: /^(agenda|horario)$/, destino: { ruta: '/agenda', nombre: 'Agenda' } },
+  { nombres: /^carnet$/, destino: { ruta: '/carnet', nombre: 'Carnet' } },
+  { nombres: /^(estadisticas|promedio)$/, destino: { ruta: '/estadisticas', nombre: 'Promedio y estadísticas' } },
+  { nombres: /^calculadora( de firma)?$/, destino: { ruta: '/calculadora-firma', nombre: 'Calculadora de firma' } },
+  { nombres: /^avisos$/, destino: { ruta: '/avisos', nombre: 'Avisos' } },
+  { nombres: /^perfil$/, destino: { ruta: '/perfil', nombre: 'Perfil' } },
+  { nombres: /^(carrera|malla|materias)$/, destino: { ruta: '/carrera', nombre: 'Mi carrera' } },
+  { nombres: /^firma$/, destino: { ruta: '/firma', nombre: 'Firma' } },
+  { nombres: /^(inicio|home)$/, destino: { ruta: '/', nombre: 'Inicio' } },
+  { nombres: /^(ceq|contactos|representantes|buzon( de sugerencias)?|sugerencias)$/, destino: { ruta: '/ceq', nombre: 'CEQ: contactos y buzón' } },
 ];
 
-const VERBO_IR = /^(hola )?(llevame|llevarme|abri|abrime|abrir|anda|ir|ve|mostrame|quiero ir|quiero ver|quiero abrir|necesito ir)\b/;
+const VERBO_IR = /^(?:(?:podes|puedes|me) )*(?:llevame|llevarme|llevas|llevar|lleves|abri|abrime|abrir|anda|ir|ve|mostrame|quiero ir|quiero ver|quiero abrir|necesito ir)(?: que me lleves)?(?: (?:a|al|el|la|los|las|mi|mis|lo de))* /;
 
-/** "Llevame a trámites" → la pantalla. Solo si la frase empieza con un verbo de ir/abrir y es corta. */
-export function destinoDe(texto: string): Destino | null {
-  const t = sinAcentos(texto).replace(/[^a-zñ0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!VERBO_IR.test(t) || t.split(' ').length > 8) return null;
-  for (const d of DESTINOS) if (d.re.test(t)) return d.destino;
+/**
+ * "Llevame a trámites" → la pantalla. Solo si la frase es el verbo y el nombre de la pantalla, nada más:
+ * "quiero ver si puedo homologar Física I" es una pregunta y va a buscar. `activa` dice qué funciones sigue ofreciendo el CEQ.
+ */
+export function destinoDe(texto: string, activa: (f: NonNullable<Destino['funcion']>) => boolean = () => true): Destino | null {
+  const t = normalizarOrden(texto);
+  const m = VERBO_IR.exec(`${t} `);
+  if (!m) return null;
+  const resto = t.slice(m[0].length - 1).trim();
+  for (const d of DESTINOS) {
+    if (!d.nombres.test(resto)) continue;
+    if (d.destino.funcion && !activa(d.destino.funcion)) return null;
+    return d.destino;
+  }
   return null;
 }
 
 export type ConsultaPersonal = 'clases_hoy' | 'proximo_examen';
 
-/** Preguntas sobre la agenda propia, que se contestan con los datos del celular y no con los reglamentos. */
+const CLASES_HOY = [
+  /^(que |cuales |cuantas )?clases? (tengo|hay|me tocan?) hoy$/,
+  /^(que |cuales |cuantas )?materias (tengo|hay|me tocan?) hoy$/,
+  /^tengo clases? hoy$/,
+  /^(mis )?clases( de)? hoy$/,
+  /^que tengo hoy$/,
+  /^a que hora (tengo|es) (la )?clase hoy$/,
+];
+const PROXIMO_EXAMEN = [
+  /^(cuando|que dia|que fecha|cual) (es|tengo|me toca|rindo|viene)( mi| el| un)?( proximo| siguiente)? (examen|parcial|final)$/,
+  /^cuando rindo( mi| el| un)?( proximo| siguiente)? (examen|parcial|final)$/,
+  /^(mi |el )?(proximo|siguiente) (examen|parcial|final)$/,
+  /^(que |cuales )?examenes tengo$/,
+];
+
+/** Preguntas sobre la agenda propia, que se contestan con los datos del celular y no con los reglamentos (frase entera: nada de "si falto al próximo parcial…"). */
 export function consultaPersonal(texto: string): ConsultaPersonal | null {
-  const t = sinAcentos(texto).replace(/[^a-zñ0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-  if (t.split(' ').length > 12 || /\b(examen|parcial|final|finales) de\b/.test(t)) return null;
-  if (/\b(que|cuales|cuantas)? ?(clases|materias) (tengo|hay|me tocan?|tengo que ir|cursos?) (hoy|el dia de hoy)\b/.test(t) || /\b(mis )?clases de hoy\b/.test(t) || /\bque tengo hoy\b/.test(t)) return 'clases_hoy';
-  if (/\b(cuando|que dia|que fecha) (es|tengo|me toca|rindo|viene) (mi |el |un )?(proximo |siguiente )?(examen|parcial|final)\b/.test(t) || /\b(mi )?(proximo|siguiente) (examen|parcial|final)\b/.test(t)) return 'proximo_examen';
+  const t = normalizarOrden(texto);
+  if (CLASES_HOY.some((r) => r.test(t))) return 'clases_hoy';
+  if (PROXIMO_EXAMEN.some((r) => r.test(t))) return 'proximo_examen';
   return null;
 }

@@ -353,7 +353,7 @@ Para correr todo: `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `np
 
 ## Asistente de reglamentos (22/12/2026)
 
-- Pantalla `/asistente` (Inicio del CEQ > "Preguntale al reglamento"). La app llama a la función de Supabase `preguntar-reglamento`; la clave de la IA vive solo en sus secretos (`IA_CLAVE`, opcionales `IA_URL` e `IA_MODELO`; por defecto Google AI Studio, capa gratuita, pero sirve cualquier endpoint compatible con OpenAI).
+- Pantalla `/asistente` (Inicio del CEQ > "Preguntale a Pasteur"; chat con botón flotante en toda la app). La app llama a la función de Supabase `preguntar-reglamento`; la clave de la IA vive solo en sus secretos (`IA_CLAVE`, opcionales `IA_URL` e `IA_MODELO`; por defecto Google AI Studio, capa gratuita, pero sirve cualquier endpoint compatible con OpenAI).
 - Responde SOLO con los pasajes que encuentra en `asistente_documentos` (cargados en el panel: Asistente de reglamentos) y en la guía de trámites, y muestra las fuentes. Sin pasajes parecidos no llama a la IA ("no lo encontré"). Sin clave o si la IA falla, devuelve los pasajes tal cual.
 - Topes por persona y por día, total diario y apagado se editan en el panel (`asistente_ajustes`). No se guarda el texto de las preguntas, solo la cuenta (`asistente_consultas`).
 - El documento inicial es un resumen del CEQ de los artículos 3, 31, 32, 35, 38, 40 a 46, 57 y 58 (los confirmados contra el PDF), no el texto completo: el CEQ debe pegar el reglamento completo y las resoluciones en el panel.

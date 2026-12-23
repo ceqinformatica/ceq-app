@@ -51,12 +51,21 @@ test('"llevame a…" lleva a la pantalla; una pregunta de reglamento no', () => 
   assert.equal(destinoDe('abrime el carnet')?.ruta, '/carnet');
   assert.equal(destinoDe('¿Qué trámites necesito para homologar?'), null);
   assert.equal(destinoDe('trámites'), null);
+  assert.equal(destinoDe('pasteur llevame a trámites')?.ruta, '/tramites');
+  assert.equal(destinoDe('hola pasteur, abrí el calendario')?.ruta, '/calendario');
+  assert.equal(destinoDe('por favor llevame a firma')?.ruta, '/firma');
+  assert.equal(destinoDe('me llevás al CEQ')?.ruta, '/ceq');
+  assert.equal(destinoDe('llevame a trámites', (f) => f !== 'tramites'), null);
+  for (const f of ['quiero ver cuántos finales puedo rendir', 'ir a finales sin firma se puede', 'abrir una mesa de finales extraordinaria', 'quiero ver si puedo homologar Física I', 'quiero ver qué necesito para homologar', 'mostrame los requisitos del trámite de título', 'quiero ver el horario de secretaría', 'mostrame el horario de atención', 'quiero ver las materias correlativas de Química', 'quiero ver en qué materias me puedo inscribir']) assert.equal(destinoDe(f), null, f);
   assert.equal(destinoDe('llevame a un lugar que no existe en la app'), null);
 });
 
 test('las preguntas sobre la agenda propia se reconocen, las de una materia puntual no', () => {
   for (const f of ['¿Qué clases tengo hoy?', 'que tengo hoy', 'mis clases de hoy', 'qué materias tengo hoy']) assert.equal(consultaPersonal(f), 'clases_hoy', f);
   for (const f of ['¿Cuándo es mi próximo examen?', 'cuando rindo el final', 'próximo parcial', 'cuándo es mi proximo final']) assert.equal(consultaPersonal(f), 'proximo_examen', f);
+  for (const f of ['qué clase tengo hoy', 'tengo clases hoy', 'a qué hora tengo clase hoy', 'pasteur, qué clases tengo hoy']) assert.equal(consultaPersonal(f), 'clases_hoy', f);
+  for (const f of ['qué exámenes tengo', 'hola pasteur cuándo es mi próximo parcial']) assert.equal(consultaPersonal(f), 'proximo_examen', f);
+  for (const f of ['si falto al próximo parcial qué pasa', 'puedo faltar al próximo parcial', 'qué necesito para el próximo final', 'cómo me inscribo al próximo final', 'qué pasa si no voy al próximo examen', 'cuándo es el final extraordinario', 'cuándo es el examen recuperatorio', 'cuándo es el final química', 'cuándo es el final del semestre', 'qué tengo hoy que hacer para inscribirme', 'qué clases tengo hoy y mañana']) assert.equal(consultaPersonal(f), null, f);
   for (const f of ['¿Cuándo es el final de química orgánica?', '¿Cuántas veces puedo faltar a un parcial?', 'qué necesito para rendir el final']) assert.equal(consultaPersonal(f), null, f);
 });
 
@@ -68,7 +77,7 @@ test('texto de clases de hoy y de próximo examen', () => {
   ]);
   assert.ok(t.indexOf('Física') < t.indexOf('Química'));
   assert.match(t, /2 clases/);
-  assert.match(t, /08:00 a 10:00: Física \(aula B2\)/);
+  assert.match(t, /08:00 a 10:00: Física \(B2\)/);
   const ahora = new Date(2026, 11, 22, 15, 0, 0);
   const ev = [
     { titulo: 'Parcial viejo', tipo: 'examen', fecha: new Date(2026, 11, 20, 9, 0, 0).toISOString() },
@@ -81,4 +90,10 @@ test('texto de clases de hoy y de próximo examen', () => {
   assert.doesNotMatch(textoProximoExamen(ev, ahora, sinHora), /a las/);
   assert.match(textoProximoExamen([ev[2]], ahora, sinHora), /a las 08:30/);
   assert.match(textoProximoExamen([ev[0], ev[1]], ahora, sinHora), /No tenés exámenes/);
+  const hoyTemprano = { titulo: 'Segundo parcial', tipo: 'examen', fecha: new Date(2026, 11, 22, 8, 0, 0).toISOString(), materia: 'Física' };
+  assert.match(textoProximoExamen([hoyTemprano, ev[2]], ahora, sinHora), /Final de Física/);
+  const hoyTarde = { ...hoyTemprano, fecha: new Date(2026, 11, 22, 18, 0, 0).toISOString() };
+  assert.match(textoProximoExamen([hoyTarde, ev[2]], ahora, sinHora), /Segundo parcial de Física: martes 22 de diciembre a las 18:00 \(hoy\)/);
+  const hoySinHora = { titulo: 'Final', tipo: 'examen', fecha: new Date(2026, 11, 22, 12, 0, 1).toISOString() };
+  assert.match(textoProximoExamen([hoySinHora], ahora, sinHora), /\(hoy\)/);
 });

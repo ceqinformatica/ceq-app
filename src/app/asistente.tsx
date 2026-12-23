@@ -11,6 +11,8 @@ import { cargarAjustesAsistente, preguntarAlAsistente } from '../datos/asistente
 import { usarDatos } from '../datos/usarDatos';
 import { MAX_PREGUNTA, mensajeSinRespuesta, PREGUNTAS_EJEMPLO, validarPregunta, limpiarPregunta, type FuenteAsistente } from '../lib/asistente';
 import { textoError } from '../lib/errores';
+import { funcionActiva } from '../lib/ajustes-app';
+import { conLimite } from '../lib/reintento';
 import { BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/pasteur';
 import { textoClasesHoy, textoProximoExamen } from '../lib/pasteur-agenda';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
@@ -37,7 +39,6 @@ export default function Asistente() {
   const insets = useSafeAreaInsets();
   const [teclado, setTeclado] = useState(false);
   const posiciones = useRef<Record<number, number>>({});
-  const irAlFinal = useRef(true);
   const contador = useRef(1);
   const ocupado = useRef(false);
   const ultimaPregunta = useRef<string | null>(null);
@@ -76,7 +77,7 @@ export default function Asistente() {
     const limpia = limpiarPregunta(crudo);
     if (!limpia) return;
     const basica = respuestaBasica(limpia);
-    const destino = basica ? null : destinoDe(limpia);
+    const destino = basica ? null : destinoDe(limpia, funcionActiva);
     const personal = basica || destino ? null : consultaPersonal(limpia);
     const contextual = basica || destino || personal ? limpia : preguntaConContexto(ultimaPregunta.current, limpia);
     if (!basica && !destino && !personal) {
@@ -87,19 +88,23 @@ export default function Asistente() {
     setTexto('');
     setMensajes((m) => [...m, { id: nuevoId(), de: 'yo', texto: limpia }]);
     if (basica) return responder({ texto: basica });
-    if (destino) return responder({ texto: `Dale, te llevo a "${destino.nombre}".`, ir: destino });
+    if (destino) return responder({ texto: `Listo: tocá el botón para abrir "${destino.nombre}".`, ir: destino });
     ocupado.current = true;
     setPensando(true);
     try {
       if (personal) {
-        const agenda = await cargarAgenda(perfil?.plan_id, perfil?.fin_clases);
+        const agenda = await conLimite(cargarAgenda(perfil?.plan_id, perfil?.fin_clases), 20000);
         if (personal === 'clases_hoy') {
           const hoy = diaSemanaHoy();
-          const clases = agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy).map((h) => ({ ...h, titulo: (h.materia_id && agenda.nombres.get(h.materia_id)) || h.titulo || 'Clase' }));
+          const clases = agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy).map((h) => ({ ...h, titulo: h.titulo || (h.materia_id && agenda.nombres.get(h.materia_id)) || 'Clase' }));
           responder({ texto: textoClasesHoy(clases), ir: { ruta: '/agenda', nombre: 'Agenda' } });
         } else {
-          responder({ texto: textoProximoExamen(agenda.eventos, new Date(), sinHora), ir: { ruta: '/agenda', nombre: 'Agenda' } });
+          responder({ texto: textoProximoExamen(agenda.eventos.map((v) => ({ titulo: v.titulo, tipo: v.tipo, fecha: v.fecha, materia: v.materia_id ? agenda.nombres.get(v.materia_id) : null })), new Date(), sinHora), ir: { ruta: '/agenda', nombre: 'Agenda' } });
         }
+        return;
+      }
+      if (apagado) {
+        responder({ texto: ajustes?.aviso?.trim() || 'El asistente está apagado por ahora, pero todavía puedo decirte tus clases de hoy, tu próximo examen o llevarte a una pantalla. Para lo demás, mirá la guía de trámites o consultá en Secretaría Académica.', aviso: true });
         return;
       }
       const r = await preguntarAlAsistente(contextual);
@@ -127,7 +132,7 @@ export default function Asistente() {
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
       <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
-        {apagado && <Mensaje tipo="info" titulo="El asistente está apagado por ahora" texto={ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica.'} />}
+        {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Pasteur igual te dice tus clases de hoy y tu próximo examen.'} />}
         {mensajes.map((m) => (
           m.de === 'yo' ? (
             <View key={m.id} style={[e.fila, { justifyContent: 'flex-end' }]}>
@@ -135,16 +140,16 @@ export default function Asistente() {
             </View>
           ) : (
             <View key={m.id} style={{ alignItems: 'flex-start', gap: espacio.s }} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
-              <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}`} accessible>
+              <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}${m.automatica ? '. Respuesta automática: puede tener errores.' : ''}`} accessible accessibilityLiveRegion="polite">
                 <Text style={e.texto} selectable>{m.texto}</Text>
                 {m.automatica && <Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text>}
-                {m.ir && (
-                  <Pressable onPress={() => router.push(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
-                    <Ionicons name="arrow-forward-circle" size={18} color={colores.blanco} />
-                    <Text style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Text>
-                  </Pressable>
-                )}
               </View>
+              {m.ir && (
+                <Pressable onPress={() => router.push(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
+                  <Ionicons name="arrow-forward-circle" size={18} color={colores.blanco} />
+                  <Text style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Text>
+                </Pressable>
+              )}
               {m.fuentes && m.fuentes.length > 0 && m.fuentes.map((f, i) => {
                 const clave = `${m.id}-${i}`;
                 const abierta = abiertas[clave];
@@ -176,7 +181,7 @@ export default function Asistente() {
           </View>
         )}
       </ScrollView>
-      {!apagado && (
+      {(
         <View style={[e.barra, { paddingBottom: teclado ? espacio.m : Math.max(insets.bottom, espacio.m) }]}>
           <Text style={e.privacidad}>
             Tu pregunta (y la anterior, si repreguntás) se envía sin tu nombre a un servicio externo de IA cuando el CEQ lo activa, y ese servicio puede conservarla. No escribas datos personales: ni cédula, ni notas, ni teléfono. Podés ir a Secretaría Académica para confirmar.
@@ -225,13 +230,13 @@ const e = crearEstilos(() => ({
   suya: { backgroundColor: fondos.relleno, borderBottomLeftRadius: 6 },
   aviso: { backgroundColor: fondos.alertaFondo },
   texto: { fontFamily: fuentes.regular, fontSize: 15.5, lineHeight: 22, color: colores.texto },
-  nota: { fontFamily: fuentes.regular, fontSize: 12.5, lineHeight: 17, color: colores.textoSuave, marginTop: espacio.s },
+  nota: { fontFamily: fuentes.regular, fontSize: 12.5, lineHeight: 17, color: colores.texto, marginTop: espacio.s },
   fuente: { width: '100%', backgroundColor: fondos.superficieBlanca, borderWidth: 1, borderColor: colores.lineaSuave, borderRadius: radio.m, padding: espacio.m, gap: espacio.s },
   fuenteTitulo: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
   fuenteTexto: { fontFamily: fuentes.regular, fontSize: 14, lineHeight: 20, color: colores.texto },
   enlace: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
   privacidad: { fontFamily: fuentes.regular, fontSize: 12, lineHeight: 17, color: colores.textoSuave, marginBottom: espacio.s },
-  ir: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, alignSelf: 'flex-start', marginTop: espacio.m, backgroundColor: colores.marinoFijo, borderRadius: radio.pill, paddingHorizontal: espacio.m + 2, height: 38 },
+  ir: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, alignSelf: 'flex-start', backgroundColor: colores.marinoFijo, borderRadius: radio.pill, paddingHorizontal: espacio.m + 2, height: 44 },
   irTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.blanco },
   barra: { paddingHorizontal: espacio.l, paddingTop: espacio.s, backgroundColor: fondos.fondo, borderTopWidth: 1, borderTopColor: colores.lineaSuave },
   entrada: { flexDirection: 'row', alignItems: 'flex-end', gap: espacio.s },

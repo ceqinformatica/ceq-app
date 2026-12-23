@@ -11,6 +11,9 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useTema } from '../context/TemaProvider';
 import { useDisposicion } from './disposicion';
 import { useHuecoBarraPestanas } from './BarraPestanas';
+import { usePathname } from 'expo-router';
+import { funcionActiva } from '../lib/ajustes-app';
+import { ALTO_BOTON_PASTEUR, mostrarBotonPasteur } from '../lib/pasteur';
 import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useEntradaFlotante, usePresion, vibrar } from './movimiento';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 
@@ -91,7 +94,11 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   // En las pestañas, la cápsula flotante va encima del contenido: se deja su hueco al final.
   const huecoBarra = useHuecoBarraPestanas();
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
-  const finalLibre = huecoBarra > 0 ? { paddingBottom: huecoBarra + (scroll ? espacio.xl : espacio.s) } : null;
+  // El botón flotante de Pasteur queda encima del final de la pantalla: se deja su alto para poder llevar lo último por encima.
+  const ruta = usePathname();
+  const conBoton = scroll && mostrarBotonPasteur(ruta) && funcionActiva('asistente');
+  const extraBoton = conBoton ? ALTO_BOTON_PASTEUR : 0;
+  const finalLibre = huecoBarra > 0 ? { paddingBottom: huecoBarra + (scroll ? espacio.xl : espacio.s) + extraBoton } : conBoton ? { paddingBottom: espacio.xxxl + espacio.xl + extraBoton } : null;
   const contenido = <View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre]}>{children}</View>;
   // Con CabeceraMarca, la barra "Portal FCQ" queda fija arriba y el resto se desplaza.
   const marca = isValidElement<ComponentProps<typeof CabeceraMarca>>(cabecera) && cabecera.type === CabeceraMarca ? cabecera.props : null;
