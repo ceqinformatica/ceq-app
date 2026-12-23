@@ -10,6 +10,7 @@ import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-n
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { EntradaPortal, InicioVisible } from '../components/EntradaPortal';
 import { Bloqueo } from '../components/Bloqueo';
+import { SalidaBloqueo } from '../components/SalidaBloqueo';
 import { Recorrido } from '../components/Recorrido';
 import { animacionDePantallas, useReducido } from '../components/movimiento';
 import { BotonCurie } from '../components/BotonCurie';
@@ -121,6 +122,17 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   const desdeAcceso = useRef(false);
   const [revelando, setRevelando] = useState(false);
   const terminar = useCallback(() => setRevelando(false), []);
+  // Al desbloquear, la pantalla de bloqueo se transforma en la app (ver SalidaBloqueo).
+  const estabaBloqueado = useRef(false);
+  const [desbloqueando, setDesbloqueando] = useState(false);
+  const terminarDesbloqueo = useCallback(() => setDesbloqueando(false), []);
+  useLayoutEffect(() => {
+    if (cargando) return;
+    const habia = estabaBloqueado.current;
+    estabaBloqueado.current = Boolean(sesion) && bloqueado;
+    if (habia && sesion && !bloqueado) setDesbloqueando(true);
+    else if (!sesion || bloqueado) setDesbloqueando(false);
+  }, [cargando, sesion, bloqueado]);
   useLayoutEffect(() => {
     if (cargando || !recursosListos) return;
     if (!sesion || bloqueado || (errorPerfil && !perfilPendiente)) {
@@ -237,6 +249,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     {conCarrera && <Recorrido />}
     {sesion && conCarrera && arranqueVisto && !revelando && !perfilPendiente && <BotonCurie />}
     {!arranqueVisto && carga}
+    {desbloqueando && !revelando && <SalidaBloqueo terminar={terminarDesbloqueo} />}
     {sesion && arranqueVisto && (revelando || perfilPendiente) && (
       <EntradaPortal esperando={perfilPendiente || (conCarrera && !inicioVisible)} terminar={terminar} />
     )}
