@@ -1,5 +1,5 @@
 /**
- * Respuestas de Pasteur sobre la agenda propia: qué clases hay hoy y cuál es el próximo examen.
+ * Respuestas de Curie sobre la agenda propia: qué clases hay hoy y cuál es el próximo examen.
  * Puro: recibe los datos ya cargados y devuelve el texto.
  */
 export type ClaseHoy = { titulo: string; hora_inicio: string; hora_fin: string; aula: string | null; dia_semana: number };

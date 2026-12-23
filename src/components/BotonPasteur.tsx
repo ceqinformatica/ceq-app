@@ -1,4 +1,3 @@
-import { Cristal } from './Cristal';
 import { router, usePathname } from 'expo-router';
 import { Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,9 +5,12 @@ import { funcionActiva } from '../lib/ajustes-app';
 import { esPestana, mostrarBotonPasteur, NOMBRE_ASISTENTE } from '../lib/pasteur';
 import { useTema } from '../context/TemaProvider';
 import { colores, espacio, fondos, sombras } from '../tema';
+import { IconoCurie } from './IconoCurie';
 
-
-/** Botón flotante para hablar con Pasteur desde cualquier pantalla (con sesión iniciada y carrera elegida). */
+/**
+ * Acceso flotante a Curie en las pantallas secundarias (con sesión iniciada y carrera elegida).
+ * En las cinco pestañas principales el acceso está en la cabecera (BarraPortal).
+ */
 export function BotonPasteur() {
   useTema();
   const ruta = usePathname();
@@ -20,11 +22,11 @@ export function BotonPasteur() {
       accessibilityRole="button"
       accessibilityLabel={`Preguntale a ${NOMBRE_ASISTENTE}`}
       style={({ pressed }) => ({
-        position: 'absolute', right: espacio.l + insets.right, bottom: insets.bottom + espacio.m, width: 54, height: 54, borderRadius: 19, transform: [{scale: pressed ? 0.94 : 1}],
-        alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? fondos.marinoProfundo : colores.marinoFijo, ...sombras.fuerte,
+        position: 'absolute', right: espacio.l + insets.right, bottom: insets.bottom + espacio.m, width: 54, height: 54, borderRadius: 19, transform: [{ scale: pressed ? 0.94 : 1 }],
+        alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? fondos.relleno : fondos.superficieBlanca, borderWidth: 1, borderColor: colores.lineaSuave, ...sombras.fuerte,
       })}
     >
-      <Cristal tamano={37} inverso />
+      <IconoCurie tamano={36} />
     </Pressable>
   );
 }

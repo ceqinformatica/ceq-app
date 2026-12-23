@@ -1,4 +1,3 @@
-import { Cristal } from '../components/Cristal';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
@@ -6,6 +5,7 @@ import { AccessibilityInfo, Keyboard, Platform, Pressable, ScrollView, Text, Tex
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import { BarraSuperior, Chip, Fila, Mensaje, Pantalla } from '../components/ui';
+import { EmblemaCurie, type EstadoCurie } from '../components/IconoCurie';
 import { useSesion } from '../context/SesionProvider';
 import { cargarAgenda, diaSemanaHoy, sinHora } from '../datos/agenda';
 import { cargarAjustesAsistente, preguntarAlAsistente } from '../datos/asistente';
@@ -14,7 +14,7 @@ import { MAX_PREGUNTA, mensajeSinRespuesta, PREGUNTAS_EJEMPLO, validarPregunta, 
 import { textoError } from '../lib/errores';
 import { funcionActiva } from '../lib/ajustes-app';
 import { conLimite } from '../lib/reintento';
-import { BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/pasteur';
+import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/pasteur';
 import { textoClasesHoy, textoProximoExamen } from '../lib/pasteur-agenda';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -33,6 +33,7 @@ export default function Asistente() {
   const [mensajes, setMensajes] = useState<Burbuja[]>([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
   const [texto, setTexto] = useState('');
   const [pensando, setPensando] = useState(false);
+  const [fase, setFase] = useState<EstadoCurie>('reposo');
   const [error, setError] = useState<string | null>(null);
   const [abiertas, setAbiertas] = useState<Record<string, boolean>>({});
   const lista = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -49,6 +50,7 @@ export default function Asistente() {
 
   // Al enviar se baja hasta el final; cuando llega la respuesta se muestra desde su principio (no solo la última fuente).
   useEffect(() => {
+    if (mensajes.length === 1) return; // solo la bienvenida: queda arriba, con el icono a la vista
     const ultimo = mensajes[mensajes.length - 1];
     const t = setTimeout(() => {
       if (!ultimo) return;
@@ -68,8 +70,9 @@ export default function Asistente() {
   }, []);
 
   const responder = (m: Omit<Extract<Burbuja, { de: 'bot' }>, 'id' | 'de'>) => {
-    const texto = m.texto;
-    setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', ...m }]);
+    const texto = aCurie(m.texto);
+    setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', ...m, texto }]);
+    setFase('respuesta'); // ciclo breve de iluminación, sin retrasar el texto
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${NOMBRE_ASISTENTE}: ${texto}`);
   };
 
@@ -92,6 +95,7 @@ export default function Asistente() {
     if (destino) return responder({ texto: `Listo: tocá el botón para abrir "${destino.nombre}".`, ir: destino });
     ocupado.current = true;
     setPensando(true);
+    setFase('esperando');
     try {
       if (personal) {
         const agenda = await conLimite(cargarAgenda(perfil?.plan_id, perfil?.fin_clases), 20000);
@@ -125,19 +129,20 @@ export default function Asistente() {
     } finally {
       ocupado.current = false;
       setPensando(false);
+      setFase((f) => (f === 'esperando' ? 'reposo' : f));
     }
   };
 
   const soloBienvenida = mensajes.length === 1;
   return (
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
-      <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} /></View>
+      <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} derecha={soloBienvenida ? undefined : <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}><EmblemaCurie tamano={28} estado={fase} onTermino={() => setFase('reposo')} /></View>} /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
-        {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Pasteur igual te dice tus clases de hoy y tu próximo examen.'} />}
+        {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={aCurie(ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Curie igual te dice tus clases de hoy y tu próximo examen.')} />}
         {soloBienvenida && <View style={{alignItems:'center', gap:6, paddingVertical:12}}>
-          <Cristal tamano={84}/>
-          <Text style={{fontFamily:fuentes.bold,fontSize:30,letterSpacing:-1,color:colores.texto}}>Hola, soy {NOMBRE_ASISTENTE}</Text>
-          <Text style={{fontFamily:fuentes.regular,fontSize:16,color:colores.textoSuave,textAlign:'center',lineHeight:22}}>Consultá tu agenda, trámites y reglamentos de la FCQ.</Text>
+          <EmblemaCurie tamano={84} estado={fase} onTermino={() => setFase('reposo')} />
+          <Text style={{fontFamily:fuentes.bold,fontSize:30,letterSpacing:-1,color:colores.texto,marginTop:6}} accessibilityRole="header">Hola, soy {NOMBRE_ASISTENTE}</Text>
+          <Text style={{fontFamily:fuentes.regular,fontSize:16,color:colores.textoSuave,textAlign:'center',lineHeight:22}}>Tu asistente académico de la FCQ</Text>
         </View>}
         {mensajes.slice(1).map((m) => (
           m.de === 'yo' ? (
@@ -178,7 +183,7 @@ export default function Asistente() {
         ))}
         {pensando && (
           <View style={{ alignItems: 'flex-start' }} accessibilityLiveRegion="polite">
-            <View style={[e.burbuja, e.suya]}><Text style={[e.texto, { color: colores.textoSuave }]}>{NOMBRE_ASISTENTE} está buscando…</Text></View>
+            <View style={[e.burbuja, e.suya, { flexDirection: 'row', alignItems: 'center', gap: espacio.s }]}><EmblemaCurie tamano={22} estado="esperando" /><Text style={[e.texto, { color: colores.textoSuave }]}>{NOMBRE_ASISTENTE} está buscando…</Text></View>
           </View>
         )}
         {soloBienvenida && <View style={{gap:8}}>

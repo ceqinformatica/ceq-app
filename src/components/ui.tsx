@@ -13,7 +13,7 @@ import { useDisposicion } from './disposicion';
 import { useHuecoBarraPestanas } from './BarraPestanas';
 import { usePathname } from 'expo-router';
 import { funcionActiva } from '../lib/ajustes-app';
-import { Cristal } from './Cristal';
+import { IconoCurie } from './IconoCurie';
 import { esPestana, ALTO_BOTON_PASTEUR, mostrarBotonPasteur } from '../lib/pasteur';
 import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
 import { useHoja } from './uso-hoja';
@@ -96,7 +96,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   // En las pestañas, la cápsula flotante va encima del contenido: se deja su hueco al final.
   const huecoBarra = useHuecoBarraPestanas();
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
-  // El botón flotante de Pasteur queda encima del final de la pantalla: se deja su alto para poder llevar lo último por encima.
+  // El acceso flotante a Curie queda encima del final de la pantalla: se deja su alto para poder llevar lo último por encima.
   const ruta = usePathname();
   const conBoton = scroll && !esPestana(ruta) && mostrarBotonPasteur(ruta) && funcionActiva('asistente');
   const extraBoton = conBoton ? ALTO_BOTON_PASTEUR : 0;
@@ -174,8 +174,8 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
         </View>
         {derecha || !sinPerfil ? (
           <View style={s.cabeceraAcciones}>
-            {asistente && <Pressable accessibilityLabel="Preguntale a Pasteur" accessibilityRole="button" onPress={() => router.push('/asistente')} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-              <Cristal tamano={29} />
+            {asistente && <Pressable accessibilityLabel="Preguntale a Curie" accessibilityRole="button" onPress={() => router.push('/asistente')} style={({ pressed }) => ({ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+              <IconoCurie tamano={30} />
             </Pressable>}
             {derecha}
             {derecha && !sinPerfil ? <View style={s.cabeceraSeparador} /> : null}
