@@ -64,18 +64,23 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
   // Con un horario publicado que trae su PDF, se abre ese (y se nombra su
   // periodo); si no, el enlace fijo de la facultad con su periodo.
   const conPdf = !!oficial?.horario.pdf_path;
+  const [abriendoPdf, setAbriendoPdf] = useState(false);
   const abrirPdf = async () => {
     setErrorPdf(null);
     if (!oficial?.horario.pdf_path) {
       WebBrowser.openBrowserAsync(url);
       return;
     }
+    if (abriendoPdf) return;
+    setAbriendoPdf(true);
     try {
       const firmado = await urlPdfHorarioClases(oficial.horario.pdf_path);
       if (!firmado) throw new Error('No se pudo abrir el PDF');
       await abrirArchivoPdf(firmado, oficial.horario.titulo);
     } catch (e) {
       setErrorPdf(textoError(e));
+    } finally {
+      setAbriendoPdf(false);
     }
   };
 

@@ -324,12 +324,18 @@ export default function HorarioClasesAdmin() {
     }
   };
 
+  const [abriendoPdf, setAbriendoPdf] = useState(false);
   const verPdf = async () => {
-    const url = await urlPdfHorarioClases(horario?.pdf_path ?? null);
+    if (abriendoPdf) return;
+    setAbriendoPdf(true);
     try {
-      if (url) await abrirArchivoPdf(url, horario?.titulo ?? 'Horario de clases');
+      const url = await urlPdfHorarioClases(horario?.pdf_path ?? null);
+      if (!url) throw new Error('No se pudo abrir el PDF. Probá de nuevo con internet.');
+      await abrirArchivoPdf(url, horario?.titulo ?? 'Horario de clases');
     } catch (e) {
       setError(textoError(e, 'No se pudo abrir el PDF.'));
+    } finally {
+      setAbriendoPdf(false);
     }
   };
 
@@ -406,7 +412,7 @@ export default function HorarioClasesAdmin() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
           {horario.publicado ? <Insignia texto="Publicado" icono="eye-outline" /> : <Insignia texto="Borrador" icono="create-outline" color={colores.gris} fondo={fondos.grisFondo} />}
           {horario.pdf_path ? (
-            <Boton texto="Ver PDF" icono="open-outline" variante="suave" compacto onPress={verPdf} estilo={{ marginTop: 0 }} />
+            <Boton texto="Ver PDF" icono="open-outline" variante="suave" compacto cargando={abriendoPdf} onPress={verPdf} estilo={{ marginTop: 0 }} />
           ) : null}
         </View>
       )}

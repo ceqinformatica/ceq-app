@@ -54,13 +54,18 @@ export default function FechasDeFinales() {
     }
   };
 
+  const [abriendoPdf, setAbriendoPdf] = useState(false);
   const abrirPdf = async () => {
-    const url = await urlPdfHorario(horario?.pdf_path ?? null);
+    if (abriendoPdf) return;
+    setAbriendoPdf(true);
     try {
-      if (!url) throw new Error('sin enlace');
+      const url = await urlPdfHorario(horario?.pdf_path ?? null);
+      if (!url) throw new Error('No se pudo abrir el PDF. Probá de nuevo con internet.');
       await abrirArchivoPdf(url, horario?.titulo ?? 'Horario de finales');
-    } catch {
-      setAviso({ tipo: 'error', texto: 'No se pudo abrir el PDF. Probá de nuevo con internet.' });
+    } catch (e) {
+      setAviso({ tipo: 'error', texto: textoError(e, 'No se pudo abrir el PDF. Probá de nuevo con internet.') });
+    } finally {
+      setAbriendoPdf(false);
     }
   };
 
@@ -85,7 +90,7 @@ export default function FechasDeFinales() {
               <Text style={[s.filaDetalle, { marginTop: 2 }]}>
                 Publicado por el CEQ. Las fechas pueden cambiar: ante cualquier duda, mirá el PDF oficial.
               </Text>
-              {horario.pdf_path ? <Boton texto="Ver PDF oficial" icono="document-text-outline" variante="secundario" compacto onPress={abrirPdf} estilo={{ marginTop: espacio.m, alignSelf: 'flex-start' }} /> : null}
+              {horario.pdf_path ? <Boton texto="Ver PDF oficial" icono="document-text-outline" variante="secundario" compacto cargando={abriendoPdf} onPress={abrirPdf} estilo={{ marginTop: espacio.m, alignSelf: 'flex-start' }} /> : null}
             </Tarjeta>
           )}
 

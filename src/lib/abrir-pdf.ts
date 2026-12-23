@@ -5,16 +5,21 @@ import { nombreArchivoPdf } from './abrir-pdf-nombre';
 
 export { nombreArchivoPdf };
 
-
 /**
- * Baja el PDF a la memoria temporal del teléfono y lo abre con el visor del
- * celular (menú "Abrir con"). Así nunca se ve la dirección del servidor
- * (supabase.co) y el archivo se llama como el horario, no como un número.
+ * Baja el PDF a la memoria temporal del teléfono y lo abre en el visor del
+ * celular (Android: app de PDF; iPhone: vista rápida). Así nunca se ve la
+ * dirección del servidor (supabase.co) y el archivo se llama como el horario,
+ * no como un número. Si el teléfono no tiene visor, ofrece compartirlo.
  */
 export async function abrirArchivoPdf(url: string, titulo: string): Promise<void> {
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Tu teléfono no permite abrir archivos desde la app.');
   const destino = new File(Paths.cache, nombreArchivoPdf(titulo));
-  if (destino.exists) destino.delete();
-  const archivo = await File.downloadFileAsync(url, destino);
-  await Sharing.shareAsync(archivo.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: titulo });
+  const archivo = await File.downloadFileAsync(url, destino, { idempotent: true });
+  const opciones = { mimeType: 'application/pdf' };
+  if (await archivo.canPreview(opciones)) {
+    await archivo.preview({ ...opciones, title: titulo });
+  } else if (await Sharing.isAvailableAsync()) {
+    await Sharing.shareAsync(archivo.uri, { mimeType: 'application/pdf', UTI: 'com.adobe.pdf', dialogTitle: titulo });
+  } else {
+    throw new Error('Tu teléfono no tiene una app para abrir PDF.');
+  }
 }
