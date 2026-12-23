@@ -34,7 +34,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MIN_PREGUNTA = 5;
 const MAX_PREGUNTA = 500;
 const MAX_PASAJES = 6;
-const ESPERA_IA_MS = 15_000;
+const ESPERA_IA_MS = 28_000;
 const ESPERA_REINTENTO_MS = 8_000;
 const ESPERA_BASE_MS = 6_000;
 
