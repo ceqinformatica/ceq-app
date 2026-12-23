@@ -28,9 +28,9 @@ export default function CalculadoraFirma() {
   const [casilleros, setCasilleros] = useState(2);
   const [parcialesTodos, setParciales] = useState(['', '', '', '']);
   const parciales = parcialesTodos.slice(0, casilleros).filter((t) => leer(t) != null);
-  // 'solo': materia solo de laboratorio (Art. 35), sin parciales de teoría.
-  const [conLab, setConLab] = useState<'si' | 'no' | 'solo'>('no');
-  const soloLab = conLab === 'solo';
+  const [conLab, setConLab] = useState<'si' | 'no'>('no');
+  // La calculadora no ofrece "solo laboratorio" (no hay materias así para quien la usa): siempre lleva parciales de teoría.
+  const soloLab = false;
   const [lab, setLab] = useState('');
   const [asistencia, setAsistencia] = useState('');
   const [asistenciaLab, setAsistenciaLab] = useState('');
@@ -131,8 +131,7 @@ export default function CalculadoraFirma() {
 
         <Seccion icono="flask-outline">Laboratorio</Seccion>
         <Tarjeta>
-          <Segmentado opciones={[{ valor: 'no', texto: 'No tiene' }, { valor: 'si', texto: 'Tiene' }, { valor: 'solo', texto: 'Solo lab' }]} valor={conLab} onCambio={setConLab} />
-          {soloLab && <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>Materia solo de laboratorio (sin horas de teoría): no lleva parciales de teoría (Art. 35).</Text>}
+          <Segmentado opciones={[{ valor: 'no', texto: 'No tiene' }, { valor: 'si', texto: 'Tiene' }]} valor={conLab} onCambio={setConLab} />
           {conLab !== 'no' && (
             <View style={{ marginTop: espacio.m }}>
               <Campo etiqueta="Nota del laboratorio (%)" value={lab} onChangeText={setLab} keyboardType="decimal-pad" placeholder="Sin rendir" maxLength={5} />

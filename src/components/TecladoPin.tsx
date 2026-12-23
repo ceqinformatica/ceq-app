@@ -99,11 +99,11 @@ export function TecladoPin({ largo, onCompleto, sobreMarca, deshabilitado, tecla
 const s = crearEstilos(() => ({
   puntos: { flexDirection: 'row', gap: espacio.m, height: 20, alignItems: 'center', marginBottom: espacio.xl },
   punto: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5 },
-  fila: { flexDirection: 'row', gap: espacio.xl, marginBottom: espacio.m },
-  tecla: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' },
+  fila: { flexDirection: 'row', gap: espacio.l, marginBottom: espacio.m },
+  tecla: { width: 76, height: 64, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   teclaMarca: { backgroundColor: 'rgba(255,255,255,0.12)' },
   teclaMarcaPresionada: { backgroundColor: 'rgba(255,255,255,0.28)' },
-  teclaNormal: { backgroundColor: fondos.tarjeta },
-  teclaNormalPresionada: { backgroundColor: fondos.cielo },
+  teclaNormal: { backgroundColor: fondos.superficieBlanca, borderWidth: 1, borderColor: colores.lineaSuave },
+  teclaNormalPresionada: { backgroundColor: fondos.franja },
   numero: { fontFamily: fuentes.semibold, fontSize: 28 },
 }));

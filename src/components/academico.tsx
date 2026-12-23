@@ -18,12 +18,14 @@ export const pct = (n: number | null | undefined) => (n == null ? '—' : `${Num
 export const nota = (n: number | null | undefined) => (n == null ? '—' : Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 
 /** Ficha de una materia en la malla. */
-export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPress, seleccionada, retraso = 0 }: {
+export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPress, seleccionada, retraso = 0, separador }: {
   nombre: string; codigo?: string | null; estado: EstadoVisual; notaFinal?: number | null; faltan?: number; onPress: () => void;
   /** En modo "Marcar varias": undefined = modo normal; true/false = casilla marcada o no. */
   seleccionada?: boolean;
   /** ms antes de aparecer (las fichas entran escalonadas). */
   retraso?: number;
+  /** Línea fina a la izquierda: separa las columnas cuando hay varias por fila (tablet). */
+  separador?: boolean;
 }) {
   const c = coloresEstado[estado];
   const modoSeleccion = seleccionada !== undefined;
@@ -40,6 +42,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
       style={[
         est.ficha,
         estado === 'bloqueada' && { backgroundColor: fondos.grisFondo },
+        separador && !seleccionada && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colores.lineaSuave },
         seleccionada && { borderColor: colores.marino, borderWidth: 2, backgroundColor: fondos.cielo },
         { opacity, transform: [{ translateY }, { scale: escala }] },
       ]}
@@ -47,7 +50,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
       <View style={{width:37,height:37,alignItems:'center',justifyContent:'center',borderRadius:13,backgroundColor:seleccionada?fondos.primario:fondos.tarjeta}}>
         <Ionicons name={modoSeleccion ? seleccionada?'checkmark':'square-outline':c.icono as NombreIcono} size={20} color={seleccionada?colores.blanco:colores.marino}/>
       </View>
-      <View style={{flex:1,gap:3}}>
+      <View style={{flex:1,gap:3,alignSelf:'center'}}>
         <Text style={est.fichaNombre}>{nombre}</Text>
         <Text style={[est.fichaEstado,{color:colores.textoSuave}]}>{[codigo,estado==='bloqueada' && faltan?'Faltan '+faltan:c.nombre].filter(Boolean).join(' · ')}</Text>
       </View>
@@ -155,7 +158,7 @@ const est = crearEstilos(() => ({
   codigo: { flex: 1, fontFamily: fuentes.semibold, fontSize: 11.5, letterSpacing: 0.5, color: colores.textoSuave },
   fichaNombre: { fontFamily: fuentes.semibold, fontSize: 16, lineHeight: 21, color: colores.texto },
   fichaPie: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: espacio.s, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colores.lineaSuave },
-  fichaEstado: { flex: 1, fontFamily: fuentes.medium, fontSize: 12.5 },
+  fichaEstado: { fontFamily: fuentes.medium, fontSize: 12.5 },
   notaTexto: { fontFamily: fuentes.bold, fontSize: 12.5, color: colores.marino },
   selector: { flexDirection: 'row', gap: espacio.s, marginBottom: espacio.s },
   selectorOpcion: {
