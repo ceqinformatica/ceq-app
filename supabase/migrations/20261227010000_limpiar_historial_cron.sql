@@ -15,8 +15,11 @@ end $control$;
 -- Esta migración borra todos los días (00:30 de Paraguay) las corridas de más de 7 días. Solo toca ese historial:
 -- no afecta ningún dato de la app. Se puede ejecutar más de una vez.
 create or replace function public.limpiar_historial_cron() returns void
-language sql security definer set search_path = public, pg_temp
-as $$ delete from cron.job_run_details where end_time < now() - interval '7 days' $$;
+language plpgsql security definer set search_path = public, pg_temp
+as $$ begin
+  -- plpgsql (no sql): así no se comprueba la tabla al crear la función, y la migración también corre donde no hay pg_cron.
+  delete from cron.job_run_details where coalesce(end_time, start_time) < now() - interval '7 days';
+end $$;
 revoke all on function public.limpiar_historial_cron() from public, anon, authenticated;
 
 do $$ begin
