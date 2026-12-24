@@ -11,14 +11,14 @@ import { enlaceValido } from './contactos.ts';
 
 /** Funciones que el CEQ puede mostrar u ocultar. Apagar una solo oculta el acceso: no borra datos. */
 export const FUNCIONES = [
-  { id: 'asistente', titulo: 'Asistente Curie', detalle: 'La fila "Preguntale a Curie" de la pestaña Facultad, el acceso de la cabecera y el botón flotante de chat' },
+  { id: 'asistente', titulo: 'Asistente Curie', detalle: 'La fila "Preguntale a Curie" de la pestaña "Más", el acceso de la cabecera y el botón flotante de chat' },
   { id: 'finales_fechas', titulo: 'Fechas de finales', detalle: 'La fila con los horarios oficiales de finales' },
   { id: 'homologaciones', titulo: 'Materias homologables', detalle: 'La fila de homologación y convalidación de materias' },
-  { id: 'calendario', titulo: 'Calendario académico', detalle: 'La fila del calendario de la facultad en la pestaña Facultad' },
-  { id: 'tramites', titulo: 'Guía de trámites', detalle: 'El acceso y la lista de trámites de la pestaña Facultad' },
+  { id: 'calendario', titulo: 'Calendario académico', detalle: 'La fila del calendario de la facultad en la pestaña "Más"' },
+  { id: 'tramites', titulo: 'Guía de trámites', detalle: 'El acceso y la lista de trámites de la pestaña "Más"' },
   { id: 'sugerencias', titulo: 'Sugerencias al CEQ', detalle: 'El botón para mandar sugerencias' },
 ] as const;
-/** Las filas de la pestaña Facultad que se pueden reordenar (trámites y sugerencias tienen su lugar fijo). */
+/** Las filas de la pestaña "Más" que se pueden reordenar (trámites y sugerencias tienen su lugar fijo). */
 export const ORDENABLES = ['asistente', 'finales_fechas', 'homologaciones', 'calendario'] as const;
 export type IdFuncion = (typeof FUNCIONES)[number]['id'];
 
@@ -28,14 +28,14 @@ export const TEXTOS = [
   { id: 'pestana.carrera', grupo: 'Pestañas de abajo', donde: 'Nombre de la segunda pestaña', defecto: 'Mi carrera', max: 10 },
   { id: 'pestana.firma', grupo: 'Pestañas de abajo', donde: 'Nombre de la tercera pestaña', defecto: 'Firma', max: 10 },
   { id: 'pestana.agenda', grupo: 'Pestañas de abajo', donde: 'Nombre de la cuarta pestaña', defecto: 'Agenda', max: 10 },
-  { id: 'pestana.ceq', grupo: 'Pestañas de abajo', donde: 'Nombre de la quinta pestaña', defecto: 'Facultad', max: 10 },
-  { id: 'ceq.titulo', grupo: 'Pestaña Facultad', donde: 'Título de la pantalla Facultad (la pestaña de abajo no cambia)', defecto: 'Facultad', max: 40 },
-  { id: 'ceq.subtitulo', grupo: 'Pestaña Facultad', donde: 'Subtítulo bajo el título', defecto: 'CEQ, Representación Estudiantil y trámites', max: 60 },
-  { id: 'ceq.servicios', grupo: 'Pestaña Facultad', donde: 'Título del bloque de accesos', defecto: 'Servicios', max: 30 },
-  { id: 'ceq.avisos', grupo: 'Pestaña Facultad', donde: 'Título de los avisos', defecto: 'Avisos del CEQ', max: 30 },
-  { id: 'ceq.tramites', grupo: 'Pestaña Facultad', donde: 'Título de la guía de trámites', defecto: 'Guía de trámites', max: 30 },
-  { id: 'ceq.contacto', grupo: 'Pestaña Facultad', donde: 'Título del bloque de contacto', defecto: 'Contacto', max: 30 },
-  { id: 'ceq.encuesta', grupo: 'Pestaña Facultad', donde: 'Título de la encuesta', defecto: 'Encuesta', max: 30 },
+  { id: 'pestana.ceq', grupo: 'Pestañas de abajo', donde: 'Nombre de la quinta pestaña', defecto: 'Más', max: 10 },
+  { id: 'ceq.titulo', grupo: 'Pestaña Más', donde: 'Título de la pantalla "Más" (la pestaña de abajo no cambia)', defecto: 'Más', max: 40 },
+  { id: 'ceq.subtitulo', grupo: 'Pestaña Más', donde: 'Subtítulo bajo el título', defecto: 'CEQ, Representación Estudiantil y trámites', max: 60 },
+  { id: 'ceq.servicios', grupo: 'Pestaña Más', donde: 'Título del bloque de accesos', defecto: 'Servicios', max: 30 },
+  { id: 'ceq.avisos', grupo: 'Pestaña Más', donde: 'Título de los avisos', defecto: 'Avisos del CEQ', max: 30 },
+  { id: 'ceq.tramites', grupo: 'Pestaña Más', donde: 'Título de la guía de trámites', defecto: 'Guía de trámites', max: 30 },
+  { id: 'ceq.contacto', grupo: 'Pestaña Más', donde: 'Título del bloque de contacto', defecto: 'Contacto', max: 30 },
+  { id: 'ceq.encuesta', grupo: 'Pestaña Más', donde: 'Título de la encuesta', defecto: 'Encuesta', max: 30 },
   { id: 'carrera.titulo', grupo: 'Otras pantallas', donde: 'Título de la pantalla Mi carrera (la pestaña de abajo no cambia)', defecto: 'Mi carrera', max: 30 },
   { id: 'agenda.titulo', grupo: 'Otras pantallas', donde: 'Título de la pantalla Agenda (la pestaña de abajo no cambia)', defecto: 'Agenda', max: 30 },
   { id: 'perfil.titulo', grupo: 'Otras pantallas', donde: 'Título del perfil', defecto: 'Mi perfil', max: 30 },
@@ -50,7 +50,7 @@ export type IdTexto = (typeof TEXTOS)[number]['id'];
 
 export type Red = { etiqueta: string; enlace: string };
 export const MAX_REDES = 8;
-/** orden: cómo se acomodan las filas de la pestaña Facultad (vacío = el original). */
+/** orden: cómo se acomodan las filas de la pestaña "Más" (vacío = el original). */
 export type AjustesApp = { apagadas: IdFuncion[]; textos: Partial<Record<IdTexto, string>>; redes: Red[]; orden: IdFuncion[] };
 
 const VACIOS: AjustesApp = { apagadas: [], textos: {}, redes: [], orden: [] };

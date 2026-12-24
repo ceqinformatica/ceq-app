@@ -16,7 +16,7 @@ test('se apagan funciones y se cambian textos; lo desconocido se ignora', () => 
   assert.equal(funcionActiva('calendario'), true);
   assert.deepEqual(ajustesApp().apagadas, ['asistente']);
   assert.equal(textoApp('ceq.servicios'), 'Trámites y más');
-  assert.equal(textoApp('ceq.titulo'), 'Facultad');
+  assert.equal(textoApp('ceq.titulo'), 'Más');
 });
 
 test('solo redes con https válido', () => {

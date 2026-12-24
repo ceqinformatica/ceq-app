@@ -69,7 +69,8 @@ test('"llevame a…" lleva a la pantalla; una pregunta de reglamento no', () => 
   assert.equal(destinoDe('hola curie, abrí el calendario')?.ruta, '/calendario');
   assert.equal(destinoDe('por favor llevame a firma')?.ruta, '/firma');
   assert.equal(destinoDe('me llevás al CEQ')?.ruta, '/ceq');
-  assert.equal(destinoDe('llevame a la facultad')?.ruta, '/ceq');
+  assert.equal(destinoDe('llevame a la pestaña Más')?.ruta, '/ceq');
+  for (const f of ['más', 'mostrame más', 'quiero ver más', 'quiero ver más trámites', 'llevame a más', 'abrí más opciones', 'llevame a la facultad']) assert.equal(destinoDe(f), null, f);
   assert.equal(destinoDe('abrí los contactos')?.ruta, '/contactos');
   assert.equal(destinoDe('llevame a los representantes')?.ruta, '/contactos');
   assert.equal(destinoDe('llevame a trámites', (f) => f !== 'tramites'), null);

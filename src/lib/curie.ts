@@ -159,7 +159,8 @@ const DESTINOS: { nombres: RegExp; destino: Destino }[] = [
   { nombres: /^firma$/, destino: { ruta: '/firma', nombre: 'Firma' } },
   { nombres: /^(inicio|home)$/, destino: { ruta: '/', nombre: 'Inicio' } },
   { nombres: /^(contactos( del ceq)?|representantes( estudiantiles)?)$/, destino: { ruta: '/contactos', nombre: 'Contactos' } },
-  { nombres: /^(ceq|facultad|buzon( de sugerencias)?|sugerencias)$/, destino: { ruta: '/ceq', nombre: 'Facultad: CEQ, trámites y buzón' } },
+  // "más" solo no alcanza: "mostrame más" es pedir que siga, no abrir la pestaña.
+  { nombres: /^(ceq|(pestana|pantalla|seccion) (de )?mas|buzon( de sugerencias)?|sugerencias)$/, destino: { ruta: '/ceq', nombre: 'Más: CEQ, trámites y buzón' } },
 ];
 
 const VERBO_IR = /^(?:(?:podes|puedes|me) )*(?:llevame|llevarme|llevas|llevar|lleves|abri|abrime|abrir|anda|ir|ve|mostrame|quiero ir|quiero ver|quiero abrir|necesito ir)(?: que me lleves)?(?: (?:a|al|el|la|los|las|mi|mis|lo de))* /;

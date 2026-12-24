@@ -8,7 +8,7 @@ import { espacio } from '../tema';
 
 export const ICONO_GRUPO = { repres: 'people-outline', ceq: 'person-circle-outline' } as const satisfies Record<GrupoContacto, string>;
 
-/** Al final de la pestaña Facultad: una fila por grupo (las personas están en la pantalla Contactos), el buzón y las redes. */
+/** Al final de la pestaña "Más": una fila por grupo (las personas están en la pantalla Contactos), el buzón y las redes. */
 export function ContactosCeq() {
   const datos = datosContactos();
   const [error, setError] = useState<string | null>(null);
