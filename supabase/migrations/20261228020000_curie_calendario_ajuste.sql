@@ -11,8 +11,9 @@ begin
 end $control$;
 
 -- "¿Cuándo vence mi firma?" no pregunta por el calendario, pero "cuándo" lo activaba y ponía primero los vencimientos de cuotas.
--- Se excluye ese caso (habla de vencer y de la firma, sin nombrar cuota, arancel o calendario) y de paso "inscribir/inscribirme"
--- también activa el calendario (las filas dicen "inscripción"). Parcha la función instalada; si ya está parchada no hace nada.
+-- Se excluye ese caso (habla de vencer y de la firma, sin nombrar cuota, arancel o calendario). Además "¿hasta cuándo me puedo
+-- inscribir?" no traía las fechas: el diccionario deja "inscribir" como "inscrib" e "inscripción" como "inscripcion", y nunca coincidían;
+-- ahora las filas de inscripción también se indexan como "inscribir" cuando la pregunta usa ese verbo. Parcha la función instalada; si ya está parchada no hace nada.
 -- Requiere 20261228010000_curie_calendario.sql.
 do $vence$
 declare
@@ -20,8 +21,8 @@ declare
   v_ref constant text := $r$|proxim)';$r$;
   v_new constant text := $r$|proxim)'
     and not (v_nq ~ '\mvenc' and v_nq ~ '\mfirmas?\M' and v_nq !~ '\m(cuota|arancel|calendario)');$r$;
-  v_ins_ref constant text := $r$(calendario|fecha|cuando|inscripci|$r$;
-  v_ins_new constant text := $r$(calendario|fecha|cuando|inscripci|inscrib|$r$;
+  v_ins_ref constant text := $r$then ' correlativas plan de estudios' else '' end)$r$;
+  v_ins_new constant text := $r$then ' correlativas plan de estudios' when v.k = 'cal' and v_nq ~ '\minscrib' and v.c ~* 'inscripci' then ' inscribir' else '' end)$r$;
 begin
   v_def := pg_get_functiondef('public.asistente_buscar(text, integer)'::regprocedure);
   if position('v_cal boolean' in v_def) = 0 then
