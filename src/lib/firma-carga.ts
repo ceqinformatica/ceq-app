@@ -11,9 +11,10 @@ import type { EstadoMateria } from './progreso.ts';
 import { evaluarFirma, faltaLaboratorio, type Evaluacion, type ReglaFirma } from './firma.ts';
 
 /**
- * Asistencia marcada como cumplida con la casilla. Se guarda como una clase
- * dictada y asistida (100 %) con total 0: el contador nunca guarda un total
- * de 0, así que no se confunde con una asistencia contada a mano.
+ * Asistencia marcada como cumplida con la casilla, sin nada cargado antes. Se
+ * guarda como una clase dictada y asistida (100 %) con total 0: el contador nunca
+ * guarda un total de 0, así que no se confunde con una asistencia contada a mano.
+ * Si ya había clases contadas, se conservan: ver marcarCumplida.
  */
 export const ASISTENCIA_CUMPLIDA = { clases_dictadas: 1, clases_asistidas: 1, clases_totales: 0, origen: 'cumplida' } as const;
 export const ASISTENCIA_VACIA = { clases_dictadas: 0, clases_asistidas: 0, clases_totales: null, origen: null } as const;
@@ -69,6 +70,37 @@ export function esAsistenciaSupuesta(a: AsistenciaConOrigen | null | undefined):
 
 export function esAsistenciaCumplida(a: AsistenciaConOrigen | null | undefined): boolean {
   return origenDe(a) === 'cumplida';
+}
+
+/**
+ * La asistencia al marcar "Cumplí la asistencia mínima": lo que ya había (las clases
+ * contadas o el porcentaje) se guarda en la misma fila y solo cambia el origen, que es
+ * el que manda. Así, al desmarcar vuelve aunque se haya salido de la pantalla o se
+ * entre desde otro celular. Sin nada cargado, la casilla sola (1 de 1).
+ */
+export function marcarCumplida(a: AsistenciaFila | null | undefined): AsistenciaFila & { origen: OrigenAsistencia } {
+  const antes = asistenciaSinCasilla(a);
+  return antes ? { ...antes, origen: 'cumplida' } : { ...ASISTENCIA_CUMPLIDA };
+}
+
+/**
+ * La asistencia cargada sin tener en cuenta la casilla: si está marcada, lo que
+ * vuelve al desmarcarla (null si no se había cargado nada); si no, la guardada.
+ */
+export function asistenciaSinCasilla(a: AsistenciaFila | null | undefined): (AsistenciaFila & { origen: OrigenAsistencia }) | null {
+  const origen = esAsistenciaCumplida(a) ? origenPorValores(a) : origenDe(a);
+  if (!a || !origen || origen === 'cumplida') return null;
+  return { clases_dictadas: a.clases_dictadas, clases_asistidas: a.clases_asistidas, clases_totales: a.clases_totales, origen };
+}
+
+/**
+ * La asistencia guardada, como la usa el cálculo de la firma. Con la casilla marcada
+ * vale 100 %, sin mirar las clases que quedaron guardadas debajo.
+ */
+export function asistenciaParaCalculo(a: AsistenciaFila | null | undefined): AsistenciaNum | null {
+  if (!a) return null;
+  const v = esAsistenciaCumplida(a) ? ASISTENCIA_CUMPLIDA : a;
+  return { clasesDictadas: v.clases_dictadas, clasesAsistidas: v.clases_asistidas, clasesTotales: v.clases_totales };
 }
 
 type AsistenciaNum = { clasesDictadas: number; clasesAsistidas: number; clasesTotales?: number | null };
@@ -156,6 +188,13 @@ export function leerPorcentajeAsistencia(t: string): number | null | 'invalido' 
 export function esAsistenciaContada(a: AsistenciaFila | null | undefined): boolean {
   return origenDe(a) === 'contada';
 }
+
+/**
+ * Un parcial de 1 a 5 % casi nunca es un porcentaje: suele ser la nota (en la facultad
+ * van del 1 al 5, y en Finales la app la pide así). No se rechaza, se pregunta. El 0 sí
+ * es común como porcentaje y no es una nota: no se pregunta.
+ */
+export const pareceNota1a5 = (porcentaje: number | null | undefined): boolean => porcentaje != null && porcentaje >= 1 && porcentaje <= 5;
 
 /**
  * Materia solo de laboratorio: tiene laboratorio y 0 horas de teoría en el

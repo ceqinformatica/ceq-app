@@ -25,7 +25,7 @@ import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinMarcar, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -393,10 +393,12 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
 }) {
   // Casilla "Cumplí la asistencia mínima" por defecto; contar las clases es opcional.
   const [contando, setContando] = useState(esAsistenciaContada(valor));
-  const contada = esAsistenciaContada(valor);
-  const [dictadas, setDictadas] = useState(contada ? valor!.clases_dictadas : 0);
-  const [asistidas, setAsistidas] = useState(contada ? valor!.clases_asistidas : 0);
-  const [totales, setTotales] = useState(contada ? valor!.clases_totales ?? 0 : 0);
+  // Las clases contadas, también las que quedaron guardadas debajo de la casilla marcada.
+  const sinCasilla = asistenciaSinCasilla(valor);
+  const contada = esAsistenciaContada(sinCasilla) ? sinCasilla : null;
+  const [dictadas, setDictadas] = useState(contada?.clases_dictadas ?? 0);
+  const [asistidas, setAsistidas] = useState(contada?.clases_asistidas ?? 0);
+  const [totales, setTotales] = useState(contada?.clases_totales ?? 0);
   // Solo se guarda lo que el estudiante tocó (al pasar de la casilla a contar no se borra nada).
   const [tocado, setTocado] = useState(false);
   const [guardandoCasilla, setGuardandoCasilla] = useState(false);
@@ -444,7 +446,10 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
     vibrar();
     setGuardandoCasilla(true);
     try {
-      await guardar(cumplida ? { ...ASISTENCIA_VACIA } : { ...ASISTENCIA_CUMPLIDA });
+      // La casilla no pisa las clases contadas: al desmarcarla vuelven, y se muestran.
+      const cargada = dictadas > 0 ? asistenciaContada(dictadas, asistidas, totales || null) : sinCasilla;
+      await guardar(cumplida ? cargada ?? { ...ASISTENCIA_VACIA } : marcarCumplida(cargada));
+      if (cumplida && dictadas > 0) setContando(true);
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
     } finally {
@@ -462,7 +467,9 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
     <Tarjeta>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: espacio.m }}>
         <Text style={s.filaTitulo}>{titulo}</Text>
-        {contando || porcentajeEscrito(valor) != null ? (
+        {contando && cumplida ? (
+          <Insignia texto={`Cumplida - mín. ${r.minimo} %`} color={sem.texto} fondo={sem.fondo} />
+        ) : contando || porcentajeEscrito(valor) != null ? (
           <Insignia texto={r.porcentaje == null ? 'Sin datos' : `${pct(r.porcentaje)} - mín. ${r.minimo} %`} color={sem.texto} fondo={sem.fondo} />
         ) : (
           <Insignia texto={`Mínimo ${r.minimo} %`} color={colores.gris} fondo={fondos.grisFondo} />

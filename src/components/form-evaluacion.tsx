@@ -10,11 +10,12 @@ import { confirmarAccion } from '../lib/confirmar';
 import { cargarFinales, guardarParcial, borrarParcial, nuevoId, tipoEvaluacion, type NuevaEvaluacion, type TipoEvaluacion } from '../datos/academico';
 import { textoError } from '../lib/errores';
 import { esSemestreOpuesto, nombreSemestre, periodoAnterior, periodoDe, periodoSiguiente } from '../lib/finales';
-import { esPredefinida } from '../lib/firma-carga';
+import { esPredefinida, pareceNota1a5 } from '../lib/firma-carga';
 import { esRecuperatorio, esRegularizacion } from '../lib/reglamento-fcq';
 import type { EvaluacionDb } from '../lib/tipos-db';
 import { espacio } from '../tema';
 import { pct } from './academico';
+import { Confirmacion } from './Confirmacion';
 import { Boton, Campo, Enlace, Hoja, Mensaje, Opcion, s, Segmentado } from './ui';
 
 export const ICONO_TIPO: Record<TipoEvaluacion, 'document-text-outline' | 'create-outline' | 'flask-outline' | 'refresh-outline' | 'swap-horizontal-outline'> = {
@@ -62,6 +63,8 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
   const [rendida, setRendida] = useState<'si' | 'no' | 'falte'>('si');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Escribió un número del 1 al 5 como porcentaje: antes de guardar se pregunta si no era la nota.
+  const [preguntandoNota, setPreguntandoNota] = useState(false);
   // Recu y Regu usan un llamado de finales: en qué semestre, si es normal u opuesto, y cuál.
   const [periodo, setPeriodo] = useState(periodoDe());
   const [opuesto, setOpuesto] = useState(false);
@@ -92,6 +95,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
     setTotal(e?.puntaje_total != null ? String(Number(e.puntaje_total)) : '');
     setRendida(e && !e.rendida ? (e.falto && permiteFalte ? 'falte' : 'no') : 'si');
     setError(null);
+    setPreguntandoNota(false);
     setPeriodo(periodoDe());
     setOpuesto(!!cursaOpuesto);
     setLlamado(1);
@@ -122,6 +126,8 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
       (modo === 'porcentaje' ? Number.isFinite(num(porcentaje)) && num(porcentaje)! >= 0 && num(porcentaje)! <= 100 : Number.isFinite(num(obtenido)) && Number.isFinite(num(total)) && num(total)! > 0 && num(obtenido)! >= 0 && num(obtenido)! <= num(total)!));
 
   const vistaPrevia = modo === 'puntaje' && num(obtenido) != null && num(total) ? (num(obtenido)! / num(total)!) * 100 : null;
+
+  const dudosa = rendida === 'si' && modo === 'porcentaje' && pareceNota1a5(num(porcentaje));
 
   const eraRecuORegu = evaluacion != null && (esRecuperatorio(evaluacion) || esRegularizacion(evaluacion));
   const registraLlamado = usaLlamado && rendida === 'si';
@@ -195,7 +201,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
         <>
           {/* El error va junto al botón: en el cuerpo quedaba debajo de los campos y había que bajar para verlo. */}
           <Mensaje texto={error} />
-          <Boton texto="Guardar" icono="checkmark" onPress={guardar} cargando={guardando} deshabilitado={!valido || (usaLlamado && !finalesLeidos)} />
+          <Boton texto="Guardar" icono="checkmark" onPress={() => { if (dudosa) setPreguntandoNota(true); else void guardar(); }} cargando={guardando} deshabilitado={!valido || (usaLlamado && !finalesLeidos)} />
         </>
       }
     >
@@ -289,6 +295,15 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
         </>
       )}
       {evaluacion && !esPredefinida(evaluacion) && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => confirmarAccion('¿Eliminar esta evaluación?', 'Se borra la nota cargada. No se puede deshacer.', 'Eliminar', borrar)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
+      <Confirmacion
+        visible={preguntandoNota}
+        titulo={`¿Sacaste ${pct(num(porcentaje))}?`}
+        detalle={`Acá va el porcentaje, de 0 a 100, no la nota del 1 al 5. Si ${porcentaje.trim()} es tu nota, cancelá y cargá tu porcentaje o tus puntos.`}
+        textoBoton={`Sí, saqué ${pct(num(porcentaje))}`}
+        icono="help"
+        onConfirmar={() => { setPreguntandoNota(false); void guardar(); }}
+        onCancelar={() => setPreguntandoNota(false)}
+      />
       <View style={{ height: espacio.l }} />
     </Hoja>
   );
