@@ -125,9 +125,12 @@ export function porMes(eventos: EventoCalendario[]): MesCalendario[] {
 /** Feriados y asuetos: los días en que no hay clases. Valen para todas las carreras (el calendario no distingue carrera). */
 const SIN_CLASES: readonly CategoriaCalendario[] = ['feriado', 'asueto'];
 
+/** Solo los feriados y asuetos (para guardarlos y calcular el día al mostrarlo). */
+export const soloDiasLibres = (eventos: readonly EventoCalendario[]): EventoCalendario[] => eventos.filter((e) => SIN_CLASES.includes(e.categoria));
+
 /** El feriado o asueto que cae ese día (AAAA-MM-DD), o null. Si hay los dos, manda el feriado. */
 export function diaLibre(eventos: readonly EventoCalendario[], dia: string): EventoCalendario | null {
-  const ese = eventos.filter((e) => SIN_CLASES.includes(e.categoria) && e.desde <= dia && dia <= e.hasta);
+  const ese = soloDiasLibres(eventos).filter((e) => e.desde <= dia && dia <= e.hasta);
   return ese.find((e) => e.categoria === 'feriado') ?? ese[0] ?? null;
 }
 

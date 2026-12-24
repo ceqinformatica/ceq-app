@@ -58,39 +58,63 @@ const p1 = eva('p1', 'Primer parcial', true);
 const p2 = eva('p2', 'Segundo parcial');
 const lab = eva('lab', 'Laboratorio', false, 'laboratorio');
 
+const dos = [eva('p1', 'Primer parcial'), p2];
+const cual = (t: string, l: ReturnType<typeof eva>[] = dos) => pendienteDelExamen(t, l)?.id ?? null;
+
 test('el examen de la agenda se une con su evaluación sin nota', () => {
-  const lista = [p1, p2, lab];
-  const id = (t: string, l = lista) => pendienteDelExamen(t, l)?.id ?? null;
-  for (const t of ['Segundo parcial', 'SEGUNDO PARCIAL de Orgánica', '2do parcial', '2.º parcial', '2° Parcial', 'Parcial 2', 'Parcial II', 'Parcial']) assert.equal(id(t), 'p2', t);
-  assert.equal(id('Laboratorio'), 'lab');
-  assert.equal(id('Examen de lab'), 'lab');
-  // Queda uno solo sin nota: con cualquier nombre es ese.
-  assert.equal(id('Prueba corta'), 'p2');
-  // El primero ya tiene nota: no se ofrece otro en su lugar.
-  assert.equal(id('Primer parcial'), null);
+  for (const t of ['Segundo parcial', 'SEGUNDO PARCIAL de Orgánica', '2do parcial', '2.º parcial', '2° Parcial', '2 parcial', 'Parcial 2', 'Parcial II', 'Parcial nro 2', 'Segundo examen parcial', 'Parcial segundo', 'Física 1 - Segundo parcial', '2do parcial 1er semestre', 'Parcial 2 - Física 1']) {
+    assert.equal(cual(t), 'p2', t);
+    assert.equal(cual(t, [p1, p2, lab]), 'p2', `${t}, con el primero cargado`);
+  }
+  for (const t of ['Primer parcial', '1er parcial', '1.er parcial 2do semestre', 'Parcial 1', 'Parcial I de Química II', 'Física 2: primer parcial']) assert.equal(cual(t), 'p1', t);
+  assert.equal(cual('Laboratorio', [p1, p2, lab]), 'lab');
+  assert.equal(cual('Examen de lab', [p1, p2, lab]), 'lab');
+  // El nombre que le puso el estudiante.
+  const sem = eva('sem', 'Seminario 2');
+  assert.equal(cual('Seminario 2 de Bioquímica', [...dos, sem]), 'sem');
+  assert.equal(cual('2do parcial', [p1, eva('x', 'Parcial 2')]), 'x');
 });
 
-test('ante la duda no se elige ninguna evaluación', () => {
-  const lista = [eva('p1', 'Primer parcial'), p2];
-  const id = (t: string, l = lista) => pendienteDelExamen(t, l)?.id ?? null;
-  assert.equal(id('Prueba corta'), null);
-  assert.equal(id('Tercer parcial'), null);
-  assert.equal(id('Laboratorio'), null);
-  assert.equal(id('Recuperatorio'), null);
-  assert.equal(id('Regularización'), null);
-  assert.equal(id('Final'), null);
-  assert.equal(id('Examen final (2.º llamado)'), null);
-  // El número de la materia no es el del parcial: sin decir cuál, es el próximo sin nota.
-  assert.equal(id('Parcial de Física 2'), 'p1');
-  assert.equal(id('Parcial'), 'p1');
-  // Un parcial al que faltó no espera nota.
-  assert.equal(id('Primer parcial', [eva('p1', 'Primer parcial', false, 'teoria', true), p2]), null);
-  assert.equal(id('Parcial', []), null);
+test('un título sin número no elige ningún parcial', () => {
+  for (const t of ['Parcial', 'Prueba corta', 'Examen', 'Parcial de Orgánica', '']) {
+    assert.equal(cual(t), null, t);
+    // Con el primero ya cargado, "Parcial" puede ser justamente ese: no se ofrece el segundo.
+    assert.equal(cual(t, [p1, p2, lab]), null, `${t}, con el primero cargado`);
+  }
 });
 
-test('Recu y Regu se unen con los suyos y un parcial nunca cae en ellos', () => {
+test('el número de la materia, una fecha u otro ordinal no son el número del parcial', () => {
+  for (const t of ['Física 2 - Parcial', 'Física 2 parcial', 'Química I parcial', 'Parcial de Física 2', 'Parcial Química II', 'Parcial 1er semestre', 'Parcial segundo semestre', 'Parcial 1/12', 'Parcial 2 de diciembre', 'Parcial 2 dic', 'Parcial 2 pm', 'Parcial 2026', 'Parcial de segundo año']) assert.equal(cual(t), null, t);
+});
+
+test('si nombra más de uno, no se elige', () => {
+  for (const t of ['Parcial 1 y 2', 'Parcial 1, 2', 'Parcial 1 y Parcial 2', 'Primer y segundo parcial', '1er y 2do parcial', '1.º y 2.º parcial', 'Primer parcial y laboratorio', 'Recu o Regu', 'Segundo parcial y final']) assert.equal(cual(t, [...dos, lab, eva('recu', 'Recuperatorio')]), null, t);
+});
+
+test('sin una candidata única, con nota o faltado, no se elige', () => {
+  assert.equal(cual('Primer parcial', [p1, p2]), null, 'ya tiene nota');
+  assert.equal(cual('Tercer parcial'), null, 'no existe');
+  assert.equal(cual('Primer parcial', [eva('p1', 'Primer parcial', false, 'teoria', true), p2]), null, 'faltó');
+  // Dos con el mismo número o el mismo nombre, aunque una ya tenga nota.
+  assert.equal(cual('Segundo parcial', [p2, eva('otro', 'Segundo parcial', true)]), null);
+  assert.equal(cual('2do parcial', [p2, eva('otro', 'Parcial 2')]), null);
+  assert.equal(cual('Laboratorio', [lab, eva('lab2', 'Laboratorio', false, 'laboratorio')]), null);
+  assert.equal(cual('Examen de lab', [eva('l1', 'Lab A', true, 'laboratorio'), eva('l2', 'Lab B', false, 'laboratorio')]), null);
+  assert.equal(cual('Laboratorio 2', [lab]), null);
+  assert.equal(cual('Seminario 1 y 2', [eva('s1', 'Seminario 1')]), null);
+  assert.equal(cual('Laboratorio'), null);
+  for (const t of ['Final', 'Examen final (2.º llamado)', 'Final 2do llamado']) assert.equal(cual(t), null, t);
+  assert.equal(cual('Parcial', []), null);
+});
+
+test('primero el tipo: Recu y Regu van con los suyos, aunque nombren un parcial', () => {
   const recu = eva('recu', 'Recuperatorio');
-  const lista = [p1, eva('p2', 'Segundo parcial', true), recu];
-  assert.equal(pendienteDelExamen('Recu de Orgánica', lista)?.id, 'recu');
-  assert.equal(pendienteDelExamen('Parcial', lista), null);
+  const regu = eva('regu', 'Regularización');
+  for (const t of ['Recuperatorio', 'Recu de Orgánica', 'Recuperatorio del segundo parcial', 'Recuperación 2do parcial']) {
+    assert.equal(cual(t, [p1, p2, recu]), 'recu', t);
+    assert.equal(cual(t, [p1, p2]), null, `${t}, sin Recu cargado`);
+  }
+  assert.equal(cual('Regularización del primer parcial', [eva('p1', 'Primer parcial'), p2, regu]), 'regu');
+  // "Recursantes" no es un Recu.
+  assert.equal(cual('Segundo parcial recursantes', [p1, p2, recu]), 'p2');
 });

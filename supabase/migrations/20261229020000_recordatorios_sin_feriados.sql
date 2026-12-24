@@ -17,6 +17,8 @@ end $control$;
 --  * Los recordatorios de fechas (parciales, finales, entregas) no cambian.
 --  * Si se saca el feriado del calendario, el aviso de ese día vuelve a salir
 --    (la clase no queda marcada como avisada).
+-- ORDEN: aplicar primero 20261229010000_proteger_notas_y_topes. Si esta se corre
+-- antes, la guarda de control no deja aplicar aquella.
 -- Solo cambia encolar_recordatorios_clases(); el resto queda como en
 -- 20261218040000_recordatorios_sin_aprobadas. Se puede volver a ejecutar.
 -- =============================================================

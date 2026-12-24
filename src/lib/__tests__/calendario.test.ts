@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CALENDARIO_FCQ_2026 } from '../../datos/calendario-fcq.ts';
-import { CATEGORIAS_CALENDARIO, cuando, destacados, diaLibre, filtrar, hoyPy, isoDeFecha, momento, porMes, problemaEvento, rango, textoDiaLibre, textoSemanaLibre, type EventoCalendario } from '../calendario.ts';
+import { CATEGORIAS_CALENDARIO, cuando, destacados, diaLibre, filtrar, hoyPy, isoDeFecha, momento, porMes, problemaEvento, rango, soloDiasLibres, textoDiaLibre, textoSemanaLibre, type EventoCalendario } from '../calendario.ts';
 import { sqlAgregarCalendario } from '../../../scripts/seed-calendario.ts';
 
 const ev = (id: string, desde: string, hasta = desde, categoria: EventoCalendario['categoria'] = 'examenes'): EventoCalendario =>
@@ -119,4 +119,11 @@ test('la semana dice qué días no hay clases', () => {
 test('una fecha del celular pasa a AAAA-MM-DD sin correrse de día', () => {
   assert.equal(isoDeFecha(new Date(2026, 11, 25)), '2026-12-25');
   assert.equal(isoDeFecha(new Date(2027, 0, 1, 23, 59)), '2027-01-01');
+});
+
+test('los días libres guardados sirven para el día en que se miran, no el día en que se guardaron', () => {
+  const guardado = soloDiasLibres([ev('Clases', '2026-08-03', '2026-12-31', 'clases'), ev('Nochebuena', '2026-12-24', '2026-12-24', 'asueto'), ev('Navidad', '2026-12-25', '2026-12-25', 'feriado')]);
+  assert.deepEqual(guardado.map((e) => e.id), ['Nochebuena', 'Navidad']);
+  assert.equal(diaLibre(guardado, '2026-12-25')?.titulo, 'Navidad');
+  assert.equal(diaLibre(guardado, '2026-12-26'), null);
 });

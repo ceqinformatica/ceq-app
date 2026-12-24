@@ -10,6 +10,7 @@ import { confirmarAccion } from '../lib/confirmar';
 import { cargarFinales, guardarParcial, borrarParcial, nuevoId, tipoEvaluacion, type NuevaEvaluacion, type TipoEvaluacion } from '../datos/academico';
 import { cargarExamenesPasadosDe } from '../datos/agenda';
 import { DIAS_EXAMEN_DE_LA_CURSADA, pendienteDelExamen } from '../lib/como-te-fue';
+import { hoyPy } from '../lib/calendario';
 import { textoError } from '../lib/errores';
 import { esSemestreOpuesto, nombreSemestre, periodoAnterior, periodoDe, periodoSiguiente } from '../lib/finales';
 import { esPredefinida, pareceNota1a5 } from '../lib/firma-carga';
@@ -105,7 +106,7 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
     const e = evaluacion;
     // Sin nota y con la fecha ya pasada: arranca listo para escribirla.
     const listaParaNota = !!e && !e.rendida && !e.falto
-      && (conNota || (e.fecha ? new Date(e.fecha) < new Date() : examenesPasados.current.some((t) => pendienteDelExamen(t, evaluaciones)?.id === e.id)));
+      && (conNota || (e.fecha ? e.fecha.slice(0, 10) < hoyPy() : examenesPasados.current.some((t) => pendienteDelExamen(t, evaluaciones)?.id === e.id)));
     idEstable.current = e && !esPredefinida(e) ? e.id : nuevoId();
     setNombre(e?.nombre ?? TIPOS.find((x) => x.valor === tipoNuevo)?.nombre ?? '');
     setTipo(e ? (tipoEvaluacion(e) === 'tp' ? 'parcial' : tipoEvaluacion(e)) : tipoNuevo ?? 'parcial');
