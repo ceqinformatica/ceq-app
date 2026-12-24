@@ -3,8 +3,8 @@ import { Confirmacion } from '../components/Confirmacion';
 import { generacionHistorial, sinRespuestasVencidas } from '../lib/historial-curie';
 import { borrarHistorialCurie, cargarHistorialCurie, guardarHistorialCurie } from '../datos/historial-curie';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import { BarraSuperior, Boton, BotonIcono, Chip, Mensaje, Pantalla } from '../components/ui';
@@ -32,8 +32,8 @@ type Burbuja =
   | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: Destino };
 
 const LARGO_RESUMEN = 380;
-/** Tiempo mínimo que Curie muestra "buscando…" antes de contestar, para que ninguna respuesta aparezca de golpe. */
-const PAUSA_MINIMA_MS = 900;
+/** Cuánto "piensa" Curie como mínimo antes de mostrar una respuesta: algo más si la respuesta es larga, con un poco de azar para que no parezca un mensaje fijo. */
+const pausaPara = (texto: string) => Math.round(650 + Math.min(1100, texto.length * 6) + Math.random() * 350);
 
 export default function Asistente() {
   useTema();
@@ -49,6 +49,7 @@ export default function Asistente() {
   const [teclado, setTeclado] = useState(false);
   const posiciones = useRef<Record<number, number>>({});
   const contador = useRef(1);
+  const ultimoId = useRef(0);
   const ocupado = useRef(false);
   const ultimaPregunta = useRef<string | null>(null);
 
@@ -153,7 +154,7 @@ export default function Asistente() {
     const ahora = () => Date.now();
     const t0 = ahora();
     const resp = async (m: Parameters<typeof responder>[0]) => {
-      const falta = movimientoReducido() ? 0 : Math.max(0, PAUSA_MINIMA_MS - (ahora() - t0));
+      const falta = movimientoReducido() ? 0 : Math.max(0, pausaPara(m.texto) - (ahora() - t0));
       if (falta) await new Promise<void>((listo) => setTimeout(listo, falta));
       if (gen === generacion.current) responder(m);
     };
@@ -238,17 +239,18 @@ export default function Asistente() {
     }
   };
 
+  ultimoId.current = mensajes[mensajes.length - 1]?.id ?? 0;
   const soloBienvenida = mensajes.length === 1;
   return (
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
       <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} derecha={soloBienvenida ? undefined : <View style={{ flexDirection: 'row', alignItems: 'center' }}><EmblemaCurie tamano={28} estado={fase} onTermino={() => setFase('reposo')} /><BotonIcono icono="trash-outline" etiqueta="Borrar la conversación" plano onPress={() => setPreguntaBorrar(true)} /></View>} /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
         {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={aCurie(ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Curie igual te dice tus clases de hoy y tu próximo examen.')} />}
-        {soloBienvenida && <View style={{alignItems:'center', gap:6, paddingVertical:12}}>
+        {soloBienvenida && <Aparecer estilo={{alignItems:'center', gap:6, paddingVertical:12}} distancia={12}>
           <EmblemaCurie tamano={84} estado={fase} onTermino={() => setFase('reposo')} />
           <Text style={{fontFamily:fuentes.bold,fontSize:30,letterSpacing:-1,color:colores.texto,marginTop:6}} accessibilityRole="header">Hola, soy {NOMBRE_ASISTENTE}</Text>
           <Text style={{fontFamily:fuentes.regular,fontSize:16,color:colores.textoSuave,textAlign:'center',lineHeight:22}}>Tu asistente académico de la FCQ</Text>
-        </View>}
+        </Aparecer>}
         {mensajes.slice(1).map((m) => (
           m.de === 'yo' ? (
             <Aparecer key={m.id} estilo={[e.fila, { justifyContent: 'flex-end' }]} distancia={10}>
@@ -256,38 +258,26 @@ export default function Asistente() {
             </Aparecer>
           ) : (
             <Aparecer key={m.id} estilo={{ alignItems: 'flex-start', gap: espacio.s }} distancia={10} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
-              <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}${m.automatica ? '. Respuesta automática: puede tener errores.' : ''}`} accessible accessibilityLiveRegion={m.id > idRestaurado.current ? 'polite' : 'none'}>
-                <Text style={e.texto} selectable>{m.texto}</Text>
-                {m.automatica && <Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text>}
-              </View>
-              {m.ir && (!m.ir.funcion || funcionActiva(m.ir.funcion as never)) && (
-                <Pressable onPress={() => router.push(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
-                  <Ionicons name="arrow-forward-circle" size={18} color={colores.blanco} />
-                  <Text style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Text>
-                </Pressable>
-              )}
-              {m.fuentes && m.fuentes.length > 0 && m.fuentes.map((f, i) => (
-                <FuenteCita key={`${m.id}-${i}`} fuente={f} numero={m.soloTextos ? null : f.n || i + 1} />
-              ))}
+              <RespuestaCurie m={m} nueva={m.id > idRestaurado.current} onListo={() => { if (m.id === ultimoId.current) setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 380); }} />
             </Aparecer>
           )
         ))}
         {pensando && (
-          <View style={{ alignItems: 'flex-start' }} accessibilityLiveRegion="polite">
-            <View style={[e.burbuja, e.suya, { flexDirection: 'row', alignItems: 'center', gap: espacio.s }]}><EmblemaCurie tamano={22} estado="esperando" /><Text style={[e.texto, { color: colores.textoSuave }]}>{NOMBRE_ASISTENTE} está buscando…</Text></View>
-          </View>
+          <Aparecer estilo={{ alignItems: 'flex-start' }} distancia={6}>
+            <View accessibilityLiveRegion="polite" style={[e.burbuja, e.suya, { flexDirection: 'row', alignItems: 'center', gap: espacio.s }]}><EmblemaCurie tamano={22} estado="esperando" /><Text style={[e.texto, { color: colores.textoSuave }]}>{NOMBRE_ASISTENTE} está buscando</Text><PuntosQuePulsan /></View>
+          </Aparecer>
         )}
         {soloBienvenida && <View style={{gap:8}}>
           {['¿Qué clases tengo hoy?', '¿Cuándo es mi próximo examen?'].map((p,i)=>
-            <Pressable key={p} accessibilityRole="button" onPress={()=>enviar(p)} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,borderRadius:18,padding:16,backgroundColor:pressed?fondos.cielo:fondos.superficieBlanca})}>
+            <Aparecer key={p} retraso={260 + i * 110} distancia={10}><Pressable accessibilityRole="button" onPress={()=>enviar(p)} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,borderRadius:18,padding:16,backgroundColor:pressed?fondos.cielo:fondos.superficieBlanca})}>
               <Ionicons name={i?'school-outline':'calendar-outline'} color={colores.marino} size={22}/>
               <Text style={{flex:1,fontFamily:fuentes.semibold,color:colores.texto,fontSize:15}}>{p}</Text>
               <Ionicons name="arrow-forward" color={colores.marino} size={17}/>
-            </Pressable>)}
+            </Pressable></Aparecer>)}
         </View>}
         {soloBienvenida && !apagado && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
-            {PREGUNTAS_EJEMPLO.map((p) => <Chip key={p} texto={p} elegido={false} onPress={() => enviar(p)} />)}
+            {PREGUNTAS_EJEMPLO.map((p, i) => <Aparecer key={p} retraso={520 + i * 80} distancia={8}><Chip texto={p} elegido={false} onPress={() => enviar(p)} /></Aparecer>)}
           </View>
         )}
       </ScrollView>
@@ -340,20 +330,111 @@ export default function Asistente() {
   );
 }
 
-/** Un documento citado: cerrado muestra solo el título; al tocarlo se despliega con una animación suave. */
+/** Tres puntos que se encienden de a uno mientras Curie busca. Quietos si el celular pide reducir el movimiento. */
+function PuntosQuePulsan() {
+  const v = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (movimientoReducido()) return;
+    const a = Animated.loop(Animated.timing(v, { toValue: 3, duration: 1200, easing: Easing.linear, useNativeDriver: Platform.OS !== 'web' }));
+    a.start();
+    return () => a.stop();
+  }, [v]);
+  return (
+    <View style={{ flexDirection: 'row', gap: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {[0, 1, 2].map((i) => (
+        <Animated.View key={i} style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: colores.textoSuave, opacity: v.interpolate({ inputRange: [i - 0.6, i, i + 0.6, 3], outputRange: [0.25, 1, 0.25, 0.25], extrapolate: 'clamp' }) }} />
+      ))}
+    </View>
+  );
+}
+
+/** La respuesta de Curie. Si es nueva, el texto se va escribiendo y lo demás (botón, fuentes) aparece después, en escalera. */
+function RespuestaCurie({ m, nueva, onListo }: { m: Extract<Burbuja, { de: 'bot' }>; nueva: boolean; onListo: () => void }) {
+  // Se decide una sola vez, al armarse: un mensaje restaurado del historial o con reducir movimiento sale completo.
+  const escribir = useRef(nueva && !movimientoReducido()).current;
+  const [letras, setLetras] = useState(escribir ? 0 : m.texto.length);
+  useEffect(() => {
+    if (!escribir) return;
+    const total = m.texto.length;
+    // Entre 1,0 y 2,2 segundos según el largo, en pasos de 30 ms.
+    const pasos = Math.max(12, Math.min(70, Math.round((Math.min(2200, Math.max(1000, total * 12))) / 30)));
+    let n = 0;
+    const t = setInterval(() => {
+      n++;
+      setLetras(n >= pasos ? total : Math.ceil((total * n) / pasos));
+      if (n >= pasos) clearInterval(t);
+    }, 30);
+    return () => clearInterval(t);
+  }, [escribir, m.texto]);
+  const listo = letras >= m.texto.length;
+  const avisado = useRef(false);
+  useEffect(() => {
+    // Cuando aparecen la nota, el botón y las fuentes, se baja la lista para que se vean.
+    if (listo && escribir && !avisado.current) { avisado.current = true; onListo(); }
+  }, [listo, escribir, onListo]);
+  // Se corta en el límite de una palabra para que no salten palabras a medio escribir.
+  const visible = listo ? m.texto : m.texto.slice(0, letras).replace(/\S+$/, (w) => (m.texto[letras] && /\S/.test(m.texto[letras]) ? '' : w));
+  return (
+    <>
+      <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}${m.automatica ? '. Respuesta automática: puede tener errores.' : ''}`} accessible accessibilityLiveRegion={nueva && listo ? 'polite' : 'none'}>
+        <Text style={e.texto} selectable>{visible}<Text style={{ color: 'transparent' }}>{m.texto.slice(visible.length)}</Text></Text>
+        {m.automatica && listo && <Aparecer distancia={4}><Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text></Aparecer>}
+      </View>
+      {listo && m.ir && (!m.ir.funcion || funcionActiva(m.ir.funcion as never)) && (
+        <Aparecer distancia={6}>
+          <Pressable onPress={() => router.push(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
+            <Ionicons name="arrow-forward-circle" size={18} color={colores.blanco} />
+            <Text style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Text>
+          </Pressable>
+        </Aparecer>
+      )}
+      {listo && m.fuentes && m.fuentes.length > 0 && m.fuentes.map((f, i) => (
+        <Aparecer key={`${m.id}-${i}`} retraso={120 + i * 90} distancia={8} estilo={{ alignSelf: 'stretch' }}>
+          <FuenteCita fuente={f} numero={m.soloTextos ? null : f.n || i + 1} />
+        </Aparecer>
+      ))}
+    </>
+  );
+}
+
+/** Despliega su contenido animando el alto (LayoutAnimation no anda en Android con esta versión de React Native). */
+function Desplegable({ abierto, children }: { abierto: boolean; children: ReactNode }) {
+  const alto = useRef(new Animated.Value(0)).current;
+  const medido = useRef(0);
+  const abiertoRef = useRef(abierto);
+  abiertoRef.current = abierto;
+  const ir = (destino: number) => {
+    if (movimientoReducido()) { alto.setValue(destino); return; }
+    Animated.timing(alto, { toValue: destino, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  };
+  useEffect(() => { ir(abierto ? medido.current : 0); }, [abierto]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Animated.View accessibilityElementsHidden={!abierto} style={{ height: alto, overflow: 'hidden', opacity: alto.interpolate({ inputRange: [0, 40], outputRange: [0, 1], extrapolate: 'clamp' }) }} importantForAccessibility={abierto ? 'auto' : 'no-hide-descendants'}>
+      <View
+        style={{ position: 'absolute', top: 0, left: 0, right: 0 }}
+        onLayout={(ev) => {
+          const h = ev.nativeEvent.layout.height;
+          if (h === medido.current) return;
+          medido.current = h;
+          if (abiertoRef.current) ir(h);
+        }}
+      >
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Un documento citado: cerrado muestra solo el título; al tocarlo se despliega con una animación suave. Una fuente citada: título y, al tocarla, el texto oficial. */
 function FuenteCita({ fuente, numero }: { fuente: FuenteAsistente; numero: number | null }) {
   useTema();
   const [abierta, setAbierta] = useState(false);
   const [completa, setCompleta] = useState(false);
   const largo = fuente.texto.length > LARGO_RESUMEN;
-  const alternar = (poner: (v: boolean) => void, valor: boolean) => {
-    if (!movimientoReducido()) LayoutAnimation.configureNext({ duration: 220, update: { type: 'easeInEaseOut' } });
-    poner(valor);
-  };
   return (
     <View style={e.fuente}>
       <Pressable
-        onPress={() => alternar(setAbierta, !abierta)}
+        onPress={() => setAbierta((v) => !v)}
         accessibilityRole="button"
         accessibilityState={{ expanded: abierta }}
         accessibilityLabel={`${numero ? `[${numero}] ` : ''}${fuente.titulo}`}
@@ -363,15 +444,15 @@ function FuenteCita({ fuente, numero }: { fuente: FuenteAsistente; numero: numbe
         <Text style={[e.fuenteTitulo, { flex: 1 }]} numberOfLines={abierta ? undefined : 2}>{numero ? `[${numero}] ` : ''}{fuente.titulo}</Text>
         <Ionicons name={abierta ? 'chevron-up' : 'chevron-down'} size={18} color={colores.textoTenue} />
       </Pressable>
-      {abierta && (
-        <Aparecer distancia={6} estilo={{ gap: espacio.m }}>
+      <Desplegable abierto={abierta}>
+        <View style={{ gap: espacio.m, paddingTop: espacio.m }}>
           <Text style={e.fuenteTexto} selectable>{completa || !largo ? fuente.texto : `${fuente.texto.slice(0, LARGO_RESUMEN).trimEnd()}…`}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
-            {largo && <Boton texto={completa ? 'Ver menos' : 'Ver completo'} compacto variante="suave" icono={completa ? 'chevron-up' : 'chevron-down'} onPress={() => alternar(setCompleta, !completa)} />}
+            {largo && <Boton texto={completa ? 'Ver menos' : 'Ver completo'} compacto variante="suave" icono={completa ? 'chevron-up' : 'chevron-down'} onPress={() => setCompleta((v) => !v)} />}
             {fuente.url ? <Boton texto="Documento oficial" compacto variante="suave" icono="open-outline" onPress={() => WebBrowser.openBrowserAsync(fuente.url!)} /> : null}
           </View>
-        </Aparecer>
-      )}
+        </View>
+      </Desplegable>
     </View>
   );
 }
@@ -384,7 +465,7 @@ const e = crearEstilos(() => ({
   aviso: { backgroundColor: fondos.alertaFondo },
   texto: { fontFamily: fuentes.regular, fontSize: 15.5, lineHeight: 22, color: colores.texto },
   nota: { fontFamily: fuentes.regular, fontSize: 12.5, lineHeight: 17, color: colores.texto, marginTop: espacio.s },
-  fuente: { width: '100%', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.l, gap: espacio.m },
+  fuente: { width: '100%', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.l },
   fuenteTitulo: { fontFamily: fuentes.bold, fontSize: 15, color: colores.marino },
   fuenteTexto: { fontFamily: fuentes.regular, fontSize: 15, lineHeight: 22, color: colores.texto },
   ir: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, alignSelf: 'flex-start', backgroundColor: colores.marinoFijo, borderRadius: radio.pill, paddingHorizontal: espacio.m + 2, height: 44 },
