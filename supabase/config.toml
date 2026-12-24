@@ -5,6 +5,8 @@
 verify_jwt = false
 
 # La llama la app con la sesión del estudiante (verifica el JWT y además la
-# función comprueba el usuario). La clave de la IA es un secreto de la función.
+# función verifica ella misma la sesión con usuarioDe()). La clave de la IA es un secreto de la función.
+# OJO: tiene que ser false. El proyecto firma los tokens con ECC P-256 y la verificación "legacy" del JWT
+# rechazaría a los estudiantes; en producción está apagada y publicar con true la volvería a encender.
 [functions.preguntar-reglamento]
-verify_jwt = true
+verify_jwt = false
