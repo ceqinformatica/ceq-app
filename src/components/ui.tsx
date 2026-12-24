@@ -478,6 +478,8 @@ export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: No
 }
 
 export function Campo({ etiqueta, ayuda, error, estilo, limpiable, animar = true, ...props }: TextInputProps & {
+  /** Para poner el cursor desde afuera (pasa directo al TextInput). */
+  ref?: Ref<ComponentRef<typeof TextInput>>;
   etiqueta: string;
   ayuda?: string;
   /** Lo escrito no sirve: se muestra en rojo en lugar de la ayuda y se anuncia. */

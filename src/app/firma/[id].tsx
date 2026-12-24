@@ -341,6 +341,7 @@ export default function Parciales() {
       <FormEvaluacion
         visible={editando != null}
         evaluacion={editando === 'nueva' ? null : editando}
+        evaluaciones={datos.evaluacionesDb}
         tipoNuevo={tipoNuevo}
         onCerrar={() => setEditando(null)}
         onGuardado={() => {

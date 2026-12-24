@@ -4,10 +4,13 @@
  * Regu el semestre del llamado (normal u opuesto) y el llamado que usó. Se usa
  * en la pestaña Parciales de la materia y en la pantalla de Parciales.
  */
-import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Keyboard, Text, View, type TextInput } from 'react-native';
 import { confirmarAccion } from '../lib/confirmar';
 import { cargarFinales, guardarParcial, borrarParcial, nuevoId, tipoEvaluacion, type NuevaEvaluacion, type TipoEvaluacion } from '../datos/academico';
+import { cargarExamenesPasadosDe } from '../datos/agenda';
+import { DIAS_EXAMEN_DE_LA_CURSADA, pendienteDelExamen } from '../lib/como-te-fue';
+import { hoyPy } from '../lib/calendario';
 import { textoError } from '../lib/errores';
 import { esSemestreOpuesto, nombreSemestre, periodoAnterior, periodoDe, periodoSiguiente } from '../lib/finales';
 import { esPredefinida, pareceNota1a5 } from '../lib/firma-carga';
@@ -35,9 +38,15 @@ const TIPOS: { valor: TipoEvaluacion; texto: string; nombre: string }[] = [
   { valor: 'regularizacion', texto: 'Regularización (Regu)', nombre: 'Regularización' },
 ];
 
-export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGuardado, sinRecuperatorio, otrasRecuRegu, cursaOpuesto, tipoNuevo, permiteFalte, nivel, antesDeGuardar }: {
+const ESPERA_TECLADO_MS = 400;
+
+export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, materiaId, onCerrar, onGuardado, sinRecuperatorio, otrasRecuRegu, cursaOpuesto, tipoNuevo, permiteFalte, nivel, antesDeGuardar }: {
   /** Nivel de la materia: con él, normal u opuesto sale del semestre elegido. */
   nivel?: number | null;
+  /** Todas las de la materia, para saber a cuál corresponde un examen de la agenda que ya pasó. */
+  evaluaciones: readonly EvaluacionDb[];
+  /** Se abre para cargar la nota ("¿Cómo te fue?"): arranca en "Sí, tengo la nota". */
+  conNota?: boolean;
   visible: boolean; evaluacion: EvaluacionDb | null; materiaId: string; onCerrar: () => void;
   /** `falto`: marcó que faltó a un parcial (el que sigue es cargar la Regu). */
   onGuardado: (opciones?: { falto?: boolean }) => void;
@@ -82,10 +91,22 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
   // ID estable mientras el formulario está abierto: si se corta la red y se
   // reintenta, se actualiza la misma evaluación en vez de crear otra.
   const idEstable = useRef('');
+  // Exámenes de esta materia que ya pasaron en la agenda. Es un extra: si no cargan, el formulario abre como siempre.
+  const examenesPasados = useRef<string[]>([]);
+  useEffect(() => {
+    let vivo = true;
+    examenesPasados.current = [];
+    cargarExamenesPasadosDe(materiaId, DIAS_EXAMEN_DE_LA_CURSADA).then((t) => { if (vivo) examenesPasados.current = t; }).catch(() => {});
+    return () => { vivo = false; };
+  }, [materiaId]);
+  const campoNota = useRef<ComponentRef<typeof TextInput>>(null);
 
   useEffect(() => {
     if (!visible) return;
     const e = evaluacion;
+    // Sin nota y con la fecha ya pasada: arranca listo para escribirla.
+    const listaParaNota = !!e && !e.rendida && !e.falto
+      && (conNota || (e.fecha ? e.fecha.slice(0, 10) < hoyPy() : examenesPasados.current.some((t) => pendienteDelExamen(t, evaluaciones)?.id === e.id)));
     idEstable.current = e && !esPredefinida(e) ? e.id : nuevoId();
     setNombre(e?.nombre ?? TIPOS.find((x) => x.valor === tipoNuevo)?.nombre ?? '');
     setTipo(e ? (tipoEvaluacion(e) === 'tp' ? 'parcial' : tipoEvaluacion(e)) : tipoNuevo ?? 'parcial');
@@ -93,7 +114,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
     setPorcentaje(e?.porcentaje != null ? String(Number(e.porcentaje)) : '');
     setObtenido(e?.puntaje_obtenido != null ? String(Number(e.puntaje_obtenido)) : '');
     setTotal(e?.puntaje_total != null ? String(Number(e.puntaje_total)) : '');
-    setRendida(e && !e.rendida ? (e.falto && permiteFalte ? 'falte' : 'no') : 'si');
+    setRendida(e && !e.rendida ? (e.falto && permiteFalte ? 'falte' : listaParaNota ? 'si' : 'no') : 'si');
     setError(null);
     setPreguntandoNota(false);
     setPeriodo(periodoDe());
@@ -114,8 +135,11 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
         setOpuesto(!!usado.semestre_opuesto);
       })
       .catch(() => vivo && setFinalesLeidos(true));
+    // El teclado se abre cuando la hoja terminó de subir: antes, en Android, a veces no aparece.
+    const espera = listaParaNota ? setTimeout(() => campoNota.current?.focus(), ESPERA_TECLADO_MS) : undefined;
     return () => {
       vivo = false;
+      if (espera) clearTimeout(espera);
     };
   }, [visible, evaluacion, materiaId, cursaOpuesto, tipoNuevo]);
 
@@ -284,10 +308,10 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
       {rendida === 'si' && (
         <>
           {modo === 'porcentaje' ? (
-            <Campo etiqueta="Sacaste (%)" value={porcentaje} onChangeText={setPorcentaje} keyboardType="decimal-pad" placeholder="Ej. 72" estilo={{ marginBottom: espacio.xs }} />
+            <Campo ref={campoNota} etiqueta="Sacaste (%)" value={porcentaje} onChangeText={setPorcentaje} keyboardType="decimal-pad" placeholder="Ej. 72" estilo={{ marginBottom: espacio.xs }} />
           ) : (
             <View style={{ flexDirection: 'row', gap: espacio.m }}>
-              <Campo etiqueta="Puntos que sacaste" value={obtenido} onChangeText={setObtenido} keyboardType="decimal-pad" placeholder="Ej. 36" estilo={{ flex: 1, marginBottom: espacio.xs }} />
+              <Campo ref={campoNota} etiqueta="Puntos que sacaste" value={obtenido} onChangeText={setObtenido} keyboardType="decimal-pad" placeholder="Ej. 36" estilo={{ flex: 1, marginBottom: espacio.xs }} />
               <Campo etiqueta="De un total de" value={total} onChangeText={setTotal} keyboardType="decimal-pad" placeholder="Ej. 50" estilo={{ flex: 1, marginBottom: espacio.xs }} />
             </View>
           )}

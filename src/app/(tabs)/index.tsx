@@ -15,7 +15,7 @@ import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usa
 import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diaSemanaHoy, diasHasta, fechaCorta, hora, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
 import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
-import { destacados, hoyPy, type EventoCalendario } from '../../lib/calendario';
+import { destacados, diaLibre, hoyPy, soloDiasLibres, textoDiaLibre, type EventoCalendario } from '../../lib/calendario';
 import { FilaCalendario } from '../../components/calendario';
 import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
@@ -88,7 +88,7 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
   const hoy = diaSemanaHoy();
   // Firmas guardadas que las notas no respaldan: la app las muestra como cursando (N-B9).
   const firmasSinRespaldo = malla ? [...malla.estados].filter(([, e]) => e.avisoFirmaSinRespaldo).map(([id]) => id) : [];
-  return { progreso, firmas, firmasSinRespaldo, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
+  return { progreso, firmas, firmasSinRespaldo, facultad: destacados(calendario, hoyPy(), 3), diasLibres: soloDiasLibres(calendario), clasesHoy: agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
 }
 
 type DatosInicio = Awaited<ReturnType<typeof cargar>> & { /** Se armó con lo guardado y no había avisos guardados. */ faltanAvisos?: boolean };
@@ -100,6 +100,8 @@ export default function Inicio() {
   const { vistos, marcarVisto } = useExamenesVistos(sesion?.user.id);
   const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos<DatosInicio>(() => cargar(perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases], { cache: `inicio:${perfil?.plan_id}`, respaldo: () => armarConGuardado(perfil?.plan_id) });
   const preguntas = useMemo(() => (datos && vistos ? preguntasDeNota(datos.examenes ?? [], datos.notas ?? new Map(), vistos) : []), [datos, vistos]);
+  // Se calcula al mostrarlo: con lo guardado de ayer, sin internet, no tiene que decir el feriado de ayer.
+  const libreHoy = diaLibre(datos?.diasLibres ?? [], hoyPy());
   const primerNombre = perfil?.nombre?.split(' ')[0];
   const f = new Date();
   const fecha = `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`;
@@ -164,7 +166,7 @@ export default function Inicio() {
       <Seccion icono="calendar-outline" accion={{ texto: 'Horario', onPress: () => router.navigate('/agenda') }}>{textoApp('inicio.hoy')}</Seccion>
       {cargando && !datos ? (
         <Esqueleto alto={84} estilo={{ borderRadius: radio.l }} />
-      ) : datos?.clasesHoy.length ? (
+      ) : datos?.clasesHoy.length && !libreHoy ? (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {datos.clasesHoy.map((h, i) => (
             <Pressable
@@ -195,7 +197,7 @@ export default function Inicio() {
         <Tarjeta variante="celeste">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
             <Ionicons name="cafe-outline" size={22} color={colores.marino} />
-            <Text style={[s.cuerpo, { flex: 1 }]}>Hoy no tenés clases cargadas.</Text>
+            <Text style={[s.cuerpo, { flex: 1 }]}>{libreHoy ? `${textoDiaLibre(libreHoy)}. Hoy no hay clases.` : 'Hoy no tenés clases cargadas.'}</Text>
           </View>
         </Tarjeta>
       )}
@@ -214,7 +216,7 @@ export default function Inicio() {
                     texto="Cargar nota"
                     icono="create-outline"
                     compacto
-                    onPress={() => router.push(`/materia/${p.materiaId}`)}
+                    onPress={() => router.push({ pathname: '/materia/[id]', params: { id: p.materiaId, nota: p.titulo } })}
                   />
                   <Boton texto="Ya la cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
                 </View>

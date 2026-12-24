@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { GUIA_TRAMITES_FCQ } from '../../datos/guia-tramites-fcq.ts';
-import { aFormulario, agruparPorCategoria, esHttps, CATEGORIAS_TRAMITE, filtrarTramites, lineas, mencionaPeriodoSinDia, normalizar, plazoVencido, sqlSemilla, validarTramite } from '../tramites.ts';
+import { aFormulario, agruparPorCategoria, esHttps, CATEGORIAS_TRAMITE, filtrarTramites, lineas, mencionaPeriodoSinDia, normalizar, PALABRAS_DE_ESTUDIANTE, plazoVencido, sqlSemilla, validarTramite } from '../tramites.ts';
 
 const migracion = readFileSync(new URL('../../../supabase/migrations/20261122190000_guia_tramites.sql', import.meta.url), 'utf8');
 
@@ -134,4 +134,31 @@ test('plazoVencido: la guía de trámites cargada hoy tiene plazos vencidos y ot
   // Inscripción a finales: sus fechas no van en orden y nombra el tercer período sin día, así que no se afirma que venció.
   const finales = GUIA_TRAMITES_FCQ.find((t) => t.nombre === 'Inscripción a exámenes finales')!;
   assert.deepEqual([plazoVencido(finales.plazo, hoy), mencionaPeriodoSinDia(finales.plazo)], [false, true]);
+});
+
+test('busca con palabras de estudiante', () => {
+  const claves = (q: string) => filtrarTramites(GUIA_TRAMITES_FCQ, q).map((t) => t.clave);
+  const casos: [string, string][] = [
+    ['anotarme', 'matriculacion'], ['anotarme a un final', 'inscripcion-finales'], ['dejar materia', 'desmatriculacion'],
+    ['falté a un parcial', 'regularizacion'], ['me enfermé', 'justificacion-ausencia'], ['reposo', 'justificacion-ausencia'],
+    ['pagar', 'pago-aranceles'], ['¿Cuánto cuesta?', 'pago-aranceles'], ['cuánto cuesta un certificado', 'certificado-estudios'],
+    ['cambiarme de carrera', 'traslado-carrera'],
+  ];
+  for (const [q, clave] of casos) assert.ok(claves(q).includes(clave), `${q}: ${claves(q).join(', ') || 'nada'}`);
+  // Lo que ya andaba sigue igual.
+  for (const [q, clave] of [['certificado', 'certificado-estudios'], ['beca', 'beca-rectorado'], ['recu', 'recuperatorio'], ['dar de baja una materia', 'desmatriculacion']]) assert.ok(claves(q).includes(clave), q);
+});
+
+test('las palabras de estudiante no traen cualquier cosa', () => {
+  const claves = (q: string) => filtrarTramites(GUIA_TRAMITES_FCQ, q).map((t) => t.clave);
+  // "nota" no es "anotarme", y no se inventa un trámite que la guía no tiene.
+  assert.ok(!claves('nota').includes('matriculacion'));
+  assert.deepEqual(claves('ealu'), []);
+  assert.deepEqual(claves('me gusta'), []);
+  // Con todas las palabras: una sola que no está alcanza para no mostrarlo.
+  assert.ok(!claves('reposo certificado xyz').length);
+  for (const clave of Object.keys(PALABRAS_DE_ESTUDIANTE)) assert.ok(GUIA_TRAMITES_FCQ.some((t) => t.clave === clave), `sin trámite: ${clave}`);
+  for (const p of Object.values(PALABRAS_DE_ESTUDIANTE)) assert.equal(p, normalizar(p), 'van sin tildes ni mayúsculas');
+  // Uno que agregó el CEQ, sin clave, se busca por su propio texto.
+  assert.equal(filtrarTramites([{ ...GUIA_TRAMITES_FCQ[0], clave: null }], 'anotarme').length, 0);
 });
