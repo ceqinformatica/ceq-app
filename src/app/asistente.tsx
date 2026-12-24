@@ -21,6 +21,7 @@ import { conLimite } from '../lib/reintento';
 import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
 import { textoClasesHoy, textoProximoExamen } from '../lib/curie-agenda';
 import { cargarDatosCarrera } from '../datos/curie-datos';
+import { historialParaIa, perfilParaIa } from '../lib/curie-charla';
 import { frasePorMateria, preguntaPersonal, resumenAcademico, textoMateriasCursando } from '../lib/curie-datos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -50,6 +51,7 @@ export default function Asistente() {
   const posiciones = useRef<Record<number, number>>({});
   const contador = useRef(1);
   const ultimoId = useRef(0);
+  const perfilIa = useRef<{ plan: string; texto: string | null } | null>(null);
   const ocupado = useRef(false);
   const ultimaPregunta = useRef<string | null>(null);
 
@@ -218,7 +220,16 @@ export default function Asistente() {
           }
         }
       }
-      const r = await preguntarAlAsistente(contextual, contexto);
+      // Carrera y plan (por nombre) y los últimos mensajes de la charla, para entender la pregunta. Si no se pueden leer, se pregunta igual.
+      let perfilTxt: string | null = null;
+      if (perfil?.plan_id) {
+        if (perfilIa.current?.plan !== perfil.plan_id) {
+          const d = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 5000).catch(() => null);
+          perfilIa.current = d ? { plan: perfil.plan_id, texto: perfilParaIa(d.carrera, d.plan) } : null;
+        }
+        perfilTxt = perfilIa.current?.texto ?? null;
+      }
+      const r = await preguntarAlAsistente(contextual, contexto, { perfil: perfilTxt, historial: historialParaIa(mensajes.slice(1)) });
       // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.
       if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {

@@ -4,14 +4,15 @@
  * lee y edita los documentos con los que responde y sus ajustes (RLS: solo admin).
  */
 import { lanzar } from '../lib/errores';
+import type { TurnoCharla } from '../lib/curie-charla';
 import { conLimite } from '../lib/reintento';
 import { leerRespuesta, type AjustesAsistenteNuevos, type DocumentoNuevo, type RespuestaAsistente } from '../lib/asistente';
 import { supabase } from '../lib/supabase';
 import type { AsistenteAjustesDb, AsistenteDocumentoDb } from '../lib/tipos-db';
 import { esperar, MODO_DEMO } from './demo';
 
-/** `contexto`: resumen de las materias de la persona (sin nombre ni cédula), solo si la pregunta es sobre su situación. */
-export async function preguntarAlAsistente(pregunta: string, contexto?: string | null): Promise<RespuestaAsistente> {
+/** `contexto`: resumen de las materias de la persona (sin nombre ni cédula), solo si la pregunta es sobre su situación. `charla`: carrera y plan de la persona y los últimos mensajes de la conversación, para entender la pregunta. */
+export async function preguntarAlAsistente(pregunta: string, contexto?: string | null, charla?: { perfil?: string | null; historial?: TurnoCharla[] }): Promise<RespuestaAsistente> {
   if (MODO_DEMO) {
     await esperar(600);
     // Solo en la demo: una pregunta sobre cambio de plan se contesta sin IA, para ver cómo se muestran los textos citados.
@@ -30,7 +31,7 @@ export async function preguntarAlAsistente(pregunta: string, contexto?: string |
       fuentes: [{ n: 1, titulo: 'Régimen Académico FCQ (Res. CSU 0108-00-2024)', url: 'https://www.qui.una.py/', texto: 'Parciales — Art. 35, 40, 41. Puede faltar a 1 parcial teórico sin justificar y rinde "regularización".' }],
     };
   }
-  const { data, error } = await conLimite(supabase.functions.invoke('preguntar-reglamento', { body: contexto ? { pregunta, contexto } : { pregunta } }), 45000);
+  const { data, error } = await conLimite(supabase.functions.invoke('preguntar-reglamento', { body: { pregunta, ...(contexto ? { contexto } : {}), ...(charla?.perfil ? { perfil: charla.perfil } : {}), ...(charla?.historial?.length ? { historial: charla.historial } : {}) } }), 45000);
   if (error) {
     // Un 400 trae el motivo en el cuerpo (pregunta muy corta o larga).
     const ctx = (error as { context?: unknown }).context;
