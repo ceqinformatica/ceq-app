@@ -41,8 +41,8 @@ test('en modo parcial se saca solo una oración sin cita, sin cifras ni marcas n
   );
   assert.equal(
     validarRespuesta('Podés faltar a 1 parcial teórico sin justificar [1]. La universidad ofrece becas especiales. Confirmá tu caso en Secretaría Académica.', PASAJES, P),
-    'Podés faltar a 1 parcial teórico sin justificar [1]. Confirmá tu caso en Secretaría Académica.',
-    'si ya cierra derivando, no se repite el aviso',
+    `Podés faltar a 1 parcial teórico sin justificar [1]. Confirmá tu caso en Secretaría Académica. ${AV}`,
+    'aunque cierre derivando, se avisa que se sacó algo',
   );
   assert.equal(validarRespuesta('Podés faltar a 5 parciales. También hay multa de 100.000 Gs. Ver [1].', PASAJES, P), null, 'se sacan más de las que quedan');
 });

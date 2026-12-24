@@ -10,12 +10,12 @@ const NUMERO = /\d+(?:[.,]\d+)*/g;
 const PALABRAS_NUMERO = /\b(cero|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|mil|primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|mitad|doble|triple)\b/i;
 const ABREVIATURAS = /\b(Arts?|Res|Resol|inc|incs|N[º°]|n[º°]|núm|pág|etc|ej|Sr|Sra|Dr|Dra|Lic|Ing)\./g;
 /** Marcas normativas (deber, requisito, límite, condición, negación, excepción): una oración sin cita que las tenga NO se saca nunca. Sin tildes y en minúscula. */
-const NORMATIVO = /\b(tene[sr]?|tienen?|debes?|deben|deber|hace[n]? falta|necesit\w*|requisit\w*|requier\w*|oblig\w*|solo|solamente|unicamente|si|hasta|antes|hay que|exig\w*|exclusiv\w*|exclu\w*|derog\w*|vari\w*|depend\w*|correspond\w*|despues|salvo|excepto|excepcion\w*|no|ni|nunca|jamas|sin|tampoco|ningun\w*|prohib\w*|perd\w*|pierd\w*|fuera|plazo|venc\w*|minim\w*|maxim\w*|menos|cuando|mientras|siempre|todos?|todas?|cada|alcanza\w*|basta\w*|suficiente|habilit\w*|permit\w*|podes|puedes?|pueden)\b/;
+const NORMATIVO = /\b(tene[sr]?|tienen?|debes?|deben|deber|hace[n]? falta|necesit\w*|requisit\w*|requier\w*|oblig\w*|solo|solamente|unicamente|si|hasta|antes|hay que|afuera|aplica\w*|rige\w*|rigen|exig\w*|exclusiv\w*|exclu\w*|derog\w*|vari\w*|depend\w*|correspond\w*|despues|salvo|excepto|excepcion\w*|no|ni|nunca|jamas|sin|tampoco|ningun\w*|prohib\w*|perd\w*|pierd\w*|fuera|plazo|venc\w*|minim\w*|maxim\w*|menos|cuando|mientras|siempre|todos?|todas?|cada|alcanza\w*|basta\w*|suficiente|habilit\w*|permit\w*|podes|puedes?|pueden)\b/;
 /** Cortesías sin contenido: se pueden sacar aunque no tengan cita. */
 const CORTESIA = /^(espero que|cualquier duda|si (tenes|tienes|necesitas|queres|quieres) (mas|otra|alguna)|avisame|suerte|exitos|saludos|de nada|con gusto|hola|buen[ao]s)/;
 /** Oraciones que se apoyan en la anterior: si antes se sacó una, estas quedan sin sentido (se mira todas las que siguen). */
 const DEPENDE = /^(?:y|e|salvo|excepto|a menos que|pero|aunque|sin embargo|en cambio|por otro lado|ahora bien|solo si|este|esta|esto|eso|ese|esa|esos|esas|estos|estas|el mismo|la misma|lo mismo|su|sus|en ella|en el|para eso|para este|para esto|se la|se lo|aquel\w*|ambos|ambas|ellos|ellas|en ese caso|en tal caso|en ambos casos|en esos casos|con eso|con todo eso|con esto|por eso|por lo tanto|entonces|ademas|tambien|asimismo|igualmente|asi|dicho|dicha|dichos|dichas|de lo contrario|caso contrario|si no|quienes|ahi|alli|aca)(?![\p{L}\p{N}])/iu;
-const CIERRE_FIJO = /^eso no figura en los textos cargados/;
+const CIERRE_FIJO = /^eso no figura en los textos cargados, confirmalo en secretaria academica\.?$/;
 const AVISO_PARCIAL = 'Saqué lo que no pude comprobar en los textos oficiales: confirmá lo demás en Secretaría Académica.';
 const DERIVACION = /\b(consult|confirm|escrib|acerc|pregunt|comunic|recurr|contact)\w*\b[^.]*\b(Secretar[ií]a|CEQ|Direcci[oó]n|Centro de Estudiantes|facultad)/i;
 
@@ -110,5 +110,5 @@ export function validarRespuesta(crudo: string, pasajes: string[], opciones: { p
   // Tiene que quedar algo con contenido citado, y más de lo que se sacó.
   if (!buenas.some((o) => /[\[【]/.test(o)) || sacadas > buenas.length) return null;
   const resultado = buenas.join(' ');
-  return DERIVACION.test(buenas[buenas.length - 1] ?? '') ? resultado : `${resultado} ${AVISO_PARCIAL}`;
+  return `${resultado} ${AVISO_PARCIAL}`;
 }

@@ -23,7 +23,7 @@ $r$;
   v_cal boolean;
 $r$;
   v_int_ref constant text := $r$  select coalesce(array_agg(distinct m[1]), '{}') into v_anios$r$;
-  v_int_new constant text := $r$  v_cal := v_nq ~ '(calendario|fecha|cuando|inscripci|feriado|asueto|vacar|vacacion|receso|periodo|inicio de clases|fin de clases|comienz|empiez|termin|plazo|vence|cierre|proxim)';
+  v_int_new constant text := $r$  v_cal := v_nq ~ '\m(calendario|fecha|cuando|inscripci|feriado|asueto|vacar|vacacion|receso|periodo|inicio de clases|fin de clases|comienz|empiez|termin|plazo|vence|cierre|proxim)';
   select coalesce(array_agg(distinct m[1]), '{}') into v_anios$r$;
   v_bloque_ref constant text := $r$    union all
     -- Plan de estudios: materias, nivel y correlativas$r$;
@@ -38,7 +38,7 @@ $r$;
       null::uuid, 'cal', 0
     from (select c0.*, row_number() over (partition by c0.categoria order by c0.desde, c0.hasta) as rn
           from public.calendario_academico c0
-          where v_cal and c0.hasta >= (now() at time zone 'America/Asuncion')::date) c where c.rn <= 3
+          where v_cal and (c0.categoria <> 'horarios' or v_nq ~ '(horario|anteproyecto)') and c0.hasta >= (now() at time zone 'America/Asuncion')::date) c where c.rn <= 3
     union all
     -- Plan de estudios: materias, nivel y correlativas$r$;
   v_ord_ref constant text := $r$  order by y.pri desc, y.na desc, y.n desc, y.nt desc, y.r desc$r$;
