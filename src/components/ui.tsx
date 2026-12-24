@@ -375,11 +375,14 @@ export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.m
     </>
   );
   const estilo = s.fila;
-  if (!onPress) return <View style={estilo}>{cuerpo}</View>;
+  // Las filas que aparecen al cambiar algo (un interruptor, un filtro) entran con un fundido corto.
+  if (!onPress) return <Aparecer distancia={0}><View style={estilo}>{cuerpo}</View></Aparecer>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={titulo} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
-      {cuerpo}
-    </Pressable>
+    <Aparecer distancia={0}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={titulo} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
+        {cuerpo}
+      </Pressable>
+    </Aparecer>
   );
 }
 
@@ -486,7 +489,7 @@ export function Campo({ etiqueta, ayuda, error, estilo, limpiable, ...props }: T
   const [foco, setFoco] = useState(false);
   const conX = !!limpiable && !!props.value && !props.multiline;
   return (
-    <View style={[{ marginBottom: espacio.m }, estilo]}>
+    <Aparecer distancia={0} estilo={[{ marginBottom: espacio.m }, estilo]}>
       <Text style={s.etiqueta}>{etiqueta}</Text>
       <View>
         <TextInput
@@ -516,7 +519,7 @@ export function Campo({ etiqueta, ayuda, error, estilo, limpiable, ...props }: T
           <Text style={[s.filaDetalle, { color: colores.rojo, flex: 1 }]}>{error}</Text>
         </View>
       ) : ayuda ? <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{ayuda}</Text> : null}
-    </View>
+    </Aparecer>
   );
 }
 
