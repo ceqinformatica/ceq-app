@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentRef } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { animarCambio } from '../../components/movimiento';
 import { FichaMateria, nombreNivel, nota, type EstadoVisual } from '../../components/academico';
 import { useDisposicion } from '../../components/disposicion';
 import { AnilloProgreso, BarraProgreso } from '../../components/graficos';
@@ -447,7 +446,7 @@ export default function Carrera() {
             <>
               <View style={{flexDirection:'row',gap:10,marginBottom:6}}>
                 <Boton texto="Importar EALU" compacto variante="suave" icono="download-outline" estilo={{flex:1}} onPress={()=>router.push('/extracto')}/>
-                <Boton texto={gestion?'Listo':'Gestionar'} compacto variante="suave" icono="options-outline" estilo={{flex:1}} onPress={()=>{animarCambio();setGestion(v=>!v);}}/>
+                <Boton texto={gestion?'Listo':'Gestionar'} compacto variante="suave" icono="options-outline" estilo={{flex:1}} onPress={()=>setGestion(v=>!v)}/>
               </View>
               {gestion && <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop:8 }}>
                 {/* Mismo orden que el recorrido y los primeros pasos de Inicio: sin aprobadas cargadas, "las que curso" casi no deja elegir nada (IDIOTA D). */}

@@ -77,7 +77,7 @@ export default function Homologaciones() {
             <EstadoVacio icono="search-outline" titulo="No encontramos esa materia" texto="Probá con otra palabra. Solo figuran las materias que la facultad reconoce." />
           ) : (
             grupos.map((g) => (
-              <View key={g.clave}>
+              <View key={`${carrera}|${g.clave}`}>
                 <Seccion>{`${tituloGrupo(tipo, g.origen, g.destino)} (${g.filas.length})`}</Seccion>
                 <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
                   {g.filas.map((f, i) => {

@@ -16,7 +16,7 @@ import { funcionActiva } from '../lib/ajustes-app';
 import { IconoCurie } from './IconoCurie';
 import { ObjetivoRecorrido } from './ObjetivoRecorrido';
 import { esPestana, ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
-import { animarCambio, Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
+import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
 import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 
@@ -548,7 +548,7 @@ export function Chip({ texto: t, elegido, onPress, icono, etiqueta }: {
   const { escala, onPressIn, onPressOut } = usePresion(0.94);
   return (
     <PressableAnimado
-      onPress={onPress ? () => { vibrar(); animarCambio(); onPress(); } : undefined}
+      onPress={onPress ? () => { vibrar(); onPress(); } : undefined}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       disabled={!onPress}
@@ -609,7 +609,7 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, deshab
           <Pressable key={o.valor} onLayout={({ nativeEvent: { layout: { x, width } } }) => {
             setMedidas(prev => prev[o.valor]?.x === x && prev[o.valor]?.width === width
               ? prev : { ...prev, [o.valor]: { x, width } });
-          }} onPress={apagada ? undefined : () => { if (o.valor !== valor) animarCambio(); onCambio(o.valor); }} disabled={apagada} accessibilityRole="tab" accessibilityState={{ selected: activo, disabled: apagada }} style={({ pressed }) => [s.segmento, activo && !destino && s.segmentoActivo, apagada && { opacity: 0.45 }, pressed && { opacity: 0.65 }]}>
+          }} onPress={apagada ? undefined : () => onCambio(o.valor)} disabled={apagada} accessibilityRole="tab" accessibilityState={{ selected: activo, disabled: apagada }} style={({ pressed }) => [s.segmento, activo && !destino && s.segmentoActivo, apagada && { opacity: 0.45 }, pressed && { opacity: 0.65 }]}>
             <Text style={[s.segmentoTexto, activo && { color: colores.marino, fontFamily: fuentes.bold }]}>{o.texto}</Text>
           </Pressable>
         );
