@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { areasDe, BUZON_FACULTAD, buscarContactos, contactosDe, gruposConContactos, nombresDeSeccion, seccionesDe, datosContactos, enlaceValido, fijarContactos, validarBuzon, validarContacto } from '../contactos.ts';
+import { areasDe, BUZON_FACULTAD, buscarContactos, celularParaWhatsApp, contactosDe, enlacesDe, gruposConContactos, nombresDeSeccion, seccionesDe, datosContactos, enlaceValido, fijarContactos, validarBuzon, validarContacto } from '../contactos.ts';
 import { fijarTextos } from '../textos-app.ts';
 
 test('sin nada guardado solo está el buzón oficial y ningún contacto', () => {
@@ -108,4 +108,37 @@ test('los que no tienen sección se juntan con la sección que se llama igual, s
   assert.deepEqual(areasDe(datosContactos(), 'ceq').map((a) => a.titulo), ['Comisión Directiva']);
   assert.deepEqual(areasDe(datosContactos(), 'repres'), []);
   fijarTextos([]);
+});
+
+test('WhatsApp sale del celular paraguayo, escrito como sea, y no de otros números', () => {
+  for (const t of ['0981 000 001', '0981-000-001', '(0981) 000 001', '981000001', '+595 981 000 001', '595981000001', '00595981000001', '+595 0981 000 001']) assert.equal(celularParaWhatsApp(t), '595981000001', t);
+  for (const t of ['', '021 585 562', '(021) 729 0030', '+595 21 585562', '0981 000 00', '0981 000 0011', '+54 9 11 5555 4444', '+55 981 000 001', '*123']) assert.equal(celularParaWhatsApp(t), null, t);
+});
+
+test('un solo botón de WhatsApp: manda el enlace cargado y los demás enlaces van aparte', () => {
+  const con = (telefono: string, enlace: string) => {
+    const r = validarContacto({ grupo: 'ceq', nombre: 'Ana', telefono, enlace, correo: 'a@b.co' });
+    assert.ok('contacto' in r);
+    return enlacesDe(r.contacto);
+  };
+  assert.deepEqual(con('0981 000 001', ''), { whatsapp: 'https://wa.me/595981000001', otro: null });
+  assert.deepEqual(con('0981 000 001', 'https://wa.me/595982000002'), { whatsapp: 'https://wa.me/595982000002', otro: null });
+  assert.deepEqual(con('', 'https://api.whatsapp.com/send?phone=595982000002'), { whatsapp: 'https://api.whatsapp.com/send?phone=595982000002', otro: null });
+  assert.deepEqual(con('0981 000 001', 'https://instagram.com/ana'), { whatsapp: 'https://wa.me/595981000001', otro: 'https://instagram.com/ana' });
+  assert.deepEqual(con('0981 000 001', 'https://chat.whatsapp.com/abc'), { whatsapp: 'https://wa.me/595981000001', otro: 'https://chat.whatsapp.com/abc' });
+  assert.deepEqual(con('021 585 562', 'https://wa.me.otro.com/595'), { whatsapp: null, otro: 'https://wa.me.otro.com/595' });
+  assert.deepEqual(con('', ''), { whatsapp: null, otro: null });
+});
+
+test('un enlace de WhatsApp incompleto no tapa el celular', () => {
+  const con = (telefono: string, enlace: string) => {
+    const r = validarContacto({ grupo: 'ceq', nombre: 'Ana', telefono, enlace });
+    assert.ok('contacto' in r);
+    return enlacesDe(r.contacto).whatsapp;
+  };
+  for (const e of ['https://wa.me/', 'https://wa.me', 'https://wa.me/?text=hola', 'https://wa.me/hola', 'https://wa.me/595', 'https://api.whatsapp.com/send', 'https://api.whatsapp.com/send?text=x', 'https://api.whatsapp.com/send?phone=', 'https://api.whatsapp.com/send?text=phone=1']) {
+    assert.equal(con('0981 000 001', e), 'https://wa.me/595981000001', e);
+    assert.equal(con('021 585 562', e), null, e);
+  }
+  for (const e of ['https://wa.me/5491155554444', 'https://wa.me/+595982000002?text=hola', 'https://wa.me/message/ABC123', 'https://api.whatsapp.com/send?phone=595982000002&text=x', 'https://api.whatsapp.com/send/?text=x&phone=%2B595982000002']) assert.equal(con('0981 000 001', e), e, e);
 });

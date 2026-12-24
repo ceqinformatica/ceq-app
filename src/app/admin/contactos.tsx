@@ -156,8 +156,8 @@ export default function ContactosAdmin() {
             <Campo etiqueta="Nombre" value={edicion.c.nombre} onChangeText={(nombre) => setEdicion({ ...edicion, c: { ...edicion.c, nombre } })} maxLength={80} />
             <Campo etiqueta="Cargo (opcional)" value={edicion.c.cargo} onChangeText={(cargo) => setEdicion({ ...edicion, c: { ...edicion.c, cargo } })} maxLength={80} />
             <Campo etiqueta="Correo (opcional)" value={edicion.c.correo} onChangeText={(correo) => setEdicion({ ...edicion, c: { ...edicion.c, correo } })} autoCapitalize="none" keyboardType="email-address" maxLength={120} />
-            <Campo etiqueta="Teléfono (opcional)" value={edicion.c.telefono} onChangeText={(telefono) => setEdicion({ ...edicion, c: { ...edicion.c, telefono } })} keyboardType="phone-pad" maxLength={30} />
-            <Campo etiqueta="Enlace (opcional)" value={edicion.c.enlace} onChangeText={(enlace) => setEdicion({ ...edicion, c: { ...edicion.c, enlace } })} autoCapitalize="none" keyboardType="url" maxLength={300} ayuda="Instagram, WhatsApp u otro; empieza con https://" />
+            <Campo etiqueta="Teléfono (opcional)" value={edicion.c.telefono} onChangeText={(telefono) => setEdicion({ ...edicion, c: { ...edicion.c, telefono } })} keyboardType="phone-pad" maxLength={30} ayuda="Con un celular de Paraguay, la app muestra sola el botón de WhatsApp." />
+            <Campo etiqueta="Enlace (opcional)" value={edicion.c.enlace} onChangeText={(enlace) => setEdicion({ ...edicion, c: { ...edicion.c, enlace } })} autoCapitalize="none" keyboardType="url" maxLength={300} ayuda="Instagram u otro (o WhatsApp si el número no es de Paraguay); empieza con https://" />
             {edicion.indice != null && confirmarQuitar && <Mensaje texto="¿Seguro? Deja de aparecer para todos. Tocá de nuevo para quitarlo." />}
             {edicion.indice != null && <Boton texto={confirmarQuitar ? 'Sí, quitar' : 'Quitar este contacto'} variante="peligro" icono="trash-outline" onPress={quitar} deshabilitado={guardando} />}
           </>

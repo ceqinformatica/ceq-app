@@ -4,7 +4,7 @@ import { Linking, View } from 'react-native';
 import { ICONO_GRUPO } from '../components/ContactosCeq';
 import { BarraSuperior, Boton, Campo, EstadoVacio, Fila, Hoja, Mensaje, Pantalla, Seccion, Segmentado, Tarjeta } from '../components/ui';
 import {
-  areaDe, areasDe, buscarContactos, contactosDe, cuantosContactos, datosContactos, gruposConContactos, NOMBRE_CORTO_GRUPO, telefonoParaLlamar,
+  areaDe, areasDe, buscarContactos, contactosDe, cuantosContactos, datosContactos, enlacesDe, gruposConContactos, NOMBRE_CORTO_GRUPO, telefonoParaLlamar,
   TITULO_GRUPO, type Contacto, type GrupoContacto,
 } from '../lib/contactos';
 import { espacio } from '../tema';
@@ -32,6 +32,7 @@ export default function Contactos() {
     Linking.openURL(url).catch(() => setError('No se pudo abrir en este celular.'));
   };
 
+  const { whatsapp, otro } = persona ? enlacesDe(persona) : { whatsapp: null, otro: null };
   const buscando = busqueda.trim().length > 0;
   const encontrados = buscando ? buscarContactos(datos, busqueda) : [];
   const areas = grupo ? areasDe(datos, grupo) : [];
@@ -116,7 +117,8 @@ export default function Contactos() {
             <Mensaje texto={[persona.cargo, areaDe(persona)].filter(Boolean).join(' - ')} tipo="info" />
             {!!persona.correo && <Boton texto={`Escribir a ${persona.correo}`} icono="mail-outline" onPress={() => abrir(`mailto:${persona.correo}`)} />}
             {!!persona.telefono && <Boton texto={`Llamar al ${persona.telefono}`} icono="call-outline" variante="secundario" onPress={() => abrir(`tel:${telefonoParaLlamar(persona.telefono)}`)} />}
-            {!!persona.enlace && <Boton texto="Abrir enlace" icono="open-outline" variante="secundario" onPress={() => abrir(persona.enlace)} />}
+            {whatsapp && <Boton texto="Escribir por WhatsApp" icono="logo-whatsapp" variante="secundario" onPress={() => abrir(whatsapp)} />}
+            {otro && <Boton texto="Abrir enlace" icono="open-outline" variante="secundario" onPress={() => abrir(otro)} />}
             <Mensaje texto={error} />
           </>
         )}
