@@ -46,7 +46,7 @@ export function isoDeTexto(t: string): string | null {
 export function problemaVencimiento(vence: string | null, ahora = new Date()): string | null {
   if (!vence) return 'Elegí el vencimiento que figura en tu carnet.';
   const hoy = hoyPy(ahora);
-  if (vence < hoy) return 'Tu carnet está vencido. Renovalo en la sede del CEQ para tener el carnet digital.';
+  if (valeHastaSinCalendario(vence) < hoy) return 'Tu carnet está vencido. Renovalo en la sede del CEQ para tener el carnet digital.';
   // Igual que la base: hasta 6 años desde hoy.
   if (vence > sumarAnios(hoy, ANIOS_MAXIMO_CARNET)) return 'Ese vencimiento no parece correcto. Revisá la fecha que figura en tu carnet.';
   return null;
@@ -79,17 +79,24 @@ export function formatearCi(ci: string) {
 /** Fecha de hoy en Paraguay como AAAA-MM-DD (la misma de calendario.ts: una sola definición del huso). */
 export { hoyPy };
 
-export function estadoCarnet(socio: { activo?: boolean | null; vigente_hasta: string | null }, ahora = new Date()): EstadoCarnet {
+/**
+ * Lo que hace falta para saber hasta cuándo vale un carnet. `vale_hasta` lo calcula la base con el
+ * calendario académico; falta en las solicitudes, en el modo demo y en lo guardado por una versión anterior.
+ */
+export type VigenciaCarnet = { vigente_hasta: string | null; vale_hasta?: string | null };
+
+export function estadoCarnet(socio: VigenciaCarnet & { activo?: boolean | null }, ahora = new Date()): EstadoCarnet {
   if (socio.activo === false) return 'inactivo';
-  if (socio.vigente_hasta && socio.vigente_hasta < hoyPy(ahora)) return 'vencido';
+  const hasta = valeHasta(socio);
+  if (hasta && hasta < hoyPy(ahora)) return 'vencido';
   return 'vigente';
 }
 
 /**
  * El carnet vence por semestre, no en una fecha exacta: "1.er semestre 2027",
  * "2.º semestre 2028". En la base se guarda como el último día del semestre
- * (31/07 para el 1.º y 31/12 para el 2.º), así las reglas de vencido y
- * vigente siguen funcionando con fechas.
+ * (31/07 para el 1.º y 31/12 para el 2.º). Esa fecha dice qué semestre es, no
+ * cuándo deja de valer: el carnet vence al empezar el semestre siguiente (ver valeHasta).
  */
 export type Semestre = { semestre: 1 | 2; anio: number };
 
@@ -104,10 +111,47 @@ export function semestreDe(iso: string): Semestre {
   return { semestre: m <= 7 ? 1 : 2, anio: a };
 }
 
+/**
+ * Último día en que vale un carnet si no se conoce el inicio de clases del semestre siguiente: fin de
+ * febrero para el del 2.º semestre y 31 de julio para el del 1.º. Es lo mismo que hace carnet_vale_hasta()
+ * en la base mientras esa fecha no esté en el calendario académico.
+ */
+export function valeHastaSinCalendario(iso: string): string {
+  const { semestre, anio } = semestreDe(iso);
+  if (semestre === 1) return `${anio}-07-31`;
+  return new Date(Date.UTC(anio + 1, 2, 0)).toISOString().slice(0, 10);
+}
+
+/** Último día en que vale el carnet (el anterior al inicio de clases del semestre siguiente), o null si no vence. */
+export function valeHasta(socio: VigenciaCarnet): string | null {
+  return socio.vigente_hasta ? (socio.vale_hasta ?? valeHastaSinCalendario(socio.vigente_hasta)) : null;
+}
+
+/** Semestre en curso para el carnet: en enero y febrero, antes de las clases, sigue siendo el 2.º del año anterior. */
+export function semestreEnCurso(hoy: string): Semestre {
+  const s = semestreDe(hoy);
+  return Number(hoy.slice(5, 7)) <= 2 ? { semestre: 2, anio: s.anio - 1 } : s;
+}
+
 /** "1.er semestre 2027". */
 export function textoSemestre(iso: string) {
   const { semestre, anio } = semestreDe(iso);
   return `${semestre === 1 ? '1.er' : '2.º'} semestre ${anio}`;
+}
+
+/** El semestre del carnet ya terminó, pero todavía vale porque no empezaron las clases del siguiente. */
+export function porVencer(socio: VigenciaCarnet, ahora = new Date()): boolean {
+  return !!socio.vigente_hasta && hoyPy(ahora) > finDeSemestre(semestreDe(socio.vigente_hasta)) && estadoCarnet({ ...socio, activo: true }, ahora) === 'vigente';
+}
+
+/**
+ * El vencimiento como se muestra: "2.º semestre 2026". Cuando ese semestre ya terminó y el carnet
+ * sigue valiendo hasta que empiecen las clases, suma la fecha: "2.º semestre 2026 (vale hasta el 01/03/2027)".
+ */
+export function textoVencimiento(socio: VigenciaCarnet, ahora = new Date()): string {
+  if (!socio.vigente_hasta) return '';
+  const texto = textoSemestre(socio.vigente_hasta);
+  return porVencer(socio, ahora) ? `${texto} (vale hasta el ${fechaCorta(valeHasta(socio)!)})` : texto;
 }
 
 /** Suma semestres: 2.º 2026 + 1 = 1.º 2027. */
@@ -123,21 +167,22 @@ export type CuadroCarnet = Semestre & { pasado: boolean };
  * Los 6 cuadritos de la tabla del carnet físico (como máximo 6 semestres). Terminan
  * en el semestre del vencimiento; sin vencimiento (sigue vigente), empiezan en el
  * semestre actual y no se tacha ninguno. Cada semestre que ya pasó sale tachado con una X; el actual y los
- * que vienen quedan vacíos. Con el carnet vencido salen todos tachados.
+ * que vienen quedan vacíos. El último no se tacha mientras el carnet valga; vencido, salen todos tachados.
  */
 export function cuadrosCarnet(
-  socio: { vigente_hasta: string | null; created_at: string },
+  socio: VigenciaCarnet & { created_at: string },
   ahora = new Date(),
 ): CuadroCarnet[] {
-  const actual = semestreDe(hoyPy(ahora));
+  const actual = semestreEnCurso(hoyPy(ahora));
   const inicio = socio.vigente_hasta
     ? sumarSemestres(semestreDe(socio.vigente_hasta), -(SEMESTRES_VIGENCIA - 1))
     : actual;
-  const vencido = socio.vigente_hasta ? socio.vigente_hasta.slice(0, 10) < hoyPy(ahora) : false;
+  const vencido = estadoCarnet({ ...socio, activo: true }, ahora) === 'vencido';
   const indice = (x: Semestre) => x.anio * 2 + (x.semestre - 1);
   return Array.from({ length: SEMESTRES_VIGENCIA }, (_, i) => {
     const sem = sumarSemestres(inicio, i);
-    return { ...sem, pasado: vencido || (!!socio.vigente_hasta && indice(sem) < indice(actual)) };
+    const ultimo = i === SEMESTRES_VIGENCIA - 1;
+    return { ...sem, pasado: vencido || (!!socio.vigente_hasta && !ultimo && indice(sem) < indice(actual)) };
   });
 }
 
@@ -146,12 +191,13 @@ export const SEMESTRES_VIGENCIA = ANIOS_VIGENCIA * 2;
 
 /**
  * Semestres para elegir rápido el vencimiento: el actual y los 6
- * siguientes. Para otra fecha está el selector de fecha.
+ * siguientes, y antes el anterior si todavía vale (en enero y febrero). Para otra
+ * fecha está el selector de fecha.
  */
 export function opcionesSemestre(ahora = new Date()): { texto: string; valor: string }[] {
   const actual = semestreDe(hoyPy(ahora));
   const r: { texto: string; valor: string }[] = [];
-  for (let i = 0; i <= SEMESTRES_VIGENCIA; i++) {
+  for (let i = -1; i <= SEMESTRES_VIGENCIA; i++) {
     const valor = finDeSemestre(sumarSemestres(actual, i));
     if (problemaVencimiento(valor, ahora)) continue;
     r.push({ texto: textoSemestre(valor), valor });

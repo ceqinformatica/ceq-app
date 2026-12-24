@@ -6,7 +6,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, EstadoVacio, Mensaje, Pantalla, s, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { urlFoto, verificarCarnet } from '../datos/socios';
-import { formatearCi, RESULTADO_VERIFICACION, textoSemestre } from '../lib/carnet';
+import { formatearCi, RESULTADO_VERIFICACION, textoVencimiento } from '../lib/carnet';
 import type { VerificacionCarnet } from '../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -134,7 +134,7 @@ function Verificador() {
                 <Text style={[s.filaTitulo, { color: colores.marino }]}>{resultado.nombre}</Text>
                 <Text style={s.filaDetalle}>C.I. {formatearCi(resultado.ci ?? '')}</Text>
                 {resultado.carrera ? <Text style={s.filaDetalle}>{resultado.carrera}</Text> : null}
-                <Text style={s.filaDetalle}>{resultado.vigente_hasta ? `Vence el ${textoSemestre(resultado.vigente_hasta)}` : 'Sin vencimiento'}</Text>
+                <Text style={s.filaDetalle}>{resultado.vigente_hasta ? `Vence el ${textoVencimiento({ vigente_hasta: resultado.vigente_hasta, vale_hasta: resultado.vale_hasta })}` : 'Sin vencimiento'}</Text>
               </View>
             </View>
           )}

@@ -4,9 +4,10 @@ import { View } from 'react-native';
 import { FilaCalendario } from '../../components/calendario';
 import { BarraSuperior, BotonFlotante, Cargando, EstadoVacio, Fila, Mensaje, Pantalla, Seccion, Segmentado, Tarjeta } from '../../components/ui';
 import { useTema } from '../../context/TemaProvider';
-import { cargarCalendario } from '../../datos/calendario';
+import { cargarCalendario, vigenciaCarnetsDelSemestre } from '../../datos/calendario';
 import { usarDatos } from '../../datos/usarDatos';
 import { hoyPy, momento, porMes } from '../../lib/calendario';
+import { fechaCorta } from '../../lib/carnet';
 import { espacio } from '../../tema';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
@@ -15,6 +16,7 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/admi
 export default function AdminCalendario() {
   useTema();
   const { datos, cargando, error, refrescando, recargar } = usarDatos(() => cargarCalendario(false), []);
+  const carnets = usarDatos(vigenciaCarnetsDelSemestre, []).datos;
   const [vista, setVista] = useState<'proximas' | 'todas'>('proximas');
   const hoy = hoyPy();
   const meses = useMemo(() => porMes((datos ?? []).filter((e) => vista === 'todas' || momento(e, hoy) !== 'pasado')), [datos, vista, hoy]);
@@ -23,7 +25,7 @@ export default function AdminCalendario() {
     <View style={{ flex: 1 }}>
       <Pantalla refrescando={refrescando} onRefrescar={recargar}>
         <BarraSuperior titulo="Calendario académico" onVolver={volver} />
-        <Mensaje tipo="info" texto="Lo que cambies acá lo ven todos al instante. Cuando la FCQ publique el calendario nuevo, subí su PDF y revisá las fechas que leemos." />
+        <Mensaje tipo="info" texto={`Lo que cambies acá lo ven todos al instante. Cuando la FCQ publique el calendario nuevo, subí su PDF y revisá las fechas que leemos. El inicio de clases de cada semestre también define cuándo vencen los carnets${carnets ? `: con estas fechas, los del ${carnets.semestre} valen hasta el ${fechaCorta(carnets.hasta)}` : ''}.`} />
         <Tarjeta estilo={{ paddingVertical: espacio.xs, marginBottom: espacio.m }}>
           <Fila icono="document-attach-outline" titulo="Subir el PDF del calendario" detalle="Leemos las fechas, aunque esté escaneado, y las revisás antes de agregarlas." onPress={() => router.push('/admin/calendario-pdf')} ultima />
         </Tarjeta>

@@ -38,10 +38,10 @@ export async function buscarSocios(p: { texto: string; filtro: FiltroSocios; des
     });
     return { filas: todas.slice(p.desde, p.desde + SOCIOS_POR_PAGINA), hayMas: todas.length > p.desde + SOCIOS_POR_PAGINA };
   }
-  let q = supabase.from('socios').select('*').order('created_at', { ascending: false }).order('id');
+  let q = supabase.from('socios').select('*, vale_hasta').order('created_at', { ascending: false }).order('id');
   const hoy = hoyPy();
-  if (p.filtro === 'vigente') q = q.eq('activo', true).or(`vigente_hasta.is.null,vigente_hasta.gte.${hoy}`);
-  if (p.filtro === 'vencido') q = q.eq('activo', true).lt('vigente_hasta', hoy);
+  if (p.filtro === 'vigente') q = q.eq('activo', true).or(`vigente_hasta.is.null,vale_hasta.gte.${hoy}`);
+  if (p.filtro === 'vencido') q = q.eq('activo', true).lt('vale_hasta', hoy);
   if (t) q = q.or([`nombre.ilike.%${t}%`, `numero_socio.ilike.%${t}%`, ...(ci ? [`ci.ilike.%${ci}%`] : [])].join(','));
   // Se pide uno de más para saber si hay otra página.
   const { data, error } = await q.range(p.desde, p.desde + SOCIOS_POR_PAGINA);
@@ -59,7 +59,7 @@ export async function contarSocios(): Promise<{ todos: number; vigentes: number 
   const hoy = hoyPy();
   const [a, b] = await Promise.all([
     supabase.from('socios').select('id', { count: 'exact', head: true }),
-    supabase.from('socios').select('id', { count: 'exact', head: true }).eq('activo', true).or(`vigente_hasta.is.null,vigente_hasta.gte.${hoy}`),
+    supabase.from('socios').select('id', { count: 'exact', head: true }).eq('activo', true).or(`vigente_hasta.is.null,vale_hasta.gte.${hoy}`),
   ]);
   lanzar(a.error);
   lanzar(b.error);

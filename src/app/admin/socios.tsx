@@ -6,7 +6,7 @@ import { buscarSocios, contarSocios, type FiltroSocios } from '../../datos/socio
 import type { SocioDb } from '../../lib/tipos-db';
 import { textoError } from '../../lib/errores';
 import { usarDatos } from '../../datos/usarDatos';
-import { estadoCarnet, formatearCi, textoSemestre } from '../../lib/carnet';
+import { estadoCarnet, formatearCi, textoVencimiento } from '../../lib/carnet';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
@@ -81,7 +81,7 @@ export default function SociosAdmin() {
       <Pantalla refrescando={refrescando} onRefrescar={recargar}>
         <BarraSuperior titulo="Socios y carnets" onVolver={volver} />
         <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-          El carnet tiene costo: da de alta solo a quien ya pagó. También se habilita cuando aprobás la foto que manda el estudiante en Revisar solicitudes de carnet.
+          El carnet tiene costo: da de alta solo a quien ya pagó. También se habilita cuando aprobás la foto que manda el estudiante en Revisar solicitudes de carnet. Cada carnet vale hasta el día anterior al inicio de clases del semestre siguiente, según el Calendario académico.
         </Text>
         <Boton texto="Consultar vigencia de un carnet" icono="qr-code" variante="secundario" onPress={() => router.push('/verificar')} compacto estilo={{ marginBottom: espacio.m }} />
         <Campo etiqueta="Buscar" value={busqueda} onChangeText={setBusqueda} placeholder="Nombre o C.I." autoCorrect={false} limpiable />
@@ -117,7 +117,7 @@ export default function SociosAdmin() {
                   <Insignia texto={i.texto} color={i.color} fondo={i.fondo} />
                 </View>
                 <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-                  C.I. {formatearCi(x.ci)} · {x.vigente_hasta ? `vence el ${textoSemestre(x.vigente_hasta)}` : 'sin vencimiento'}
+                  C.I. {formatearCi(x.ci)} · {x.vigente_hasta ? `vence el ${textoVencimiento(x)}` : 'sin vencimiento'}
                 </Text>
                 {!x.usuario_id && <Text style={[s.filaDetalle, { marginTop: 2, color: colores.amarillo }]}>Sin cuenta en la app: solo carnet físico</Text>}
               </Tarjeta>
