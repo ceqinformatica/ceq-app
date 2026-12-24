@@ -19,7 +19,7 @@ import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from 
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 
-/** Los más consultados: se muestran primero en la pestaña del CEQ. */
+/** Los más consultados: se muestran primero en la pestaña Facultad. */
 const TRAMITES_DESTACADOS = ['inscripcion-finales', 'certificado-estudios', 'constancia-general', 'matriculacion'];
 
 /** Filas de servicios de la pestaña; el CEQ puede ocultar cada una desde el panel (Personalizar la app). */

@@ -22,7 +22,7 @@ notificaciones push, socios y carnets, estudiantes y roles, carreras, planes,
 materias, reglamento, calendario, horarios y trámites.
 
 Notas de diseño:
-- Las pestañas son Inicio, Mi carrera, Firma, Agenda y CEQ. **Firma** lista las materias en curso con sus parciales y el avance de la firma.
+- Las pestañas son Inicio, Mi carrera, Firma, Agenda y Facultad (la ruta sigue siendo `/ceq`). **Firma** lista las materias en curso con sus parciales y el avance de la firma.
 - Hay tres roles: `estudiante`, `validador` (solo verifica carnets) y `admin`.
 - La app es solo móvil (Android). La web es **solo el editor del administrador**
   (`/admin/editor`, ver `.github/workflows/publicar-editor.yml`): en la web real

@@ -69,6 +69,9 @@ test('"llevame a…" lleva a la pantalla; una pregunta de reglamento no', () => 
   assert.equal(destinoDe('hola curie, abrí el calendario')?.ruta, '/calendario');
   assert.equal(destinoDe('por favor llevame a firma')?.ruta, '/firma');
   assert.equal(destinoDe('me llevás al CEQ')?.ruta, '/ceq');
+  assert.equal(destinoDe('llevame a la facultad')?.ruta, '/ceq');
+  assert.equal(destinoDe('abrí los contactos')?.ruta, '/contactos');
+  assert.equal(destinoDe('llevame a los representantes')?.ruta, '/contactos');
   assert.equal(destinoDe('llevame a trámites', (f) => f !== 'tramites'), null);
   for (const f of ['quiero ver cuántos finales puedo rendir', 'ir a finales sin firma se puede', 'abrir una mesa de finales extraordinaria', 'quiero ver si puedo homologar Física I', 'quiero ver qué necesito para homologar', 'mostrame los requisitos del trámite de título', 'quiero ver el horario de secretaría', 'mostrame el horario de atención', 'quiero ver las materias correlativas de Química', 'quiero ver en qué materias me puedo inscribir']) assert.equal(destinoDe(f), null, f);
   assert.equal(destinoDe('llevame a un lugar que no existe en la app'), null);

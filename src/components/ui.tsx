@@ -348,11 +348,13 @@ const variantesTarjeta = (): Record<string, ViewStyle> => ({
  * Fila de lista al estilo de Ajustes de iOS: ícono blanco en un cuadradito
  * azul, textos, y la línea separadora empieza después del ícono.
  */
-export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.marino, titulo, detalle, derecha, onPress, ultima, simple }: {
+export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.marino, titulo, detalle, derecha, onPress, ultima, simple, abierta }: {
   icono?: NombreIcono; colorIcono?: string; fondoIcono?: string; titulo: string; detalle?: string;
   derecha?: ReactNode; onPress?: () => void; ultima?: boolean;
   /** Ícono suelto, sin el cuadradito de fondo (estilo menú). */
   simple?: boolean;
+  /** Fila que despliega algo abajo: flecha arriba o abajo, y se anuncia si está abierta. */
+  abierta?: boolean;
 }) {
   const cuerpo = (
     <>
@@ -370,7 +372,7 @@ export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.m
           <Text style={s.filaTitulo} numberOfLines={2}>{titulo}</Text>
           {detalle ? <Text style={s.filaDetalle} numberOfLines={2}>{detalle}</Text> : null}
         </View>
-        {derecha ?? (onPress ? <Ionicons name="chevron-forward" size={16} color={colores.textoTenue} /> : null)}
+        {derecha ?? (onPress ? <Ionicons name={abierta == null ? 'chevron-forward' : abierta ? 'chevron-up' : 'chevron-down'} size={16} color={colores.textoTenue} /> : null)}
       </View>
     </>
   );
@@ -379,7 +381,7 @@ export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.m
   if (!onPress) return <Aparecer distancia={0}><View style={estilo}>{cuerpo}</View></Aparecer>;
   return (
     <Aparecer distancia={0}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={titulo} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={titulo} accessibilityState={abierta == null ? undefined : { expanded: abierta }} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
         {cuerpo}
       </Pressable>
     </Aparecer>

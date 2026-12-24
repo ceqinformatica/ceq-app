@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUZON_FACULTAD, contactosDe, nombresDeSeccion, seccionesDe, datosContactos, enlaceValido, fijarContactos, validarBuzon, validarContacto } from '../contactos.ts';
+import { BUZON_FACULTAD, buscarContactos, contactosDe, gruposConContactos, nombresDeSeccion, seccionesDe, datosContactos, enlaceValido, fijarContactos, validarBuzon, validarContacto } from '../contactos.ts';
 import { fijarTextos } from '../textos-app.ts';
 
 test('sin nada guardado solo está el buzón oficial y ningún contacto', () => {
@@ -68,4 +68,26 @@ test('las secciones agrupan por grupo, sin distinguir mayúsculas, y los viejos 
   const largo = validarContacto({ nombre: 'X', correo: 'a@b.co', seccion: 'x'.repeat(61) });
   assert.equal('contacto' in largo && largo.contacto.seccion, '');
   fijarTextos([]);
+});
+
+test('buscar encuentra por nombre, cargo o área, sin tildes y en los dos grupos', () => {
+  fijarTextos([{ clave: 'contactos', valor: { contactos: [
+    { grupo: 'ceq', nombre: 'Univ. Ana Díaz', cargo: 'Presidenta', telefono: '0981 000 001' },
+    { grupo: 'ceq', seccion: 'Asuntos Académicos', nombre: 'Univ. Luz Peña', cargo: 'Titular', telefono: '0981 000 002' },
+    { grupo: 'ceq', seccion: 'Deportes', nombre: 'Univ. Adriana Ruiz', cargo: 'Subsecretaria', telefono: '0981 000 003' },
+    { grupo: 'repres', seccion: 'Consejo Directivo', nombre: 'Univ. Luz Peña', cargo: 'Suplente', telefono: '0981 000 002' },
+  ] } }]);
+  const d = datosContactos();
+  const nombres = (q: string) => buscarContactos(d, q).map((c) => `${c.grupo}:${c.nombre}`);
+  assert.deepEqual(gruposConContactos(d), ['repres', 'ceq']);
+  assert.deepEqual(nombres('academicos'), ['ceq:Univ. Luz Peña']);
+  assert.deepEqual(nombres('LUZ pena'), ['repres:Univ. Luz Peña', 'ceq:Univ. Luz Peña']);
+  assert.deepEqual(nombres('ana'), ['ceq:Univ. Ana Díaz']); // no "Adriana"
+  assert.deepEqual(nombres('presidenta'), ['ceq:Univ. Ana Díaz']);
+  assert.deepEqual(nombres('titular de asuntos académicos'), ['ceq:Univ. Luz Peña']);
+  assert.deepEqual(nombres('representantes'), ['repres:Univ. Luz Peña']);
+  assert.deepEqual(nombres('zzz'), []);
+  assert.deepEqual(nombres('  '), []);
+  fijarTextos([]);
+  assert.deepEqual(gruposConContactos(datosContactos()), []);
 });

@@ -158,7 +158,8 @@ const DESTINOS: { nombres: RegExp; destino: Destino }[] = [
   { nombres: /^(carrera|malla|materias)$/, destino: { ruta: '/carrera', nombre: 'Mi carrera' } },
   { nombres: /^firma$/, destino: { ruta: '/firma', nombre: 'Firma' } },
   { nombres: /^(inicio|home)$/, destino: { ruta: '/', nombre: 'Inicio' } },
-  { nombres: /^(ceq|contactos|representantes|buzon( de sugerencias)?|sugerencias)$/, destino: { ruta: '/ceq', nombre: 'CEQ: contactos y buzón' } },
+  { nombres: /^(contactos( del ceq)?|representantes( estudiantiles)?)$/, destino: { ruta: '/contactos', nombre: 'Contactos' } },
+  { nombres: /^(ceq|facultad|buzon( de sugerencias)?|sugerencias)$/, destino: { ruta: '/ceq', nombre: 'Facultad: CEQ, trámites y buzón' } },
 ];
 
 const VERBO_IR = /^(?:(?:podes|puedes|me) )*(?:llevame|llevarme|llevas|llevar|lleves|abri|abrime|abrir|anda|ir|ve|mostrame|quiero ir|quiero ver|quiero abrir|necesito ir)(?: que me lleves)?(?: (?:a|al|el|la|los|las|mi|mis|lo de))* /;

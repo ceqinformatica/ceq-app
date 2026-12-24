@@ -231,6 +231,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
         <Stack.Screen name="avisos" />
         <Stack.Screen name="aviso/[id]" />
         <Stack.Screen name="tramites" />
+        <Stack.Screen name="contactos" />
         <Stack.Screen name="asistente" />
         <Stack.Screen name="calendario" />
         <Stack.Screen name="tramite/[id]" />

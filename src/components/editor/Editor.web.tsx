@@ -24,7 +24,7 @@ const SECCIONES: { id: Seccion; titulo: string; icono: 'text-outline' | 'toggle-
   { id: 'redes', titulo: 'Redes del CEQ', icono: 'link-outline', ayuda: 'Instagram, web y otros enlaces' },
   { id: 'recorrido', titulo: 'Recorrido de bienvenida', icono: 'footsteps-outline', ayuda: 'Las ventanitas de ayuda al entrar' },
 ];
-const PANTALLAS_RAPIDAS = [{ ruta: '/', nombre: 'Inicio' }, { ruta: '/carrera', nombre: 'Mi carrera' }, { ruta: '/firma', nombre: 'Firma' }, { ruta: '/agenda', nombre: 'Agenda' }, { ruta: '/ceq', nombre: 'CEQ' }, { ruta: '/perfil', nombre: 'Perfil' }];
+const PANTALLAS_RAPIDAS = [{ ruta: '/', nombre: 'Inicio' }, { ruta: '/carrera', nombre: 'Mi carrera' }, { ruta: '/firma', nombre: 'Firma' }, { ruta: '/agenda', nombre: 'Agenda' }, { ruta: '/ceq', nombre: 'Facultad' }, { ruta: '/perfil', nombre: 'Perfil' }];
 /** Ancho mínimo para armar el editor en tres columnas. */
 const ANCHO_MINIMO = 980;
 

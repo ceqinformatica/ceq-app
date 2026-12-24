@@ -88,7 +88,7 @@ export default function ContactosAdmin() {
     <Pantalla>
       <BarraSuperior titulo="Contactos y buzón" onVolver={volver} />
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-        Lo que ven los estudiantes al final de la pestaña del CEQ. Los cambios se ven al abrir la app, sin versión nueva. Cargá solo los datos que cada persona quiera hacer públicos.
+        Lo que ven los estudiantes en Contactos, al final de la pestaña Facultad: primero las áreas (la sección de cada contacto) y, al tocar una, las personas. Los cambios se ven al abrir la app, sin versión nueva. Cargá solo los datos que cada persona quiera hacer públicos.
       </Text>
       <Mensaje texto={errorCarga} />
 

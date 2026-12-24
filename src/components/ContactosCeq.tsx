@@ -1,18 +1,16 @@
-import { Fragment, useState } from 'react';
-import { Linking, Text } from 'react-native';
-import { Boton, Fila, Hoja, Mensaje, Seccion, Tarjeta } from './ui';
-import { datosContactos, seccionesDe, telefonoParaLlamar, TITULO_GRUPO, type Contacto, type GrupoContacto } from '../lib/contactos';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { Linking } from 'react-native';
+import { Fila, Mensaje, Seccion, Tarjeta } from './ui';
+import { contactosDe, cuantosContactos, datosContactos, gruposConContactos, TITULO_GRUPO, type GrupoContacto } from '../lib/contactos';
 import { ajustesApp, textoApp } from '../lib/ajustes-app';
-import { colores, crearEstilos, espacio, fuentes } from '../tema';
+import { espacio } from '../tema';
 
-const est = crearEstilos(() => ({
-  tituloSeccion: { fontFamily: fuentes.bold, fontSize: 15, color: colores.texto, marginTop: espacio.m, marginBottom: espacio.s, marginHorizontal: espacio.xs },
-}));
+export const ICONO_GRUPO = { repres: 'people-outline', ceq: 'person-circle-outline' } as const satisfies Record<GrupoContacto, string>;
 
-/** Al final de la pestaña del CEQ: buzón de la facultad y contactos de los representantes y la comisión directiva. */
+/** Al final de la pestaña Facultad: una fila por grupo (las personas están en la pantalla Contactos), el buzón y las redes. */
 export function ContactosCeq() {
   const datos = datosContactos();
-  const [elegido, setElegido] = useState<Contacto | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const abrir = (url: string) => {
@@ -20,12 +18,20 @@ export function ContactosCeq() {
     Linking.openURL(url).catch(() => setError('No se pudo abrir en este celular.'));
   };
   const redes = ajustesApp().redes;
-  const grupos = (['repres', 'ceq'] as GrupoContacto[]).filter((g) => seccionesDe(datos, g).length > 0);
 
   return (
     <>
       <Seccion icono="call-outline">{textoApp('ceq.contacto')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+        {gruposConContactos(datos).map((g) => (
+          <Fila
+            key={g}
+            icono={ICONO_GRUPO[g]}
+            titulo={TITULO_GRUPO[g]}
+            detalle={`${cuantosContactos(contactosDe(datos, g).length)}, por área`}
+            onPress={() => router.push({ pathname: '/contactos', params: { grupo: g } })}
+          />
+        ))}
         <Fila
           icono="mail-open-outline"
           titulo="Buzón de sugerencias de la facultad"
@@ -38,39 +44,6 @@ export function ContactosCeq() {
         ))}
       </Tarjeta>
       <Mensaje texto={error} />
-      {grupos.map((g) => (
-        <Fragment key={g}>
-          <Seccion icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'}>{TITULO_GRUPO[g]}</Seccion>
-          {seccionesDe(datos, g).map((sec, n) => (
-            <Fragment key={`${sec.titulo}-${n}`}>
-              {!!sec.titulo && <Text style={est.tituloSeccion} accessibilityRole="header">{sec.titulo}</Text>}
-              <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-                {sec.contactos.map((c, i) => (
-                  <Fila
-                    key={`${c.nombre}-${i}`}
-                    icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'}
-                    titulo={c.nombre}
-                    detalle={c.cargo || sec.titulo || TITULO_GRUPO[g]}
-                    onPress={() => { setError(null); setElegido(c); }}
-                    ultima={i === sec.contactos.length - 1}
-                  />
-                ))}
-              </Tarjeta>
-            </Fragment>
-          ))}
-        </Fragment>
-      ))}
-      <Hoja visible={elegido != null} titulo={elegido?.nombre ?? ''} onCerrar={() => setElegido(null)}>
-        {elegido && (
-          <>
-            <Mensaje texto={[elegido.cargo, elegido.seccion || TITULO_GRUPO[elegido.grupo]].filter(Boolean).join(' · ')} tipo="info" />
-            {!!elegido.correo && <Boton texto={`Escribir a ${elegido.correo}`} icono="mail-outline" onPress={() => abrir(`mailto:${elegido.correo}`)} />}
-            {!!elegido.telefono && <Boton texto={`Llamar al ${elegido.telefono}`} icono="call-outline" variante="secundario" onPress={() => abrir(`tel:${telefonoParaLlamar(elegido.telefono)}`)} />}
-            {!!elegido.enlace && <Boton texto="Abrir enlace" icono="open-outline" variante="secundario" onPress={() => abrir(elegido.enlace)} />}
-            <Mensaje texto={error} />
-          </>
-        )}
-      </Hoja>
     </>
   );
 }

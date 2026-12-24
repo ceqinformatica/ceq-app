@@ -96,7 +96,7 @@ const norm = (t: string) => t.normalize('NFC').replace(/\s+/g, ' ').trim();
 /** Grupo de textos que corresponde a cada pantalla (para desempatar títulos iguales, como "Avisos del CEQ"). */
 function grupoDeRuta(ruta: string): string | null {
   if (ruta === '/') return 'Inicio';
-  if (ruta === '/ceq') return 'Pestaña CEQ';
+  if (ruta === '/ceq') return 'Pestaña Facultad';
   if (ruta === '/carrera' || ruta === '/agenda' || ruta === '/perfil') return 'Otras pantallas';
   return null;
 }

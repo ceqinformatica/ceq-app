@@ -14,6 +14,10 @@ export type DatosContactos = { buzon: string; contactos: Contacto[] };
 
 export const MAX_CONTACTOS = 80;
 export const TITULO_GRUPO: Record<GrupoContacto, string> = { repres: 'Representantes estudiantiles', ceq: 'Comisión directiva del CEQ' };
+/** Para el selector de arriba de la pantalla Contactos, donde el título entero no entra. */
+export const NOMBRE_CORTO_GRUPO: Record<GrupoContacto, string> = { repres: 'Representantes', ceq: 'CEQ' };
+/** Cómo se llama en la lista el área de los contactos que no tienen sección. */
+export const TITULO_SIN_SECCION: Record<GrupoContacto, string> = { repres: 'Representantes', ceq: 'Comisión Directiva' };
 
 const texto = (v: unknown, max: number): string => (typeof v === 'string' && v.trim().length <= max ? v.trim() : '');
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -83,6 +87,32 @@ export const contactosDe = (d: DatosContactos, grupo: GrupoContacto) => d.contac
 export const telefonoParaLlamar = (t: string) => t.replace(/[^\d+]/g, '');
 
 const clave = (t: string) => t.trim().toLowerCase();
+const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Palabras que no ayudan a encontrar a nadie ("secretaría de deportes" es "secretaría" y "deportes"). */
+const DE_RELLENO = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'a']);
+
+/** Los grupos que tienen a alguien cargado, en el orden en que se muestran. */
+export const gruposConContactos = (d: DatosContactos): GrupoContacto[] =>
+  (['repres', 'ceq'] as const).filter((g) => d.contactos.some((c) => c.grupo === g));
+
+export const cuantosContactos = (n: number) => `${n} ${n === 1 ? 'contacto' : 'contactos'}`;
+
+/**
+ * Busca en los dos grupos por nombre, cargo o área, sin distinguir tildes ni
+ * mayúsculas: tienen que estar todas las palabras escritas, cada una desde el
+ * principio de una palabra ("ana" no encuentra a "Adriana").
+ */
+export function buscarContactos(d: DatosContactos, busqueda: string): Contacto[] {
+  const partir = (t: string) => sinAcentos(t).split(/[^a-z0-9ñ°]+/).filter(Boolean);
+  const todas = partir(busqueda);
+  const conSentido = todas.filter((p) => !DE_RELLENO.has(p));
+  const pedidas = conSentido.length ? conSentido : todas;
+  if (!pedidas.length) return [];
+  return gruposConContactos(d).flatMap((g) => contactosDe(d, g)).filter((c) => {
+    const suyas = partir([c.nombre, c.cargo, c.seccion || TITULO_SIN_SECCION[c.grupo], TITULO_GRUPO[c.grupo]].join(' '));
+    return pedidas.every((p) => suyas.some((s) => s.startsWith(p)));
+  });
+}
 
 /**
  * Los contactos de un grupo partidos en secciones, en el orden en que aparece
