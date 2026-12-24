@@ -86,6 +86,31 @@ export const contactosDe = (d: DatosContactos, grupo: GrupoContacto) => d.contac
 
 export const telefonoParaLlamar = (t: string) => t.replace(/[^\d+]/g, '');
 
+/**
+ * El celular paraguayo como lo pide wa.me (595 y nueve cifras), escrito como
+ * sea: "0981 000 000", "+595 981 000 000" o "981000000". Con un teléfono fijo,
+ * un número de otro país o uno incompleto da null: ahí no se ofrece WhatsApp.
+ */
+export function celularParaWhatsApp(telefono: string): string | null {
+  const n = telefonoParaLlamar(telefono);
+  const m = /^(?:(?:\+|00)?5950?|0)?(9\d{8})$/.exec(n);
+  return m ? `595${m[1]}` : null;
+}
+
+/** Un enlace que abre la charla con una persona (los de grupos, chat.whatsapp.com, no). */
+const esEnlaceWhatsApp = (enlace: string) => /^https:\/\/(wa\.me|(api|www)\.whatsapp\.com\/send)([/?]|$)/i.test(enlace);
+
+/**
+ * Por dónde escribirle por WhatsApp: el enlace que cargó el CEQ si es de
+ * WhatsApp y, si no, el que sale del celular. `otro` es el enlace que queda
+ * para mostrar aparte (Instagram, una web).
+ */
+export function enlacesDe(c: Contacto): { whatsapp: string | null; otro: string | null } {
+  if (esEnlaceWhatsApp(c.enlace)) return { whatsapp: c.enlace, otro: null };
+  const celular = celularParaWhatsApp(c.telefono);
+  return { whatsapp: celular && `https://wa.me/${celular}`, otro: c.enlace || null };
+}
+
 const clave = (t: string) => t.trim().toLowerCase();
 const sinAcentos = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** Palabras que no ayudan a encontrar a nadie ("secretaría de deportes" es "secretaría" y "deportes"). */
