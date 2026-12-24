@@ -129,3 +129,16 @@ test('un solo botón de WhatsApp: manda el enlace cargado y los demás enlaces v
   assert.deepEqual(con('021 585 562', 'https://wa.me.otro.com/595'), { whatsapp: null, otro: 'https://wa.me.otro.com/595' });
   assert.deepEqual(con('', ''), { whatsapp: null, otro: null });
 });
+
+test('un enlace de WhatsApp incompleto no tapa el celular', () => {
+  const con = (telefono: string, enlace: string) => {
+    const r = validarContacto({ grupo: 'ceq', nombre: 'Ana', telefono, enlace });
+    assert.ok('contacto' in r);
+    return enlacesDe(r.contacto).whatsapp;
+  };
+  for (const e of ['https://wa.me/', 'https://wa.me', 'https://wa.me/?text=hola', 'https://wa.me/hola', 'https://wa.me/595', 'https://api.whatsapp.com/send', 'https://api.whatsapp.com/send?text=x', 'https://api.whatsapp.com/send?phone=', 'https://api.whatsapp.com/send?text=phone=1']) {
+    assert.equal(con('0981 000 001', e), 'https://wa.me/595981000001', e);
+    assert.equal(con('021 585 562', e), null, e);
+  }
+  for (const e of ['https://wa.me/5491155554444', 'https://wa.me/+595982000002?text=hola', 'https://wa.me/message/ABC123', 'https://api.whatsapp.com/send?phone=595982000002&text=x', 'https://api.whatsapp.com/send/?text=x&phone=%2B595982000002']) assert.equal(con('0981 000 001', e), e, e);
+});

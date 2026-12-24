@@ -97,8 +97,15 @@ export function celularParaWhatsApp(telefono: string): string | null {
   return m ? `595${m[1]}` : null;
 }
 
-/** Un enlace que abre la charla con una persona (los de grupos, chat.whatsapp.com, no). */
-const esEnlaceWhatsApp = (enlace: string) => /^https:\/\/(wa\.me|(api|www)\.whatsapp\.com\/send)([/?]|$)/i.test(enlace);
+/**
+ * Un enlace que abre la charla con una persona: tiene que traer el número (o
+ * ser un enlace corto de WhatsApp Business, wa.me/message/…). Uno incompleto,
+ * como "https://wa.me/", no cuenta: si contara, taparía un celular que sirve.
+ * Los de grupos (chat.whatsapp.com) tampoco.
+ */
+const esEnlaceWhatsApp = (enlace: string) =>
+  /^https:\/\/wa\.me\/(\+?\d{7,15}|(message|qr)\/\w+)([/?#]|$)/i.test(enlace) ||
+  /^https:\/\/(api|www)\.whatsapp\.com\/send\/?\?([^#]*&)?phone=(\+|%2B)?\d{7,15}(&|#|$)/i.test(enlace);
 
 /**
  * Por dónde escribirle por WhatsApp: el enlace que cargó el CEQ si es de
