@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 
 /**
  * Movimiento de la app: entradas suaves, rebote al tocar, números que
@@ -65,10 +65,13 @@ export function useAparecer(retraso = 0, distancia = 8) {
 }
 
 /** Aparece subiendo un poco y ganando opacidad. `retraso` en ms para escalonar. */
-export function Aparecer({ children, retraso = 0, estilo, distancia = 8, onLayout }: {
+export function Aparecer({ children, retraso = 0, estilo, distancia = 8, onLayout, animar = true }: {
   children: ReactNode; retraso?: number; estilo?: StyleProp<ViewStyle>; distancia?: number; onLayout?: ViewProps['onLayout'];
+  /** false: se muestra de una (para elementos que se vuelven a montar a propósito, como el campo que toma el foco). */
+  animar?: boolean;
 }) {
   const { opacity, translateY } = useAparecer(retraso, distancia);
+  if (!animar) return <View onLayout={onLayout} style={estilo}>{children}</View>;
   return <Animated.View onLayout={onLayout} style={[estilo, { opacity, transform: [{ translateY }] }]}>{children}</Animated.View>;
 }
 

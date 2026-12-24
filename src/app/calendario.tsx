@@ -130,7 +130,7 @@ export default function Calendario() {
           ) : (
             meses.map((m) => (
               <View
-                key={m.clave}
+                key={`${categoria ?? 'todo'}|${m.clave}`}
                 onLayout={m.clave === mesDestino ? (ev) => {
                   yHoy.current = ev.nativeEvent.layout.y;
                   if (!irAHoy.current) return;

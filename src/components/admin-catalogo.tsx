@@ -23,9 +23,9 @@ export function FormRegla({ f, onCambio, conLab }: { f: FormularioRegla; onCambi
           />
           <View style={{ flexDirection: 'row', gap: espacio.m }}>
             {f.modo === 'separado' ? (
-              <Campo etiqueta="Laboratorio mínimo (%)" value={f.minimoLab} onChangeText={c('minimoLab')} keyboardType="decimal-pad" estilo={{ flex: 1 }} />
+              <Campo key="minimoLab" etiqueta="Laboratorio mínimo (%)" value={f.minimoLab} onChangeText={c('minimoLab')} keyboardType="decimal-pad" estilo={{ flex: 1 }} />
             ) : (
-              <Campo etiqueta="Peso del lab. en la nota (%)" value={f.pesoLab} onChangeText={c('pesoLab')} keyboardType="decimal-pad" estilo={{ flex: 1 }} />
+              <Campo key="pesoLab" etiqueta="Peso del lab. en la nota (%)" value={f.pesoLab} onChangeText={c('pesoLab')} keyboardType="decimal-pad" estilo={{ flex: 1 }} />
             )}
             <Campo etiqueta="Asistencia al lab. (%)" value={f.minimoAsistenciaLab} onChangeText={c('minimoAsistenciaLab')} keyboardType="decimal-pad" estilo={{ flex: 1 }} />
           </View>
