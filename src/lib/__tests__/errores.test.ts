@@ -9,6 +9,22 @@ test('los fallos de red se muestran como sin conexión', () => {
   assert.equal(esErrorDeRed(new Error('Tu carnet está vencido.')), false);
 });
 
+test('sin internet en Android: el error de la red de Expo es un error de red', () => {
+  // Texto que arma expo/fetch (FetchErrors.ts) con el error de Android (UnexpectedException).
+  const sinRed = 'fetch failed: java.net.UnknownHostException: Unable to resolve host "x.supabase.co": No address associated with hostname';
+  const cortada = 'fetch failed: java.net.ConnectException: Failed to connect to x.supabase.co/1.2.3.4:443';
+  for (const m of [sinRed, `FetchError: ${sinRed}`, cortada, `Error: ${cortada}`]) {
+    assert.equal(esErrorDeRed({ message: m }), true, m);
+    assert.equal(textoError({ message: m }), SIN_CONEXION);
+  }
+});
+
+test('un error de red que ya pasó por lanzar sigue siendo un error de red', () => {
+  // Las cargas lanzan el texto en castellano: sin esto las pantallas no avisaban que era lo guardado ni volvían a probar.
+  assert.throws(() => lanzar({ message: 'TypeError: Network request failed' }), (e) => esErrorDeRed(e));
+  assert.equal(esErrorDeRed(new Error('No se pudo guardar.')), false);
+});
+
 test('los errores técnicos en inglés se traducen', () => {
   assert.match(textoError({ message: 'new row violates row-level security policy for table "eventos"' }), /permiso/);
   assert.match(textoError({ message: 'JWT expired' }), /sesión venció/);

@@ -41,8 +41,6 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   const guardadoEl = useRef<number | null>(null);
   /** Para no volver a guardar lo que se acaba de leer de lo guardado. */
   const desdeCache = useRef(false);
-  /** Qué clave ya se leyó, para leer lo guardado una sola vez por clave. */
-  const leida = useRef<string | null>(null);
   /** De qué clave son los datos en pantalla: nunca se guardan bajo otra. */
   const claveDeDatos = useRef<string | null>(null);
 
@@ -62,9 +60,9 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
       setSinConexion(false);
       setCargando(true);
     }
-    // Primero lo guardado, para no esperar a la red.
-    if (k && leida.current !== k) {
-      leida.current = k;
+    // Primero lo guardado, para no esperar a la red. Se vuelve a leer mientras la pantalla no
+    // tenga datos: si dos cargas empiezan juntas, la segunda no se queda sin lo guardado (B-15).
+    if (k && claveDeDatos.current !== k) {
       const g = await leerCache<T>(k);
       if (g && id === ultimo.current) {
         desdeCache.current = true;
