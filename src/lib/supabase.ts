@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import { almacenSeguro } from './almacenSeguro';
 import { esEscritura, marcarEscritura } from './escrituras';
+import { esRenovacionDeSesion, LIMITE_RENOVACION_MS, saleSinSesion } from './red-sesion';
 import type { Database } from './tipos-db';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -16,12 +17,42 @@ export const supabaseConfigurado = Boolean(url && claveAnon);
  * avisen que se están actualizando (ver `escrituras.ts`).
  */
 const fetchQueAnota: typeof fetch = async (entrada, init) => {
-  const respuesta = await fetch(entrada, init);
   const direccion = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url;
+  if (saleSinSesion(direccion, new Headers(init?.headers).get('Authorization'), claveAnon || 'sin-configurar', sesionAbierta)) {
+    // Se trata como falta de conexión: se ve lo guardado y se vuelve a probar solo.
+    throw new TypeError('Network request failed');
+  }
+  const respuesta = await (esRenovacionDeSesion(direccion) ? pedirConLimite(entrada, init, LIMITE_RENOVACION_MS) : fetch(entrada, init));
   const metodo = init?.method ?? (typeof entrada === 'object' && 'method' in entrada ? entrada.method : undefined);
   if (respuesta.ok && esEscritura(direccion, metodo)) marcarEscritura();
   return respuesta;
 };
+
+/** Hay una cuenta con sesión en la app (la fija SesionProvider). */
+let sesionAbierta = false;
+export function fijarSesionAbierta(abierta: boolean) {
+  sesionAbierta = abierta;
+}
+
+/** Un pedido que se cancela si no termina (respuesta completa) en `ms`, con un error de red ("timeout"). */
+async function pedirConLimite(entrada: Parameters<typeof fetch>[0], init: Parameters<typeof fetch>[1], ms: number): Promise<Response> {
+  const corte = new AbortController();
+  let vencio = false;
+  const t = setTimeout(() => {
+    vencio = true;
+    corte.abort();
+  }, ms);
+  try {
+    const r = await fetch(entrada, { ...init, signal: corte.signal });
+    // Se lee acá, dentro del límite: la conexión también se puede cortar a mitad de la respuesta.
+    const texto = await r.text();
+    return new Response(texto, { status: r.status, statusText: r.statusText, headers: r.headers });
+  } catch (e) {
+    throw vencio ? new Error('timeout') : e;
+  } finally {
+    clearTimeout(t);
+  }
+}
 
 export const supabase = createClient<Database>(url || 'https://sin-configurar.supabase.co', claveAnon || 'sin-configurar', {
   global: { fetch: fetchQueAnota },

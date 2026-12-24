@@ -45,7 +45,7 @@ test('el contexto nunca pasa el máximo y lo nuevo se conserva', () => {
 });
 
 test('el botón flotante se oculta en acceso, seguridad, panel, importar extracto y Mi carrera', () => {
-  for (const r of ['/', '/ceq', '/agenda', '/firma', '/materia/abc', '/tramites', '/perfil', '/homologaciones']) assert.equal(mostrarBotonCurie(r), true, r);
+  for (const r of ['/', '/ceq', '/agenda', '/tramites', '/homologaciones', '/estadisticas', '/finales-fechas']) assert.equal(mostrarBotonCurie(r), true, r);
   for (const r of ['/asistente', '/login', '/onboarding', '/pin', '/auth/callback', '/admin', '/admin/asistente', '/privacidad', '/terminos', '/verificar', '/carnet-validar', '/invitacion-admin', '/extracto', '/carrera']) assert.equal(mostrarBotonCurie(r), false, r);
   assert.equal(mostrarBotonCurie(''), false);
   assert.equal(mostrarBotonCurie('/asistentes-otros'), true);
@@ -116,4 +116,10 @@ test('aCurie cambia el nombre del asistente pero no los términos científicos',
   const { aCurie } = await import('../curie.ts');
   assert.equal(aCurie('Soy Pasteur, tu asistente.'), 'Soy Curie, tu asistente.');
   assert.equal(aCurie('Usá una pipeta Pasteur. Louis Pasteur. Instituto Pasteur.'), 'Usá una pipeta Pasteur. Louis Pasteur. Instituto Pasteur.');
+});
+
+test('el botón flotante no va donde tapa el "+" de las clases ni el texto (materia, parciales, perfil y un trámite)', () => {
+  for (const r of ['/materia/abc', '/firma/abc', '/perfil', '/tramite/abc', '/tramite/clave:regularizacion']) assert.equal(mostrarBotonCurie(r), false, r);
+  // La lista de trámites sí lo tiene: el nombre parecido no la esconde.
+  assert.equal(mostrarBotonCurie('/tramites'), true);
 });

@@ -21,6 +21,7 @@ import { porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
 import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
 import { ASISTENCIA_SUPUESTA, asistenciaSinMarcar, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
+import { pendienteDelExamen } from '../../lib/como-te-fue';
 import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
 import { colores, coloresEstado, espacio, fondos, fuentes, texto } from '../../tema';
@@ -40,7 +41,8 @@ const TEXTOS_PIERDE = { firma: TEXTO_PIERDE_FIRMA, respaldo: TEXTO_PIERDE_RESPAL
 export default function DetalleMateria() {
   useTema();
   // vista=finales: se llega desde Parciales ("Ver finales de esta materia") y abre esa pestaña.
-  const { id, vista: vistaPedida } = useLocalSearchParams<{ id: string; vista?: string }>();
+  // nota=<título del examen>: se llega desde "¿Cómo te fue?" y abre esa evaluación lista para escribir la nota.
+  const { id, vista: vistaPedida, nota: notaPedida } = useLocalSearchParams<{ id: string; vista?: string; nota?: string }>();
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
   const { datos: malla, cargando, error, setDatos, recargar, sinConexion, desactualizado } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
@@ -145,6 +147,18 @@ export default function DetalleMateria() {
   const versionAsistencia = useRef(0);
   // Hoja de evaluación abierta: una para editar o 'nueva'.
   const [editando, setEditando] = useState<EvaluacionDb | 'nueva' | null>(null);
+  const [conNota, setConNota] = useState(false);
+  const notaPedidaUsada = useRef(false);
+  useEffect(() => {
+    if (!notaPedida || notaPedidaUsada.current || !verParciales || evaluaciones?.id !== id || !evaluaciones?.lista) return;
+    // Una sola vez: después se borra del enlace, para que no se vuelva a abrir sola.
+    notaPedidaUsada.current = true;
+    router.setParams({ nota: undefined });
+    const e = pendienteDelExamen(notaPedida, evaluaciones.lista);
+    if (!e) return; // No se sabe cuál es: queda la lista a la vista, como siempre.
+    setConNota(true);
+    setEditando(e);
+  }, [notaPedida, verParciales, evaluaciones, id]);
   // Con qué tipo arranca la evaluación nueva (Regu o Recu directos).
   const [tipoNuevo, setTipoNuevo] = useState<'regularizacion' | 'recuperatorio' | 'laboratorio' | undefined>(undefined);
   useEffect(() => {
@@ -995,9 +1009,11 @@ export default function DetalleMateria() {
           <FormEvaluacion
             visible={editando != null}
             evaluacion={editando === 'nueva' ? null : editando}
+            evaluaciones={evaluaciones?.lista ?? []}
+            conNota={conNota}
             materiaId={materia.id}
             nivel={materia.semestre}
-            onCerrar={() => setEditando(null)}
+            onCerrar={() => { setEditando(null); setConNota(false); }}
             tipoNuevo={tipoNuevo}
             permiteFalte
             antesDeGuardar={antesDeCambiar}
@@ -1009,6 +1025,7 @@ export default function DetalleMateria() {
               recargar();
               // Faltó a un parcial: se cierra y debajo aparece el botón de la Regu (sin abrir otro formulario).
               setEditando(null);
+              setConNota(false);
             }}
             sinRecuperatorio={actual?.semestreOpuesto}
             cursaOpuesto={actual?.semestreOpuesto}

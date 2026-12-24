@@ -11,18 +11,20 @@ import { EscalaCarrera } from '../../components/graficos';
 import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { InicioVisible } from '../../components/EntradaPortal';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
-import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diaSemanaHoy, diasHasta, fechaCorta, hora, horaDe, partesFecha } from '../../datos/agenda';
+import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio, type Malla } from '../../datos/academico';
+import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diaSemanaHoy, diasHasta, fechaCorta, hora, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
 import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
-import { destacados, hoyPy, type EventoCalendario } from '../../lib/calendario';
+import { destacados, diaLibre, hoyPy, soloDiasLibres, textoDiaLibre, type EventoCalendario } from '../../lib/calendario';
 import { FilaCalendario } from '../../components/calendario';
 import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
+import { leerCache } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
 import { evaluarFirma } from '../../lib/firma';
 import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
+import type { AvisoDb } from '../../lib/tipos-db';
 import { useTema } from '../../context/TemaProvider';
 import { AvisoFinalesPublicados } from '../../components/aviso-finales';
 import { infoTipoClase, nombreConTipo } from '../../lib/tipo-clase';
@@ -31,8 +33,29 @@ import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type N
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
-async function cargar(planId: string | null | undefined, carreraId: string | null | undefined, finClases?: string | null) {
-  const [malla, agenda, avisos, calendario, examenes] = await Promise.all([
+/** Lo que otras pantallas guardaron en el celular y alcanza para armar Inicio. */
+interface InicioGuardado { fuentes: [Malla, Agenda, AvisoDb[], EventoCalendario[], ExamenPasado[]] }
+
+/**
+ * Inicio nunca se guardó completo en este celular (se cortó la conexión a mitad, o es otro plan):
+ * si están la malla y la agenda, se arma con eso en vez de mostrar que no se pudo cargar.
+ */
+async function armarConGuardado(planId: string | null | undefined) {
+  if (!planId) return null;
+  const [malla, agenda, avisos, calendario] = await Promise.all([
+    leerCache<Malla>(`malla:${planId}`),
+    leerCache<Agenda>(`agenda:${planId}`),
+    leerCache<AvisoDb[]>('avisos'),
+    leerCache<EventoCalendario[]>('calendario'),
+  ]);
+  if (!malla || !agenda) return null;
+  const vigente = { ...agenda.valor, eventos: agenda.valor.eventos.filter((e) => diasHasta(e.fecha) >= 0) };
+  const valor = await cargar(planId, null, null, { fuentes: [malla.valor, vigente, (avisos?.valor ?? []).slice(0, 2), calendario?.valor ?? [], []] });
+  return { valor: { ...valor, faltanAvisos: !avisos }, guardado: Math.min(malla.guardado, agenda.guardado) };
+}
+
+async function cargar(planId: string | null | undefined, carreraId: string | null | undefined, finClases?: string | null, guardado?: InicioGuardado) {
+  const [malla, agenda, avisos, calendario, examenes] = guardado?.fuentes ?? await Promise.all([
     planId ? cargarMalla(planId, carreraId) : Promise.resolve(null),
     cargarAgenda(planId, finClases),
     cargarAvisos(2),
@@ -48,7 +71,8 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
     // sinHistorial: todavía no cargó ninguna materia (Inicio muestra los primeros pasos).
     progreso = { ...calcularProgreso(malla.materias, malla.grupos, malla.estados, malla.unidad), sinHistorial: malla.materias.length > 0 && sinHistorial(malla.estados.values()) };
     // Los seminarios no tienen firma.
-    const cursando = malla.materiasDb.filter((m) => malla.estados.get(m.id)?.estado === 'cursando' && !esSeminario(m.nombre));
+    // Con lo guardado no se sabe cómo van los parciales: la tarjeta de la firma no aparece.
+    const cursando = guardado ? [] : malla.materiasDb.filter((m) => malla.estados.get(m.id)?.estado === 'cursando' && !esSeminario(m.nombre));
     const datos = await cargarFirmas(cursando.map((m) => m.id), { materias: malla.materiasDb, reglas: malla.reglas });
     firmas = cursando.map((m) => {
       const d = datos.get(m.id)!;
@@ -64,16 +88,20 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
   const hoy = diaSemanaHoy();
   // Firmas guardadas que las notas no respaldan: la app las muestra como cursando (N-B9).
   const firmasSinRespaldo = malla ? [...malla.estados].filter(([, e]) => e.avisoFirmaSinRespaldo).map(([id]) => id) : [];
-  return { progreso, firmas, firmasSinRespaldo, facultad: destacados(calendario, hoyPy(), 3), clasesHoy: agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
+  return { progreso, firmas, firmasSinRespaldo, facultad: destacados(calendario, hoyPy(), 3), diasLibres: soloDiasLibres(calendario), clasesHoy: agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
 }
+
+type DatosInicio = Awaited<ReturnType<typeof cargar>> & { /** Se armó con lo guardado y no había avisos guardados. */ faltanAvisos?: boolean };
 
 export default function Inicio() {
   const mostrarInicio = useContext(InicioVisible);
   useTema();
   const { perfil, sesion } = useSesion();
   const { vistos, marcarVisto } = useExamenesVistos(sesion?.user.id);
-  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargar(perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases], { cache: `inicio:${perfil?.plan_id}` });
+  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos<DatosInicio>(() => cargar(perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases], { cache: `inicio:${perfil?.plan_id}`, respaldo: () => armarConGuardado(perfil?.plan_id) });
   const preguntas = useMemo(() => (datos && vistos ? preguntasDeNota(datos.examenes ?? [], datos.notas ?? new Map(), vistos) : []), [datos, vistos]);
+  // Se calcula al mostrarlo: con lo guardado de ayer, sin internet, no tiene que decir el feriado de ayer.
+  const libreHoy = diaLibre(datos?.diasLibres ?? [], hoyPy());
   const primerNombre = perfil?.nombre?.split(' ')[0];
   const f = new Date();
   const fecha = `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`;
@@ -128,7 +156,7 @@ export default function Inicio() {
 
       {error && !datos ? (
         <Tarjeta estilo={{ marginTop: espacio.m }}>
-          <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar tu inicio" texto={error} accion={{ texto: 'Reintentar', onPress: recargar }} />
+          <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar tu inicio" texto={sinConexion ? `${error} Cuando Inicio cargue una vez con internet, después lo vas a ver también sin conexión.` : error} accion={{ texto: 'Reintentar', onPress: recargar }} />
         </Tarjeta>
       ) : (
       <Columnas
@@ -138,7 +166,7 @@ export default function Inicio() {
       <Seccion icono="calendar-outline" accion={{ texto: 'Horario', onPress: () => router.navigate('/agenda') }}>{textoApp('inicio.hoy')}</Seccion>
       {cargando && !datos ? (
         <Esqueleto alto={84} estilo={{ borderRadius: radio.l }} />
-      ) : datos?.clasesHoy.length ? (
+      ) : datos?.clasesHoy.length && !libreHoy ? (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {datos.clasesHoy.map((h, i) => (
             <Pressable
@@ -169,7 +197,7 @@ export default function Inicio() {
         <Tarjeta variante="celeste">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
             <Ionicons name="cafe-outline" size={22} color={colores.marino} />
-            <Text style={[s.cuerpo, { flex: 1 }]}>Hoy no tenés clases cargadas.</Text>
+            <Text style={[s.cuerpo, { flex: 1 }]}>{libreHoy ? `${textoDiaLibre(libreHoy)}. Hoy no hay clases.` : 'Hoy no tenés clases cargadas.'}</Text>
           </View>
         </Tarjeta>
       )}
@@ -188,7 +216,7 @@ export default function Inicio() {
                     texto="Cargar nota"
                     icono="create-outline"
                     compacto
-                    onPress={() => router.push(`/materia/${p.materiaId}`)}
+                    onPress={() => router.push({ pathname: '/materia/[id]', params: { id: p.materiaId, nota: p.titulo } })}
                   />
                   <Boton texto="Ya la cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
                 </View>
@@ -299,7 +327,7 @@ export default function Inicio() {
           </Tarjeta>
         ))
       ) : (
-        <Tarjeta><EstadoVacio icono="megaphone-outline" titulo="Sin avisos por ahora" /></Tarjeta>
+        <Tarjeta><EstadoVacio icono="megaphone-outline" titulo={datos?.faltanAvisos ? 'Los avisos se cargan con conexión' : 'Sin avisos por ahora'} /></Tarjeta>
       )}
         </>}
       />

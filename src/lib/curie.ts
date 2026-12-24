@@ -110,7 +110,7 @@ export function preguntaConContexto(anterior: string | null, nueva: string): str
 }
 
 /** Pantallas donde NO se muestra el botón flotante (acceso, seguridad, el propio chat, el panel y donde tapa controles). */
-const SIN_BOTON = ['/asistente', '/login', '/onboarding', '/pin', '/auth', '/admin', '/privacidad', '/terminos', '/verificar', '/carnet-validar', '/invitacion-admin', '/extracto', '/carrera'];
+const SIN_BOTON = ['/asistente', '/login', '/onboarding', '/pin', '/auth', '/admin', '/privacidad', '/terminos', '/verificar', '/carnet-validar', '/invitacion-admin', '/extracto', '/carrera', '/firma', '/materia', '/perfil', '/tramite'];
 
 export function mostrarBotonCurie(ruta: string | null | undefined): boolean {
   if (!ruta) return false;

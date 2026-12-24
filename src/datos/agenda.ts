@@ -71,6 +71,22 @@ export async function cargarExamenesRecientes(dias: number): Promise<ExamenPasad
   return (data ?? []).filter((e): e is ExamenPasado => e.materia_id != null);
 }
 
+/** Títulos de los exámenes de una materia que ya pasaron, de los últimos `dias` días: su nota ya se puede cargar. */
+export async function cargarExamenesPasadosDe(materiaId: string, dias: number): Promise<string[]> {
+  const ahora = new Date();
+  const desde = new Date(ahora.getTime() - dias * 86_400_000);
+  if (MODO_DEMO) {
+    return db.eventos
+      .filter((e) => e.usuario_id != null && e.tipo === 'examen' && e.materia_id === materiaId && new Date(e.fecha) >= desde && new Date(e.fecha) < ahora)
+      .map((e) => e.titulo);
+  }
+  const { data, error } = await supabase.from('eventos').select('titulo')
+    .eq('tipo', 'examen').eq('materia_id', materiaId).not('usuario_id', 'is', null)
+    .gte('fecha', desde.toISOString()).lt('fecha', ahora.toISOString()).limit(50);
+  lanzar(error);
+  return (data ?? []).map((e: { titulo: string }) => e.titulo);
+}
+
 export async function cargarAgenda(planId: string | null | undefined, finClases?: string | null): Promise<Agenda> {
   const generacion = generacionWidget();
   const desde = new Date();
