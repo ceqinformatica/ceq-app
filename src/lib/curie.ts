@@ -37,10 +37,6 @@ const NUCLEO_GRACIAS = new Set(['gracias', 'graciass', 'genial', 'perfecto', 'li
 const DESPEDIDAS = new Set(['chau', 'chao', 'adios', 'hasta', 'luego', 'nos', 'vemos', 'bye', 'gracias']);
 const NUCLEO_DESPEDIDA = new Set(['chau', 'chao', 'adios', 'bye', 'luego', 'vemos']);
 
-/**
- * Respuesta inmediata a lo básico (saludar, agradecer, "qué podés hacer"), sin gastar
- * una consulta del día. Devuelve null si hay que buscar en los textos.
- */
 /** Elige una al azar, para que el mismo saludo no reciba siempre el mismo texto (`al` se inyecta en las pruebas). */
 export const una = <T,>(lista: readonly T[], al: () => number = Math.random): T => lista[Math.min(lista.length - 1, Math.floor(al() * lista.length))];
 export const VARIANTES_DESPEDIDA = [
@@ -59,6 +55,10 @@ const variantesSaludo = () => [
   `¡Buenas! Soy ${NOMBRE_ASISTENTE}. ¿En qué te puedo dar una mano con la facultad?`,
 ] as const;
 
+/**
+ * Respuesta inmediata a lo básico (saludar, agradecer, "qué podés hacer"), sin gastar
+ * una consulta del día. Devuelve null si hay que buscar en los textos.
+ */
 export function respuestaBasica(texto: string): string | null {
   const p = palabras(texto).filter((w) => w !== NOMBRE_MINUSCULA && w !== 'pasteur');
   if (p.length === 0 || p.length > 6) return null;
