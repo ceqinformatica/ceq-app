@@ -84,8 +84,8 @@ const CEQ_COMPLETO =
 
 export const PRIVACIDAD: DocumentoLegal = {
   titulo: 'Política de privacidad',
-  version: '1.3',
-  actualizado: '23 de diciembre de 2026',
+  version: '1.4',
+  actualizado: '24 de diciembre de 2026',
   revisado: false,
   intro:
     `La presente Política de Privacidad (en adelante, la «Política») informa de qué manera el ${CEQ_COMPLETO} trata los datos personales de quienes utilizan Portal FCQ (en adelante, la «App»), su aplicación para ayudar a los estudiantes a organizar su vida académica: malla de la carrera, cálculo de firma, notas, horario, calendario, carnet de socio y comunicados del CEQ. Los términos con mayúscula inicial tienen el significado que les asignan los Términos y Condiciones.`,
@@ -147,6 +147,7 @@ export const PRIVACIDAD: DocumentoLegal = {
           tipo: 'lista',
           items: [
             { titulo: 'Supabase', texto: 'almacenamiento de los datos de la App, con acceso protegido por usuario.' },
+            { titulo: 'GitHub', texto: 'preparación y almacenamiento de las copias de seguridad cifradas de la base de datos, en un repositorio privado.' },
             { titulo: 'Google o Microsoft', texto: 'inicio de sesión, cuando el Usuario ingresa con esas cuentas.' },
             { titulo: 'Expo', texto: 'envío de notificaciones, que entrega a través de Google (Android) o Apple (iPhone).' },
             { titulo: 'Servicios de inteligencia artificial (Cloudflare y, como respaldo, Groq)', texto: 'asistente Curie: se envía, sin su nombre, la pregunta del Usuario (y la anterior, si repregunta) y, cuando la pregunta es sobre su situación académica, un resumen de su carrera, su plan y sus materias con su estado y sus notas, sin nombre, cédula ni correo. Esos servicios pueden conservarlo según sus propios términos. El Usuario no debe escribir datos personales. El CEQ solo guarda en sus servidores cuántas consultas hace cada cuenta por día (no la pregunta) y borra ese registro a los 90 días. El historial del chat se guarda únicamente en el celular del Usuario.' },
@@ -162,11 +163,13 @@ export const PRIVACIDAD: DocumentoLegal = {
       bloques: [
         { tipo: 'apartado', texto: 'El Usuario puede eliminar su cuenta en cualquier momento desde la App, con los siguientes pasos:' },
         { tipo: 'pasos', items: ['Ingresar a Perfil.', 'Desplazarse hasta el final.', 'Tocar «Eliminar mi cuenta».'] },
-        { tipo: 'apartado', texto: 'Al eliminar la cuenta se borran, sin posibilidad de recuperación, el perfil, las materias, notas, evaluaciones, finales, horario, agenda y recordatorios del Usuario, y los celulares registrados para notificaciones.' },
+        { tipo: 'apartado', texto: 'Al eliminar la cuenta se borran de la App, en forma definitiva para el Usuario, el perfil, las materias, notas, evaluaciones, finales, horario, agenda y recordatorios del Usuario, y los celulares registrados para notificaciones.' },
         { tipo: 'apartado', texto: 'En ese mismo momento, la App borra desde el celular del Usuario las fotos de carnet que haya subido. Si ese borrado falla (por ejemplo, por falta de conexión), las fotos pueden quedar guardadas; en tal caso, el Usuario puede solicitar su eliminación por correo electrónico y el CEQ las borrará.' },
         { tipo: 'apartado', texto: 'El registro de los últimos envíos de notificaciones conserva una copia del identificador del celular por un plazo máximo de dos (2) días, vencido el cual se borra automáticamente.' },
         { tipo: 'apartado', texto: 'Se conservan las sugerencias enviadas, con su texto, ya sin vinculación con la cuenta, y los votos, sin vinculación con ninguna persona.' },
         { tipo: 'apartado', texto: 'Si el Usuario es socio, el CEQ conserva sus datos en su padrón de socios (nombre, cédula, número de socio, vigencia, fecha de pago y observación) y el registro de las verificaciones de su carnet, ya sin vincularlos a ninguna cuenta.' },
+        { tipo: 'apartado', texto: 'Los datos eliminados pueden permanecer en las copias de seguridad cifradas del CEQ. Se hace una copia por semana y se conservan las últimas veintiséis (26), es decir, unos seis (6) meses; las más antiguas se borran automáticamente. Las copias incluyen los datos de las cuentas y los registros mencionados en esta Política, aunque su plazo de borrado en la App sea menor, y no incluyen las fotos.' },
+        { tipo: 'apartado', texto: 'Las copias de seguridad se utilizan únicamente para recuperar el servicio ante una falla o una pérdida de datos. Si se restaura una copia, el CEQ volverá a eliminar las cuentas que se hubieran eliminado después de ella, en la medida en que pueda identificarlas.' },
         { tipo: 'nota', texto: `Quien ya no tenga la App puede solicitar la eliminación de su cuenta escribiendo a ${CORREO_CONTACTO} desde el mismo correo con el que ingresa, con el asunto «Eliminar mi cuenta». El CEQ la eliminará dentro de los treinta (30) días y lo informará por correo electrónico.` },
       ],
     },
@@ -189,6 +192,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { texto: 'cifrado de las comunicaciones entre la App y sus servidores (HTTPS);' },
             { texto: 'contraseñas protegidas con hash por el servicio de inicio de sesión;' },
             { texto: 'acceso a los datos protegido por usuario, de modo que cada Usuario solo accede a sus propios datos y quienes administran la App no acceden a sus datos académicos;' },
+            { texto: 'copias de seguridad semanales de la base de datos, cifradas y guardadas en un repositorio privado;' },
             { texto: 'registro de cada consulta y límite por hora a las búsquedas manuales;' },
             { texto: 'PIN y desbloqueo con huella o rostro que funcionan solo en el celular del Usuario.' },
           ],

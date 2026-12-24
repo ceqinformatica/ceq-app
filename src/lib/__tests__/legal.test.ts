@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CORREO_CONTACTO, DOMICILIO_CEQ, PRIVACIDAD, TERMINOS, encabezadoArticulo, letraInciso, numerosDeApartados, textosDe, textosDeSeccion } from '../legal.ts';
 
 const DOCUMENTOS = [PRIVACIDAD, TERMINOS];
@@ -118,8 +119,25 @@ test('las partes sumadas de reservas: leyes, responsable, derechos, seguridad, m
     assert.match(d.version, /^\d+\.\d+$/);
     assert.ok(textosDeSeccion(d.secciones[d.secciones.length - 1]).includes(DOMICILIO_CEQ));
   }
-  // La seguridad solo nombra medidas que la app tiene: nada de copias de seguridad.
-  assert.ok(!/copias de seguridad/i.test(p));
+});
+
+test('las copias de seguridad: qué guardan, cuánto duran y para qué se usan', () => {
+  // Los números tienen que coincidir con .github/workflows/respaldo-semanal.yml.
+  const flujo = readFileSync(new URL('../../../.github/workflows/respaldo-semanal.yml', import.meta.url), 'utf8');
+  assert.match(flujo, /COPIAS_A_GUARDAR: "26"/);
+  assert.match(flujo, /cron: "\d+ \d+ \* \* 0"/);
+  const seccion = (titulo: string) => {
+    const s = PRIVACIDAD.secciones.find((x) => x.titulo === titulo);
+    assert.ok(s, titulo);
+    return textosDeSeccion(s).join(' ');
+  };
+  const borrar = seccion('Eliminación de la cuenta y de los datos');
+  for (const frase of ['copias de seguridad cifradas', 'una copia por semana', 'veintiséis (26)', 'no incluyen las fotos', 'volverá a eliminar las cuentas']) {
+    assert.ok(borrar.includes(frase), frase);
+  }
+  assert.ok(!/sin posibilidad de recuperación/i.test(borrar), 'lo eliminado sigue un tiempo en las copias');
+  assert.match(seccion('Almacenamiento y proveedores de servicios'), /GitHub/);
+  assert.match(seccion('Medidas de seguridad'), /copias de seguridad semanales/);
 });
 
 test('correcciones del auditor: hash, foto de perfil, cédula y Comisión Directiva', () => {
