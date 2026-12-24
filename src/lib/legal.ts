@@ -84,7 +84,7 @@ const CEQ_COMPLETO =
 
 export const PRIVACIDAD: DocumentoLegal = {
   titulo: 'Política de privacidad',
-  version: '1.4',
+  version: '1.5',
   actualizado: '24 de diciembre de 2026',
   revisado: false,
   intro:
@@ -115,7 +115,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { titulo: 'Solicitud de carnet', texto: 'si el Usuario solicita su carnet desde la App, el nombre, la cédula, la vigencia y la foto del carnet físico que envía para su revisión por el CEQ. La foto se conserva hasta que el Usuario elimine su cuenta.' },
             { titulo: 'Extracto de notas', texto: 'si el Usuario importa su extracto de notas, el archivo se lee una sola vez en su celular para cargar sus materias y no se guarda.' },
             { titulo: 'Notificaciones', texto: 'si el Usuario las activa, un identificador de su celular para enviarle avisos y recordatorios. Este identificador se borra al cerrar sesión o al eliminar la cuenta, salvo una copia en el registro de envíos recientes, que se borra automáticamente a los dos (2) días.' },
-            { titulo: 'Consultas al asistente de reglamentos', texto: 'la pregunta que el Usuario escribe (y la anterior, si repregunta) se envía, sin su nombre, a un servicio externo de inteligencia artificial para redactar la respuesta y, cuando la pregunta es sobre su situación académica, también un resumen de su carrera, su plan y sus materias con su estado y sus notas, sin nombre, cédula ni correo; el CEQ no guarda ni la pregunta ni el resumen en sus servidores; la conversación con el asistente (preguntas, respuestas y las fuentes que se muestran, hasta los últimos 40 mensajes) queda solo en el celular del Usuario, separada por cuenta, y se borra con el botón de la papelera del chat, al cerrar sesión o al eliminar la cuenta; el CEQ solo registra la cuenta y la hora de cada consulta, para limitar cuántas se pueden hacer por día, y lo borra a los noventa (90) días.' },
+            { titulo: 'Consultas al asistente de reglamentos', texto: 'la pregunta que el Usuario escribe se envía, sin su nombre, a un servicio externo de inteligencia artificial para redactar la respuesta, junto con la pregunta anterior si repregunta, con el nombre de su carrera y de su plan y con los últimos mensajes de la conversación (hasta cuatro: sus preguntas y las respuestas del asistente que no usaron sus datos académicos) para entender a qué se refiere; cuando la pregunta es sobre su situación académica, también un resumen de su carrera, su plan y sus materias con su estado y sus notas, sin nombre, cédula ni correo; el CEQ no guarda ni la pregunta ni el resumen en sus servidores; la conversación con el asistente (preguntas, respuestas y las fuentes que se muestran, hasta los últimos 40 mensajes) queda solo en el celular del Usuario, separada por cuenta, y se borra con el botón de la papelera del chat, al cerrar sesión o al eliminar la cuenta; el CEQ solo registra la cuenta y la hora de cada consulta, para limitar cuántas se pueden hacer por día, y lo borra a los noventa (90) días.' },
             { titulo: 'Sugerencias y encuestas', texto: 'el texto de las sugerencias que envíe el Usuario y su voto en las encuestas.' },
           ],
         },
@@ -131,7 +131,7 @@ export const PRIVACIDAD: DocumentoLegal = {
     {
       titulo: 'Destinatarios y acceso',
       bloques: [
-        { tipo: 'apartado', texto: 'Los datos académicos del Usuario (notas, evaluaciones, asistencia, horario y agenda) solo son visibles para el propio Usuario.' },
+        { tipo: 'apartado', texto: 'Los datos académicos del Usuario (notas, evaluaciones, asistencia, horario y agenda) solo son visibles para el propio Usuario, salvo el resumen de carrera, plan y materias que se envía al asistente Curie cuando el Usuario le pregunta por su situación académica (ver el apartado de inteligencia artificial).' },
         { tipo: 'apartado', texto: 'Las personas que administran la App en el CEQ pueden ver, para dar soporte, el nombre, el correo electrónico, la foto de perfil, la cédula, la carrera, el plan, el año de ingreso, el rol en la App, la fecha de registro y el último ingreso del Usuario, y si su carnet está vigente. Pueden corregir su perfil y cambiarle el rol. No ven sus notas.' },
         { tipo: 'apartado', texto: 'Si el Usuario es socio, quienes administran la App también ven sus datos de socio, la foto de su carnet y el registro de sus verificaciones, y revisan las solicitudes de carnet con su foto.' },
         { tipo: 'apartado', texto: 'El CEQ habilita cuentas de validación de carnets a personas del CEQ y también a comercios. Quienes validan pueden escanear el código QR del carnet o buscar al socio por número de socio o por cédula, y ven su nombre, número de socio, cédula, carrera, vigencia y foto, y si tiene cuenta en la App. Cada consulta queda registrada, y las búsquedas manuales tienen un límite por hora.' },
@@ -150,7 +150,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { titulo: 'GitHub', texto: 'preparación y almacenamiento de las copias de seguridad cifradas de la base de datos, en un repositorio privado.' },
             { titulo: 'Google o Microsoft', texto: 'inicio de sesión, cuando el Usuario ingresa con esas cuentas.' },
             { titulo: 'Expo', texto: 'envío de notificaciones, que entrega a través de Google (Android) o Apple (iPhone).' },
-            { titulo: 'Servicios de inteligencia artificial (Cloudflare y, como respaldo, Groq)', texto: 'asistente Curie: se envía, sin su nombre, la pregunta del Usuario (y la anterior, si repregunta) y, cuando la pregunta es sobre su situación académica, un resumen de su carrera, su plan y sus materias con su estado y sus notas, sin nombre, cédula ni correo. Esos servicios pueden conservarlo según sus propios términos. El Usuario no debe escribir datos personales. El CEQ solo guarda en sus servidores cuántas consultas hace cada cuenta por día (no la pregunta) y borra ese registro a los 90 días. El historial del chat se guarda únicamente en el celular del Usuario.' },
+            { titulo: 'Servicios de inteligencia artificial (Cloudflare y, como respaldo, Groq)', texto: 'asistente Curie: se envía, sin su nombre, la pregunta del Usuario (y la anterior, si repregunta), el nombre de su carrera y de su plan y los últimos mensajes de la conversación con el asistente (hasta cuatro: sus preguntas y las respuestas que no usaron sus datos académicos) y, cuando la pregunta es sobre su situación académica, un resumen de su carrera, su plan y sus materias con su estado y sus notas, sin nombre, cédula ni correo. Esos servicios pueden conservarlo según sus propios términos. El Usuario no debe escribir datos personales. El CEQ solo guarda en sus servidores cuántas consultas hace cada cuenta por día (no la pregunta) y borra ese registro a los 90 días. El historial del chat se guarda únicamente en el celular del Usuario.' },
             { titulo: 'Brevo', texto: 'envío de los correos de la App, como la confirmación de la cuenta, la recuperación de la contraseña o la recuperación del PIN.' },
           ],
         },
