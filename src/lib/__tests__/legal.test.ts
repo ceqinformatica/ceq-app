@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { CORREO_CONTACTO, DOMICILIO_CEQ, PRIVACIDAD, TERMINOS, encabezadoArticulo, letraInciso, numerosDeApartados, textosDe, textosDeSeccion } from '../legal.ts';
 
 const DOCUMENTOS = [PRIVACIDAD, TERMINOS];
@@ -38,6 +39,7 @@ test('la política cuenta qué se borra y qué se conserva al eliminar la cuenta
   const texto = textosDeSeccion(borrar).join(' ');
   assert.match(texto, /Eliminar mi cuenta/);
   assert.match(texto, /fotos de carnet/);
+  assert.match(texto, /la cuenta no se elimina y la App lo informa/);
   assert.match(texto, /padrón de socios/);
 });
 
@@ -118,8 +120,26 @@ test('las partes sumadas de reservas: leyes, responsable, derechos, seguridad, m
     assert.match(d.version, /^\d+\.\d+$/);
     assert.ok(textosDeSeccion(d.secciones[d.secciones.length - 1]).includes(DOMICILIO_CEQ));
   }
-  // La seguridad solo nombra medidas que la app tiene: nada de copias de seguridad.
-  assert.ok(!/copias de seguridad/i.test(p));
+});
+
+test('las copias de seguridad: qué guardan, cuánto duran y para qué se usan', () => {
+  // Los números tienen que coincidir con .github/workflows/respaldo-semanal.yml.
+  const flujo = readFileSync(new URL('../../../.github/workflows/respaldo-semanal.yml', import.meta.url), 'utf8');
+  assert.match(flujo, /^\s+COPIAS_A_GUARDAR: "26"/m);
+  assert.match(flujo, /^\s+schedule:\s*\n\s+- cron: "\d+ \d+ \* \* 0"/m);
+  assert.match(flujo, /^\s+\| gpg .*--symmetric --cipher-algo AES256/m);
+  const seccion = (titulo: string) => {
+    const s = PRIVACIDAD.secciones.find((x) => x.titulo === titulo);
+    assert.ok(s, titulo);
+    return textosDeSeccion(s).join(' ');
+  };
+  const borrar = seccion('Eliminación de la cuenta y de los datos');
+  for (const frase of ['copias de seguridad cifradas', 'una copia por semana', 'veintiséis (26)', 'normalmente unos seis (6) meses', 'la contraseña protegida con hash', 'No incluyen los archivos', 'volverá a eliminar las cuentas']) {
+    assert.ok(borrar.includes(frase), frase);
+  }
+  assert.ok(!/sin posibilidad de recuperación/i.test(borrar), 'lo eliminado sigue un tiempo en las copias');
+  assert.match(seccion('Almacenamiento y proveedores de servicios'), /GitHub/);
+  assert.match(seccion('Medidas de seguridad'), /copias de seguridad semanales/);
 });
 
 test('correcciones del auditor: hash, foto de perfil, cédula y Comisión Directiva', () => {

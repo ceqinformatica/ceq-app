@@ -18,6 +18,9 @@
 #        echo "delete from storage.buckets;"
 #        pg_restore --data-only --no-owner -f - copia.dump
 #      } | psql "<conexión>" -v ON_ERROR_STOP=1 --single-transaction
+#   5) antes de reabrir la app, volver a borrar de auth.users las cuentas eliminadas después de esa copia (lo promete
+#      la Política de privacidad, artículo 7). No hay un registro de bajas: comparar con las copias más nuevas, con la
+#      base anterior si todavía abre, y con los pedidos de eliminación que llegaron por correo.
 #   OJO: borra los datos de public del destino. Nunca correrlo contra la base en uso.
 #   NO restaurar la estructura desde la copia: quedarían abiertos permisos que las migraciones revocan.
 #   No incluye los archivos de Storage (PDF, fotos) ni los secretos de Vault.
