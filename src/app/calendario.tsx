@@ -1,3 +1,4 @@
+import { animarCambio } from '../components/movimiento';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
@@ -120,7 +121,7 @@ export default function Calendario() {
             </>
           )}
           {!verPasadas && hayPasadas && (
-            <Boton texto="Ver también lo que ya pasó" variante="suave" icono="time-outline" onPress={() => { irAHoy.current = true; setVerPasadas(true); setTimeout(() => { irAHoy.current = false; }, 1500); }} />
+            <Boton texto="Ver también lo que ya pasó" variante="suave" icono="time-outline" onPress={() => { animarCambio(); irAHoy.current = true; setVerPasadas(true); setTimeout(() => { irAHoy.current = false; }, 1500); }} />
           )}
           {verPasadas && mesDestino != null && (
             <Boton texto="Volver a hoy" variante="suave" icono="today-outline" onPress={volverAHoy} />

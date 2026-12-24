@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, LayoutAnimation, Platform, Pressable, Text, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
 
 /**
  * Movimiento de la app: entradas suaves, rebote al tocar, números que
@@ -45,6 +45,21 @@ export function vibrar(tipo: 'toque' | 'exito' = 'toque') {
   if (Platform.OS === 'web') return;
   const p = tipo === 'exito' ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success) : Haptics.selectionAsync();
   p.catch(() => {});
+}
+
+/**
+ * Llamarla justo antes de cambiar un estado que muestra, oculta o mueve bloques
+ * (filtros, pestañas, "Gestionar", listas que se abren): el cambio entra con un
+ * fundido corto de 200 ms en vez de saltar. Sin rebote; con "reducir movimiento" no hace nada.
+ */
+export function animarCambio() {
+  if (reducido || Platform.OS === 'web') return;
+  LayoutAnimation.configureNext({
+    duration: 200,
+    create: { type: 'easeInEaseOut', property: 'opacity' },
+    update: { type: 'easeInEaseOut' },
+    delete: { type: 'easeInEaseOut', property: 'opacity' },
+  });
 }
 
 /** Estilo animado de entrada (opacidad y desplazamiento), para combinar con otros. */

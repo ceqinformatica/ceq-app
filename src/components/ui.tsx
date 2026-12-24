@@ -16,7 +16,7 @@ import { funcionActiva } from '../lib/ajustes-app';
 import { IconoCurie } from './IconoCurie';
 import { ObjetivoRecorrido } from './ObjetivoRecorrido';
 import { esPestana, ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
-import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
+import { animarCambio, Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
 import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 
@@ -548,7 +548,7 @@ export function Chip({ texto: t, elegido, onPress, icono, etiqueta }: {
   const { escala, onPressIn, onPressOut } = usePresion(0.94);
   return (
     <PressableAnimado
-      onPress={onPress ? () => { vibrar(); onPress(); } : undefined}
+      onPress={onPress ? () => { vibrar(); animarCambio(); onPress(); } : undefined}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       disabled={!onPress}
@@ -609,7 +609,7 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, deshab
           <Pressable key={o.valor} onLayout={({ nativeEvent: { layout: { x, width } } }) => {
             setMedidas(prev => prev[o.valor]?.x === x && prev[o.valor]?.width === width
               ? prev : { ...prev, [o.valor]: { x, width } });
-          }} onPress={apagada ? undefined : () => onCambio(o.valor)} disabled={apagada} accessibilityRole="tab" accessibilityState={{ selected: activo, disabled: apagada }} style={({ pressed }) => [s.segmento, activo && !destino && s.segmentoActivo, apagada && { opacity: 0.45 }, pressed && { opacity: 0.65 }]}>
+          }} onPress={apagada ? undefined : () => { if (o.valor !== valor) animarCambio(); onCambio(o.valor); }} disabled={apagada} accessibilityRole="tab" accessibilityState={{ selected: activo, disabled: apagada }} style={({ pressed }) => [s.segmento, activo && !destino && s.segmentoActivo, apagada && { opacity: 0.45 }, pressed && { opacity: 0.65 }]}>
             <Text style={[s.segmentoTexto, activo && { color: colores.marino, fontFamily: fuentes.bold }]}>{o.texto}</Text>
           </Pressable>
         );
@@ -688,32 +688,34 @@ export function Mensaje({ texto: t, tipo = 'error', titulo, forma = 'tarjeta' }:
 export function AvisoSinConexion({ texto: t }: { texto: string | null | undefined }) {
   if (!t) return null;
   return (
-    <View style={[s.mensaje, { backgroundColor: fondos.tarjeta, marginTop: 0, marginBottom: espacio.m }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
-      <Ionicons name="cloud-offline-outline" size={18} color={colores.marino} />
-      <Text style={[s.mensajeTexto, { flex: 1, color: colores.marino }]}>{t}</Text>
-    </View>
+    <Aparecer distancia={6}>
+      <View style={[s.mensaje, { backgroundColor: fondos.tarjeta, marginTop: 0, marginBottom: espacio.m }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+        <Ionicons name="cloud-offline-outline" size={18} color={colores.marino} />
+        <Text style={[s.mensajeTexto, { flex: 1, color: colores.marino }]}>{t}</Text>
+      </View>
+    </Aparecer>
   );
 }
 
 export function EstadoVacio({ icono, titulo, texto: t, accion }: { icono: NombreIcono; titulo: string; texto?: string; accion?: { texto: string; onPress: () => void; cargando?: boolean } }) {
   return (
-    <View style={s.vacio}>
+    <Aparecer estilo={s.vacio} distancia={8}>
       <View style={s.vacioIcono}>
         <Ionicons name={icono} size={40} color={colores.textoTenue} />
       </View>
       <Text style={s.vacioTitulo}>{titulo}</Text>
       {t ? <Text style={s.vacioTexto}>{t}</Text> : null}
       {accion && <Boton texto={accion.texto} onPress={accion.onPress} cargando={accion.cargando} variante="secundario" compacto estilo={{ marginTop: espacio.l, alignSelf: 'center' }} />}
-    </View>
+    </Aparecer>
   );
 }
 
 export function Cargando({ texto: t }: { texto?: string }) {
   return (
-    <View style={{ paddingVertical: espacio.xxl, alignItems: 'center', gap: espacio.m }}>
+    <Aparecer estilo={{ paddingVertical: espacio.xxl, alignItems: 'center', gap: espacio.m }} distancia={0}>
       <ActivityIndicator color={colores.textoTenue} size="large" />
       {t ? <Text style={s.filaDetalle}>{t}</Text> : null}
-    </View>
+    </Aparecer>
   );
 }
 
