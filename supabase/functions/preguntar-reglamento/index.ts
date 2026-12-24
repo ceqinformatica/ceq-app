@@ -107,7 +107,8 @@ const INSTRUCCIONES = [
   'Respondés preguntas de estudiantes usando ÚNICAMENTE los pasajes numerados que van entre <pasajes> y </pasajes>.',
   'Reglas:',
   '- Si la respuesta no está en los pasajes, decí que no la encontraste en los reglamentos cargados y sugerí consultar en Secretaría Académica o al CEQ. No completes con conocimiento propio.',
-  '- Si los pasajes responden solo una parte de la pregunta, contestá esa parte con sus citas y decí claramente qué falta, en vez de negarte a responder todo.',
+  '- Si los pasajes responden solo una parte de la pregunta, contestá esa parte con sus citas y cerrá con esta frase exacta: Eso no figura en los textos cargados, confirmalo en Secretaría Académica.',
+  '- Hoy es la fecha que figura al final de la pregunta: no presentes como próximo algo que ya pasó, y si todas las fechas de los pasajes ya pasaron, decilo y derivá a Secretaría Académica.',
   '- No inventes artículos, números, fechas, porcentajes ni montos: usá solo los que aparecen en los pasajes, escritos igual.',
   '- Cada oración de la respuesta termina con la cita del pasaje de donde sale, entre corchetes, por ejemplo [1] o [2]. No escribas oraciones sin cita, salvo el cierre final.',
   '- Si los pasajes se contradicen o parecen desactualizados, avisalo.',
@@ -166,6 +167,9 @@ async function preguntarALaIa(pregunta: string, fuentes: Fuente[], inicio: numbe
   return { ...ultimo, caida: ultimo.caida && !huboTiempo };
 }
 
+/** Fecha de hoy en Paraguay, para que la IA no presente como próximo algo que ya pasó. */
+const hoy = () => new Date().toLocaleDateString('es-PY', { timeZone: 'America/Asuncion', day: 'numeric', month: 'long', year: 'numeric' });
+
 async function consultarIa(prov: Proveedor, pregunta: string, fuentes: Fuente[], correccion: string | null, espera = ESPERA_IA_MS): Promise<Resultado> {
   const sin = (motivo: Motivo): Resultado => ({ texto: null, caida: false, motivo });
   const { clave, url: direccion } = prov;
@@ -188,7 +192,7 @@ async function consultarIa(prov: Proveedor, pregunta: string, fuentes: Fuente[],
         ...(/^https:\/\/api\.groq\.com\//i.test(direccion) && /gpt-oss/i.test(prov.modelo) ? { reasoning_effort: 'low' } : {}),
         messages: [
           { role: 'system', content: correccion ? `${INSTRUCCIONES}\n\n${correccion}` : INSTRUCCIONES },
-          { role: 'user', content: `<pasajes>\n${pasajes}\n</pasajes>\n\nPregunta del estudiante: ${pregunta}` },
+          { role: 'user', content: `<pasajes>\n${pasajes}\n</pasajes>\n\nPregunta del estudiante: ${pregunta}\n(Fecha de hoy: ${hoy()}.)` },
         ],
       }),
     });
@@ -212,7 +216,8 @@ async function consultarIa(prov: Proveedor, pregunta: string, fuentes: Fuente[],
     limpio = limpio.trim();
     if (!limpio) return sin('vacia');
     if (/<\/?think>/i.test(limpio)) return sin('no_valida');
-    const texto = validarRespuesta(limpio, fuentes.map((f) => f.texto));
+    // Primero se exige todo verificable; solo en el reintento (con corrección) se aceptan respuestas parciales.
+    const texto = validarRespuesta(limpio, fuentes.map((f) => f.texto), { parcial: correccion !== null });
     if (!texto) console.error('La revisión descartó la respuesta de la IA');
     return texto ? { texto, caida: false, motivo: 'ok' } : sin('no_valida');
   } catch (e) {

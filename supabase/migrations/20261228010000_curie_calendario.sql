@@ -23,7 +23,7 @@ $r$;
   v_cal boolean;
 $r$;
   v_int_ref constant text := $r$  select coalesce(array_agg(distinct m[1]), '{}') into v_anios$r$;
-  v_int_new constant text := $r$  v_cal := v_nq ~ '(calendario|fecha|cuando (empiez|termin|comienz|es|son|abre|cierr|hay|vence|puedo (inscrib|pagar|rendir|solicit))|inscripci|feriado|asueto|vacacion|receso|examen|final(es)?\M|parcial|periodo|mesa|inicio de clases|fin de clases|arancel|matricul|plazo|ingresante|semestre)';
+  v_int_new constant text := $r$  v_cal := v_nq ~ '(calendario|fecha|cuando|inscripci|feriado|asueto|vacar|vacacion|receso|periodo|inicio de clases|fin de clases|comienz|empiez|termin|plazo|vence|cierre|proxim)';
   select coalesce(array_agg(distinct m[1]), '{}') into v_anios$r$;
   v_bloque_ref constant text := $r$    union all
     -- Plan de estudios: materias, nivel y correlativas$r$;
@@ -36,7 +36,9 @@ $r$;
             ' al ' || extract(day from c.hasta)::int || ' de ' || (array['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'])[extract(month from c.hasta)::int] || ' de ' || extract(year from c.hasta)::int end ||
         '.' || coalesce(' ' || c.detalle, ''),
       null::uuid, 'cal', 0
-    from public.calendario_academico c where v_cal and c.hasta >= current_date - 45
+    from (select c0.*, row_number() over (partition by c0.categoria order by c0.desde, c0.hasta) as rn
+          from public.calendario_academico c0
+          where v_cal and c0.hasta >= (now() at time zone 'America/Asuncion')::date) c where c.rn <= 3
     union all
     -- Plan de estudios: materias, nivel y correlativas$r$;
 begin
