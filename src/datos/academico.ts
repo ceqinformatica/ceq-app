@@ -6,7 +6,7 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { calcularFirmaConNotas, conParcialesMinimos, sinGuardarConOrigen, type OrigenAsistencia, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, asistenciaParaCalculo, calcularFirmaConNotas, conParcialesMinimos, sinGuardarConOrigen, type OrigenAsistencia, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
@@ -845,7 +845,7 @@ export const aEvaluacion = (e: EvaluacionDb): Evaluacion => ({
 });
 
 export const aAsistencia = (a: AsistenciaDb | null): Asistencia | null =>
-  a ? { clasesDictadas: a.clases_dictadas, clasesAsistidas: a.clases_asistidas, clasesTotales: a.clases_totales } : null;
+  asistenciaParaCalculo(a);
 
 /** Lo que cargarFirmas necesita del catálogo y ya trae cargarMalla. */
 export type CatalogoFirmas = { materias: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[]; reglas: ReglaFirmaDb[] };
@@ -940,9 +940,11 @@ export async function guardarAsistencia(
     p_dictadas: a.clases_dictadas, p_asistidas: a.clases_asistidas, p_totales: a.clases_totales, p_origen: origen,
   });
   // Base sin la migración 20261218030000 todavía: se guarda como antes (por los valores).
+  // Ahí la casilla solo se reconoce por sus valores: se guardan esos y no las clases contadas.
   if (error && sinGuardarConOrigen(error)) {
+    const v = origen === 'cumplida' ? ASISTENCIA_CUMPLIDA : a;
     const r = await supabase.from('asistencias').upsert(
-      { materia_id: materiaId, componente, clases_dictadas: a.clases_dictadas, clases_asistidas: a.clases_asistidas, clases_totales: a.clases_totales },
+      { materia_id: materiaId, componente, clases_dictadas: v.clases_dictadas, clases_asistidas: v.clases_asistidas, clases_totales: v.clases_totales },
       { onConflict: 'usuario_id,materia_id,componente' },
     );
     lanzar(r.error);

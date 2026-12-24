@@ -1912,6 +1912,9 @@ select pg_temp.debe_ser('A8: INSERT con origen explícito', (select count(*) fro
 select public.guardar_asistencia('30000000-0000-0000-0000-0000000000a8', 'teoria', 20, 15, 30, 'contada');
 select public.guardar_asistencia('30000000-0000-0000-0000-0000000000a8', 'teoria', 2, 2, 0, 'contada');
 select pg_temp.debe_ser('A8: con guardar_asistencia, contada sigue contada aunque sea 2 de 2', (select count(*) from public.asistencias where origen = 'contada' and clases_dictadas = 2 and materia_id = '30000000-0000-0000-0000-0000000000a8'), 1);
+-- La casilla marcada conserva las clases contadas: manda el origen, no los valores.
+select public.guardar_asistencia('30000000-0000-0000-0000-0000000000a8', 'teoria', 20, 17, 32, 'cumplida');
+select pg_temp.debe_ser('la casilla no borra las clases contadas', (select count(*) from public.asistencias where origen = 'cumplida' and clases_dictadas = 20 and clases_asistidas = 17 and clases_totales = 32 and materia_id = '30000000-0000-0000-0000-0000000000a8'), 1);
 select public.guardar_asistencia('30000000-0000-0000-0000-0000000000a8', 'teoria', 2, 2, 0, 'supuesta');
 select pg_temp.debe_ser('A8: con guardar_asistencia, el origen nuevo se guarda', (select count(*) from public.asistencias where origen = 'supuesta' and materia_id = '30000000-0000-0000-0000-0000000000a8'), 1);
 select pg_temp.debe_ser('A8: guardar_asistencia no deja la marca prendida', (select count(*) from (select current_setting('ceq.origen_explicito', true) v) x where coalesce(v, '') = 'si'), 0);

@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { guardarAsistencia } from '../datos/academico';
 import { crearColaDeGuardado } from '../lib/cola-guardado';
 import { textoError } from '../lib/errores';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_VACIA, asistenciaContada, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, origenDe, porcentajeEscrito } from '../lib/firma-carga';
+import { ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, marcarCumplida, origenDe, porcentajeEscrito } from '../lib/firma-carga';
 import { evaluarAsistencia } from '../lib/firma';
 import type { AsistenciaDb, ComponenteDb } from '../lib/tipos-db';
 import { colores, coloresSemaforo, espacio, fondos, fuentes, radio } from '../tema';
@@ -19,8 +19,18 @@ type Fila = Parameters<typeof guardarAsistencia>[2];
 
 const aFila = (v: AsistenciaDb | null): Fila => (v ? { clases_dictadas: v.clases_dictadas, clases_asistidas: v.clases_asistidas, clases_totales: v.clases_totales, origen: origenDe(v) } : { ...ASISTENCIA_VACIA });
 const claveFila = (f: Fila) => `${f.clases_dictadas}|${f.clases_asistidas}|${f.clases_totales ?? ''}|${f.origen ?? ''}`;
-/** La asistencia guardada que no es un conteo ni la casilla (un porcentaje o la supuesta): se conserva hasta contar. */
-const previaDe = (v: AsistenciaDb | null): Fila | null => (v && !esAsistenciaContada(v) && !esAsistenciaCumplida(v) && v.clases_dictadas > 0 ? aFila(v) : null);
+/** La asistencia guardada que no es un conteo (un porcentaje o la supuesta), con la casilla marcada o no: se conserva hasta contar. */
+const previaDe = (v: AsistenciaDb | null): Fila | null => {
+  const sin = asistenciaSinCasilla(v);
+  return sin && !esAsistenciaContada(sin) ? sin : null;
+};
+/** Los contadores de lo guardado: las clases contadas, también las que quedaron debajo de la casilla. */
+const contadoresDe = (v: AsistenciaDb | null) => {
+  const sin = asistenciaSinCasilla(v);
+  return sin && esAsistenciaContada(sin)
+    ? { dictadas: sin.clases_dictadas, asistidas: sin.clases_asistidas, totales: sin.clases_totales ?? 0 }
+    : { dictadas: 0, asistidas: 0, totales: 0 };
+};
 
 function FilaContador({ texto, ayuda, valor, onCambio, max, deshabilitado }: { texto: string; ayuda?: string; valor: number; onCambio: (n: number) => void; max?: number; deshabilitado?: boolean }) {
   return (
@@ -50,12 +60,12 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
   onPendiente?: (estado: EstadoPendiente) => void;
   deshabilitado?: boolean;
 }) {
-  const contada = esAsistenciaContada(valor);
+  const [alAbrir] = useState(() => contadoresDe(valor));
   // Lo guardado cuando se abrió (o cambió por otro lado): decide el aviso; no cambia con cada guardado propio.
-  const [inicial, setInicial] = useState(valor);
-  const [dictadas, setDictadas] = useState(contada ? valor!.clases_dictadas : 0);
-  const [asistidas, setAsistidas] = useState(contada ? valor!.clases_asistidas : 0);
-  const [totales, setTotales] = useState(contada ? valor!.clases_totales ?? 0 : 0);
+  const [inicial, setInicial] = useState(() => asistenciaSinCasilla(valor));
+  const [dictadas, setDictadas] = useState(alAbrir.dictadas);
+  const [asistidas, setAsistidas] = useState(alAbrir.asistidas);
+  const [totales, setTotales] = useState(alAbrir.totales);
   const [cumplida, setCumplida] = useState(esAsistenciaCumplida(valor));
   const [tocado, setTocado] = useState(false);
   const [guardando, setGuardando] = useState(false);
@@ -80,7 +90,9 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
   const usarCola = () => {
     cola.current ??= crearColaDeGuardado<null>(async () => {
       const { cumplida: cum, dictadas: d, asistidas: a, totales: tot } = act.current;
-      const deseada: Fila = cum ? { ...ASISTENCIA_CUMPLIDA } : d > 0 ? asistenciaContada(d, a, tot || null) : previa.current ?? { ...ASISTENCIA_VACIA };
+      const cargada: Fila = d > 0 ? asistenciaContada(d, a, tot || null) : previa.current ?? { ...ASISTENCIA_VACIA };
+      // La casilla no pisa lo que ya estaba cargado: al desmarcarla vuelve, aunque se haya salido de la pantalla.
+      const deseada: Fila = cum ? marcarCumplida(cargada) : cargada;
       if (base.current !== '?' && claveFila(base.current) === claveFila(deseada)) {
         if (montado.current) setError(null);
         return;
@@ -111,10 +123,8 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
     if (tocado || error || usarCola().ocupado() || (base.current !== '?' && claveFila(base.current) === claveFila(nueva))) return;
     base.current = nueva;
     previa.current = previaDe(valor);
-    setInicial(valor);
-    const c = esAsistenciaContada(valor);
-    const cum = esAsistenciaCumplida(valor);
-    const n = { cumplida: cum, dictadas: c ? valor!.clases_dictadas : 0, asistidas: c ? valor!.clases_asistidas : 0, totales: c ? valor!.clases_totales ?? 0 : 0 };
+    setInicial(asistenciaSinCasilla(valor));
+    const n = { cumplida: esAsistenciaCumplida(valor), ...contadoresDe(valor) };
     act.current = n;
     setCumplida(n.cumplida); setDictadas(n.dictadas); setAsistidas(n.asistidas); setTotales(n.totales);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -194,7 +204,7 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
         <Text style={[s.cuerpo, { fontFamily: fuentes.semibold, flex: 1 }]}>{titulo}</Text>
         {cumplida ? (
           <Insignia texto={`Cumplida - mín. ${minimo} %`} color={coloresSemaforo.verde.texto} fondo={coloresSemaforo.verde.fondo} />
-        ) : semEscrito && !contada ? (
+        ) : semEscrito ? (
           <Insignia texto={`${pct(escrito!)} - mín. ${minimo} %`} color={semEscrito.texto} fondo={semEscrito.fondo} />
         ) : r.porcentaje != null ? (
           <Insignia texto={`${pct(r.porcentaje)} - mín. ${minimo} %`} color={sem.texto} fondo={sem.fondo} />
@@ -216,7 +226,11 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
         <Text style={[s.cuerpo, { flex: 1 }]}>Cumplí la asistencia mínima</Text>
       </Pressable>
       {cumplida ? (
-        <Text style={s.filaDetalle}>Quedó marcada: no hace falta contar las clases. Desmarcala si querés contarlas.</Text>
+        <Text style={s.filaDetalle}>
+          {dictadas > 0
+            ? `Quedó marcada: no hace falta contar las clases. Tu cuenta sigue guardada (fuiste a ${asistidas} de ${dictadas}): si la desmarcás, vuelve.`
+            : 'Quedó marcada: no hace falta contar las clases. Desmarcala si querés contarlas.'}
+        </Text>
       ) : (
         <>
           <FilaContador texto="Clases dictadas" valor={dictadas} deshabilitado={bloqueado} onCambio={(n) => cambiar({ dictadas: n, asistidas: Math.min(asistidas, n) })} />

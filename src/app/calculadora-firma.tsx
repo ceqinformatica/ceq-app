@@ -7,6 +7,7 @@ import { BarraProgreso } from '../components/graficos';
 import { BarraSuperior, Campo, Enlace, EvitaTeclado, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta, Titulo } from '../components/ui';
 import { useTema } from '../context/TemaProvider';
 import { REGLA_POR_DEFECTO } from '../datos/academico';
+import { pareceNota1a5 } from '../lib/firma-carga';
 import { evaluarFirma, promedioFirma, requisitosIncumplidos, type Evaluacion, type RequisitoFirma } from '../lib/firma';
 import { TarjetaNotaNecesaria } from '../components/finales';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
@@ -34,6 +35,8 @@ export default function CalculadoraFirma() {
   const [lab, setLab] = useState('');
   const [asistencia, setAsistencia] = useState('');
   const [asistenciaLab, setAsistenciaLab] = useState('');
+  // Notas del 1 al 5 que ya confirmó que son porcentajes (si cambia alguna, se vuelve a preguntar).
+  const [confirmadas, setConfirmadas] = useState('');
 
   const r = useMemo(() => {
     const evaluaciones: Evaluacion[] = soloLab ? [] : parciales.map((t, i) => {
@@ -64,9 +67,16 @@ export default function CalculadoraFirma() {
 
   const { resultado, prom, hayDatos } = r;
   const faltaAsis = (!soloLab && leer(asistencia) == null) || (conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && leer(asistenciaLab) == null);
+  // Un 4 o un 3 suele ser la nota, no el porcentaje: se pregunta antes de decir que no llega.
+  const de1a5 = [
+    ...(soloLab ? [] : parcialesTodos.slice(0, casilleros).map((t, i) => ({ nombre: `Parcial ${i + 1}`, valor: leer(t) }))),
+    ...(conLab !== 'no' ? [{ nombre: 'Nota del laboratorio', valor: leer(lab) }] : []),
+  ].filter((x) => pareceNota1a5(x.valor));
+  const claveDe1a5 = de1a5.map((x) => `${x.nombre}=${x.valor}`).join('|');
+  const dudosas = claveDe1a5 !== confirmadas ? de1a5 : [];
   const llegaPorNotas = resultado.firma && prom != null;
-  const llega = llegaPorNotas && !faltaAsis;
-  const sinLlegar = hayDatos && r.todasCargadas && !resultado.firma;
+  const llega = llegaPorNotas && !faltaAsis && dudosas.length === 0;
+  const sinLlegar = hayDatos && r.todasCargadas && !resultado.firma && dudosas.length === 0;
   // Qué requisito falla, para no aconsejar "agregá un parcial" cuando lo que falta es asistencia.
   const incumplidos = sinLlegar ? requisitosIncumplidos(resultado) : [];
   const NOMBRE_REQUISITO: Record<RequisitoFirma, string> = {
@@ -86,12 +96,14 @@ export default function CalculadoraFirma() {
     conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a laboratorio' : null,
   ].filter((x): x is string => x != null);
   // Con un dato mal escrito el resultado es provisional: no se dice "¡Llegás a la firma!" como si fuera seguro.
-  const provisional = hayDatos && malEscritos.length > 0;
+  const provisional = hayDatos && (malEscritos.length > 0 || dudosas.length > 0);
   const color = provisional ? colores.gris : llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
   const fondo = provisional ? fondos.grisFondo : llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
   const titulo = !hayDatos ? 'Cargá algunas notas' : provisional ? 'Resultado provisional: revisá los datos' : llegaPorNotas && faltaAsis ? 'Llegás por notas: falta tu asistencia' : llega ? '¡Llegás a la firma!' : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
   const detalle = !hayDatos
     ? 'Escribí las notas en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
+    : dudosas.length > 0
+      ? 'Acá va el porcentaje de cada nota, de 0 a 100, no la nota del 1 al 5. Corregilo o confirmalo para ver si llegás.'
     : llegaPorNotas && faltaAsis
       ? soloLab
         ? `Con esta nota firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % de asistencia a laboratorio.`
@@ -145,6 +157,12 @@ export default function CalculadoraFirma() {
         <Seccion icono="ribbon-outline">Resultado</Seccion>
         {malEscritos.length > 0 && (
           <Mensaje texto={`Revisá ${malEscritos.join(', ')}: ${malEscritos.every((m) => m.startsWith('Asistencia')) ? 'la asistencia va' : malEscritos.some((m) => m.startsWith('Asistencia')) ? 'las notas y la asistencia van' : 'las notas van'} de 0 a 100. Mientras tanto ${malEscritos.length === 1 ? 'no se cuenta' : 'no se cuentan'}.`} />
+        )}
+        {dudosas.length > 0 && (
+          <>
+            <Mensaje tipo="info" texto={dudosas.map((x) => `${x.nombre}: ¿sacaste ${pct(x.valor)} o es la nota?`).join(' ')} />
+            <Enlace texto={dudosas.length === 1 ? 'Sí, es el porcentaje' : 'Sí, son porcentajes'} onPress={() => setConfirmadas(claveDe1a5)} />
+          </>
         )}
         <View style={[est.resultado, { backgroundColor: fondo }]}>
           <View style={[est.icono, { backgroundColor: llega ? fondos.marino : sinLlegar ? fondos.rojo : fondos.gris }]}>

@@ -25,7 +25,7 @@ import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
-import { ASISTENCIA_CUMPLIDA, ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinMarcar, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -393,23 +393,32 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
 }) {
   // Casilla "Cumplí la asistencia mínima" por defecto; contar las clases es opcional.
   const [contando, setContando] = useState(esAsistenciaContada(valor));
-  const contada = esAsistenciaContada(valor);
-  const [dictadas, setDictadas] = useState(contada ? valor!.clases_dictadas : 0);
-  const [asistidas, setAsistidas] = useState(contada ? valor!.clases_asistidas : 0);
-  const [totales, setTotales] = useState(contada ? valor!.clases_totales ?? 0 : 0);
+  // Las clases contadas, también las que quedaron guardadas debajo de la casilla marcada.
+  const sinCasilla = asistenciaSinCasilla(valor);
+  const contada = esAsistenciaContada(sinCasilla) ? sinCasilla : null;
+  const [dictadas, setDictadas] = useState(contada?.clases_dictadas ?? 0);
+  const [asistidas, setAsistidas] = useState(contada?.clases_asistidas ?? 0);
+  const [totales, setTotales] = useState(contada?.clases_totales ?? 0);
   // Solo se guarda lo que el estudiante tocó (al pasar de la casilla a contar no se borra nada).
   const [tocado, setTocado] = useState(false);
   const [guardandoCasilla, setGuardandoCasilla] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendiente = useRef<(() => Promise<void>) | null>(null);
+  // Guardados que todavía no terminaron: mientras haya alguno, lo guardado va detrás de lo que se ve.
+  const enCurso = useRef(0);
   const cumplida = esAsistenciaCumplida(valor);
 
   const guardar = async (a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null; origen: OrigenAsistencia | null }) => {
-    await antesDeCambiar?.();
-    await guardarAsistencia(materiaId, componente, a);
-    setError(null);
-    onGuardado({ usuario_id: valor?.usuario_id ?? '', materia_id: materiaId, componente, ...a });
+    enCurso.current += 1;
+    try {
+      await antesDeCambiar?.();
+      await guardarAsistencia(materiaId, componente, a);
+      setError(null);
+      onGuardado({ usuario_id: valor?.usuario_id ?? '', materia_id: materiaId, componente, ...a });
+    } finally {
+      enCurso.current -= 1;
+    }
   };
 
   // Contador: guarda solo, medio segundo después del último toque.
@@ -432,6 +441,20 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dictadas, asistidas, totales, tocado]);
 
+  // Lo guardado cambió por otro lado (por ejemplo, volvió a cursar y se borró): los contadores
+  // muestran eso, si no hay nada tocado sin guardar. Si no, volvería la cuenta de la cursada anterior.
+  useEffect(() => {
+    if (pendiente.current || enCurso.current > 0) return;
+    const n = { d: contada?.clases_dictadas ?? 0, a: contada?.clases_asistidas ?? 0, t: contada?.clases_totales ?? 0 };
+    if (n.d === dictadas && n.a === asistidas && n.t === totales) return;
+    // Sin toque: ponerlos al día no es un cambio del estudiante y no se vuelve a guardar.
+    setTocado(false);
+    setDictadas(n.d);
+    setAsistidas(n.a);
+    setTotales(n.t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contada?.clases_dictadas, contada?.clases_asistidas, contada?.clases_totales]);
+
   // Al cambiar de modo: guarda lo que quedó pendiente del contador y no vuelve a guardar sin un toque nuevo.
   const cambiarModo = async (contar: boolean) => {
     if (temporizador.current) clearTimeout(temporizador.current);
@@ -444,7 +467,10 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
     vibrar();
     setGuardandoCasilla(true);
     try {
-      await guardar(cumplida ? { ...ASISTENCIA_VACIA } : { ...ASISTENCIA_CUMPLIDA });
+      // La casilla no pisa las clases contadas: al desmarcarla vuelven, y se muestran.
+      const cargada = dictadas > 0 ? asistenciaContada(dictadas, asistidas, totales || null) : sinCasilla;
+      await guardar(cumplida ? cargada ?? { ...ASISTENCIA_VACIA } : marcarCumplida(cargada));
+      if (cumplida && dictadas > 0) setContando(true);
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
     } finally {
@@ -462,7 +488,9 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
     <Tarjeta>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: espacio.m }}>
         <Text style={s.filaTitulo}>{titulo}</Text>
-        {contando || porcentajeEscrito(valor) != null ? (
+        {contando && cumplida ? (
+          <Insignia texto={`Cumplida - mín. ${r.minimo} %`} color={sem.texto} fondo={sem.fondo} />
+        ) : contando || porcentajeEscrito(valor) != null ? (
           <Insignia texto={r.porcentaje == null ? 'Sin datos' : `${pct(r.porcentaje)} - mín. ${r.minimo} %`} color={sem.texto} fondo={sem.fondo} />
         ) : (
           <Insignia texto={`Mínimo ${r.minimo} %`} color={colores.gris} fondo={fondos.grisFondo} />
