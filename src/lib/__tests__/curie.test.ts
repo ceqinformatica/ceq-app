@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AYUDA, consultaPersonal, destinoDe, esPestana, mostrarBotonCurie, preguntaConContexto, respuestaBasica } from '../curie.ts';
+import { AYUDA, consultaPersonal, destinoDe, esPestana, mostrarBotonCurie, preguntaConContexto, respuestaBasica, una, VARIANTES_DESPEDIDA, VARIANTES_GRACIAS } from '../curie.ts';
 import { textoClasesHoy, textoProximoExamen } from '../curie-agenda.ts';
 import { MAX_PREGUNTA } from '../asistente.ts';
 
@@ -11,6 +11,17 @@ test('lo básico se responde sin consultar y lo demás va a buscar', () => {
   for (const f of ['chau', 'chau gracias', 'hasta luego']) assert.match(respuestaBasica(f) ?? '', /Hasta luego/, f);
   for (const f of ['¿Qué podés hacer?', 'ayuda', 'hola ayuda', 'qué sabés', 'cómo funciona esto']) assert.equal(respuestaBasica(f), AYUDA, f);
   for (const f of ['hola, cuántas veces puedo faltar a un parcial', '¿Cuántas veces puedo faltar?', 'muchas gracias, y el final?', 'muchas gracias cuando es el final', 'gracias por nada pero cuántas faltas hay', 'mil', 'hasta', 'dia', '   ']) assert.equal(respuestaBasica(f), null, f);
+});
+
+test('los saludos, gracias y despedidas varían pero siempre se reconocen', () => {
+  const vistos = new Set<string>();
+  for (let i = 0; i < 300; i++) vistos.add(respuestaBasica('hola') ?? '');
+  assert.ok(vistos.size > 1, 'más de una variante');
+  for (const v of vistos) assert.match(v, /Curie/);
+  for (const v of VARIANTES_GRACIAS) assert.match(v, /De nada/);
+  for (const v of VARIANTES_DESPEDIDA) assert.match(v, /Hasta luego/);
+  assert.equal(una(['a', 'b', 'c'], () => 0.99), 'c');
+  assert.equal(una(['a', 'b', 'c'], () => 0), 'a');
 });
 
 test('una repregunta corta hereda el tema; una pregunta nueva va sola', () => {

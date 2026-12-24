@@ -240,6 +240,8 @@ export default function Asistente() {
   };
 
   ultimoId.current = mensajes[mensajes.length - 1]?.id ?? 0;
+  // El aviso de "respuesta automática" sale una vez por charla, en la primera: repetido en cada mensaje se vuelve ruido.
+  const primeraAutomatica = mensajes.find((x) => x.de === 'bot' && x.automatica)?.id;
   const soloBienvenida = mensajes.length === 1;
   return (
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
@@ -258,7 +260,7 @@ export default function Asistente() {
             </Aparecer>
           ) : (
             <Aparecer key={m.id} estilo={{ alignItems: 'flex-start', gap: espacio.s }} distancia={10} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
-              <RespuestaCurie m={m} nueva={m.id > idRestaurado.current} onListo={() => { if (m.id === ultimoId.current) setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 380); }} />
+              <RespuestaCurie m={m} nota={m.id === primeraAutomatica} nueva={m.id > idRestaurado.current} onListo={() => { if (m.id === ultimoId.current) setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 380); }} />
             </Aparecer>
           )
         ))}
@@ -349,7 +351,7 @@ function PuntosQuePulsan() {
 }
 
 /** La respuesta de Curie. Si es nueva, el texto se va escribiendo y lo demás (botón, fuentes) aparece después, en escalera. */
-function RespuestaCurie({ m, nueva, onListo }: { m: Extract<Burbuja, { de: 'bot' }>; nueva: boolean; onListo: () => void }) {
+function RespuestaCurie({ m, nueva, nota, onListo }: { m: Extract<Burbuja, { de: 'bot' }>; nueva: boolean; nota: boolean; onListo: () => void }) {
   // Se decide una sola vez, al armarse: un mensaje restaurado del historial o con reducir movimiento sale completo.
   const escribir = useRef(nueva && !movimientoReducido()).current;
   const [letras, setLetras] = useState(escribir ? 0 : m.texto.length);
@@ -376,9 +378,9 @@ function RespuestaCurie({ m, nueva, onListo }: { m: Extract<Burbuja, { de: 'bot'
   const visible = listo ? m.texto : m.texto.slice(0, letras).replace(/\S+$/, (w) => (m.texto[letras] && /\S/.test(m.texto[letras]) ? '' : w));
   return (
     <>
-      <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}${m.automatica ? '. Respuesta automática: puede tener errores.' : ''}`} accessible accessibilityLiveRegion={nueva && listo ? 'polite' : 'none'}>
+      <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}${m.automatica && nota ? '. Respuesta automática: puede tener errores.' : ''}`} accessible accessibilityLiveRegion={nueva && listo ? 'polite' : 'none'}>
         <Text style={e.texto} selectable>{visible}<Text style={{ color: 'transparent' }}>{m.texto.slice(visible.length)}</Text></Text>
-        {m.automatica && listo && <Aparecer distancia={4}><Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text></Aparecer>}
+        {m.automatica && nota && listo && <Aparecer distancia={4}><Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text></Aparecer>}
       </View>
       {listo && m.ir && (!m.ir.funcion || funcionActiva(m.ir.funcion as never)) && (
         <Aparecer distancia={6}>

@@ -136,3 +136,8 @@ test('una negativa corta que abre la respuesta se reemplaza por un mensaje fijo'
   assert.equal(validarRespuesta('Los días en que no se indica clase, son cinco faltas.', PASAJES), null);
   assert.equal(validarRespuesta('No figura, pero seguramente se permiten faltas ' + 'x'.repeat(400), PASAJES), null);
 });
+
+test('una apertura sin cita invalida la respuesta: por eso el prompt pide empezar ya con la respuesta citada', () => {
+  assert.equal(validarRespuesta('Buena pregunta. Podés faltar a 1 parcial teórico sin justificar [1].', PASAJES), null);
+  assert.equal(validarRespuesta('Buena pregunta. Podés faltar a 1 parcial teórico sin justificar [1].', PASAJES, P), null);
+});

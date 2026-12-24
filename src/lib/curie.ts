@@ -37,6 +37,24 @@ const NUCLEO_GRACIAS = new Set(['gracias', 'graciass', 'genial', 'perfecto', 'li
 const DESPEDIDAS = new Set(['chau', 'chao', 'adios', 'hasta', 'luego', 'nos', 'vemos', 'bye', 'gracias']);
 const NUCLEO_DESPEDIDA = new Set(['chau', 'chao', 'adios', 'bye', 'luego', 'vemos']);
 
+/** Elige una al azar, para que el mismo saludo no reciba siempre el mismo texto (`al` se inyecta en las pruebas). */
+export const una = <T,>(lista: readonly T[], al: () => number = Math.random): T => lista[Math.min(lista.length - 1, Math.floor(al() * lista.length))];
+export const VARIANTES_DESPEDIDA = [
+  '¡Hasta luego! Acá voy a estar cuando me necesites.',
+  '¡Hasta luego! Cualquier duda, me escribís.',
+  '¡Hasta luego! Suerte con la cursada.',
+] as const;
+export const VARIANTES_GRACIAS = [
+  '¡De nada! Si te queda otra duda, preguntame nomás.',
+  '¡De nada! Acá estoy para lo que necesites.',
+  '¡De nada! Si surge otra cosa, escribime.',
+] as const;
+const variantesSaludo = () => [
+  `¡Hola! Soy ${NOMBRE_ASISTENTE}. ¿Qué querés saber del reglamento, los trámites o las materias?`,
+  `¡Hola! Soy ${NOMBRE_ASISTENTE}. Contame, ¿qué duda tenés?`,
+  `¡Buenas! Soy ${NOMBRE_ASISTENTE}. ¿En qué te puedo dar una mano con la facultad?`,
+] as const;
+
 /**
  * Respuesta inmediata a lo básico (saludar, agradecer, "qué podés hacer"), sin gastar
  * una consulta del día. Devuelve null si hay que buscar en los textos.
@@ -46,9 +64,9 @@ export function respuestaBasica(texto: string): string | null {
   if (p.length === 0 || p.length > 6) return null;
   const todas = (c: Set<string>) => p.every((w) => c.has(w));
   const algunaDe = (c: Set<string>) => p.some((w) => c.has(w));
-  if (todas(DESPEDIDAS) && algunaDe(NUCLEO_DESPEDIDA)) return '¡Hasta luego! Acá voy a estar cuando me necesites.';
-  if (todas(GRACIAS) && algunaDe(NUCLEO_GRACIAS)) return '¡De nada! Si te queda otra duda, preguntame nomás.';
-  if (todas(SALUDOS) && algunaDe(NUCLEO_SALUDO)) return `¡Hola! Soy ${NOMBRE_ASISTENTE}. ¿Qué querés saber del reglamento, los trámites o las materias?`;
+  if (todas(DESPEDIDAS) && algunaDe(NUCLEO_DESPEDIDA)) return una(VARIANTES_DESPEDIDA);
+  if (todas(GRACIAS) && algunaDe(NUCLEO_GRACIAS)) return una(VARIANTES_GRACIAS);
+  if (todas(SALUDOS) && algunaDe(NUCLEO_SALUDO)) return una(variantesSaludo());
   const frase = p.join(' ');
   if (/^(hola )?(que tal|como estas|como andas|como va|como te va)$/.test(frase)) return `¡Todo bien! Soy ${NOMBRE_ASISTENTE}. ¿En qué te ayudo?`;
   if (/^(hola |buenas )?(quien|que) (sos|eres)( vos)?$/.test(frase) || /^(como te llamas|cual es tu nombre)$/.test(frase)) {
