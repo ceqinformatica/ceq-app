@@ -303,9 +303,10 @@ export default function Perfil() {
       <Seccion icono="lock-closed-outline" estilo={{ marginTop: espacio.xl }}>{textoApp('perfil.seguridad')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         {bio && !bio.disponible ? (
-          <Fila icono="finger-print" titulo="Desbloqueo biométrico" detalle="Este dispositivo no tiene huella ni rostro configurados. Podés usar un PIN." />
+          <Fila key="bio-no" icono="finger-print" titulo="Desbloqueo biométrico" detalle="Este dispositivo no tiene huella ni rostro configurados. Podés usar un PIN." />
         ) : (
           <Fila
+            key="bio-si"
             icono="finger-print"
             titulo={`Desbloquear con ${bio?.nombre ?? 'huella'}`}
             detalle="Tus datos biométricos nunca salen del celular."

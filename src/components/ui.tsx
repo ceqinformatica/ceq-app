@@ -477,7 +477,7 @@ export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: No
   );
 }
 
-export function Campo({ etiqueta, ayuda, error, estilo, limpiable, ...props }: TextInputProps & {
+export function Campo({ etiqueta, ayuda, error, estilo, limpiable, animar = true, ...props }: TextInputProps & {
   etiqueta: string;
   ayuda?: string;
   /** Lo escrito no sirve: se muestra en rojo en lugar de la ayuda y se anuncia. */
@@ -485,11 +485,13 @@ export function Campo({ etiqueta, ayuda, error, estilo, limpiable, ...props }: T
   estilo?: ViewStyle;
   /** Buscadores: una X a la derecha borra todo lo escrito de una vez. */
   limpiable?: boolean;
+  /** false: aparece de una, sin fundido (campos que se vuelven a montar a propósito). */
+  animar?: boolean;
 }) {
   const [foco, setFoco] = useState(false);
   const conX = !!limpiable && !!props.value && !props.multiline;
   return (
-    <Aparecer distancia={0} estilo={[{ marginBottom: espacio.m }, estilo]}>
+    <Aparecer distancia={0} animar={animar} estilo={[{ marginBottom: espacio.m }, estilo]}>
       <Text style={s.etiqueta}>{etiqueta}</Text>
       <View>
         <TextInput
