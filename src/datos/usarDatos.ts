@@ -5,6 +5,7 @@ import { avisoSinConexion } from '../lib/cache';
 import { conLimite, esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { ultimaEscritura } from '../lib/escrituras';
+import { alRenovarSesion } from './al-renovar';
 import { guardarCache, leerCache } from './cache';
 
 /**
@@ -22,7 +23,11 @@ const VOLVER_A_LA_APP_MS = 1500;
 /** Primera espera antes de volver a probar sin conexión (después crece hasta 5 min). */
 const REINTENTO_SIN_CONEXION_MS = 15000;
 
-export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones?: { cache?: string | null }) {
+export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones?: {
+  cache?: string | null;
+  /** Si no hay nada guardado con esa clave: armar la pantalla con lo que guardaron otras, y de cuándo es. */
+  respaldo?: () => Promise<{ valor: T; guardado: number } | null>;
+}) {
   const [datos, setDatos] = useState<T | null>(null);
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
@@ -63,7 +68,7 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     // Primero lo guardado, para no esperar a la red. Se vuelve a leer mientras la pantalla no
     // tenga datos: si dos cargas empiezan juntas, la segunda no se queda sin lo guardado (B-15).
     if (k && claveDeDatos.current !== k) {
-      const g = await leerCache<T>(k);
+      const g = (await leerCache<T>(k)) ?? (await opciones?.respaldo?.().catch(() => null));
       if (g && id === ultimo.current) {
         desdeCache.current = true;
         claveDeDatos.current = k;
@@ -166,10 +171,18 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
       intento = 0;
       t = setTimeout(tic, VOLVER_A_LA_APP_MS);
     });
+    // Se renovó la sesión: hay conexión de nuevo. Se actualiza ahora, sin esperar el próximo turno.
+    const dejarDeEscuchar = alRenovarSesion(() => {
+      if (!vivo) return;
+      if (t) clearTimeout(t);
+      intento = 0;
+      t = setTimeout(tic, 0);
+    });
     return () => {
       vivo = false;
       if (t) clearTimeout(t);
       sub.remove();
+      dejarDeEscuchar();
     };
   }, [sinConexion, ejecutar]);
 
