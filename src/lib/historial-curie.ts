@@ -11,7 +11,7 @@ const MAX_FUENTES = 7;
 export type FuenteGuardada = { n: number; titulo: string; url: string | null; texto: string };
 export type MensajeGuardado =
   | { id: number; de: 'yo'; texto: string; en?: number }
-  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteGuardada[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: { ruta: string; nombre: string; funcion?: 'finales_fechas' | 'homologaciones' | 'calendario' | 'tramites' } };
+  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteGuardada[]; automatica?: boolean; conDatos?: boolean; soloTextos?: boolean; en?: number; ir?: { ruta: string; nombre: string; funcion?: 'finales_fechas' | 'homologaciones' | 'calendario' | 'tramites' } };
 
 const FUNCIONES = new Set(['finales_fechas', 'homologaciones', 'calendario', 'tramites']);
 const esTexto = (x: unknown): x is string => typeof x === 'string';
@@ -42,6 +42,7 @@ export function leerHistorial(crudo: string | null): MensajeGuardado[] {
     const bot: MensajeGuardado = { id: m.id, de: 'bot', texto };
     if (m.aviso === true) bot.aviso = true;
     if (m.automatica === true) bot.automatica = true;
+    if (m.conDatos === true) bot.conDatos = true;
     if (m.soloTextos === true) bot.soloTextos = true;
     if (en != null) bot.en = en;
     if (Array.isArray(m.fuentes)) {
