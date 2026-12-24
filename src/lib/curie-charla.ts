@@ -3,6 +3,19 @@
  * Puro: arma textos cortos. Nunca incluye nombre, cédula ni correo; las citas [n] se sacan (no son fuentes de la IA).
  */
 export type MensajeCharla = { de: 'yo' | 'bot'; texto: string; aviso?: boolean };
+/** Lo que la pantalla guarda de cada mensaje (y recupera al volver): lo necesario para decidir si puede salir del celular. */
+export type MensajeGuardadoCharla = MensajeCharla & { automatica?: boolean; conDatos?: boolean; fuentes?: { titulo: string }[] };
+
+export const TITULO_DATOS_PERSONALES = 'Tus datos en la app';
+
+/**
+ * Qué mensajes de la charla pueden viajar a la IA: las preguntas de la persona y las respuestas de la IA que NO usaron sus datos
+ * académicos. Lo que Curie arma en el celular (materias, clases, exámenes) no sale de él. Los chats guardados antes de la marca
+ * `conDatos` se reconocen porque citan "Tus datos en la app".
+ */
+export function mensajesParaIa<T extends MensajeGuardadoCharla>(mensajes: T[]): T[] {
+  return mensajes.filter((m) => m.de === 'yo' || (m.automatica === true && m.conDatos !== true && !(m.fuentes ?? []).some((f) => f.titulo === TITULO_DATOS_PERSONALES)));
+}
 export type TurnoCharla = { de: 'yo' | 'curie'; texto: string };
 
 /** Recorta por letras completas (un emoji no se parte a la mitad). */

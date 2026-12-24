@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { historialParaIa, MAX_LARGO_TURNO, MAX_TURNOS_CHARLA, perfilParaIa } from '../curie-charla.ts';
+import { leerHistorial } from '../historial-curie.ts';
+import { historialParaIa, mensajesParaIa, MAX_LARGO_TURNO, MAX_TURNOS_CHARLA, perfilParaIa } from '../curie-charla.ts';
 
 test('el historial se queda con los últimos mensajes, sin citas ni avisos', () => {
   const h = historialParaIa([
@@ -32,4 +33,18 @@ test('el perfil necesita carrera y plan', () => {
   assert.equal(perfilParaIa('Ingeniería Química', 'Plan 2018'), 'Carrera: Ingeniería Química. Plan: Plan 2018.');
   assert.equal(perfilParaIa(null, 'Plan 2018'), null);
   assert.equal(perfilParaIa('Química', '  '), null);
+});
+
+test('las respuestas con datos del celular no viajan, ni siquiera después de guardar y leer el chat', () => {
+  const guardado = JSON.stringify([
+    { id: 1, de: 'yo', texto: '¿qué materias me faltan?' },
+    { id: 2, de: 'bot', texto: 'Te faltan 12 materias y tenés un 2 en Física I.', automatica: true, conDatos: true },
+    { id: 3, de: 'bot', texto: 'Respuesta vieja sin marca.', automatica: true, fuentes: [{ n: 1, titulo: 'Tus datos en la app', url: null, texto: 'x' }] },
+    { id: 4, de: 'bot', texto: 'Tus clases de hoy: Física I.' },
+    { id: 5, de: 'bot', texto: 'Podés faltar a 1 parcial [1].', automatica: true, fuentes: [{ n: 1, titulo: 'Reglamento', url: null, texto: 'x' }] },
+  ]);
+  const leidos = leerHistorial(guardado);
+  const dos = leidos.find((m) => m.id === 2);
+  assert.ok(dos && dos.de === 'bot' && dos.conDatos === true, 'la marca sobrevive al guardado');
+  assert.deepEqual(mensajesParaIa(leidos).map((m) => m.id), [1, 5]);
 });

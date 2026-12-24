@@ -21,7 +21,7 @@ import { conLimite } from '../lib/reintento';
 import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
 import { textoClasesHoy, textoProximoExamen } from '../lib/curie-agenda';
 import { cargarDatosCarrera } from '../datos/curie-datos';
-import { historialParaIa, perfilParaIa } from '../lib/curie-charla';
+import { historialParaIa, mensajesParaIa, perfilParaIa } from '../lib/curie-charla';
 import { frasePorMateria, preguntaPersonal, resumenAcademico, textoMateriasCursando } from '../lib/curie-datos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -231,7 +231,7 @@ export default function Asistente() {
       }
       if (gen !== generacion.current) return; // se borró la charla (o cambió la cuenta) mientras se preparaba la consulta
       // Al historial solo van las preguntas de la persona y las respuestas de la IA que NO usaron sus datos académicos: lo que Curie arma en el celular (materias, clases, exámenes) no sale de él.
-      const previos = mensajes.slice(1).filter((x) => x.de === 'yo' || (x.automatica && !x.conDatos));
+      const previos = mensajesParaIa(mensajes.slice(1));
       const r = await preguntarAlAsistente(contextual, contexto, { perfil: perfilTxt, historial: historialParaIa(previos) });
       // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.
       if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
