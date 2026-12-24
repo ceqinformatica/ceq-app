@@ -41,17 +41,21 @@ $r$;
           where v_cal and c0.hasta >= (now() at time zone 'America/Asuncion')::date) c where c.rn <= 3
     union all
     -- Plan de estudios: materias, nivel y correlativas$r$;
+  v_ord_ref constant text := $r$  order by y.pri desc, y.na desc, y.n desc, y.nt desc, y.r desc$r$;
+  v_ord_new constant text := $r$  order by (y.k = 'cal') desc, y.pri desc, y.na desc, y.n desc, y.nt desc, y.r desc$r$;
 begin
   v_def := pg_get_functiondef('public.asistente_buscar(text, integer)'::regprocedure);
   if position('v_cal boolean' in v_def) > 0 then
     return;
   end if;
-  if position(v_decl_ref in v_def) = 0 or position(v_int_ref in v_def) = 0 or position(v_bloque_ref in v_def) = 0 then
+  if position(v_decl_ref in v_def) = 0 or position(v_int_ref in v_def) = 0 or position(v_bloque_ref in v_def) = 0 or position(v_ord_ref in v_def) = 0 then
     raise exception 'asistente_buscar cambió: no se encontró una de las líneas de referencia. Revisá la función antes de aplicar esta migración.';
   end if;
   v_def := replace(v_def, v_decl_ref, v_decl_new);
   v_def := replace(v_def, v_int_ref, v_int_new);
   v_def := replace(v_def, v_bloque_ref, v_bloque_new);
+  -- Las fechas que coinciden con la pregunta van primero: si no, los pasajes del reglamento las dejan fuera del tope.
+  v_def := replace(v_def, v_ord_ref, v_ord_new);
   execute v_def;
 end $cal$;
 

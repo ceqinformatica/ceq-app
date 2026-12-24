@@ -10,11 +10,12 @@ const NUMERO = /\d+(?:[.,]\d+)*/g;
 const PALABRAS_NUMERO = /\b(cero|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|mil|primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|mitad|doble|triple)\b/i;
 const ABREVIATURAS = /\b(Arts?|Res|Resol|inc|incs|N[º°]|n[º°]|núm|pág|etc|ej|Sr|Sra|Dr|Dra|Lic|Ing)\./g;
 /** Marcas normativas (deber, requisito, límite, condición, negación, excepción): una oración sin cita que las tenga NO se saca nunca. Sin tildes y en minúscula. */
-const NORMATIVO = /\b(tene[sr]?|tienen?|debes?|deben|deber|hace[n]? falta|necesit\w*|requisit\w*|requier\w*|oblig\w*|solo|solamente|unicamente|si|hasta|antes|despues|salvo|excepto|excepcion\w*|no|ni|nunca|jamas|sin|tampoco|ningun\w*|prohib\w*|perd\w*|pierd\w*|fuera|plazo|venc\w*|minim\w*|maxim\w*|menos|cuando|mientras|siempre|todos?|todas?|cada|alcanza\w*|basta\w*|suficiente|habilit\w*|permit\w*|podes|puedes?|pueden)\b/;
+const NORMATIVO = /\b(tene[sr]?|tienen?|debes?|deben|deber|hace[n]? falta|necesit\w*|requisit\w*|requier\w*|oblig\w*|solo|solamente|unicamente|si|hasta|antes|hay que|exig\w*|exclusiv\w*|exclu\w*|derog\w*|vari\w*|depend\w*|correspond\w*|despues|salvo|excepto|excepcion\w*|no|ni|nunca|jamas|sin|tampoco|ningun\w*|prohib\w*|perd\w*|pierd\w*|fuera|plazo|venc\w*|minim\w*|maxim\w*|menos|cuando|mientras|siempre|todos?|todas?|cada|alcanza\w*|basta\w*|suficiente|habilit\w*|permit\w*|podes|puedes?|pueden)\b/;
 /** Cortesías sin contenido: se pueden sacar aunque no tengan cita. */
 const CORTESIA = /^(espero que|cualquier duda|si (tenes|tienes|necesitas|queres|quieres) (mas|otra|alguna)|avisame|suerte|exitos|saludos|de nada|con gusto|hola|buen[ao]s)/;
 /** Oraciones que se apoyan en la anterior: si antes se sacó una, estas quedan sin sentido (se mira todas las que siguen). */
-const DEPENDE = /^(?:y|e|salvo|excepto|a menos que|pero|aunque|sin embargo|en cambio|por otro lado|ahora bien|solo si|esto|eso|ese|esa|esos|esas|estos|estas|aquel\w*|ambos|ambas|ellos|ellas|en ese caso|en tal caso|en ambos casos|en esos casos|con eso|con todo eso|con esto|por eso|por lo tanto|entonces|ademas|tambien|asimismo|igualmente|asi|dicho|dicha|dichos|dichas|de lo contrario|caso contrario|si no|quienes|ahi|alli|aca)(?![\p{L}\p{N}])/iu;
+const DEPENDE = /^(?:y|e|salvo|excepto|a menos que|pero|aunque|sin embargo|en cambio|por otro lado|ahora bien|solo si|este|esta|esto|eso|ese|esa|esos|esas|estos|estas|el mismo|la misma|lo mismo|su|sus|en ella|en el|para eso|para este|para esto|se la|se lo|aquel\w*|ambos|ambas|ellos|ellas|en ese caso|en tal caso|en ambos casos|en esos casos|con eso|con todo eso|con esto|por eso|por lo tanto|entonces|ademas|tambien|asimismo|igualmente|asi|dicho|dicha|dichos|dichas|de lo contrario|caso contrario|si no|quienes|ahi|alli|aca)(?![\p{L}\p{N}])/iu;
+const CIERRE_FIJO = /^eso no figura en los textos cargados/;
 const AVISO_PARCIAL = 'Saqué lo que no pude comprobar en los textos oficiales: confirmá lo demás en Secretaría Académica.';
 const DERIVACION = /\b(consult|confirm|escrib|acerc|pregunt|comunic|recurr|contact)\w*\b[^.]*\b(Secretar[ií]a|CEQ|Direcci[oó]n|Centro de Estudiantes|facultad)/i;
 
@@ -99,8 +100,10 @@ export function validarRespuesta(crudo: string, pasajes: string[], opciones: { p
       const permitidos = numerosDe(citas.map((n) => pasajes[n - 1]).join('\n'));
       if (!cifras.every((n) => formas(n).some((f) => permitidos.has(f)))) return null;
     }
-    // Después de sacar algo, ninguna oración que siga puede apoyarse en lo anterior.
-    if (sacadas && DEPENDE.test(sinTildes(sinCitas).replace(/^[\s\-•*\d.)]+/, ''))) return null;
+    // Solo se puede sacar al final: una oración con cita que viene después de una sacada podría apoyarse en ella (sujeto omitido, "este", etc.).
+    if (sacadas && citas.length) return null;
+    // Después de sacar algo, ninguna oración que siga puede apoyarse en lo anterior (salvo el cierre fijo del prompt).
+    if (sacadas && !CIERRE_FIJO.test(sinTildes(sinCitas).trim()) && DEPENDE.test(sinTildes(sinCitas).replace(/^[\s\-•*\d.)]+/, ''))) return null;
     buenas.push(o);
   }
   if (!sacadas) return texto;

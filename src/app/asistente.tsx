@@ -32,7 +32,6 @@ type Burbuja =
   | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: Destino };
 
 const LARGO_RESUMEN = 380;
-/** Tiempo mínimo que Curie muestra "buscando…" antes de contestar, para que ninguna respuesta aparezca de golpe. */
 /** Cuánto "piensa" Curie como mínimo antes de mostrar una respuesta: algo más si la respuesta es larga, con un poco de azar para que no parezca un mensaje fijo. */
 const pausaPara = (texto: string) => Math.round(650 + Math.min(1100, texto.length * 6) + Math.random() * 350);
 
@@ -50,6 +49,7 @@ export default function Asistente() {
   const [teclado, setTeclado] = useState(false);
   const posiciones = useRef<Record<number, number>>({});
   const contador = useRef(1);
+  const ultimoId = useRef(0);
   const ocupado = useRef(false);
   const ultimaPregunta = useRef<string | null>(null);
 
@@ -239,6 +239,7 @@ export default function Asistente() {
     }
   };
 
+  ultimoId.current = mensajes[mensajes.length - 1]?.id ?? 0;
   const soloBienvenida = mensajes.length === 1;
   return (
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
@@ -257,7 +258,7 @@ export default function Asistente() {
             </Aparecer>
           ) : (
             <Aparecer key={m.id} estilo={{ alignItems: 'flex-start', gap: espacio.s }} distancia={10} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
-              <RespuestaCurie m={m} nueva={m.id > idRestaurado.current} />
+              <RespuestaCurie m={m} nueva={m.id > idRestaurado.current} onListo={() => { if (m.id === ultimoId.current) setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 380); }} />
             </Aparecer>
           )
         ))}
@@ -329,7 +330,6 @@ export default function Asistente() {
   );
 }
 
-/** Un documento citado: cerrado muestra solo el título; al tocarlo se despliega con una animación suave. */
 /** Tres puntos que se encienden de a uno mientras Curie busca. Quietos si el celular pide reducir el movimiento. */
 function PuntosQuePulsan() {
   const v = useRef(new Animated.Value(0)).current;
@@ -349,7 +349,7 @@ function PuntosQuePulsan() {
 }
 
 /** La respuesta de Curie. Si es nueva, el texto se va escribiendo y lo demás (botón, fuentes) aparece después, en escalera. */
-function RespuestaCurie({ m, nueva }: { m: Extract<Burbuja, { de: 'bot' }>; nueva: boolean }) {
+function RespuestaCurie({ m, nueva, onListo }: { m: Extract<Burbuja, { de: 'bot' }>; nueva: boolean; onListo: () => void }) {
   // Se decide una sola vez, al armarse: un mensaje restaurado del historial o con reducir movimiento sale completo.
   const escribir = useRef(nueva && !movimientoReducido()).current;
   const [letras, setLetras] = useState(escribir ? 0 : m.texto.length);
@@ -367,11 +367,16 @@ function RespuestaCurie({ m, nueva }: { m: Extract<Burbuja, { de: 'bot' }>; nuev
     return () => clearInterval(t);
   }, [escribir, m.texto]);
   const listo = letras >= m.texto.length;
+  const avisado = useRef(false);
+  useEffect(() => {
+    // Cuando aparecen la nota, el botón y las fuentes, se baja la lista para que se vean.
+    if (listo && escribir && !avisado.current) { avisado.current = true; onListo(); }
+  }, [listo, escribir, onListo]);
   // Se corta en el límite de una palabra para que no salten palabras a medio escribir.
   const visible = listo ? m.texto : m.texto.slice(0, letras).replace(/\S+$/, (w) => (m.texto[letras] && /\S/.test(m.texto[letras]) ? '' : w));
   return (
     <>
-      <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}${m.automatica ? '. Respuesta automática: puede tener errores.' : ''}`} accessible accessibilityLiveRegion={nueva ? 'polite' : 'none'}>
+      <View style={[e.burbuja, e.suya, m.aviso && e.aviso]} accessibilityLabel={`${NOMBRE_ASISTENTE}: ${m.texto}${m.automatica ? '. Respuesta automática: puede tener errores.' : ''}`} accessible accessibilityLiveRegion={nueva && listo ? 'polite' : 'none'}>
         <Text style={e.texto} selectable>{visible}<Text style={{ color: 'transparent' }}>{m.texto.slice(visible.length)}</Text></Text>
         {m.automatica && listo && <Aparecer distancia={4}><Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text></Aparecer>}
       </View>
@@ -420,7 +425,7 @@ function Desplegable({ abierto, children }: { abierto: boolean; children: ReactN
   );
 }
 
-/** Una fuente citada: título y, al tocarla, el texto oficial. */
+/** Un documento citado: cerrado muestra solo el título; al tocarlo se despliega con una animación suave. Una fuente citada: título y, al tocarla, el texto oficial. */
 function FuenteCita({ fuente, numero }: { fuente: FuenteAsistente; numero: number | null }) {
   useTema();
   const [abierta, setAbierta] = useState(false);

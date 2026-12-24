@@ -63,8 +63,17 @@ test('modo parcial: nunca se saca una oración que pueda cambiar el sentido de l
     'Podés rendir en finales [1]. Es oral. Ambos casos valen [1].',
     'Podés rendir en finales [1]. Es oral. Y además vale [1].',
     'Podés rendir en finales [1]. Es oral. - Así también valen [1].',
+    'El recuperatorio es distinto. Este se aprueba con 60 puntos [1].',
+    'Es falso lo siguiente. Se aprueba con 60 % [2].',
+    'Para el régimen libre el criterio es distinto. Se aprueba con 60 % [2].',
+    'Podés rendir [1]. Hay que presentar certificado médico.',
+    'Podés rendir [1]. La norma fue derogada.',
   ];
   for (const c of casos) assert.equal(validarRespuesta(c, PASAJES, P), null, c);
+});
+
+test('modo parcial: el cierre fijo del prompt no se descarta', () => {
+  assert.ok(validarRespuesta('Podés faltar a 1 parcial teórico sin justificar [1]. La universidad ofrece becas especiales. Eso no figura en los textos cargados, confirmalo en Secretaría Académica.', PASAJES, P));
 });
 
 test('una oración con cita y un número que no está en lo citado invalida todo, también en modo parcial', () => {
