@@ -39,6 +39,7 @@ test('la política cuenta qué se borra y qué se conserva al eliminar la cuenta
   const texto = textosDeSeccion(borrar).join(' ');
   assert.match(texto, /Eliminar mi cuenta/);
   assert.match(texto, /fotos de carnet/);
+  assert.match(texto, /la cuenta no se elimina y la App lo informa/);
   assert.match(texto, /padrón de socios/);
 });
 
@@ -124,15 +125,16 @@ test('las partes sumadas de reservas: leyes, responsable, derechos, seguridad, m
 test('las copias de seguridad: qué guardan, cuánto duran y para qué se usan', () => {
   // Los números tienen que coincidir con .github/workflows/respaldo-semanal.yml.
   const flujo = readFileSync(new URL('../../../.github/workflows/respaldo-semanal.yml', import.meta.url), 'utf8');
-  assert.match(flujo, /COPIAS_A_GUARDAR: "26"/);
-  assert.match(flujo, /cron: "\d+ \d+ \* \* 0"/);
+  assert.match(flujo, /^\s+COPIAS_A_GUARDAR: "26"/m);
+  assert.match(flujo, /^\s+schedule:\s*\n\s+- cron: "\d+ \d+ \* \* 0"/m);
+  assert.match(flujo, /^\s+\| gpg .*--symmetric --cipher-algo AES256/m);
   const seccion = (titulo: string) => {
     const s = PRIVACIDAD.secciones.find((x) => x.titulo === titulo);
     assert.ok(s, titulo);
     return textosDeSeccion(s).join(' ');
   };
   const borrar = seccion('Eliminación de la cuenta y de los datos');
-  for (const frase of ['copias de seguridad cifradas', 'una copia por semana', 'veintiséis (26)', 'no incluyen las fotos', 'volverá a eliminar las cuentas']) {
+  for (const frase of ['copias de seguridad cifradas', 'una copia por semana', 'veintiséis (26)', 'normalmente unos seis (6) meses', 'la contraseña protegida con hash', 'No incluyen los archivos', 'volverá a eliminar las cuentas']) {
     assert.ok(borrar.includes(frase), frase);
   }
   assert.ok(!/sin posibilidad de recuperación/i.test(borrar), 'lo eliminado sigue un tiempo en las copias');
