@@ -32,6 +32,8 @@ type Burbuja =
   | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: Destino };
 
 const LARGO_RESUMEN = 380;
+/** Tiempo mínimo que Curie muestra "buscando…" antes de contestar, para que ninguna respuesta aparezca de golpe. */
+const PAUSA_MINIMA_MS = 900;
 
 export default function Asistente() {
   useTema();
@@ -147,7 +149,14 @@ export default function Asistente() {
   const enviar = async (crudo = texto) => {
     if (ocupado.current) return;
     const gen = generacion.current;
-    const resp = (m: Parameters<typeof responder>[0]) => { if (gen === generacion.current) responder(m); };
+    // Una respuesta que sale al instante (un saludo, "tus clases de hoy") se ve brusca: Curie "piensa" al menos un momento antes de mostrarla.
+    const ahora = () => Date.now();
+    const t0 = ahora();
+    const resp = async (m: Parameters<typeof responder>[0]) => {
+      const falta = movimientoReducido() ? 0 : Math.max(0, PAUSA_MINIMA_MS - (ahora() - t0));
+      if (falta) await new Promise<void>((listo) => setTimeout(listo, falta));
+      if (gen === generacion.current) responder(m);
+    };
     const limpia = limpiarPregunta(crudo);
     if (!limpia) return;
     const basica = respuestaBasica(limpia);
@@ -161,16 +170,16 @@ export default function Asistente() {
     setError(null);
     setTexto('');
     setMensajes((m) => [...m, { id: nuevoId(), de: 'yo', texto: limpia, en: Date.now() }]);
-    if (basica) return resp({ texto: basica });
-    if (destino) return resp({ texto: `Listo: tocá el botón para abrir "${destino.nombre}".`, ir: destino });
     ocupado.current = true;
     setPensando(true);
     setFase('esperando');
     try {
+      if (basica) { await resp({ texto: basica }); return; }
+      if (destino) { await resp({ texto: `Listo: tocá el botón para abrir "${destino.nombre}".`, ir: destino }); return; }
       if (personal === 'materias_cursando') {
-        if (!perfil?.plan_id) { resp({ texto: 'Todavía no elegiste tu plan de estudios. Elegilo desde tu perfil y te cuento qué materias llevás.', aviso: true }); return; }
+        if (!perfil?.plan_id) { await resp({ texto: 'Todavía no elegiste tu plan de estudios. Elegilo desde tu perfil y te cuento qué materias llevás.', aviso: true }); return; }
         const datos = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 20000);
-        resp({ texto: textoMateriasCursando(datos.materias), ir: { ruta: '/carrera', nombre: 'Mi carrera' } });
+        await resp({ texto: textoMateriasCursando(datos.materias), ir: { ruta: '/carrera', nombre: 'Mi carrera' } });
         return;
       }
       if (personal) {
@@ -178,14 +187,14 @@ export default function Asistente() {
         if (personal === 'clases_hoy') {
           const hoy = diaSemanaHoy();
           const clases = agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy).map((h) => ({ ...h, titulo: h.titulo || (h.materia_id && agenda.nombres.get(h.materia_id)) || 'Clase' }));
-          resp({ texto: textoClasesHoy(clases), ir: { ruta: '/agenda', nombre: 'Agenda' } });
+          await resp({ texto: textoClasesHoy(clases), ir: { ruta: '/agenda', nombre: 'Agenda' } });
         } else {
-          resp({ texto: textoProximoExamen(agenda.eventos.map((v) => ({ titulo: v.titulo, tipo: v.tipo, fecha: v.fecha, materia: v.materia_id ? agenda.nombres.get(v.materia_id) : null })), new Date(), sinHora), ir: { ruta: '/agenda', nombre: 'Agenda' } });
+          await resp({ texto: textoProximoExamen(agenda.eventos.map((v) => ({ titulo: v.titulo, tipo: v.tipo, fecha: v.fecha, materia: v.materia_id ? agenda.nombres.get(v.materia_id) : null })), new Date(), sinHora), ir: { ruta: '/agenda', nombre: 'Agenda' } });
         }
         return;
       }
       if (apagado) {
-        resp({ texto: ajustes?.aviso?.trim() || 'El asistente está apagado por ahora, pero todavía puedo decirte tus clases de hoy, tu próximo examen o llevarte a una pantalla. Para lo demás, mirá la guía de trámites o consultá en Secretaría Académica.', aviso: true });
+        await resp({ texto: ajustes?.aviso?.trim() || 'El asistente está apagado por ahora, pero todavía puedo decirte tus clases de hoy, tu próximo examen o llevarte a una pantalla. Para lo demás, mirá la guía de trámites o consultá en Secretaría Académica.', aviso: true });
         return;
       }
       // Solo si la pregunta es sobre su situación se manda un resumen de sus materias (sin nombre ni cédula).
@@ -213,15 +222,15 @@ export default function Asistente() {
       if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {
         const m = mensajeSinRespuesta(r.estado, ajustes?.aviso);
-        resp({ texto: `${m.titulo}. ${m.texto}`, aviso: true });
+        await resp({ texto: `${m.titulo}. ${m.texto}`, aviso: true });
       } else if (r.respuesta) {
-        resp({ texto: sinDatos ? `${r.respuesta}\n\nNo pude leer tus materias ahora, así que respondí en general.` : r.respuesta, fuentes: r.fuentes, automatica: true });
+        await resp({ texto: sinDatos ? `${r.respuesta}\n\nNo pude leer tus materias ahora, así que respondí en general.` : r.respuesta, fuentes: r.fuentes, automatica: true });
       } else {
-        resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
+        await resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
       }
     } catch (err) {
       if (gen === generacion.current) setTexto((t) => t || limpia);
-      resp({ texto: textoError(err, 'No pude responder ahora. Probá de nuevo en un rato.'), aviso: true });
+      await resp({ texto: textoError(err, 'No pude responder ahora. Probá de nuevo en un rato.'), aviso: true });
     } finally {
       ocupado.current = false;
       setPensando(false);
