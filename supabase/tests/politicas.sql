@@ -2135,6 +2135,84 @@ reset role;
 delete from public.textos_app where clave in ('recorrido_pasos', 'ajustes');
 delete from public.admins_por_correo where email = 'admin@ejemplo.com';
 
+-- Proteger las notas y topes por cuenta -----------------------------
+reset role;
+\ir ../migrations/20261229010000_proteger_notas_y_topes.sql
+-- Cuenta y catálogo propios de esta prueba.
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-00000000caf5', 'caro@ejemplo.com', '{"full_name":"Caro"}');
+insert into public.carreras (id, nombre, semestres) values ('10000000-0000-0000-0000-00000000caf5', 'Carrera de prueba', 10);
+insert into public.planes (id, carrera_id, nombre) values ('20000000-0000-0000-0000-00000000caf5', '10000000-0000-0000-0000-00000000caf5', 'Plan de prueba');
+insert into public.materias (id, plan_id, nombre, semestre)
+  select ('30000000-0000-0000-0000-0000000001' || lpad(g::text, 2, '0'))::uuid, '20000000-0000-0000-0000-00000000caf5', 'Materia ' || g, 1 from generate_series(1, 80) g;
+-- Una materia con un solo dato de cada clase: 01 estado, 02 evaluación, 03 asistencia, 04 final. La 05 no la usa nadie.
+insert into public.materias_estudiante (usuario_id, materia_id, estado) values ('00000000-0000-0000-0000-00000000caf5', '30000000-0000-0000-0000-000000000101', 'cursando');
+insert into public.evaluaciones (usuario_id, materia_id, nombre, ponderacion) values ('00000000-0000-0000-0000-00000000caf5', '30000000-0000-0000-0000-000000000102', '1P', 1);
+insert into public.asistencias (usuario_id, materia_id, componente) values ('00000000-0000-0000-0000-00000000caf5', '30000000-0000-0000-0000-000000000103', 'teoria');
+insert into public.examenes_finales (usuario_id, materia_id, nota, cursada_anterior) values ('00000000-0000-0000-0000-00000000caf5', '30000000-0000-0000-0000-000000000104', 1, true);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_fallar('el admin no borra todas las materias', 'delete from public.materias');
+select pg_temp.debe_fallar('ni una con estado cargado', $$delete from public.materias where id = '30000000-0000-0000-0000-000000000101'$$);
+select pg_temp.debe_fallar('ni una con evaluaciones', $$delete from public.materias where id = '30000000-0000-0000-0000-000000000102'$$);
+select pg_temp.debe_fallar('ni una con asistencia', $$delete from public.materias where id = '30000000-0000-0000-0000-000000000103'$$);
+select pg_temp.debe_fallar('ni una con finales', $$delete from public.materias where id = '30000000-0000-0000-0000-000000000104'$$);
+select pg_temp.debe_fallar('ni borrando el plan', $$delete from public.planes where id = '20000000-0000-0000-0000-00000000caf5'$$);
+select pg_temp.debe_fallar('ni borrando la carrera', $$delete from public.carreras where id = '10000000-0000-0000-0000-00000000caf5'$$);
+select pg_temp.debe_ser('una que nadie usa se borra como siempre', pg_temp.filas($q$delete from public.materias where id = '30000000-0000-0000-0000-000000000105'$q$), 1);
+select pg_temp.debe_fallar('el admin no borra socios', 'delete from public.socios');
+select pg_temp.como('00000000-0000-0000-0000-00000000caf5');
+-- Respaldo de recursada: por materia y por cuenta (también en un solo envío con muchas filas).
+select pg_temp.debe_fallar('respaldo de más de 200.000 bytes',
+  $$update public.materias_estudiante set respaldo_recursada = jsonb_build_object('x', repeat('a', 200000)) where materia_id = '30000000-0000-0000-0000-000000000101'$$);
+select pg_temp.debe_ser('uno de 190.000 entra', pg_temp.filas(
+  $q$update public.materias_estudiante set respaldo_recursada = jsonb_build_object('x', repeat('a', 190000)) where materia_id = '30000000-0000-0000-0000-000000000101'$q$), 1);
+select pg_temp.debe_ser('y volver a guardarlo no se cuenta dos veces', pg_temp.filas(
+  $q$insert into public.materias_estudiante (materia_id, estado, respaldo_recursada) values ('30000000-0000-0000-0000-000000000101', 'cursando', jsonb_build_object('x', repeat('b', 190000)))
+     on conflict (usuario_id, materia_id) do update set respaldo_recursada = excluded.respaldo_recursada$q$), 1);
+select pg_temp.debe_fallar('más de 2 MB de respaldos en una cuenta',
+  $$insert into public.materias_estudiante (materia_id, estado, respaldo_recursada)
+    select id, 'cursando', jsonb_build_object('x', repeat('a', 190000)) from public.materias where plan_id = '20000000-0000-0000-0000-00000000caf5' and id > '30000000-0000-0000-0000-000000000105' order by id limit 10$$);
+-- Finales y evaluaciones por cuenta.
+select pg_temp.debe_ser('hasta 2.000 finales entran', pg_temp.filas(
+  $q$insert into public.examenes_finales (materia_id, nota, cursada_anterior) select '30000000-0000-0000-0000-000000000104', 1, true from generate_series(1, 1999)$q$), 1999);
+select pg_temp.debe_fallar('uno más no',
+  $$insert into public.examenes_finales (materia_id, nota, cursada_anterior) values ('30000000-0000-0000-0000-000000000106', 1, true)$$);
+select pg_temp.debe_ser('corregir en el tope sí', pg_temp.filas(
+  $q$update public.examenes_finales set nota = 2 where id = (select id from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000104' limit 1)$q$), 1);
+insert into public.evaluaciones (materia_id, nombre, ponderacion)
+  select m.id, 'E' || g, 1 from public.materias m, generate_series(1, 40) g
+   where m.plan_id = '20000000-0000-0000-0000-00000000caf5' and m.id > '30000000-0000-0000-0000-000000000105' limit 2999;
+select pg_temp.debe_fallar('más de 3.000 evaluaciones en una cuenta',
+  $$insert into public.evaluaciones (materia_id, nombre, componente, ponderacion) values ('30000000-0000-0000-0000-000000000101', 'Una más', 'laboratorio', 1)$$);
+select public.guardar_parcial('30000000-0000-0000-0000-000000000102',
+  (select id from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000102'),
+  '{"nombre": "1P corregido", "componente": "teoria", "porcentaje": 77, "rendida": true}'::jsonb, null);
+select pg_temp.debe_ser('editar un parcial en el tope sí',
+  (select count(*) from public.evaluaciones where nombre = '1P corregido' and porcentaje = 77), 1);
+-- Carnet.
+select pg_temp.debe_fallar('número de socio gigante',
+  $$select public.solicitar_carnet('Caro Prueba', '7654321', repeat('9', 5000), current_date + 30, auth.uid()::text || '/c.jpg')$$);
+select pg_temp.debe_fallar('ruta de foto gigante',
+  $$select public.solicitar_carnet('Caro Prueba', '7654321', 'CEQ-0999', current_date + 30, auth.uid()::text || '/' || repeat('c', 5000))$$);
+select pg_temp.debe_ser('la solicitud normal entra',
+  (select count(public.solicitar_carnet('Caro Prueba', '7654321', 'CEQ-0999', current_date + 30, auth.uid()::text || '/carnet-1798000000000.jpg'))), 1);
+reset role;
+insert into public.socios (id, usuario_id, nombre, ci) values ('70000000-0000-0000-0000-00000000caf5', '00000000-0000-0000-0000-00000000caf5', 'Caro Prueba', '7654321');
+select pg_temp.como('00000000-0000-0000-0000-00000000caf5');
+select pg_temp.debe_fallar('foto de carnet con ruta gigante', $$select public.poner_foto_carnet('70000000-0000-0000-0000-00000000caf5', auth.uid()::text || '/' || repeat('c', 5000))$$);
+select public.poner_foto_carnet('70000000-0000-0000-0000-00000000caf5', auth.uid()::text || '/foto.jpg');
+-- Eliminar la cuenta sigue borrando todo lo de esa persona.
+select public.eliminar_mi_cuenta();
+reset role;
+select pg_temp.debe_ser('eliminar la cuenta borra todas sus notas',
+  (select count(*) from public.materias_estudiante where usuario_id = '00000000-0000-0000-0000-00000000caf5')
+  + (select count(*) from public.evaluaciones where usuario_id = '00000000-0000-0000-0000-00000000caf5')
+  + (select count(*) from public.asistencias where usuario_id = '00000000-0000-0000-0000-00000000caf5')
+  + (select count(*) from public.examenes_finales where usuario_id = '00000000-0000-0000-0000-00000000caf5'), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('sin nadie usándola, la carrera entera se borra', pg_temp.filas($q$delete from public.carreras where id = '10000000-0000-0000-0000-00000000caf5'$q$), 1);
+reset role;
+delete from public.socios where id = '70000000-0000-0000-0000-00000000caf5';
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
