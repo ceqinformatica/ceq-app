@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUZON_FACULTAD, buscarContactos, contactosDe, gruposConContactos, nombresDeSeccion, seccionesDe, datosContactos, enlaceValido, fijarContactos, validarBuzon, validarContacto } from '../contactos.ts';
+import { areasDe, BUZON_FACULTAD, buscarContactos, contactosDe, gruposConContactos, nombresDeSeccion, seccionesDe, datosContactos, enlaceValido, fijarContactos, validarBuzon, validarContacto } from '../contactos.ts';
 import { fijarTextos } from '../textos-app.ts';
 
 test('sin nada guardado solo está el buzón oficial y ningún contacto', () => {
@@ -90,4 +90,22 @@ test('buscar encuentra por nombre, cargo o área, sin tildes y en los dos grupos
   assert.deepEqual(nombres('  '), []);
   fijarTextos([]);
   assert.deepEqual(gruposConContactos(datosContactos()), []);
+});
+
+test('los que no tienen sección se juntan con la sección que se llama igual, sin repetir la fila', () => {
+  fijarTextos([{ clave: 'contactos', valor: { contactos: [
+    { grupo: 'ceq', seccion: 'Finanzas', nombre: 'Ana', telefono: '0981 000 001' },
+    { grupo: 'ceq', seccion: 'comision directiva', nombre: 'Beto', telefono: '0981 000 002' },
+    { grupo: 'ceq', nombre: 'Cora', telefono: '0981 000 003' },
+    { grupo: 'repres', seccion: 'Representantes', nombre: 'Dani', telefono: '0981 000 004' },
+    { grupo: 'repres', nombre: 'Eli', telefono: '0981 000 005' },
+  ] } }]);
+  const d = datosContactos();
+  const ver = (g: 'ceq' | 'repres') => areasDe(d, g).map((a) => [a.titulo, a.contactos.map((c) => c.nombre)]);
+  assert.deepEqual(ver('ceq'), [['Comisión Directiva', ['Cora', 'Beto']], ['Finanzas', ['Ana']]]);
+  assert.deepEqual(ver('repres'), [['Representantes', ['Eli', 'Dani']]]);
+  fijarTextos([{ clave: 'contactos', valor: { contactos: [{ grupo: 'ceq', seccion: 'Comisión Directiva', nombre: 'Beto', telefono: '0981 000 002' }] } }]);
+  assert.deepEqual(areasDe(datosContactos(), 'ceq').map((a) => a.titulo), ['Comisión Directiva']);
+  assert.deepEqual(areasDe(datosContactos(), 'repres'), []);
+  fijarTextos([]);
 });

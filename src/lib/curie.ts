@@ -158,7 +158,8 @@ const DESTINOS: { nombres: RegExp; destino: Destino }[] = [
   { nombres: /^(carrera|malla|materias)$/, destino: { ruta: '/carrera', nombre: 'Mi carrera' } },
   { nombres: /^firma$/, destino: { ruta: '/firma', nombre: 'Firma' } },
   { nombres: /^(inicio|home)$/, destino: { ruta: '/', nombre: 'Inicio' } },
-  { nombres: /^(contactos( del ceq)?|representantes( estudiantiles)?)$/, destino: { ruta: '/contactos', nombre: 'Contactos' } },
+  { nombres: /^contactos (del )?ceq$/, destino: { ruta: '/contactos?grupo=ceq', nombre: 'Contactos del CEQ' } },
+  { nombres: /^(contactos|representantes( estudiantiles)?)$/, destino: { ruta: '/contactos', nombre: 'Contactos' } },
   // "más" solo no alcanza: "mostrame más" es pedir que siga, no abrir la pestaña.
   { nombres: /^(ceq|(pestana|pantalla|seccion) (de )?mas|buzon( de sugerencias)?|sugerencias)$/, destino: { ruta: '/ceq', nombre: 'Más: CEQ, trámites y buzón' } },
 ];

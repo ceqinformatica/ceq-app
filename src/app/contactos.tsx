@@ -4,15 +4,13 @@ import { Linking, View } from 'react-native';
 import { ICONO_GRUPO } from '../components/ContactosCeq';
 import { BarraSuperior, Boton, Campo, EstadoVacio, Fila, Hoja, Mensaje, Pantalla, Seccion, Segmentado, Tarjeta } from '../components/ui';
 import {
-  buscarContactos, contactosDe, cuantosContactos, datosContactos, gruposConContactos, NOMBRE_CORTO_GRUPO, seccionesDe, telefonoParaLlamar,
-  TITULO_GRUPO, TITULO_SIN_SECCION, type Contacto, type GrupoContacto,
+  areaDe, areasDe, buscarContactos, contactosDe, cuantosContactos, datosContactos, gruposConContactos, NOMBRE_CORTO_GRUPO, telefonoParaLlamar,
+  TITULO_GRUPO, type Contacto, type GrupoContacto,
 } from '../lib/contactos';
 import { espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
-
-const areaDe = (c: Contacto) => c.seccion || TITULO_SIN_SECCION[c.grupo];
 
 /** Contactos de los representantes y del CEQ: se elige el área y ahí aparecen las personas, o se busca. */
 export default function Contactos() {
@@ -36,7 +34,7 @@ export default function Contactos() {
 
   const buscando = busqueda.trim().length > 0;
   const encontrados = buscando ? buscarContactos(datos, busqueda) : [];
-  const secciones = grupo ? seccionesDe(datos, grupo) : [];
+  const areas = grupo ? areasDe(datos, grupo) : [];
 
   return (
     <Pantalla>
@@ -80,25 +78,25 @@ export default function Contactos() {
                 <Seccion>{TITULO_GRUPO[grupo]}</Seccion>
               )}
               <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-                {secciones.map((sec, n) => {
-                  const clave = `${grupo}|${sec.titulo}`;
+                {areas.map((area, n) => {
+                  const clave = `${grupo}|${area.titulo}`;
                   // Con una sola área no hay nada que elegir: va abierta.
-                  const abierta = abiertas[clave] ?? secciones.length === 1;
-                  const ultimaArea = n === secciones.length - 1;
+                  const abierta = abiertas[clave] ?? areas.length === 1;
+                  const ultimaArea = n === areas.length - 1;
                   return (
                     <Fragment key={clave}>
                       <Fila
                         icono={ICONO_GRUPO[grupo]}
-                        titulo={sec.titulo || TITULO_SIN_SECCION[grupo]}
-                        detalle={cuantosContactos(sec.contactos.length)}
+                        titulo={area.titulo}
+                        detalle={cuantosContactos(area.contactos.length)}
                         abierta={abierta}
                         onPress={() => setAbiertas((a) => ({ ...a, [clave]: !abierta }))}
                         ultima={ultimaArea && !abierta}
                       />
                       {abierta && (
                         <View style={{ paddingLeft: espacio.l }}>
-                          {sec.contactos.map((c, i) => (
-                            <Fila key={`${c.nombre}-${i}`} simple icono="person-outline" titulo={c.nombre} detalle={c.cargo || undefined} onPress={() => ver(c)} ultima={ultimaArea && i === sec.contactos.length - 1} />
+                          {area.contactos.map((c, i) => (
+                            <Fila key={`${c.nombre}-${i}`} simple icono="person-outline" titulo={c.nombre} detalle={c.cargo || undefined} onPress={() => ver(c)} ultima={ultimaArea && i === area.contactos.length - 1} />
                           ))}
                         </View>
                       )}

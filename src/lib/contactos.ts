@@ -109,7 +109,7 @@ export function buscarContactos(d: DatosContactos, busqueda: string): Contacto[]
   const pedidas = conSentido.length ? conSentido : todas;
   if (!pedidas.length) return [];
   return gruposConContactos(d).flatMap((g) => contactosDe(d, g)).filter((c) => {
-    const suyas = partir([c.nombre, c.cargo, c.seccion || TITULO_SIN_SECCION[c.grupo], TITULO_GRUPO[c.grupo]].join(' '));
+    const suyas = partir([c.nombre, c.cargo, areaDe(c), TITULO_GRUPO[c.grupo]].join(' '));
     return pedidas.every((p) => suyas.some((s) => s.startsWith(p)));
   });
 }
@@ -130,6 +130,23 @@ export function seccionesDe(d: DatosContactos, grupo: GrupoContacto): SeccionCon
     else mapa.set(k, { titulo: c.seccion, contactos: [c] });
   }
   return [...(sin.length ? [{ titulo: '', contactos: sin }] : []), ...mapa.values()];
+}
+
+/** El área con la que se muestra un contacto. */
+export const areaDe = (c: Contacto): string => c.seccion || TITULO_SIN_SECCION[c.grupo];
+
+/**
+ * Las áreas de un grupo como se ven en la app, todas con título: los que no
+ * tienen sección van en TITULO_SIN_SECCION, junto con los que tengan una
+ * sección que ya se llame así (si no, saldrían dos filas con el mismo título).
+ */
+export function areasDe(d: DatosContactos, grupo: GrupoContacto): SeccionContactos[] {
+  const [primera, ...resto] = seccionesDe(d, grupo);
+  if (!primera) return [];
+  if (primera.titulo) return [primera, ...resto];
+  const titulo = TITULO_SIN_SECCION[grupo];
+  const misma = resto.find((x) => clave(sinAcentos(x.titulo)) === clave(sinAcentos(titulo)));
+  return [{ titulo, contactos: [...primera.contactos, ...(misma?.contactos ?? [])] }, ...resto.filter((x) => x !== misma)];
 }
 
 /** Los nombres de sección ya usados en un grupo (para elegirlos al cargar otro contacto). */
