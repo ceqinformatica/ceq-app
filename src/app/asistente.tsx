@@ -21,6 +21,7 @@ import { conLimite } from '../lib/reintento';
 import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
 import { textoClasesHoy, textoProximoExamen } from '../lib/curie-agenda';
 import { cargarDatosCarrera } from '../datos/curie-datos';
+import { historialParaIa, mensajesParaIa, perfilParaIa } from '../lib/curie-charla';
 import { frasePorMateria, preguntaPersonal, resumenAcademico, textoMateriasCursando } from '../lib/curie-datos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -29,7 +30,7 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'
 
 type Burbuja =
   | { id: number; de: 'yo'; texto: string; en?: number }
-  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: Destino };
+  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: Destino; conDatos?: boolean };
 
 const LARGO_RESUMEN = 380;
 /** Cuánto "piensa" Curie como mínimo antes de mostrar una respuesta: algo más si la respuesta es larga, con un poco de azar para que no parezca un mensaje fijo. */
@@ -50,6 +51,7 @@ export default function Asistente() {
   const posiciones = useRef<Record<number, number>>({});
   const contador = useRef(1);
   const ultimoId = useRef(0);
+  const perfilIa = useRef<{ plan: string; texto: string | null } | null>(null);
   const ocupado = useRef(false);
   const ultimaPregunta = useRef<string | null>(null);
 
@@ -218,14 +220,26 @@ export default function Asistente() {
           }
         }
       }
-      const r = await preguntarAlAsistente(contextual, contexto);
+      // Carrera y plan (por nombre) y los últimos mensajes de la charla, para entender la pregunta. Si no se pueden leer, se pregunta igual.
+      let perfilTxt: string | null = null;
+      if (perfil?.plan_id) {
+        if (perfilIa.current?.plan !== perfil.plan_id) {
+          const d = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 5000).catch(() => null);
+          perfilIa.current = { plan: perfil.plan_id, texto: d ? perfilParaIa(d.carrera, d.plan) : null };
+        }
+        perfilTxt = perfilIa.current?.texto ?? null;
+      }
+      if (gen !== generacion.current) return; // se borró la charla (o cambió la cuenta) mientras se preparaba la consulta
+      // Al historial solo van las preguntas de la persona y las respuestas de la IA que NO usaron sus datos académicos: lo que Curie arma en el celular (materias, clases, exámenes) no sale de él.
+      const previos = mensajesParaIa(mensajes.slice(1));
+      const r = await preguntarAlAsistente(contextual, contexto, { perfil: perfilTxt, historial: historialParaIa(previos) });
       // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.
       if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {
         const m = mensajeSinRespuesta(r.estado, ajustes?.aviso);
         await resp({ texto: `${m.titulo}. ${m.texto}`, aviso: true });
       } else if (r.respuesta) {
-        await resp({ texto: sinDatos ? `${r.respuesta}\n\nNo pude leer tus materias ahora, así que respondí en general.` : r.respuesta, fuentes: r.fuentes, automatica: true });
+        await resp({ texto: sinDatos ? `${r.respuesta}\n\nNo pude leer tus materias ahora, así que respondí en general.` : r.respuesta, fuentes: r.fuentes, automatica: true, conDatos: contexto != null });
       } else {
         await resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
       }
