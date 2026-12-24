@@ -284,6 +284,7 @@ export type Database = {
       alcance_notificacion: { Args: { p_carrera?: string | null }; Returns: number };
       fotos_aviso_sin_uso: { Args: Record<string, never>; Returns: string[] };
       resumen_admin: { Args: Record<string, never>; Returns: ResumenAdmin };
+      carnet_vale_hasta: { Args: { p_vigente_hasta: string }; Returns: string | null };
       verificar_carnet: { Args: { p_texto: string }; Returns: VerificacionCarnet };
       renovar_codigo_carnet: { Args: { p_socio: string }; Returns: string };
       poner_foto_carnet: { Args: { p_socio: string; p_path: string | null }; Returns: undefined };

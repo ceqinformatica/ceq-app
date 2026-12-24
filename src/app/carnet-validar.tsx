@@ -224,9 +224,9 @@ export default function ValidarCarnet() {
         modo="date"
         valor={otraFecha}
         onCambio={elegirOtraFecha}
-        placeholder="Si tu carnet vence en un día exacto"
+        placeholder="Si tu carnet trae una fecha"
         opcional
-        ayuda="Hay varios diseños de carnet: vale el vencimiento que figura en el tuyo."
+        ayuda="Hay varios diseños de carnet: poné la fecha que figura en el tuyo. Vale hasta que empiece el semestre siguiente."
       />
       {problemaFecha && <Mensaje texto={problemaFecha} />}
       <Campo etiqueta="Nombre completo" value={nombre} onChangeText={setNombre} placeholder="Como figura en el carnet" maxLength={80} />

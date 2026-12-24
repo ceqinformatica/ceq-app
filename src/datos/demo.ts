@@ -130,7 +130,7 @@ export const db = {
   } as SocioDb | null,
   otrosSocios: [
     { id: 'soc-2', usuario_id: null, numero_socio: 'CEQ-0428', ci: '4987001', nombre: 'Bruno Benítez', vigente_hasta: `${ahora.getFullYear()}-12-31`, foto_path: null, updated_at: ahora.toISOString(), codigo_qr: '9a1b', activo: true, pagado_en: null, observacion: 'Solo carnet físico', created_at: ahora.toISOString() },
-    { id: 'soc-3', usuario_id: null, numero_socio: 'CEQ-0311', ci: '5300222', nombre: 'Carla Duarte', vigente_hasta: `${ahora.getFullYear() - 1}-12-31`, foto_path: null, updated_at: ahora.toISOString(), codigo_qr: '7c2d', activo: true, pagado_en: null, observacion: null, created_at: ahora.toISOString() },
+    { id: 'soc-3', usuario_id: null, numero_socio: 'CEQ-0311', ci: '5300222', nombre: 'Carla Duarte', vigente_hasta: `${ahora.getFullYear() - 2}-12-31`, foto_path: null, updated_at: ahora.toISOString(), codigo_qr: '7c2d', activo: true, pagado_en: null, observacion: null, created_at: ahora.toISOString() },
   ] as SocioDb[],
   solicitudesCarnet: [
     { id: 'sol-1', usuario_id: 'u-demo-2', nombre: 'Diego Ramírez', ci: '5611234', numero_socio: 'CEQ-0390', vigente_hasta: `${ahora.getFullYear() + 2}-03-15`, foto_path: '', estado: 'pendiente', motivo: null, revisado_por: null, revisado_en: null, created_at: ahora.toISOString() },

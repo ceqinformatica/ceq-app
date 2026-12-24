@@ -16,31 +16,37 @@ end $control$;
 -- finales de febrero. Ahora vale hasta el día anterior al inicio de clases del semestre siguiente.
 --
 -- * socios.vigente_hasta no cambia: sigue diciendo qué semestre es el último pagado (31/07 o 31/12).
--- * El inicio de clases sale del calendario académico, que el CEQ edita en el panel: la primera fecha de la
---   categoría "Clases" de ese semestre. Si hay un período (del … al …), manda sobre una fecha de un solo día: así el
---   calendario oficial, cuando se cargue, reemplaza al inicio suelto del punto 2. Solo se mira
---   febrero a abril (1.er semestre) y julio a septiembre (2.º), para que una fecha mal cargada, como el fin de
---   clases, no alargue ni corte los carnets.
+-- * El inicio de clases sale del calendario académico (categoría "Clases" de ese semestre), que el CEQ edita en el
+--   panel. Como una fecha mal cargada cortaría los carnets de todos, solo cuentan:
+--     el período de clases: entre 60 y 180 días y con "clases", "lectivo" o "dictado" en el título;
+--     o una fecha de un día titulada como inicio de clases ("Inicio de clases…", "Comienzan las clases…");
+--   desde el 15/2 (1.er semestre) o el 15/7 (2.º), y nunca nivelación, ingresantes, admisión ni cursillos.
+--   Lo demás se ignora. El período manda sobre la fecha suelta, y la fecha que carga el CEQ sobre la del punto 2.
 -- * Mientras esa fecha no esté cargada, vale hasta fin de febrero o hasta el 31 de julio.
 -- * Quien verifica (el QR y la cédula) usa esta regla también con la app ya instalada.
 -- No cambia datos de socios. Se puede ejecutar más de una vez.
--- solicitar_carnet parte de la versión de 20261229010000_proteger_notas_y_topes (con sus topes de largo).
+-- solicitar_carnet parte de la versión de 20261229010000_proteger_notas_y_topes (con sus topes de largo) y además deja
+-- mandar el carnet renovado antes de que venza el anterior.
 
 -- 1) Último día en que vale un carnet. La misma cuenta, sin calendario, está en src/lib/carnet.ts.
 create or replace function public.carnet_vale_hasta(p_vigente_hasta date)
 returns date language sql stable set search_path = public as $$
-  select coalesce(
-    (select c.desde - 1
-       from public.calendario_academico c
-      where c.categoria = 'clases' and c.semestre = s.semestre
-        and c.desde >= make_date(s.anio, case s.semestre when 1 then 2 else 7 end, 1)
-        and c.desde < make_date(s.anio, case s.semestre when 1 then 5 else 10 end, 1)
-      order by (c.hasta > c.desde) desc, c.desde
-      limit 1),
-    make_date(s.anio, case s.semestre when 1 then 3 else 8 end, 1) - 1)
-  from (select case when extract(month from p_vigente_hasta) <= 7 then 2 else 1 end as semestre,
-               extract(year from p_vigente_hasta)::int + case when extract(month from p_vigente_hasta) <= 7 then 0 else 1 end as anio) s
-  where p_vigente_hasta is not null
+  select case when not isfinite(p_vigente_hasta) then p_vigente_hasta else (
+    select coalesce(
+      (select c.desde - 1
+         from public.calendario_academico c
+        where c.categoria = 'clases' and c.semestre = s.semestre
+          and c.desde >= make_date(s.anio, case s.semestre when 1 then 2 else 7 end, 15)
+          and c.desde < make_date(s.anio, case s.semestre when 1 then 5 else 10 end, 1)
+          and c.titulo !~* '(nivelaci|ingresante|admisi|probatori|cursillo)'
+          and ((c.hasta - c.desde between 60 and 180 and c.titulo ~* '\m(clases?|lectiv[oa]s?|dictado)\M')
+               or (c.hasta = c.desde and c.titulo ~* '\m(inicio|comienzo|empiezan?|comienzan?|inician?)\M.*\mclases\M'))
+        order by (c.hasta > c.desde) desc, (c.clave is null) desc, c.desde
+        limit 1),
+      make_date(s.anio, case s.semestre when 1 then 3 else 8 end, 1) - 1)
+    from (select case when extract(month from p_vigente_hasta) <= 7 then 2 else 1 end as semestre,
+                 extract(year from p_vigente_hasta)::int + case when extract(month from p_vigente_hasta) <= 7 then 0 else 1 end as anio) s
+    where p_vigente_hasta is not null) end
 $$;
 comment on function public.carnet_vale_hasta(date) is
   'Último día en que vale un carnet: el anterior al inicio de clases del semestre siguiente';
@@ -48,20 +54,21 @@ revoke all on function public.carnet_vale_hasta(date) from public, anon;
 grant execute on function public.carnet_vale_hasta(date) to authenticated;
 
 -- Campo calculado: la app lo pide como una columna más (select=*,vale_hasta) y filtra por él.
+-- Sin "set search_path" a propósito (todo va con su esquema): así Postgres la integra en la consulta y es más rápida.
 create or replace function public.vale_hasta(s public.socios)
-returns date language sql stable set search_path = public as $$
+returns date language sql stable as $$
   select public.carnet_vale_hasta(s.vigente_hasta)
 $$;
 revoke all on function public.vale_hasta(public.socios) from public, anon;
 grant execute on function public.vale_hasta(public.socios) to authenticated;
 
 -- 2) Inicio de clases del 1.er semestre 2027, publicado en www.qui.una.py (leído el 24/12/2026). El CEQ lo puede
---    editar o borrar en el panel; si ya cargó el suyo, no se agrega.
+--    editar o borrar en el panel; si ya cargó esa fecha, no se agrega.
 insert into public.calendario_academico (clave, anio, semestre, categoria, titulo, desde, hasta)
 select '2027-1-inicio-clases', 2027, 1, 'clases', 'Inicio de clases del primer semestre', '2027-03-02', '2027-03-02'
 where not exists (select 1 from public.calendario_claves_borradas b where b.clave = '2027-1-inicio-clases')
   and not exists (select 1 from public.calendario_academico c
-                   where c.categoria = 'clases' and c.semestre = 1 and c.desde between '2027-02-01' and '2027-04-30')
+                   where c.categoria = 'clases' and c.semestre = 1 and c.desde = '2027-03-02')
 on conflict (clave) do nothing;
 
 -- 3) Las cuatro funciones que miraban vigente_hasta usan la regla nueva. El resto de cada una queda igual.
@@ -146,8 +153,10 @@ begin
   if p_vence > (hoy + interval '6 years')::date then
     raise exception 'Ese vencimiento no parece correcto. Revisá la fecha que figura en tu carnet';
   end if;
+  -- Con el carnet todavía válido se puede mandar el renovado: solo se frena si no agrega ningún semestre.
   if exists (select 1 from public.socios s where s.usuario_id = uid and s.activo
-             and (s.vigente_hasta is null or public.carnet_vale_hasta(s.vigente_hasta) >= hoy)) then
+             and (s.vigente_hasta is null or (public.carnet_vale_hasta(s.vigente_hasta) >= hoy
+                  and public.carnet_vale_hasta(p_vence) <= public.carnet_vale_hasta(s.vigente_hasta)))) then
     raise exception 'Ya tenés tu carnet digital habilitado';
   end if;
   if exists (select 1 from public.socios s where s.usuario_id = uid and not s.activo) then

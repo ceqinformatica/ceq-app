@@ -825,6 +825,7 @@ select pg_temp.debe_ser('el del 1.º 2026 mira las clases del 2.º (3/8/2026)', 
 select pg_temp.debe_ser('sin inicio de clases cargado: fin de febrero', (public.carnet_vale_hasta('2031-12-31') = '2032-02-29')::int, 1);
 select pg_temp.debe_ser('sin inicio de clases cargado: 31 de julio', (public.carnet_vale_hasta('2031-07-31') = '2031-07-31')::int, 1);
 select pg_temp.debe_ser('sin vencimiento no vence', (public.carnet_vale_hasta(null) is null)::int, 1);
+select pg_temp.debe_ser('una fecha infinita no rompe la cuenta', (public.carnet_vale_hasta('infinity') = 'infinity')::int, 1);
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 insert into public.calendario_academico (anio, semestre, categoria, titulo, desde, hasta) values
   (2032, 1, 'clases', 'Inicio de clases', '2032-03-02', '2032-03-02');
@@ -833,7 +834,15 @@ insert into public.calendario_academico (anio, semestre, categoria, titulo, desd
   (2032, 1, 'clases', 'Clases del primer semestre', '2032-03-08', '2032-06-19'),
   (2032, 1, 'clases', 'Fin de clases', '2032-06-19', '2032-06-19'),
   (2032, 1, 'inscripcion', 'Matriculación', '2032-02-16', '2032-03-16'),
-  (2031, 2, 'clases', 'Fin de clases', '2031-11-15', '2031-11-15');
+  (2031, 2, 'clases', 'Fin de clases', '2031-11-15', '2031-11-15'),
+  -- Mal clasificadas o que no son el inicio del semestre: no cortan los carnets de todos.
+  (2032, 1, 'clases', 'Clases de nivelación', '2032-02-01', '2032-02-20'),
+  (2032, 1, 'clases', 'Inicio de clases de nivelación', '2032-02-16', '2032-02-16'),
+  (2032, 1, 'clases', 'Clases del curso probatorio para ingresantes', '2032-02-16', '2032-05-30'),
+  (2032, 1, 'clases', 'Cierre de actas', '2032-02-18', '2032-02-18'),
+  (2032, 1, 'clases', 'Presentación de solicitudes de fin de carrera', '2032-02-16', '2032-05-30'),
+  (2032, 1, 'clases', 'Clases de recuperación de laboratorio', '2032-02-23', '2032-02-28'),
+  (2031, 2, 'clases', 'Cierre de actas', '2031-07-20', '2031-07-20');
 select pg_temp.debe_ser('el período de clases manda sobre la fecha suelta', (public.carnet_vale_hasta('2031-12-31') = '2032-03-07')::int, 1);
 select pg_temp.debe_ser('el fin de clases no cuenta como inicio', (public.carnet_vale_hasta('2031-07-31') = '2031-07-31')::int, 1);
 delete from public.calendario_academico where desde >= '2031-01-01';
@@ -845,8 +854,12 @@ select pg_temp.debe_ser('el panel la cuenta como vigente', (select count(*) from
 select pg_temp.debe_ser('la lista de estudiantes también', (select socio_vigente::int from public.listar_estudiantes() where id = '00000000-0000-0000-0000-0000000000ad'), 1);
 select pg_temp.debe_ser('al verificar da vigente y dice hasta cuándo', (select (r->>'resultado' = 'vigente' and (r->>'vale_hasta')::date >= current_date)::int from public.verificar_carnet('9100200') r), 1);
 select pg_temp.debe_ser('uno de hace dos semestres da vencido', (public.verificar_carnet('777')->>'resultado' = 'vencido')::int, 1);
-select pg_temp.debe_fallar('con el carnet todavía válido no pide otro', $$select public.solicitar_carnet('Socia En Espera', '9100200', null, current_date + 300, '00000000-0000-0000-0000-0000000000ad/f.jpg')$$);
+select pg_temp.debe_fallar('con el carnet todavía válido no pide otro que no agrega nada', $$select public.solicitar_carnet('Socia En Espera', '9100200', null, (select vigente_hasta from public.socios where ci = '9100200'), '00000000-0000-0000-0000-0000000000ad/f.jpg')$$);
+select public.solicitar_carnet('Socia En Espera', '9100200', null, current_date + 400, '00000000-0000-0000-0000-0000000000ad/f.jpg');
+select public.aprobar_solicitud_carnet(id, created_at) from public.solicitudes_carnet where ci = '9100200';
+select pg_temp.debe_ser('con el carnet todavía válido puede mandar el renovado, y al aprobarlo se extiende', (select count(*) from public.socios where ci = '9100200' and vigente_hasta = current_date + 400), 1);
 reset role;
+delete from public.solicitudes_carnet where ci = '9100200';
 delete from public.socios where ci = '9100200';
 select pg_temp.como(null);
 select pg_temp.debe_fallar('anon no calcula vigencias', $$select public.carnet_vale_hasta('2026-12-31')$$);
@@ -2138,6 +2151,8 @@ delete from public.admins_por_correo where email = 'admin@ejemplo.com';
 -- Proteger las notas y topes por cuenta -----------------------------
 reset role;
 \ir ../migrations/20261229010000_proteger_notas_y_topes.sql
+-- La anterior repone su versión de solicitar_carnet: se vuelve a dejar la vigente.
+\ir ../migrations/20261230010000_carnet_vence_con_el_semestre.sql
 -- Cuenta y catálogo propios de esta prueba.
 insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-00000000caf5', 'caro@ejemplo.com', '{"full_name":"Caro"}');
 insert into public.carreras (id, nombre, semestres) values ('10000000-0000-0000-0000-00000000caf5', 'Carrera de prueba', 10);

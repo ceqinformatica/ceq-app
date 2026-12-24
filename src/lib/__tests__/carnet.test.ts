@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finDeSemestre, opcionesSemestre, semestreDe, sumarSemestres, textoSemestre, isoDeTexto, problemaVencimiento, sumarAnios, contenidoQr, estadoCarnet, fechaCorta, formatearCi, hoyPy, leerQr, normalizarCi, opcionesVigencia, cuadrosCarnet, textoVencimiento, valeHasta, valeHastaSinCalendario, validarSocio, type FormularioSocio } from '../carnet.ts';
+import { finDeSemestre, opcionesSemestre, semestreDe, sumarSemestres, textoSemestre, isoDeTexto, problemaVencimiento, sumarAnios, contenidoQr, estadoCarnet, fechaCorta, formatearCi, hoyPy, leerQr, normalizarCi, opcionesVigencia, cuadrosCarnet, porVencer, semestreEnCurso, textoVencimiento, valeHasta, valeHastaSinCalendario, validarSocio, type FormularioSocio } from '../carnet.ts';
 
 test('el QR lleva solo el código, sin datos personales', () => {
   assert.equal(contenidoQr('abc123'), 'CEQ1:abc123');
@@ -131,6 +131,10 @@ test('textoVencimiento suma la fecha solo entre el fin del semestre y el inicio 
   assert.equal(textoVencimiento(s, mediodia('2026-12-31')), '2.º semestre 2026');
   assert.equal(textoVencimiento(s, mediodia('2027-01-01')), '2.º semestre 2026 (vale hasta el 01/03/2027)');
   assert.equal(textoVencimiento(s, mediodia('2027-03-02')), '2.º semestre 2026');
+  assert.deepEqual(['2026-12-31', '2027-01-01', '2027-03-01', '2027-03-02'].map((d) => porVencer(s, mediodia(d))), [false, true, true, false]);
+  assert.equal(porVencer({ vigente_hasta: null }, mediodia('2027-01-01')), false);
+  assert.deepEqual(semestreEnCurso('2027-02-28'), { semestre: 2, anio: 2026 });
+  assert.deepEqual(semestreEnCurso('2027-03-01'), { semestre: 1, anio: 2027 });
 });
 
 test('cuadrosCarnet en enero y febrero: el 2.º semestre sigue en curso', () => {

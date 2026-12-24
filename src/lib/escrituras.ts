@@ -59,6 +59,7 @@ export const RPC_SIN_CAMBIOS_VISIBLES: ReadonlySet<string> = new Set([
   'registrar_dispositivo',
   'resumen_admin',
   // Anota la consulta en el registro de verificaciones, que no se muestra.
+  'carnet_vale_hasta',
   'verificar_carnet',
 ]);
 

@@ -14,7 +14,7 @@ import { db, MODO_DEMO } from '../datos/demo';
 import { cargarMiSolicitud, renovarCodigo, subirFoto, urlFoto } from '../datos/socios';
 import { usarDatos } from '../datos/usarDatos';
 import { guardarCache, leerCache } from '../datos/cache';
-import { contenidoQr, estadoCarnet } from '../lib/carnet';
+import { contenidoQr, estadoCarnet, fechaCorta, porVencer, valeHasta } from '../lib/carnet';
 import { avisoCarnet } from '../lib/textos-app';
 import { supabase } from '../lib/supabase';
 import { colores, espacio, fondos, radio } from '../tema';
@@ -129,6 +129,7 @@ export default function PantallaCarnet() {
           </View>
 
           {estado === 'vencido' && <Renovacion uid={sesion?.user.id ?? ''} />}
+          {estado === 'vigente' && porVencer(socio) && <Renovacion uid={sesion?.user.id ?? ''} hasta={valeHasta(socio)!} />}
           {estado === 'inactivo' && <Mensaje texto="El CEQ dio de baja este carnet. Consultá en la sede." />}
           <Mensaje texto={mensaje?.texto ?? null} tipo={mensaje?.tipo} />
 
@@ -179,18 +180,19 @@ export default function PantallaCarnet() {
   );
 }
 
-/** Carnet vencido: validar el renovado, o ver que ya está en revisión. */
-function Renovacion({ uid }: { uid: string }) {
+/** Carnet vencido, o que vale solo hasta que empiecen las clases (`hasta`): validar el renovado, o ver que ya está en revisión. */
+function Renovacion({ uid, hasta }: { uid: string; hasta?: string }) {
+  const situacion = hasta ? `Tu carnet vale hasta el ${fechaCorta(hasta)}` : 'Tu carnet venció';
   const { datos: sol, cargando, refrescando, error, recargar } = usarDatos(() => cargarMiSolicitud(uid), [uid]);
   // Sin saber si ya mandó la foto, no se ofrece mandarla de nuevo (reenviar reemplaza la pendiente).
   if (cargando && !sol) return <Cargando />;
   if (error && !sol) return <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos ver tu solicitud" texto={error} accion={{ texto: 'Reintentar', onPress: recargar, cargando: refrescando }} />;
   if (sol?.estado === 'pendiente') {
-    return <Mensaje tipo="info" texto="Tu carnet venció y el CEQ está revisando la foto del renovado. Cuando lo aprueben, se actualiza solo." />;
+    return <Mensaje tipo="info" texto={`${situacion} y el CEQ está revisando la foto del renovado. Cuando lo aprueben, se actualiza solo.`} />;
   }
   return (
     <>
-      <Mensaje texto={sol?.estado === 'rechazada' ? `Tu carnet venció y el CEQ no pudo validar el renovado${sol.motivo ? `: ${sol.motivo}` : '.'}` : 'Tu carnet venció. Si ya lo renovaste en la sede, validá el carnet nuevo con una foto.'} />
+      <Mensaje tipo={hasta ? 'info' : undefined} texto={sol?.estado === 'rechazada' ? `${situacion} y el CEQ no pudo validar el renovado${sol.motivo ? `: ${sol.motivo}` : '.'}` : `${situacion}. Si ya lo renovaste en la sede, validá el carnet nuevo con una foto.`} />
       <Boton texto="Validar mi carnet renovado" icono="camera" variante="secundario" onPress={() => router.push('/carnet-validar')} />
     </>
   );

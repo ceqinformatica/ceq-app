@@ -128,7 +128,7 @@ export function valeHasta(socio: VigenciaCarnet): string | null {
 }
 
 /** Semestre en curso para el carnet: en enero y febrero, antes de las clases, sigue siendo el 2.º del año anterior. */
-function semestreEnCurso(hoy: string): Semestre {
+export function semestreEnCurso(hoy: string): Semestre {
   const s = semestreDe(hoy);
   return Number(hoy.slice(5, 7)) <= 2 ? { semestre: 2, anio: s.anio - 1 } : s;
 }
@@ -139,6 +139,11 @@ export function textoSemestre(iso: string) {
   return `${semestre === 1 ? '1.er' : '2.º'} semestre ${anio}`;
 }
 
+/** El semestre del carnet ya terminó, pero todavía vale porque no empezaron las clases del siguiente. */
+export function porVencer(socio: VigenciaCarnet, ahora = new Date()): boolean {
+  return !!socio.vigente_hasta && hoyPy(ahora) > finDeSemestre(semestreDe(socio.vigente_hasta)) && estadoCarnet({ ...socio, activo: true }, ahora) === 'vigente';
+}
+
 /**
  * El vencimiento como se muestra: "2.º semestre 2026". Cuando ese semestre ya terminó y el carnet
  * sigue valiendo hasta que empiecen las clases, suma la fecha: "2.º semestre 2026 (vale hasta el 01/03/2027)".
@@ -146,8 +151,7 @@ export function textoSemestre(iso: string) {
 export function textoVencimiento(socio: VigenciaCarnet, ahora = new Date()): string {
   if (!socio.vigente_hasta) return '';
   const texto = textoSemestre(socio.vigente_hasta);
-  const enEspera = hoyPy(ahora) > finDeSemestre(semestreDe(socio.vigente_hasta)) && estadoCarnet(socio, ahora) === 'vigente';
-  return enEspera ? `${texto} (vale hasta el ${fechaCorta(valeHasta(socio)!)})` : texto;
+  return porVencer(socio, ahora) ? `${texto} (vale hasta el ${fechaCorta(valeHasta(socio)!)})` : texto;
 }
 
 /** Suma semestres: 2.º 2026 + 1 = 1.º 2027. */

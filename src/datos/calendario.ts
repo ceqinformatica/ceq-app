@@ -3,6 +3,7 @@
  * desde el panel (RLS: solo admin escribe).
  */
 import type { CategoriaCalendario, EventoCalendario } from '../lib/calendario';
+import { finDeSemestre, hoyPy, semestreEnCurso, textoSemestre, valeHastaSinCalendario } from '../lib/carnet';
 import { lanzar } from '../lib/errores';
 import { supabase } from '../lib/supabase';
 import type { CalendarioDb } from '../lib/tipos-db';
@@ -32,6 +33,17 @@ export async function cargarCalendario(copiaSiFalta = true): Promise<EventoCalen
   if (error && copiaSiFalta && (error.code === 'PGRST205' || error.code === '42P01')) return copiaLocal();
   lanzar(error);
   return (data ?? []).map(aEvento);
+}
+
+/**
+ * Hasta cuándo valen los carnets del semestre en curso con las fechas cargadas (para que el panel lo muestre
+ * al editar el calendario). Null si no se pudo consultar.
+ */
+export async function vigenciaCarnetsDelSemestre(): Promise<{ semestre: string; hasta: string } | null> {
+  const fin = finDeSemestre(semestreEnCurso(hoyPy()));
+  if (MODO_DEMO) return { semestre: textoSemestre(fin), hasta: valeHastaSinCalendario(fin) };
+  const { data, error } = await supabase.rpc('carnet_vale_hasta', { p_vigente_hasta: fin });
+  return error || !data ? null : { semestre: textoSemestre(fin), hasta: data };
 }
 
 export async function cargarFechaCalendario(id: string): Promise<EventoCalendario | null> {
