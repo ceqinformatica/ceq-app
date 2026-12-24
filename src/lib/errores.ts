@@ -8,7 +8,12 @@ import { CORREO_CONTACTO } from './legal.ts';
 
 export const SIN_CONEXION = 'Sin conexión a internet. Revisá tu conexión y probá de nuevo.';
 
-const RED = /failed to send a request to the edge function|network request failed|failed to fetch|networkerror|network error|load failed|timed? ?out|timeout|econn|enotfound|internet connection appears to be offline|could not connect/i;
+/**
+ * "fetch failed: …" es lo que devuelve en Android la red de Expo ("fetch failed:
+ * java.net.UnknownHostException: Unable to resolve host…"). Sin eso, estar sin internet
+ * se tomaba como otro error: con la sesión vencida la app mandaba a la pantalla de ingreso.
+ */
+const RED = /failed to send a request to the edge function|fetch failed|unable to resolve host|network request failed|failed to fetch|networkerror|network error|load failed|timed? ?out|timeout|econn|enotfound|internet connection appears to be offline|could not connect/i;
 
 const TECNICOS: [RegExp, string][] = [
   [/row-level security|permission denied|not authorized/i, 'No tenés permiso para hacer esto. Si recién entraste, cerrá sesión y volvé a entrar.'],
@@ -32,7 +37,8 @@ const pareceIngles = (m: string) => !/[áéíóúñ¿¡]/i.test(m) && INGLES.tes
 /** true si el error es por falta de internet o el servidor no respondió. */
 export function esErrorDeRed(e: unknown): boolean {
   const m = textoCrudo(e);
-  return m !== '' && RED.test(m);
+  // `lanzar` ya pasó el error de red a castellano: sigue siendo un error de red.
+  return m !== '' && (m === SIN_CONEXION || RED.test(m));
 }
 
 function textoCrudo(e: unknown): string {
