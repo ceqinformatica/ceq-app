@@ -23,7 +23,7 @@ export default function AdminCalendario() {
     <View style={{ flex: 1 }}>
       <Pantalla refrescando={refrescando} onRefrescar={recargar}>
         <BarraSuperior titulo="Calendario académico" onVolver={volver} />
-        <Mensaje tipo="info" texto="Lo que cambies acá lo ven todos al instante. Cuando la FCQ publique el calendario nuevo, subí su PDF y revisá las fechas que leemos." />
+        <Mensaje tipo="info" texto="Lo que cambies acá lo ven todos al instante. Cuando la FCQ publique el calendario nuevo, subí su PDF y revisá las fechas que leemos. El inicio de clases de cada semestre también define cuándo vencen los carnets." />
         <Tarjeta estilo={{ paddingVertical: espacio.xs, marginBottom: espacio.m }}>
           <Fila icono="document-attach-outline" titulo="Subir el PDF del calendario" detalle="Leemos las fechas, aunque esté escaneado, y las revisás antes de agregarlas." onPress={() => router.push('/admin/calendario-pdf')} ultima />
         </Tarjeta>

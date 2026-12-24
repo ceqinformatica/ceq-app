@@ -215,7 +215,7 @@ La base tiene 37 tablas, todas con RLS, y la seguridad real está en el servidor
 
 - Escritura académica por RPC para mantener todo sincronizado: `guardar_parcial`, `borrar_parcial`, `guardar_final`, `borrar_final`, `recalcular_final`, `recursar_materia`, `deshacer_recursada`, `cursar_semestre_opuesto`. Triggers `validar_nota_final` (nota de 2 a 5, entera) y tope de 3 llamados.
 - Roles: `crear_perfil` da `admin` solo si el correo está en `admins_por_correo` y confirmado; `cambiar_rol` desde el panel; `proteger_rol` impide que un estudiante se cambie el rol.
-- Carnet: `solicitar_carnet`, `aprobar_solicitud_carnet`, `verificar_carnet`, `renovar_codigo_carnet`. El QR lleva 128 bits aleatorios y se verifica en el servidor.
+- Carnet: `solicitar_carnet`, `aprobar_solicitud_carnet`, `verificar_carnet`, `renovar_codigo_carnet`. El QR lleva 128 bits aleatorios y se verifica en el servidor. El carnet vale hasta el día anterior al inicio de clases del semestre siguiente (`carnet_vale_hasta`, con la categoría Clases del calendario académico; sin esa fecha, fin de febrero o 31 de julio).
 - Notificaciones: `procesar_notificaciones` (cartero, cada minuto), `encolar_recordatorios_clases`, `registrar_dispositivo`, `notificar_aviso`.
 - Encuestas: `votar()` y la vista `resultados_encuesta`; los votos no se leen por la API y no guardan fecha, para que no se crucen con `ya_votaron`.
 - Cuenta: `eliminar_mi_cuenta`.

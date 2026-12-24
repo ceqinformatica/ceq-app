@@ -96,6 +96,8 @@ export type SocioDb = {
   id: string; usuario_id: string | null; numero_socio: string | null; ci: string; nombre: string;
   vigente_hasta: string | null; foto_path: string | null; updated_at: string;
   codigo_qr: string; activo: boolean; pagado_en: string | null; observacion: string | null; created_at: string;
+  /** Calculado por la base al pedirlo (no es una columna): último día en que vale el carnet. */
+  vale_hasta?: string | null;
 }
 export type EstadoSolicitudCarnet = 'pendiente' | 'aprobada' | 'rechazada';
 export type SolicitudCarnetDb = {
@@ -105,7 +107,7 @@ export type SolicitudCarnetDb = {
 export type ResultadoVerificacion = 'vigente' | 'vencido' | 'inactivo' | 'no_encontrado';
 export type VerificacionCarnet = {
   resultado: ResultadoVerificacion; socio_id?: string; nombre?: string; numero_socio?: string; ci?: string;
-  carrera?: string | null; vigente_hasta?: string | null; foto_path?: string | null; con_cuenta?: boolean;
+  carrera?: string | null; vigente_hasta?: string | null; vale_hasta?: string | null; foto_path?: string | null; con_cuenta?: boolean;
 }
 /** Materia del plan 2018 que un admin marcó como revisada (la ven todos los admins). */
 export type RevisionMateriaDb = { materia_id: string; revisada_por: string | null; revisada_en: string; validada_por: string | null; validada_en: string | null };

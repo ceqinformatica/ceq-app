@@ -34,7 +34,13 @@ export async function cargarSocio(uid: string): Promise<SocioDb | null> {
     await esperar(150);
     return db.socio;
   }
-  const { data, error } = await supabase.from('socios').select('*').eq('usuario_id', uid).maybeSingle();
+  const { data, error } = await supabase.from('socios').select('*, vale_hasta').eq('usuario_id', uid).maybeSingle();
+  if (error?.code === '42703') {
+    // La base todavía no tiene vale_hasta: el carnet se muestra igual, con la cuenta de la app.
+    const r = await supabase.from('socios').select('*').eq('usuario_id', uid).maybeSingle();
+    lanzar(r.error);
+    return r.data;
+  }
   lanzar(error);
   return data;
 }

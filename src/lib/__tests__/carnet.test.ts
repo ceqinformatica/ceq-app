@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { finDeSemestre, opcionesSemestre, semestreDe, sumarSemestres, textoSemestre, isoDeTexto, problemaVencimiento, sumarAnios, contenidoQr, estadoCarnet, fechaCorta, formatearCi, hoyPy, leerQr, normalizarCi, opcionesVigencia, cuadrosCarnet, validarSocio, type FormularioSocio } from '../carnet.ts';
+import { finDeSemestre, opcionesSemestre, semestreDe, sumarSemestres, textoSemestre, isoDeTexto, problemaVencimiento, sumarAnios, contenidoQr, estadoCarnet, fechaCorta, formatearCi, hoyPy, leerQr, normalizarCi, opcionesVigencia, cuadrosCarnet, textoVencimiento, valeHasta, valeHastaSinCalendario, validarSocio, type FormularioSocio } from '../carnet.ts';
 
 test('el QR lleva solo el código, sin datos personales', () => {
   assert.equal(contenidoQr('abc123'), 'CEQ1:abc123');
@@ -26,7 +26,8 @@ test('estado del carnet', () => {
   const ahora = new Date('2026-11-22T15:00:00Z');
   assert.equal(estadoCarnet({ activo: true, vigente_hasta: '2026-12-31' }, ahora), 'vigente');
   assert.equal(estadoCarnet({ activo: true, vigente_hasta: '2026-11-22' }, ahora), 'vigente');
-  assert.equal(estadoCarnet({ activo: true, vigente_hasta: '2026-11-21' }, ahora), 'vencido');
+  assert.equal(estadoCarnet({ activo: true, vigente_hasta: '2026-11-21' }, ahora), 'vigente', 'vence por semestre, no en una fecha exacta');
+  assert.equal(estadoCarnet({ activo: true, vigente_hasta: '2026-07-31' }, ahora), 'vencido');
   assert.equal(estadoCarnet({ activo: true, vigente_hasta: null }, ahora), 'vigente');
   assert.equal(estadoCarnet({ activo: false, vigente_hasta: '2099-12-31' }, ahora), 'inactivo');
 });
@@ -50,7 +51,7 @@ test('validación del alta de socio', () => {
 test('vencimiento del carnet físico al validarlo', () => {
   const ahora = new Date('2026-11-22T15:00:00Z');
   assert.match(problemaVencimiento(null, ahora) ?? '', /Elegí/);
-  assert.match(problemaVencimiento('2026-11-21', ahora) ?? '', /vencido/);
+  assert.match(problemaVencimiento('2026-07-31', ahora) ?? '', /vencido/);
   assert.equal(problemaVencimiento('2026-11-22', ahora), null);
   assert.equal(problemaVencimiento('2029-11-22', ahora), null);
   assert.equal(problemaVencimiento('2030-07-31', ahora), null, 'hay diseños de carnet con otra duración: vale la fecha impresa');
@@ -95,7 +96,56 @@ test('cuadrosCarnet: sin vencimiento empieza en el semestre actual y no tacha na
   assert.equal(c.length, 6);
 });
 
-test('cuadrosCarnet: vencido a mitad de semestre tacha todo', () => {
-  const c = cuadrosCarnet({ vigente_hasta: '2026-09-15', created_at: '2024-01-01T00:00:00Z' }, new Date('2026-10-01T12:00:00-03:00'));
+test('cuadrosCarnet: vencido al empezar el semestre siguiente tacha todo', () => {
+  const c = cuadrosCarnet({ vigente_hasta: '2026-07-31', created_at: '2024-01-01T00:00:00Z' }, new Date('2026-08-03T12:00:00-03:00'));
   assert.ok(c.every((x) => x.pasado));
+});
+
+const mediodia = (dia: string) => new Date(`${dia}T12:00:00-03:00`);
+
+test('el carnet vale hasta el día anterior al inicio de clases del semestre siguiente', () => {
+  // 2.º semestre 2026, con el inicio de clases del 2/3/2027 cargado en el calendario (lo calcula la base).
+  const segundo = { activo: true, vigente_hasta: '2026-12-31', vale_hasta: '2027-03-01' };
+  for (const dia of ['2026-12-31', '2027-01-01', '2027-02-23', '2027-03-01']) assert.equal(estadoCarnet(segundo, mediodia(dia)), 'vigente', dia);
+  assert.equal(estadoCarnet(segundo, mediodia('2027-03-02')), 'vencido');
+  // 1.er semestre 2027, con clases desde el 9/8/2027.
+  const primero = { activo: true, vigente_hasta: '2027-07-31', vale_hasta: '2027-08-08' };
+  for (const dia of ['2027-07-31', '2027-08-01', '2027-08-08']) assert.equal(estadoCarnet(primero, mediodia(dia)), 'vigente', dia);
+  assert.equal(estadoCarnet(primero, mediodia('2027-08-09')), 'vencido');
+  assert.equal(estadoCarnet({ ...segundo, activo: false }, mediodia('2027-01-15')), 'inactivo');
+});
+
+test('sin inicio de clases cargado: fin de febrero o 31 de julio, igual que la base', () => {
+  assert.equal(valeHastaSinCalendario('2026-12-31'), '2027-02-28');
+  assert.equal(valeHastaSinCalendario('2027-12-31'), '2028-02-29');
+  assert.equal(valeHastaSinCalendario('2027-07-31'), '2027-07-31');
+  assert.equal(valeHastaSinCalendario('2026-09-15'), '2027-02-28');
+  assert.equal(valeHasta({ vigente_hasta: null, vale_hasta: null }), null);
+  const s = { activo: true, vigente_hasta: '2026-12-31' };
+  assert.equal(estadoCarnet(s, mediodia('2027-02-28')), 'vigente');
+  assert.equal(estadoCarnet(s, mediodia('2027-03-01')), 'vencido');
+});
+
+test('textoVencimiento suma la fecha solo entre el fin del semestre y el inicio de clases', () => {
+  const s = { vigente_hasta: '2026-12-31', vale_hasta: '2027-03-01' };
+  assert.equal(textoVencimiento(s, mediodia('2026-12-31')), '2.º semestre 2026');
+  assert.equal(textoVencimiento(s, mediodia('2027-01-01')), '2.º semestre 2026 (vale hasta el 01/03/2027)');
+  assert.equal(textoVencimiento(s, mediodia('2027-03-02')), '2.º semestre 2026');
+});
+
+test('cuadrosCarnet en enero y febrero: el 2.º semestre sigue en curso', () => {
+  const claves = (vigente_hasta: string, vale_hasta: string, dia: string) =>
+    cuadrosCarnet({ vigente_hasta, vale_hasta, created_at: '2024-01-01T00:00:00Z' }, mediodia(dia)).map((c) => `${c.anio}-${c.semestre}${c.pasado ? 'x' : ''}`);
+  const antes = ['2024-1x', '2024-2x', '2025-1x', '2025-2x', '2026-1x'];
+  assert.deepEqual(claves('2026-12-31', '2027-03-01', '2027-01-01'), [...antes, '2026-2']);
+  assert.deepEqual(claves('2026-12-31', '2027-03-01', '2027-03-01'), [...antes, '2026-2'], 'el último no se tacha mientras vale');
+  assert.deepEqual(claves('2026-12-31', '2027-03-01', '2027-03-02'), [...antes, '2026-2x']);
+  assert.deepEqual(claves('2027-12-31', '2028-02-29', '2027-02-10').slice(3), ['2026-2', '2027-1', '2027-2']);
+  assert.deepEqual(claves('2027-12-31', '2028-02-29', '2027-03-10').slice(3), ['2026-2x', '2027-1', '2027-2']);
+});
+
+test('en enero y febrero todavía se puede validar un carnet del 2.º semestre', () => {
+  assert.equal(problemaVencimiento('2026-12-31', mediodia('2027-01-15')), null);
+  assert.equal(opcionesSemestre(mediodia('2027-01-15'))[0].texto, '2.º semestre 2026');
+  assert.match(problemaVencimiento('2026-12-31', mediodia('2027-03-10')) ?? '', /vencido/);
 });

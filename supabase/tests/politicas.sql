@@ -817,6 +817,41 @@ select pg_temp.debe_ser('Beto ve el motivo del rechazo', (select count(*) from p
 select pg_temp.debe_ser('rechazada no habilita', (select count(*) from public.socios where activo), 0);
 reset role;
 
+-- El carnet vence al empezar el semestre siguiente --------------------
+reset role;
+select pg_temp.debe_ser('el del 2.º 2026 vale hasta el día anterior al 2/3/2027', (public.carnet_vale_hasta('2026-12-31') = '2027-03-01')::int, 1);
+select pg_temp.debe_ser('una fecha a mitad de semestre vale lo mismo', (public.carnet_vale_hasta('2026-09-15') = '2027-03-01')::int, 1);
+select pg_temp.debe_ser('el del 1.º 2026 mira las clases del 2.º (3/8/2026)', (public.carnet_vale_hasta('2026-07-31') = '2026-08-02')::int, 1);
+select pg_temp.debe_ser('sin inicio de clases cargado: fin de febrero', (public.carnet_vale_hasta('2031-12-31') = '2032-02-29')::int, 1);
+select pg_temp.debe_ser('sin inicio de clases cargado: 31 de julio', (public.carnet_vale_hasta('2031-07-31') = '2031-07-31')::int, 1);
+select pg_temp.debe_ser('sin vencimiento no vence', (public.carnet_vale_hasta(null) is null)::int, 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+insert into public.calendario_academico (anio, semestre, categoria, titulo, desde, hasta) values
+  (2032, 1, 'clases', 'Inicio de clases', '2032-03-02', '2032-03-02');
+select pg_temp.debe_ser('el CEQ carga el inicio de clases y cambia el vencimiento', (public.carnet_vale_hasta('2031-12-31') = '2032-03-01')::int, 1);
+insert into public.calendario_academico (anio, semestre, categoria, titulo, desde, hasta) values
+  (2032, 1, 'clases', 'Clases del primer semestre', '2032-03-08', '2032-06-19'),
+  (2032, 1, 'clases', 'Fin de clases', '2032-06-19', '2032-06-19'),
+  (2032, 1, 'inscripcion', 'Matriculación', '2032-02-16', '2032-03-16'),
+  (2031, 2, 'clases', 'Fin de clases', '2031-11-15', '2031-11-15');
+select pg_temp.debe_ser('el período de clases manda sobre la fecha suelta', (public.carnet_vale_hasta('2031-12-31') = '2032-03-07')::int, 1);
+select pg_temp.debe_ser('el fin de clases no cuenta como inicio', (public.carnet_vale_hasta('2031-07-31') = '2031-07-31')::int, 1);
+delete from public.calendario_academico where desde >= '2031-01-01';
+-- Un carnet cuyo semestre (por fecha) ya terminó o es de ayer, y sigue valiendo. El 1/8 se usa el día mismo.
+insert into public.socios (ci, nombre, usuario_id, vigente_hasta)
+  values ('9100200', 'Socia En Espera', '00000000-0000-0000-0000-0000000000ad', current_date - (to_char(current_date, 'MM-DD') <> '08-01')::int);
+select pg_temp.debe_ser('la app lee vale_hasta como una columna más', (select (s.vale_hasta = public.carnet_vale_hasta(s.vigente_hasta))::int from public.socios s where s.ci = '9100200'), 1);
+select pg_temp.debe_ser('el panel la cuenta como vigente', (select count(*) from public.socios s where s.ci = '9100200' and s.vale_hasta >= current_date), 1);
+select pg_temp.debe_ser('la lista de estudiantes también', (select socio_vigente::int from public.listar_estudiantes() where id = '00000000-0000-0000-0000-0000000000ad'), 1);
+select pg_temp.debe_ser('al verificar da vigente y dice hasta cuándo', (select (r->>'resultado' = 'vigente' and (r->>'vale_hasta')::date >= current_date)::int from public.verificar_carnet('9100200') r), 1);
+select pg_temp.debe_ser('uno de hace dos semestres da vencido', (public.verificar_carnet('777')->>'resultado' = 'vencido')::int, 1);
+select pg_temp.debe_fallar('con el carnet todavía válido no pide otro', $$select public.solicitar_carnet('Socia En Espera', '9100200', null, current_date + 300, '00000000-0000-0000-0000-0000000000ad/f.jpg')$$);
+reset role;
+delete from public.socios where ci = '9100200';
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no calcula vigencias', $$select public.carnet_vale_hasta('2026-12-31')$$);
+reset role;
+
 -- Calendario académico ----------------------------------------------
 reset role;
 select pg_temp.debe_ser('el calendario 2026 se cargó una sola vez', (select count(*) from public.calendario_academico where clave is not null), (select count(distinct clave) from public.calendario_academico));
