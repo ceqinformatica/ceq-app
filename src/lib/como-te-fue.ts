@@ -62,7 +62,7 @@ export const DIAS_EXAMEN_DE_LA_CURSADA = 120;
 const limpiar = (t: string) => t
   .replace(/(\d)\s*\.?\s*[º°ª]/g, '$1do ')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  .replace(/\b(\d)\.?(er|era|ro|ra|do|da|to|ta)\b/g, '$1do')
+  .replace(/\b(\d)\.?(er|ero|era|ro|ra|do|da|to|ta)\b/g, '$1do')
   .replace(/[^a-z0-9]+/g, ' ').trim();
 
 const ORDINAL = '(primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|[1-4]do)';
@@ -83,12 +83,14 @@ const NO_ES_NUMERO = '(?! (?:\\d|i+\\b|iv\\b|y\\b|e\\b|o\\b|a\\b|al\\b|am\\b|pm\
  */
 function numeroDeParcial(limpio: string): number | null {
   const t = limpio.replace(DE_OTRA_COSA, ' ').replace(/ +/g, ' ').trim();
+  // "1 y 2do parcial": el primero va sin ordinal, pero son dos.
+  if (new RegExp(`\\b${NUMERO} [yeoa] ${ORDINAL}\\b`).test(t)) return null;
   const sueltos = [...t.matchAll(new RegExp(`\\b${ORDINAL}\\b|\\bparcial ${NUMERO}\\b`, 'g'))].map((m) => valor(m[1] ?? m[2]));
   const pegados = [
     ...[...t.matchAll(new RegExp(`\\b${ORDINAL} (?:examen |prueba |evaluacion )?parcial\\b`, 'g'))].map((m) => valor(m[1])),
     ...[...t.matchAll(new RegExp(`^${NUMERO} parcial\\b`, 'g'))].map((m) => valor(m[1])),
     ...[...t.matchAll(new RegExp(`\\bparcial (?:n |nro |numero )?${NUMERO}\\b${NO_ES_NUMERO}`, 'g'))].map((m) => valor(m[1])),
-    ...[...t.matchAll(new RegExp(`\\bparcial ${ORDINAL}\\b`, 'g'))].map((m) => valor(m[1])),
+    ...[...t.matchAll(new RegExp(`\\bparcial ${ORDINAL}\\b${NO_ES_NUMERO}`, 'g'))].map((m) => valor(m[1])),
   ];
   // Todo número que se nombre cuenta: "primer y segundo parcial" o "parcial 1 y parcial 2" son dos.
   return pegados.length > 0 && new Set([...sueltos, ...pegados]).size === 1 ? pegados[0] : null;

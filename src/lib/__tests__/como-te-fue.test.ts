@@ -62,11 +62,11 @@ const dos = [eva('p1', 'Primer parcial'), p2];
 const cual = (t: string, l: ReturnType<typeof eva>[] = dos) => pendienteDelExamen(t, l)?.id ?? null;
 
 test('el examen de la agenda se une con su evaluación sin nota', () => {
-  for (const t of ['Segundo parcial', 'SEGUNDO PARCIAL de Orgánica', '2do parcial', '2.º parcial', '2° Parcial', '2 parcial', 'Parcial 2', 'Parcial II', 'Parcial nro 2', 'Segundo examen parcial', 'Parcial segundo', 'Física 1 - Segundo parcial', '2do parcial 1er semestre', 'Parcial 2 - Física 1']) {
+  for (const t of ['Segundo parcial', 'SEGUNDO PARCIAL de Orgánica', '2do parcial', '2.º parcial', '2° Parcial', '2 parcial', 'Parcial 2', 'Parcial II', 'Parcial nro 2', 'Segundo examen parcial', 'Parcial segundo', 'Física 1 - Segundo parcial', 'Física 1 - 2do parcial', '2do parcial 1er semestre', 'Parcial 2 - Física 1']) {
     assert.equal(cual(t), 'p2', t);
     assert.equal(cual(t, [p1, p2, lab]), 'p2', `${t}, con el primero cargado`);
   }
-  for (const t of ['Primer parcial', '1er parcial', '1.er parcial 2do semestre', 'Parcial 1', 'Parcial I de Química II', 'Física 2: primer parcial']) assert.equal(cual(t), 'p1', t);
+  for (const t of ['Primer parcial', '1er parcial', '1ero parcial', 'Parcial 1ro', '1.er parcial 2do semestre', 'Parcial 1', 'Parcial I de Química II', 'Física 2: primer parcial']) assert.equal(cual(t), 'p1', t);
   assert.equal(cual('Laboratorio', [p1, p2, lab]), 'lab');
   assert.equal(cual('Examen de lab', [p1, p2, lab]), 'lab');
   // El nombre que le puso el estudiante.
@@ -84,11 +84,11 @@ test('un título sin número no elige ningún parcial', () => {
 });
 
 test('el número de la materia, una fecha u otro ordinal no son el número del parcial', () => {
-  for (const t of ['Física 2 - Parcial', 'Física 2 parcial', 'Química I parcial', 'Parcial de Física 2', 'Parcial Química II', 'Parcial 1er semestre', 'Parcial segundo semestre', 'Parcial 1/12', 'Parcial 2 de diciembre', 'Parcial 2 dic', 'Parcial 2 pm', 'Parcial 2026', 'Parcial de segundo año']) assert.equal(cual(t), null, t);
+  for (const t of ['Física 2 - Parcial', 'Física 2 parcial', 'Química I parcial', 'Parcial de Física 2', 'Parcial Química II', 'Parcial 1er semestre', 'Parcial segundo semestre', 'Parcial 1/12', 'Parcial 2 de diciembre', 'Parcial 1° de diciembre', 'Parcial 1ro de diciembre', 'Parcial primero de diciembre', 'Parcial 1ero de dic', 'Parcial 2 dic', 'Parcial 2 pm', 'Parcial 2026', 'Parcial de segundo año']) assert.equal(cual(t), null, t);
 });
 
 test('si nombra más de uno, no se elige', () => {
-  for (const t of ['Parcial 1 y 2', 'Parcial 1, 2', 'Parcial 1 y Parcial 2', 'Primer y segundo parcial', '1er y 2do parcial', '1.º y 2.º parcial', 'Primer parcial y laboratorio', 'Recu o Regu', 'Segundo parcial y final']) assert.equal(cual(t, [...dos, lab, eva('recu', 'Recuperatorio')]), null, t);
+  for (const t of ['Parcial 1 y 2', 'Parcial 1, 2', 'Parcial 1 y Parcial 2', 'Primer y segundo parcial', '1er y 2do parcial', '1.º y 2.º parcial', '1 y 2do parcial', '1ero y 2do parcial', '1 y segundo parcial', '1 o 2.º parcial', 'Parcial primero y segundo', 'Primer parcial y laboratorio', 'Recu o Regu', 'Segundo parcial y final']) assert.equal(cual(t, [...dos, lab, eva('recu', 'Recuperatorio')]), null, t);
 });
 
 test('sin una candidata única, con nota o faltado, no se elige', () => {
