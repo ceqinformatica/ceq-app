@@ -120,7 +120,7 @@ export default function PersonalizarAdmin() {
       <Mensaje texto={error && !edicion ? error : null} />
 
       <Seccion>Qué se muestra</Seccion>
-      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Apagar algo solo lo esconde en la pestaña CEQ; no borra nada y se vuelve a prender cuando quieras. Con las flechas elegís el orden de las cuatro filas de servicios.</Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Apagar algo solo lo esconde en la pestaña "Más"; no borra nada y se vuelve a prender cuando quieras. Con las flechas elegís el orden de las cuatro filas de servicios.</Text>
       <Tarjeta>
         {funcionesOrdenadas().map((id) => {
           const f = FUNCIONES.find((x) => x.id === id)!;
@@ -154,7 +154,7 @@ export default function PersonalizarAdmin() {
       ))}
 
       <Seccion accion={{ texto: '+ Nueva red', onPress: () => abrir({ tipo: 'red', indice: null, r: { etiqueta: '', enlace: '' } }) }}>Redes y enlaces del CEQ</Seccion>
-      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Aparecen en la sección de contacto de la pestaña CEQ. Por ejemplo: Instagram, página web, grupo de WhatsApp.</Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Aparecen en la sección de contacto de la pestaña "Más". Por ejemplo: Instagram, página web, grupo de WhatsApp.</Text>
       {actual.redes.length ? (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {actual.redes.map((r, i) => (

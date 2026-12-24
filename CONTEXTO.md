@@ -189,7 +189,7 @@ La app tiene cinco pestañas en una barra flotante en cápsula, más pantallas a
 | Mi carrera | Malla con correlativas y progreso, diagrama de correlativas a pantalla completa, marcar varias materias como cursando, importar el extracto del EALU |
 | Firma | Materias en curso con sus parciales y el avance de la firma; ficha de firma por materia; calculadora de firma aparte |
 | Agenda | Horario semanal, fechas (parciales, finales, entregas) con recordatorio push, horario oficial publicado por el CEQ, imagen del horario para compartir (1080 × 1080) |
-| CEQ | Carnet de socio, avisos, encuestas anónimas, sugerencias con respuesta del CEQ, guía de trámites, calendario académico, fechas de finales |
+| Más (`/ceq`) | Carnet de socio, avisos, encuestas anónimas, sugerencias con respuesta del CEQ, guía de trámites, calendario académico, fechas de finales, contactos por área del CEQ y de la Representación Estudiantil (`/contactos`) |
 | Ficha de materia (`materia/[id]`) | Estado, parciales, finales con sus llamados, volver a cursar (con "Deshacer"), semestre opuesto |
 | Estadísticas y "Finales que me quedan" | Promedios con y sin aplazos, aplazos que cuentan |
 | Carnet | Frente y dorso como el carnet físico, QR, foto; pedido de carnet con foto para que el CEQ lo apruebe |
@@ -353,7 +353,7 @@ Para correr todo: `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `np
 
 ## Asistente de reglamentos (22/12/2026)
 
-- Pantalla `/asistente` (Inicio del CEQ > "Preguntale a Curie"; chat con botón flotante en toda la app). La app llama a la función de Supabase `preguntar-reglamento`; la clave de la IA vive solo en sus secretos (`IA_CLAVE`, opcionales `IA_URL` e `IA_MODELO`; por defecto Google AI Studio, capa gratuita, pero sirve cualquier endpoint compatible con OpenAI).
+- Pantalla `/asistente` (pestaña "Más" > "Preguntale a Curie"; chat con botón flotante en toda la app). La app llama a la función de Supabase `preguntar-reglamento`; la clave de la IA vive solo en sus secretos (`IA_CLAVE`, opcionales `IA_URL` e `IA_MODELO`; por defecto Google AI Studio, capa gratuita, pero sirve cualquier endpoint compatible con OpenAI).
 - Responde SOLO con los pasajes que encuentra en `asistente_documentos` (cargados en el panel: Asistente de reglamentos) y en la guía de trámites, y muestra las fuentes. Sin pasajes parecidos no llama a la IA ("no lo encontré"). Sin clave o si la IA falla, devuelve los pasajes tal cual.
 - Topes por persona y por día, total diario y apagado se editan en el panel (`asistente_ajustes`). No se guarda el texto de las preguntas, solo la cuenta (`asistente_consultas`).
 - El documento inicial es un resumen del CEQ de los artículos 3, 31, 32, 35, 38, 40 a 46, 57 y 58 (los confirmados contra el PDF), no el texto completo: el CEQ debe pegar el reglamento completo y las resoluciones en el panel.

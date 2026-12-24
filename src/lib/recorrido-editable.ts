@@ -21,7 +21,7 @@ export const PANTALLAS = [
   { ruta: '/carrera', nombre: 'Mi carrera' },
   { ruta: '/firma', nombre: 'Firma' },
   { ruta: '/agenda', nombre: 'Agenda' },
-  { ruta: '/ceq', nombre: 'CEQ' },
+  { ruta: '/ceq', nombre: 'Más' },
 ] as const;
 
 export type Resalta = 'nada' | 'pestana' | 'curie' | 'perfil';
@@ -32,7 +32,7 @@ export type PasoEditable = {
   titulo: string;
   texto: string;
   icono: Icono;
-  /** Pantalla que se abre (0 = Inicio … 4 = CEQ); null = se queda donde está. */
+  /** Pantalla que se abre (0 = Inicio … 4 = Más); null = se queda donde está. */
   pantalla: number | null;
   resalta: Resalta;
   forma: FormaHueco;

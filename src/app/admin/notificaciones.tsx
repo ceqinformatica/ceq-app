@@ -18,7 +18,7 @@ const DESTINOS = [
   { ruta: '/', texto: 'Inicio' },
   { ruta: '/agenda', texto: 'Agenda' },
   { ruta: '/avisos', texto: 'Avisos' },
-  { ruta: '/ceq', texto: 'CEQ' },
+  { ruta: '/ceq', texto: 'Más' },
   { ruta: '/carrera', texto: 'Mi carrera' },
   { ruta: '/finales-fechas', texto: 'Fechas de finales' },
   { ruta: '/calendario', texto: 'Calendario' },

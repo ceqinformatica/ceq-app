@@ -91,7 +91,7 @@ export function PanelFunciones({ ajustes, onCambio }: { ajustes: AjustesApp; onC
   const ordenables = orden.filter((id) => (ORDENABLES as readonly string[]).includes(id));
   return (
     <ScrollView contentContainerStyle={est.contenido}>
-      <Text style={est.ayuda}>Apagar una función solo oculta su acceso en la pestaña CEQ: no borra datos y se puede volver a prender.</Text>
+      <Text style={est.ayuda}>Apagar una función solo oculta su acceso en la pestaña "Más": no borra datos y se puede volver a prender.</Text>
       {orden.map((id) => {
         const f = FUNCIONES.find((x) => x.id === id)!;
         const i = ordenables.indexOf(id);
@@ -129,7 +129,7 @@ export function PanelRedes({ ajustes, onCambio }: { ajustes: AjustesApp; onCambi
   const cambiar = (i: number, campo: 'etiqueta' | 'enlace', v: string) => onCambio({ ...ajustes, redes: ajustes.redes.map((r, k) => (k === i ? { ...r, [campo]: v } : r)) });
   return (
     <ScrollView contentContainerStyle={est.contenido} keyboardShouldPersistTaps="handled">
-      <Text style={est.ayuda}>Redes y enlaces que se ven en el bloque de contacto de la pestaña CEQ. Solo enlaces que empiecen con https://</Text>
+      <Text style={est.ayuda}>Redes y enlaces que se ven en el bloque de contacto de la pestaña "Más". Solo enlaces que empiecen con https://</Text>
       {ajustes.redes.map((r, i) => {
         const v = validarRed(r);
         return (

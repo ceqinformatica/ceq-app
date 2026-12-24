@@ -25,7 +25,7 @@ export type PasoRecorrido = {
   titulo: string;
   texto: string;
   icono: Icono;
-  /** Pestaña que se abre y se resalta (0 = Inicio … 4 = CEQ). Sin pestaña, la ventanita va al centro. */
+  /** Pestaña que se abre y se resalta (0 = Inicio … 4 = Más). Sin pestaña, la ventanita va al centro. */
   pestana?: number;
   /** Ruta que se abre antes de mostrar el paso. */
   ruta?: '/' | '/carrera' | '/firma' | '/agenda' | '/ceq';
@@ -76,8 +76,8 @@ export const PASOS_RECORRIDO: readonly PasoRecorrido[] = [
   },
   {
     id: 'ceq',
-    titulo: 'CEQ',
-    texto: 'Todo lo del Centro de Estudiantes: avisos, tu carnet de socio, la guía de trámites de la facultad, encuestas y un buzón para mandarnos sugerencias.',
+    titulo: 'Más',
+    texto: 'Todo lo del Centro de Estudiantes y la Representación Estudiantil: avisos, tu carnet de socio, la guía de trámites, encuestas, los contactos de cada área y un buzón para mandarnos sugerencias.',
     icono: 'people',
     pestana: 4,
     ruta: '/ceq',
