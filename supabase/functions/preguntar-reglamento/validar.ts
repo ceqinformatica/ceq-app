@@ -9,6 +9,11 @@ const CORCHETE = /[\[【]([^\]】]*)[\]】]/g;
 const NUMERO = /\d+(?:[.,]\d+)*/g;
 const PALABRAS_NUMERO = /\b(cero|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|veinte|treinta|cuarenta|cincuenta|sesenta|setenta|ochenta|noventa|cien|ciento|mil|primer[oa]?|segund[oa]|tercer[oa]?|cuart[oa]|quint[oa]|mitad|doble|triple)\b/i;
 const ABREVIATURAS = /\b(Arts?|Res|Resol|inc|incs|N[º°]|n[º°]|núm|pág|etc|ej|Sr|Sra|Dr|Dra|Lic|Ing)\./g;
+/** Marcas de una negación o excepción: si una oración así no se puede verificar, no se muestra nada de la IA. */
+const SENTIDO = /\b(no|ni|nunca|jam[aá]s|sin|salvo|excepto|excepci[oó]n|solo si|[uú]nicamente|siempre que|siempre y cuando|a menos que|pero|aunque|sin embargo|except\w+|excluy\w+)\b/i;
+/** Oraciones que se apoyan en la anterior: si la anterior se sacó, esta queda sin sentido. */
+const DEPENDE = /^(salvo|excepto|a menos que|pero|aunque|sin embargo|en cambio|por otro lado|ahora bien|solo si|esto|eso|ese|esa|esos|esas|en ese caso|en tal caso|por eso|por lo tanto|entonces|adem[aá]s|tambi[eé]n|asimismo|igualmente|as[ií]|de lo contrario|si no)\b/i;
+const AVISO_PARCIAL = 'Puede faltar algún detalle: confirmalo en Secretaría Académica.';
 const DERIVACION = /\b(consult|confirm|escrib|acerc|pregunt|comunic|recurr|contact)\w*\b[^.]*\b(Secretar[ií]a|CEQ|Direcci[oó]n|Centro de Estudiantes|facultad)/i;
 
 /** Un número en una forma comparable: "0,40" y "0.40" son iguales; "100.000" y "100000" también. */
@@ -63,19 +68,39 @@ export function validarRespuesta(crudo: string, pasajes: string[]): string | nul
     else oraciones.push(o);
   }
 
+  // Cada oración se verifica por separado. Las que no se pueden verificar se sacan y se avisa; si sacarlas pudiera cambiar el
+  // sentido de lo que queda (una negación, una excepción, una oración que depende de la anterior), no se muestra el texto de la IA.
+  const buenas: string[] = [];
+  let sacadas = 0;
+  let sacadaPendiente = false;
   for (const original of oraciones) {
     const o = original.replace(/\u0001/g, '.');
     const citas = [...o.matchAll(CORCHETE)].flatMap((c) => c[1].split(/[^\d]+/).filter(Boolean).map(Number));
     const sinCitas = o.replace(CORCHETE, ' ');
     const cifras = sinCitas.match(NUMERO) ?? [];
+    let valida = true;
     if (!citas.length) {
       const exenta = (o.trimEnd().endsWith(':') || DERIVACION.test(o)) && !cifras.length && !PALABRAS_NUMERO.test(o);
       const corta = sinCitas.replace(/[\s.,;:!?¿¡()"«»-]/g, '').length < 20 && !cifras.length && !PALABRAS_NUMERO.test(o);
-      if (!exenta && !corta) return null;
+      valida = exenta || corta;
+    } else {
+      const permitidos = numerosDe(citas.map((n) => pasajes[n - 1]).join('\n'));
+      valida = cifras.every((n) => formas(n).some((f) => permitidos.has(f)));
+    }
+    if (!valida) {
+      if (SENTIDO.test(sinCitas)) return null; // una negación o excepción no verificada: mejor mostrar los textos oficiales
+      sacadas++;
+      sacadaPendiente = true;
       continue;
     }
-    const permitidos = numerosDe(citas.map((n) => pasajes[n - 1]).join('\n'));
-    for (const n of cifras) if (!formas(n).some((f) => permitidos.has(f))) return null;
+    if (sacadaPendiente && DEPENDE.test(sinCitas.trim())) return null; // seguía a una oración que se sacó
+    sacadaPendiente = false;
+    buenas.push(o);
   }
-  return texto;
+  if (!sacadas) return texto;
+  // Tiene que quedar algo con contenido citado, y no menos de la mitad de lo que dijo la IA.
+  const conContenido = buenas.filter((o) => /[\[【]/.test(o));
+  if (!conContenido.length || sacadas > buenas.length) return null;
+  const resultado = buenas.join(' ');
+  return DERIVACION.test(buenas[buenas.length - 1] ?? '') ? resultado : `${resultado} ${AVISO_PARCIAL}`;
 }

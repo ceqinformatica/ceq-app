@@ -3,8 +3,8 @@ import { Confirmacion } from '../components/Confirmacion';
 import { generacionHistorial, sinRespuestasVencidas } from '../lib/historial-curie';
 import { borrarHistorialCurie, cargarHistorialCurie, guardarHistorialCurie } from '../datos/historial-curie';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
 import { BarraSuperior, Boton, BotonIcono, Chip, Mensaje, Pantalla } from '../components/ui';
@@ -341,19 +341,43 @@ export default function Asistente() {
 }
 
 /** Un documento citado: cerrado muestra solo el título; al tocarlo se despliega con una animación suave. */
+/** Despliega su contenido animando el alto (LayoutAnimation no anda en Android con esta versión de React Native). */
+function Desplegable({ abierto, children }: { abierto: boolean; children: ReactNode }) {
+  const alto = useRef(new Animated.Value(0)).current;
+  const medido = useRef(0);
+  const abiertoRef = useRef(abierto);
+  abiertoRef.current = abierto;
+  const ir = (destino: number) => {
+    if (movimientoReducido()) { alto.setValue(destino); return; }
+    Animated.timing(alto, { toValue: destino, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start();
+  };
+  useEffect(() => { ir(abierto ? medido.current : 0); }, [abierto]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Animated.View style={{ height: alto, overflow: 'hidden', opacity: alto.interpolate({ inputRange: [0, 40], outputRange: [0, 1], extrapolate: 'clamp' }) }} importantForAccessibility={abierto ? 'auto' : 'no-hide-descendants'}>
+      <View
+        style={{ position: 'absolute', top: 0, left: 0, right: 0 }}
+        onLayout={(ev) => {
+          const h = ev.nativeEvent.layout.height;
+          if (h === medido.current) return;
+          medido.current = h;
+          if (abiertoRef.current) ir(h);
+        }}
+      >
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
 function FuenteCita({ fuente, numero }: { fuente: FuenteAsistente; numero: number | null }) {
   useTema();
   const [abierta, setAbierta] = useState(false);
   const [completa, setCompleta] = useState(false);
   const largo = fuente.texto.length > LARGO_RESUMEN;
-  const alternar = (poner: (v: boolean) => void, valor: boolean) => {
-    if (!movimientoReducido()) LayoutAnimation.configureNext({ duration: 220, update: { type: 'easeInEaseOut' } });
-    poner(valor);
-  };
   return (
     <View style={e.fuente}>
       <Pressable
-        onPress={() => alternar(setAbierta, !abierta)}
+        onPress={() => setAbierta((v) => !v)}
         accessibilityRole="button"
         accessibilityState={{ expanded: abierta }}
         accessibilityLabel={`${numero ? `[${numero}] ` : ''}${fuente.titulo}`}
@@ -363,15 +387,15 @@ function FuenteCita({ fuente, numero }: { fuente: FuenteAsistente; numero: numbe
         <Text style={[e.fuenteTitulo, { flex: 1 }]} numberOfLines={abierta ? undefined : 2}>{numero ? `[${numero}] ` : ''}{fuente.titulo}</Text>
         <Ionicons name={abierta ? 'chevron-up' : 'chevron-down'} size={18} color={colores.textoTenue} />
       </Pressable>
-      {abierta && (
-        <Aparecer distancia={6} estilo={{ gap: espacio.m }}>
+      <Desplegable abierto={abierta}>
+        <View style={{ gap: espacio.m, paddingTop: espacio.xs }}>
           <Text style={e.fuenteTexto} selectable>{completa || !largo ? fuente.texto : `${fuente.texto.slice(0, LARGO_RESUMEN).trimEnd()}…`}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
-            {largo && <Boton texto={completa ? 'Ver menos' : 'Ver completo'} compacto variante="suave" icono={completa ? 'chevron-up' : 'chevron-down'} onPress={() => alternar(setCompleta, !completa)} />}
+            {largo && <Boton texto={completa ? 'Ver menos' : 'Ver completo'} compacto variante="suave" icono={completa ? 'chevron-up' : 'chevron-down'} onPress={() => setCompleta((v) => !v)} />}
             {fuente.url ? <Boton texto="Documento oficial" compacto variante="suave" icono="open-outline" onPress={() => WebBrowser.openBrowserAsync(fuente.url!)} /> : null}
           </View>
-        </Aparecer>
-      )}
+        </View>
+      </Desplegable>
     </View>
   );
 }
