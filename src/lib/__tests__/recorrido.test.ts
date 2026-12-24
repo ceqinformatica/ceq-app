@@ -83,3 +83,12 @@ test('el paso de Curie no sale con el asistente apagado', async () => {
   assert.equal(pasosVisibles(PASOS_RECORRIDO, false).length, PASOS_RECORRIDO.length - 1);
   assert.equal(pasosVisibles(PASOS_RECORRIDO, true).length, PASOS_RECORRIDO.length);
 });
+
+test('los pasos de Curie y del perfil encierran su ícono de la cabecera', () => {
+  for (const id of ['curie', 'perfil'] as const) {
+    const p = PASOS_RECORRIDO.find((x) => x.id === id)!;
+    assert.deepEqual([p.objetivo, p.forma, p.ruta, p.pestana], [id, 'circulo', '/', undefined]);
+  }
+  // Los demás pasos siguen señalando su pestaña (la bienvenida, nada).
+  assert.deepEqual(PASOS_RECORRIDO.filter((p) => p.objetivo).map((p) => p.id), ['curie', 'perfil']);
+});

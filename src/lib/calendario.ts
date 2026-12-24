@@ -122,6 +122,49 @@ export function porMes(eventos: EventoCalendario[]): MesCalendario[] {
   });
 }
 
+/** Feriados y asuetos: los días en que no hay clases. Valen para todas las carreras (el calendario no distingue carrera). */
+const SIN_CLASES: readonly CategoriaCalendario[] = ['feriado', 'asueto'];
+
+/** El feriado o asueto que cae ese día (AAAA-MM-DD), o null. Si hay los dos, manda el feriado. */
+export function diaLibre(eventos: readonly EventoCalendario[], dia: string): EventoCalendario | null {
+  const ese = eventos.filter((e) => SIN_CLASES.includes(e.categoria) && e.desde <= dia && dia <= e.hasta);
+  return ese.find((e) => e.categoria === 'feriado') ?? ese[0] ?? null;
+}
+
+/** "Feriado: Navidad" o "Asueto: Nochebuena". */
+export function textoDiaLibre(e: Pick<EventoCalendario, 'categoria' | 'titulo'>): string {
+  return `${e.categoria === 'feriado' ? 'Feriado' : 'Asueto'}: ${e.titulo.trim()}`;
+}
+
+/** Una fecha del celular como AAAA-MM-DD, sin pasar por UTC. */
+export const isoDeFecha = (f: Date): string => `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`;
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const diaYNumero = (iso: string) => `${DIAS_SEMANA[new Date(`${iso}T00:00:00Z`).getUTCDay()]} ${partes(iso).d}`;
+
+/**
+ * Los días sin clases de una semana en una frase, para la grilla: "Sin clases:
+ * jueves 24 (asueto: Nochebuena) y viernes 25 (feriado: Navidad)". Los días
+ * seguidos por el mismo motivo van juntos. null si no hay ninguno.
+ */
+export function textoSemanaLibre(eventos: readonly EventoCalendario[], dias: readonly string[]): string | null {
+  const grupos: { desde: string; hasta: string; motivo: string }[] = [];
+  let anteriorLibre = false;
+  for (const dia of dias) {
+    const e = diaLibre(eventos, dia);
+    if (e) {
+      const motivo = textoDiaLibre(e).replace(/^./, (c) => c.toLowerCase());
+      const g = grupos.at(-1);
+      if (anteriorLibre && g?.motivo === motivo) g.hasta = dia;
+      else grupos.push({ desde: dia, hasta: dia, motivo });
+    }
+    anteriorLibre = e != null;
+  }
+  if (!grupos.length) return null;
+  const textos = grupos.map((g) => `${g.desde === g.hasta ? diaYNumero(g.desde) : `${diaYNumero(g.desde)} a ${diaYNumero(g.hasta)}`} (${g.motivo})`);
+  return `Sin clases: ${textos.length > 1 ? `${textos.slice(0, -1).join(', ')} y ${textos.at(-1)}` : textos[0]}.`;
+}
+
 /** Filtra por categoría y, si no se piden, saca lo que ya pasó. */
 export function filtrar(eventos: EventoCalendario[], hoy: string, categoria: CategoriaCalendario | null, verPasadas: boolean): EventoCalendario[] {
   return eventos.filter((e) => (categoria == null || e.categoria === categoria) && (verPasadas || momento(e, hoy) !== 'pasado'));

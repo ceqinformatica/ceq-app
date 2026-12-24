@@ -25,7 +25,8 @@ import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
-import { hoyPy } from '../../lib/calendario';
+import { cargarCalendario } from '../../datos/calendario';
+import { diaLibre, hoyPy, isoDeFecha, textoDiaLibre, textoSemanaLibre } from '../../lib/calendario';
 import { detalleFinSemestre, isoDesdeTexto, semestreTerminado, textoDesdeIso } from '../../lib/fin-semestre';
 import { infoTipoClase, nombreConTipo, TIPOS_CLASE, type TipoClase } from '../../lib/tipo-clase';
 
@@ -44,6 +45,8 @@ export default function Agenda() {
   useTema();
   const { perfil, sesion } = useSesion();
   const { datos, setDatos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarAgenda(perfil?.plan_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.fin_clases], { cache: `agenda:${perfil?.plan_id}` });
+  // Feriados y asuetos del calendario académico. Es un extra: si no carga, la agenda se ve igual que siempre.
+  const { datos: calendario } = usarDatos(cargarCalendario, [], { cache: 'calendario' });
   const [vista, setVista] = useState<'horario' | 'fechas'>('horario');
   const huecoBarra = useHuecoBarraPestanas();
   const [dia, setDia] = useState(diaSemanaHoy());
@@ -106,7 +109,16 @@ export default function Agenda() {
     return new Set((datos?.horario ?? []).filter((h) => !delPlan.has(h.id)).map((h) => h.id));
   }, [datos]);
   const esDeOtroPlan = (h: HorarioDb) => deOtroPlan.has(h.id);
+  // La semana que se ve. Domingo sin clases: la vista pasa a la semana que empieza mañana.
+  const desfaseDe = (n: number) => n - (diaSemanaHoy() === 7 && !hayDomingo ? 0 : diaSemanaHoy());
+  const fechaDe = (n: number) => {
+    const f = hoy();
+    f.setDate(f.getDate() + desfaseDe(n));
+    return f;
+  };
+  const libreEl = (n: number) => diaLibre(calendario ?? [], isoDeFecha(fechaDe(n)));
   const clasesDelDia = useMemo(() => datos?.horario.filter((h) => h.dia_semana === dia) ?? [], [datos, dia]);
+  const libre = libreEl(dia);
   const marcarCursando = (ids: string[]) => {
     setDatos((d) => (d ? { ...d, estados: new Map([...d.estados, ...ids.map((id) => [id, 'cursando'] as const)]) } : d));
     recargar(); // por si alguna ya tenía otro estado y no se pisó
@@ -145,6 +157,8 @@ export default function Agenda() {
       });
     });
   };
+
+  const semanaLibre = conGrilla ? textoSemanaLibre(calendario ?? [], diasDeGrilla(datos!.horario).map((n) => isoDeFecha(fechaDe(n)))) : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
@@ -204,7 +218,10 @@ export default function Agenda() {
             ) : null}
             {modoHorario === 'semana' ? (
               datos && datos.horario.length > 0 ? (
-                <GrillaSemana clases={datos.horario} nombre={nombreClase} onElegir={setClaseElegida} onDia={(n) => { setDia(n); setModoHorario('dia'); }} refGrilla={refGrillaSemana} refCabecera={refCabeceraSemana} />
+                <>
+                {semanaLibre ? <Mensaje tipo="info" forma="linea" texto={semanaLibre} /> : null}
+                <GrillaSemana clases={datos.horario} libres={diasDeGrilla(datos.horario).filter((n) => libreEl(n))} nombre={nombreClase} onElegir={setClaseElegida} onDia={(n) => { setDia(n); setModoHorario('dia'); }} refGrilla={refGrillaSemana} refCabecera={refCabeceraSemana} />
+                </>
               ) : (
                 <Tarjeta>
                   <EstadoVacio
@@ -222,14 +239,12 @@ export default function Agenda() {
               {DIAS_CORTOS.slice(0, hayDomingo ? 7 : 6).map((d, i) => {
                 const n = i + 1;
                 const activo = n === dia;
-                const fechaDia = hoy();
-                // Domingo sin clases: la vista pasa a la semana que empieza mañana.
-                const base = diaSemanaHoy() === 7 && !hayDomingo ? 0 : diaSemanaHoy();
-                const desfase = n - base;
-                fechaDia.setDate(fechaDia.getDate() + desfase);
+                const fechaDia = fechaDe(n);
+                const desfase = desfaseDe(n);
+                const libreDia = libreEl(n);
                 const cantidad = datos?.horario.filter((h) => h.dia_semana === n).length ?? 0;
                 return (
-                  <Pressable key={d} onPress={() => setDia(n)} accessibilityRole="tab" accessibilityState={{ selected: activo }} accessibilityLabel={`${DIAS[i]}, ${cantidad} ${cantidad === 1 ? 'clase' : 'clases'}`} style={[est.dia, activo && est.diaActivo]}>
+                  <Pressable key={d} onPress={() => setDia(n)} accessibilityRole="tab" accessibilityState={{ selected: activo }} accessibilityLabel={`${DIAS[i]}, ${libreDia ? textoDiaLibre(libreDia) : `${cantidad} ${cantidad === 1 ? 'clase' : 'clases'}`}`} style={[est.dia, activo && est.diaActivo]}>
                     <Text style={[est.diaTexto, activo && { color: colores.blanco }]}>{d}</Text>
                     <Text style={{fontFamily:fuentes.bold,fontSize:19,color:activo?colores.blanco:colores.texto,marginTop:4}}>
                       {fechaDia.getDate()}
@@ -241,6 +256,7 @@ export default function Agenda() {
             </View>
 
             <Text style={[s.seccion, { marginTop: 0 }]}>{DIAS[dia - 1]}</Text>
+            {libre ? <View style={{ marginBottom: espacio.m }}><Mensaje tipo="info" texto={`${textoDiaLibre(libre)}. No hay clases este día.`} /></View> : null}
             {clasesDelDia.length === 0 ? (
               <Tarjeta>
                 <EstadoVacio icono="cafe-outline" titulo="Día libre" texto="No tenés clases cargadas este día." />
@@ -250,7 +266,7 @@ export default function Agenda() {
                 const tono = tonoDe(h.materia_id ?? h.titulo ?? '');
                 const tipo = infoTipoClase(h.tipo_clase);
                 return (
-                  <Pressable key={h.id} onPress={() => setClaseElegida(h)} accessibilityRole="button" accessibilityLabel={`${nombreConTipo(nombreClase(h), h.tipo_clase)}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}`} style={({ pressed }) => [est.clase, pressed && { opacity: 0.85 }]}>
+                  <Pressable key={h.id} onPress={() => setClaseElegida(h)} accessibilityRole="button" accessibilityLabel={`${libre ? 'Este día no hay: ' : ''}${nombreConTipo(nombreClase(h), h.tipo_clase)}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}`} style={({ pressed }) => [est.clase, libre && { opacity: OPACIDAD_LIBRE }, pressed && { opacity: 0.85 }]}>
                     <View style={est.claseHora}>
                       <Text style={est.horaInicio}>{hora(h.hora_inicio)}</Text>
                       <Text style={est.horaFin}>{hora(h.hora_fin)}</Text>
@@ -790,8 +806,11 @@ function DiasSemana({ dias, onDia, abajo = false, fija = false }: { dias: number
 
 const diasDeGrilla = (clases: HorarioDb[]) => (clases.some((c) => c.dia_semana === 7) ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6]);
 
-function GrillaSemana({ clases, nombre, onElegir, onDia, refGrilla, refCabecera }: {
-  clases: HorarioDb[]; nombre: (h: HorarioDb) => string; onElegir?: (h: HorarioDb) => void; onDia?: (n: number) => void;
+/** Las clases de un feriado o asueto se ven apagadas: siguen ahí para poder abrirlas y editarlas. */
+const OPACIDAD_LIBRE = 0.45;
+
+function GrillaSemana({ clases, libres = [], nombre, onElegir, onDia, refGrilla, refCabecera }: {
+  clases: HorarioDb[]; /** Días (1 a 7) de esta semana que son feriado o asueto. */ libres?: number[]; nombre: (h: HorarioDb) => string; onElegir?: (h: HorarioDb) => void; onDia?: (n: number) => void;
   /** Para saber, al desplazar, si los días de arriba ya se fueron de la pantalla. */
   refGrilla?: Ref<ComponentRef<typeof View>>; refCabecera?: Ref<ComponentRef<typeof View>>;
 }) {
@@ -829,8 +848,8 @@ function GrillaSemana({ clases, nombre, onElegir, onDia, refGrilla, refCabecera 
                     onPress={onDia ? () => onDia(d) : undefined}
                     disabled={!onDia}
                     accessibilityRole="button"
-                    accessibilityLabel={`${item.clases.length} clases que se pisan el ${DIAS[d - 1]}: ${item.clases.map((c, k) => `${nombres[k]} de ${hora(c.hora_inicio)} a ${hora(c.hora_fin)}`).join('; ')}. Tocá para ver el día.`}
-                    style={({ pressed }) => [est.bloque, est.bloqueVarias, { top, height: altoBloque, left: 0, width: '100%', opacity: pressed ? 0.8 : 1 }]}
+                    accessibilityLabel={`${libres.includes(d) ? 'Este día no hay: ' : ''}${item.clases.length} clases que se pisan el ${DIAS[d - 1]}: ${item.clases.map((c, k) => `${nombres[k]} de ${hora(c.hora_inicio)} a ${hora(c.hora_fin)}`).join('; ')}. Tocá para ver el día.`}
+                    style={({ pressed }) => [est.bloque, est.bloqueVarias, { top, height: altoBloque, left: 0, width: '100%', opacity: pressed ? 0.8 : libres.includes(d) ? OPACIDAD_LIBRE : 1 }]}
                   >
                     {lineas >= 3 ? <Text style={est.bloqueAula} numberOfLines={1}>{hora(item.clases[0].hora_inicio)}</Text> : null}
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
@@ -858,10 +877,10 @@ function GrillaSemana({ clases, nombre, onElegir, onDia, refGrilla, refCabecera 
                   onPress={onElegir ? () => onElegir(c) : undefined}
                   disabled={!onElegir}
                   accessibilityRole="button"
-                  accessibilityLabel={`${nombreConTipo(nombre(c), c.tipo_clase)}, ${DIAS[d - 1]} de ${hora(c.hora_inicio)} a ${hora(c.hora_fin)}${c.aula ? `, ${c.aula}` : ''}`}
+                  accessibilityLabel={`${libres.includes(d) ? 'Este día no hay: ' : ''}${nombreConTipo(nombre(c), c.tipo_clase)}, ${DIAS[d - 1]} de ${hora(c.hora_inicio)} a ${hora(c.hora_fin)}${c.aula ? `, ${c.aula}` : ''}`}
                   style={({ pressed }) => [est.bloque, {
                     top, height: altoBloque, left: `${(columna / columnas) * 100}%`, width: `${100 / columnas}%`,
-                    backgroundColor: tonoDe(c.materia_id ?? c.titulo ?? ''), opacity: pressed ? 0.8 : 1,
+                    backgroundColor: tonoDe(c.materia_id ?? c.titulo ?? ''), opacity: pressed ? 0.8 : libres.includes(d) ? OPACIDAD_LIBRE : 1,
                   }]}
                 >
                   {conHora ? <Text style={est.bloqueAula} numberOfLines={1}>{hora(c.hora_inicio)}</Text> : null}

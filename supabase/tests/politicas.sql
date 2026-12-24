@@ -734,6 +734,25 @@ update public.horario set hora_inicio = '08:00' where titulo = 'Química Orgáni
 select pg_temp.debe_ser('si cambia la hora vuelve a avisar ese día', public.encolar_recordatorios_clases(pg_temp.py('2026-11-30 07:40')), 1);
 select pg_temp.debe_ser('la clase de las 00:15 del martes se avisa el lunes a la noche',
   public.encolar_recordatorios_clases(pg_temp.py('2026-11-23 23:20')), 1);
+-- Feriados y asuetos del calendario: no se avisan las clases (martes 08/12/2026, Virgen de Caacupé; lunes 14/12, asueto de prueba).
+insert into public.horario (usuario_id, titulo, dia_semana, hora_inicio, hora_fin, aviso_minutos)
+  values ('00000000-0000-0000-0000-00000000000b', 'Clase de martes', 2, '10:00', '11:00', 30);
+select pg_temp.debe_ser('hay un feriado cargado el 08/12/2026',
+  (select count(*) from public.calendario_academico where categoria = 'feriado' and desde = '2026-12-08'), 1);
+select pg_temp.debe_ser('un feriado no se avisa la clase', public.encolar_recordatorios_clases(pg_temp.py('2026-12-08 09:40')), 0);
+select pg_temp.debe_ser('tampoco la noche anterior, para la clase de las 00:15 del feriado',
+  public.encolar_recordatorios_clases(pg_temp.py('2026-12-07 23:20')), 0);
+select pg_temp.debe_ser('el martes siguiente se avisa como siempre', public.encolar_recordatorios_clases(pg_temp.py('2026-12-15 09:40')), 1);
+insert into public.calendario_academico (clave, anio, categoria, titulo, desde, hasta) values
+  ('prueba-asueto', 2026, 'asueto', 'Asueto de prueba', '2026-12-10', '2026-12-14'),
+  ('prueba-examenes', 2026, 'examenes', 'Exámenes de prueba', '2026-12-21', '2026-12-21');
+select pg_temp.debe_ser('el último día de un asueto largo no se avisa', public.encolar_recordatorios_clases(pg_temp.py('2026-12-14 07:40')), 0);
+select pg_temp.debe_ser('otra fecha del calendario (exámenes) no frena el aviso', public.encolar_recordatorios_clases(pg_temp.py('2026-12-21 07:40')), 1);
+delete from public.calendario_academico where clave = 'prueba-asueto';
+select pg_temp.debe_ser('si se saca el asueto del calendario, el aviso vuelve a salir', public.encolar_recordatorios_clases(pg_temp.py('2026-12-14 07:40')), 1);
+delete from public.calendario_academico where clave = 'prueba-examenes';
+delete from public.calendario_claves_borradas where clave like 'prueba-%';
+delete from public.horario where titulo = 'Clase de martes';
 select pg_temp.debe_ser('la clase sin aviso nunca se encola',
   (select count(*) from public.notificaciones where titulo = 'Sin aviso'), 0);
 

@@ -52,16 +52,53 @@ export function normalizar(texto: string): string {
   return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }
 
-type Buscable = Pick<TramiteNuevo, 'nombre' | 'categoria' | 'descripcion' | 'pasos' | 'requisitos'>;
+/** Para los que piden pagar un arancel (y el pago mismo). */
+const PAGO = 'pagar cuanto cuesta sale precio plata';
 
-/** Filtra por todas las palabras de la búsqueda (en cualquier orden y campo). */
+/**
+ * Cómo lo dice un estudiante, por trámite (su clave). Solo suma palabras para
+ * encontrarlo: no se muestran ni cambian el trámite. Los que el CEQ agrega desde
+ * el panel no tienen clave y se buscan por su propio texto.
+ */
+export const PALABRAS_DE_ESTUDIANTE: Readonly<Record<string, string>> = {
+  'matriculacion': 'anotarme anotarse matricularme inscribirme materias semestre',
+  'pago-aranceles': `${PAGO} cuotas deuda vencimiento`,
+  'arancel-cero': 'gratis no pagar',
+  'agregado': 'anotarme sumar otra materia',
+  'desmatriculacion': 'dejar materia abandonar salir sacarme borrarme',
+  'inscripcion-finales': 'anotarme final rendir',
+  'regularizacion': 'falte a un parcial no fui no rendi regu',
+  'recuperatorio': 'recu recuperar desaprobe',
+  'revision-examen': 'reclamo reclamar nota mal corregido',
+  'justificacion-ausencia': 'falte falta me enferme enfermo enferma enfermedad reposo medico no fui',
+  'certificado-estudios': `${PAGO} notas`,
+  'constancia-general': PAGO,
+  'homologacion': PAGO,
+  'convalidacion': PAGO,
+  'traslado-carrera': `${PAGO} cambiarme cambiar pasarme de carrera`,
+  'traslado-externo': `${PAGO} cambiarme pasarme de facultad universidad`,
+  'traslado-plan': 'cambiarme cambiar pasarme de plan',
+  'prorroga-readmision': `${PAGO} volver reincorporarme`,
+  'titulo-grado': PAGO,
+};
+
+/** Palabras que no dicen qué se busca ("me enfermé", "falté a un parcial"): no hace falta que estén en el trámite. */
+const DE_RELLENO = new Set('a al como con de del donde el en es esta hago la las lo los me mi mis o para pedir por puedo que quiero se si tengo un una unas unos y'.split(' '));
+
+type Buscable = Pick<TramiteNuevo, 'nombre' | 'categoria' | 'descripcion' | 'pasos' | 'requisitos'> & { clave?: string | null };
+
+/** Filtra por todas las palabras de la búsqueda (en cualquier orden y campo), también como las diría un estudiante. */
 export function filtrarTramites<T extends Buscable>(tramites: T[], busqueda: string, categoria: string | null = null): T[] {
-  const palabras = normalizar(busqueda).split(/\s+/).filter(Boolean);
+  const todas = normalizar(busqueda).replace(/[¿?¡!.,;:]+/g, ' ').split(/\s+/).filter(Boolean);
+  const conSentido = todas.filter((p) => !DE_RELLENO.has(p));
+  const palabras = conSentido.length ? conSentido : todas;
   return tramites.filter((t) => {
     if (categoria && t.categoria !== categoria) return false;
     if (!palabras.length) return true;
     const texto = normalizar([t.nombre, t.categoria, t.descripcion ?? '', ...t.pasos, ...t.requisitos].join(' '));
-    return palabras.every((p) => texto.includes(p));
+    // Las de estudiante se comparan desde el principio de la palabra: "nota" no es "anotarme".
+    const deEstudiante = ` ${PALABRAS_DE_ESTUDIANTE[t.clave ?? ''] ?? ''}`;
+    return palabras.every((p) => texto.includes(p) || deEstudiante.includes(` ${p}`));
   });
 }
 
