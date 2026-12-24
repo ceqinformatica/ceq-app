@@ -11,7 +11,7 @@ test('el historial se queda con los últimos mensajes, sin citas ni avisos', () 
     { de: 'yo', texto: 'dos' }, { de: 'bot', texto: 'respuesta dos' }, { de: 'yo', texto: 'tres' },
   ]);
   assert.equal(h.length, MAX_TURNOS_CHARLA);
-  assert.deepEqual(h.map((t) => t.texto), ['dos', 'respuesta dos', 'tres'].length === 3 ? ['Podés faltar a 1 parcial . También .', 'dos', 'respuesta dos', 'tres'] : []);
+  assert.deepEqual(h.map((t) => t.texto), ['Podés faltar a 1 parcial . También .', 'dos', 'respuesta dos', 'tres']);
   assert.ok(h.every((t) => !/\[\d/.test(t.texto)));
   assert.deepEqual(h.map((t) => t.de), ['curie', 'yo', 'curie', 'yo']);
 });
@@ -20,6 +20,12 @@ test('cada turno se recorta y los vacíos se descartan', () => {
   const h = historialParaIa([{ de: 'bot', texto: 'a'.repeat(1000) }, { de: 'yo', texto: ' [1] ' }]);
   assert.equal(h.length, 1);
   assert.equal(h[0].texto.length, MAX_LARGO_TURNO);
+});
+
+test('un emoji no se parte al recortar', () => {
+  const h = historialParaIa([{ de: 'yo', texto: '😀'.repeat(400) }]);
+  assert.equal(Array.from(h[0].texto).length, MAX_LARGO_TURNO);
+  assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(h[0].texto));
 });
 
 test('el perfil necesita carrera y plan', () => {

@@ -30,7 +30,7 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'
 
 type Burbuja =
   | { id: number; de: 'yo'; texto: string; en?: number }
-  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: Destino };
+  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: Destino; conDatos?: boolean };
 
 const LARGO_RESUMEN = 380;
 /** Cuánto "piensa" Curie como mínimo antes de mostrar una respuesta: algo más si la respuesta es larga, con un poco de azar para que no parezca un mensaje fijo. */
@@ -225,18 +225,21 @@ export default function Asistente() {
       if (perfil?.plan_id) {
         if (perfilIa.current?.plan !== perfil.plan_id) {
           const d = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 5000).catch(() => null);
-          perfilIa.current = d ? { plan: perfil.plan_id, texto: perfilParaIa(d.carrera, d.plan) } : null;
+          perfilIa.current = { plan: perfil.plan_id, texto: d ? perfilParaIa(d.carrera, d.plan) : null };
         }
         perfilTxt = perfilIa.current?.texto ?? null;
       }
-      const r = await preguntarAlAsistente(contextual, contexto, { perfil: perfilTxt, historial: historialParaIa(mensajes.slice(1)) });
+      if (gen !== generacion.current) return; // se borró la charla (o cambió la cuenta) mientras se preparaba la consulta
+      // Al historial solo van las preguntas de la persona y las respuestas de la IA que NO usaron sus datos académicos: lo que Curie arma en el celular (materias, clases, exámenes) no sale de él.
+      const previos = mensajes.slice(1).filter((x) => x.de === 'yo' || (x.automatica && !x.conDatos));
+      const r = await preguntarAlAsistente(contextual, contexto, { perfil: perfilTxt, historial: historialParaIa(previos) });
       // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.
       if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {
         const m = mensajeSinRespuesta(r.estado, ajustes?.aviso);
         await resp({ texto: `${m.titulo}. ${m.texto}`, aviso: true });
       } else if (r.respuesta) {
-        await resp({ texto: sinDatos ? `${r.respuesta}\n\nNo pude leer tus materias ahora, así que respondí en general.` : r.respuesta, fuentes: r.fuentes, automatica: true });
+        await resp({ texto: sinDatos ? `${r.respuesta}\n\nNo pude leer tus materias ahora, así que respondí en general.` : r.respuesta, fuentes: r.fuentes, automatica: true, conDatos: contexto != null });
       } else {
         await resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
       }

@@ -5,23 +5,26 @@
 export type MensajeCharla = { de: 'yo' | 'bot'; texto: string; aviso?: boolean };
 export type TurnoCharla = { de: 'yo' | 'curie'; texto: string };
 
+/** Recorta por letras completas (un emoji no se parte a la mitad). */
+const recortar = (t: string, n: number) => Array.from(t).slice(0, n).join('');
+
 export const MAX_TURNOS_CHARLA = 4;
 export const MAX_LARGO_TURNO = 300;
 
 const sinCitas = (t: string) => t.replace(/\[\s*\d+(?:\s*[,-]\s*\d+)*\s*\]/g, '').replace(/\s+/g, ' ').trim();
 
-/** Los últimos mensajes de la charla (antes de la pregunta que se está enviando), sin avisos ni errores. */
+/** Los últimos mensajes de la charla (antes de la pregunta que se está enviando), sin avisos ni errores. Quien llama decide qué mensajes entran (no entra lo que Curie arma con datos del celular). */
 export function historialParaIa(mensajes: MensajeCharla[]): TurnoCharla[] {
   return mensajes
     .filter((m) => !m.aviso)
-    .map((m): TurnoCharla => ({ de: m.de === 'yo' ? 'yo' : 'curie', texto: sinCitas(m.texto).slice(0, MAX_LARGO_TURNO) }))
+    .map((m): TurnoCharla => ({ de: m.de === 'yo' ? 'yo' : 'curie', texto: recortar(sinCitas(m.texto), MAX_LARGO_TURNO) }))
     .filter((t) => t.texto.length > 0)
     .slice(-MAX_TURNOS_CHARLA);
 }
 
 /** "Carrera: X. Plan: Y." con los nombres que la persona ya eligió en la app; null si falta alguno. */
 export function perfilParaIa(carrera: string | null | undefined, plan: string | null | undefined): string | null {
-  const c = (carrera ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
-  const p = (plan ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const c = recortar((carrera ?? '').replace(/\s+/g, ' ').trim(), 120);
+  const p = recortar((plan ?? '').replace(/\s+/g, ' ').trim(), 120);
   return c && p ? `Carrera: ${c}. Plan: ${p}.` : null;
 }
