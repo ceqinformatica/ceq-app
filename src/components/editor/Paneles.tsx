@@ -63,6 +63,7 @@ export function PanelTextos({ ajustes, onCambio, enfoque }: { ajustes: AjustesAp
                   value={valor}
                   onChangeText={(v) => cambiar(t.id, v)}
                   autoFocus={enfocado}
+                  animar={false}
                   maxLength={t.max + 20}
                   error={r && 'error' in r ? r.error : null}
                   ayuda={crudo != null && crudo !== t.defecto ? `Original: ${t.defecto}` : `Hasta ${t.max} letras`}

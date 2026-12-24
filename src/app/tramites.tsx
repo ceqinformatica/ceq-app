@@ -48,7 +48,7 @@ export default function Tramites() {
         <EstadoVacio icono="search-outline" titulo="No encontramos ese trámite" texto={funcionActiva('sugerencias') ? 'Probá con otra palabra o mandanos tu consulta al CEQ.' : 'Probá con otra palabra.'} accion={funcionActiva('sugerencias') ? { texto: 'Ir a Sugerencias', onPress: () => router.navigate({ pathname: '/ceq', params: { sugerir: '1' } }) } : undefined} />
       ) : (
         grupos.map((g) => (
-          <View key={g.categoria}>
+          <View key={`${categoria ?? 'todos'}|${g.categoria}`}>
             <Seccion>{g.categoria}</Seccion>
             <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
               {g.tramites.map((t, i) => (

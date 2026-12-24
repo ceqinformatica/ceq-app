@@ -375,11 +375,14 @@ export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.m
     </>
   );
   const estilo = s.fila;
-  if (!onPress) return <View style={estilo}>{cuerpo}</View>;
+  // Las filas que aparecen al cambiar algo (un interruptor, un filtro) entran con un fundido corto.
+  if (!onPress) return <Aparecer distancia={0}><View style={estilo}>{cuerpo}</View></Aparecer>;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={titulo} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
-      {cuerpo}
-    </Pressable>
+    <Aparecer distancia={0}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={titulo} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
+        {cuerpo}
+      </Pressable>
+    </Aparecer>
   );
 }
 
@@ -474,7 +477,7 @@ export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: No
   );
 }
 
-export function Campo({ etiqueta, ayuda, error, estilo, limpiable, ...props }: TextInputProps & {
+export function Campo({ etiqueta, ayuda, error, estilo, limpiable, animar = true, ...props }: TextInputProps & {
   etiqueta: string;
   ayuda?: string;
   /** Lo escrito no sirve: se muestra en rojo en lugar de la ayuda y se anuncia. */
@@ -482,11 +485,13 @@ export function Campo({ etiqueta, ayuda, error, estilo, limpiable, ...props }: T
   estilo?: ViewStyle;
   /** Buscadores: una X a la derecha borra todo lo escrito de una vez. */
   limpiable?: boolean;
+  /** false: aparece de una, sin fundido (campos que se vuelven a montar a propósito). */
+  animar?: boolean;
 }) {
   const [foco, setFoco] = useState(false);
   const conX = !!limpiable && !!props.value && !props.multiline;
   return (
-    <View style={[{ marginBottom: espacio.m }, estilo]}>
+    <Aparecer distancia={0} animar={animar} estilo={[{ marginBottom: espacio.m }, estilo]}>
       <Text style={s.etiqueta}>{etiqueta}</Text>
       <View>
         <TextInput
@@ -516,7 +521,7 @@ export function Campo({ etiqueta, ayuda, error, estilo, limpiable, ...props }: T
           <Text style={[s.filaDetalle, { color: colores.rojo, flex: 1 }]}>{error}</Text>
         </View>
       ) : ayuda ? <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>{ayuda}</Text> : null}
-    </View>
+    </Aparecer>
   );
 }
 
@@ -688,32 +693,34 @@ export function Mensaje({ texto: t, tipo = 'error', titulo, forma = 'tarjeta' }:
 export function AvisoSinConexion({ texto: t }: { texto: string | null | undefined }) {
   if (!t) return null;
   return (
-    <View style={[s.mensaje, { backgroundColor: fondos.tarjeta, marginTop: 0, marginBottom: espacio.m }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
-      <Ionicons name="cloud-offline-outline" size={18} color={colores.marino} />
-      <Text style={[s.mensajeTexto, { flex: 1, color: colores.marino }]}>{t}</Text>
-    </View>
+    <Aparecer distancia={6}>
+      <View style={[s.mensaje, { backgroundColor: fondos.tarjeta, marginTop: 0, marginBottom: espacio.m }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+        <Ionicons name="cloud-offline-outline" size={18} color={colores.marino} />
+        <Text style={[s.mensajeTexto, { flex: 1, color: colores.marino }]}>{t}</Text>
+      </View>
+    </Aparecer>
   );
 }
 
 export function EstadoVacio({ icono, titulo, texto: t, accion }: { icono: NombreIcono; titulo: string; texto?: string; accion?: { texto: string; onPress: () => void; cargando?: boolean } }) {
   return (
-    <View style={s.vacio}>
+    <Aparecer estilo={s.vacio} distancia={8}>
       <View style={s.vacioIcono}>
         <Ionicons name={icono} size={40} color={colores.textoTenue} />
       </View>
       <Text style={s.vacioTitulo}>{titulo}</Text>
       {t ? <Text style={s.vacioTexto}>{t}</Text> : null}
       {accion && <Boton texto={accion.texto} onPress={accion.onPress} cargando={accion.cargando} variante="secundario" compacto estilo={{ marginTop: espacio.l, alignSelf: 'center' }} />}
-    </View>
+    </Aparecer>
   );
 }
 
 export function Cargando({ texto: t }: { texto?: string }) {
   return (
-    <View style={{ paddingVertical: espacio.xxl, alignItems: 'center', gap: espacio.m }}>
+    <Aparecer estilo={{ paddingVertical: espacio.xxl, alignItems: 'center', gap: espacio.m }} distancia={0}>
       <ActivityIndicator color={colores.textoTenue} size="large" />
       {t ? <Text style={s.filaDetalle}>{t}</Text> : null}
-    </View>
+    </Aparecer>
   );
 }
 
