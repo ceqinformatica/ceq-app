@@ -405,13 +405,20 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
   const [error, setError] = useState<string | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendiente = useRef<(() => Promise<void>) | null>(null);
+  // Guardados que todavía no terminaron: mientras haya alguno, lo guardado va detrás de lo que se ve.
+  const enCurso = useRef(0);
   const cumplida = esAsistenciaCumplida(valor);
 
   const guardar = async (a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null; origen: OrigenAsistencia | null }) => {
-    await antesDeCambiar?.();
-    await guardarAsistencia(materiaId, componente, a);
-    setError(null);
-    onGuardado({ usuario_id: valor?.usuario_id ?? '', materia_id: materiaId, componente, ...a });
+    enCurso.current += 1;
+    try {
+      await antesDeCambiar?.();
+      await guardarAsistencia(materiaId, componente, a);
+      setError(null);
+      onGuardado({ usuario_id: valor?.usuario_id ?? '', materia_id: materiaId, componente, ...a });
+    } finally {
+      enCurso.current -= 1;
+    }
   };
 
   // Contador: guarda solo, medio segundo después del último toque.
@@ -433,6 +440,20 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dictadas, asistidas, totales, tocado]);
+
+  // Lo guardado cambió por otro lado (por ejemplo, volvió a cursar y se borró): los contadores
+  // muestran eso, si no hay nada tocado sin guardar. Si no, volvería la cuenta de la cursada anterior.
+  useEffect(() => {
+    if (pendiente.current || enCurso.current > 0) return;
+    const n = { d: contada?.clases_dictadas ?? 0, a: contada?.clases_asistidas ?? 0, t: contada?.clases_totales ?? 0 };
+    if (n.d === dictadas && n.a === asistidas && n.t === totales) return;
+    // Sin toque: ponerlos al día no es un cambio del estudiante y no se vuelve a guardar.
+    setTocado(false);
+    setDictadas(n.d);
+    setAsistidas(n.a);
+    setTotales(n.t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contada?.clases_dictadas, contada?.clases_asistidas, contada?.clases_totales]);
 
   // Al cambiar de modo: guarda lo que quedó pendiente del contador y no vuelve a guardar sin un toque nuevo.
   const cambiarModo = async (contar: boolean) => {

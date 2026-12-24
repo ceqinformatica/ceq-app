@@ -5,7 +5,7 @@
  * en la pestaña Parciales de la materia y en la pantalla de Parciales.
  */
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Keyboard, Text, View } from 'react-native';
 import { confirmarAccion } from '../lib/confirmar';
 import { cargarFinales, guardarParcial, borrarParcial, nuevoId, tipoEvaluacion, type NuevaEvaluacion, type TipoEvaluacion } from '../datos/academico';
 import { textoError } from '../lib/errores';
@@ -177,6 +177,13 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
     }
   };
 
+  const preguntarOGuardar = () => {
+    if (!dudosa) return void guardar();
+    // Con el teclado abierto, en pantallas chicas taparía los botones de la pregunta.
+    Keyboard.dismiss();
+    setPreguntandoNota(true);
+  };
+
   const borrar = async () => {
     if (!evaluacion) return;
     setGuardando(true);
@@ -201,7 +208,7 @@ export function FormEvaluacion({ visible, evaluacion, materiaId, onCerrar, onGua
         <>
           {/* El error va junto al botón: en el cuerpo quedaba debajo de los campos y había que bajar para verlo. */}
           <Mensaje texto={error} />
-          <Boton texto="Guardar" icono="checkmark" onPress={() => { if (dudosa) setPreguntandoNota(true); else void guardar(); }} cargando={guardando} deshabilitado={!valido || (usaLlamado && !finalesLeidos)} />
+          <Boton texto="Guardar" icono="checkmark" onPress={preguntarOGuardar} cargando={guardando} deshabilitado={!valido || (usaLlamado && !finalesLeidos)} />
         </>
       }
     >
