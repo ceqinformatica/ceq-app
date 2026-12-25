@@ -150,3 +150,11 @@ test('correcciones del auditor: hash, foto de perfil, cédula y Comisión Direct
   assert.ok(p.includes('«De Protección de Datos Personales en la República del Paraguay»'));
   for (const d of DOCUMENTOS) assert.ok(!/\bcomisión del CEQ/.test(textosDe(d).join(' ')));
 });
+
+test('reportar una respuesta de Curie: la política dice qué se envía, quién lo lee y que las notas no', () => {
+  const p = textosDe(PRIVACIDAD).join(' ');
+  for (const frase of ['si el Usuario reporta una respuesta del asistente Curie', 'el texto de esa respuesta no se envía', 'incluidos los reportes de respuestas de Curie', 'las sugerencias y los reportes enviados', 'No ven sus notas']) {
+    assert.ok(p.includes(frase), frase);
+  }
+  assert.ok(!/ni la pregunta ni el resumen en sus servidores;/.test(p), 'lo reportado sí se guarda');
+});
