@@ -175,7 +175,7 @@ La app es Expo (React Native) con TypeScript estricto y un único proyecto de Su
 ### CI en GitHub Actions
 
 - `verificar.yml`: tipos, lint y pruebas de la app; después arma la base desde cero en un Postgres temporal, aplica las migraciones (las que repite, dos veces) y corre `politicas.sql`.
-- `compilar-apk.yml`: compila con EAS a mano.
+- `compilar-apk.yml`: compila el APK con EAS en cada cambio de `main` o a mano. La versión visible y el nombre del archivo llevan el número de corrida (0.1.286, `ceq-preview-0.1.286.apk`); el `versionCode` lo sube EAS aparte.
 - `mantener-supabase-activo.yml`: una consulta cada 3 días para que el plan gratis no pause el proyecto.
 - `.gemini/`: configuración de Gemini Code Assist para revisar PRs en español.
 

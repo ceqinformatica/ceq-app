@@ -54,6 +54,7 @@ jobs:
           java-version: 17
 
       - name: Compilar en GitHub
+        id: compilar
         env:
           PERFIL: ${{ inputs.perfil || 'preview' }}
           # Perfil muestra de qué compilación es el APK (B8): número de corrida y commit.
@@ -64,11 +65,29 @@ jobs:
           # eas build --local toma las variables del perfil de eas.json: se agrega ahí
           # también, por si no hereda las del paso (solo en esta copia, no se sube).
           node -e 'const f="eas.json",fs=require("fs"),j=JSON.parse(fs.readFileSync(f));const p=j.build[process.argv[1]];p.env={...(p.env||{}),EXPO_PUBLIC_COMPILACION:process.env.EXPO_PUBLIC_COMPILACION};fs.writeFileSync(f,JSON.stringify(j,null,2))' "$perfil"
-          eas build --platform android --profile "$perfil" --local --non-interactive --output "ceq-$perfil.$ext"
+          # La versión visible (0.1.<corrida>) sale de app.config.js y también nombra el archivo.
+          version=$(node -p 'require("./app.config.js")({ config: require("./app.json").expo }).version')
+          archivo="ceq-$perfil-$version.$ext"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "archivo=$archivo" >> "$GITHUB_OUTPUT"
+          eas build --platform android --profile "$perfil" --local --non-interactive --output "$archivo"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ceq-${{ inputs.perfil || 'preview' }}-${{ github.sha }}
+          name: ceq-${{ inputs.perfil || 'preview' }}-${{ steps.compilar.outputs.version }}-${{ github.sha }}
           path: ceq-*.*
           retention-days: 30
           if-no-files-found: error
+
+      # Después de subirlo: si algo no coincide avisa, pero el archivo no se pierde.
+      - name: Comprobar la versión del APK
+        if: endsWith(steps.compilar.outputs.archivo, '.apk')
+        env:
+          ARCHIVO: ${{ steps.compilar.outputs.archivo }}
+          VERSION: ${{ steps.compilar.outputs.version }}
+        run: |
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          datos=$("$aapt2" dump badging "$ARCHIVO" | grep '^package:')
+          echo "$ARCHIVO"
+          echo "$datos"
+          echo "$datos" | grep -qF "versionName='$VERSION'"
