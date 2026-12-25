@@ -8,7 +8,7 @@ import { avisoCarnet } from '../../lib/textos-app';
 import type { ComponentProps } from 'react';
 import { funcionActiva, funcionesOrdenadas, textoApp, type IdFuncion } from '../../lib/ajustes-app';
 import { BarraProgreso } from '../../components/graficos';
-import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
+import { Boton, BotonIcono, CabeceraMarca, Campo, Chip, EstadoVacio, Esqueleto, Fila, Hoja, IconoFila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { cargarAvisos, cargarEncuestas, cargarMisSugerencias, haceCuanto, cargarSocio, enviarSugerencia, votar, type EncuestaConResultados } from '../../datos/ceq';
 import { detalleSugerencias, respondidas, respuestaVisible, TEXTO_ESTADO_SUGERENCIA } from '../../lib/sugerencias';
@@ -91,7 +91,7 @@ export default function Ceq() {
         ) : (
           <Tarjeta onPress={() => router.push('/carnet')} etiqueta="Cómo obtener el carnet de socio">
             <View style={{ flexDirection: 'row', gap: espacio.m, alignItems: 'center' }}>
-              <View style={est.iconoGrande}><Ionicons name="card-outline" size={26} color={colores.marino} /></View>
+              <IconoFila icono="card-outline" />
               <View style={{ flex: 1 }}>
                 <Text style={s.filaTitulo}>Todavía no tenés carnet</Text>
                 <Text style={s.filaDetalle}>{avisoCarnet()}</Text>
@@ -165,7 +165,7 @@ export default function Ceq() {
       {funcionActiva('sugerencias') && (
       <Tarjeta variante="celeste" onPress={() => setSugerir(true)} etiqueta="Enviar una sugerencia" estilo={{ marginTop: espacio.m }}>
         <View style={{ flexDirection: 'row', gap: espacio.m, alignItems: 'center' }}>
-          <View style={[est.iconoGrande, { backgroundColor: fondos.superficieBlanca }]}><Ionicons name="chatbubble-ellipses-outline" size={24} color={colores.marino} /></View>
+          <IconoFila icono="chatbubble-ellipses-outline" />
           <View style={{ flex: 1 }}>
             <Text style={[s.filaTitulo, { color: colores.marino }]}>¿Qué podemos mejorar?</Text>
             <Text style={s.filaDetalle}>{detalleSugerencias(mias)}</Text>
@@ -177,7 +177,6 @@ export default function Ceq() {
       {mias.length > 0 && (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           <Fila
-            simple
             icono="chatbubbles-outline"
             titulo="Mis sugerencias"
             detalle={respondidas(mias) ? `${respondidas(mias)} con respuesta del CEQ` : `${mias.length} enviada${mias.length === 1 ? '' : 's'}`}
@@ -339,7 +338,6 @@ function FormSugerencia({ visible, onCerrar, onEnviada }: { visible: boolean; on
 }
 
 const est = crearEstilos(() => ({
-  iconoGrande: { width: 48, height: 48, borderRadius: 14, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },
   accesos: { flexDirection: 'row', flexWrap:'wrap', gap: 10, marginBottom: espacio.l },
   acceso: { flexGrow:1,flexBasis:'46%',flexDirection:'row',alignItems:'center',gap:8,backgroundColor:fondos.superficieBlanca,borderRadius:18,padding:12,...sombras.suave },
   accesoIcono: {width:36,height:36,borderRadius:12,backgroundColor:fondos.tarjeta,alignItems:'center',justifyContent:'center'},

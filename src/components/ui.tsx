@@ -344,6 +344,15 @@ const variantesTarjeta = (): Record<string, ViewStyle> => ({
   borde: { backgroundColor: fondos.superficieBlanca },
 });
 
+/** El ícono de las filas: blanco en un cuadradito celeste. También para las tarjetas sueltas que van entre listas. */
+export function IconoFila({ icono, color = colores.blanco, fondo = fondos.marino }: { icono: NombreIcono; color?: string; fondo?: string }) {
+  return (
+    <View style={[s.filaIcono, { backgroundColor: fondo }]}>
+      <Ionicons name={icono} size={17} color={color} />
+    </View>
+  );
+}
+
 /**
  * Fila de lista al estilo de Ajustes de iOS: ícono blanco en un cuadradito
  * azul, textos, y la línea separadora empieza después del ícono.
@@ -363,9 +372,7 @@ export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.m
           <Ionicons name={icono} size={21} color={colorIcono === colores.blanco ? colores.marino : colorIcono} />
         </View>
       ) : (
-        <View style={[s.filaIcono, { backgroundColor: fondoIcono }]}>
-          <Ionicons name={icono} size={17} color={colorIcono} />
-        </View>
+        <IconoFila icono={icono} color={colorIcono} fondo={fondoIcono} />
       ))}
       <View style={[s.filaCuerpo, !ultima && s.filaLinea]}>
         <View style={{ flex: 1 }}>
