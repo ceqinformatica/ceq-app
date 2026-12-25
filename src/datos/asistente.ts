@@ -28,8 +28,8 @@ export async function preguntarAlAsistente(pregunta: string, contexto?: string |
     // En la demo no hay IA: se elige una respuesta de ejemplo según el tema, y si no hay ninguna se dice que es una demostración
     // (antes contestaba siempre lo mismo, y parecía que Curie no entendía la pregunta).
     const reglas = [
+      { tema: /\bfinal(es)?\b|\bfirma\b|habilit/i, respuesta: 'Para tener derecho a examen final necesitás el promedio mínimo en los parciales y la asistencia exigida a las clases teóricas y prácticas [1].', titulo: 'Régimen Académico FCQ (Res. CSU 0108-00-2024)', texto: 'Habilitación a examen final ("firma") — Art. 43. Promedio mínimo en parciales y asistencia a clases teóricas y prácticas.' },
       { tema: /falt|ausen|parcial/i, respuesta: 'Podés faltar a un parcial teórico sin justificar y regularizarlo con un examen en el 1.er o 2.º periodo de finales [1].', titulo: 'Régimen Académico FCQ (Res. CSU 0108-00-2024)', texto: 'Parciales — Art. 35, 40, 41. Puede faltar a 1 parcial teórico sin justificar y rinde "regularización".' },
-      { tema: /final|firma|rendir|habilit/i, respuesta: 'Para tener derecho a examen final necesitás el promedio mínimo en los parciales y la asistencia exigida a las clases teóricas y prácticas [1].', titulo: 'Régimen Académico FCQ (Res. CSU 0108-00-2024)', texto: 'Habilitación a examen final ("firma") — Art. 43. Promedio mínimo en parciales y asistencia a clases teóricas y prácticas.' },
     ];
     const r = reglas.find((x) => x.tema.test(pregunta));
     if (r) return { estado: 'ok', modo: 'ia', respuesta: r.respuesta, fuentes: [{ n: 1, titulo: r.titulo, url: 'https://www.qui.una.py/', texto: r.texto }] };
