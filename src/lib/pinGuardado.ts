@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { leerConReintento } from './lectura-segura';
 import { clavesPin, crearRegistroPin, FALLOS_LIBRES, FALLOS_MAXIMOS, leerPinGuardado, nuevaSal, pinCoincide, problemaPin, segundosRestantes, type PinGuardado } from './pin';
 
 /**
@@ -43,7 +44,8 @@ interface Intentos { fallos: number; ultimo: number | null }
 async function migrarLegado(c: { pin: string; intentos: string }) {
   const viejo = await almacen.get(LEGADO).catch(() => null);
   if (!viejo) return;
-  if (!(await almacen.get(c.pin).catch(() => null))) {
+  // Si el de la cuenta no se puede leer, no se pisa: se prueba otra vez la próxima.
+  if (!(await almacen.get(c.pin))) {
     await almacen.set(c.pin, viejo);
     const i = await almacen.get(LEGADO_INTENTOS).catch(() => null);
     if (i) await almacen.set(c.intentos, i);
@@ -62,20 +64,29 @@ async function leerIntentos(): Promise<Intentos> {
   }
 }
 
+/** null si la cuenta no tiene PIN. Si lo tiene pero no se puede leer, lanza el error. */
 async function leerPin(): Promise<PinGuardado | null> {
   const c = clavesPin(cuenta);
   if (!c) return null;
   await migrarLegado(c).catch(() => {});
-  return leerPinGuardado(await almacen.get(c.pin).catch(() => null));
+  return leerPinGuardado(await leerConReintento(() => almacen.get(c.pin)));
 }
 
-/** Cantidad de números del PIN guardado, o null si no hay PIN. */
+/** Cantidad de números del PIN guardado, o null si no hay PIN. Lanza el error si hay uno y no se puede leer. */
 export async function largoPin(): Promise<number | null> {
   return (await leerPin())?.largo ?? null;
 }
 
+/**
+ * Si la cuenta tiene PIN en este dispositivo. Un PIN que no se puede leer
+ * cuenta como activo: antes se tomaba como "sin PIN" y la app se abría sola.
+ */
 export async function pinActivo(): Promise<boolean> {
-  return (await leerPin()) != null;
+  try {
+    return (await leerPin()) != null;
+  } catch {
+    return true;
+  }
 }
 
 /** Guarda un PIN nuevo (reemplaza el anterior). Devuelve el motivo si no sirve. */

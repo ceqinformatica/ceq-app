@@ -30,6 +30,8 @@ export default function PantallaPin() {
   const [trabado, setTrabado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [intento, setIntento] = useState(0);
+  /** Hay un PIN guardado pero no se pudo leer: para cambiarlo hay que confirmar la cuenta. */
+  const [ilegible, setIlegible] = useState(false);
   // recuperar=1: viene del enlace del correo (lo canjea ConfirmarCuenta).
   const [recuperando, setRecuperando] = useState(params.recuperar === '1' || (resultadoPin() ?? { tipo: 'error' }).tipo !== 'error');
 
@@ -43,6 +45,9 @@ export default function PantallaPin() {
         if (modo === 'quitar') volver();
         else setPaso('nuevo');
       }
+    }).catch(() => {
+      setIlegible(true);
+      setRecuperando(true);
     });
   }, [modo]);
 
@@ -119,6 +124,7 @@ export default function PantallaPin() {
   // Si se llegó desde el enlace del correo, cancelar cierra la pantalla: no
   // tiene sentido pedir el PIN actual a quien lo olvidó (y parecía un bloqueo).
   const cancelarRecuperar = () => {
+    if (ilegible) return volver();
     if (params.recuperar !== '1') return setRecuperando(false);
     if (router.canGoBack()) router.back();
     else router.replace('/');

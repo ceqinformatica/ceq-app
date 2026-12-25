@@ -376,9 +376,13 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 /** Devuelve false después de `ms`: para no esperar al servidor más que eso. */
 const esperar = (ms: number) => new Promise<false>((r) => setTimeout(() => r(false), ms));
 
-/** Si este dispositivo tiene huella/rostro o PIN activado para abrir la app. */
+/**
+ * Si este dispositivo tiene huella/rostro o PIN activado para abrir la app.
+ * Lo que está guardado y no se puede leer cuenta como activado: ante la duda se
+ * bloquea, y desde el bloqueo se puede confirmar la cuenta.
+ */
 async function hayBloqueo(): Promise<boolean> {
-  const [bio, pin] = await Promise.all([biometriaActiva().catch(() => false), pinActivo().catch(() => false)]);
+  const [bio, pin] = await Promise.all([biometriaActiva().catch(() => true), pinActivo().catch(() => true)]);
   return bio || pin;
 }
 
