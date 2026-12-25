@@ -1,11 +1,11 @@
-import { useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { ResultadoFirma, Semaforo } from '../lib/firma';
 import type { EstadoMateria } from '../lib/progreso';
 import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { Segmentado, Insignia, type NombreIcono } from './ui';
-import { PressableAnimado, useAparecer, vibrar } from './movimiento';
+import { FilaTocable } from './FilaTocable';
+import { useAparecer } from './movimiento';
 
 export type EstadoVisual = EstadoMateria | 'bloqueada';
 
@@ -31,24 +31,20 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
   const c = coloresEstado[estado];
   const modoSeleccion = seleccionada !== undefined;
   const { opacity, translateY } = useAparecer(retraso, 10);
-  // Sin achicar la ficha: al estar pegada a otras dentro de una tarjeta, achicarla deja huecos blancos. Se tiñe el fondo.
-  const [presionada, setPresionada] = useState(false);
   return (
-    <PressableAnimado
-      onPress={() => { vibrar(); onPress(); }}
-      onPressIn={() => setPresionada(true)}
-      onPressOut={() => setPresionada(false)}
+    <FilaTocable
+      onPress={onPress}
+      marcada={seleccionada}
       accessibilityRole={modoSeleccion ? 'checkbox' : 'button'}
       accessibilityState={modoSeleccion ? { checked: seleccionada } : undefined}
       accessibilityLabel={`${nombre}, ${c.nombre}${notaFinal != null ? `, nota ${notaFinal}` : ''}`}
-      style={[
+      estilo={[
         est.ficha,
         estado === 'bloqueada' && { backgroundColor: fondos.grisFondo },
-        presionada && !seleccionada && { backgroundColor: fondos.franja },
-        separador && !seleccionada && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colores.lineaSuave },
-        seleccionada && { borderColor: colores.marino, borderWidth: 2, backgroundColor: fondos.cielo },
+        separador && { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colores.lineaSuave },
         { opacity, transform: [{ translateY }] },
       ]}
+      estiloContenido={est.fichaContenido}
     >
       <View style={{width:37,height:37,alignItems:'center',justifyContent:'center',borderRadius:13,backgroundColor:seleccionada?fondos.primario:fondos.tarjeta}}>
         <Ionicons name={modoSeleccion ? seleccionada?'checkmark':'square-outline':c.icono as NombreIcono} size={20} color={seleccionada?colores.blanco:colores.marino}/>
@@ -59,7 +55,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
       </View>
       {notaFinal!=null && <Text style={{fontFamily:fuentes.bold,fontSize:19,color:colores.marino}}>{nota(notaFinal)}</Text>}
       {!modoSeleccion && <Ionicons name="chevron-forward" size={16} color={colores.textoTenue}/>}
-    </PressableAnimado>
+    </FilaTocable>
   );
 }
 
@@ -156,7 +152,8 @@ export function SelectorEstado({ valor, onCambio, bloqueada, sinFirma, opciones:
 }
 
 const est = crearEstilos(() => ({
-  ficha: { flex:1,flexDirection:'row',alignItems:'center',padding:14,gap:12 },
+  ficha: { flex: 1 },
+  fichaContenido: { padding: 14, gap: 12 },
   fichaArriba: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   codigo: { flex: 1, fontFamily: fuentes.semibold, fontSize: 11.5, letterSpacing: 0.5, color: colores.textoSuave },
   fichaNombre: { fontFamily: fuentes.semibold, fontSize: 16, lineHeight: 21, color: colores.texto },

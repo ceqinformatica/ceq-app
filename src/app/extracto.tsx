@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { nombreNivel, nota as fmtNota } from '../components/academico';
+import { FilaTocable } from '../components/FilaTocable';
 import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { cargarMalla, cargarParaImportar, ImportacionParcial, importarExtracto, quitarAplazos } from '../datos/academico';
@@ -636,15 +637,17 @@ function ElegirMateria({ visible, nombreExtracto, materias, ocupadas, onCerrar, 
       <Text style={[s.cuerpo, { marginBottom: espacio.m }]}>En el extracto figura como “{nombreExtracto}”.</Text>
       <Campo etiqueta="Buscar" value={busqueda} onChangeText={setBusqueda} placeholder="Nombre de la materia" limpiable />
       {lista.map((m) => (
-        <Pressable
+        <FilaTocable
           key={m.id}
           onPress={() => { setBusqueda(''); onElegir(m.id); }}
           accessibilityRole="button"
-          style={({ pressed }) => [est.opcion, pressed && { backgroundColor: fondos.tarjeta }]}
+          estilo={est.opcion}
+          estiloContenido={est.opcionContenido}
+          estiloPastilla={est.opcionPastilla}
         >
           <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={2}>{m.nombre}</Text>
           <Text style={s.filaDetalle}>{m.grupo_optativa_id ? 'Optativa' : nombreNivel(m.semestre)}</Text>
-        </Pressable>
+        </FilaTocable>
       ))}
       {lista.length === 0 && <Text style={[s.filaDetalle, { marginVertical: espacio.m }]}>No hay materias con ese nombre.</Text>}
       <Boton texto="No está en mi malla" variante="fantasma" onPress={() => { setBusqueda(''); onElegir(null); }} />
@@ -902,7 +905,10 @@ const est = crearEstilos(() => ({
     padding: espacio.m, marginBottom: espacio.s,
   },
   casilla: { width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: colores.linea, alignItems: 'center', justifyContent: 'center' },
-  opcion: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.m, paddingHorizontal: espacio.s, borderBottomWidth: 1, borderBottomColor: colores.lineaSuave },
+  opcion: { borderBottomWidth: 1, borderBottomColor: colores.lineaSuave },
+  opcionContenido: { gap: espacio.m, paddingVertical: espacio.m, paddingHorizontal: espacio.s },
+  // La lista va suelta en la hoja, sin tarjeta: la pastilla usa todo el ancho.
+  opcionPastilla: { top: 3, bottom: 3, left: 0, right: 0, borderRadius: radio.m },
   barra: {
     position: 'absolute', left: 0, right: 0, bottom: 0, gap: espacio.xs, backgroundColor: fondos.fondo,
     borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colores.linea, paddingHorizontal: espacio.l, paddingTop: espacio.m,
