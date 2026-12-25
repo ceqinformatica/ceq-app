@@ -19,7 +19,7 @@ export function TecladoPin({ largo, onCompleto, sobreMarca, deshabilitado, tecla
   sobreMarca?: boolean;
   deshabilitado?: boolean;
   /** Tecla de abajo a la izquierda (por ejemplo, usar la huella). */
-  teclaExtra?: { icono: 'finger-print' | 'scan-outline'; etiqueta: string; onPress: () => void };
+  teclaExtra?: { icono: 'finger-print' | 'scan-outline' | 'lock-closed-outline'; etiqueta: string; onPress: () => void };
   /** Cambiarlo borra lo escrito (después de un intento). */
   reinicio?: unknown;
 }) {

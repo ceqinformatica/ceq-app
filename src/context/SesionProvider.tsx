@@ -8,7 +8,7 @@ import { olvidarCopiasEnMemoria } from '../datos/deshacer-firma';
 import { db as demo, MODO_DEMO, UID_DEMO } from '../datos/demo';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
-import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
+import { modoActivo, verificarIdentidad } from '../lib/biometria';
 import { almacenSeguro } from '../lib/almacenSeguro';
 import { borrarPin, comprobarPin, fijarCuentaPin, guardarPin, pinActivo, reiniciarIntentosPin, type ResultadoPin } from '../lib/pinGuardado';
 import { reiniciarTutorial } from '../lib/tutorial-diagrama';
@@ -376,10 +376,10 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 /** Devuelve false después de `ms`: para no esperar al servidor más que eso. */
 const esperar = (ms: number) => new Promise<false>((r) => setTimeout(() => r(false), ms));
 
-/** Si este dispositivo tiene huella/rostro o PIN activado para abrir la app. */
+/** Si este dispositivo tiene huella/rostro, bloqueo de pantalla o PIN activado para abrir la app. */
 async function hayBloqueo(): Promise<boolean> {
-  const [bio, pin] = await Promise.all([biometriaActiva().catch(() => false), pinActivo().catch(() => false)]);
-  return bio || pin;
+  const [modo, pin] = await Promise.all([modoActivo().catch(() => null), pinActivo().catch(() => false)]);
+  return modo != null || pin;
 }
 
 /**

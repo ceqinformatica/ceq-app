@@ -12,7 +12,8 @@ import { Confirmacion } from '../components/Confirmacion';
 import { HojaGlosario } from '../components/Glosario';
 import { estadoPermiso, pedirPermisoAlActivar, registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
 import type { EstadoPermiso } from '../lib/permiso-notificaciones';
-import { activarBiometria, biometriaActiva, biometriaDisponible, desactivarBiometria } from '../lib/biometria';
+import { activarBiometria, biometriaDisponible, desactivarBiometria, modoActivo } from '../lib/biometria';
+import { modoParaActivar, type ModoDesbloqueo } from '../lib/desbloqueo';
 import { pinActivo } from '../lib/pinGuardado';
 import { metodosDeCuenta } from '../lib/recuperacion';
 import { supabase } from '../lib/supabase';
@@ -34,7 +35,7 @@ export default function Perfil() {
   const recorrido = useRecorrido();
   const [carrera, setCarrera] = useState<string | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
-  const [bio, setBio] = useState<{ disponible: boolean; nombre: string; activa: boolean } | null>(null);
+  const [bio, setBio] = useState<{ modo: ModoDesbloqueo | null; nombre: string; activa: boolean } | null>(null);
   const [conPin, setConPin] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errorSalir, setErrorSalir] = useState<string | null>(null);
@@ -111,9 +112,11 @@ export default function Perfil() {
 
   useEffect(() => {
     (async () => {
-      const [d, activa] = await Promise.all([biometriaDisponible(), biometriaActiva()]);
-      setBio({ ...d, activa });
-    })().catch(() => setBio({ disponible: false, nombre: 'huella', activa: false }));
+      const [d, activo] = await Promise.all([biometriaDisponible(), modoActivo()]);
+      const modo = modoParaActivar(d);
+      // La huella que ya no está en el dispositivo no cuenta como bloqueo de pantalla activado.
+      setBio({ modo, nombre: d.nombre, activa: modo === 'pantalla' ? activo === 'pantalla' : activo != null });
+    })().catch(() => setBio({ modo: null, nombre: 'huella', activa: false }));
   }, []);
 
   // Al volver de crear, cambiar o quitar el PIN.
@@ -147,7 +150,7 @@ export default function Perfil() {
   const cambiarBio = async (valor: boolean) => {
     setError(null);
     if (valor) {
-      const ok = await activarBiometria();
+      const ok = await activarBiometria(bio?.modo ?? 'biometria');
       if (!ok) setError('No se pudo verificar tu identidad.');
       setBio((b) => b && { ...b, activa: ok });
     } else {
@@ -155,6 +158,10 @@ export default function Perfil() {
       setBio((b) => b && { ...b, activa: false });
     }
   };
+
+  /** El dispositivo no le presta huella ni rostro a la app: se usa su bloqueo de pantalla. */
+  const conPantalla = bio?.modo === 'pantalla';
+  const tituloBio = `Desbloquear con ${conPantalla ? 'el bloqueo de pantalla' : bio?.nombre ?? 'huella'}`;
 
   const inicial = (perfil?.nombre?.trim().split(/ +/).slice(0,2).map(n=>n[0]).join('') || sesion?.user.email?.[0] || '?').toUpperCase();
 
@@ -302,20 +309,22 @@ export default function Perfil() {
 
       <Seccion icono="lock-closed-outline" estilo={{ marginTop: espacio.xl }}>{textoApp('perfil.seguridad')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-        {bio && !bio.disponible ? (
-          <Fila key="bio-no" icono="finger-print" titulo="Desbloqueo biométrico" detalle="Este dispositivo no tiene huella ni rostro configurados. Podés usar un PIN." />
+        {bio && !bio.modo ? (
+          <Fila key="bio-no" icono="finger-print" titulo="Desbloqueo biométrico" detalle="Este dispositivo no tiene huella, rostro ni bloqueo de pantalla que la app pueda usar. Podés usar un PIN." />
         ) : (
           <Fila
             key="bio-si"
-            icono="finger-print"
-            titulo={`Desbloquear con ${bio?.nombre ?? 'huella'}`}
-            detalle="Tus datos biométricos nunca salen del celular."
+            icono={conPantalla ? 'lock-closed-outline' : 'finger-print'}
+            titulo={tituloBio}
+            detalle={conPantalla
+              ? 'Pide el PIN, patrón o contraseña de este dispositivo. No encontramos huella ni rostro que la app pueda usar.'
+              : 'Tus datos biométricos nunca salen del celular.'}
             derecha={
               <Switch
                 value={bio?.activa ?? false}
                 onValueChange={cambiarBio}
                 disabled={!bio}
-                accessibilityLabel={`Desbloquear con ${bio?.nombre ?? 'huella'}`}
+                accessibilityLabel={tituloBio}
                 trackColor={{ true: fondos.marino, false: colores.linea }}
                 thumbColor={colores.blanco}
                 {...pulgarWeb}
@@ -326,7 +335,7 @@ export default function Perfil() {
         <Fila
           icono="keypad-outline"
           titulo="PIN de la app"
-          detalle={bio?.activa ? 'Para entrar si la huella no funciona, o en vez de ella.' : 'Pide un PIN de 4 a 6 números al abrir la app en este dispositivo.'}
+          detalle={bio?.activa ? (conPantalla ? 'Un PIN aparte, solo para la app. Sirve además del bloqueo de pantalla.' : 'Para entrar si la huella no funciona, o en vez de ella.') : 'Pide un PIN de 4 a 6 números al abrir la app en este dispositivo.'}
           derecha={
             <Switch
               value={conPin ?? false}
