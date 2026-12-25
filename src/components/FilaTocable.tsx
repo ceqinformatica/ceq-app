@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Platform, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, Platform, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import { crearEstilos, fondos } from '../tema';
 import { CURVA_SALIDA, PressableAnimado, useReducido, vibrar } from './movimiento';
 
@@ -14,8 +14,8 @@ const nativo = Platform.OS !== 'web';
 /** Lleva `v` a 0 o 1; con "Reducir movimiento" cambia de una. */
 function llevar(v: Animated.Value, a: 0 | 1, quieto: boolean) {
   if (quieto) { v.stopAnimation(); v.setValue(a); return; }
-  // Entra rápido, con el dedo; se va más despacio.
-  Animated.timing(v, { toValue: a, duration: a ? 130 : 260, easing: CURVA_SALIDA, useNativeDriver: nativo }).start();
+  // Entra rápido, con el dedo; se va más despacio y parejo, para que se note cómo se suelta.
+  Animated.timing(v, { toValue: a, duration: a ? 130 : 280, easing: a ? CURVA_SALIDA : Easing.out(Easing.quad), useNativeDriver: nativo }).start();
 }
 
 /** La pastilla celeste. Se estira un poquito al aparecer. */
