@@ -45,13 +45,15 @@ export async function cargarSocio(uid: string): Promise<SocioDb | null> {
   return data;
 }
 
-export async function enviarSugerencia(categoria: string, texto: string) {
+/** Con `id`, volver a mandar lo mismo no lo guarda dos veces. */
+export async function enviarSugerencia(categoria: string, texto: string, id?: string) {
   if (MODO_DEMO) {
     await esperar(300);
-    db.sugerencias.push({ id: idDemo(), usuario_id: UID_DEMO, categoria, texto, estado: 'recibida', respuesta: null, created_at: new Date().toISOString() });
+    db.sugerencias.push({ id: id ?? idDemo(), usuario_id: UID_DEMO, categoria, texto, estado: 'recibida', respuesta: null, created_at: new Date().toISOString() });
     return;
   }
-  const { error } = await supabase.from('sugerencias').insert({ categoria, texto });
+  const { error } = await supabase.from('sugerencias').insert({ categoria, texto, ...(id ? { id } : {}) });
+  if (id && error?.code === '23505') return; // ya había llegado
   lanzar(error);
 }
 

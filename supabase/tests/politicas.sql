@@ -1606,6 +1606,12 @@ select pg_temp.debe_fallar('Ana no cambia cuándo se avisó su clase', $$update 
 select pg_temp.debe_fallar('título de fecha gigante', $$insert into public.eventos (titulo, fecha) values (repeat('x', 5000), now() + interval '1 day')$$);
 select pg_temp.debe_fallar('nombre gigante', $$update public.perfiles set nombre = repeat('x', 5000) where id = auth.uid()$$);
 select pg_temp.debe_fallar('categoría de sugerencia gigante', $$insert into public.sugerencias (categoria, texto) values (repeat('x', 5000), 'Hola CEQ')$$);
+-- Reportar una respuesta de Curie: entra como sugerencia propia con el id que arma la app, y reintentar no la repite.
+insert into public.sugerencias (id, categoria, texto) values ('00000000-0000-0000-0000-00000000c001', 'Reporte de Curie', 'Motivo: Otro problema' || chr(10) || 'Respuesta de Curie: prueba');
+select pg_temp.debe_fallar('el mismo reporte dos veces', $$insert into public.sugerencias (id, categoria, texto) values ('00000000-0000-0000-0000-00000000c001', 'Reporte de Curie', 'Motivo: Otro problema')$$);
+select pg_temp.debe_ser('el reporte quedó una sola vez', (select count(*) from public.sugerencias where categoria = 'Reporte de Curie'), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('Beto no ve el reporte de Ana', (select count(*) from public.sugerencias where categoria = 'Reporte de Curie'), 0);
 reset role;
 delete from public.sugerencias where usuario_id = '00000000-0000-0000-0000-00000000000a';
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
