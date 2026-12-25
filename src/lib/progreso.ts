@@ -240,8 +240,8 @@ export function efectoDeAprobar(
 }
 
 /**
- * De las materias que se acaban de marcar aprobadas (en lote o desde el extracto
- * del EALU), las que tienen correlativas que no figuran cumplidas. No bloquea
+ * De las materias que se acaban de marcar aprobadas desde el extracto del EALU,
+ * las que tienen correlativas que no figuran cumplidas. No bloquea
  * nada: el EALU manda y quizá falte marcar alguna anterior; solo se avisa.
  * `estadoDe` da el estado de cada materia ya con el cambio aplicado.
  */

@@ -13,10 +13,10 @@ import { marcarTutorialVisto, tutorialVisto } from '../../lib/tutorial-diagrama'
 import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useSesion } from '../../context/SesionProvider';
-import { cargarMalla, deshacerCursando, guardarEstadosEnBloque, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
+import { cargarMalla, deshacerCursando, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { promedios } from '../../lib/finales';
-import { aprobadasConCorrelativasPendientes, calcularProgreso, materiasContadas, elegiblesParaCursar, requisitosFaltantes, textoCorrelativasPendientes } from '../../lib/progreso';
+import { calcularProgreso, materiasContadas, elegiblesParaCursar, requisitosFaltantes } from '../../lib/progreso';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
@@ -60,12 +60,10 @@ export default function Carrera() {
   };
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [busqueda, setBusqueda] = useState('');
-  /** null = modo normal; un Set = modo "Marcar varias" con las materias elegidas. */
+  /** null = modo normal; un Set = modo "Marcar las que curso" con las materias elegidas. */
   const [seleccion, setSeleccion] = useState<Set<string> | null>(null);
   const hueco = useHuecoBarraPestanas();
-  /** Qué se marca en el modo selección: las aprobadas o las que se cursan ahora. */
-  const [objetivo, setObjetivo] = useState<'aprobadas' | 'cursando'>('aprobadas');
-  // El botón Atrás del celular cancela "Marcar varias" en vez de cambiar de pestaña.
+  // El botón Atrás del celular cancela "Marcar las que curso" en vez de cambiar de pestaña.
   const eligiendo = seleccion != null;
   useFocusEffect(
     useCallback(() => {
@@ -97,15 +95,14 @@ export default function Carrera() {
     }, 350);
     return () => clearTimeout(t);
   }, [ver, hayMalla]);
-  const [aviso, setAviso] = useState<{ texto: string; correlativas?: string | null; deshacer?: CambioEstado[]; deshacerCursando?: CursandoMarcada[]; error?: boolean } | null>(null);
+  const [aviso, setAviso] = useState<{ texto: string; deshacerCursando?: CursandoMarcada[]; error?: boolean } | null>(null);
   // Desde Firma vacía ("Marcar las que curso") o desde los primeros pasos de
   // Inicio se llega con el modo ya abierto.
   useEffect(() => {
-    if ((marcar !== 'cursando' && marcar !== 'aprobadas') || !hayMalla) return;
+    if (marcar !== 'cursando' || !hayMalla) return;
     setModoBase('materias');
     setFiltro('todas');
     setAviso(null);
-    setObjetivo(marcar);
     setSeleccion(new Set());
     router.setParams({ marcar: undefined });
   }, [marcar, hayMalla]);
@@ -119,22 +116,15 @@ export default function Carrera() {
     }, []),
   );
 
-  const aprobada = (id: string) => malla?.estados.get(id)?.estado === 'aprobada';
-  const elegibles = (filtroM: (m: { semestre: number; grupo_optativa_id: string | null }) => boolean) =>
-    (malla?.materiasDb ?? []).filter((m) => !aprobada(m.id) && filtroM(m)).map((m) => m.id);
-
-  /** Para "cursando": sin estado y con las correlativas cumplidas. */
+  /** Las que se pueden marcar como cursando: sin estado y con las correlativas cumplidas. */
   const paraCursar = useMemo(
     () => new Set(malla ? elegiblesParaCursar(malla.materiasDb.map((m) => m.id), malla.prerrequisitos, malla.estados) : []),
     [malla],
   );
-  /** Si la materia se puede tocar en el modo selección actual. */
-  const seleccionable = (id: string) => (objetivo === 'cursando' ? paraCursar.has(id) : !aprobada(id));
 
-  const empezarSeleccion = (que: 'aprobadas' | 'cursando' = 'aprobadas') => {
+  const empezarSeleccion = () => {
     setFiltro('todas');
     setAviso(null);
-    setObjetivo(que);
     setSeleccion(new Set());
   };
   const alternar = (id: string) =>
@@ -145,43 +135,6 @@ export default function Carrera() {
       else n.add(id);
       return n;
     });
-  /** Obligatorias de los niveles 1 a N (las optativas se eligen una por una). */
-  const hastaNivel = (n: number) => setSeleccion((sel) => new Set([...(sel ?? []), ...elegibles((m) => m.semestre <= n && !m.grupo_optativa_id)]));
-  /** Niveles con obligatorias, en orden. */
-  const niveles = useMemo(
-    () => [...new Set((malla?.materiasDb ?? []).filter((m) => !m.grupo_optativa_id).map((m) => m.semestre))].sort((a, b) => a - b),
-    [malla],
-  );
-  /** Hasta qué nivel están todas las obligatorias aprobadas o elegidas (0 = ninguno). */
-  const nivelCompleto = useMemo(() => {
-    if (!seleccion || !malla) return 0;
-    // El último nivel completo en el que elegiste algo ahora: los niveles que
-    // ya estaban aprobados de antes no cuentan solos.
-    let ultimo = 0;
-    for (const n of niveles) {
-      const delNivel = malla.materiasDb.filter((m) => m.semestre === n && !m.grupo_optativa_id);
-      if (!delNivel.every((m) => aprobada(m.id) || seleccion.has(m.id))) break;
-      if (delNivel.some((m) => seleccion.has(m.id))) ultimo = n;
-    }
-    return ultimo;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seleccion, malla, niveles]);
-  /** Saca de la selección las obligatorias desde el nivel n en adelante. */
-  const quitarDesdeNivel = (n: number) =>
-    setSeleccion((sel) => {
-      if (!sel) return sel;
-      const quitar = new Set(elegibles((m) => m.semestre >= n && !m.grupo_optativa_id));
-      return new Set([...sel].filter((id) => !quitar.has(id)));
-    });
-  const semestreCompleto = (sem: number) => {
-    const ids = elegibles((m) => m.semestre === sem && !m.grupo_optativa_id);
-    setSeleccion((sel) => {
-      const n = new Set(sel ?? []);
-      const todas = ids.length > 0 && ids.every((id) => n.has(id));
-      ids.forEach((id) => (todas ? n.delete(id) : n.add(id)));
-      return n;
-    });
-  };
 
   /** Aplica cambios a la malla en pantalla sin volver a cargar. */
   const aplicar = (cambios: CambioEstado[]) => {
@@ -194,35 +147,6 @@ export default function Carrera() {
       }
       return { ...actual, estados };
     });
-  };
-
-  const marcarAprobadas = async () => {
-    if (!malla || !seleccion?.size) return;
-    const ids = [...seleccion];
-    const previos: CambioEstado[] = ids.map((id) => {
-      const e = malla.estados.get(id);
-      return { materiaId: id, estado: e?.estadoGuardado ?? e?.estado ?? 'pendiente', notaFinal: e?.notaFinal ?? null };
-    });
-    const cambios: CambioEstado[] = ids.map((id) => ({ materiaId: id, estado: 'aprobada', notaFinal: null }));
-    setGuardando(true);
-    try {
-      await guardarEstadosEnBloque(cambios);
-      aplicar(cambios);
-      setSeleccion(null);
-      // No se bloquea (el EALU manda), pero se avisa si alguna tiene correlativas sin aprobar.
-      const nuevas = new Set(ids);
-      const pendientes = aprobadasConCorrelativasPendientes(ids, malla.prerrequisitos, (id) => (nuevas.has(id) ? 'aprobada' : malla.estados.get(id)?.estado));
-      const nombre = new Map(malla.materiasDb.map((m) => [m.id, m.nombre]));
-      setAviso({
-        texto: `Marcaste ${ids.length} ${ids.length === 1 ? 'materia' : 'materias'} como aprobadas. La nota la podés cargar después en cada una.`,
-        correlativas: textoCorrelativasPendientes(pendientes.map((id) => nombre.get(id) ?? 'Una materia')),
-        deshacer: previos,
-      });
-    } catch (e) {
-      setAviso({ texto: textoError(e, 'No se pudo guardar.'), error: true });
-    } finally {
-      setGuardando(false);
-    }
   };
 
   const marcarCursando = async () => {
@@ -254,19 +178,6 @@ export default function Carrera() {
     try {
       await deshacerCursando(hechas);
       aplicar(hechas.map((h) => ({ materiaId: h.materiaId, estado: 'pendiente', notaFinal: null })));
-      setAviso({ texto: 'Listo, volvió todo como estaba.' });
-    } catch (e) {
-      setAviso({ texto: textoError(e, 'No se pudo deshacer.'), error: true });
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  const deshacer = async (previos: CambioEstado[]) => {
-    setGuardando(true);
-    try {
-      await guardarEstadosEnBloque(previos);
-      aplicar(previos);
       setAviso({ texto: 'Listo, volvió todo como estaba.' });
     } catch (e) {
       setAviso({ texto: textoError(e, 'No se pudo deshacer.'), error: true });
@@ -388,58 +299,23 @@ export default function Carrera() {
                 <Ionicons name={aviso.error ? 'alert-circle' : 'checkmark-circle'} size={20} color={aviso.error ? colores.rojo : colores.verde} />
                 <Text style={[s.cuerpo, { flex: 1, fontSize: 14 }]} accessibilityLiveRegion="polite">{aviso.texto}</Text>
               </View>
-              {aviso.correlativas && (
-                <View style={{ flexDirection: 'row', gap: espacio.s, alignItems: 'flex-start', marginTop: espacio.s }}>
-                  <Ionicons name="information-circle" size={20} color={colores.marino} />
-                  <Text style={[s.cuerpo, { flex: 1, fontSize: 14 }]} accessibilityLiveRegion="polite">{aviso.correlativas}</Text>
-                </View>
-              )}
               <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: espacio.s, marginTop: espacio.s }}>
-                {aviso.deshacer && <Boton texto="Deshacer" variante="fantasma" compacto icono="arrow-undo" cargando={guardando} onPress={() => deshacer(aviso.deshacer!)} />}
                 {aviso.deshacerCursando && <Boton texto="Deshacer" variante="fantasma" compacto icono="arrow-undo" cargando={guardando} onPress={() => deshacerMarcadas(aviso.deshacerCursando!)} />}
                 <Boton texto="Cerrar" variante="fantasma" compacto onPress={() => setAviso(null)} />
               </View>
             </Tarjeta>
           )}
 
-          {seleccion && objetivo === 'cursando' ? (
+          {seleccion ? (
             <Tarjeta>
               <Text style={[s.filaTitulo, { color: colores.marino }]}>Marcá las que estás cursando</Text>
               <Text style={[s.filaDetalle, { marginTop: 2 }]}>
                 {paraCursar.size
                   ? 'Tocá cada materia que cursás este semestre. Solo se pueden elegir las que todavía no tienen estado y tienen sus correlativas cumplidas.'
-                  : 'No hay materias para elegir: las que te faltan tienen correlativas que todavía no cumplís. Si ya aprobaste o firmaste materias, marcalas primero.'}
+                  : 'No hay materias para elegir: las que te faltan tienen correlativas que todavía no cumplís. Si ya aprobaste o firmaste materias, tocá Cancelar y cargalas primero: con tu extracto del EALU o entrando a cada una.'}
               </Text>
               <Text style={[s.filaDetalle, { marginTop: espacio.s }]} accessibilityLiveRegion="polite">
                 {seleccion.size ? `${seleccion.size} ${seleccion.size === 1 ? 'materia elegida' : 'materias elegidas'}.` : 'Todavía no elegiste ninguna.'}
-              </Text>
-              {!paraCursar.size && <Boton texto="Marcar varias aprobadas" variante="secundario" compacto icono="checkbox-outline" onPress={() => empezarSeleccion('aprobadas')} estilo={{ marginTop: espacio.m }} />}
-            </Tarjeta>
-          ) : seleccion ? (
-            <Tarjeta>
-              <Text style={[s.filaTitulo, { color: colores.marino }]}>Marcá las que ya aprobaste</Text>
-              <Text style={[s.filaDetalle, { marginTop: 2, marginBottom: espacio.m }]}>
-                Tocá cada materia, o elegí hasta qué nivel aprobaste todo. Las optativas se eligen una por una.
-              </Text>
-              <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Aprobé todo hasta el nivel</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
-                {niveles.map((n) => {
-                  const elegido = n <= nivelCompleto;
-                  return (
-                    <Chip
-                      key={n}
-                      texto={`${n}º`}
-                      icono={elegido ? 'checkmark' : undefined}
-                      elegido={elegido}
-                      onPress={() => (elegido ? quitarDesdeNivel(n) : hastaNivel(n))}
-                    />
-                  );
-                })}
-              </View>
-              <Text style={[s.filaDetalle, { marginTop: espacio.s }]} accessibilityLiveRegion="polite">
-                {seleccion.size
-                  ? `${nivelCompleto > 0 ? `Todo hasta ${nivelCompleto}º nivel. ` : ''}${seleccion.size} ${seleccion.size === 1 ? 'materia elegida' : 'materias elegidas'}.${nivelCompleto > 0 ? ' Tocá un nivel marcado para sacarlo.' : ''}`
-                  : 'Todavía no elegiste ninguna.'}
               </Text>
             </Tarjeta>
           ) : (
@@ -449,10 +325,7 @@ export default function Carrera() {
                 <Boton texto={gestion?'Listo':'Gestionar'} compacto variante="suave" icono="options-outline" estilo={{flex:1}} onPress={()=>setGestion(v=>!v)}/>
               </View>
               {gestion && <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop:8 }}>
-                {/* Mismo orden que el recorrido y los primeros pasos de Inicio: sin aprobadas cargadas, "las que curso" casi no deja elegir nada (IDIOTA D). */}
-
-                <Fila icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={() => empezarSeleccion('aprobadas')} />
-                <Fila icono="book-outline" titulo="Marcar las que curso" onPress={() => empezarSeleccion('cursando')} ultima />
+                <Fila icono="book-outline" titulo="Marcar las que curso" onPress={empezarSeleccion} ultima />
               </Tarjeta>}
               <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
               <Text ref={refMaterias} style={est.misMaterias} accessibilityRole="header">Mis materias</Text>
@@ -483,8 +356,6 @@ export default function Carrera() {
 
           {vista.semestres.map(([sem, materias]) => {
             const aprobadas = materias.filter((m) => malla.estados.get(m.id)?.estado === 'aprobada').length;
-            const obligSem = materias.filter((m) => !m.grupo_optativa_id && !aprobada(m.id)).map((m) => m.id);
-            const semCompleto = obligSem.length > 0 && obligSem.every((id) => seleccion?.has(id));
             const filas: (typeof materias)[] = [];
             for (let i = 0; i < materias.length; i += porFila) filas.push(materias.slice(i, i + porFila));
             return (
@@ -495,9 +366,6 @@ export default function Carrera() {
                   </Text>
                   <View style={est.semestreLinea} />
                   <Text style={s.filaDetalle}>{aprobadas} de {materias.length}</Text>
-                  {seleccion && objetivo === 'aprobadas' && obligSem.length > 0 ? (
-                    <Boton texto={semCompleto ? 'Quitar' : 'Todo el nivel'} icono={semCompleto ? 'close' : 'checkmark-done'} variante="suave" compacto onPress={() => semestreCompleto(sem)} />
-                  ) : null}
                 </View>
                 <View style={{borderRadius:20,backgroundColor:fondos.superficieBlanca,overflow:'hidden'}}>
                 {filas.map((fila, i) => (
@@ -514,8 +382,8 @@ export default function Carrera() {
                           estado={estado}
                           faltan={faltan}
                           notaFinal={malla.estados.get(m.id)?.notaFinal}
-                          seleccionada={seleccion && seleccionable(m.id) ? seleccion.has(m.id) : undefined}
-                          onPress={() => (seleccion ? seleccionable(m.id) && alternar(m.id) : router.push(`/materia/${m.id}`))}
+                          seleccionada={seleccion && paraCursar.has(m.id) ? seleccion.has(m.id) : undefined}
+                          onPress={() => (seleccion ? paraCursar.has(m.id) && alternar(m.id) : router.push(`/materia/${m.id}`))}
                         />
                         </View>
                       );
@@ -538,13 +406,13 @@ export default function Carrera() {
         <View style={[est.barra, hueco > 0 && { bottom: hueco + espacio.s }]} onLayout={(e) => setAltoBarraSeleccion(Math.ceil(e.nativeEvent.layout.height))}>
           <Boton texto="Cancelar" variante="suave" compacto onPress={() => setSeleccion(null)} estilo={est.cancelar} />
           <Boton
-            texto={seleccion.size ? `Marcar ${seleccion.size} ${objetivo === 'cursando' ? 'cursando' : 'aprobadas'}` : 'Elegí materias'}
+            texto={seleccion.size ? `Marcar ${seleccion.size} cursando` : 'Elegí materias'}
             variante="claro"
             icono="checkmark-done"
             compacto
             cargando={guardando}
             deshabilitado={!seleccion.size}
-            onPress={objetivo === 'cursando' ? marcarCursando : marcarAprobadas}
+            onPress={marcarCursando}
             estilo={{ flex: 1 }}
           />
         </View>
