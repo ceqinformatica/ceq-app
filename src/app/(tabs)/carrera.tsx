@@ -333,7 +333,7 @@ export default function Carrera() {
             valor={modo}
             onCambio={setModo}
           />
-          <Diagrama malla={malla} onAbrir={(id) => router.push(`/materia/${id}`)} onAyuda={() => setTutorial(true)} />
+          <Diagrama malla={malla} onAyuda={() => setTutorial(true)} />
         </>
       ) : malla && vista ? (
         <>
