@@ -55,6 +55,7 @@ export function HojaReporteCurie({ visible, pregunta, respuesta, onCerrar, onEnv
       pie={enviado ? <Boton texto="Listo" onPress={onCerrar} /> : (
         <>
           <Mensaje texto={error} />
+          <Text style={[s.filaDetalle, { textAlign: 'center', marginBottom: espacio.xs }]}>Lo lee el CEQ, que puede ver quién lo mandó.</Text>
           <Boton texto="Enviar reporte" icono="send" onPress={enviar} cargando={enviando} deshabilitado={!motivo} />
         </>
       )}
@@ -85,7 +86,6 @@ export function HojaReporteCurie({ visible, pregunta, respuesta, onCerrar, onEnv
               </View>
             </>
           )}
-          <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>Lo lee el CEQ, que puede ver quién lo mandó.</Text>
         </>
       )}
     </Hoja>
