@@ -64,5 +64,13 @@ export function partesReporte({ motivo, comentario, pregunta, respuesta }: Datos
   return partes;
 }
 
+/** La línea fija arriba del botón: qué más sale, aunque la vista previa haya quedado más abajo, y quién lo lee. */
+export function avisoDeEnvio(partes: Pick<ParteReporte, 'clave'>[]): string {
+  const pregunta = partes.some((p) => p.clave === 'pregunta');
+  const respuesta = partes.some((p) => p.clave === 'respuesta');
+  const envio = pregunta && respuesta ? 'También se envían tu pregunta y la respuesta. ' : pregunta ? 'También se envía tu pregunta. ' : respuesta ? 'También se envía la respuesta. ' : '';
+  return `${envio}Lo lee el CEQ, que puede ver quién lo mandó.`;
+}
+
 /** El texto que se guarda: una parte por renglón. */
 export const textoReporte = (d: DatosReporte): string => partesReporte(d).map(linea).join('\n');

@@ -71,6 +71,8 @@ export default function Asistente() {
   // La respuesta que se está reportando. Al cerrar la hoja se conserva, para que baje con su contenido y no se pierda lo escrito.
   const [reporte, setReporte] = useState<{ id: number; pregunta: string | null; respuesta: string | null; charla: number } | null>(null);
   const [verReporte, setVerReporte] = useState(false);
+  const hojaAbierta = useRef(false);
+  hojaAbierta.current = verReporte;
   useEffect(() => {
     historialListo.current = false;
     // Otra cuenta (o ninguna): se parte de cero, sin mezclar conversaciones.
@@ -157,6 +159,7 @@ export default function Asistente() {
 
   useEffect(() => {
     const mostrar = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      if (hojaAbierta.current) return; // el teclado es del comentario del reporte: el chat de atrás no se mueve
       setTeclado(true);
       setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 120);
     });

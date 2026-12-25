@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { AvisoDb, EncuestaDb, SocioDb, SugerenciaDb } from '../lib/tipos-db';
-import { ordenarSugerencias } from '../lib/sugerencias';
+import { esTopeSugerencias, ordenarSugerencias, TOPE_SUGERENCIAS } from '../lib/sugerencias';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 
@@ -54,6 +54,14 @@ export async function enviarSugerencia(categoria: string, texto: string, id?: st
   }
   const { error } = await supabase.from('sugerencias').insert({ categoria, texto, ...(id ? { id } : {}) });
   if (id && error?.code === '23505') return; // ya había llegado
+  if (esTopeSugerencias(error?.message)) {
+    // La base mira el tope antes que el id: si este mismo envío era el último del día y ya estaba guardado, llegó.
+    if (id) {
+      const { data } = await supabase.from('sugerencias').select('id').eq('id', id).maybeSingle();
+      if (data) return;
+    }
+    throw new Error(TOPE_SUGERENCIAS);
+  }
   lanzar(error);
 }
 

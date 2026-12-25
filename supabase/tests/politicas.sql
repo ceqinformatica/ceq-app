@@ -1608,7 +1608,12 @@ select pg_temp.debe_fallar('nombre gigante', $$update public.perfiles set nombre
 select pg_temp.debe_fallar('categoría de sugerencia gigante', $$insert into public.sugerencias (categoria, texto) values (repeat('x', 5000), 'Hola CEQ')$$);
 -- Reportar una respuesta de Curie: entra como sugerencia propia con el id que arma la app, y reintentar no la repite.
 insert into public.sugerencias (id, categoria, texto) values ('00000000-0000-0000-0000-00000000c001', 'Reporte de Curie', 'Motivo: Otro problema' || chr(10) || 'Respuesta de Curie: prueba');
-select pg_temp.debe_fallar('el mismo reporte dos veces', $$insert into public.sugerencias (id, categoria, texto) values ('00000000-0000-0000-0000-00000000c001', 'Reporte de Curie', 'Motivo: Otro problema')$$);
+-- La app toma el 23505 como "ya había llegado": tiene que ser ese error y no otro.
+do $$ begin
+  insert into public.sugerencias (id, categoria, texto) values ('00000000-0000-0000-0000-00000000c001', 'Reporte de Curie', 'Motivo: Otro problema');
+  raise exception 'FALLÓ: el mismo reporte dos veces (se esperaba un error y no lo hubo)';
+exception when unique_violation then null;
+end $$;
 select pg_temp.debe_ser('el reporte quedó una sola vez', (select count(*) from public.sugerencias where categoria = 'Reporte de Curie'), 1);
 select pg_temp.como('00000000-0000-0000-0000-00000000000b');
 select pg_temp.debe_ser('Beto no ve el reporte de Ana', (select count(*) from public.sugerencias where categoria = 'Reporte de Curie'), 0);
@@ -1617,6 +1622,13 @@ delete from public.sugerencias where usuario_id = '00000000-0000-0000-0000-00000
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
 insert into public.sugerencias (categoria, texto) select 'Otra', 'Sugerencia ' || g from generate_series(1, 10) g;
 select pg_temp.debe_fallar('más de 10 sugerencias por día', $$insert into public.sugerencias (categoria, texto) values ('Otra', 'Una más')$$);
+-- La app reconoce el tope por este texto (src/lib/sugerencias.ts).
+do $$ begin
+  insert into public.sugerencias (categoria, texto) values ('Reporte de Curie', 'Una más');
+  raise exception 'FALLÓ: tope diario (se esperaba un error y no lo hubo)';
+exception when raise_exception then
+  if sqlerrm not like 'Ya mandaste muchas sugerencias hoy%' then raise; end if;
+end $$;
 reset role;
 delete from public.sugerencias where usuario_id = '00000000-0000-0000-0000-00000000000a';
 delete from public.notificaciones; delete from public.eventos;

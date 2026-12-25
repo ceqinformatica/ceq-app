@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATEGORIA_REPORTE, MAX_COMENTARIO_REPORTE, MAX_REPORTE, MOTIVOS_REPORTE, paraReportar, partesReporte, sePuedeReportar, textoReporte } from '../reporte-curie.ts';
+import { avisoDeEnvio, CATEGORIA_REPORTE, MAX_COMENTARIO_REPORTE, MAX_REPORTE, MOTIVOS_REPORTE, paraReportar, partesReporte, sePuedeReportar, textoReporte } from '../reporte-curie.ts';
 import { leerHistorial, textoHistorial, type MensajeGuardado } from '../historial-curie.ts';
 
 const largo = (t: string) => Array.from(t).length;
@@ -72,4 +72,13 @@ test('la marca de reportada se conserva en el historial del celular', () => {
   const m: MensajeGuardado[] = [{ id: 2, de: 'bot', texto: 'r', automatica: true, reportada: true }];
   assert.deepEqual(leerHistorial(textoHistorial(m)), m);
   assert.equal((leerHistorial('[{"id":2,"de":"bot","texto":"r","reportada":"si"}]')[0] as { reportada?: boolean }).reportada, undefined);
+});
+
+test('el aviso fijo dice qué más se envía y quién lo lee', () => {
+  const aviso = (pregunta: string | null, respuesta: string | null) => avisoDeEnvio(partesReporte({ motivo: 'Otro problema', pregunta, respuesta }));
+  const lector = 'Lo lee el CEQ, que puede ver quién lo mandó.';
+  assert.equal(aviso('p', 'r'), `También se envían tu pregunta y la respuesta. ${lector}`);
+  assert.equal(aviso('p', null), `También se envía tu pregunta. ${lector}`);
+  assert.equal(aviso(null, 'r'), `También se envía la respuesta. ${lector}`);
+  assert.equal(aviso(null, null), lector);
 });
