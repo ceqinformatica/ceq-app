@@ -813,7 +813,6 @@ export default function DetalleMateria() {
                         <Fila
                           key={e.id}
                           icono={ICONO_TIPO[tipoEvaluacion(e)]}
-                          simple
                           titulo={e.nombre}
                           derecha={
                             e.rendida && p != null

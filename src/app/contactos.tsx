@@ -62,7 +62,7 @@ export default function Contactos() {
                     <Seccion>{TITULO_GRUPO[g]}</Seccion>
                     <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
                       {suyos.map((c, i) => (
-                        <Fila key={`${c.nombre}-${areaDe(c)}-${i}`} simple icono="person-outline" titulo={c.nombre} detalle={[c.cargo, areaDe(c)].filter(Boolean).join(' - ')} onPress={() => ver(c)} ultima={i === suyos.length - 1} />
+                        <Fila key={`${c.nombre}-${areaDe(c)}-${i}`} icono="person-outline" titulo={c.nombre} detalle={[c.cargo, areaDe(c)].filter(Boolean).join(' - ')} onPress={() => ver(c)} ultima={i === suyos.length - 1} />
                       ))}
                     </Tarjeta>
                   </Fragment>
@@ -97,7 +97,7 @@ export default function Contactos() {
                       {abierta && (
                         <View style={{ paddingLeft: espacio.l }}>
                           {area.contactos.map((c, i) => (
-                            <Fila key={`${c.nombre}-${i}`} simple icono="person-outline" titulo={c.nombre} detalle={c.cargo || undefined} onPress={() => ver(c)} ultima={ultimaArea && i === area.contactos.length - 1} />
+                            <Fila key={`${c.nombre}-${i}`} icono="person-outline" titulo={c.nombre} detalle={c.cargo || undefined} onPress={() => ver(c)} ultima={ultimaArea && i === area.contactos.length - 1} />
                           ))}
                         </View>
                       )}

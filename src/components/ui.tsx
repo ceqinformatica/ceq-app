@@ -344,29 +344,28 @@ const variantesTarjeta = (): Record<string, ViewStyle> => ({
   borde: { backgroundColor: fondos.superficieBlanca },
 });
 
+/** El ícono de las filas: de contorno, en un cuadradito celeste claro. También para las tarjetas sueltas que van entre listas. */
+export function IconoFila({ icono, color = colores.marino, fondo = fondos.tarjeta }: { icono: NombreIcono; color?: string; fondo?: string }) {
+  return (
+    <View style={[s.filaIcono, { backgroundColor: fondo }]}>
+      <Ionicons name={icono} size={20} color={color} />
+    </View>
+  );
+}
+
 /**
- * Fila de lista al estilo de Ajustes de iOS: ícono blanco en un cuadradito
- * azul, textos, y la línea separadora empieza después del ícono.
+ * Fila de lista al estilo de Ajustes de iOS: ícono en un cuadradito
+ * celeste claro, textos, y la línea separadora empieza después del ícono.
  */
-export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.marino, titulo, detalle, derecha, onPress, ultima, simple, abierta }: {
+export function Fila({ icono, colorIcono, fondoIcono, titulo, detalle, derecha, onPress, ultima, abierta }: {
   icono?: NombreIcono; colorIcono?: string; fondoIcono?: string; titulo: string; detalle?: string;
   derecha?: ReactNode; onPress?: () => void; ultima?: boolean;
-  /** Ícono suelto, sin el cuadradito de fondo (estilo menú). */
-  simple?: boolean;
   /** Fila que despliega algo abajo: flecha arriba o abajo, y se anuncia si está abierta. */
   abierta?: boolean;
 }) {
   const cuerpo = (
     <>
-      {icono && (simple ? (
-        <View style={s.filaIconoSimple}>
-          <Ionicons name={icono} size={21} color={colorIcono === colores.blanco ? colores.marino : colorIcono} />
-        </View>
-      ) : (
-        <View style={[s.filaIcono, { backgroundColor: fondoIcono }]}>
-          <Ionicons name={icono} size={17} color={colorIcono} />
-        </View>
-      ))}
+      {icono && <IconoFila icono={icono} color={colorIcono} fondo={fondoIcono} />}
       <View style={[s.filaCuerpo, !ultima && s.filaLinea]}>
         <View style={{ flex: 1 }}>
           <Text style={s.filaTitulo} numberOfLines={2}>{titulo}</Text>
@@ -376,7 +375,8 @@ export function Fila({ icono, colorIcono = colores.blanco, fondoIcono = fondos.m
       </View>
     </>
   );
-  const estilo = s.fila;
+  // Con cuadradito, una fila de un solo renglón necesita un poco más de alto para que no se junte con la de al lado.
+  const estilo = icono ? [s.fila, s.filaConIcono] : s.fila;
   // Las filas que aparecen al cambiar algo (un interruptor, un filtro) entran con un fundido corto.
   if (!onPress) return <Aparecer distancia={0}><View style={estilo}>{cuerpo}</View></Aparecer>;
   return (
@@ -866,10 +866,10 @@ export const s = crearEstilos(() => ({
   tarjeta: { ...sombras.suave, borderRadius: radio.l, padding: espacio.l, marginBottom: espacio.m },
 
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, minHeight: 48 },
+  filaConIcono: { minHeight: 54 },
   filaCuerpo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingVertical: espacio.m - 1, alignSelf: 'stretch' },
   filaLinea: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colores.linea },
   filaIcono: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  filaIconoSimple: { width: 26, alignItems: 'center', justifyContent: 'center' },
   filaTitulo: { fontFamily: fuentes.semibold, fontSize: 16, lineHeight: 21, letterSpacing: -0.25, color: colores.texto },
   filaDetalle: { fontFamily: fuentes.regular, fontSize: 13, lineHeight: 18, letterSpacing: -0.05, color: colores.textoSuave },
 

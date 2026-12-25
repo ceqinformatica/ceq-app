@@ -451,8 +451,8 @@ export default function Carrera() {
               {gestion && <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop:8 }}>
                 {/* Mismo orden que el recorrido y los primeros pasos de Inicio: sin aprobadas cargadas, "las que curso" casi no deja elegir nada (IDIOTA D). */}
 
-                <Fila simple icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={() => empezarSeleccion('aprobadas')} />
-                <Fila simple icono="book-outline" titulo="Marcar las que curso" onPress={() => empezarSeleccion('cursando')} ultima />
+                <Fila icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={() => empezarSeleccion('aprobadas')} />
+                <Fila icono="book-outline" titulo="Marcar las que curso" onPress={() => empezarSeleccion('cursando')} ultima />
               </Tarjeta>}
               <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
               <Text ref={refMaterias} style={est.misMaterias} accessibilityRole="header">Mis materias</Text>
