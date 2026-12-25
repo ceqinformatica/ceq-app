@@ -166,7 +166,8 @@ export default function RevisionMaterias() {
                 <Fila
                   key={i.materiaId}
                   icono={hechas.has(i.materiaId) ? 'checkmark-circle' : 'help-circle-outline'}
-                  fondoIcono={hechas.has(i.materiaId) ? colores.verde : fondos.marino}
+                  colorIcono={hechas.has(i.materiaId) ? colores.blanco : undefined}
+                  fondoIcono={hechas.has(i.materiaId) ? fondos.primario : undefined}
                   titulo={i.nombre}
                   detalle={`Plan 2018: ${i.revisar.plan2018.replace(/^2018: /, '')}\nPlan 2026: ${i.revisar.plan2026.replace(/^2026: /, '')}${revisiones.has(i.materiaId) ? `\n${textoRevisada(revisiones.get(i.materiaId)!, yo)}` : ''}${revisiones.get(i.materiaId)?.validada ? `\n${textoValidada(revisiones.get(i.materiaId)!.validada!, yo)}` : ''}`}
                   derecha={
