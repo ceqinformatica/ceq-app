@@ -5,17 +5,19 @@ import { CURVA_SALIDA, PressableAnimado, useReducido, vibrar } from './movimient
 
 /**
  * Lo que espera el resalte antes de aparecer. Si en ese rato el dedo empieza a desplazar la lista, no se ve nada:
- * así no parpadean las filas. Un toque más corto que esto igual se marca al soltar.
+ * así no parpadean las filas. Un toque más corto que esto igual se marca, porque React Native avisa que se soltó
+ * recién a los 130 ms. La espera va acá y no en `unstable_pressDelay`: con esa, dos toques seguidos podían dejar
+ * la pastilla puesta.
  */
 const ESPERA = 80;
 
 const nativo = Platform.OS !== 'web';
 
-/** Lleva `v` a 0 o 1; con "Reducir movimiento" cambia de una. */
-function llevar(v: Animated.Value, a: 0 | 1, quieto: boolean) {
-  if (quieto) { v.stopAnimation(); v.setValue(a); return; }
+/** Lleva `v` a 0 o 1, con una espera opcional; con "Reducir movimiento" cambia de una. */
+function llevar(v: Animated.Value, a: 0 | 1, quieto: boolean, espera = 0) {
+  if (quieto && !espera) { v.stopAnimation(); v.setValue(a); return; }
   // Entra rápido, con el dedo; se va más despacio y parejo, para que se note cómo se suelta.
-  Animated.timing(v, { toValue: a, duration: a ? 130 : 280, easing: a ? CURVA_SALIDA : Easing.out(Easing.quad), useNativeDriver: nativo }).start();
+  Animated.timing(v, { toValue: a, delay: espera, duration: quieto ? 0 : a ? 130 : 280, easing: a ? CURVA_SALIDA : Easing.out(Easing.quad), useNativeDriver: nativo }).start();
 }
 
 /** La pastilla celeste. Se estira un poquito al aparecer. */
@@ -54,10 +56,11 @@ export function FilaTocable({ children, onPress, marcada, estilo, estiloContenid
   return (
     <PressableAnimado
       {...resto}
-      unstable_pressDelay={ESPERA}
       onPress={() => { vibrar(); onPress(); }}
-      onPressIn={() => llevar(toque, 1, quieto)}
+      onPressIn={() => llevar(toque, 1, quieto, ESPERA)}
       onPressOut={() => llevar(toque, 0, quieto)}
+      // La lista se llevó el toque para desplazarse: onPressOut llega recién a los 130 ms y la pastilla alcanzaría a verse.
+      onTouchCancel={() => llevar(toque, 0, quieto)}
       style={estilo}
     >
       <Pastilla v={marca} quieto={quieto} estilo={estiloPastilla} />
