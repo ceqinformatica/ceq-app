@@ -466,7 +466,8 @@ export const ARRIBA_CON_ELEGIDA = 58;
 
 /** En un marco angosto (celular parado) "Ver detalles" va debajo del nombre, para no cortarlo, y la barra ocupa más alto. */
 export const barraEnDosFilas = (anchoVista: number) => anchoVista < 480;
-export const reservaAbajo = (anchoVista: number) => (barraEnDosFilas(anchoVista) ? 116 : RESERVA_CONTROLES.abajo);
+/** Lo que tapan abajo los controles. Con un nombre largo o letra grande la barra es más alta: ahí cuenta lo que mide (más 8 de margen de cada lado). */
+export const reservaAbajo = (anchoVista: number, altoBarra = 0) => Math.max(barraEnDosFilas(anchoVista) ? 116 : RESERVA_CONTROLES.abajo, altoBarra ? altoBarra + 16 : 0);
 
 /** Lo que mide la leyenda completa de una materia elegida, con la letra normal; si no entra al lado de la lupa, va abreviada. */
 const ANCHO_LEYENDA = 222;

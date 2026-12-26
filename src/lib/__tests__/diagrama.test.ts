@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { armarDiagrama, CANTIDAD_TONOS, COLUMNAS_MAXIMAS, directasDe, leyendaAbreviada, pasosDe, ramaDeLinea, tonoDe, type Diagrama } from '../diagrama.ts';
+import { armarDiagrama, CANTIDAD_TONOS, COLUMNAS_MAXIMAS, directasDe, leyendaAbreviada, pasosDe, reservaAbajo, ramaDeLinea, tonoDe, type Diagrama } from '../diagrama.ts';
 import type { Materia, Prerrequisito } from '../progreso.ts';
 
 const m = (id: string, semestre: number): Materia => ({ id, nombre: id, semestre });
@@ -329,4 +329,11 @@ test('la leyenda de una materia elegida se abrevia con poco ancho o letra grande
   assert.equal(leyendaAbreviada(288, 1.3), true);
   assert.equal(leyendaAbreviada(328, 1.3), true);
   assert.equal(leyendaAbreviada(780, 1.3), false);
+});
+
+test('el lugar que se deja abajo crece con la barra, y nunca es menos que el de siempre', () => {
+  assert.equal(reservaAbajo(328), 116);
+  assert.equal(reservaAbajo(328, 90), 116);
+  assert.equal(reservaAbajo(328, 130), 146);
+  assert.equal(reservaAbajo(780), 64);
 });

@@ -90,7 +90,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
   const angosta = barraEnDosFilas(anchoMarco);
   const { fontScale } = useWindowDimensions();
   /** Con poco ancho o letra grande la leyenda va abreviada, para no meterse debajo de la lupa. */
-  const corta = leyendaAbreviada(anchoMarco, fontScale);
+  const corta = angosta && leyendaAbreviada(anchoMarco, fontScale);
   const pasos = useMemo(() => (elegida ? pasosDe(elegida, relaciones) : null), [elegida, relaciones]);
   /** Buscador por nombre (M19): null = cerrado. */
   const [consulta, setConsulta] = useState<string | null>(null);
@@ -105,6 +105,8 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
   const esc = useRef(new Animated.Value(1)).current;
   const pos = useRef({ x: 0, y: 0, s: 1 });
   const vista = useRef({ w: 0, h: 0, x: 0, y: 0 });
+  /** Alto real de la barra de la materia elegida (0 si no hay). */
+  const altoBarra = useRef(0);
   const marco = useRef<ComponentRef<typeof View>>(null);
   const [lista, setLista] = useState(false);
 
@@ -117,7 +119,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
     // Que el lienzo no se pierda de vista y que ninguna materia quede para siempre debajo de los
     // controles (M19): su borde puede correrse hasta dejar libre la columna de botones, la barra y la leyenda.
     const [x0, x1] = limitesEje(ancho, vista.current.w, MARGEN, 0, RESERVA.derecha);
-    const [y0, y1] = limitesEje(alto, vista.current.h, MARGEN, RESERVA.arriba, reservaAbajo(vista.current.w));
+    const [y0, y1] = limitesEje(alto, vista.current.h, MARGEN, RESERVA.arriba, reservaAbajo(vista.current.w, altoBarra.current));
     const nx = limitar(x, x0, x1);
     const ny = limitar(y, y0, elegidaRef.current ? Math.max(y1, ARRIBA_CON_ELEGIDA) : y1);
     pos.current = { x: nx, y: ny, s };
@@ -130,7 +132,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
   const ajustar = () => poner(MARGEN, RESERVA.arriba, escalaAjustada());
   /** Escala en que entra la carrera completa (ancho y alto): para ver todo de un vistazo. */
   const ajustarTodo = () => {
-    const entra = Math.min((vista.current.w - 2 * MARGEN - RESERVA.derecha) / medidas.current.ancho, (vista.current.h - 2 * MARGEN - RESERVA.arriba - reservaAbajo(vista.current.w)) / medidas.current.alto);
+    const entra = Math.min((vista.current.w - 2 * MARGEN - RESERVA.derecha) / medidas.current.ancho, (vista.current.h - 2 * MARGEN - RESERVA.arriba - reservaAbajo(vista.current.w, altoBarra.current)) / medidas.current.alto);
     const s = limitar(entra, MIN_ESCALA_TODO, MAX_ESCALA);
     // Si no entra todo en pantalla con una escala legible, acerca a lo que estás cursando (o a la materia elegida).
     const foco = elegidaRef.current ? diagrama.cajas.find((k) => k.id === elegidaRef.current) : diagrama.cajas.find((k) => estadoDe(k.id) === 'cursando');
@@ -147,7 +149,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
   const centrarEn = (c: CajaDiagrama, escala?: number) => {
     const s = escala ?? Math.max(pos.current.s, 0.6);
     const cx = (vista.current.w - RESERVA.derecha) / 2;
-    const cy = (RESERVA.arriba + vista.current.h - reservaAbajo(vista.current.w)) / 2;
+    const cy = (RESERVA.arriba + vista.current.h - reservaAbajo(vista.current.w, altoBarra.current)) / 2;
     poner(cx - (c.x + c.w / 2) * s, cy - (c.y + c.h / 2) * s, s);
   };
   /** Acercar y alejar con los botones: si hay una materia elegida, queda a la vista (M19). */
@@ -246,6 +248,14 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
       else poner(pos.current.x, pos.current.y, pos.current.s);
     }
   };
+  /** Cuando la barra cambia de alto (un nombre en más renglones), la elegida se vuelve a centrar en lo que queda libre. */
+  const alMedirBarra = (e: LayoutChangeEvent) => {
+    const antes = reservaAbajo(vista.current.w, altoBarra.current);
+    altoBarra.current = e.nativeEvent.layout.height;
+    const foco = elegidaRef.current ? cajaDe.get(elegidaRef.current) : null;
+    if (foco && reservaAbajo(vista.current.w, altoBarra.current) !== antes) centrarEn(foco, pos.current.s);
+  };
+  useEffect(() => { if (!elegida) altoBarra.current = 0; }, [elegida]);
   useEffect(() => { if (lista) ajustar(); }, [diagrama.ancho, diagrama.alto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Desde el buscador: la deja elegida y a la vista, con un tamaño que se lea. */
@@ -321,7 +331,13 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
     <Boton texto="Ver detalles" etiquetaLector={`Ver detalles de ${nombreDe.get(id) ?? 'la materia'}`} compacto onPress={() => setDetalle(id)} />
   );
 
-  const centro = () => ({ x: (vista.current.w - RESERVA.derecha) / 2, y: (RESERVA.arriba + vista.current.h - reservaAbajo(vista.current.w)) / 2 });
+  const botonQuitar = (
+    <Pressable onPress={() => setElegida(null)} accessibilityRole="button" accessibilityLabel="Quitar la selección" hitSlop={8} style={({ pressed }) => [est.zoomBoton, pressed && { opacity: 0.6 }]}>
+      <Ionicons name="close" size={18} color={colores.marino} />
+    </Pressable>
+  );
+
+  const centro = () => ({ x: (vista.current.w - RESERVA.derecha) / 2, y: (RESERVA.arriba + vista.current.h - reservaAbajo(vista.current.w, altoBarra.current)) / 2 });
   const gris = colores.textoTenue;
   const tonos = tonosDiagrama();
 
@@ -502,18 +518,24 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
         </View>
 
         {elegida && (
-          <View style={est.barra} pointerEvents="box-none">
+          <View style={est.barra} pointerEvents="box-none" onLayout={alMedirBarra}>
             <View style={est.barraFila} pointerEvents="box-none">
               <View style={{ flex: 1 }} accessible accessibilityLabel={`${nombreDe.get(elegida) ?? ''}, ${cajaDe.get(elegida)?.nivel}º nivel, ${nombreEstado(elegida)}`}>
-                <Text style={est.panelTitulo} numberOfLines={1}>{nombreDe.get(elegida)}</Text>
+                {/* El nombre entero: cortado, Laboratorio de Ingeniería Química I, II, III y IV se verían iguales. */}
+                <Text style={[est.panelTitulo, angosta && (nombreDe.get(elegida) ?? '').length > 22 && est.panelTituloLargo]} numberOfLines={3}>{nombreDe.get(elegida)}</Text>
                 <Text style={[est.panelSub, recursar.has(elegida) && { color: colores.rojo }]} numberOfLines={angosta ? 2 : 1}>{cajaDe.get(elegida)?.nivel}º nivel - {nombreEstado(elegida)}</Text>
               </View>
               {!angosta && botonDetalles(elegida)}
-              <Pressable onPress={() => setElegida(null)} accessibilityRole="button" accessibilityLabel="Quitar la selección" hitSlop={8} style={({ pressed }) => [est.zoomBoton, pressed && { opacity: 0.6 }]}>
-                <Ionicons name="close" size={18} color={colores.marino} />
-              </Pressable>
+              {!corta && botonQuitar}
             </View>
-            {angosta && botonDetalles(elegida)}
+            {/* Con la leyenda abreviada tampoco sobra lugar acá: la cruz va al lado del botón y el nombre usa todo el ancho. */}
+            {angosta && !corta && botonDetalles(elegida)}
+            {corta && (
+              <View style={est.barraFila}>
+                <View style={{ flex: 1 }}>{botonDetalles(elegida)}</View>
+                {botonQuitar}
+              </View>
+            )}
           </View>
         )}
       </View>
@@ -618,6 +640,7 @@ const est = crearEstilos(() => ({
   leyendaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   leyendaTexto: { fontFamily: fuentes.medium, fontSize: 11.5, color: colores.textoSuave },
   panelTitulo: { fontFamily: fuentes.bold, fontSize: 17, color: colores.texto },
+  panelTituloLargo: { fontSize: 15, lineHeight: 19 },
   panelSub: { fontFamily: fuentes.medium, fontSize: 13, color: colores.textoSuave, marginBottom: 4 },
   panelTexto: { fontFamily: fuentes.regular, fontSize: 14, lineHeight: 20, color: colores.texto },
   requisitoEstado: { fontFamily: fuentes.medium, fontSize: 12, color: colores.textoSuave },
