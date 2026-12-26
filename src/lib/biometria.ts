@@ -1,6 +1,7 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { leerConReintento } from './lectura-segura';
 import { clavesPin } from './pin';
 import { cuentaActual } from './pinGuardado';
 
@@ -39,12 +40,13 @@ export async function biometriaDisponible(): Promise<{ disponible: boolean; nomb
   return { disponible: hardware && registrada, nombre: rostro ? 'reconocimiento facial' : 'huella' };
 }
 
+/** Lanza el error si la preferencia está guardada y no se puede leer. */
 export async function biometriaActiva(): Promise<boolean> {
   if (Platform.OS === 'web') return false;
   const c = clave();
   if (!c) return false;
   await migrarLegado(c).catch(() => {});
-  return (await SecureStore.getItemAsync(c)) === '1';
+  return (await leerConReintento(() => SecureStore.getItemAsync(c))) === '1';
 }
 
 export async function verificarIdentidad(motivo = 'Desbloqueá Portal FCQ'): Promise<boolean> {

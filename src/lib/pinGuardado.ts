@@ -1,5 +1,7 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { leerConReintento } from './lectura-segura';
 import { clavesPin, crearRegistroPin, FALLOS_LIBRES, FALLOS_MAXIMOS, leerPinGuardado, nuevaSal, pinCoincide, problemaPin, segundosRestantes, type PinGuardado } from './pin';
 
 /**
@@ -37,13 +39,29 @@ const almacen = {
   borrar: (k: string) => (Platform.OS === 'web' ? Promise.resolve(globalThis.localStorage?.removeItem(k)) : SecureStore.deleteItemAsync(k)),
 };
 
+/**
+ * Marca, fuera del almacenamiento cifrado, de que la cuenta puso un PIN (solo
+ * eso: no dice nada del PIN). El sistema puede borrar un dato cifrado que ya no
+ * logra descifrar; sin la marca eso parecía "sin PIN" y la app se abría sola.
+ * Android no la copia a otro equipo (allowBackup: false) y se va al desinstalar.
+ */
+const marca = {
+  clave: (c: { pin: string }) => `ceq.conPin.${c.pin}`,
+  puesta: (c: { pin: string }) => AsyncStorage.getItem(marca.clave(c)).then((v) => v === '1', () => false),
+  poner: (c: { pin: string }) => AsyncStorage.setItem(marca.clave(c), '1').catch(() => {}),
+  sacar: (c: { pin: string }) => AsyncStorage.removeItem(marca.clave(c)).catch(() => {}),
+};
+/** Sube al guardar o borrar un PIN: una lectura que empezó antes no vuelve a poner la marca. */
+let cambios = 0;
+
 interface Intentos { fallos: number; ultimo: number | null }
 
 /** El PIN guardado antes de que fuera por cuenta pasa a la primera cuenta que entra. */
 async function migrarLegado(c: { pin: string; intentos: string }) {
   const viejo = await almacen.get(LEGADO).catch(() => null);
   if (!viejo) return;
-  if (!(await almacen.get(c.pin).catch(() => null))) {
+  // Si el de la cuenta no se puede leer, no se pisa: se prueba otra vez la próxima.
+  if (!(await almacen.get(c.pin))) {
     await almacen.set(c.pin, viejo);
     const i = await almacen.get(LEGADO_INTENTOS).catch(() => null);
     if (i) await almacen.set(c.intentos, i);
@@ -62,20 +80,35 @@ async function leerIntentos(): Promise<Intentos> {
   }
 }
 
+/** null si la cuenta no tiene PIN. Si lo tiene pero no se puede leer (o el sistema lo perdió), lanza un error. */
 async function leerPin(): Promise<PinGuardado | null> {
   const c = clavesPin(cuenta);
   if (!c) return null;
   await migrarLegado(c).catch(() => {});
-  return leerPinGuardado(await almacen.get(c.pin).catch(() => null));
+  const antes = cambios;
+  const guardado = leerPinGuardado(await leerConReintento(() => almacen.get(c.pin)));
+  const marcada = await marca.puesta(c);
+  if (antes !== cambios) return guardado;
+  if (guardado && !marcada) await marca.poner(c);
+  if (!guardado && marcada) throw new Error('pin-perdido');
+  return guardado;
 }
 
-/** Cantidad de números del PIN guardado, o null si no hay PIN. */
+/** Cantidad de números del PIN guardado, o null si no hay PIN. Lanza el error si hay uno y no se puede leer. */
 export async function largoPin(): Promise<number | null> {
   return (await leerPin())?.largo ?? null;
 }
 
+/**
+ * Si la cuenta tiene PIN en este dispositivo. Un PIN que no se puede leer
+ * cuenta como activo: antes se tomaba como "sin PIN" y la app se abría sola.
+ */
 export async function pinActivo(): Promise<boolean> {
-  return (await leerPin()) != null;
+  try {
+    return (await leerPin()) != null;
+  } catch {
+    return true;
+  }
 }
 
 /** Guarda un PIN nuevo (reemplaza el anterior). Devuelve el motivo si no sirve. */
@@ -83,7 +116,9 @@ export async function guardarPin(pin: string): Promise<string | null> {
   const problema = problemaPin(pin);
   if (problema) return problema;
   const c = claves();
+  cambios++;
   await almacen.set(c.pin, JSON.stringify(crearRegistroPin(pin, nuevaSal())));
+  await marca.poner(c);
   await almacen.borrar(c.intentos);
   return null;
 }
@@ -92,8 +127,13 @@ export async function guardarPin(pin: string): Promise<string | null> {
 export async function borrarPin(): Promise<void> {
   const c = clavesPin(cuenta);
   if (!c) return;
+  cambios++;
+  await marca.sacar(c);
   await almacen.borrar(c.pin);
   await almacen.borrar(c.intentos);
+  // Por si una lectura que empezó en el medio la volvió a poner.
+  cambios++;
+  await marca.sacar(c);
 }
 
 export type ResultadoPin =

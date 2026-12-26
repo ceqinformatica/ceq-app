@@ -15,8 +15,11 @@ import { TecladoPin } from './TecladoPin';
 import { LogoAcceso } from './LogoAcceso';
 import { Boton, Mensaje } from './ui';
 
-/** sinBio: la huella está activa pero el celular ya no tiene huella ni bloqueo de pantalla (N-C2). */
-interface Metodos { bio: boolean; nombreBio: string; largo: number | null; sinBio?: boolean }
+/**
+ * sinBio: la huella está activa pero el celular ya no tiene huella ni bloqueo de pantalla (N-C2).
+ * ilegible: hay un PIN guardado y el dispositivo no lo pudo leer.
+ */
+interface Metodos { bio: boolean; nombreBio: string; largo: number | null; sinBio?: boolean; ilegible?: boolean }
 
 /** 'pin': pantalla normal. 'recuperar': "¿Olvidaste tu PIN?". 'nuevo'/'confirmar': elegir el PIN nuevo. */
 type Vista = 'pin' | 'recuperar' | 'nuevo' | 'confirmar';
@@ -52,25 +55,36 @@ export function Bloqueo() {
     if (!(await desbloquear())) setError('No se pudo verificar. Probá de nuevo.');
   }, [desbloquear]);
 
-  useEffect(() => {
-    (async () => {
-      const [bio, d, largo, seg] = await Promise.all([
-        biometriaActiva().catch(() => false),
-        biometriaDisponible().catch(() => ({ disponible: false, nombre: 'huella' })),
-        largoPin().catch(() => null),
-        esperaPin().catch(() => 0),
-      ]);
-      // Si la huella se borró del dispositivo pero hay PIN, se usa solo el PIN.
-      const usarBio = bio && (d.disponible || largo == null);
-      // Solo huella y el celular ya no la tiene (por ejemplo, se quitó el
-      // bloqueo de pantalla): no hay cómo desbloquear con ella, se ofrece
-      // confirmar la cuenta.
-      const sinBio = usarBio && largo == null && !d.disponible;
-      setMetodos({ bio: usarBio, nombreBio: d.nombre, largo, sinBio });
-      setEspera(seg);
-      if (usarBio && !sinBio) conBiometria();
-    })();
+  const cargarMetodos = useCallback(async () => {
+    const [bio, d, leido, seg] = await Promise.all([
+      biometriaActiva().catch(() => true),
+      biometriaDisponible().catch(() => ({ disponible: false, nombre: 'huella' })),
+      largoPin().catch(() => 'ilegible' as const),
+      esperaPin().catch(() => 0),
+    ]);
+    // Si la huella se borró del dispositivo pero hay PIN, se usa solo el PIN.
+    const ilegible = leido === 'ilegible';
+    const largo = leido === 'ilegible' ? null : leido;
+    const usarBio = bio && (d.disponible || (largo == null && !ilegible));
+    // Solo huella y el celular ya no la tiene (por ejemplo, se quitó el
+    // bloqueo de pantalla): no hay cómo desbloquear con ella, se ofrece
+    // confirmar la cuenta.
+    const sinBio = usarBio && largo == null && !d.disponible;
+    setMetodos({ bio: usarBio, nombreBio: d.nombre, largo, sinBio, ilegible });
+    setEspera(seg);
+    if (usarBio && !sinBio) conBiometria();
   }, [conBiometria]);
+
+  useEffect(() => {
+    cargarMetodos();
+  }, [cargarMetodos]);
+
+  // El PIN no se pudo leer: se prueba otra vez, y si sigue igual se avisa.
+  const releerPin = async () => {
+    setComprobando(true);
+    setError(null);
+    await cargarMetodos().finally(() => setComprobando(false));
+  };
 
   // Cuenta regresiva mientras hay que esperar por muchos intentos fallidos.
   useEffect(() => {
@@ -209,6 +223,8 @@ export function Bloqueo() {
       ? metodos?.bio
         ? `Escribí tu PIN o usá tu ${metodos.nombreBio}.`
         : 'Escribí tu PIN para entrar.'
+      : metodos?.ilegible
+        ? 'No pudimos leer tu PIN en este dispositivo. Probá de nuevo o confirmá tu cuenta para crear otro.'
       : metodos?.sinBio
         ? `No encontramos ${metodos.nombreBio === 'reconocimiento facial' ? 'tu rostro' : 'tu huella'} registrad${metodos.nombreBio === 'reconocimiento facial' ? 'o' : 'a'} en el celular. Probá desbloquear con el código de tu celular o confirmá tu cuenta.`
         : 'Usá tu huella o tu rostro para entrar.';
@@ -216,8 +232,9 @@ export function Bloqueo() {
   const pie = (
         <View style={est.abajo}>
           <Mensaje texto={error} forma="linea" />
-          {metodos && !conPinActivo && <Boton texto="Desbloquear" onPress={conBiometria} />}
-          {metodos?.sinBio && !conPinActivo && <Boton texto="Confirmar mi cuenta" icono="key-outline" onPress={() => { setError(null); setVista('recuperar'); }} />}
+          {metodos && !conPinActivo && (!metodos.ilegible || metodos.bio) && <Boton texto="Desbloquear" onPress={conBiometria} />}
+          {metodos?.ilegible && <Boton texto="Probar de nuevo" icono="refresh" variante={metodos.bio ? 'secundario' : 'primario'} onPress={releerPin} cargando={comprobando} />}
+          {(metodos?.sinBio || metodos?.ilegible) && !conPinActivo && <Boton texto="Confirmar mi cuenta" icono="key-outline" onPress={() => { setError(null); setVista('recuperar'); }} />}
           {conPinActivo && bloqueoTotal && <Boton texto="Crear un PIN nuevo" onPress={() => { setError(null); setVista('recuperar'); }} />}
           {conPinActivo && !bloqueoTotal && (
             <Boton texto="¿Olvidaste tu PIN?" icono="key-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={() => { setError(null); setVista('recuperar'); }} />
@@ -260,7 +277,7 @@ export function Bloqueo() {
             </>
           )}
 
-          {metodos && !metodos.sinBio && (!conPinActivo || (bloqueoTotal && metodos.bio)) && (
+          {metodos && !metodos.sinBio && (!metodos.ilegible || metodos.bio) && (!conPinActivo || (bloqueoTotal && metodos.bio)) && (
             <Pressable
               onPress={conBiometria}
               accessibilityRole="button"
