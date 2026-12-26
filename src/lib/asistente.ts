@@ -45,6 +45,27 @@ export function validarPregunta(texto: string): string | null {
 /** La función contestó con su mensaje fijo de "no está en los textos" (MENSAJE_NO_ENCONTRADO en supabase/functions/preguntar-reglamento/validar.ts). */
 export const esNoEncontrado = (respuesta: string | null): boolean => /^No encontré eso en los reglamentos cargados\b/.test(respuesta ?? '');
 
+const NO_ENCONTRADO = 'No encontré eso en los reglamentos cargados. Consultalo en Secretaría Académica o escribile al CEQ.';
+const TEXTOS = '(?:reglamentos?|textos?|pasajes?|documentos?|guía|fuentes?)';
+/** "No encontré información sobre… en los reglamentos", "Los textos no mencionan…". "No hay justificativo válido" es una regla, no un "no encontré". */
+const SIN_RESPUESTA = [
+  new RegExp(`^(?:lo siento,? |perdón,? )?no (?:encontré|encuentro|hallé|pude encontrar|logré encontrar) .*\\b${TEXTOS}\\b`, 'i'),
+  new RegExp(`^(?:lo siento,? |perdón,? )?no (?:hay|tengo|figura|aparece|existe)\\w* (?:ninguna |nada de )?(?:información|datos|detalles|referencias?|nada|eso)\\b.*\\b${TEXTOS}\\b`, 'i'),
+  new RegExp(`^(?:los|las|el|la|en los|en las|en el|en la) (?:\\w+ )?${TEXTOS}\\b(?: \\w+){0,3} no (?:se )?(?:mencionan?|dicen?|incluyen?|contienen?|especifican?|aclaran?|indican?|hablan?|figura|aparece|hay|encontré)\\b`, 'i'),
+];
+const CIERRE_REPETIDO = /\s*Eso no figura en los textos cargados, confirmalo en Secretaría Académica\.?\s*$/i;
+
+/**
+ * Si la IA arranca diciendo que no lo encontró, se dice eso una sola vez: lo que sigue son artículos de otra cosa. Si el "no
+ * figura" ya está dicho en el medio, se saca el cierre que lo repite. "No lo encontré, pero…" se deja: después viene algo útil.
+ */
+export function limpiarRespuesta(respuesta: string): string {
+  const oraciones = respuesta.split(/(?<=[.!?](?:\s*\[[\d,;y ]+\]\.?)*)\s+(?=[\p{Lu}¿¡])|\n+/u).map((x) => x.trim()).filter(Boolean);
+  const dice = (o: string) => { const t = o.replace(/\s*\[[\d,;y ]+\]/g, ''); return SIN_RESPUESTA.some((r) => r.test(t)) && !/\b(?:pero|aunque|sin embargo|sí)\b/i.test(t); };
+  if (oraciones[0] && dice(oraciones[0])) return NO_ENCONTRADO;
+  return CIERRE_REPETIDO.test(respuesta) && oraciones.slice(0, -1).some(dice) ? respuesta.replace(CIERRE_REPETIDO, '') : respuesta;
+}
+
 /** Lo que se le dice a quien preguntó cuando no hay respuesta. */
 export function mensajeSinRespuesta(estado: Exclude<RespuestaAsistente['estado'], 'ok'>, avisoDelPanel?: string | null): { titulo: string; texto: string } {
   switch (estado) {
@@ -107,8 +128,8 @@ export function leerRespuesta(crudo: unknown): RespuestaAsistente | null {
       })
     : [];
   if (c.estado === 'ok') {
-    const respuesta = typeof c.respuesta === 'string' && c.respuesta.trim() ? c.respuesta.trim() : null;
-    return { estado: 'ok', modo: respuesta && c.modo === 'ia' ? 'ia' : 'extractos', respuesta, fuentes };
+    const respuesta = typeof c.respuesta === 'string' && c.respuesta.trim() ? limpiarRespuesta(c.respuesta.trim()) : null;
+    return { estado: 'ok', modo: respuesta && c.modo === 'ia' ? 'ia' : 'extractos', respuesta, fuentes: esNoEncontrado(respuesta) ? [] : fuentes };
   }
   if (c.estado === 'sin_resultados' || c.estado === 'desactivado' || c.estado === 'limite_usuario' || c.estado === 'limite_total') {
     return { estado: c.estado, fuentes: [] };

@@ -1,6 +1,7 @@
 /**
  * Genera src/lib/curie-palabras.ts: las palabras del español que existen y están a un error de tipeo de algo que Curie
- * conoce. Hay que volver a correrlo si cambia el LEXICO, `corregir` o los nombres de las materias.
+ * conoce. Hay que volver a correrlo si cambia el LEXICO, `corregir` o los nombres de las materias, o el vocabulario de
+ * curie-tecleo.ts.
  *
  *   python3 -m pip install wordfreq==3.1.1
  *   node scripts/curie-palabras.mjs
@@ -10,12 +11,13 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { corregir, errores, IDEAS, sinTildes, topeNombre } from '../src/lib/curie-entender.ts';
+import { corregirPregunta } from '../src/lib/curie-tecleo.ts';
 import { PALABRAS_REALES } from '../src/lib/curie-palabras.ts';
 
 /** Frecuencia mínima (escala Zipf de wordfreq). Más bajo suma palabras raras y también errores de tipeo. */
 const MINIMO = 2.5;
 /** Errores de tipeo tan comunes que wordfreq los cuenta como palabras: se tienen que corregir. Revisadas a mano una por una. */
-const SON_ERRORES = new Set('agora bein cuado cundo desarollo devo essa esso estoi hize jajaj jajja qual quando samana todxs vien'.split(' '));
+const SON_ERRORES = new Set('agora alquien bein conciente cuado cundo depues desarollo devo empeza empieze empiezen entoces entonce essa esso estoi firm guien hize jajaj jajja norm ocaciones pasao poque present program qual quando quen quier samana special teni tien tine tinen todxs vien'.split(' '));
 
 const PYTHON = `
 import json, re, wordfreq
@@ -39,6 +41,8 @@ PALABRAS_REALES.clear();
 const seParece = (w) => {
   const c = corregir(w);
   if (c && c !== w && !IDEAS.get(c).has('general')) return true;
+  // Lo mismo para las preguntas de reglamento: "pasarme" no es "pásame" ni "copio", "copia".
+  if (corregirPregunta(w).cambio) return true;
   const tope = topeNombre(w.length);
   return [...nombres].some((n) => w !== `${n}s` && w !== `${n}es` && !n.startsWith(w) && errores(w, n, tope) <= tope);
 };
