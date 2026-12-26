@@ -1,5 +1,6 @@
 import { Text, View } from 'react-native';
 import { colores, crearEstilos, espacio, fondos, fuentes } from '../tema';
+import { FlechaRama } from './FlechaRama';
 import { Hoja, IconoFila, s, Tarjeta, type NombreIcono } from './ui';
 
 /** Una materia de la lista, ya con lo que se dice de ella. */
@@ -19,10 +20,10 @@ export interface GrupoDetalle { nivel: number; filas: FilaDetalle[] }
  * cuáles habilita, solo las directas, cada parte por nivel y con los mismos
  * colores con que se marcan en el diagrama.
  */
-export function HojaDetalles({ visible, nombre, sub, detalles, colorAntes, colorDespues, onCerrar }: {
+export function HojaDetalles({ visible, nombre, sub, detalles, color, onCerrar }: {
   visible: boolean; nombre: string; sub: string;
   detalles: { antes: GrupoDetalle[]; despues: GrupoDetalle[]; previas: number; sinAprobar: number } | null;
-  colorAntes: string; colorDespues: string; onCerrar: () => void;
+  color: string; onCerrar: () => void;
 }) {
   return (
     <Hoja visible={visible} titulo={nombre} onCerrar={onCerrar}>
@@ -31,13 +32,15 @@ export function HojaDetalles({ visible, nombre, sub, detalles, colorAntes, color
           <Text style={est.sub}>{sub}</Text>
           <Parte
             titulo="Necesitás antes"
-            color={colorAntes}
+            lado="antes"
+            color={color}
             resumen={detalles.previas === 0 ? 'Nada: no tiene correlativas.' : detalles.previas === 1 ? (detalles.sinAprobar ? 'Te falta aprobarla.' : 'Ya la aprobaste.') : detalles.sinAprobar ? `Te falta aprobar ${detalles.sinAprobar} de ${detalles.previas}.` : 'Ya las aprobaste todas.'}
             grupos={detalles.antes}
           />
           <Parte
             titulo="Te habilita"
-            color={colorDespues}
+            lado="despues"
+            color={color}
             resumen={detalles.despues.length === 0 ? 'Ninguna materia la pide.' : null}
             grupos={detalles.despues}
           />
@@ -47,11 +50,11 @@ export function HojaDetalles({ visible, nombre, sub, detalles, colorAntes, color
   );
 }
 
-function Parte({ titulo, color, resumen, grupos }: { titulo: string; color: string; resumen: string | null; grupos: GrupoDetalle[] }) {
+function Parte({ titulo, lado, color, resumen, grupos }: { titulo: string; lado: 'antes' | 'despues'; color: string; resumen: string | null; grupos: GrupoDetalle[] }) {
   return (
     <View style={{ marginBottom: espacio.m }}>
       <View style={est.titulo}>
-        <View style={[est.punto, { backgroundColor: color }]} />
+        <FlechaRama lado={lado} color={color} alto={20} />
         <Text style={est.tituloTexto} accessibilityRole="header">{titulo}</Text>
       </View>
       {resumen && <Text style={est.resumen}>{resumen}</Text>}
@@ -88,7 +91,6 @@ function Niveles({ grupos }: { grupos: GrupoDetalle[] }) {
 const est = crearEstilos(() => ({
   sub: { fontFamily: fuentes.medium, fontSize: 14, color: colores.textoSuave, textAlign: 'center', marginBottom: espacio.l },
   titulo: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.xs },
-  punto: { width: 12, height: 12, borderRadius: 6 },
   tituloTexto: { flexShrink: 1, fontFamily: fuentes.bold, fontSize: 18, letterSpacing: -0.4, color: colores.texto },
   resumen: { fontFamily: fuentes.regular, fontSize: 14, lineHeight: 20, color: colores.textoSuave, marginBottom: espacio.xs },
   tarjeta: { paddingVertical: espacio.s, marginTop: espacio.xs },

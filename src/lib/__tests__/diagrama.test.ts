@@ -287,8 +287,8 @@ test('tonos: los pasos son los del camino más corto, y una directa siempre es d
   assert.equal(ramaDeLinea({ desde: 'c', hacia: 'd' }, 'a', pa), null);
   assert.deepEqual(ramaDeLinea({ desde: 'a', hacia: 'b' }, 'd', pasosDe('d', sinCiclo)), null);
   assert.deepEqual(ramaDeLinea({ desde: 'b', hacia: 'c' }, 'd', pasosDe('d', sinCiclo)), { lado: 'antes', pasos: 2 });
-  assert.deepEqual([1, 2, 3, 4, 5, 9].map(tonoDe), [0, 1, 2, 3, 3, 3]);
-  assert.equal(CANTIDAD_TONOS, 4);
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(tonoDe), [0, 1, 2, 2, 2, 2]);
+  assert.equal(CANTIDAD_TONOS, 3);
 });
 
 test('tonos en los 14 planes: el más fuerte son exactamente las directas, y cada materia viene de una del paso anterior', () => {
@@ -321,12 +321,12 @@ test('tonos: los ejemplos de Josie (Termodinámica II y Laboratorio III)', () =>
   for (const n of ['Operaciones Unitarias II', 'Laboratorio de Ingeniería Química II']) assert.equal(termo.get(id(n)), 2, n);
   const lab = pasosDe(id('Laboratorio de Ingeniería Química III'), rel).antes;
   assert.equal(lab.get(id('Laboratorio de Ingeniería Química II')), 1);
-  assert.ok(tonoDe(lab.get(id('Cálculo I'))!) === CANTIDAD_TONOS - 1, 'Cálculo I lleva el tono más suave');
+  assert.ok(tonoDe(lab.get(id('Cálculo I'))!) === CANTIDAD_TONOS - 1, 'Cálculo I lleva el tono más claro');
 });
 
-test('la leyenda de tonos se abrevia con poco ancho o letra grande', () => {
+test('la leyenda de una materia elegida se abrevia con poco ancho o letra grande', () => {
   assert.equal(leyendaAbreviada(328, 1), false);
-  assert.equal(leyendaAbreviada(288, 1), true);
+  assert.equal(leyendaAbreviada(288, 1.3), true);
   assert.equal(leyendaAbreviada(328, 1.3), true);
   assert.equal(leyendaAbreviada(780, 1.3), false);
 });

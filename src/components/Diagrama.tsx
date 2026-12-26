@@ -3,13 +3,14 @@ import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from '
 import { Animated, Keyboard, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
-import { ALTO_PUNTA, armarDiagrama, barraEnDosFilas, buscarMaterias, CANTIDAD_TONOS, detallesDe, leyendaAbreviada, limitesEje, pasosDe, ramaDeLinea, reservaAbajo, RESERVA_CONTROLES as RESERVA, TOPE_ARRIBA, tonoDe, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
+import { ALTO_PUNTA, ARRIBA_CON_ELEGIDA, armarDiagrama, barraEnDosFilas, buscarMaterias, detallesDe, leyendaAbreviada, limitesEje, pasosDe, ramaDeLinea, reservaAbajo, RESERVA_CONTROLES as RESERVA, tonoDe, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import { materiasParaRecursar } from '../lib/finales';
 import { requisitosFaltantes } from '../lib/progreso';
-import { colores, coloresEstado, crearEstilos, espacio, fondos, fuentes, radio, sombras, tonosRama, type TonoRama } from '../tema';
+import { colores, coloresEstado, crearEstilos, espacio, fondos, fuentes, radio, sombras, tonosDiagrama } from '../tema';
 import type { EstadoVisual } from './academico';
 import { HojaDetalles, type FilaDetalle, type GrupoDetalle } from './DetallesMateria';
+import { FlechaRama } from './FlechaRama';
 import { movimientoReducido, vibrar, CURVA_SALIDA } from './movimiento';
 import { Boton, type NombreIcono } from './ui';
 
@@ -40,14 +41,14 @@ const limitar = (n: number, min: number, max: number) => Math.min(max, Math.max(
 /**
  * Lienzo con todas las materias de la carrera y sus correlativas, que ocupa
  * toda la pantalla disponible. Se arrastra con un dedo y se acerca o aleja con
- * pellizco (o con los botones + y −). Al tocar una materia se marca su cadena:
- * en celeste lo que pide y en naranja lo que habilita. Las directas van en el
- * tono más fuerte y el resto más suave, según a cuántos pasos están. Abajo
- * aparece una barra con "Ver detalles", que dice las directas en palabras, por
+ * pellizco (o con los botones + y −). Al tocar una materia se marca su cadena,
+ * con una flecha hacia arriba en lo que pide y hacia abajo en lo que habilita.
+ * Las directas van en el celeste más fuerte y el resto más claro, según a
+ * cuántos pasos están. Abajo aparece una barra con "Ver detalles", que dice las directas en palabras, por
  * nivel.
  */
-/** Hasta cuánto crece la leyenda con la letra grande del celular (los mismos pasos están escritos en cada caja). */
-const LETRA_LEYENDA = 1.4;
+/** Lo que se ensancha una caja marcada para que entre la flecha sin tapar el nombre (los pasillos de las líneas empiezan a 14). */
+const ANCHO_FLECHA = 13;
 /** Un dedo que se movió menos que esto cuenta como toque. */
 const MOVIMIENTO_TOQUE = 10;
 
@@ -88,8 +89,8 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
   /** Pantalla angosta: la barra de la materia elegida va en dos filas. */
   const angosta = barraEnDosFilas(anchoMarco);
   const { fontScale } = useWindowDimensions();
-  /** Con poco ancho o letra grande la leyenda de tonos va abreviada, para no meterse debajo de la lupa. */
-  const leyendaCorta = leyendaAbreviada(anchoMarco, fontScale);
+  /** Con poco ancho o letra grande la leyenda va abreviada, para no meterse debajo de la lupa. */
+  const corta = leyendaAbreviada(anchoMarco, fontScale);
   const pasos = useMemo(() => (elegida ? pasosDe(elegida, relaciones) : null), [elegida, relaciones]);
   /** Buscador por nombre (M19): null = cerrado. */
   const [consulta, setConsulta] = useState<string | null>(null);
@@ -118,7 +119,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
     const [x0, x1] = limitesEje(ancho, vista.current.w, MARGEN, 0, RESERVA.derecha);
     const [y0, y1] = limitesEje(alto, vista.current.h, MARGEN, RESERVA.arriba, reservaAbajo(vista.current.w));
     const nx = limitar(x, x0, x1);
-    const ny = limitar(y, y0, Math.max(y1, TOPE_ARRIBA));
+    const ny = limitar(y, y0, elegidaRef.current ? Math.max(y1, ARRIBA_CON_ELEGIDA) : y1);
     pos.current = { x: nx, y: ny, s };
     tx.setValue(nx);
     ty.setValue(ny);
@@ -134,7 +135,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
     // Si no entra todo en pantalla con una escala legible, acerca a lo que estás cursando (o a la materia elegida).
     const foco = elegidaRef.current ? diagrama.cajas.find((k) => k.id === elegidaRef.current) : diagrama.cajas.find((k) => estadoDe(k.id) === 'cursando');
     if (entra < MIN_ESCALA_TODO && foco) centrarEn(foco, s);
-    else poner(MARGEN, elegidaRef.current ? TOPE_ARRIBA : RESERVA.arriba, s);
+    else poner(MARGEN, elegidaRef.current ? ARRIBA_CON_ELEGIDA : RESERVA.arriba, s);
   };
   /** Acerca o aleja alrededor de un punto del marco. */
   const zoomEn = (px: number, py: number, nueva: number) => {
@@ -322,7 +323,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
 
   const centro = () => ({ x: (vista.current.w - RESERVA.derecha) / 2, y: (RESERVA.arriba + vista.current.h - reservaAbajo(vista.current.w)) / 2 });
   const gris = colores.textoTenue;
-  const tonos = tonosRama();
+  const tonos = tonosDiagrama();
 
   const punto = (color: string, texto: string, estiloPunto?: object) => (
     <View style={est.leyendaItem}>
@@ -331,15 +332,10 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
     </View>
   );
 
-  /** Una fila de la leyenda: de la directa (el tono más fuerte) a lo que está más lejos. */
-  const filaTonos = (texto: string, corto: string, lista: TonoRama[]) => (
-    <View style={est.leyendaFila} accessible accessibilityLabel={`${texto}: el tono más fuerte es directa, después 2 pasos, 3 pasos y ${CANTIDAD_TONOS} o más`}>
-      <Text style={[est.leyendaTexto, { minWidth: (leyendaCorta ? 46 : 90) * Math.min(fontScale, LETRA_LEYENDA) }]} maxFontSizeMultiplier={LETRA_LEYENDA} numberOfLines={1}>{leyendaCorta ? corto : texto}</Text>
-      {lista.map((t, i) => (
-        <View key={i} style={[est.leyendaTono, { backgroundColor: t.fondo, borderColor: i === CANTIDAD_TONOS - 1 ? lista[1].fondo : t.fondo }]}>
-          <Text style={[est.leyendaTonoTexto, { color: t.texto }]} maxFontSizeMultiplier={LETRA_LEYENDA}>{i === 0 && !leyendaCorta ? 'Directa' : i === CANTIDAD_TONOS - 1 ? `${i + 1}+` : i + 1}</Text>
-        </View>
-      ))}
+  const flecha = (lado: 'antes' | 'despues', texto: string) => (
+    <View style={est.leyendaItem}>
+      <FlechaRama lado={lado} color={tonos[0].fondo} alto={14} />
+      <Text style={est.leyendaTexto}>{texto}</Text>
     </View>
   );
 
@@ -360,7 +356,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
               <Linea
                 key={`${l.desde}>${l.hacia}`}
                 l={l}
-                color={rama ? tonos[rama.lado][tonoDe(rama.pasos)].linea : gris}
+                color={rama ? tonos[tonoDe(rama.pasos)].linea : gris}
                 grosor={!rama ? 1.4 : rama.pasos === 1 ? 3.5 : 2.5}
                 opacidad={pasos && !rama ? 0.45 : 1}
               />
@@ -370,17 +366,17 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
                 <Text style={est.nivelTexto}>{n.nivel}</Text>
               </View>
             ))}
-            {diagrama.cajas.map((c) => c.id === elegida ? <ResplandorElegida key={`res-${c.id}`} caja={c} color={tonos.antes[0].fondo} /> : null)}
+            {diagrama.cajas.map((c) => c.id === elegida ? <ResplandorElegida key={`res-${c.id}`} caja={c} color={tonos[0].fondo} /> : null)}
             {diagrama.cajas.map((c) => {
               const estado = estadoDe(c.id);
               const foco = c.id === elegida;
               const rama = foco ? null : ramaDe(c.id);
-              const tono = rama && tonos[rama.lado][tonoDe(rama.pasos)];
+              const tono = rama && tonos[tonoDe(rama.pasos)];
               const apagada = !!pasos && !rama && !foco;
               const ce = coloresEstado[estado];
               const aprobada = estado === 'aprobada';
               // Con una materia elegida, su cadena toma el color de su lado y el tono de los pasos (el ícono sigue mostrando su estado).
-              const texto: TextStyle = { color: tono ? tono.texto : aprobada ? colores.blanco : estado === 'pendiente' ? colores.texto : ce.texto };
+              const texto: TextStyle = { color: tono ? tono.texto : apagada && aprobada ? colores.textoTenue : aprobada ? colores.blanco : estado === 'pendiente' ? colores.texto : ce.texto };
               const confundible = c.optativa && (estado === 'pendiente' || estado === 'bloqueada');
               return (
                 <View
@@ -402,11 +398,10 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
                     estado === 'bloqueada' && { backgroundColor: fondos.grisFondo },
                     // Una optativa sin cursar se ve violeta, para no confundirla con una materia obligatoria que te falta.
                     confundible && { backgroundColor: fondos.optativaFondo, borderWidth: 2.5, borderColor: colores.optativa, borderStyle: 'dashed' },
-                    // Lo que no es de la cadena queda en gris: el celeste de una aprobada, apagado, se confundiría con un tono suave.
-                    apagada && aprobada && { backgroundColor: colores.textoTenue },
-                    // El tono más suave lleva borde: sin él se perdería contra el fondo.
-                    tono && rama && { backgroundColor: tono.fondo, borderStyle: 'solid', borderWidth: tonoDe(rama.pasos) === CANTIDAD_TONOS - 1 ? 2 : 0, borderColor: tonos[rama.lado][1].fondo },
-                    foco && { borderWidth: 4, borderStyle: 'solid', borderColor: colores.marino, backgroundColor: fondos.superficieBlanca, shadowColor: tonos.antes[0].fondo, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 10 },
+                    // Lo que no es de la cadena queda en gris: el celeste de una aprobada, apagado, se confundiría con un tono claro.
+                    apagada && aprobada && { backgroundColor: fondos.grisFondo },
+                    tono && { backgroundColor: tono.fondo, borderWidth: 0, width: c.w + ANCHO_FLECHA, paddingLeft: 6, paddingRight: 9 + ANCHO_FLECHA },
+                    foco && { borderWidth: 4, borderStyle: 'solid', borderColor: colores.marino, backgroundColor: fondos.superficieBlanca, shadowColor: tonos[0].fondo, shadowOpacity: 0.55, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 10 },
                   ]}
                 >
                   {c.optativa && (
@@ -415,13 +410,12 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
                       <Text style={est.chipOptTexto}>Optativa</Text>
                     </View>
                   )}
-                  {/* Los pasos también van escritos: el tono solo no alcanza para quien no distingue bien los colores. */}
-                  {rama && rama.pasos > 1 && (
-                    <View style={[est.chipPasos, { borderColor: tonos[rama.lado][0].fondo }]} pointerEvents="none">
-                      <Text style={est.chipPasosTexto}>{rama.pasos} pasos</Text>
+                  {rama && tono && (
+                    <View style={est.cajaFlecha} pointerEvents="none">
+                      <FlechaRama lado={rama.lado} color={tono.texto} alto={24} />
                     </View>
                   )}
-                  <Ionicons name={recursar.has(c.id) ? 'refresh' : ICONOS[estado]} size={17} color={tono ? tono.texto : aprobada && !foco ? colores.blanco : estado === 'bloqueada' && !foco ? (confundible ? colores.textoSuave : colores.textoTenue) : colores.marino} style={{ marginRight: 6 }} />
+                  <Ionicons name={recursar.has(c.id) ? 'refresh' : ICONOS[estado]} size={17} color={tono ? tono.texto : apagada && aprobada ? colores.textoTenue : aprobada && !foco ? colores.blanco : estado === 'bloqueada' && !foco ? (confundible ? colores.textoSuave : colores.textoTenue) : colores.marino} style={{ marginRight: 6 }} />
                   <Text style={[est.cajaTexto, (tono || aprobada) && !foco && { fontFamily: fuentes.bold }, foco ? { color: colores.texto } : texto, estado === 'bloqueada' && !foco && !tono && { color: confundible ? colores.textoSuave : colores.textoTenue }]} numberOfLines={3}>
                     {nombreDe.get(c.id)}
                   </Text>
@@ -432,11 +426,18 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
         </View>
 
         {/* Leyenda chiquita sobre el lienzo: no ocupa lugar aparte. */}
-        {consulta == null && <View style={[est.leyenda, !!pasos && est.leyendaRamas]} pointerEvents="none">
+        {consulta == null && <View style={[est.leyenda, !!pasos && { flexDirection: 'column', alignItems: 'flex-start', gap: 3 }, anchoMarco > 0 && { maxWidth: anchoMarco - RESERVA.derecha - espacio.s }]} pointerEvents="none">
           {pasos ? (
             <>
-              {filaTonos('Necesitás antes', 'Antes', tonos.antes)}
-              {filaTonos('Te habilita', 'Habilita', tonos.despues)}
+              <View style={est.leyendaFila}>
+                {flecha('antes', corta ? 'Antes' : 'Necesitás antes')}
+                {flecha('despues', corta ? 'Habilita' : 'Te habilita')}
+              </View>
+              <View style={est.leyendaFila}>
+                {punto(tonos[0].fondo, 'Directa')}
+                {punto(tonos[1].fondo, corta ? '2 pasos' : 'A 2 pasos')}
+                {punto(tonos[2].fondo, corta ? '3+' : '3 o más')}
+              </View>
             </>
           ) : (
             <>
@@ -521,8 +522,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
         nombre={detalle ? nombreDe.get(detalle) ?? '' : ''}
         sub={detalle ? `${cajaDe.get(detalle)?.nivel}º nivel - ${cajaDe.get(detalle)?.optativa ? 'Optativa - ' : ''}${nombreEstado(detalle)}` : ''}
         detalles={detalles}
-        colorAntes={tonos.antes[0].fondo}
-        colorDespues={tonos.despues[0].fondo}
+        color={tonos[0].fondo}
         onCerrar={() => setDetalle(null)}
       />
     </View>
@@ -598,8 +598,7 @@ const est = crearEstilos(() => ({
   leyendaPunto: { width: 10, height: 10, borderRadius: 5 },
   chipOpt: { position: 'absolute', top: -10, left: 8, flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: fondos.optativa, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
   chipOptTexto: { fontFamily: fuentes.bold, fontSize: 10.5, color: colores.blanco },
-  chipPasos: { position: 'absolute', top: -10, right: 8, backgroundColor: fondos.superficieBlanca, borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 },
-  chipPasosTexto: { fontFamily: fuentes.bold, fontSize: 10.5, color: colores.texto },
+  cajaFlecha: { position: 'absolute', right: 3, top: 0, bottom: 0, justifyContent: 'center' },
   marco: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, userSelect: 'none', backgroundColor: fondos.superficieBlanca, borderRadius: radio.xl, overflow: 'hidden' },
   lienzo: { position: 'absolute', left: 0, top: 0, transformOrigin: '0% 0%' },
   nivel: { position: 'absolute', left: 10, width: 34, height: 34, borderRadius: 17, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
@@ -615,10 +614,7 @@ const est = crearEstilos(() => ({
   resultado: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, paddingHorizontal: espacio.m, paddingVertical: espacio.s, minHeight: 44 },
   zoomBoton: { width: 40, height: 40, borderRadius: 20, backgroundColor: fondos.relleno, alignItems: 'center', justifyContent: 'center' },
   leyenda: { position: 'absolute', left: espacio.s, top: espacio.s, flexDirection: 'row', alignItems: 'center', gap: espacio.s, backgroundColor: fondos.fondo, borderRadius: 14, paddingHorizontal: 10, paddingVertical: 5 },
-  leyendaRamas: { flexDirection: 'column', alignItems: 'flex-start', gap: 4 },
-  leyendaFila: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  leyendaTono: { borderWidth: 1.5, borderRadius: 7, paddingHorizontal: 5, paddingVertical: 1 },
-  leyendaTonoTexto: { fontFamily: fuentes.bold, fontSize: 10.5 },
+  leyendaFila: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: espacio.s },
   leyendaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   leyendaTexto: { fontFamily: fuentes.medium, fontSize: 11.5, color: colores.textoSuave },
   panelTitulo: { fontFamily: fuentes.bold, fontSize: 17, color: colores.texto },

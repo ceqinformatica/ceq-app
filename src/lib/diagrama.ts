@@ -383,8 +383,8 @@ export function pasosDe(id: string, relaciones: { desde: string; hacia: string }
   return { antes: recorrer('hacia', 'desde'), despues: recorrer('desde', 'hacia') };
 }
 
-/** Tonos que se distinguen bien en un celular: directa, 2, 3 y "4 o más" pasos (el último junta todo lo que está más lejos). */
-export const CANTIDAD_TONOS = 4;
+/** Celestes que se distinguen bien en un celular: directa, 2 pasos y "3 o más" (el último junta todo lo que está más lejos). */
+export const CANTIDAD_TONOS = 3;
 /** Tono (desde 0, el más fuerte) de lo que está a esa cantidad de pasos. */
 export const tonoDe = (pasos: number) => Math.min(pasos, CANTIDAD_TONOS) - 1;
 
@@ -461,15 +461,15 @@ export function buscarMaterias(consulta: string, materias: { id: string; nombre:
  * libre de esos controles, y "centrar" usa el centro del espacio libre.
  */
 export const RESERVA_CONTROLES = { derecha: 56, abajo: 64, arriba: 40 } as const;
-/** Con una materia elegida la leyenda tiene dos filas: hasta dónde se puede bajar el lienzo para que no tape la primera fila de cajas. */
-export const TOPE_ARRIBA = 66;
+/** Con una materia elegida la leyenda tiene dos filas: hasta dónde baja el lienzo para que no tape la primera fila de cajas. */
+export const ARRIBA_CON_ELEGIDA = 58;
 
 /** En un marco angosto (celular parado) "Ver detalles" va debajo del nombre, para no cortarlo, y la barra ocupa más alto. */
 export const barraEnDosFilas = (anchoVista: number) => anchoVista < 480;
 export const reservaAbajo = (anchoVista: number) => (barraEnDosFilas(anchoVista) ? 116 : RESERVA_CONTROLES.abajo);
 
-/** Lo que mide la leyenda de tonos completa con la letra normal; si no entra al lado de la lupa, va abreviada. */
-const ANCHO_LEYENDA = 246;
+/** Lo que mide la leyenda completa de una materia elegida, con la letra normal; si no entra al lado de la lupa, va abreviada. */
+const ANCHO_LEYENDA = 222;
 export const leyendaAbreviada = (anchoVista: number, letra: number) => anchoVista - RESERVA_CONTROLES.derecha - 8 < ANCHO_LEYENDA * letra;
 
 /** Desplazamiento permitido en un eje: [mínimo, máximo] del origen del lienzo. Si entra, queda centrado en el espacio libre. */
