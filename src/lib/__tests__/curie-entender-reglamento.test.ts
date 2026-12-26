@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { buscarMateria, entender, entenderRepregunta, type Intencion } from '../curie-entender.ts';
+import { buscarMateria, corregir, entender, entenderRepregunta, type Intencion } from '../curie-entender.ts';
 
 type Fila = [number, string];
 const carpeta = new URL('../../../supabase/datos-fcq/', import.meta.url);
@@ -60,58 +60,100 @@ const REGLAMENTO = [
   'tengo proyecto que presentar para rendir', 'puedo rendir con salud delicada', 'puedo cursar gestion ambiental en otra universidad', 'puedo rendir temas de calidad', 'puedo rendir con seguridad que apruebo', 'puedo hacer control de asistencia', 'puedo rendir sin recursos', 'puedo rendir por sistema',
   'puedo cursar segun el plan nuevo', 'necesito tener todo firmado para rendir', 'necesito las correlativas para rendir', 'cuantas correlativas tengo que tener', 'cuantas materias tengo que tener aprobadas para la pasantia', 'cuantas materias necesito para egresar', 'cuantos creditos tengo que hacer', 'que semestre tengo que terminar para la pasantia',
   'el que debe finales puede cursar', 'mi amigo rinde el lunes fisica 1', 'mi hermana me pregunta que materias puede cursar', 'que pasa el lunes si es feriado', 'hay examen el viernes santo', 'que clases hay los sabados', 'rinde igual si llega tarde',
+  // Segunda revisión: palabras con peso junto a "falta", y palabras que existen y parecen un error de tipeo.
+  'cuantos puntos me faltan', 'que aranceles me faltan', 'cuantos creditos me faltan', 'me quitaron la firma', 'cuantos meses me faltan', 'que materias estoy recursando', 'cuando rindio fisica 1', 'saque 2 en fisica 1',
+  'cuantas horas me faltan', 'cuantas semanas me faltan', 'que papeles me faltan presentar', 'que cuotas debo', 'cuantas cuotas me faltan', 'que libros me faltan devolver', 'cuantas horas de pasantia me faltan', 'que trabajos practicos me faltan entregar',
+  'que informes me faltan entregar', 'cuantos guaranies me faltan', 'cuantas firmas me faltan juntar para la nota', 'que vacunas me faltan', 'que requisitos me faltan', 'cuantos minutos me quedan', 'cuantos lugares quedan', 'cuantos cupos quedan',
+  'que turnos quedan', 'me falta la cedula', 'me falta el comprobante', 'me queda duda del final', 'que temas me faltan estudiar para el final', 'que unidades me faltan', 'que capitulos me faltan leer', 'que laboratorios me faltan recuperar',
+  'que seminarios pendientes hay', 'hay tramites pendientes', 'hay pagos pendientes', 'que comisiones me quedan mejor', 'me anularon el final', 'me anularon la firma', 'me robaron el carnet', 'me negaron la firma',
+  'me borraron una nota', 'me cambiaron la nota', 'me pusieron mal la nota', 'me subieron la nota', 'me corrigieron mal el final', 'me perdieron el examen', 'me rechazaron la inscripcion', 'me suspendieron el final',
+  'me aprobaron la beca', 'cuando firma el decano', 'cuando firmo el profe la planilla', 'cuando rindio mi hermano', 'mi novio aprobo fisica 1', 'ella aprobo calculo 2', 'aprobaron muchos fisica 1', 'cuantos aprobaron el final',
+  'cuantos rinden fisica 1', 'cuantos reprobaron calculo 1', 'quieren rendir juntos', 'puedo prestar mis apuntes', 'puedo vender mis libros', 'puedo entrar tarde a clases', 'puedo salir antes de clases', 'puedo pasar de semestre debiendo materias',
+  'puedo llegar tarde al final', 'puedo llevar apuntes al final', 'puedo llevar agua al examen', 'puedo sacar fotos de mi examen', 'puedo repetir un parcial', 'puedo cruzar materias', 'puedo adelantar materias', 'puedo terminar la carrera en cuatro anos',
+  'cuanto tarda en salir mi nota', 'cuanto demora mi titulo', 'cuanto sale el final', 'cuanto dura mi final', 'cuanto pesa el final en mi nota', 'cuanto vale mi parcial', 'como preparo mi final', 'como apruebo mi final',
+  'donde es mi final', 'en que aula es mi final', 'quien toma mi final', 'que llevo a mi final', 'que entra en mi final', 'con que lapicera rindo', 'mi final fue horrible', 'mi examen estaba mal corregido',
+  'cuando es el final oral', 'cuando es la entrega de notas', 'cuando es la fiesta de fin de curso', 'cuando es la proxima asamblea', 'cuando es el proximo evento', 'cuando es la proxima gala', 'cuando son las proximas elecciones', 'cuando arranca el proximo semestre',
+  'cuando es el proximo feriado', 'que feriados hay', 'clases particulares de calculo', 'clases de apoyo', 'clases de ingles hoy', 'hay clases el lunes', 'dan clases en enero', 'que materias se dan en segundo ano',
+  'que materias hay en segundo ano', 'cuantas materias tiene segundo ano', 'quien da clases en tercer ano', 'que promedio tienen los de segundo ano', 'que nota pusieron en fisica 1', 'que tal es fisica 1', 'es dificil fisica 1', 'puedo ayudar en fisica 1',
+  'puedo dar clases de fisica 1', 'se puede cambiar un final por un trabajo', 'cuanto falta para el feriado', 'cuanto falta para el almuerzo', 'falta mucho para las elecciones', 'que falta para la gala',
+  'cuantos ejercicios me faltan', 'cuantas paginas me faltan leer', 'que documentos debo', 'cuanto debo de cuota', 'que preguntas me faltan', 'que nota me falta para firmar', 'cuantos porcentajes me faltan', 'cuantas practicas me faltan',
+  'que clases me faltan recuperar', 'que me falta entregar', 'que me falta pagar', 'que me falta firmar en secretaria', 'que me falta presentar para el titulo', 'que me falta estudiar', 'que formulario debo llenar', 'cuantas personas faltan',
+  'quienes faltan rendir', 'cuantos alumnos faltan rendir', 'a quien le falta rendir', 'le falta rendir un final a mi amiga', 'cuando rindieron los de calculo 1', 'cuando entregan las notas', 'cuando tomaron el final de fisica 1', 'que preguntaron en el final de fisica 1',
+  'me tomaron un final sorpresa', 'me contaron que cambian los finales', 'me dijeron que mi firma no vale', 'me echaron del examen', 'me sacaron la nota', 'me quisieron cobrar por rendir', 'puedo quejarme de mi nota', 'puedo rechazar mi nota',
+  'puedo ceder mi lugar', 'puedo grabar las clases', 'puedo ausentarme al parcial', 'puedo borrar un aplazo', 'puedo usar formulario en el final', 'puedo usar el celular en clases', 'puedo cargar mi nota', 'puedo editar mis materias',
+  'puedo cambiar mi nota en la app', 'como cargo mis notas', 'como borro una materia', 'como agrego un examen', 'como importo mi extracto', 'donde cargo mis finales', 'tengo una duda con mi firma', 'tengo un problema con mi nota',
+  'tengo miedo de rendir', 'tengo sueno en clases', 'tengo ganas de dejar la carrera', 'tengo fiebre y rindo manana', 'estoy enferma y tengo final', 'estoy embarazada y tengo que rendir', 'rindo manana y no estudie', 'consejos para mi final',
+  'suerte en mi final', 'ayuda con mi final', 'apuntes de fisica 1', 'modelos de finales de fisica 1', 'programa de fisica 1', 'bibliografia de calculo 1', 'horario de secretaria hoy', 'horario de la biblioteca',
+  'horario de consulta de fisica 1', 'cuantas horas tiene fisica 1', 'cuantos creditos tiene calculo 2', 'que semestre es fisica 1', 'en que semestre se cursa termo 1', 'de que semestre es calculo 2', 'cuantos semestres dura la carrera', 'que porcentaje aprueba fisica 1',
+  'cual es el promedio de la facultad', 'el mejor promedio de la carrera', 'que promedio tiene la mejor alumna', 'cuando vence el plazo para firmar', 'cuando reciben los carnets', 'que pasa con las materias aprobadas si cambio de plan', 'las materias aprobadas valen en otra facultad', 'se vencen las materias firmadas',
+  'puedo rendir materias firmadas hace anos',
 ];
 
 const PERSONALES: Record<string, string[]> = {
   'finales_pendientes': [
+    'que finales debo de segundo ano', 'que finales me quedan este semestre',
     'q finales m quedan', 'me faltan finales?', 'que finales tengo que rendir', 'cuales finales debo', 'cuantos examenes me quedan para rendir', 'que me queda x rendir', 'que materias me falta rendir el final', 'mis finales',
     'mis finales que faltan', 'que tengo pendiente para rendir', 'que finales puedo rendir ahora', 'que me toca rendir', 'que finales me estan faltando', 'decime los finales que tengo que rendir', 'me quedo algun final sin rendir?', 'que examenes debo todavia',
     'qe materias me falta rendir el final',
   ],
   'materias_pendientes': [
+    'que materias me faltan de cuarto ano',
     'que materias tengo que cursar', 'que me falta para recibirme de ingeniera', 'cuantas materias tengo pendientes', 'que materias debo todavia', 'cuales materias me faltan aprobar', 'cuanto me falta para terminar la carrera', 'que materias me quedan del 6to semestre', 'que me esta faltando para recibirme',
     'cuantas materias me faltan para ser ingeniera quimica', 'que materias me faltan para completar la carrera', 'cuantas me faltan',
   ],
   'por_firmar': [
+    'que me falta firmar de tercer semestre',
     'que materias me quedan por firmar', 'que materias no firme',
   ],
   'puedo_cursar': [
+    'que puedo cursar este semestre',
     'que materias puedo cursar el semestre que viene', 'cuales materias puedo cursar', 'a que materias me puedo inscribir', 'que materias tengo para cursar', 'a cuales materias me puedo anotar', 'que materias se me habilitan',
   ],
   'proximo_examen': [
+    'cuando es mi final', 'cuando es mi examen', 'cuando es mi parcial', 'que dia es mi examen', 'que dia tengo parcial', 'cuando son mis finales', 'cuando es el proximo parcial', 'tengo final manana?', 'cuando me toca examen',
     'cuando tengo el proximo parcial', 'que dia tengo examen', 'mis proximos examenes', 'cuando me toca el proximo parcial',
   ],
   'clases': [
+    'clases manana', 'mis clases de hoy', 'horario de hoy', 'clases del lunes',
     'que clases tengo el jueves', 'tengo clases mañana?', 'tengo algo el jueves?', 'que hay mañana en mi horario',
   ],
   'materias_cursando': [
+    'que materias tengo en tercer semestre',
     'que materias estoy cursando ahora', 'cuantas materias curso', 'que materias estoy llevando',
   ],
   'aprobadas': [
+    'que materias aprobe de primer ano', 'que materias aprobe este ano',
     'cuantas materias tengo aprobadas', 'cuales aprobe', 'que materias ya tengo aprobadas', 'cuantos finales aprobe',
   ],
   'firmadas': [
     'cuantas tengo firmadas', 'cuales son mis materias firmadas', 'cuales son mis materias firmadas',
   ],
   'notas': [
+    'mis notas de primer ano',
     'que notas tengo en mis materias', 'quiero ver las notas que tengo',
   ],
   'promedio': [
+    'mi promedio de segundo ano', 'que promedio tengo en el tercer semestre',
     'que promedio llevo', 'cual es mi promedio actual', 'cuanto es mi promedio general',
   ],
   'avance': [
+    'cuanto llevo de segundo ano',
     'cuanto llevo de carrera', 'cuanto avance llevo', 'cuanto llevo hecho de la carrera',
   ],
   'aplazos': [
+    'cuantos aplazos tengo de primer ano',
     'cuantos aplazos tengo en total', 'cuantas veces me aplazaron',
   ],
   'recursar': [
+    'que tengo que recursar',
     'que tengo que recursar', 'que materias me toca recursar',
   ],
   'materia:rendir': [
+    'puedo rendir calculo numerico',
     'puedo rendir balance de masa', 'puedo rendir microbiologia', 'puedo rendir el final de quimica organica', 'ya puedo dar fisica 2', 'puedo rendir el final de reactores', 'estoy habilitada para rendir quimica organica 1',
   ],
   'materia:cursar': [
+    'puedo cursar estadistica',
     'puedo cursar simulacion y optimizacion de procesos', 'puedo cursar electrotecnia', 'puedo cursar trabajo de grado',
   ],
   'materia:requisitos': [
@@ -121,6 +163,7 @@ const PERSONALES: Record<string, string[]> = {
     'que me habilita fisicoquimica', 'que me abre termodinamica 2', 'que materias me habilita fisica 2',
   ],
   'materia:nota': [
+    'cuanto saque en quimica general',
     'cuanto saque en ecuaciones diferenciales', 'que nota saque en guarani', 'cuanto me saque en fisica 1',
   ],
   'materia:estado': [
@@ -130,6 +173,7 @@ const PERSONALES: Record<string, string[]> = {
     'cuantas chances me quedan en fisica 3', 'cuantas chances me quedan en termo 1',
   ],
   'materia:cuando': [
+    'cuando es mi final de fisica 2', 'que dia rindo termo 1',
     'cuando rindo termodinamica 1', 'cuando rindo termo 1',
   ],
   'optativas': [
@@ -186,4 +230,24 @@ test('"¿y las aprobadas?" son las que ya hizo, no las que faltan', () => {
 
 test('cambiar la última vocal cambia de quién se habla: no es un error de tipeo', () => {
   for (const f of ['dejo el final de física 1', 'si dejo física 1 puedo volver', 'cuándo rinde física 1', 'qué rinde primero', 'mi amigo rinde física 1']) assert.equal(que(entender(f)), 'no', f);
+});
+
+test('una palabra que existe no se corrige, y una que no existe sí', () => {
+  for (const p of ['quitaron', 'meses', 'puntos', 'rindio', 'creditos', 'aranceles', 'dejar', 'lleva']) assert.equal(corregir(p), null, p);
+  for (const [p, bien] of [['falra', 'falta'], ['examwn', 'examen'], ['matreias', 'materias'], ['finaels', 'finales']]) assert.equal(corregir(p), bien, p);
+});
+
+test('un semestre pedido no se pierde, y lo que no se guarda por fecha se marca', () => {
+  assert.deepEqual(entender('¿qué materias tengo en segundo año?'), { tipo: 'materias_cursando', niveles: [3, 4] });
+  assert.deepEqual(entender('mi promedio del primer año'), { tipo: 'promedio', niveles: [1, 2] });
+  assert.deepEqual(entender('qué materias aprobé este año'), { tipo: 'aprobadas', sinPeriodo: true });
+  assert.deepEqual(entender('qué finales me faltan este semestre'), { tipo: 'finales_pendientes' });
+  assert.equal(entender('qué clases tengo de segundo año'), null);
+});
+
+test('"cuándo es mi final" y "clases hoy" son de su agenda; "cuándo son los finales" y "hay clases hoy", no', () => {
+  for (const f of ['¿cuándo es mi final?', '¿cuándo es mi examen?', '¿cuándo es mi parcial?', 'qué día es mi final', '¿cuándo es el próximo examen?']) assert.equal(entender(f)?.tipo, 'proximo_examen', f);
+  assert.deepEqual(entender('clases hoy'), { tipo: 'clases', dias: [{ en: 0 }] });
+  for (const f of ['cuándo son los finales', 'cuándo es el final', '¿hay clases hoy?', 'hay clases mañana']) assert.equal(entender(f), null, f);
+  assert.deepEqual(entenderRepregunta(entender('qué clases tengo hoy'), '¿y mañana?'), { tipo: 'clases', dias: [{ en: 1 }] });
 });

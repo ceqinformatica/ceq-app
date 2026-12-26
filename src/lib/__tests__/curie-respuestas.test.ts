@@ -175,3 +175,28 @@ test('una firma de hace varios semestres no se da por vigente', () => {
   assert.match(dice('finales_pendientes', c), /- Física II: te queda 1 de 3 finales, pero confirmá si la firma sigue vigente/);
   assert.match(dice('firmadas', c), /- Física II \(confirmá si la firma sigue vigente\)/);
 });
+
+test('con un semestre pedido, cada respuesta es de ese semestre y lo dice', () => {
+  assert.equal(dice('materias_cursando', carrera(), [3, 4]), 'Tus materias del 3.er y 4.º semestre:\n- Física III: sin cursar\n- Química Orgánica: cursando\n- Termodinámica I: sin cursar\n- Trabajo de Grado: sin cursar');
+  assert.equal(dice('promedio', carrera(), [1]), 'Tu promedio en las materias del 1.er semestre es 2,67 contando los aplazos, y 3,5 sin contarlos.');
+  assert.match(dice('promedio', carrera(), [4]), /^Todavía no puedo sacar tu promedio del 4\.º semestre/);
+  assert.equal(dice('avance', carrera(), [2]), 'Aprobaste 0 de las 3 materias obligatorias del 2.º semestre. Además tenés 3 firmadas.');
+  assert.match(dice('aplazos', carrera(), [1]), /^Te figura 1 aplazo del 1\.er semestre:\n- Química General: 1/);
+  assert.equal(dice('aplazos', carrera(), [4]), 'No te figura ningún aplazo cargado del 4.º semestre.');
+  assert.match(dice('recursar', carrera(), [1]), /ninguna materia del 1\.er semestre para volver a cursar/);
+  for (const t of ['finales_pendientes', 'materias_pendientes', 'por_firmar', 'puedo_cursar', 'materias_cursando', 'aprobadas', 'firmadas', 'notas', 'promedio', 'avance', 'aplazos', 'recursar'] as const) {
+    assert.match(dice(t, carrera(), [2]), /del 2\.º semestre/, t);
+    assert.equal(dice(t, carrera(), [9]), 'Tu plan no tiene materias del 9.º semestre.', t);
+  }
+});
+
+test('lo que no se guarda por fecha lo dice y contesta el total', () => {
+  assert.match(responderCarrera('aprobadas', carrera(), undefined, true).texto, /^No lo puedo separar por fecha, así que te digo el total\.\n\nAprobaste 2 materias/);
+});
+
+test('un seminario cursando o aprobado tampoco promete firma, final ni nota', () => {
+  const c = (e: EstadoEstudiante['estado']) => carrera({ estados: new Map([['sem', est(e)], ['f1', est('aprobada', 4)]]) });
+  const r = (a: Parameters<typeof responderMateria>[0], e: EstadoEstudiante['estado']) => responderMateria(a, c(e).materias.filter((m) => m.id === 'sem'), c(e)).texto;
+  assert.doesNotMatch(r('estado', 'cursando'), /todavía no la firmaste/);
+  assert.doesNotMatch(r('nota', 'aprobada'), /no tiene la nota cargada/);
+});

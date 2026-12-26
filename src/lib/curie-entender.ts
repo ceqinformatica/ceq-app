@@ -12,6 +12,8 @@
  *    ("mis…") o qué tiene habilitado. Una obligación, una condición o una costumbre ("tengo que", "sin firma", "apruebo") no lo es.
  */
 
+import { PALABRAS_REALES } from './curie-palabras.ts';
+
 export type TipoIntencion =
   | 'finales_pendientes' | 'materias_pendientes' | 'por_firmar' | 'puedo_cursar' | 'proximo_examen' | 'clases'
   | 'materias_cursando' | 'aprobadas' | 'firmadas' | 'notas' | 'promedio' | 'avance' | 'semestre' | 'optativas'
@@ -24,7 +26,7 @@ export type DiaPedido = { en: number } | { semana: number };
 
 export type Intencion =
   /** `niveles`: "del tercer semestre" ([3]) o "de segundo año" ([3, 4]). */
-  | { tipo: TipoIntencion; niveles?: number[]; dias?: DiaPedido[] }
+  | { tipo: TipoIntencion; niveles?: number[]; dias?: DiaPedido[]; /** Pidió "este semestre" de algo que no se guarda por fecha: la respuesta lo tiene que decir. */ sinPeriodo?: boolean }
   /** `dicha`: lo que la persona escribió como nombre de la materia; falta confirmarlo contra su plan (buscarMateria). */
   | { tipo: 'materia'; accion: AccionMateria; dicha: string };
 
@@ -42,7 +44,7 @@ type Idea =
 const LEXICO: [string, ...Idea[]][] = [
   // Palabras que no cambian la pregunta.
   ['hola buenas buenos buen tardes noches dias che curie pasteur oye ey hey favor porfa porfis porfavor plis gracias disculpa perdon consulta amiga amigo bo loco', 'relleno'],
-  ['el la los las lo un una unos unas del de al a en por x con o y e u ya ahora actualmente actual actuales todavia aun hasta momento mismo nomas pues entonces tambien asi algo alguna algun alguno algunas algunos ninguna ningun ais tipo eso esto esa ese esos esas este esta estos es son era fue seria hay sea total general lista listado igual tanto otra otro otras otros mas solo cosa cosas etc jaja jajaja jeje ah eh bueno ok dale mira', 'relleno'],
+  ['el la los las lo un una unos unas del de al a en por x con o y e u ya ahora actualmente actual actuales todavia aun hasta momento mismo nomas pues entonces tambien asi algo alguna algun alguno algunas algunos ninguna ningun ais tipo eso esto esa ese esos esas este esta estos es son era fue seria hay sea total general lista listado igual tanto otra otro otras otros mas solo cosa cosas mucho mucha muchos muchas etc jaja jajaja jeje ah eh bueno ok dale mira', 'relleno'],
   ['decime dime contame mostrame muestrame pasame listame avisame saber ver conocer fijate sabes sabe sabras quiero kiero quisiera queria gustaria digas tan', 'relleno'],
   ['todo toda todos todas', 'todo'],
   // Cómo pregunta.
@@ -77,7 +79,7 @@ const LEXICO: [string, ...Idea[]][] = [
   ['semestre semestres nivel ano', 'semestre'],
   ['optativa optativas electiva electivas', 'optativa'],
   ['aplazo aplazos aplazada aplazadas aplazado reprobada reprobadas bochazos', 'aplazo'], ['aplace reprobe', 'yo', 'aplazo', 'hecho'], ['aplazaron', 'aplazo', 'hecho'], ['veces', 'veces'],
-  ['recursar recursarla recursarlas', 'recursar'],
+  ['recursar recursarla recursarlas', 'recursar'], ['recursando recurso', 'general'],
   ['clase clases horario horarios hora', 'clase'], ['entro salgo', 'yo', 'clase'], ['toca tocan', 'toca'],
   ['puedo podria podre podriamos', 'yo', 'poder'], ['dejan', 'poder'],
   ['habilita habilitan habilitada habilitadas habilitado habilitados desbloquea desbloquean desbloqueada desbloqueadas destraba destraban abre abren disponible disponibles', 'habilitar'],
@@ -99,7 +101,7 @@ const DE_MATERIAS = 'calculo fisica fisico quimica quimico termo termodinamica o
 /** Palabras comunes que se parecen a una idea pero son otra cosa: no se corrigen ("forma" no es "firma"). */
 const COMUNES = 'forma formas centro padre madre salvo cuento cuentas anotaciones vista base media medio valor inferior recibo pago paga pagos llega llegan luego foco raro rara cara caro rueda queja quejas duda dudas serie aire rosa cien mando gasta voto vota puse paso pasos poco poca libro libros clima clave claves modo modos carta cartas corto corta fuera cerca cuerpo cuadro jurado fama falso falsa fallo falla fallas dejo deje rinde rinden rinda cuenta santa feriado parte sede practica practico oyente amigo grupo empresa internet noche fecha fechas inicial cartel carrito calle caja mirar martir materno material materiales nadar nata bota rota tomo toma cursos cursillo curioso firmante formar parte partido partidos marcial pascual finalizar finalmente finalidad promesa promedia proximidad noto rendimiento rendidor remedio privada probada pista plaza'.split(' ');
 
-const IDEAS = new Map<string, Set<Idea>>();
+export const IDEAS = new Map<string, Set<Idea>>();
 for (const [palabras, ...ideas] of LEXICO) {
   for (const p of palabras.split(' ')) if (!IDEAS.has(p)) IDEAS.set(p, new Set(ideas));
 }
@@ -129,16 +131,20 @@ export function errores(a: string, b: string, tope: number): number {
   return fila[b.length];
 }
 /** Cuántos errores se perdonan según el largo: en palabras de 1 a 3 letras, ninguno. */
-const perdon = (largo: number) => (largo <= 3 ? 0 : largo === 4 ? 0.6 : largo === 5 ? 1 : largo <= 7 ? 1.2 : 2);
+const perdon = (largo: number) => (largo <= 3 ? 0 : largo === 4 ? 0.6 : largo === 5 ? 1 : largo <= 7 ? 1.2 : 1.6);
 /** Lo que se perdona al reconocer el nombre de una materia: menos, porque los nombres se parecen a palabras comunes. */
-const perdonNombre = (largo: number) => Math.min(perdon(largo), largo > 10 ? 2 : 1.2);
+const perdonNombre = (largo: number) => Math.min(perdon(largo), largo > 10 ? 1.6 : 1.2);
 /** "rinde" no es "rindo" mal escrito ni "debe", "debo": cambiar la última vocal cambia de quién se habla. */
 const otraPersona = (p: string, c: string) => p.length === c.length && p.slice(0, -1) === c.slice(0, -1) && /[aeo]$/.test(p) && /[aeo]$/.test(c);
+
+/** Cuántos errores se perdonan en una palabra del nombre de una materia (0: ninguno). */
+export const topeNombre = (largo: number) => (largo >= 4 ? perdonNombre(largo) : 0);
 
 /** La palabra conocida más parecida, o null si no hay o si dos parecidas dicen cosas distintas. */
 export function corregir(p: string): string | null {
   const tope = perdon(p.length);
-  if (!tope || PROTEGIDAS.has(p) || /\d/.test(p)) return null;
+  // Una palabra que existe no es un error de tipeo ("quitaron" no es "quedaron", "meses" no es "mesas"): si no está en el LEXICO, no se la conoce.
+  if (!tope || PROTEGIDAS.has(p) || PALABRAS_REALES.has(p) || /\d/.test(p)) return null;
   let mejor = tope + 0.01, elegida: string | null = null, duda = false;
   for (const [c, ideas] of IDEAS) {
     if (c.length < 4) continue;
@@ -179,13 +185,13 @@ const EXPRESIONES: [RegExp, string][] = [
   [/ (?:por|x) ?que no puedo /g, ' noporque0 puedo '],
   [/ (?:tengo|tendria|tenga) que volver a (?:cursar|hacer|llevar) /g, ' obliga0 recursar '], [/ volver a (?:cursar|hacer|llevar) /g, ' recursar '], [/ llevar de nuevo /g, ' recursar '],
   // "tengo que rendir", "debo rendir": una obligación. "Debo el final de…" es una deuda suya y queda como `debo`.
-  [/ (?:tengo|tendria|tenia) que /g, ' obliga0 '], [/ (?:debo|deberia) (?=[a-z]+(?:ar|er|ir)(?:me|lo|la|los|las)? )/g, ' obliga0 '], [/ hay que /g, ' requisito '],
+  [/ (?:tengo|tendria|tenia) que /g, ' obliga0 '], [/ (?:debo|deberia) (?=[a-z]+(?:ar|er|ir)(?:me|lo|la|los|las)? )/g, ' obliga0 '], [/ hay que /g, ' requisito '], [/ (?:hay|habra|dan) clases? /g, ' requisito '],
   [/ que (?:dia|fecha) /g, ' cuando '], [/ en que momento /g, ' cuando '], [/ a que hora /g, ' que hora '],
   [/ (?:por|x|en un|en cada|cada) (semestre|llamado|dia|ano|periodo) /g, ' requisito '],
-  [/ (recibirme|graduarme) (?:de|como) (?:ingenier[oa]|bioquimic[oa]|farmaceutic[oa]|nutricionista|licenciad[oa]|quimic[oa]) /g, ' recibirme '],
-  [/ (?:para )?ser (?:ingenier[oa]|bioquimic[oa]|farmaceutic[oa]|nutricionista|licenciad[oa]|quimic[oa]) /g, ' recibirme '],
+  [/ (recibirme|graduarme) (?:de|como) (?:ingenier[oa] quimic[oa]|ingenier[oa]|bioquimic[oa]|farmaceutic[oa]|nutricionista|licenciad[oa]|quimic[oa]) /g, ' recibirme '],
+  [/ (?:para )?ser (?:ingenier[oa] quimic[oa]|ingenier[oa]|bioquimic[oa]|farmaceutic[oa]|nutricionista|licenciad[oa]|quimic[oa]) /g, ' recibirme '],
   [/ (?:en )?(?:este|el) (?:semestre|ano|periodo|cuatrimestre) que viene /g, ' proximo '], [/ (?:el )?(?:proximo|siguiente) (?:semestre|ano|periodo) /g, ' proximo '],
-  [/ (?:en )?(?:este|esta) (?:semestre|ano|periodo|cuatrimestre) /g, ' ahora '],
+  [/ (?:en )?(?:este|esta) (?:semestre|ano|periodo|cuatrimestre) /g, ' periodo0 '],
   [/ (?:en|para) (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre) /g, ' proximo '],
   [/ para poder /g, ' para '], [/ esta[ns]? (faltando|quedando) /g, ' $1 '],
   [/ se (desbloquea|desbloquean|habilita|habilitan|destraba|destraban|abre|abren) /g, ' $1 '],
@@ -194,7 +200,7 @@ const EXPRESIONES: [RegExp, string][] = [
   [/ o sea /g, ' '], [/ mas o menos /g, ' '],
 ];
 
-type Leida = { ideas: Set<Idea>; dicha: string; sueltas: number; /** Las palabras (ya corregidas) que van antes de `dicha`. */ antes: string[]; orden: string[]; niveles?: number[]; dias: DiaPedido[] };
+type Leida = { ideas: Set<Idea>; dicha: string; sueltas: number; /** Las palabras (ya corregidas) que van antes de `dicha`. */ antes: string[]; orden: string[]; niveles?: number[]; dias: DiaPedido[]; /** Dijo "este semestre" o "este año". */ periodo?: boolean; /** Dos pedazos sin entender: no es una materia. */ partida?: boolean };
 
 /** Lleva la pregunta a ideas. `dicha` es lo que no se entendió, si quedó todo junto (puede ser el nombre de una materia). */
 function leer(texto: string): Leida | null {
@@ -234,6 +240,7 @@ function leer(texto: string): Leida | null {
   for (const p of palabras) {
     if (/^dia[012]$/.test(p)) { r.dias.push({ en: Number(p[3]) }); r.ideas.add('dia'); abierto = false; vistas.push(p); continue; }
     if (p === 'obliga0') { r.ideas.add('yo').add('obliga'); r.orden.push('obliga'); vistas.push(p); continue; }
+    if (p === 'periodo0') { r.periodo = true; abierto = false; vistas.push(p); continue; }
     if (p === 'noporque0') { r.ideas.add('no').add('que'); vistas.push(p); continue; }
     let c = IDEAS.has(p) || p in DIAS ? p : corregir(p);
     if (!c && !PROTEGIDAS.has(p) && p.length > 4) c = Object.keys(DIAS).find((d) => errores(p, d, 1) <= 1) ?? null;
@@ -253,7 +260,7 @@ function leer(texto: string): Leida | null {
     abierto = false; enlaces = []; vistas.push(c);
   }
   for (const x of enlaces) sumar(x);
-  if (tramos.length > 1) return null; // dos pedazos sin entender: no es una materia
+  r.partida = tramos.length > 1;
   r.dicha = (tramos[0] ?? []).join(' ');
   r.sueltas = tramos[0]?.length ?? 0;
   return r;
@@ -269,13 +276,22 @@ function encaja(ideas: Set<Idea>, permite: Idea[]): boolean {
 /** "me" habla de la persona solo con algunas ideas: "me falta" sí, "me dan la nota" no alcanza. */
 const hablaDeSi = (ideas: Set<Idea>) => ideas.has('yo') || (ideas.has('me') && (['falta', 'toca', 'habilitar', 'poder', 'sacar', 'recibir', 'promedio', 'aplazo', 'pendiente'] as Idea[]).some((i) => ideas.has(i)));
 
+/** Lo que se guarda sin saber de qué semestre es: "las que aprobé este año" no se puede separar. */
+const SIN_FECHA = new Set<TipoIntencion>(['aprobadas', 'firmadas', 'notas', 'promedio', 'avance', 'aplazos', 'optativas']);
+
 /** La pregunta sin materia puntual. */
-function deLaCarrera({ ideas, orden, niveles, dias }: Leida): Intencion | null {
+function deLaCarrera({ ideas, orden, niveles, dias, periodo }: Leida): Intencion | null {
   const h = (...x: Idea[]) => x.some((i) => ideas.has(i));
   const solo = (...x: Idea[]) => encaja(ideas, x);
   const yo = hablaDeSi(ideas), que = ideas.has('que');
   const examen = h('final', 'examen');
-  const con = (tipo: TipoIntencion): Intencion => ({ tipo, ...(niveles ? { niveles } : {}), ...(dias.length ? { dias } : {}) });
+  /** Un filtro que esa respuesta no sabe aplicar no se calla: o la respuesta lo dice, o no se contesta. */
+  const con = (tipo: TipoIntencion): Intencion | null => {
+    const deAgenda = tipo === 'clases' || tipo === 'proximo_examen';
+    if (deAgenda ? niveles != null : dias.length > 0) return null;
+    if (tipo === 'semestre' && niveles) return null;
+    return { tipo, ...(niveles ? { niveles } : {}), ...(dias.length ? { dias } : {}), ...(periodo && SIN_FECHA.has(tipo) ? { sinPeriodo: true } : {}) };
+  };
 
   // Una obligación solo es personal si pide la lista: "¿qué finales tengo que rendir?". Con un "cuántas", un "para…" o un "todos" es la regla.
   if (h('obliga')) {
@@ -295,9 +311,11 @@ function deLaCarrera({ ideas, orden, niveles, dias }: Leida): Intencion | null {
   const mia = yo || h('pendiente');
 
   if (h('dia', 'clase')) {
+    // "clases hoy", "horario de mañana": sin verbo, pide las suyas. "¿Hay clases hoy?" es de la Facultad.
+    if (h('clase') && dias.length && !que && orden.every((i) => i === 'clase')) return con('clases');
     if (yo && examen && solo('dia', 'final', 'examen', 'tener', 'cuando', 'clase', 'rendir', 'toca', 'parcial', 'costumbre')) return con('proximo_examen');
     if (yo && h('dia') && solo('dia', 'clase', 'tener', 'toca', 'materia', 'cuanto', 'cuando', 'cursar', 'estar') && h('clase', 'tener', 'toca', 'materia')) return con('clases');
-    if (yo && h('clase') && que && solo('clase', 'tener', 'toca')) return { tipo: 'clases', dias: [{ en: 0 }] };
+    if (yo && h('clase') && que && solo('clase', 'tener', 'toca')) return niveles ? null : { tipo: 'clases', dias: [{ en: 0 }] };
     return yo && h('rendir', 'parcial') && solo('dia', 'rendir', 'parcial', 'tener', 'cuando', 'costumbre') ? con('proximo_examen') : null;
   }
   if (h('promedio')) return yo && (h('tener', 'cursar', 'dar', 'estar') || ideas.has('mio')) && solo('promedio', 'cuanto', 'tener', 'como', 'estar', 'carrera', 'cursar', 'dar') ? con('promedio') : null;
@@ -313,7 +331,7 @@ function deLaCarrera({ ideas, orden, niveles, dias }: Leida): Intencion | null {
 
   // Exámenes con fecha: "mi próximo examen", "cuándo rindo", "qué exámenes tengo".
   if ((examen || h('parcial', 'rendir')) && h('proximo', 'cuando', 'semana', 'parcial') && !h('poder') && !(h('deber') && !h('cuando', 'semana', 'parcial'))) {
-    const quien = (yo && h('tener', 'toca', 'falta', 'costumbre', 'proximo')) || (h('proximo') && !h('cuando'));
+    const quien = (yo && (ideas.has('mio') || h('tener', 'toca', 'falta', 'costumbre', 'proximo'))) || (h('proximo') && (!h('cuando') || h('examen', 'parcial')));
     return quien && solo('proximo', 'cuando', 'semana', 'final', 'examen', 'parcial', 'rendir', 'dar', 'tener', 'toca', 'falta', 'cuanto', 'para', 'pendiente', 'costumbre') ? con('proximo_examen') : null;
   }
   if (h('costumbre')) return null; // "qué llevo cuando rindo"
@@ -338,6 +356,7 @@ function deLaCarrera({ ideas, orden, niveles, dias }: Leida): Intencion | null {
   if (!yo) return h('avance') && h('cuanto') && solo('avance', 'cuanto', 'carrera') ? con('avance') : null; // "cuánto avancé", sin tilde
   if (h('avance', 'porcentaje', 'bien')) return solo('avance', 'porcentaje', 'bien', 'cuanto', 'tener', 'estar', 'carrera', 'como', 'cursar', 'aprobar', 'hecho') ? con('avance') : null;
   if (h('como')) return h('estar') && solo('como', 'estar', 'carrera', 'materia') ? con('avance') : null;
+  if (niveles && h('cuanto') && h('cursar') && !h('materia')) return solo('cuanto', 'cursar', 'hecho', 'hacer') ? con('avance') : null; // "cuánto llevo de segundo año"
   if (h('cuanto') && h('carrera')) return h('cursar', 'hecho') && solo('cuanto', 'carrera', 'cursar', 'tener', 'aprobar', 'hacer', 'hecho') ? con('avance') : null;
   if (h('aprobar')) return h('hecho') && solo('aprobar', 'materia', 'cuanto', 'tener', 'cursar', 'carrera', 'hecho') ? con('aprobadas') : null;
   if (h('firmar')) return (h('hecho', 'tener') || ideas.has('mio')) && solo('firmar', 'materia', 'cuanto', 'tener', 'cursar', 'hecho') ? con('firmadas') : null;
@@ -362,11 +381,13 @@ function deUnaMateria(l: Leida): Intencion | null {
   const conAlgo = ultima === 'con';
   const objeto = !NO_ES_OBJETO.has(ultima ?? '') && !(ultima === 'de' && NO_ES_OBJETO.has(penultima ?? '')) && !(ultima === 'la' && penultima === 'a');
   const rendir = h('rendir', 'final', 'examen', 'dar');
-  if (h('sin', 'obliga') && !h('para')) return null;
+  // "saqué 2 en Física I" cuenta algo, no lo pregunta.
+  if (/^\d/.test(dicha) || (h('sin', 'obliga') && !h('para'))) return null;
   if (h('cuando')) return objeto && h('rendir', 'final', 'examen', 'parcial') && solo('cuando', 'rendir', 'final', 'examen', 'parcial', 'proximo', 'toca', 'tener', 'costumbre') ? m('cuando') : null;
   // "si apruebo Física II, ¿qué puedo cursar?", "¿qué se abre si firmo Física II?"
   if (h('si', 'supuesto')) return objeto && h('aprobar', 'firmar') && h('poder', 'habilitar') && ideas.has('que') && solo('si', 'supuesto', 'aprobar', 'firmar', 'poder', 'habilitar', 'cursar', 'materia', 'hacer') ? m('habilita') : null;
   if (h('habilitar') && ideas.has('que') && !h('cursar', 'rendir', 'poder')) return (objeto || conAlgo) && solo('habilitar', 'materia') ? m('habilita') : null;
+  if (l.niveles || l.dias.length || l.periodo) return null;
   if (!hablaDeSi(ideas)) return null;
   if (h('sacar', 'nota')) return h('hecho', 'tener') || ideas.has('mio') ? (solo('sacar', 'nota', 'cuanto', 'tener', 'hecho', 'aprobar') ? m('nota') : null) : null;
   // "qué me falta para cursar X", "qué necesito para rendir X", "por qué no puedo cursar X".
@@ -387,22 +408,13 @@ function deUnaMateria(l: Leida): Intencion | null {
   return null;
 }
 
-/** Después de estas palabras, lo que no se entendió puede cambiar toda la pregunta ("…para la pasantía"). */
-const ENGANCHES = new Set(['para', 'pa', 'de', 'del', 'en', 'con', 'por', 'x', 'a', 'al', 'el', 'la', 'los', 'las', 'un', 'una', 'mi', 'mis', 'si', 'sin', 'no', 'puedo']);
-
 /** Qué pregunta de su carrera, o null si no es sobre ella (o no hay seguridad). */
 export function entender(texto: string): Intencion | null {
   const l = leer(texto);
-  if (!l || l.ideas.has('general')) return null;
+  if (!l || l.partida || l.ideas.has('general')) return null;
   if (!l.dicha) return l.ideas.has('si') ? null : deLaCarrera(l);
-  const materia = deUnaMateria(l);
-  if (materia) return materia;
-  // Una sola palabra suelta al final o al principio, sin nada que la enganche, no cambia un "me falta rendir".
-  if (l.sueltas === 1 && !/\d/.test(l.dicha) && (l.ideas.has('falta') || l.ideas.has('pendiente')) && !l.ideas.has('si') && !ENGANCHES.has(l.antes[l.antes.length - 1] ?? '')) {
-    const c = deLaCarrera(l);
-    if (c && (c.tipo === 'finales_pendientes' || c.tipo === 'materias_pendientes')) return c;
-  }
-  return null;
+  // Una palabra que no se conoce puede cambiar toda la pregunta ("cuántos puntos me faltan"): o es una materia, o no se adivina.
+  return deUnaMateria(l);
 }
 
 const PENDIENTES: TipoIntencion[] = ['finales_pendientes', 'materias_pendientes', 'por_firmar', 'optativas'];
@@ -416,14 +428,14 @@ export function entenderRepregunta(previa: Intencion | null, texto: string): Int
   if (!/^[\s¿¡]*(y|e|pero|ah)\b/i.test(texto)) {
     // Contesta con el nombre solo ("Física II") a "¿de cuál materia?".
     const sola = previa.tipo === 'materia' ? leer(texto) : null;
-    return previa.tipo === 'materia' && sola?.dicha && encaja(sola.ideas, []) ? { ...previa, dicha: sola.dicha } : null;
+    return previa.tipo === 'materia' && sola?.dicha && !sola.partida && encaja(sola.ideas, []) ? { ...previa, dicha: sola.dicha } : null;
   }
   const directa = entender(texto);
   // "¿y cuándo la rindo?" después de hablar de una materia es por esa, no por el próximo examen de la agenda.
   if (directa?.tipo === 'proximo_examen' && previa.tipo === 'materia' && !directa.dias && !leer(texto)?.ideas.has('proximo')) return { ...previa, accion: 'cuando' };
   if (directa) return directa;
   const l = leer(texto);
-  if (!l || l.ideas.has('general') || l.ideas.has('si')) return null;
+  if (!l || l.partida || l.ideas.has('general') || l.ideas.has('si')) return null;
   const h = (...x: Idea[]) => x.some((i) => l.ideas.has(i));
   if (l.dicha) {
     if (previa.tipo !== 'materia') return null;
@@ -447,8 +459,11 @@ export function entenderRepregunta(previa: Intencion | null, texto: string): Int
     l.ideas.add('yo').add('tener');
     return deLaCarrera(l);
   }
+  // "¿qué clases tengo hoy?" y después "¿y mañana?".
+  if ((previa.tipo === 'clases' || previa.tipo === 'proximo_examen') && l.dias.length && encaja(l.ideas, ['dia'])) return { tipo: previa.tipo, dias: l.dias };
   if (!PENDIENTES.includes(previa.tipo)) return null;
   if (l.niveles && encaja(l.ideas, [])) return { ...previa, niveles: l.niveles };
+  if (l.periodo || l.dias.length) return null;
   if (!h('rendir', 'cursar', 'firmar', 'aprobar', 'final', 'examen', 'materia', 'optativa', 'recibir') || !encaja(l.ideas, ['falta', 'rendir', 'cursar', 'firmar', 'aprobar', 'final', 'examen', 'materia', 'optativa', 'recibir', 'para'])) return null;
   l.ideas.add('yo').add('falta').delete('para');
   const c = deLaCarrera(l);
@@ -512,7 +527,7 @@ function buscarUna<T extends { nombre: string }>(dicha: string, materias: T[]): 
   const lejos = (p: string, n: string): number | null => {
     if (p === n) return 0;
     if ((p.length >= 3 && n.startsWith(p)) || (APODOS[p] ?? '').split(' ').includes(n)) return 0.1;
-    const tope = p.length >= 4 ? perdonNombre(p.length) : 0;
+    const tope = PALABRAS_REALES.has(p) ? 0 : topeNombre(p.length);
     const e = tope ? errores(p, n, tope) : Infinity;
     return e <= tope ? e : null;
   };

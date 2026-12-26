@@ -9,13 +9,14 @@ export type EventoAgenda = { titulo: string; tipo: string; fecha: string; materi
 
 const hora = (t: string) => t.slice(0, 5);
 
-/** `cuando`: "Hoy", "Mañana", "El lunes"… `libre`: el feriado o asueto de ese día ("Feriado: Navidad"): el horario semanal no cuenta. */
-export function textoClases(clases: ClaseHoy[], cuando = 'Hoy', libre: string | null = null): string {
+/** `cuando`: "Hoy", "Mañana", "El lunes"… `libre`: el feriado o asueto de ese día ("Feriado: Navidad"): el horario semanal no cuenta. `sinCalendario`: no hay feriados cargados de ese año. */
+export function textoClases(clases: ClaseHoy[], cuando = 'Hoy', libre: string | null = null, sinCalendario = false): string {
   if (libre) return `${cuando} no hay clases. ${libre}.`;
   if (clases.length === 0) return `${cuando} no tenés clases cargadas en tu agenda. Si te falta alguna, agregala desde la Agenda.`;
   const ordenadas = [...clases].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
   const filas = ordenadas.map((c) => `- ${hora(c.hora_inicio)} a ${hora(c.hora_fin)}: ${c.titulo}${c.aula ? ` (${c.aula})` : ''}`);
-  return `${cuando} tenés ${clases.length === 1 ? '1 clase' : `${clases.length} clases`}:\n${filas.join('\n')}`;
+  const aviso = sinCalendario ? '\n\nEs según tu horario de siempre: no tengo los feriados de ese año, así que confirmá si ese día hay clases.' : '';
+  return `${cuando} ${sinCalendario ? 'tendrías' : 'tenés'} ${clases.length === 1 ? '1 clase' : `${clases.length} clases`}:\n${filas.join('\n')}${aviso}`;
 }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -32,10 +33,10 @@ export const fechaLarga = (f: Date, sinHora: boolean) =>
   `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}${sinHora ? '' : ` a las ${horaDe(f)}`}`;
 
 /** Los exámenes de la agenda que caen ese día, para sumarlos a las clases. Null si no hay. */
-export function textoExamenesDelDia(eventos: EventoAgenda[], fecha: Date, sinHora: (iso: string) => boolean): string | null {
+export function textoExamenesDelDia(eventos: EventoAgenda[], fecha: Date, sinHora: (iso: string) => boolean, cuando = 'Ese día'): string | null {
   const ese = eventos.filter((e) => e.tipo === 'examen' && new Date(e.fecha).toDateString() === fecha.toDateString()).sort((a, b) => a.fecha.localeCompare(b.fecha));
   if (!ese.length) return null;
-  return `Ese día tenés ${ese.length === 1 ? 'un examen' : `${ese.length} exámenes`}:\n${ese.map((e) => `- ${sinHora(e.fecha) ? '' : `${horaDe(new Date(e.fecha))}: `}${nombreExamen(e)}`).join('\n')}`;
+  return `${cuando} tenés ${ese.length === 1 ? 'un examen' : `${ese.length} exámenes`}:\n${ese.map((e) => `- ${sinHora(e.fecha) ? '' : `${horaDe(new Date(e.fecha))}: `}${nombreExamen(e)}`).join('\n')}`;
 }
 const horaDe = (f: Date) => `${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;
 const nombreExamen = (e: EventoAgenda) => (e.materia && !e.titulo.toLowerCase().includes(e.materia.toLowerCase()) ? `${e.titulo} de ${e.materia}` : e.titulo);

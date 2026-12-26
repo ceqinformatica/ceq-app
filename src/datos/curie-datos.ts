@@ -5,7 +5,7 @@ import { cargarCalendario } from './calendario';
 import { cargarMisFinales, fechaHoraFinal } from './finales-oficiales';
 import { funcionActiva } from '../lib/ajustes-app';
 import { avisoSinConexion } from '../lib/cache';
-import { diaLibre, hoyPy, isoDeFecha, textoDiaLibre } from '../lib/calendario';
+import { diaLibre, hoyPy, isoDeFecha, soloDiasLibres, textoDiaLibre } from '../lib/calendario';
 import { diaPedido, fechaLarga, textoClases, textoExamenesDelDia, textoProximoExamen } from '../lib/curie-agenda';
 import type { GrupoResumen, MateriaResumen } from '../lib/curie-datos';
 import { buscarMateria, type Intencion } from '../lib/curie-entender';
@@ -38,13 +38,13 @@ const AGENDA = { ruta: '/agenda', nombre: 'Agenda' };
 const SIN_PLAN: RespuestaLocal = { texto: 'Todavía no elegiste tu plan de estudios. Elegilo desde tu perfil y te contesto con tus materias.', aviso: true, ir: { ruta: '/perfil', nombre: 'Perfil' } };
 
 /** Carga algo y, sin internet, usa lo último que guardó la pantalla que lo muestra. `aviso`: de cuándo es esa copia. */
-async function conCopia<T>(cargar: Promise<T>, clave: string): Promise<{ valor: T; aviso: string | null }> {
+async function conCopia<T>(cargar: Promise<T>, clave: string, sirve: (copia: T) => boolean = () => true): Promise<{ valor: T; aviso: string | null }> {
   try {
     return { valor: await conLimite(cargar, 20000), aviso: null };
   } catch (e) {
     const copia = esErrorDeRed(e) ? await leerCache<T>(clave) : null;
     // Sin copia, el error llega a la pantalla ("Sin conexión…") y la pregunta queda escrita para reintentar.
-    if (!copia) throw e;
+    if (!copia || !sirve(copia.valor)) throw e;
     return { valor: copia.valor, aviso: avisoSinConexion(copia.guardado) };
   }
 }
@@ -68,22 +68,36 @@ export async function responderConMisDatos(que: Intencion, perfil: Quien): Promi
       que.tipo === 'clases' ? conCopia(cargarCalendario(), 'calendario').then((c) => c.valor, () => []) : [],
     ]);
     const examenes = agenda.eventos.map((v) => ({ titulo: v.titulo, tipo: v.tipo, fecha: v.fecha, materia: v.materia_id ? agenda.nombres.get(v.materia_id) : null }));
-    if (que.tipo === 'proximo_examen') return conAviso({ texto: textoProximoExamen(examenes, new Date(), sinHora), ir: AGENDA }, aviso);
     const hoy = diaSemanaHoy();
+    if (que.tipo === 'proximo_examen') {
+      // "¿Tengo examen mañana?": primero ese día, después el próximo.
+      const pedidos = (que.dias ?? []).map((d) => {
+        const { en, cuando } = diaPedido(d, hoy);
+        const fecha = new Date();
+        fecha.setDate(fecha.getDate() + en);
+        return textoExamenesDelDia(examenes, fecha, sinHora, cuando) ?? `${cuando} no tenés exámenes en tu agenda.`;
+      });
+      const proximo = textoProximoExamen(examenes, new Date(), sinHora);
+      return conAviso({ texto: [...pedidos, ...(pedidos.length && !examenes.some((e) => e.tipo === 'examen') ? [] : [proximo])].join('\n\n'), ir: AGENDA }, aviso);
+    }
     const textos = (que.dias?.length ? que.dias : [{ en: 0 }]).map((d) => {
       const { dia, en, cuando } = diaPedido(d, hoy);
       const fecha = new Date();
       fecha.setDate(fecha.getDate() + en);
-      const libre = diaLibre(feriados, isoDeFecha(fecha));
-      const clases = agenda.horarioDelPlan.filter((h) => h.dia_semana === dia).map((h) => ({ ...h, titulo: h.titulo || (h.materia_id && agenda.nombres.get(h.materia_id)) || 'Clase' }));
-      const partes = [textoClases(clases, cuando, libre && textoDiaLibre(libre)), textoExamenesDelDia(examenes, fecha, sinHora)];
+      const iso = isoDeFecha(fecha), libre = diaLibre(feriados, iso);
+      // Sin ningún feriado cargado de ese año no se sabe si ese día hay clases: se avisa.
+      const sinCalendario = !soloDiasLibres(feriados).some((f) => f.desde.slice(0, 4) === iso.slice(0, 4));
+      const clases = agenda.horarioDelPlan.filter((h) => h.dia_semana === dia && !semestreTerminado(perfil?.fin_clases, iso)).map((h) => ({ ...h, titulo: h.titulo || (h.materia_id && agenda.nombres.get(h.materia_id)) || 'Clase' }));
+      const partes = [textoClases(clases, cuando, libre && textoDiaLibre(libre), sinCalendario), textoExamenesDelDia(examenes, fecha, sinHora)];
       return partes.filter(Boolean).join('\n\n');
     });
     return conAviso({ texto: textos.join('\n\n'), ir: AGENDA }, aviso);
   }
   if (!perfil?.plan_id) return que.tipo === 'materia' ? null : SIN_PLAN;
-  const { valor: malla, aviso } = await conCopia(cargarMalla(perfil.plan_id, perfil.carrera_id), `malla:${perfil.plan_id}`);
-  if (que.tipo !== 'materia') return conAviso(responderCarrera(que.tipo, malla, que.niveles), aviso);
+  const { valor: malla, aviso } = await conCopia(cargarMalla(perfil.plan_id, perfil.carrera_id), `malla:${perfil.plan_id}`,
+    // Una copia de antes de guardar los finales diría "te quedan los 3": no sirve (lo mismo que hace Finales).
+    (copia) => copia.finalesBrutos !== undefined);
+  if (que.tipo !== 'materia') return conAviso(responderCarrera(que.tipo, malla, que.niveles, que.sinPeriodo), aviso);
   const elegidas = buscarMateria(que.dicha, malla.materias);
   if (!elegidas.length) return null;
   if (que.accion !== 'cuando') return conAviso(responderMateria(que.accion, elegidas, malla), aviso);

@@ -76,14 +76,22 @@ export const SIN_MATERIAS: Respuesta = {
   ir: { ruta: '/extracto', nombre: 'la importación del EALU' },
 };
 
-export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): Respuesta {
+/** `sinPeriodo`: pidió "este semestre" de algo que no se guarda con fecha: se dice, y se contesta el total. */
+export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[], sinPeriodo = false): Respuesta {
   if (sinHistorial(c.estados.values())) return SIN_MATERIAS;
+  const r = segunTipo(tipo, c, niveles);
+  return sinPeriodo ? { ...r, texto: `No lo puedo separar por fecha, así que te digo el total.\n\n${r.texto}` } : r;
+}
+
+function segunTipo(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): Respuesta {
   const est = calcularEstadisticas(c.materias, c.grupos, c.estados, c.intentos, c.unidad, c.finalesPendientes ?? []);
   const deNivel = (m: Pick<Materia, 'semestre'>) => !niveles || niveles.includes(m.semestre);
   const con = (e: EstadoMateria, ms = c.materias) => ms.filter((m) => estadoDe(c, m.id) === e && deNivel(m)).sort(porNivel);
   const obligatorias = c.materias.filter((m) => !m.grupoOptativaId);
   const nombres = (ms: Materia[]) => ms.map((m) => m.nombre);
   const donde = enNiveles(niveles);
+  // Ninguna respuesta calla el semestre pedido: si el plan no tiene materias ahí, se dice.
+  if (niveles && !c.materias.some(deNivel)) return { texto: `Tu plan no tiene materias${donde}.`, ir: MI_CARRERA };
   /** Los grupos de optativas a los que todavía les falta alguna. */
   const abiertos = new Set(est.progreso.optativas.filter((o) => o.aprobadas < o.exigidas).map((o) => o.grupo.id));
 
@@ -99,7 +107,7 @@ export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?
       else partes.push(`No tenés finales pendientes${donde}: no te figura ninguna materia firmada sin aprobar.`);
       if (recursar.length) partes.push(`${recursar.length === 1 ? 'Esta ya no la podés' : 'Estas ya no las podés'} rendir sin volver a ${recursar.length === 1 ? 'cursarla' : 'cursarlas'}, porque tenés ${LLAMADOS_POR_MATERIA} aplazos:\n${lista(recursar.map((f) => f.nombre))}`);
       if (usados.length) partes.push(`En ${usados.length === 1 ? 'esta' : 'estas'} ya usaste los ${LLAMADOS_POR_MATERIA} finales. ${SECRETARIA}:\n${lista(usados.map((f) => f.nombre))}`);
-      if (cursando.length) partes.push(`Además estás cursando ${cuantas(cursando.length)}: el final lo rendís cuando ${cursando.length === 1 ? 'la firmes' : 'las firmes'}.`);
+      if (cursando.length) partes.push(`Además estás cursando ${cuantas(cursando.length)}${donde}: el final lo rendís cuando ${cursando.length === 1 ? 'la firmes' : 'las firmes'}.`);
       return { texto: partes.join('\n\n'), ir: r.length ? FINALES : MI_CARRERA };
     }
     case 'materias_pendientes': {
@@ -107,7 +115,7 @@ export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?
       const partes: string[] = [];
       if (niveles) {
         const n = cursando.length + firmadas.length + pendientes.length;
-        if (!n) return { texto: obligatorias.some(deNivel) ? `No te falta ninguna materia obligatoria${donde}: ya las aprobaste.` : `Tu plan no tiene materias${donde}.`, ir: MI_CARRERA };
+        if (!n) return { texto: `No te falta ninguna materia obligatoria${donde}${obligatorias.some(deNivel) ? ': ya las aprobaste' : ''}.`, ir: MI_CARRERA };
         partes.push(`${n === 1 ? 'Te falta' : 'Te faltan'} aprobar ${cuantas(n)}${donde}.`);
       } else {
         if (est.faltan === 0) return { texto: `No te falta ninguna materia: ya aprobaste las ${est.exigidas} que pide tu plan.`, ir: MI_CARRERA };
@@ -136,11 +144,17 @@ export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?
       if (!ob.length && !opt.length) return { texto: `Con lo que tenés aprobado y firmado hoy no se te abre ninguna materia nueva${donde}. Al firmar o aprobar las que llevás se van habilitando.`, ir: MI_CARRERA };
       const partes: string[] = [];
       if (ob.length) partes.push(`Por las correlativas, hoy podés cursar ${cuantas(ob.length)}${donde}:\n${lista(ob.map((m) => (niveles ? m.nombre : `${m.nombre} ${enSemestre(m)}`)))}`);
-      if (opt.length) partes.push(`${ob.length ? 'También tenés' : 'Tenés'} ${cuantas(opt.length, 'optativa habilitada', 'optativas habilitadas')}.`);
+      if (opt.length) partes.push(`${ob.length ? 'También tenés' : 'Tenés'} ${cuantas(opt.length, 'optativa habilitada', 'optativas habilitadas')}${ob.length ? '' : donde}.`);
       partes.push('Cuáles se abren cada semestre lo define la Facultad.');
       return { texto: partes.join('\n\n'), ir: MI_CARRERA };
     }
     case 'materias_cursando': {
+      if (niveles) {
+        // "¿Qué materias tengo en segundo año?": puede ser las que lleva o las del plan. Van todas, cada una con su estado.
+        const ms = c.materias.filter((m) => deNivel(m) && (!m.grupoOptativaId || estadoDe(c, m.id) !== 'pendiente')).sort(porNivel);
+        const como = { aprobada: 'aprobada', firmada: 'firmada', cursando: 'cursando', pendiente: 'sin cursar' } as const;
+        return { texto: `Tus materias${donde}:\n${lista(ms.map((m) => `${m.nombre}: ${como[estadoDe(c, m.id)]}`), 20)}`, ir: MI_CARRERA };
+      }
       const cu = con('cursando'), f = con('firmada');
       if (!cu.length && !f.length) return { texto: 'No tenés materias marcadas como cursando ni firmadas. Marcalas desde Mi carrera o importá tu extracto del EALU.', ir: MI_CARRERA };
       const partes: string[] = [];
@@ -167,11 +181,18 @@ export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?
       return { texto: `Tus notas${donde}, de ${cuantas(con2.length, 'materia aprobada', 'materias aprobadas')}:\n${lista(con2.map((m) => `${m.nombre}: ${notas.get(m.id)}`))}`, ir: ESTADISTICAS };
     }
     case 'promedio': {
-      if (est.promedio == null) return { texto: 'Todavía no puedo sacar tu promedio: no tenés notas de finales cargadas.', ir: ESTADISTICAS };
-      const sin = est.promedioSinAplazos;
-      return { texto: est.aplazos && sin != null ? `Tu promedio es ${coma(est.promedio)} contando los aplazos, y ${coma(sin)} sin contarlos.` : `Tu promedio es ${coma(est.promedio)}.`, ir: ESTADISTICAS };
+      // Con un semestre pedido, la misma cuenta pero solo con esas materias.
+      const e = niveles ? calcularEstadisticas(c.materias.filter(deNivel), [], c.estados, c.intentos.filter((i) => c.materias.some((m) => m.id === i.materiaId && deNivel(m))), c.unidad) : est;
+      if (e.promedio == null) return { texto: `Todavía no puedo sacar tu promedio${donde}: no tenés notas de finales cargadas.`, ir: ESTADISTICAS };
+      const sin = e.promedioSinAplazos, cual = niveles ? `Tu promedio en las materias${donde}` : 'Tu promedio';
+      return { texto: e.aplazos && sin != null ? `${cual} es ${coma(e.promedio)} contando los aplazos, y ${coma(sin)} sin contarlos.` : `${cual} es ${coma(e.promedio)}.`, ir: ESTADISTICAS };
     }
     case 'avance': {
+      if (niveles) {
+        const n = (e: EstadoMateria) => con(e, obligatorias).length, todas = obligatorias.filter(deNivel).length;
+        const otras = [n('firmada') ? `${n('firmada')} ${n('firmada') === 1 ? 'firmada' : 'firmadas'}` : null, n('cursando') ? `${n('cursando')} cursando` : null].filter((x): x is string => x != null);
+        return { texto: `Aprobaste ${n('aprobada')} de las ${cuantas(todas, 'materia obligatoria', 'materias obligatorias')}${donde}.${otras.length ? ` Además tenés ${juntar(otras)}.` : ''}`, ir: MI_CARRERA };
+      }
       const partes = [`Llevás ${coma(est.progreso.porcentaje)} % de la carrera: aprobaste ${est.exigidas - est.faltan} de ${cuantas(est.exigidas)}.`];
       const hoy = [est.cursando ? `estás cursando ${est.cursando}` : null, est.firmadas ? `tenés ${est.firmadas === 1 ? '1 firmada' : `${est.firmadas} firmadas`} sin el final` : null].filter((x): x is string => x != null);
       if (hoy.length) partes.push(`Ahora ${juntar(hoy)}.`);
@@ -190,27 +211,27 @@ export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?
     case 'optativas': {
       if (!est.progreso.optativas.length) return { texto: 'Tu plan no pide optativas.', ir: MI_CARRERA };
       const ids = new Set(elegiblesParaCursar(c.materias.filter((m) => m.grupoOptativaId).map((m) => m.id), c.prerrequisitos, c.estados));
-      const libres = c.materias.filter((m) => ids.has(m.id) && abiertos.has(m.grupoOptativaId!));
+      const libres = c.materias.filter((m) => ids.has(m.id) && abiertos.has(m.grupoOptativaId!) && deNivel(m));
       const grupoDe = new Map(est.progreso.optativas.map((o) => [o.grupo.id, o.grupo.nombre]));
       const partes = [est.progreso.optativas.map((o) => (o.aprobadas > o.exigidas ? `${o.grupo.nombre}: completo. Aprobaste ${o.aprobadas} y el plan pide ${o.exigidas}.` : `${o.grupo.nombre}: aprobaste ${o.aprobadas} de las ${o.exigidas} que pide el plan.`)).join('\n')];
-      const llevas = c.materias.filter((m) => m.grupoOptativaId && ['cursando', 'firmada'].includes(estadoDe(c, m.id)));
-      if (llevas.length) partes.push(`En camino:\n${lista(llevas.map((m) => { const x = estadoDe(c, m.id) === 'firmada' ? firmadaEnLista(m, c) : ''; return x && x !== m.nombre ? x : `${m.nombre} (${estadoDe(c, m.id)})`; }))}`);
-      if (libres.length) partes.push(`Por las correlativas, hoy podés cursar:\n${lista(libres.map((m) => (est.progreso.optativas.length > 1 ? `${m.nombre} (${grupoDe.get(m.grupoOptativaId!)})` : m.nombre)))}`);
+      const llevas = c.materias.filter((m) => m.grupoOptativaId && deNivel(m) && ['cursando', 'firmada'].includes(estadoDe(c, m.id)));
+      if (llevas.length) partes.push(`En camino${donde}:\n${lista(llevas.map((m) => { const x = estadoDe(c, m.id) === 'firmada' ? firmadaEnLista(m, c) : ''; return x && x !== m.nombre ? x : `${m.nombre} (${estadoDe(c, m.id)})`; }))}`);
+      if (libres.length) partes.push(`Por las correlativas, hoy podés cursar${donde}:\n${lista(libres.map((m) => (est.progreso.optativas.length > 1 ? `${m.nombre} (${grupoDe.get(m.grupoOptativaId!)})` : m.nombre)))}`);
       return { texto: partes.join('\n\n'), ir: MI_CARRERA };
     }
     case 'aplazos': {
       const porMateria = new Map<string, number>();
       for (const i of c.intentos) if (i.nota < 2) porMateria.set(i.materiaId, (porMateria.get(i.materiaId) ?? 0) + 1);
-      const con3 = c.materias.filter((m) => porMateria.has(m.id)).sort(porNivel);
+      const con3 = c.materias.filter((m) => porMateria.has(m.id) && deNivel(m)).sort(porNivel);
       const total = con3.reduce((s, m) => s + porMateria.get(m.id)!, 0);
-      if (!total) return { texto: 'No te figura ningún aplazo cargado.', ir: ESTADISTICAS };
-      return { texto: `Te ${total === 1 ? 'figura 1 aplazo' : `figuran ${total} aplazos`} en total:\n${lista(con3.map((m) => `${m.nombre}: ${porMateria.get(m.id)}${estadoDe(c, m.id) === 'aprobada' ? ' (ya la aprobaste)' : ''}`))}`, ir: ESTADISTICAS };
+      if (!total) return { texto: `No te figura ningún aplazo cargado${donde}.`, ir: ESTADISTICAS };
+      return { texto: `Te ${total === 1 ? 'figura 1 aplazo' : `figuran ${total} aplazos`}${donde || ' en total'}:\n${lista(con3.map((m) => `${m.nombre}: ${porMateria.get(m.id)}${estadoDe(c, m.id) === 'aprobada' ? ' (ya la aprobaste)' : ''}`))}`, ir: ESTADISTICAS };
     }
     case 'recursar': {
-      const r = resumenFinales(c.materias, c.estados, c.finalesBrutos ?? []).materias.filter((f) => f.debeRecursar);
+      const r = resumenFinales(c.materias.filter(deNivel), c.estados, c.finalesBrutos ?? []).materias.filter((f) => f.debeRecursar);
       return r.length
-        ? { texto: `Tenés que volver a cursar ${cuantas(r.length)}, porque ${r.length === 1 ? 'tiene' : 'tienen'} ${LLAMADOS_POR_MATERIA} aplazos:\n${lista(r.map((f) => f.nombre))}`, ir: FINALES }
-        : { texto: 'Con los finales que cargaste, no tenés ninguna materia para volver a cursar.', ir: FINALES };
+        ? { texto: `Tenés que volver a cursar ${cuantas(r.length)}${donde}, porque ${r.length === 1 ? 'tiene' : 'tienen'} ${LLAMADOS_POR_MATERIA} aplazos:\n${lista(r.map((f) => f.nombre))}`, ir: FINALES }
+        : { texto: `Con los finales que cargaste, no tenés ninguna materia${donde} para volver a cursar.`, ir: FINALES };
     }
   }
 }
@@ -279,7 +300,7 @@ function deUna(accion: Exclude<AccionMateria, 'cuando'>, m: Materia, c: CarreraP
       return partes.length ? `Las materias que piden ${x}:\n\n${partes.join('\n\n')}` : `Ninguna materia de tu plan pide ${x}.`;
     }
     case 'nota':
-      if (estado === 'aprobada') return nota != null ? `Aprobaste ${x} con ${nota}.` : `Aprobaste ${x}, pero no tiene la nota cargada.`;
+      if (estado === 'aprobada') return nota != null ? `Aprobaste ${x} con ${nota}.` : esSeminario(x) ? `Aprobaste ${x}. ${sinFinal}` : `Aprobaste ${x}, pero no tiene la nota cargada.`;
       return `Todavía no aprobaste ${x}${final?.aplazos ? `, y te ${final.aplazos === 1 ? 'figura 1 aplazo' : `figuran ${final.aplazos} aplazos`}` : ''}.`;
     case 'finales':
       if (estado === 'aprobada') return aprobada;
@@ -291,7 +312,7 @@ function deUna(accion: Exclude<AccionMateria, 'cuando'>, m: Materia, c: CarreraP
       if (estado === 'aprobada') return aprobada;
       if (cerrada) return cerrada;
       if (estado === 'firmada') return esSeminario(x) ? `${x} te figura firmada. ${sinFinal}` : `${x} la tenés firmada, no aprobada: ${final ? detalleFinal(final) : 'te falta el final'}.${dudosa ? ` ${vencio}` : ''}`;
-      if (estado === 'cursando') return `${x} la estás cursando: todavía no la firmaste.`;
+      if (estado === 'cursando') return esSeminario(x) ? `${x} lo estás cursando. ${sinFinal}` : `${x} la estás cursando: todavía no la firmaste.`;
       return `${x} te figura sin cursar.`;
   }
 }

@@ -137,6 +137,8 @@ test('el botón flotante no va donde tapa el "+" de las clases ni el texto (mate
 
 test('un feriado manda sobre el horario, y los exámenes de ese día se suman a las clases', () => {
   const clase = { titulo: 'Física II', hora_inicio: '08:00', hora_fin: '10:00', aula: null, dia_semana: 5 };
+  assert.match(textoClases([clase], 'El viernes', null, true), /^El viernes tendrías 1 clase:[\s\S]*no tengo los feriados de ese año/);
+  assert.doesNotMatch(textoClases([], 'El viernes', null, true), /feriados/);
   assert.equal(textoClases([clase], 'El viernes', 'Feriado: Navidad'), 'El viernes no hay clases. Feriado: Navidad.');
   const sinHora = (iso: string) => new Date(iso).getSeconds() === 1;
   const ev = [
