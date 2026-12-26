@@ -131,6 +131,9 @@ export async function borrarPin(): Promise<void> {
   await marca.sacar(c);
   await almacen.borrar(c.pin);
   await almacen.borrar(c.intentos);
+  // Por si una lectura que empezó en el medio la volvió a poner.
+  cambios++;
+  await marca.sacar(c);
 }
 
 export type ResultadoPin =
