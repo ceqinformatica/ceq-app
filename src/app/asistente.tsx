@@ -12,19 +12,19 @@ import { BarraSuperior, Boton, BotonIcono, Chip, Mensaje, Pantalla } from '../co
 import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { EmblemaCurie, type EstadoCurie } from '../components/IconoCurie';
 import { useSesion } from '../context/SesionProvider';
-import { cargarAgenda, diaSemanaHoy, sinHora } from '../datos/agenda';
 import { cargarAjustesAsistente, preguntarAlAsistente } from '../datos/asistente';
 import { usarDatos } from '../datos/usarDatos';
-import { MAX_PREGUNTA, mensajeSinRespuesta, PREGUNTAS_EJEMPLO, validarPregunta, limpiarPregunta, type FuenteAsistente } from '../lib/asistente';
+import { esNoEncontrado, MAX_PREGUNTA, mensajeSinRespuesta, PREGUNTAS_EJEMPLO, validarPregunta, limpiarPregunta, type FuenteAsistente } from '../lib/asistente';
 import { textoError } from '../lib/errores';
 import { funcionActiva } from '../lib/ajustes-app';
 import { conLimite } from '../lib/reintento';
-import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
-import { textoClasesHoy, textoProximoExamen } from '../lib/curie-agenda';
-import { cargarDatosCarrera } from '../datos/curie-datos';
+import { aCurie, BIENVENIDA, destinoDe, NOMBRE_ASISTENTE, pideVer, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
+import { entender, entenderRepregunta, rondaLaCarrera, type Intencion } from '../lib/curie-entender';
+import { OFRECER_CARRERA } from '../lib/curie-respuestas';
+import { cargarDatosCarrera, responderConMisDatos } from '../datos/curie-datos';
 import { historialParaIa, mensajesParaIa, perfilParaIa } from '../lib/curie-charla';
 import { paraReportar, sePuedeReportar } from '../lib/reporte-curie';
-import { frasePorMateria, preguntaPersonal, resumenAcademico, textoMateriasCursando } from '../lib/curie-datos';
+import { frasePorMateria, preguntaPersonal, resumenAcademico } from '../lib/curie-datos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
@@ -56,6 +56,8 @@ export default function Asistente() {
   const perfilIa = useRef<{ plan: string; texto: string | null } | null>(null);
   const ocupado = useRef(false);
   const ultimaPregunta = useRef<string | null>(null);
+  /** Lo último que contestó con tus datos, para entender "¿y para cursar?". Una pregunta de reglamento lo borra. */
+  const ultimaIntencion = useRef<Intencion | null>(null);
 
   // Historial: se guarda en este celular, por cuenta. Se carga una vez y se guarda cuando cambian los mensajes.
   const uid = perfil?.id ?? null;
@@ -78,6 +80,7 @@ export default function Asistente() {
     // Otra cuenta (o ninguna): se parte de cero, sin mezclar conversaciones.
     generacion.current++;
     ultimaPregunta.current = null;
+    ultimaIntencion.current = null;
     contador.current = 1;
     idRestaurado.current = 0;
     setMensajes([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
@@ -121,6 +124,7 @@ export default function Asistente() {
     historialListo.current = true;
     generacion.current++; // una respuesta que estaba en camino ya no se agrega
     ultimaPregunta.current = null;
+    ultimaIntencion.current = null;
     idRestaurado.current = 0;
     setError(null);
     setMensajes([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
@@ -188,10 +192,12 @@ export default function Asistente() {
     const limpia = limpiarPregunta(crudo);
     if (!limpia) return;
     const basica = respuestaBasica(limpia);
-    const destino = basica ? null : destinoDe(limpia, funcionActiva);
-    const personal = basica || destino ? null : consultaPersonal(limpia);
-    const contextual = basica || destino || personal ? limpia : preguntaConContexto(ultimaPregunta.current, limpia);
-    if (!basica && !destino && !personal) {
+    let personal = basica ? null : entender(limpia) ?? entenderRepregunta(ultimaIntencion.current, limpia);
+    const destino = basica || (personal && pideVer(limpia)) ? null : destinoDe(limpia, funcionActiva);
+    if (destino) personal = null;
+    // Lo que nombra una materia puede terminar en los textos del CEQ (si no es de su plan): ahí vale el contexto de la charla.
+    const contextual = basica || destino || (personal && personal.tipo !== 'materia') ? limpia : preguntaConContexto(ultimaPregunta.current, limpia);
+    if (!basica && !destino && (!personal || personal.tipo === 'materia')) {
       const mal = validarPregunta(contextual);
       if (mal) return setError(mal);
     }
@@ -204,25 +210,18 @@ export default function Asistente() {
     try {
       if (basica) { await resp({ texto: basica }); return; }
       if (destino) { await resp({ texto: `Listo: tocá el botón para abrir "${destino.nombre}".`, ir: destino }); return; }
-      if (personal === 'materias_cursando') {
-        if (!perfil?.plan_id) { await resp({ texto: 'Todavía no elegiste tu plan de estudios. Elegilo desde tu perfil y te cuento qué materias llevás.', aviso: true }); return; }
-        const datos = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 20000);
-        await resp({ texto: textoMateriasCursando(datos.materias), ir: { ruta: '/carrera', nombre: 'Mi carrera' } });
-        return;
-      }
       if (personal) {
-        const agenda = await conLimite(cargarAgenda(perfil?.plan_id, perfil?.fin_clases), 20000);
-        if (personal === 'clases_hoy') {
-          const hoy = diaSemanaHoy();
-          const clases = agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy).map((h) => ({ ...h, titulo: h.titulo || (h.materia_id && agenda.nombres.get(h.materia_id)) || 'Clase' }));
-          await resp({ texto: textoClasesHoy(clases), ir: { ruta: '/agenda', nombre: 'Agenda' } });
-        } else {
-          await resp({ texto: textoProximoExamen(agenda.eventos.map((v) => ({ titulo: v.titulo, tipo: v.tipo, fecha: v.fecha, materia: v.materia_id ? agenda.nombres.get(v.materia_id) : null })), new Date(), sinHora), ir: { ruta: '/agenda', nombre: 'Agenda' } });
+        // Se contesta con lo que ya está en el celular: no gasta consultas ni manda nada afuera. Null: nombró algo que no es una materia de su plan.
+        const r = await responderConMisDatos(personal, perfil);
+        if (r) {
+          if (gen === generacion.current) ultimaIntencion.current = personal;
+          await resp(r);
+          return;
         }
-        return;
       }
+      ultimaIntencion.current = null;
       if (apagado) {
-        await resp({ texto: ajustes?.aviso?.trim() || 'El asistente está apagado por ahora, pero todavía puedo decirte tus clases de hoy, tu próximo examen o llevarte a una pantalla. Para lo demás, mirá la guía de trámites o consultá en Secretaría Académica.', aviso: true });
+        await resp({ texto: ajustes?.aviso?.trim() || 'El asistente está apagado por ahora, pero todavía puedo decirte qué finales y materias te faltan, tus clases, tu próximo examen o llevarte a una pantalla. Para lo demás, mirá la guía de trámites o consultá en Secretaría Académica.', aviso: true });
         return;
       }
       // Solo si la pregunta es sobre su situación se manda un resumen de sus materias (sin nombre ni cédula).
@@ -262,7 +261,11 @@ export default function Asistente() {
       if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {
         const m = mensajeSinRespuesta(r.estado, ajustes?.aviso);
-        await resp({ texto: `${m.titulo}. ${m.texto}`, aviso: true });
+        // Si parecía de su carrera, se le dice cómo preguntarlo en vez de dejarla con un "no encontré".
+        const suya = r.estado === 'sin_resultados' && rondaLaCarrera(limpia);
+        await resp({ texto: suya ? `${m.titulo}. ${OFRECER_CARRERA}` : `${m.titulo}. ${m.texto}`, aviso: true, ...(suya ? { ir: { ruta: '/carrera', nombre: 'Mi carrera' } } : {}) });
+      } else if (esNoEncontrado(r.respuesta) && rondaLaCarrera(limpia)) {
+        await resp({ texto: `${r.respuesta}\n\n${OFRECER_CARRERA}`, automatica: true, conDatos: contexto != null, ir: { ruta: '/carrera', nombre: 'Mi carrera' } });
       } else if (r.respuesta) {
         await resp({ texto: sinDatos ? `${r.respuesta}\n\nNo pude leer tus materias ahora, así que respondí en general.` : r.respuesta, fuentes: r.fuentes, automatica: true, conDatos: contexto != null });
       } else {
@@ -286,7 +289,7 @@ export default function Asistente() {
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
       <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} derecha={soloBienvenida ? undefined : <View style={{ flexDirection: 'row', alignItems: 'center' }}><EmblemaCurie tamano={28} estado={fase} onTermino={() => setFase('reposo')} /><BotonIcono icono="trash-outline" etiqueta="Borrar la conversación" plano onPress={() => setPreguntaBorrar(true)} /></View>} /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
-        {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={aCurie(ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Curie igual te dice tus clases de hoy y tu próximo examen.')} />}
+        {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={aCurie(ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Curie igual te dice qué finales y materias te faltan, tus clases y tu próximo examen.')} />}
         {soloBienvenida && <Aparecer estilo={{alignItems:'center', gap:6, paddingVertical:12}} distancia={12}>
           <EmblemaCurie tamano={84} estado={fase} onTermino={() => setFase('reposo')} />
           <Text style={{fontFamily:fuentes.bold,fontSize:30,letterSpacing:-1,color:colores.texto,marginTop:6}} accessibilityRole="header">Hola, soy {NOMBRE_ASISTENTE}</Text>

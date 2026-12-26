@@ -42,6 +42,9 @@ export function validarPregunta(texto: string): string | null {
   return null;
 }
 
+/** La función contestó con su mensaje fijo de "no está en los textos" (MENSAJE_NO_ENCONTRADO en supabase/functions/preguntar-reglamento/validar.ts). */
+export const esNoEncontrado = (respuesta: string | null): boolean => /^No encontré eso en los reglamentos cargados\b/.test(respuesta ?? '');
+
 /** Lo que se le dice a quien preguntó cuando no hay respuesta. */
 export function mensajeSinRespuesta(estado: Exclude<RespuestaAsistente['estado'], 'ok'>, avisoDelPanel?: string | null): { titulo: string; texto: string } {
   switch (estado) {

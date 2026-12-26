@@ -1,6 +1,7 @@
 /**
  * Lo que Curie sabe de tu carrera. Puro: recibe las materias ya cargadas.
- * El resumen se arma en el celular y, solo cuando la pregunta es sobre tu situación, viaja a la función
+ * Casi todo lo que preguntás de tu carrera se contesta en el celular (curie-entender.ts y curie-respuestas.ts). Lo que ahí no se
+ * resuelve pasa por acá: el resumen se arma en el celular y, solo cuando la pregunta es sobre tu situación, viaja a la función
  * de Supabase y de ahí al servicio de IA. Nunca incluye nombre, cédula ni correo: solo carrera, plan,
  * materias, estados y notas.
  */
@@ -115,15 +116,4 @@ export function resumenAcademico(carrera: string | null, plan: string | null, ma
     grupos.length ? `Optativas: ${grupos.map((g) => `${g.nombre}, aprobó ${g.aprobadas} de ${g.exigidas} exigidas`).join('; ')}.` : null,
   ].filter((p): p is string => p !== null);
   return partes.join('\n').slice(0, MAX_CONTEXTO);
-}
-
-/** Respuesta local a "¿qué materias llevo?". */
-export function textoMateriasCursando(materias: MateriaResumen[]): string {
-  const c = ordenar(materias.filter((m) => m.estado === 'cursando'));
-  const f = ordenar(materias.filter((m) => m.estado === 'firmada'));
-  if (!c.length && !f.length) return 'No tenés materias marcadas como cursando ni firmadas. Marcalas desde Mi carrera o importá tu extracto del EALU.';
-  const partes: string[] = [];
-  if (c.length) partes.push(`Estás cursando ${c.length === 1 ? '1 materia' : `${c.length} materias`}:\n${c.map((m) => `• ${m.nombre}`).join('\n')}`);
-  if (f.length) partes.push(`Firmadas, con el final pendiente:\n${f.map((m) => `• ${m.nombre}`).join('\n')}`);
-  return partes.join('\n\n');
 }

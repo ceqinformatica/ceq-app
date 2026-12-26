@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { consultaPersonal } from '../curie.ts';
 import { PREGUNTAS_EJEMPLO } from '../asistente.ts';
-import { frasePorMateria, MAX_CONTEXTO, preguntaPersonal, resumenAcademico, textoMateriasCursando, type MateriaResumen } from '../curie-datos.ts';
+import { frasePorMateria, MAX_CONTEXTO, preguntaPersonal, resumenAcademico, type MateriaResumen } from '../curie-datos.ts';
 
 const m = (nombre: string, estado: MateriaResumen['estado'], nota: number | null = null, semestre = 1): MateriaResumen => ({ nombre, semestre, estado, nota, optativa: false });
 
@@ -43,18 +42,4 @@ test('el resumen nunca pasa del máximo y avisa cuántas materias quedan afuera'
   const t = resumenAcademico('Carrera', 'Plan', muchas, []);
   assert.ok(t.length <= MAX_CONTEXTO);
   assert.match(t, /y \d+ más/);
-});
-
-test('"qué materias llevo" se contesta en el celular', () => {
-  assert.equal(consultaPersonal('¿Qué materias llevo?'), 'materias_cursando');
-  assert.equal(consultaPersonal('que materias estoy cursando'), 'materias_cursando');
-  assert.equal(consultaPersonal('mis materias'), 'materias_cursando');
-  assert.equal(consultaPersonal('cuántas materias llevo'), 'materias_cursando');
-  assert.equal(consultaPersonal('qué materias tengo'), 'materias_cursando');
-  assert.equal(consultaPersonal('qué materias llevo si repruebo Física'), null);
-});
-
-test('el texto de materias que llevás separa cursando y firmadas, y avisa si no hay', () => {
-  assert.match(textoMateriasCursando([m('Física I', 'cursando'), m('Cálculo', 'firmada')]), /Estás cursando 1 materia:\n• Física I\n\nFirmadas, con el final pendiente:\n• Cálculo/);
-  assert.match(textoMateriasCursando([m('Física I', 'aprobada', 3)]), /No tenés materias marcadas/);
 });

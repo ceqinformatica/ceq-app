@@ -1,8 +1,8 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AYUDA, consultaPersonal, destinoDe, esPestana, mostrarBotonCurie, preguntaConContexto, respuestaBasica, una, VARIANTES_DESPEDIDA, VARIANTES_GRACIAS } from '../curie.ts';
-import { textoClasesHoy, textoProximoExamen } from '../curie-agenda.ts';
+import { AYUDA, destinoDe, esPestana, mostrarBotonCurie, pideVer, preguntaConContexto, respuestaBasica, una, VARIANTES_DESPEDIDA, VARIANTES_GRACIAS } from '../curie.ts';
+import { diaPedido, textoClases, textoProximoExamen } from '../curie-agenda.ts';
 import { MAX_PREGUNTA } from '../asistente.ts';
 
 test('lo básico se responde sin consultar y lo demás va a buscar', () => {
@@ -80,24 +80,26 @@ test('"llevame a…" lleva a la pantalla; una pregunta de reglamento no', () => 
   assert.equal(destinoDe('llevame a un lugar que no existe en la app'), null);
 });
 
-test('las preguntas sobre la agenda propia se reconocen, las de una materia puntual no', () => {
-  for (const f of ['¿Qué clases tengo hoy?', 'que tengo hoy', 'mis clases de hoy', 'qué materias tengo hoy']) assert.equal(consultaPersonal(f), 'clases_hoy', f);
-  for (const f of ['¿Cuándo es mi próximo examen?', 'cuando rindo el final', 'próximo parcial', 'cuándo es mi proximo final']) assert.equal(consultaPersonal(f), 'proximo_examen', f);
-  for (const f of ['qué clase tengo hoy', 'tengo clases hoy', 'a qué hora tengo clase hoy', 'curie, qué clases tengo hoy']) assert.equal(consultaPersonal(f), 'clases_hoy', f);
-  for (const f of ['qué exámenes tengo', 'hola curie cuándo es mi próximo parcial']) assert.equal(consultaPersonal(f), 'proximo_examen', f);
-  for (const f of ['si falto al próximo parcial qué pasa', 'puedo faltar al próximo parcial', 'qué necesito para el próximo final', 'cómo me inscribo al próximo final', 'qué pasa si no voy al próximo examen', 'cuándo es el final extraordinario', 'cuándo es el examen recuperatorio', 'cuándo es el final química', 'cuándo es el final del semestre', 'qué tengo hoy que hacer para inscribirme', 'qué clases tengo hoy y mañana']) assert.equal(consultaPersonal(f), null, f);
-  for (const f of ['¿Cuándo es el final de química orgánica?', '¿Cuántas veces puedo faltar a un parcial?', 'qué necesito para rendir el final']) assert.equal(consultaPersonal(f), null, f);
+test('"mostrame" pide el dato; "llevame" pide la pantalla', () => {
+  for (const f of ['mostrame mi promedio', 'quiero ver mis finales', 'me mostrame mis materias']) assert.equal(pideVer(f), true, f);
+  for (const f of ['llevame a mis finales', 'abrí mi agenda', 'qué finales me faltan']) assert.equal(pideVer(f), false, f);
 });
 
 test('texto de clases de hoy y de próximo examen', () => {
-  assert.match(textoClasesHoy([]), /no tenés clases/);
-  const t = textoClasesHoy([
+  assert.match(textoClases([]), /no tenés clases/);
+  const t = textoClases([
     { titulo: 'Química', hora_inicio: '10:00:00', hora_fin: '12:00:00', aula: null, dia_semana: 1 },
     { titulo: 'Física', hora_inicio: '08:00:00', hora_fin: '10:00:00', aula: 'B2', dia_semana: 1 },
   ]);
   assert.ok(t.indexOf('Física') < t.indexOf('Química'));
   assert.match(t, /2 clases/);
   assert.match(t, /08:00 a 10:00: Física \(B2\)/);
+  assert.match(textoClases([], 'Mañana'), /^Mañana no tenés clases/);
+  // 6 es sábado: pasado mañana es lunes.
+  assert.deepEqual(diaPedido({ en: 2 }, 6), { dia: 1, cuando: 'Pasado mañana' });
+  assert.deepEqual(diaPedido({ en: 1 }, 7), { dia: 1, cuando: 'Mañana' });
+  assert.deepEqual(diaPedido({ semana: 7 }, 3), { dia: 7, cuando: 'El domingo' });
+  assert.deepEqual(diaPedido({ semana: 3 }, 3), { dia: 3, cuando: 'Hoy' });
   const ahora = new Date(2026, 11, 22, 15, 0, 0);
   const ev = [
     { titulo: 'Parcial viejo', tipo: 'examen', fecha: new Date(2026, 11, 20, 9, 0, 0).toISOString() },
@@ -107,7 +109,10 @@ test('texto de clases de hoy y de próximo examen', () => {
   ];
   const sinHora = (iso: string) => new Date(iso).getSeconds() === 1;
   assert.match(textoProximoExamen(ev, ahora, sinHora), /Final de Química: jueves 24 de diciembre \(en 2 días\)/);
-  assert.doesNotMatch(textoProximoExamen(ev, ahora, sinHora), /a las/);
+  assert.doesNotMatch(textoProximoExamen([ev[3]], ahora, sinHora), /a las|Después/);
+  assert.match(textoProximoExamen(ev, ahora, sinHora), /\n\nDespués tenés:\n- Final de Física: lunes 28 de diciembre a las 08:30 \(en 6 días\)$/);
+  const muchos = Array.from({ length: 8 }, (_, i) => ({ titulo: `Final ${i}`, tipo: 'examen', fecha: new Date(2026, 11, 23 + i, 9).toISOString() }));
+  assert.match(textoProximoExamen(muchos, ahora, sinHora), /- y 3 más en tu agenda$/);
   assert.match(textoProximoExamen([ev[2]], ahora, sinHora), /a las 08:30/);
   assert.match(textoProximoExamen([ev[0], ev[1]], ahora, sinHora), /No tenés exámenes/);
   const hoyTemprano = { titulo: 'Segundo parcial', tipo: 'examen', fecha: new Date(2026, 11, 22, 8, 0, 0).toISOString(), materia: 'Física' };
