@@ -16,8 +16,8 @@ export interface GrupoDetalle { nivel: number; filas: FilaDetalle[] }
 
 /**
  * "Ver detalles" del diagrama: qué materias pide el plan para cursarla y
- * cuáles habilita, solo las directas, cada parte por nivel y con los colores
- * de la rama. La cadena entera se ve en el diagrama.
+ * cuáles habilita, solo las directas, cada parte por nivel y con los mismos
+ * colores con que se marcan en el diagrama.
  */
 export function HojaDetalles({ visible, nombre, sub, detalles, colorAntes, colorDespues, onCerrar }: {
   visible: boolean; nombre: string; sub: string;

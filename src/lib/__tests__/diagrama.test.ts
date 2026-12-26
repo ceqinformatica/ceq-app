@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { armarDiagrama, cadenaDe, COLUMNAS_MAXIMAS, type Diagrama } from '../diagrama.ts';
+import { armarDiagrama, COLUMNAS_MAXIMAS, directasDe, type Diagrama } from '../diagrama.ts';
 import type { Materia, Prerrequisito } from '../progreso.ts';
 
 const m = (id: string, semestre: number): Materia => ({ id, nombre: id, semestre });
@@ -135,12 +135,11 @@ test('una correlativa entre materias del mismo nivel baja a la fila de abajo', (
   assert.equal(d.lineas.length, 2);
 });
 
-test('la cadena de una materia separa lo que necesita de lo que abre', () => {
-  const rel = [p('b', 'a'), p('c', 'b'), p('d', 'c'), p('d', 'x')].map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
-  const c = cadenaDe('c', rel);
-  assert.deepEqual([...c.antes].sort(), ['a', 'b']);
+test('al tocar una materia se marcan solo las directas, no las que llegan a través de otra', () => {
+  const rel = [p('b', 'a'), p('c', 'b'), p('d', 'c'), p('d', 'x'), p('e', 'd'), p('c', 'c')].map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
+  const c = directasDe('c', rel);
+  assert.deepEqual([...c.antes], ['b']);
   assert.deepEqual([...c.despues], ['d']);
-  assert.ok(c.todas.has('c') && !c.todas.has('x'));
 });
 
 /** Arma las materias y correlativas igual que el seed de producción (generar_seed.py). */
@@ -243,15 +242,15 @@ test('ver detalles en los 14 planes: exactamente las correlativas del plan, con 
   }
 });
 
-test('ver detalles: Termodinámica I no aparece en Termodinámica II, ni al revés (ejemplo de Josie)', async () => {
-  const { detallesDe } = await import('../diagrama.ts');
+test('solo las directas del plan: Termodinámica II no marca Termodinámica I, ni Laboratorio III marca Cálculo I (ejemplos de Josie)', () => {
   const { materias, pre } = planComoEnProduccion(JSON.parse(readFileSync(new URL('../../../supabase/datos-fcq/IQ-2018.json', import.meta.url), 'utf8')));
   const nombre = new Map(materias.map((x) => [x.id, x.nombre]));
-  const id = (n: string) => materias.find((x) => x.nombre === n)!.id;
   const de = (n: string) => {
-    const d = detallesDe(id(n), pre.map((q) => ({ desde: q.requiereId, hacia: q.materiaId })), materias.map((x) => ({ id: x.id, nombre: x.nombre, nivel: x.semestre, optativa: !!x.grupoOptativaId })));
-    return { antes: d.antes.flatMap((k) => k.ids.map((i) => nombre.get(i))), despues: d.despues.flatMap((k) => k.ids.map((i) => nombre.get(i))) };
+    const d = directasDe(materias.find((x) => x.nombre === n)!.id, pre.map((q) => ({ desde: q.requiereId, hacia: q.materiaId })));
+    return { antes: [...d.antes].map((i) => nombre.get(i)).sort(), despues: [...d.despues].map((i) => nombre.get(i)) };
   };
   assert.deepEqual(de('Termodinámica II').antes, ['Balances de Masa y Energía', 'Fisicoquímica']);
-  assert.ok(!de('Termodinámica I').despues.includes('Termodinámica II'));
+  const lab3 = de('Laboratorio de Ingeniería Química III').antes;
+  assert.ok(lab3.includes('Laboratorio de Ingeniería Química II') && !lab3.includes('Cálculo I') && !lab3.includes('Laboratorio de Ingeniería Química I'));
+  assert.ok(de('Termodinámica I').despues.includes('Fisicoquímica') && !de('Termodinámica I').despues.includes('Termodinámica II'));
 });

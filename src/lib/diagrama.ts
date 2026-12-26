@@ -347,39 +347,27 @@ export function armarDiagrama(materias: Materia[], prerrequisitos: Prerrequisito
   return { cajas, lineas, niveles: marcas, sinLineas, noDibujadas, ancho, alto };
 }
 
-export interface Cadena {
-  /** Materias que hay que tener antes (todas las de la cadena) y las que se abren después. */
-  antes: Set<string>;
-  despues: Set<string>;
-  /** Todas las materias de la cadena, incluida la elegida. */
-  todas: Set<string>;
-}
-
-/** Lo que necesita la materia (transitivamente) y lo que abre, según las correlativas dadas. */
-export function cadenaDe(id: string, relaciones: { desde: string; hacia: string }[]): Cadena {
-  const recorrer = (siguiente: (x: string) => string[]) => {
-    const vistos = new Set<string>();
-    const pila = [id];
-    while (pila.length) {
-      const actual = pila.pop() as string;
-      for (const v of siguiente(actual)) if (!vistos.has(v) && v !== id) { vistos.add(v); pila.push(v); }
-    }
-    return vistos;
+/**
+ * Lo que está pegado a una materia (pedido de Josie, 26/12): las que el plan
+ * pide directamente para cursarla y las que la piden directamente a ella. Lo
+ * que llega a través de otra no va: Termodinámica II no pide Termodinámica I,
+ * pide Fisicoquímica, que sí la pide. Lo usan el diagrama, para marcar las
+ * cajas, y "Ver detalles", para que las dos cosas digan siempre lo mismo.
+ */
+export function directasDe(id: string, relaciones: { desde: string; hacia: string }[]): { antes: Set<string>; despues: Set<string> } {
+  const otras = relaciones.filter((l) => l.desde !== l.hacia);
+  return {
+    antes: new Set(otras.filter((l) => l.hacia === id).map((l) => l.desde)),
+    despues: new Set(otras.filter((l) => l.desde === id).map((l) => l.hacia)),
   };
-  const antes = recorrer((x) => relaciones.filter((l) => l.hacia === x).map((l) => l.desde));
-  const despues = recorrer((x) => relaciones.filter((l) => l.desde === x).map((l) => l.hacia));
-  return { antes, despues, todas: new Set([id, ...antes, ...despues]) };
 }
 
 /** Las materias de un nivel, en el orden en que se leen. */
 export interface NivelDetalle { nivel: number; ids: string[] }
 
 /**
- * Lo que muestra "Ver detalles" (pedido de Josie, 25 y 26/12): solo las
- * materias que el plan pide directamente para cursarla y las que la piden
- * directamente a ella, por nivel. Lo que llega a través de otra materia no va
- * (Termodinámica II no pide Termodinámica I: pide Fisicoquímica, que sí la
- * pide). Dentro de un nivel van primero las obligatorias y después, por nombre.
+ * Lo que muestra "Ver detalles": las directas de la materia, por nivel. Dentro
+ * de un nivel van primero las obligatorias y después, por nombre.
  */
 export function detallesDe(
   id: string,
@@ -387,8 +375,8 @@ export function detallesDe(
   materias: { id: string; nombre: string; nivel: number; optativa: boolean }[],
 ): { antes: NivelDetalle[]; despues: NivelDetalle[] } {
   const info = new Map(materias.map((m) => [m.id, m]));
-  const porNivel = (ids: string[]): NivelDetalle[] => {
-    const orden = [...new Set(ids)].flatMap((x) => (x === id ? [] : info.get(x) ?? [])).sort((a, b) => a.nivel - b.nivel || Number(a.optativa) - Number(b.optativa) || a.nombre.localeCompare(b.nombre, 'es'));
+  const porNivel = (ids: Set<string>): NivelDetalle[] => {
+    const orden = [...ids].flatMap((x) => info.get(x) ?? []).sort((a, b) => a.nivel - b.nivel || Number(a.optativa) - Number(b.optativa) || a.nombre.localeCompare(b.nombre, 'es'));
     const res: NivelDetalle[] = [];
     for (const m of orden) {
       const ultimo = res[res.length - 1];
@@ -397,10 +385,8 @@ export function detallesDe(
     }
     return res;
   };
-  return {
-    antes: porNivel(relaciones.filter((l) => l.hacia === id).map((l) => l.desde)),
-    despues: porNivel(relaciones.filter((l) => l.desde === id).map((l) => l.hacia)),
-  };
+  const { antes, despues } = directasDe(id, relaciones);
+  return { antes: porNivel(antes), despues: porNivel(despues) };
 }
 
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();

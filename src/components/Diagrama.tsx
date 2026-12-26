@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from '
 import { Animated, Keyboard, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
-import { ALTO_PUNTA, armarDiagrama, barraEnDosFilas, buscarMaterias, cadenaDe, detallesDe, limitesEje, reservaAbajo, RESERVA_CONTROLES as RESERVA, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
+import { ALTO_PUNTA, armarDiagrama, barraEnDosFilas, buscarMaterias, detallesDe, directasDe, limitesEje, reservaAbajo, RESERVA_CONTROLES as RESERVA, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import { materiasParaRecursar } from '../lib/finales';
 import { requisitosFaltantes } from '../lib/progreso';
@@ -40,10 +40,10 @@ const limitar = (n: number, min: number, max: number) => Math.min(max, Math.max(
 /**
  * Lienzo con todas las materias de la carrera y sus correlativas, que ocupa
  * toda la pantalla disponible. Se arrastra con un dedo y se acerca o aleja con
- * pellizco (o con los botones + y −). Al tocar una materia se marca toda su
- * rama: en celeste lo que necesita desde el inicio y en turquesa lo que abre.
- * Abajo aparece una barra con "Ver detalles", que dice en palabras solo lo
- * directo: qué materias pide y cuáles habilita, por nivel.
+ * pellizco (o con los botones + y −). Al tocar una materia se marcan
+ * solo las directas: en celeste las que pide y en turquesa las que habilita.
+ * Abajo aparece una barra con "Ver detalles", que las dice en palabras, por
+ * nivel.
  */
 /** Un dedo que se movió menos que esto cuenta como toque. */
 const MOVIMIENTO_TOQUE = 10;
@@ -58,7 +58,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const diagrama = useMemo(() => armarDiagrama(malla.materias, malla.prerrequisitos), [firma]);
   const cajaDe = useMemo(() => new Map(diagrama.cajas.map((c) => [c.id, c])), [diagrama]);
-  // Todas las correlativas del plan (también las que no se dibujan), para la cadena y los detalles.
+  // Todas las correlativas del plan (también las que no se dibujan), para marcar las directas y para los detalles.
   const relaciones = useMemo(() => {
     const existe = new Set(malla.materias.map((m) => m.id));
     return malla.prerrequisitos.filter((p) => existe.has(p.materiaId) && existe.has(p.requiereId)).map((p) => ({ desde: p.requiereId, hacia: p.materiaId, tipo: p.tipo }));
@@ -83,7 +83,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
   const [detalle, setDetalle] = useState<string | null>(null);
   /** Pantalla angosta: la barra de la materia elegida va en dos filas. */
   const [angosta, setAngosta] = useState(true);
-  const cadena = useMemo(() => (elegida ? cadenaDe(elegida, relaciones) : null), [elegida, relaciones]);
+  const directas = useMemo(() => (elegida ? directasDe(elegida, relaciones) : null), [elegida, relaciones]);
   /** Buscador por nombre (M19): null = cerrado. */
   const [consulta, setConsulta] = useState<string | null>(null);
   const encontradas = useMemo(
@@ -271,22 +271,17 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
   // --- Dibujo --------------------------------------------------------------
   /** Papel de cada materia respecto de la elegida: lo que se necesita antes, lo que se abre después o ninguno. */
   const papelDe = (id: string): 'elegida' | 'antes' | 'despues' | null => {
-    if (!cadena) return null;
+    if (!directas) return null;
     if (id === elegida) return 'elegida';
-    if (cadena.antes.has(id)) return 'antes';
-    if (cadena.despues.has(id)) return 'despues';
+    if (directas.antes.has(id)) return 'antes';
+    if (directas.despues.has(id)) return 'despues';
     return null;
   };
   const lineasOrdenadas = useMemo(() => {
-    const rama = (l: LineaDiagrama): 'antes' | 'despues' | null => {
-      if (!cadena || !elegida) return null;
-      const ok = (id: string, set: Set<string>) => id === elegida || set.has(id);
-      if (ok(l.desde, cadena.antes) && ok(l.hacia, cadena.antes)) return 'antes';
-      if (ok(l.desde, cadena.despues) && ok(l.hacia, cadena.despues)) return 'despues';
-      return null;
-    };
+    // Solo las flechas que llegan a la elegida o salen de ella.
+    const rama = (l: LineaDiagrama): 'antes' | 'despues' | null => (!elegida ? null : l.hacia === elegida ? 'antes' : l.desde === elegida ? 'despues' : null);
     return diagrama.lineas.map((l) => ({ l, rama: rama(l) })).sort((a, b) => Number(!!a.rama) - Number(!!b.rama));
-  }, [diagrama.lineas, cadena, elegida]);
+  }, [diagrama.lineas, elegida]);
 
   // --- "Ver detalles": lo que la materia pide y lo que habilita directamente, por nivel ---
   const detalles = useMemo(() => {
@@ -347,7 +342,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
                 l={l}
                 color={rama === 'antes' ? colorRama.antes : rama === 'despues' ? colorRama.despues : gris}
                 grosor={rama ? 3 : 1.4}
-                opacidad={cadena && !rama ? 0.45 : 1}
+                opacidad={directas && !rama ? 0.45 : 1}
               />
             ))}
             {diagrama.niveles.map((n) => (
@@ -359,12 +354,12 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
             {diagrama.cajas.map((c) => {
               const estado = estadoDe(c.id);
               const papel = papelDe(c.id);
-              const apagada = !!cadena && !papel;
+              const apagada = !!directas && !papel;
               const foco = papel === 'elegida';
               const ce = coloresEstado[estado];
               const aprobada = estado === 'aprobada';
-              // Con una materia elegida, cada caja toma el color de su rama (el ícono sigue mostrando su estado).
-              const lleno = papel === 'antes' || papel === 'despues' || (!cadena && aprobada);
+              // Con una materia elegida, las directas toman el color de su lado (el ícono sigue mostrando su estado).
+              const lleno = papel === 'antes' || papel === 'despues' || (!directas && aprobada);
               const fondoLleno = papel === 'despues' ? fondos.ramaDespues : fondos.celesteMarca;
               const texto: TextStyle = { color: lleno || aprobada ? colores.blanco : estado === 'pendiente' ? colores.texto : ce.texto };
               const confundible = c.optativa && (estado === 'pendiente' || estado === 'bloqueada');
@@ -410,10 +405,10 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
 
         {/* Leyenda chiquita sobre el lienzo: no ocupa lugar aparte. */}
         {consulta == null && <View style={est.leyenda} pointerEvents="none">
-          {cadena ? (
+          {directas ? (
             <>
               {punto(fondos.celesteMarca, 'Necesitás antes')}
-              {punto(fondos.ramaDespues, 'Dependen de esta')}
+              {punto(fondos.ramaDespues, 'Te habilita')}
             </>
           ) : (
             <>
