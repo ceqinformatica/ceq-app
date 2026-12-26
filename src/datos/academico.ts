@@ -119,7 +119,7 @@ export async function cargarMalla(planId: string, carreraId?: string | null): Pr
       .filter((f) => (f.tipo ?? 'final') === 'final' && f.nota != null)
       .map((f) => ({ materiaId: f.materia_id, nota: Number(f.nota), llamado: f.llamado, periodo: f.periodo, fecha: f.fecha })),
     // Para la vista general de finales que le quedan por materia.
-    finalesBrutos: finalesDb.map((f) => ({ materia_id: f.materia_id, nota: f.nota == null ? null : Number(f.nota), llamado: f.llamado, tipo: f.tipo ?? null, cursada_anterior: f.cursada_anterior ?? null })),
+    finalesBrutos: finalesDb.map((f) => ({ materia_id: f.materia_id, nota: f.nota == null ? null : Number(f.nota), llamado: f.llamado, tipo: f.tipo ?? null, cursada_anterior: f.cursada_anterior ?? null, periodo: f.periodo ?? null })),
     // Rendidos que esperan la nota (una materia por cada uno): cuentan como
     // rendidos, no como calificados.
     finalesPendientes: finalesDb.filter((f) => f.tipo === 'pendiente' && !f.cursada_anterior).map((f) => f.materia_id),

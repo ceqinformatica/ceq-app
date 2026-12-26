@@ -8,16 +8,18 @@ import { MAX_PREGUNTA, limpiarPregunta } from './asistente.ts';
 export const NOMBRE_ASISTENTE = 'Curie';
 
 export const BIENVENIDA =
-  `Hola, soy ${NOMBRE_ASISTENTE}. Te ayudo con el reglamento, los trámites, las materias que se pueden homologar, las correlativas y los contactos del CEQ. También te digo qué clases tenés hoy, cuándo es tu próximo examen y te llevo a una pantalla. Escribime tu duda como se la preguntarías a un compañero.`;
+  `Hola, soy ${NOMBRE_ASISTENTE}. Te ayudo con el reglamento, los trámites, las materias que se pueden homologar, las correlativas y los contactos del CEQ. También te digo qué finales y materias te faltan, qué clases tenés hoy, cuándo es tu próximo examen y te llevo a una pantalla. Escribime tu duda como se la preguntarías a un compañero.`;
 
 export const AYUDA =
   'Puedo buscar en los textos que cargó el CEQ y mostrarte de dónde sale cada dato. Probá, por ejemplo:\n' +
-  '• ¿Cuántas veces puedo faltar a un parcial?\n' +
-  '• ¿Qué necesito para rendir el final?\n' +
-  '• ¿Puedo homologar Física I?\n' +
-  '• ¿Con quién hablo en Secretaría de Informática?\n' +
-  '• ¿Qué clases tengo hoy? / ¿Cuándo es mi próximo examen?\n' +
-  '• Llevame a trámites (o al calendario, la agenda, el carnet…)\n' +
+  '- ¿Cuántas veces puedo faltar a un parcial?\n' +
+  '- ¿Qué necesito para rendir el final?\n' +
+  '- ¿Puedo homologar Física I?\n' +
+  '- ¿Con quién hablo en Secretaría de Informática?\n' +
+  '- ¿Qué finales me faltan rendir? / ¿Qué materias me faltan?\n' +
+  '- ¿Puedo cursar Física II? / ¿Cuál es mi promedio?\n' +
+  '- ¿Qué clases tengo hoy? / ¿Cuándo es mi próximo examen?\n' +
+  '- Llevame a trámites (o al calendario, la agenda, el carnet…)\n' +
   'Después podés repreguntar ("¿y si falto a dos?") y entiendo que seguimos con el mismo tema.';
 
 /** Textos que pueden venir del servidor o del panel y todavía nombrar al asistente con su nombre anterior. */
@@ -164,6 +166,9 @@ const DESTINOS: { nombres: RegExp; destino: Destino }[] = [
   { nombres: /^(ceq|(pestana|pantalla|seccion) (de )?mas|buzon( de sugerencias)?|sugerencias)$/, destino: { ruta: '/ceq', nombre: 'Más: CEQ, trámites y buzón' } },
 ];
 
+/** "Mostrame mi promedio" pide el dato, no la pantalla: si Curie lo puede contestar, lo contesta. */
+export const pideVer = (texto: string) => /^(?:(?:podes|puedes|me) )*(?:mostrame|quiero ver) /.test(normalizarOrden(texto));
+
 const VERBO_IR = /^(?:(?:podes|puedes|me) )*(?:llevame|llevarme|llevas|llevar|lleves|abri|abrime|abrir|anda|ir|ve|mostrame|quiero ir|quiero ver|quiero abrir|necesito ir)(?: que me lleves)?(?: (?:a|al|el|la|los|las|mi|mis|lo de))* /;
 
 /**
@@ -180,39 +185,5 @@ export function destinoDe(texto: string, activa: (f: NonNullable<Destino['funcio
     if (d.destino.funcion && !activa(d.destino.funcion)) return null;
     return d.destino;
   }
-  return null;
-}
-
-export type ConsultaPersonal = 'clases_hoy' | 'proximo_examen' | 'materias_cursando';
-
-const CLASES_HOY = [
-  /^(que |cuales |cuantas )?clases? (tengo|hay|me tocan?) hoy$/,
-  /^(que |cuales |cuantas )?materias (tengo|hay|me tocan?) hoy$/,
-  /^tengo clases? hoy$/,
-  /^(mis )?clases( de)? hoy$/,
-  /^que tengo hoy$/,
-  /^a que hora (tengo|es) (la )?clase hoy$/,
-];
-const PROXIMO_EXAMEN = [
-  /^(cuando|que dia|que fecha|cual) (es|tengo|me toca|rindo|viene)( mi| el| un)?( proximo| siguiente)? (examen|parcial|final)$/,
-  /^cuando rindo( mi| el| un)?( proximo| siguiente)? (examen|parcial|final)$/,
-  /^(mi |el )?(proximo|siguiente) (examen|parcial|final)$/,
-  /^(que |cuales )?examenes tengo$/,
-];
-
-const MATERIAS_CURSANDO = [
-  /^(que |cuales )?materias (llevo|curso|estoy cursando|estoy llevando|tengo cursando)( ahora| este semestre| actualmente)?$/,
-  /^(mis materias|mis materias actuales|cuales son mis materias|materias que (llevo|curso|estoy cursando))$/,
-  /^(que|cuales|cuantas) materias (tengo|llevo|curso)( cursando)?( este (semestre|ano|periodo))?$/,
-  /^cuantas materias (llevo|curso|estoy cursando)( ahora| este (semestre|ano))?$/,
-  /^que (estoy cursando|curso|llevo)( ahora| este semestre)?$/,
-];
-
-/** Preguntas sobre la agenda propia, que se contestan con los datos del celular y no con los reglamentos (frase entera: nada de "si falto al próximo parcial…"). */
-export function consultaPersonal(texto: string): ConsultaPersonal | null {
-  const t = normalizarOrden(texto);
-  if (CLASES_HOY.some((r) => r.test(t))) return 'clases_hoy';
-  if (PROXIMO_EXAMEN.some((r) => r.test(t))) return 'proximo_examen';
-  if (MATERIAS_CURSANDO.some((r) => r.test(t))) return 'materias_cursando';
   return null;
 }
