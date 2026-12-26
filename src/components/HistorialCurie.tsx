@@ -25,7 +25,7 @@ export function BotonCabeceraCurie({ icono, texto, etiqueta, onPress, deshabilit
       hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
       style={({ pressed }) => [e.boton, deshabilitado && { opacity: 0.4 }, pressed && { opacity: 0.5 }]}
     >
-      <Ionicons name={icono} size={23} color={colores.marino} />
+      <Ionicons name={icono} size={23} color={colores.marino} allowFontScaling={false} />
       <Text style={e.botonTexto} numberOfLines={1} maxFontSizeMultiplier={1.3}>{texto}</Text>
     </Pressable>
   );
@@ -96,7 +96,7 @@ export function HojaHistorialCurie({ visible, uid, onCerrar }: { visible: boolea
                   <Pressable onPress={() => abrir(c)} accessibilityRole="button" accessibilityLabel={`${c.titulo}. ${cuando}`} accessibilityHint="Abre la conversación" style={({ pressed }) => [e.abrir, pressed && { opacity: 0.55 }]}>
                     <IconoFila icono="chatbubble-outline" />
                     <View style={{ flex: 1 }}>
-                      <Text style={s.filaTitulo} numberOfLines={2}>{c.titulo}</Text>
+                      <Text style={s.filaTitulo} numberOfLines={3}>{c.titulo}</Text>
                       <Text style={s.filaDetalle}>{cuando}</Text>
                     </View>
                   </Pressable>

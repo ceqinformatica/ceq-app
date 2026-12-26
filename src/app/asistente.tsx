@@ -77,6 +77,7 @@ export default function Asistente() {
   // Cambió la conversación (una nueva, una del historial u otra cuenta): lo de la anterior no queda en pantalla.
   useEffect(() => {
     posiciones.current = {};
+    if (!charlaCurie.ver().mensajes.length) lista.current?.scrollTo({ y: 0, animated: false }); // vacía: se ve desde el saludo
     setError(null);
     setReporte(null);
     setVerReporte(false);
@@ -85,7 +86,6 @@ export default function Asistente() {
   useEffect(() => { if (!pensando) setFase((f) => (f === 'esperando' ? 'reposo' : f)); }, [pensando]);
   const empezarNuevo = () => {
     charlaCurie.empezar();
-    lista.current?.scrollTo({ y: 0, animated: false });
     AccessibilityInfo.announceForAccessibility('Empezaste un chat nuevo');
   };
 
@@ -250,7 +250,7 @@ export default function Asistente() {
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
       <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} emblema={soloBienvenida || width / fontScale < 300 ? undefined : <EmblemaCurie tamano={26} estado={fase} onTermino={() => setFase('reposo')} />} derecha={
         // Mientras Curie busca no se cambia de conversación: la respuesta tiene que caer donde se preguntó.
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.xs + 2 }}>
           {soloBienvenida ? null : <BotonCabeceraCurie icono="create-outline" texto="Nuevo" etiqueta="Empezar un chat nuevo" onPress={empezarNuevo} deshabilitado={pensando} />}
           {uid ? <BotonCabeceraCurie icono="time-outline" texto="Historial" etiqueta="Ver tus conversaciones anteriores" onPress={() => { Keyboard.dismiss(); setVerHistorial(true); }} deshabilitado={pensando} /> : null}
         </View>
