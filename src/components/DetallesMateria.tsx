@@ -1,33 +1,28 @@
-import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { colores, crearEstilos, espacio, fondos, fuentes } from '../tema';
-import { Fila, Hoja, IconoFila, s, Tarjeta, type NombreIcono } from './ui';
+import { Hoja, IconoFila, s, Tarjeta, type NombreIcono } from './ui';
 
 /** Una materia de la lista, ya con lo que se dice de ella. */
 export interface FilaDetalle {
   id: string;
   nombre: string;
-  /** Su estado o lo que le falta para poder cursarla. */
+  /** Su estado, en palabras. */
   texto: string;
   optativa: boolean;
   icono: NombreIcono;
   tono: 'aprobada' | 'normal' | 'bloqueada' | 'recursar';
 }
 export interface GrupoDetalle { nivel: number; filas: FilaDetalle[] }
-export interface Lado { directas: GrupoDetalle[]; lejanas: GrupoDetalle[]; totalLejanas: number }
-
-const cuantas = (n: number) => `${n} ${n === 1 ? 'materia' : 'materias'}`;
 
 /**
- * "Ver detalles" del diagrama: lo que la materia necesita antes y lo que
- * habilita, cada parte por nivel y con los colores de la rama. Arriba van las
- * que están pegadas a ella; el resto de la cadena se despliega con un toque,
- * porque en las materias de los primeros niveles son más de cuarenta.
+ * "Ver detalles" del diagrama: qué materias pide el plan para cursarla y
+ * cuáles habilita, solo las directas, cada parte por nivel y con los mismos
+ * colores con que se marcan en el diagrama.
  */
-export function HojaDetalles({ visible, nombre, sub, detalles, colorAntes, colorDespues, onCerrar }: {
+export function HojaDetalles({ visible, nombre, sub, detalles, color, onCerrar }: {
   visible: boolean; nombre: string; sub: string;
-  detalles: { antes: Lado; despues: Lado; previas: number; sinAprobar: number } | null;
-  colorAntes: string; colorDespues: string; onCerrar: () => void;
+  detalles: { antes: GrupoDetalle[]; despues: GrupoDetalle[]; previas: number; sinAprobar: number } | null;
+  color: string; onCerrar: () => void;
 }) {
   return (
     <Hoja visible={visible} titulo={nombre} onCerrar={onCerrar}>
@@ -36,17 +31,15 @@ export function HojaDetalles({ visible, nombre, sub, detalles, colorAntes, color
           <Text style={est.sub}>{sub}</Text>
           <Parte
             titulo="Necesitás antes"
-            color={colorAntes}
-            resumen={detalles.previas === 0 ? 'Nada: no tiene correlativas.' : detalles.sinAprobar ? `Te falta aprobar ${detalles.sinAprobar} de ${detalles.previas}.` : detalles.previas === 1 ? 'Ya la aprobaste.' : 'Ya las aprobaste todas.'}
-            lado={detalles.antes}
-            tituloLejanas="Antes de esas"
+            color={color}
+            resumen={detalles.previas === 0 ? 'Nada: no tiene correlativas.' : detalles.previas === 1 ? (detalles.sinAprobar ? 'Te falta aprobarla.' : 'Ya la aprobaste.') : detalles.sinAprobar ? `Te falta aprobar ${detalles.sinAprobar} de ${detalles.previas}.` : 'Ya las aprobaste todas.'}
+            grupos={detalles.antes}
           />
           <Parte
             titulo="Te habilita"
-            color={colorDespues}
-            resumen={detalles.despues.directas.length === 0 ? 'Ninguna materia la pide.' : null}
-            lado={detalles.despues}
-            tituloLejanas="Más adelante"
+            color={color}
+            resumen={detalles.despues.length === 0 ? 'Ninguna materia la pide.' : null}
+            grupos={detalles.despues}
           />
         </>
       )}
@@ -54,8 +47,7 @@ export function HojaDetalles({ visible, nombre, sub, detalles, colorAntes, color
   );
 }
 
-function Parte({ titulo, color, resumen, lado, tituloLejanas }: { titulo: string; color: string; resumen: string | null; lado: Lado; tituloLejanas: string }) {
-  const [abierta, setAbierta] = useState(false);
+function Parte({ titulo, color, resumen, grupos }: { titulo: string; color: string; resumen: string | null; grupos: GrupoDetalle[] }) {
   return (
     <View style={{ marginBottom: espacio.m }}>
       <View style={est.titulo}>
@@ -63,15 +55,9 @@ function Parte({ titulo, color, resumen, lado, tituloLejanas }: { titulo: string
         <Text style={est.tituloTexto} accessibilityRole="header">{titulo}</Text>
       </View>
       {resumen && <Text style={est.resumen}>{resumen}</Text>}
-      {lado.directas.length > 0 && (
+      {grupos.length > 0 && (
         <Tarjeta estilo={est.tarjeta}>
-          <Niveles grupos={lado.directas} />
-          {lado.totalLejanas > 0 && (
-            <View style={est.lejanas}>
-              <Fila titulo={`${tituloLejanas}, ${cuantas(lado.totalLejanas)} más`} abierta={abierta} onPress={() => setAbierta(!abierta)} ultima />
-              {abierta && <Niveles grupos={lado.lejanas} />}
-            </View>
-          )}
+          <Niveles grupos={grupos} />
         </Tarjeta>
       )}
     </View>
@@ -109,5 +95,4 @@ const est = crearEstilos(() => ({
   nivel: { paddingVertical: espacio.xs },
   nivelTexto: { fontFamily: fuentes.bold, fontSize: 13, color: colores.textoSuave },
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, minHeight: 48, paddingVertical: 6 },
-  lejanas: { borderTopWidth: 1, borderTopColor: colores.linea, marginTop: espacio.xs },
 }));
