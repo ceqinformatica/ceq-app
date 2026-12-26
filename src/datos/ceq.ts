@@ -1,6 +1,6 @@
 import { supabase } from '../lib/supabase';
 import type { AvisoDb, EncuestaDb, SocioDb, SugerenciaDb } from '../lib/tipos-db';
-import { ordenarSugerencias } from '../lib/sugerencias';
+import { esTopeSugerencias, ordenarSugerencias, TOPE_SUGERENCIAS } from '../lib/sugerencias';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 
@@ -45,13 +45,23 @@ export async function cargarSocio(uid: string): Promise<SocioDb | null> {
   return data;
 }
 
-export async function enviarSugerencia(categoria: string, texto: string) {
+/** Con `id`, volver a mandar lo mismo no lo guarda dos veces. */
+export async function enviarSugerencia(categoria: string, texto: string, id?: string) {
   if (MODO_DEMO) {
     await esperar(300);
-    db.sugerencias.push({ id: idDemo(), usuario_id: UID_DEMO, categoria, texto, estado: 'recibida', respuesta: null, created_at: new Date().toISOString() });
+    db.sugerencias.push({ id: id ?? idDemo(), usuario_id: UID_DEMO, categoria, texto, estado: 'recibida', respuesta: null, created_at: new Date().toISOString() });
     return;
   }
-  const { error } = await supabase.from('sugerencias').insert({ categoria, texto });
+  const { error } = await supabase.from('sugerencias').insert({ categoria, texto, ...(id ? { id } : {}) });
+  if (id && error?.code === '23505') return; // ya había llegado
+  if (esTopeSugerencias(error?.message)) {
+    // La base mira el tope antes que el id: si este mismo envío era el último del día y ya estaba guardado, llegó.
+    if (id) {
+      const { data } = await supabase.from('sugerencias').select('id').eq('id', id).maybeSingle();
+      if (data) return;
+    }
+    throw new Error(TOPE_SUGERENCIAS);
+  }
   lanzar(error);
 }
 

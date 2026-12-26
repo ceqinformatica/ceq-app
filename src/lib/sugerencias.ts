@@ -7,6 +7,10 @@ export const TEXTO_ESTADO_SUGERENCIA: Record<EstadoSugerencia, string> = {
   respondida: 'Respondida',
 };
 
+/** El tope diario de la base cuenta juntas las sugerencias y los reportes de Curie. */
+export const TOPE_SUGERENCIAS = 'Ya mandaste muchas sugerencias o reportes hoy. Probá de nuevo mañana.';
+export const esTopeSugerencias = (mensaje: string | null | undefined) => /ya mandaste muchas sugerencias hoy/i.test(mensaje ?? '');
+
 type ConEstado = { estado: EstadoSugerencia; respuesta: string | null; created_at: string };
 
 /** Las más nuevas primero. */

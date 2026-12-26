@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Confirmacion } from '../components/Confirmacion';
+import { HojaReporteCurie } from '../components/HojaReporteCurie';
 import { generacionHistorial, sinRespuestasVencidas } from '../lib/historial-curie';
 import { borrarHistorialCurie, cargarHistorialCurie, guardarHistorialCurie } from '../datos/historial-curie';
 import { router } from 'expo-router';
@@ -22,6 +23,7 @@ import { aCurie, BIENVENIDA, consultaPersonal, destinoDe, NOMBRE_ASISTENTE, preg
 import { textoClasesHoy, textoProximoExamen } from '../lib/curie-agenda';
 import { cargarDatosCarrera } from '../datos/curie-datos';
 import { historialParaIa, mensajesParaIa, perfilParaIa } from '../lib/curie-charla';
+import { paraReportar, sePuedeReportar } from '../lib/reporte-curie';
 import { frasePorMateria, preguntaPersonal, resumenAcademico, textoMateriasCursando } from '../lib/curie-datos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
@@ -30,7 +32,7 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'
 
 type Burbuja =
   | { id: number; de: 'yo'; texto: string; en?: number }
-  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; en?: number; ir?: Destino; conDatos?: boolean };
+  | { id: number; de: 'bot'; texto: string; aviso?: boolean; fuentes?: FuenteAsistente[]; automatica?: boolean; soloTextos?: boolean; reportada?: boolean; en?: number; ir?: Destino; conDatos?: boolean };
 
 const LARGO_RESUMEN = 380;
 /** Cuánto "piensa" Curie como mínimo antes de mostrar una respuesta: algo más si la respuesta es larga, con un poco de azar para que no parezca un mensaje fijo. */
@@ -66,6 +68,11 @@ export default function Asistente() {
   const uidRef = useRef(uid);
   uidRef.current = uid;
   const [preguntaBorrar, setPreguntaBorrar] = useState(false);
+  // La respuesta que se está reportando. Al cerrar la hoja se conserva, para que baje con su contenido y no se pierda lo escrito.
+  const [reporte, setReporte] = useState<{ id: number; pregunta: string | null; respuesta: string | null; charla: number } | null>(null);
+  const [verReporte, setVerReporte] = useState(false);
+  const hojaAbierta = useRef(false);
+  hojaAbierta.current = verReporte;
   useEffect(() => {
     historialListo.current = false;
     // Otra cuenta (o ninguna): se parte de cero, sin mezclar conversaciones.
@@ -74,6 +81,8 @@ export default function Asistente() {
     contador.current = 1;
     idRestaurado.current = 0;
     setMensajes([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
+    setReporte(null);
+    setVerReporte(false);
     generacionAlmacen.current = generacionHistorial();
     if (!uid) return;
     let vivo = true;
@@ -118,11 +127,26 @@ export default function Asistente() {
     if (uid) await borrarHistorialCurie(uid).catch(() => setError('No pudimos borrar la conversación guardada. Probá de nuevo.'));
   };
 
+  const reportar = (id: number) => {
+    const r = paraReportar(mensajes, id);
+    if (!r) return;
+    Keyboard.dismiss();
+    setReporte({ ...r, charla: generacion.current });
+    setVerReporte(true);
+  };
+  // Si en el medio se borró la charla o cambió la cuenta, ese número ya es de otro mensaje.
+  const marcarReportada = (id: number, charla: number) => charla === generacion.current && setMensajes((x) => x.map((m) => (m.id === id && m.de === 'bot' ? { ...m, reportada: true } : m)));
+
   const apagado = ajustes != null && !ajustes.activo;
   const nuevoId = () => contador.current++;
 
   // Al enviar se baja hasta el final; cuando llega la respuesta se muestra desde su principio (no solo la última fuente).
+  const bajadoHasta = useRef('');
   useEffect(() => {
+    // Solo con un mensaje nuevo (o al empezar y terminar de pensar): marcar una respuesta como reportada no mueve la lista.
+    const paso = `${generacion.current}-${mensajes.length}-${mensajes[mensajes.length - 1]?.id}-${pensando}`;
+    if (bajadoHasta.current === paso) return;
+    bajadoHasta.current = paso;
     if (mensajes.length === 1) return; // solo la bienvenida: queda arriba, con el icono a la vista
     const ultimo = mensajes[mensajes.length - 1];
     const t = setTimeout(() => {
@@ -135,6 +159,7 @@ export default function Asistente() {
 
   useEffect(() => {
     const mostrar = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => {
+      if (hojaAbierta.current) return; // el teclado es del comentario del reporte: el chat de atrás no se mueve
       setTeclado(true);
       setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 120);
     });
@@ -274,7 +299,7 @@ export default function Asistente() {
             </Aparecer>
           ) : (
             <Aparecer key={m.id} estilo={{ alignItems: 'flex-start', gap: espacio.s }} distancia={10} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
-              <RespuestaCurie m={m} nota={m.id === primeraAutomatica} nueva={m.id > idRestaurado.current} onListo={() => { if (m.id === ultimoId.current) setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 380); }} />
+              <RespuestaCurie m={m} nota={m.id === primeraAutomatica} nueva={m.id > idRestaurado.current} onReportar={() => reportar(m.id)} onListo={() => { if (m.id === ultimoId.current) setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 380); }} />
             </Aparecer>
           )
         ))}
@@ -336,12 +361,13 @@ export default function Asistente() {
         visible={preguntaBorrar}
         icono="trash-outline"
         titulo="¿Borrar la conversación?"
-        detalle="Se borra de este celular. Curie no guarda tus conversaciones en el servidor."
+        detalle={`Se borra de este celular. Curie no guarda tus conversaciones en el servidor.${mensajes.some((m) => m.de === 'bot' && m.reportada) ? ' Lo que reportaste ya le llegó al CEQ y no se borra.' : ''}`}
         textoBoton="Borrar"
         tono="peligro"
         onCancelar={() => setPreguntaBorrar(false)}
         onConfirmar={borrarConversacion}
       />
+      {reporte && <HojaReporteCurie key={`${reporte.charla}-${reporte.id}`} visible={verReporte} pregunta={reporte.pregunta} respuesta={reporte.respuesta} onCerrar={() => setVerReporte(false)} onEnviado={() => marcarReportada(reporte.id, reporte.charla)} />}
     </Pantalla>
   );
 }
@@ -365,7 +391,7 @@ function PuntosQuePulsan() {
 }
 
 /** La respuesta de Curie. Si es nueva, el texto se va escribiendo y lo demás (botón, fuentes) aparece después, en escalera. */
-function RespuestaCurie({ m, nueva, nota, onListo }: { m: Extract<Burbuja, { de: 'bot' }>; nueva: boolean; nota: boolean; onListo: () => void }) {
+function RespuestaCurie({ m, nueva, nota, onListo, onReportar }: { m: Extract<Burbuja, { de: 'bot' }>; nueva: boolean; nota: boolean; onListo: () => void; onReportar: () => void }) {
   // Se decide una sola vez, al armarse: un mensaje restaurado del historial o con reducir movimiento sale completo.
   const escribir = useRef(nueva && !movimientoReducido()).current;
   const [letras, setLetras] = useState(escribir ? 0 : m.texto.length);
@@ -396,6 +422,21 @@ function RespuestaCurie({ m, nueva, nota, onListo }: { m: Extract<Burbuja, { de:
         <Text style={e.texto} selectable>{visible}<Text style={{ color: 'transparent' }}>{m.texto.slice(visible.length)}</Text></Text>
         {m.automatica && nota && listo && <Aparecer distancia={4}><Text style={e.nota}>Respuesta automática: puede tener errores. Confirmá lo importante en el documento oficial.</Text></Aparecer>}
       </View>
+      {listo && sePuedeReportar(m) && (
+        <Aparecer distancia={4}>
+          {m.reportada ? (
+            <View style={e.reportar} accessible>
+              <Ionicons name="checkmark" size={15} color={colores.textoSuave} />
+              <Text style={e.reportarTexto}>Reportada al CEQ</Text>
+            </View>
+          ) : (
+            <Pressable onPress={onReportar} accessibilityRole="button" accessibilityLabel="Reportar esta respuesta" hitSlop={{ top: 6, bottom: 8, left: 8, right: 12 }} style={({ pressed }) => [e.reportar, pressed && { opacity: 0.5 }]}>
+              <Ionicons name="flag-outline" size={15} color={colores.textoSuave} />
+              <Text style={e.reportarTexto}>Reportar</Text>
+            </Pressable>
+          )}
+        </Aparecer>
+      )}
       {listo && m.ir && (!m.ir.funcion || funcionActiva(m.ir.funcion as never)) && (
         <Aparecer distancia={6}>
           <Pressable onPress={() => router.push(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
@@ -481,6 +522,8 @@ const e = crearEstilos(() => ({
   aviso: { backgroundColor: fondos.alertaFondo },
   texto: { fontFamily: fuentes.regular, fontSize: 15.5, lineHeight: 22, color: colores.texto },
   nota: { fontFamily: fuentes.regular, fontSize: 12.5, lineHeight: 17, color: colores.texto, marginTop: espacio.s },
+  reportar: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs + 1, alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: espacio.xs },
+  reportarTexto: { fontFamily: fuentes.medium, fontSize: 13, color: colores.textoSuave },
   fuente: { width: '100%', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.l },
   fuenteTitulo: { fontFamily: fuentes.bold, fontSize: 15, color: colores.marino },
   fuenteTexto: { fontFamily: fuentes.regular, fontSize: 15, lineHeight: 22, color: colores.texto },

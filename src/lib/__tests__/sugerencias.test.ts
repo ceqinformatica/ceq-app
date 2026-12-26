@@ -1,7 +1,8 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detalleSugerencias, ordenarSugerencias, respondidas, respuestaVisible } from '../sugerencias.ts';
+import { readFileSync } from 'node:fs';
+import { detalleSugerencias, esTopeSugerencias, ordenarSugerencias, respondidas, respuestaVisible, TOPE_SUGERENCIAS } from '../sugerencias.ts';
 
 const sg = (estado: 'recibida' | 'en_revision' | 'respondida', created_at: string, respuesta: string | null = null) => ({ estado, created_at, respuesta });
 
@@ -25,4 +26,13 @@ test('la respuesta se ve solo cuando está respondida', () => {
   assert.equal(respuestaVisible(sg('en_revision', 'a', 'Borrador del CEQ')), null);
   assert.equal(respuestaVisible(sg('recibida', 'a', 'Borrador')), null);
   assert.equal(respuestaVisible(sg('respondida', 'a', ' Sí, lo vemos ')), 'Sí, lo vemos');
+});
+
+test('se reconoce el tope diario por el texto que manda la base', () => {
+  const sql = readFileSync(new URL('../../../supabase/migrations/20261213010000_recordatorios_y_limites.sql', import.meta.url), 'utf8');
+  const enLaBase = /function public\.tope_sugerencias[\s\S]*?raise exception '([^']+)'/.exec(sql)?.[1];
+  assert.ok(enLaBase && esTopeSugerencias(enLaBase));
+  assert.equal(esTopeSugerencias('Failed to fetch'), false);
+  assert.equal(esTopeSugerencias(null), false);
+  assert.match(TOPE_SUGERENCIAS, /reportes/);
 });
