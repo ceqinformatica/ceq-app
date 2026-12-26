@@ -373,23 +373,22 @@ export function cadenaDe(id: string, relaciones: { desde: string; hacia: string 
 
 /** Las materias de un nivel, en el orden en que se leen. */
 export interface NivelDetalle { nivel: number; ids: string[] }
-/** Un lado de la materia: lo que está pegado a ella y lo que sigue más lejos en la cadena, cada parte por nivel. */
-export interface LadoDetalle { directas: NivelDetalle[]; lejanas: NivelDetalle[]; totalDirectas: number; totalLejanas: number }
 
 /**
- * Lo que muestra "Ver detalles" (pedido de Josie, 25/12): los prerrequisitos
- * y lo que habilita la materia, por nivel. `directas` son las que el plan pide
- * (o las que la piden) sin nada en el medio; `lejanas`, el resto de la cadena.
- * Dentro de un nivel van primero las obligatorias y después, por nombre.
+ * Lo que muestra "Ver detalles" (pedido de Josie, 25 y 26/12): solo las
+ * materias que el plan pide directamente para cursarla y las que la piden
+ * directamente a ella, por nivel. Lo que llega a través de otra materia no va
+ * (Termodinámica II no pide Termodinámica I: pide Fisicoquímica, que sí la
+ * pide). Dentro de un nivel van primero las obligatorias y después, por nombre.
  */
 export function detallesDe(
   id: string,
   relaciones: { desde: string; hacia: string }[],
   materias: { id: string; nombre: string; nivel: number; optativa: boolean }[],
-): { antes: LadoDetalle; despues: LadoDetalle } {
+): { antes: NivelDetalle[]; despues: NivelDetalle[] } {
   const info = new Map(materias.map((m) => [m.id, m]));
   const porNivel = (ids: string[]): NivelDetalle[] => {
-    const orden = ids.flatMap((x) => info.get(x) ?? []).sort((a, b) => a.nivel - b.nivel || Number(a.optativa) - Number(b.optativa) || a.nombre.localeCompare(b.nombre, 'es'));
+    const orden = [...new Set(ids)].flatMap((x) => (x === id ? [] : info.get(x) ?? [])).sort((a, b) => a.nivel - b.nivel || Number(a.optativa) - Number(b.optativa) || a.nombre.localeCompare(b.nombre, 'es'));
     const res: NivelDetalle[] = [];
     for (const m of orden) {
       const ultimo = res[res.length - 1];
@@ -398,24 +397,10 @@ export function detallesDe(
     }
     return res;
   };
-  const lado = (cadena: Set<string>, pegadas: Set<string>): LadoDetalle => {
-    const existentes = [...cadena].filter((x) => info.has(x));
-    const directas = existentes.filter((x) => pegadas.has(x));
-    const lejanas = existentes.filter((x) => !pegadas.has(x));
-    return { directas: porNivel(directas), lejanas: porNivel(lejanas), totalDirectas: directas.length, totalLejanas: lejanas.length };
-  };
-  const { antes, despues } = cadenaDe(id, relaciones);
   return {
-    antes: lado(antes, new Set(relaciones.filter((l) => l.hacia === id).map((l) => l.desde))),
-    despues: lado(despues, new Set(relaciones.filter((l) => l.desde === id).map((l) => l.hacia))),
+    antes: porNivel(relaciones.filter((l) => l.hacia === id).map((l) => l.desde)),
+    despues: porNivel(relaciones.filter((l) => l.desde === id).map((l) => l.hacia)),
   };
-}
-
-/** "Le falta A", "Le faltan A y B" o "Le faltan 5 materias": lo que espera una materia, además de la elegida si esa también falta. */
-export function textoEspera(faltan: string[], tambienEsta: boolean): string {
-  const n = faltan.length;
-  const que = n > 2 ? `${n} materias` : faltan.join(' y ');
-  return `${tambienEsta ? 'Además de esta, le' : 'Le'} ${n === 1 ? 'falta' : 'faltan'} ${que}`;
 }
 
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();

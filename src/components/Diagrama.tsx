@@ -3,10 +3,10 @@ import React, { useEffect, useMemo, useRef, useState, type ComponentRef } from '
 import { Animated, Keyboard, PanResponder, Platform, Pressable, StyleSheet, Text, TextInput, View, type LayoutChangeEvent, type TextStyle } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import type { Malla } from '../datos/academico';
-import { ALTO_PUNTA, armarDiagrama, barraEnDosFilas, buscarMaterias, cadenaDe, detallesDe, limitesEje, reservaAbajo, RESERVA_CONTROLES as RESERVA, textoEspera, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
+import { ALTO_PUNTA, armarDiagrama, barraEnDosFilas, buscarMaterias, cadenaDe, detallesDe, limitesEje, reservaAbajo, RESERVA_CONTROLES as RESERVA, type CajaDiagrama, type LineaDiagrama } from '../lib/diagrama';
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import { materiasParaRecursar } from '../lib/finales';
-import { efectoDeAprobar, requisitosFaltantes } from '../lib/progreso';
+import { requisitosFaltantes } from '../lib/progreso';
 import { colores, coloresEstado, crearEstilos, esquemaActual, espacio, fondos, fuentes, radio, sombras } from '../tema';
 import type { EstadoVisual } from './academico';
 import { HojaDetalles, type FilaDetalle, type GrupoDetalle } from './DetallesMateria';
@@ -42,8 +42,8 @@ const limitar = (n: number, min: number, max: number) => Math.min(max, Math.max(
  * toda la pantalla disponible. Se arrastra con un dedo y se acerca o aleja con
  * pellizco (o con los botones + y −). Al tocar una materia se marca toda su
  * rama: en celeste lo que necesita desde el inicio y en turquesa lo que abre.
- * Abajo aparece una barra con "Ver detalles", que la explica en palabras:
- * lo que necesita y lo que habilita, por nivel.
+ * Abajo aparece una barra con "Ver detalles", que dice en palabras solo lo
+ * directo: qué materias pide y cuáles habilita, por nivel.
  */
 /** Un dedo que se movió menos que esto cuenta como toque. */
 const MOVIMIENTO_TOQUE = 10;
@@ -288,30 +288,19 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
     return diagrama.lineas.map((l) => ({ l, rama: rama(l) })).sort((a, b) => Number(!!a.rama) - Number(!!b.rama));
   }, [diagrama.lineas, cadena, elegida]);
 
-  // --- "Ver detalles": lo que necesita y lo que habilita la materia, por nivel ---
+  // --- "Ver detalles": lo que la materia pide y lo que habilita directamente, por nivel ---
   const detalles = useMemo(() => {
     if (!detalle) return null;
     const d = detallesDe(detalle, relaciones, diagrama.cajas.map((c) => ({ id: c.id, nombre: nombreDe.get(c.id) ?? '', nivel: c.nivel, optativa: c.optativa })));
-    const efecto = efectoDeAprobar(detalle, malla.prerrequisitos, malla.estados);
-    const esperan = new Map(efecto.faltanOtras.map((f) => [f.id, f.faltan.flatMap((x) => nombreDe.get(x) ?? [])]));
-    /** Qué le falta a una que la pide: por eso el candado (o el "ya podés") se entiende solo. */
-    const situacion = (id: string) => {
-      const otras = esperan.get(id);
-      if (recursar.has(id) || (malla.estados.get(id)?.estado ?? 'pendiente') !== 'pendiente') return nombreEstado(id);
-      if (efecto.alFirmar.includes(id)) return 'Vas a poder cursarla cuando firmes esta';
-      if (efecto.alAprobar.includes(id)) return 'Vas a poder cursarla cuando apruebes esta';
-      if (otras?.length) return textoEspera(otras, requisitosFaltantes(id, malla.prerrequisitos, malla.estados).some((p) => p.requiereId === detalle));
-      return nombreEstado(id);
-    };
-    const fila = (id: string, texto: string): FilaDetalle => {
+    const fila = (id: string): FilaDetalle => {
       const e = estadoDe(id);
-      return { id, nombre: nombreDe.get(id) ?? '', texto, optativa: !!cajaDe.get(id)?.optativa, icono: recursar.has(id) ? 'refresh' : ICONOS[e], tono: recursar.has(id) ? 'recursar' : e === 'aprobada' ? 'aprobada' : e === 'bloqueada' ? 'bloqueada' : 'normal' };
+      return { id, nombre: nombreDe.get(id) ?? '', texto: nombreEstado(id), optativa: !!cajaDe.get(id)?.optativa, icono: recursar.has(id) ? 'refresh' : ICONOS[e], tono: recursar.has(id) ? 'recursar' : e === 'aprobada' ? 'aprobada' : e === 'bloqueada' ? 'bloqueada' : 'normal' };
     };
-    const grupos = (niveles: typeof d.antes.directas, texto: (id: string) => string): GrupoDetalle[] => niveles.map((n) => ({ nivel: n.nivel, filas: n.ids.map((id) => fila(id, texto(id))) }));
-    const previas = [...d.antes.directas, ...d.antes.lejanas].flatMap((n) => n.ids);
+    const grupos = (niveles: typeof d.antes): GrupoDetalle[] => niveles.map((n) => ({ nivel: n.nivel, filas: n.ids.map(fila) }));
+    const previas = d.antes.flatMap((n) => n.ids);
     return {
-      antes: { directas: grupos(d.antes.directas, nombreEstado), lejanas: grupos(d.antes.lejanas, nombreEstado), totalLejanas: d.antes.totalLejanas },
-      despues: { directas: grupos(d.despues.directas, situacion), lejanas: grupos(d.despues.lejanas, nombreEstado), totalLejanas: d.despues.totalLejanas },
+      antes: grupos(d.antes),
+      despues: grupos(d.despues),
       previas: previas.length,
       sinAprobar: previas.filter((x) => malla.estados.get(x)?.estado !== 'aprobada').length,
     };
