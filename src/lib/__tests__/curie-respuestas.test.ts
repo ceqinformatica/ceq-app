@@ -54,7 +54,7 @@ test('qué falta para recibirse: cuenta lo mismo que Estadísticas y separa por 
   assert.match(t, /^Para recibirte te faltan aprobar 9 materias de 11\./);
   assert.match(t, /Estás cursando 1:\n- Química Orgánica/);
   assert.match(t, /te falta el final de 3:\n- Cálculo II\n- Equilibrio \(hay que volver a cursarla\)\n- Física II/);
-  assert.match(t, /Todavía no cursaste 4:\n- Seminario I \(1\.er semestre\)\n- Física III \(3\.er semestre\)/);
+  assert.match(t, /Todavía no cursaste 4:\n- Seminario I \(1\.er\ssemestre\)\n- Física III \(3\.er\ssemestre\)/);
   assert.match(t, /Y te falta aprobar 1 optativa\.$/);
   assert.match(dice('materias_pendientes', carrera(), [3]), /^Te faltan aprobar 3 materias del 3\.er semestre\./);
   assert.match(dice('materias_pendientes', carrera(), [9]), /no tiene materias del 9\.º semestre/);
@@ -64,7 +64,7 @@ test('qué falta para recibirse: cuenta lo mismo que Estadísticas y separa por 
 
 test('qué puedo cursar: por correlativas, sin las que ya llevás', () => {
   const t = dice('puedo_cursar');
-  assert.match(t, /hoy podés cursar 2 materias:\n- Seminario I \(1\.er semestre\)\n- Física III \(3\.er semestre\)/);
+  assert.match(t, /hoy podés cursar 2 materias:\n- Seminario I \(1\.er\ssemestre\)\n- Física III \(3\.er\ssemestre\)/);
   assert.doesNotMatch(t, /Termodinámica|Química Orgánica|Trabajo/);
   assert.match(t, /También tenés 2 optativas habilitadas\./);
 });

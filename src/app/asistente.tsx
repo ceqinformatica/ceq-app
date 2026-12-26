@@ -530,8 +530,8 @@ const e = crearEstilos(() => ({
   fuente: { width: '100%', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.l },
   fuenteTitulo: { fontFamily: fuentes.bold, fontSize: 15, color: colores.marino },
   fuenteTexto: { fontFamily: fuentes.regular, fontSize: 15, lineHeight: 22, color: colores.texto },
-  ir: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, alignSelf: 'flex-start', backgroundColor: colores.marinoFijo, borderRadius: radio.pill, paddingHorizontal: espacio.m + 2, height: 44 },
-  irTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.blanco },
+  ir: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, alignSelf: 'flex-start', backgroundColor: colores.marinoFijo, borderRadius: radio.pill, paddingHorizontal: espacio.m + 2, minHeight: 44, paddingVertical: 6, maxWidth: '100%' },
+  irTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.blanco, flexShrink: 1 },
   barra: { paddingHorizontal: espacio.l, paddingTop: espacio.s, backgroundColor: fondos.fondo, borderTopWidth: 1, borderTopColor: colores.lineaSuave },
   entrada: { flexDirection: 'row', alignItems: 'flex-end', gap: espacio.s },
   campo: {

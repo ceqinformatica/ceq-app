@@ -39,6 +39,8 @@ const lista = (filas: string[], max = MAX_LISTA) => {
 const cuantas = (n: number, una = 'materia', varias = 'materias') => `${n} ${n === 1 ? una : varias}`;
 const coma = (n: number) => String(n).replace('.', ',');
 const ordinal = (n: number) => `${n}.${n === 1 || n === 3 ? 'er' : 'º'}`;
+/** "(5.º semestre)", con un espacio que no se corta al final del renglón. */
+const enSemestre = (m: Materia) => `(${ordinal(m.semestre)}\u00a0semestre)`;
 const juntar = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`);
 const enNiveles = (niveles?: number[]) => (niveles ? ` del ${juntar(niveles.map(ordinal))} semestre` : '');
 const porNivel = (a: Materia, b: Materia) => a.semestre - b.semestre || a.nombre.localeCompare(b.nombre);
@@ -96,7 +98,7 @@ export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?
       if (cursando.length) partes.push(`Estás cursando ${cursando.length}:\n${lista(nombres(cursando))}`);
       const recursar = new Set(resumenFinales(firmadas, c.estados, c.finalesBrutos ?? []).materias.filter(sinFinales).map((f) => f.materiaId));
       if (firmadas.length) partes.push(`Firmaste y te falta el final de ${firmadas.length}:\n${lista(firmadas.map((m) => (recursar.has(m.id) ? `${m.nombre} (hay que volver a cursarla)` : m.nombre)))}`);
-      if (pendientes.length) partes.push(`Todavía no cursaste ${pendientes.length}:\n${lista(pendientes.map((m) => (niveles ? m.nombre : `${m.nombre} (${ordinal(m.semestre)} semestre)`)))}`);
+      if (pendientes.length) partes.push(`Todavía no cursaste ${pendientes.length}:\n${lista(pendientes.map((m) => (niveles ? m.nombre : `${m.nombre} ${enSemestre(m)}`)))}`);
       const opt = niveles ? null : textoOptativas(est.progreso.optativas);
       if (opt) partes.push(opt);
       return { texto: partes.join('\n\n'), ir: MI_CARRERA };
@@ -116,7 +118,7 @@ export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?
       const faltanOpt = est.progreso.optativas.some((o) => o.aprobadas < o.exigidas);
       if (!ob.length && !(opt.length && faltanOpt)) return { texto: `Con lo que tenés aprobado y firmado hoy no se te abre ninguna materia nueva${donde}. Al firmar o aprobar las que llevás se van habilitando.`, ir: MI_CARRERA };
       const partes: string[] = [];
-      if (ob.length) partes.push(`Por las correlativas, hoy podés cursar ${cuantas(ob.length)}${donde}:\n${lista(ob.map((m) => (niveles ? m.nombre : `${m.nombre} (${ordinal(m.semestre)} semestre)`)))}`);
+      if (ob.length) partes.push(`Por las correlativas, hoy podés cursar ${cuantas(ob.length)}${donde}:\n${lista(ob.map((m) => (niveles ? m.nombre : `${m.nombre} ${enSemestre(m)}`)))}`);
       if (opt.length && faltanOpt) partes.push(`${ob.length ? 'También tenés' : 'Tenés'} ${cuantas(opt.length, 'optativa habilitada', 'optativas habilitadas')}.`);
       partes.push('Cuáles se abren cada semestre lo define la Facultad.');
       return { texto: partes.join('\n\n'), ir: MI_CARRERA };
@@ -236,7 +238,7 @@ function deUna(accion: Exclude<AccionMateria, 'cuando'>, m: Materia, c: CarreraP
       if (usoTodos) return recursar;
       if (estado === 'firmada') return `${x} ya la tenés firmada: lo que te falta es el final.`;
       if (estado === 'cursando') return `${x} ya la estás cursando.`;
-      return faltan.length ? `${accion === 'cursar' ? 'Todavía no. Para' : 'Para'} cursar ${x} te falta:\n${requisitos()}` : `${accion === 'cursar' ? 'Sí' : 'Nada más'}: por las correlativas ya podés cursar ${x} (${ordinal(m.semestre)} semestre).`;
+      return faltan.length ? `${accion === 'cursar' ? 'Todavía no. Para' : 'Para'} cursar ${x} te falta:\n${requisitos()}` : `${accion === 'cursar' ? 'Sí' : 'Nada más'}: por las correlativas ya podés cursar ${x} ${enSemestre(m)}.`;
     case 'habilita': {
       const e = efectoDeAprobar(m.id, c.prerrequisitos, c.estados);
       const n = (ids: string[]) => ids.map((id) => nombreDe.get(id) ?? '').filter(Boolean);
