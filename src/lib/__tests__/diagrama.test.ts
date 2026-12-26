@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { armarDiagrama, COLUMNAS_MAXIMAS, directasDe, type Diagrama } from '../diagrama.ts';
+import { armarDiagrama, CANTIDAD_TONOS, COLUMNAS_MAXIMAS, directasDe, leyendaAbreviada, pasosDe, ramaDeLinea, tonoDe, type Diagrama } from '../diagrama.ts';
 import type { Materia, Prerrequisito } from '../progreso.ts';
 
 const m = (id: string, semestre: number): Materia => ({ id, nombre: id, semestre });
@@ -270,4 +270,63 @@ test('directa no es "del nivel siguiente": Termodinámica II habilita en los niv
   ]);
   // El diagrama marca exactamente las mismas que la lista.
   assert.deepEqual([...directasDe(id, rel).despues].sort(), despues.flatMap((n) => n.ids).sort());
+});
+
+test('tonos: los pasos son los del camino más corto, y una directa siempre es directa', () => {
+  // a → b → c → d, y además a → d: "d" es directa de "a" aunque también se llegue por b y c. Con un ciclo (d → a) no se cuelga.
+  const rel = [p('b', 'a'), p('c', 'b'), p('d', 'c'), p('d', 'a'), p('a', 'd'), p('e', 'd')].map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
+  const a = pasosDe('a', rel);
+  assert.deepEqual([...a.despues], [['b', 1], ['d', 1], ['c', 2], ['e', 2]]);
+  const sinCiclo = rel.filter((r) => !(r.desde === 'd' && r.hacia === 'a'));
+  assert.deepEqual([...pasosDe('d', sinCiclo).antes], [['c', 1], ['a', 1], ['b', 2]]);
+  assert.equal(pasosDe('a', sinCiclo).antes.size, 0);
+  // Las flechas llevan los pasos de su punta más lejana; las que no son del camino más corto no se marcan.
+  const pa = pasosDe('a', sinCiclo);
+  assert.deepEqual(ramaDeLinea({ desde: 'a', hacia: 'd' }, 'a', pa), { lado: 'despues', pasos: 1 });
+  assert.deepEqual(ramaDeLinea({ desde: 'b', hacia: 'c' }, 'a', pa), { lado: 'despues', pasos: 2 });
+  assert.equal(ramaDeLinea({ desde: 'c', hacia: 'd' }, 'a', pa), null);
+  assert.deepEqual(ramaDeLinea({ desde: 'a', hacia: 'b' }, 'd', pasosDe('d', sinCiclo)), null);
+  assert.deepEqual(ramaDeLinea({ desde: 'b', hacia: 'c' }, 'd', pasosDe('d', sinCiclo)), { lado: 'antes', pasos: 2 });
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(tonoDe), [0, 1, 2, 3, 3, 3]);
+  assert.equal(CANTIDAD_TONOS, 4);
+});
+
+test('tonos en los 14 planes: el más fuerte son exactamente las directas, y cada materia viene de una del paso anterior', () => {
+  const dir = new URL('../../../supabase/datos-fcq/', import.meta.url);
+  for (const f of readdirSync(dir).filter((x) => /^[A-Z]+-20\d\d\.json$/.test(x))) {
+    const { materias, pre } = planComoEnProduccion(JSON.parse(readFileSync(new URL(f, dir), 'utf8')));
+    const rel = pre.map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
+    for (const x of materias) {
+      const pasos = pasosDe(x.id, rel);
+      const directas = directasDe(x.id, rel);
+      for (const lado of ['antes', 'despues'] as const) {
+        const deUn = (n: number) => [...pasos[lado]].filter(([, k]) => k === n).map(([id]) => id);
+        assert.deepEqual(deUn(1).sort(), [...directas[lado]].sort(), `${f}: ${x.nombre}, ${lado}`);
+        for (const [id, n] of pasos[lado]) {
+          const previas = n === 1 ? [x.id] : deUn(n - 1);
+          assert.ok(rel.some((r) => (lado === 'antes' ? r.desde === id && previas.includes(r.hacia) : r.hacia === id && previas.includes(r.desde))), `${f}: ${x.nombre}, ${id} a ${n} pasos`);
+        }
+      }
+    }
+  }
+});
+
+test('tonos: los ejemplos de Josie (Termodinámica II y Laboratorio III)', () => {
+  const { materias, pre } = planComoEnProduccion(JSON.parse(readFileSync(new URL('../../../supabase/datos-fcq/IQ-2018.json', import.meta.url), 'utf8')));
+  const rel = pre.map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
+  const id = (n: string) => materias.find((x) => x.nombre === n)!.id;
+  const termo = pasosDe(id('Termodinámica II'), rel).despues;
+  // Las del 7 y la del 8 que habilita directamente llevan el mismo tono; lo que habilitan esas, el siguiente.
+  for (const n of ['Operaciones Unitarias I', 'Laboratorio de Ingeniería Química I', 'Diseño de Reactores', 'Trabajo de Grado']) assert.equal(termo.get(id(n)), 1, n);
+  for (const n of ['Operaciones Unitarias II', 'Laboratorio de Ingeniería Química II']) assert.equal(termo.get(id(n)), 2, n);
+  const lab = pasosDe(id('Laboratorio de Ingeniería Química III'), rel).antes;
+  assert.equal(lab.get(id('Laboratorio de Ingeniería Química II')), 1);
+  assert.ok(tonoDe(lab.get(id('Cálculo I'))!) === CANTIDAD_TONOS - 1, 'Cálculo I lleva el tono más suave');
+});
+
+test('la leyenda de tonos se abrevia con poco ancho o letra grande', () => {
+  assert.equal(leyendaAbreviada(328, 1), false);
+  assert.equal(leyendaAbreviada(288, 1), true);
+  assert.equal(leyendaAbreviada(328, 1.3), true);
+  assert.equal(leyendaAbreviada(780, 1.3), false);
 });

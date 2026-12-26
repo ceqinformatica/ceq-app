@@ -351,8 +351,8 @@ export function armarDiagrama(materias: Materia[], prerrequisitos: Prerrequisito
  * Lo que está pegado a una materia (pedido de Josie, 26/12): las que el plan
  * pide directamente para cursarla y las que la piden directamente a ella. Lo
  * que llega a través de otra no va: Termodinámica II no pide Termodinámica I,
- * pide Fisicoquímica, que sí la pide. Lo usan el diagrama, para marcar las
- * cajas, y "Ver detalles", para que las dos cosas digan siempre lo mismo.
+ * pide Fisicoquímica, que sí la pide. Son las que lista "Ver detalles"; en el
+ * diagrama son las del tono más fuerte (`pasosDe`).
  */
 export function directasDe(id: string, relaciones: { desde: string; hacia: string }[]): { antes: Set<string>; despues: Set<string> } {
   const otras = relaciones.filter((l) => l.desde !== l.hacia);
@@ -360,6 +360,45 @@ export function directasDe(id: string, relaciones: { desde: string; hacia: strin
     antes: new Set(otras.filter((l) => l.hacia === id).map((l) => l.desde)),
     despues: new Set(otras.filter((l) => l.desde === id).map((l) => l.hacia)),
   };
+}
+
+/**
+ * A cuántos pasos está cada materia de la elegida (pedido de Josie, 26/12).
+ * Las directas están a 1 paso, aunque sean de niveles distintos; lo que
+ * habilitan esas, a 2, y así. Si se llega por dos caminos cuenta el más corto,
+ * así una directa siempre se ve como directa. Hacia atrás, igual.
+ */
+export interface Pasos { antes: Map<string, number>; despues: Map<string, number> }
+
+export function pasosDe(id: string, relaciones: { desde: string; hacia: string }[]): Pasos {
+  const recorrer = (de: 'desde' | 'hacia', a: 'desde' | 'hacia') => {
+    const vecinas = new Map<string, string[]>();
+    for (const r of relaciones) vecinas.set(r[de], [...(vecinas.get(r[de]) ?? []), r[a]]);
+    const pasos = new Map<string, number>([[id, 0]]);
+    // Un Map se recorre en orden de llegada: las que se agregan se visitan después, por pasos.
+    for (const [actual, n] of pasos) for (const v of vecinas.get(actual) ?? []) if (!pasos.has(v)) pasos.set(v, n + 1);
+    pasos.delete(id);
+    return pasos;
+  };
+  return { antes: recorrer('hacia', 'desde'), despues: recorrer('desde', 'hacia') };
+}
+
+/** Tonos que se distinguen bien en un celular: directa, 2, 3 y "4 o más" pasos (el último junta todo lo que está más lejos). */
+export const CANTIDAD_TONOS = 4;
+/** Tono (desde 0, el más fuerte) de lo que está a esa cantidad de pasos. */
+export const tonoDe = (pasos: number) => Math.min(pasos, CANTIDAD_TONOS) - 1;
+
+/**
+ * Lado y pasos de una flecha respecto de la elegida: los de la materia de su
+ * punta más lejana. Solo cuentan las del camino más corto; las demás no se marcan.
+ */
+export function ramaDeLinea(l: { desde: string; hacia: string }, elegida: string, pasos: Pasos): { lado: 'antes' | 'despues'; pasos: number } | null {
+  const a = (m: Map<string, number>, id: string) => (id === elegida ? 0 : m.get(id));
+  const [antes, cerca] = [pasos.antes.get(l.desde), a(pasos.antes, l.hacia)];
+  if (antes != null && cerca === antes - 1) return { lado: 'antes', pasos: antes };
+  const [despues, previa] = [pasos.despues.get(l.hacia), a(pasos.despues, l.desde)];
+  if (despues != null && previa === despues - 1) return { lado: 'despues', pasos: despues };
+  return null;
 }
 
 /** Las materias de un nivel, en el orden en que se leen. */
@@ -422,10 +461,16 @@ export function buscarMaterias(consulta: string, materias: { id: string; nombre:
  * libre de esos controles, y "centrar" usa el centro del espacio libre.
  */
 export const RESERVA_CONTROLES = { derecha: 56, abajo: 64, arriba: 40 } as const;
+/** Con una materia elegida la leyenda tiene dos filas: hasta dónde se puede bajar el lienzo para que no tape la primera fila de cajas. */
+export const TOPE_ARRIBA = 66;
 
 /** En un marco angosto (celular parado) "Ver detalles" va debajo del nombre, para no cortarlo, y la barra ocupa más alto. */
 export const barraEnDosFilas = (anchoVista: number) => anchoVista < 480;
 export const reservaAbajo = (anchoVista: number) => (barraEnDosFilas(anchoVista) ? 116 : RESERVA_CONTROLES.abajo);
+
+/** Lo que mide la leyenda de tonos completa con la letra normal; si no entra al lado de la lupa, va abreviada. */
+const ANCHO_LEYENDA = 246;
+export const leyendaAbreviada = (anchoVista: number, letra: number) => anchoVista - RESERVA_CONTROLES.derecha - 8 < ANCHO_LEYENDA * letra;
 
 /** Desplazamiento permitido en un eje: [mínimo, máximo] del origen del lienzo. Si entra, queda centrado en el espacio libre. */
 export function limitesEje(tamLienzo: number, tamVista: number, margen: number, reservaInicio: number, reservaFin: number): [number, number] {

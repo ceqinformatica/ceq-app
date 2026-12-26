@@ -5,7 +5,8 @@ import { Platform, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle }
  * agrupado, fichas blancas sin bordes, títulos grandes en negro, el azul
  * del CEQ solo para lo que se toca (botones, enlaces, íconos) y separadores
  * finitos. Tipografía Inter con la escala de iOS. Sin verdes ni naranjas:
- * los estados se distinguen con tonos de azul y gris. Cambiar algo acá lo
+ * los estados se distinguen con tonos de azul y gris (la única excepción
+ * es lo que habilita una materia en el Diagrama, ver `tonosRama`). Cambiar algo acá lo
  * cambia en toda la app.
  *
  * Hay dos temas (claro y oscuro). Cada color tiene dos usos:
@@ -66,8 +67,7 @@ const claro = {
   // Celeste del CEQ: cabeceras y carnet (con texto blanco grande)
   celesteMarca: '#1A7BB8',
 
-  // Diagrama de correlativas: lo que habilita la materia elegida (turquesa, vecino del celeste) y las optativas (violeta suave)
-  ramaDespues: '#0B7A70',
+  // Diagrama de correlativas: las optativas (violeta suave). Los colores de las ramas están en `tonosRama`.
   optativa: '#6A58C7',
   optativaFondo: '#EEEAFB',
 
@@ -133,7 +133,6 @@ const tintaOscura: Paleta = {
   borde: '#38383A',
   marinoFijo: '#1879B4',
   celesteMarca: '#8CCDF2',
-  ramaDespues: '#5FD3C5',
   optativa: '#B9AEF2',
   optativaFondo: '#2A2547',
   franja: '#112C40',
@@ -167,7 +166,6 @@ const fondoOscuro: Paleta = {
   primario: '#2878A8',
   celesteMarca: '#236A94',
   alerta: '#A15C00',
-  ramaDespues: '#0D7F74',
   optativa: '#6A58C7',
 };
 
@@ -296,6 +294,30 @@ export const coloresEstado = {
   pendiente: { get fondo() { return fondos.superficieBlanca; }, get borde() { return colores.linea; }, get texto() { return colores.marino; }, nombre: 'Pendiente', icono: 'ellipse-outline' },
   bloqueada: { get fondo() { return fondos.grisFondo; }, get borde() { return oscuro() ? '#2A3642' : '#D5DEE5'; }, get texto() { return colores.gris; }, nombre: 'Bloqueada', icono: 'lock-closed' },
 } as const;
+
+/** Un tono de una rama del Diagrama: relleno de la caja, texto que se lee encima y su flecha. */
+export interface TonoRama { fondo: string; texto: string; linea: string }
+
+const tonos = (rellenos: [string, string, string, string], textos: [string, string, string, string], ultimaLinea: string): TonoRama[] =>
+  rellenos.map((fondo, i) => ({ fondo, texto: textos[i], linea: i === 3 ? ultimaLinea : fondo }));
+const TINTA = '#0B2436';
+const RAMAS: Record<Esquema, { antes: TonoRama[]; despues: TonoRama[] }> = {
+  claro: {
+    antes: tonos(['#1870A8', '#4FAEE3', '#9CD0EE', '#E1F2FC'], ['#FFFFFF', TINTA, TINTA, TINTA], '#9CD0EE'),
+    despues: tonos(['#C2530A', '#F0934F', '#FBC49E', '#FEE8DA'], ['#FFFFFF', TINTA, TINTA, TINTA], '#FBC49E'),
+  },
+  oscuro: {
+    antes: tonos(['#8CCDF2', '#4F9CCB', '#2B6A92', '#1B3E58'], [TINTA, TINTA, '#FFFFFF', '#FFFFFF'], '#2B6A92'),
+    despues: tonos(['#FFB27F', '#D07940', '#934E1E', '#5C341A'], [TINTA, TINTA, '#FFFFFF', '#FFFFFF'], '#934E1E'),
+  },
+};
+/**
+ * Tonos del Diagrama con una materia elegida, del más fuerte (directa) al más
+ * suave (4 o más pasos): en celeste lo que se necesita antes y en naranja lo
+ * que habilita: contra el celeste es el que mejor se distingue, también para
+ * quien no ve bien los colores. Cada texto llega a 4,5 de contraste sobre su relleno.
+ */
+export const tonosRama = () => RAMAS[esquema];
 
 /** Colores del semáforo de firma (se leen con el tema activo). */
 export const coloresSemaforo = {

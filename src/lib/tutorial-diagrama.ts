@@ -44,7 +44,7 @@ export const PASOS_TUTORIAL: readonly PasoTutorial[] = [
     id: 'tocar',
     icono: 'hand-left-outline',
     titulo: 'Tocá una materia',
-    texto: 'Se marcan en celeste las que necesitás antes y en turquesa las que te habilita, solo las directas. Con "Ver detalles" las ves en una lista, por nivel.',
+    texto: 'Se marcan en celeste las que necesitás antes y en naranja las que te habilita. Las directas llevan el tono más fuerte y, cuantos más pasos hay, más suave. Con "Ver detalles" ves las directas en una lista, por nivel.',
   },
   {
     id: 'mover',
