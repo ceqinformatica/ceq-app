@@ -19,7 +19,7 @@ import { textoError } from '../lib/errores';
 import { funcionActiva } from '../lib/ajustes-app';
 import { conLimite } from '../lib/reintento';
 import { aCurie, BIENVENIDA, destinoDe, NOMBRE_ASISTENTE, pideVer, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
-import { entender, entenderRepregunta, rondaLaCarrera, type Intencion } from '../lib/curie-entender';
+import { entenderEnCharla, rondaLaCarrera, type Intencion } from '../lib/curie-entender';
 import { OFRECER_CARRERA } from '../lib/curie-respuestas';
 import { cargarDatosCarrera, responderConMisDatos } from '../datos/curie-datos';
 import { historialParaIa, mensajesParaIa, perfilParaIa } from '../lib/curie-charla';
@@ -192,7 +192,7 @@ export default function Asistente() {
     const limpia = limpiarPregunta(crudo);
     if (!limpia) return;
     const basica = respuestaBasica(limpia);
-    let personal = basica ? null : entender(limpia) ?? entenderRepregunta(ultimaIntencion.current, limpia);
+    let personal = basica ? null : entenderEnCharla(ultimaIntencion.current, limpia);
     const destino = basica || (personal && pideVer(limpia)) ? null : destinoDe(limpia, funcionActiva);
     if (destino) personal = null;
     // Lo que nombra una materia puede terminar en los textos del CEQ (si no es de su plan): ahí vale el contexto de la charla.

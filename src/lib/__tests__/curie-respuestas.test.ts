@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { esNoEncontrado } from '../asistente.ts';
 import { responderCarrera, responderMateria, SIN_MATERIAS, textoFechasDeMateria, type CarreraPropia, type TipoDeCarrera } from '../curie-respuestas.ts';
+import { calcularEstadisticas } from '../estadisticas.ts';
 import type { EstadoEstudiante, Materia } from '../progreso.ts';
 import { MENSAJE_NO_ENCONTRADO } from '../../../supabase/functions/preguntar-reglamento/validar.ts';
 
@@ -80,7 +81,7 @@ test('promedio, notas, avance, aprobadas, firmadas, aplazos, optativas y semestr
   assert.match(dice('optativas'), /^Optativas: aprobaste 0 de las 1 que pide el plan\.\n\nPor las correlativas, hoy podés cursar:\n- Portugués\n- Inglés/);
   assert.match(dice('semestre'), /cursando materias del 3\.er semestre de la malla\. Lo primero que te queda por aprobar es del 1\.er semestre/);
   assert.match(dice('por_firmar'), /^Te falta firmar 1 materia que estás cursando:\n- Química Orgánica/);
-  assert.match(dice('materias_cursando'), /^Estás cursando 1 materia:\n- Química Orgánica\n\nFirmadas, con el final pendiente:/);
+  assert.match(dice('materias_cursando'), /^Estás cursando 1 materia:\n- Química Orgánica\n\nFirmadas con el final pendiente:/);
 });
 
 test('una lista larga se corta y dice cuántas quedan', () => {
@@ -95,7 +96,7 @@ test('una materia puntual: rendir, cursar, qué falta, nota, finales y qué habi
   const c = carrera();
   const r = (accion: Parameters<typeof responderMateria>[0], id: string) => responderMateria(accion, c.materias.filter((m) => m.id === id), c).texto;
   assert.match(r('rendir', 'f2'), /^Sí: ya podés rendir Física II, porque la tenés firmada y te quedan 2 de 3 finales\./);
-  assert.match(r('requisitos_rendir', 'f2'), /^Nada más: ya podés rendir Física II/);
+  assert.match(r('requisitos_rendir', 'f2'), /^No te falta nada: ya podés rendir Física II/);
   assert.match(r('rendir', 'c2'), /esperando la nota/);
   assert.match(r('rendir', 'eq'), /tenés que volver a cursarla/);
   assert.match(r('rendir', 'org'), /^Todavía no: estás cursando Química Orgánica/);
@@ -178,7 +179,7 @@ test('una firma de hace varios semestres no se da por vigente', () => {
 
 test('con un semestre pedido, cada respuesta es de ese semestre y lo dice', () => {
   assert.equal(dice('materias_cursando', carrera(), [3, 4]), 'Tus materias del 3.er y 4.º semestre:\n- Física III: sin cursar\n- Química Orgánica: cursando\n- Termodinámica I: sin cursar\n- Trabajo de Grado: sin cursar');
-  assert.equal(dice('promedio', carrera(), [1]), 'Tu promedio en las materias del 1.er semestre es 2,67 contando los aplazos, y 3,5 sin contarlos.');
+  assert.equal(dice('promedio', carrera(), [1]), 'Tu promedio en las materias obligatorias del 1.er semestre es 2,67 contando los aplazos, y 3,5 sin contarlos.');
   assert.match(dice('promedio', carrera(), [4]), /^Todavía no puedo sacar tu promedio del 4\.º semestre/);
   assert.equal(dice('avance', carrera(), [2]), 'Aprobaste 0 de las 3 materias obligatorias del 2.º semestre. Además tenés 3 firmadas.');
   assert.match(dice('aplazos', carrera(), [1]), /^Te figura 1 aplazo del 1\.er semestre:\n- Química General: 1/);
@@ -188,6 +189,26 @@ test('con un semestre pedido, cada respuesta es de ese semestre y lo dice', () =
     assert.match(dice(t, carrera(), [2]), /del 2\.º semestre/, t);
     assert.equal(dice(t, carrera(), [9]), 'Tu plan no tiene materias del 9.º semestre.', t);
   }
+});
+
+test('el promedio de un semestre es el mismo que el de Estadísticas: sin optativas y sin pesar por créditos', () => {
+  const m = (id: string, semestre: number, creditos: number, g: string | null = null): Materia => ({ id, nombre: `Materia ${id}`, semestre, grupoOptativaId: g, creditos });
+  const materias = [m('a', 5, 6), m('b', 5, 2), m('o1', 5, 4, 'g'), m('o2', 5, 4, 'g'), m('c', 6, 5)];
+  const notas: [string, number][] = [['a', 1], ['a', 1], ['a', 2], ['b', 3], ['o1', 5], ['o2', 4], ['c', 5]];
+  const c = carrera({
+    materias, prerrequisitos: [], finalesPendientes: [], unidad: 'creditos',
+    estados: new Map([['a', est('aprobada', 2)], ['b', est('aprobada', 3)], ['o1', est('aprobada', 5)], ['o2', est('aprobada', 4)], ['c', est('aprobada', 5)]]),
+    finalesBrutos: notas.map(([id, n], i) => final(id, n, (i % 3) + 1)), intentos: notas.map(([materiaId, nota], i) => ({ materiaId, nota, llamado: (i % 3) + 1 })),
+  });
+  const e = calcularEstadisticas(c.materias, c.grupos, c.estados, c.intentos, c.unidad).porNivel.find((n) => n.nivel === 5)!;
+  assert.equal(e.promedioConAplazos, 1.75);
+  assert.equal(dice('promedio', c, [5]), 'Tu promedio en las materias obligatorias del 5.º semestre es 1,75 contando los aplazos, y 2,5 sin contarlos.');
+  assert.match(dice('optativas', c, [5]), /^En toda la carrera, no solo en ese semestre:/);
+});
+
+test('un seminario firmado no tiene "el final pendiente"', () => {
+  const c = carrera({ estados: new Map([['sem', est('firmada')], ['f1', est('aprobada', 4)]]) });
+  for (const t of ['materias_cursando', 'firmadas', 'materias_pendientes'] as const) assert.doesNotMatch(dice(t, c), /final pendiente|te falta el final/, t);
 });
 
 test('lo que no se guarda por fecha lo dice y contesta el total', () => {

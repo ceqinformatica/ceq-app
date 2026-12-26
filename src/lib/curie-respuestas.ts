@@ -62,6 +62,9 @@ function firmadaEnLista(m: Materia, c: CarreraPropia): string {
 }
 const CONFIRMAR_FIRMA = 'confirmá si la firma sigue vigente';
 
+/** Qué les falta a las firmadas de una lista. Los seminarios no tienen final: si hay uno, no se promete. */
+const sinAprobar = (ms: Materia[]) => (ms.some((m) => esSeminario(m.nombre)) ? ' y sin aprobar' : ' con el final pendiente');
+
 /** Qué le pasa a una materia con sus finales, en pocas palabras. */
 const detalleFinal = (f: FinalesDeMateria) =>
   f.esperaNota ? 'rendiste y esperás la nota'
@@ -122,7 +125,7 @@ function segunTipo(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): R
         partes.push(`Para recibirte ${est.faltan === 1 ? 'te falta' : 'te faltan'} aprobar ${cuantas(est.faltan)} de ${est.exigidas}.`);
       }
       if (cursando.length) partes.push(`Estás cursando ${cursando.length}:\n${lista(nombres(cursando))}`);
-      if (firmadas.length) partes.push(`Firmaste y te falta el final de ${firmadas.length}:\n${lista(firmadas.map((m) => firmadaEnLista(m, c)))}`);
+      if (firmadas.length) partes.push(`${firmadas.some((m) => esSeminario(m.nombre)) ? `Firmaste y te falta aprobar ${firmadas.length}` : `Firmaste y te falta el final de ${firmadas.length}`}:\n${lista(firmadas.map((m) => firmadaEnLista(m, c)))}`);
       if (pendientes.length) partes.push(`Todavía no cursaste ${pendientes.length}:\n${lista(pendientes.map((m) => (niveles ? m.nombre : `${m.nombre} ${enSemestre(m)}`)))}`);
       const opt = niveles ? null : textoOptativas(est.progreso);
       if (opt) partes.push(opt);
@@ -159,7 +162,7 @@ function segunTipo(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): R
       if (!cu.length && !f.length) return { texto: 'No tenés materias marcadas como cursando ni firmadas. Marcalas desde Mi carrera o importá tu extracto del EALU.', ir: MI_CARRERA };
       const partes: string[] = [];
       if (cu.length) partes.push(`Estás cursando ${cuantas(cu.length)}:\n${lista(nombres(cu))}`);
-      if (f.length) partes.push(`Firmadas, con el final pendiente:\n${lista(f.map((m) => firmadaEnLista(m, c)))}`);
+      if (f.length) partes.push(`Firmadas${sinAprobar(f)}:\n${lista(f.map((m) => firmadaEnLista(m, c)))}`);
       return { texto: partes.join('\n\n'), ir: MI_CARRERA };
     }
     case 'aprobadas': {
@@ -171,7 +174,7 @@ function segunTipo(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): R
     case 'firmadas': {
       const f = con('firmada');
       return f.length
-        ? { texto: `Tenés ${cuantas(f.length, 'materia firmada', 'materias firmadas')}${donde} con el final pendiente:\n${lista(f.map((m) => firmadaEnLista(m, c)))}`, ir: FINALES }
+        ? { texto: `Tenés ${cuantas(f.length, 'materia firmada', 'materias firmadas')}${donde}${sinAprobar(f)}:\n${lista(f.map((m) => firmadaEnLista(m, c)))}`, ir: FINALES }
         : { texto: `No tenés materias firmadas con el final pendiente${donde}.`, ir: MI_CARRERA };
     }
     case 'notas': {
@@ -181,10 +184,11 @@ function segunTipo(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): R
       return { texto: `Tus notas${donde}, de ${cuantas(con2.length, 'materia aprobada', 'materias aprobadas')}:\n${lista(con2.map((m) => `${m.nombre}: ${notas.get(m.id)}`))}`, ir: ESTADISTICAS };
     }
     case 'promedio': {
-      // Con un semestre pedido, la misma cuenta pero solo con esas materias.
-      const e = niveles ? calcularEstadisticas(c.materias.filter(deNivel), [], c.estados, c.intentos.filter((i) => c.materias.some((m) => m.id === i.materiaId && deNivel(m))), c.unidad) : est;
+      // Con un semestre pedido, la misma cuenta que "Por nivel" en Estadísticas: solo las obligatorias, y todas pesan igual.
+      const delNivel = new Set(obligatorias.filter(deNivel).map((m) => m.id));
+      const e = niveles ? calcularEstadisticas(obligatorias.filter(deNivel), [], c.estados, c.intentos.filter((i) => delNivel.has(i.materiaId))) : est;
       if (e.promedio == null) return { texto: `Todavía no puedo sacar tu promedio${donde}: no tenés notas de finales cargadas.`, ir: ESTADISTICAS };
-      const sin = e.promedioSinAplazos, cual = niveles ? `Tu promedio en las materias${donde}` : 'Tu promedio';
+      const sin = e.promedioSinAplazos, cual = niveles ? `Tu promedio en las materias obligatorias${donde}` : 'Tu promedio';
       return { texto: e.aplazos && sin != null ? `${cual} es ${coma(e.promedio)} contando los aplazos, y ${coma(sin)} sin contarlos.` : `${cual} es ${coma(e.promedio)}.`, ir: ESTADISTICAS };
     }
     case 'avance': {
@@ -213,7 +217,7 @@ function segunTipo(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): R
       const ids = new Set(elegiblesParaCursar(c.materias.filter((m) => m.grupoOptativaId).map((m) => m.id), c.prerrequisitos, c.estados));
       const libres = c.materias.filter((m) => ids.has(m.id) && abiertos.has(m.grupoOptativaId!) && deNivel(m));
       const grupoDe = new Map(est.progreso.optativas.map((o) => [o.grupo.id, o.grupo.nombre]));
-      const partes = [est.progreso.optativas.map((o) => (o.aprobadas > o.exigidas ? `${o.grupo.nombre}: completo. Aprobaste ${o.aprobadas} y el plan pide ${o.exigidas}.` : `${o.grupo.nombre}: aprobaste ${o.aprobadas} de las ${o.exigidas} que pide el plan.`)).join('\n')];
+      const partes = [(niveles ? 'En toda la carrera, no solo en ese semestre:\n' : '') + est.progreso.optativas.map((o) => (o.aprobadas > o.exigidas ? `${o.grupo.nombre}: completo. Aprobaste ${o.aprobadas} y el plan pide ${o.exigidas}.` : `${o.grupo.nombre}: aprobaste ${o.aprobadas} de las ${o.exigidas} que pide el plan.`)).join('\n')];
       const llevas = c.materias.filter((m) => m.grupoOptativaId && deNivel(m) && ['cursando', 'firmada'].includes(estadoDe(c, m.id)));
       if (llevas.length) partes.push(`En camino${donde}:\n${lista(llevas.map((m) => { const x = estadoDe(c, m.id) === 'firmada' ? firmadaEnLista(m, c) : ''; return x && x !== m.nombre ? x : `${m.nombre} (${estadoDe(c, m.id)})`; }))}`);
       if (libres.length) partes.push(`Por las correlativas, hoy podés cursar${donde}:\n${lista(libres.map((m) => (est.progreso.optativas.length > 1 ? `${m.nombre} (${grupoDe.get(m.grupoOptativaId!)})` : m.nombre)))}`);
@@ -279,7 +283,7 @@ function deUna(accion: Exclude<AccionMateria, 'cuando'>, m: Materia, c: CarreraP
       if (cerrada) return cerrada;
       if (final?.esperaNota) return `Ya rendiste ${x} y estás esperando la nota.`;
       if (estado === 'firmada' && dudosa) return `${x} la tenés firmada y ${final ? detalleFinal(final) : 'te quedan los finales'}. ${vencio}`;
-      if (estado === 'firmada') return `${accion === 'rendir' ? 'Sí' : 'Nada más'}: ya podés rendir ${x}, porque la tenés firmada y ${final ? detalleFinal(final) : 'te quedan los finales'}. Fijate que la firma siga vigente.`;
+      if (estado === 'firmada') return `${accion === 'rendir' ? 'Sí' : 'No te falta nada'}: ya podés rendir ${x}, porque la tenés firmada y ${final ? detalleFinal(final) : 'te quedan los finales'}. Fijate que la firma siga vigente.`;
       if (estado === 'cursando') return `Todavía no: estás cursando ${x}. Para rendir el final primero tenés que firmarla.`;
       return `Todavía no: ${x} te figura sin cursar. Para rendir el final primero hay que cursarla y firmarla.${faltan.length ? `\n\nY para cursarla te falta:\n${requisitos()}` : ' Por las correlativas ya la podés cursar.'}`;
     case 'cursar':
@@ -288,7 +292,7 @@ function deUna(accion: Exclude<AccionMateria, 'cuando'>, m: Materia, c: CarreraP
       if (cerrada) return cerrada;
       if (estado === 'firmada') return esSeminario(x) ? `${x} ya la hiciste. ${sinFinal}` : `${x} ya la tenés firmada: lo que te falta es el final.${dudosa ? ` ${vencio}` : ''}`;
       if (estado === 'cursando') return `${x} ya la estás cursando.`;
-      return faltan.length ? `${accion === 'cursar' ? 'Todavía no. Para' : 'Para'} cursar ${x} te falta:\n${requisitos()}` : `${accion === 'cursar' ? 'Sí' : 'Nada más'}: por las correlativas ya podés cursar ${x} ${enSemestre(m)}.`;
+      return faltan.length ? `${accion === 'cursar' ? 'Todavía no. Para' : 'Para'} cursar ${x} te falta:\n${requisitos()}` : `${accion === 'cursar' ? 'Sí' : 'No te falta nada'}: por las correlativas ya podés cursar ${x} ${enSemestre(m)}.`;
     case 'habilita': {
       const e = efectoDeAprobar(m.id, c.prerrequisitos, c.estados);
       const n = (ids: string[]) => ids.map((id) => nombreDe.get(id) ?? '').filter(Boolean);
