@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AYUDA, destinoDe, esPestana, mostrarBotonCurie, pideVer, preguntaConContexto, respuestaBasica, una, VARIANTES_DESPEDIDA, VARIANTES_GRACIAS } from '../curie.ts';
-import { diaPedido, textoClases, textoProximoExamen } from '../curie-agenda.ts';
+import { diaPedido, textoClases, textoExamenesDelDia, textoProximoExamen } from '../curie-agenda.ts';
 import { MAX_PREGUNTA } from '../asistente.ts';
 
 test('lo básico se responde sin consultar y lo demás va a buscar', () => {
@@ -96,10 +96,10 @@ test('texto de clases de hoy y de próximo examen', () => {
   assert.match(t, /08:00 a 10:00: Física \(B2\)/);
   assert.match(textoClases([], 'Mañana'), /^Mañana no tenés clases/);
   // 6 es sábado: pasado mañana es lunes.
-  assert.deepEqual(diaPedido({ en: 2 }, 6), { dia: 1, cuando: 'Pasado mañana' });
-  assert.deepEqual(diaPedido({ en: 1 }, 7), { dia: 1, cuando: 'Mañana' });
-  assert.deepEqual(diaPedido({ semana: 7 }, 3), { dia: 7, cuando: 'El domingo' });
-  assert.deepEqual(diaPedido({ semana: 3 }, 3), { dia: 3, cuando: 'Hoy' });
+  assert.deepEqual(diaPedido({ en: 2 }, 6), { dia: 1, en: 2, cuando: 'Pasado mañana' });
+  assert.deepEqual(diaPedido({ en: 1 }, 7), { dia: 1, en: 1, cuando: 'Mañana' });
+  assert.deepEqual(diaPedido({ semana: 7 }, 3), { dia: 7, en: 4, cuando: 'El domingo' });
+  assert.deepEqual(diaPedido({ semana: 3 }, 3), { dia: 3, en: 0, cuando: 'Hoy' });
   const ahora = new Date(2026, 11, 22, 15, 0, 0);
   const ev = [
     { titulo: 'Parcial viejo', tipo: 'examen', fecha: new Date(2026, 11, 20, 9, 0, 0).toISOString() },
@@ -133,4 +133,18 @@ test('el botón flotante no va donde tapa el "+" de las clases ni el texto (mate
   for (const r of ['/materia/abc', '/firma/abc', '/perfil', '/tramite/abc', '/tramite/clave:regularizacion']) assert.equal(mostrarBotonCurie(r), false, r);
   // La lista de trámites sí lo tiene: el nombre parecido no la esconde.
   assert.equal(mostrarBotonCurie('/tramites'), true);
+});
+
+test('un feriado manda sobre el horario, y los exámenes de ese día se suman a las clases', () => {
+  const clase = { titulo: 'Física II', hora_inicio: '08:00', hora_fin: '10:00', aula: null, dia_semana: 5 };
+  assert.equal(textoClases([clase], 'El viernes', 'Feriado: Navidad'), 'El viernes no hay clases. Feriado: Navidad.');
+  const sinHora = (iso: string) => new Date(iso).getSeconds() === 1;
+  const ev = [
+    { titulo: 'Parcial', tipo: 'examen', fecha: new Date(2026, 11, 25, 9, 0, 0).toISOString(), materia: 'Cálculo II' },
+    { titulo: 'Final de Física II', tipo: 'examen', fecha: new Date(2026, 11, 25, 12, 0, 1).toISOString(), materia: 'Física II' },
+    { titulo: 'Entrega', tipo: 'entrega', fecha: new Date(2026, 11, 25, 9, 0, 0).toISOString() },
+    { titulo: 'Otro', tipo: 'examen', fecha: new Date(2026, 11, 26, 9, 0, 0).toISOString() },
+  ];
+  assert.equal(textoExamenesDelDia(ev, new Date(2026, 11, 25), sinHora), 'Ese día tenés 2 exámenes:\n- 09:00: Parcial de Cálculo II\n- Final de Física II');
+  assert.equal(textoExamenesDelDia(ev, new Date(2026, 11, 27), sinHora), null);
 });

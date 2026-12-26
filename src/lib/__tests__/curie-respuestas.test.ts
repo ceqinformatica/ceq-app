@@ -34,7 +34,7 @@ const dice = (t: TipoDeCarrera, c = carrera(), niveles?: number[]) => responderC
 
 test('"qué examen me falta rendir": las firmadas, con los finales que quedan, y aparte las que hay que recursar', () => {
   const r = responderCarrera('finales_pendientes', carrera());
-  assert.equal(r.texto, 'Te falta aprobar el final de 2 materias:\n- Cálculo II: rendiste y esperás la nota\n- Física II: te quedan 2 de 3 finales\n\nEsta ya no la podés rendir sin volver a cursarla, porque usaste los 3 finales:\n- Equilibrio\n\nAdemás estás cursando 1 materia: el final lo rendís cuando la firmes.');
+  assert.equal(r.texto, 'Te falta aprobar el final de 2 materias:\n- Cálculo II: rendiste y esperás la nota\n- Física II: te quedan 2 de 3 finales\n\nEsta ya no la podés rendir sin volver a cursarla, porque tenés 3 aplazos:\n- Equilibrio\n\nAdemás estás cursando 1 materia: el final lo rendís cuando la firmes.');
   assert.equal(r.ir.ruta, '/finales-restantes');
   const sinFinales = carrera({ finalesBrutos: [], intentos: [], estados: new Map([['f1', est('aprobada', 4)], ['f2', est('firmada')]]) });
   assert.match(dice('finales_pendientes', sinFinales), /^Te falta aprobar el final de 1 materia:\n- Física II: te quedan los 3 finales$/);
@@ -53,7 +53,7 @@ test('qué falta para recibirse: cuenta lo mismo que Estadísticas y separa por 
   const t = dice('materias_pendientes');
   assert.match(t, /^Para recibirte te faltan aprobar 9 materias de 11\./);
   assert.match(t, /Estás cursando 1:\n- Química Orgánica/);
-  assert.match(t, /te falta el final de 3:\n- Cálculo II\n- Equilibrio \(hay que volver a cursarla\)\n- Física II/);
+  assert.match(t, /te falta el final de 3:\n- Cálculo II \(esperás la nota\)\n- Equilibrio \(hay que volver a cursarla\)\n- Física II/);
   assert.match(t, /Todavía no cursaste 4:\n- Seminario I \(1\.er\ssemestre\)\n- Física III \(3\.er\ssemestre\)/);
   assert.match(t, /Y te falta aprobar 1 optativa\.$/);
   assert.match(dice('materias_pendientes', carrera(), [3]), /^Te faltan aprobar 3 materias del 3\.er semestre\./);
@@ -76,7 +76,7 @@ test('promedio, notas, avance, aprobadas, firmadas, aplazos, optativas y semestr
   assert.match(dice('aprobadas'), /^Aprobaste 2 materias de las 11/);
   assert.match(dice('firmadas'), /^Tenés 3 materias firmadas/);
   assert.match(dice('aplazos'), /^Te figuran 5 aplazos en total:\n- Química General: 1 \(ya la aprobaste\)\n- Equilibrio: 3\n- Física II: 1/);
-  assert.match(dice('recursar'), /volver a cursar 1 materia, porque usaste los 3 finales:\n- Equilibrio/);
+  assert.match(dice('recursar'), /volver a cursar 1 materia, porque tiene 3 aplazos:\n- Equilibrio/);
   assert.match(dice('optativas'), /^Optativas: aprobaste 0 de las 1 que pide el plan\.\n\nPor las correlativas, hoy podés cursar:\n- Portugués\n- Inglés/);
   assert.match(dice('semestre'), /cursando materias del 3\.er semestre de la malla\. Lo primero que te queda por aprobar es del 1\.er semestre/);
   assert.match(dice('por_firmar'), /^Te falta firmar 1 materia que estás cursando:\n- Química Orgánica/);
@@ -127,4 +127,51 @@ test('se reconoce el mensaje fijo de "no encontré" de la función', () => {
   assert.equal(esNoEncontrado(MENSAJE_NO_ENCONTRADO), true);
   assert.equal(esNoEncontrado('Podés rendir hasta tres veces [1].'), false);
   assert.equal(esNoEncontrado(null), false);
+});
+
+test('un seminario no tiene finales, se pregunte como se pregunte', () => {
+  const c = carrera();
+  for (const a of ['finales', 'rendir', 'requisitos_rendir'] as const) assert.match(responderMateria(a, c.materias.filter((m) => m.id === 'sem'), c).texto, /^Seminario I no tiene final/, a);
+  const firmado = carrera({ estados: new Map([['sem', est('firmada')]]) });
+  for (const t of ['firmadas', 'materias_cursando', 'materias_pendientes'] as const) assert.match(dice(t, firmado), /- Seminario I \(los seminarios no tienen final\)/, t);
+});
+
+test('optativas: una de más en un grupo no tapa la que falta en otro, y solo se ofrecen las de grupos sin completar', () => {
+  const c = carrera({
+    grupos: [{ id: 'g', nombre: 'Idiomas', cantidadExigida: 1 }, { id: 'h', nombre: 'Gestión', cantidadExigida: 2 }],
+    materias: [...carrera().materias, mat('ge1', 'Calidad', 4, 'h'), mat('ge2', 'Proyectos', 4, 'h'), mat('op3', 'Guaraní', 3, 'g')],
+    estados: new Map([...carrera().estados, ['op', est('aprobada', 4)], ['op2', est('aprobada', 4)], ['ge1', est('aprobada', 3)]]),
+  });
+  assert.match(dice('materias_pendientes', c), /Y de las optativas te falta aprobar 1 de Gestión\.$/);
+  assert.match(dice('puedo_cursar', c), /También tenés 1 optativa habilitada\./);
+  const t = dice('optativas', c);
+  assert.match(t, /Idiomas: completo\. Aprobaste 2 y el plan pide 1\.\nGestión: aprobaste 1 de las 2/);
+  assert.match(t, /hoy podés cursar:\n- Proyectos \(Gestión\)$/);
+});
+
+test('usar los 3 finales sin 3 aplazos no obliga a volver a cursar: se dice lo mismo que en Finales', () => {
+  const fb = [final('f2', 1), final('f2', null, 2), final('f2', 1, 3)];
+  const c = carrera({ finalesBrutos: fb, intentos: [], finalesPendientes: [], estados: new Map([['f1', est('aprobada', 4)], ['f2', est('firmada')]]) });
+  const una = (a: Parameters<typeof responderMateria>[0]) => responderMateria(a, c.materias.filter((m) => m.id === 'f2'), c).texto;
+  for (const a of ['rendir', 'finales', 'estado', 'cursar'] as const) {
+    assert.match(una(a), /^Usaste los 3 finales de Física II\. .*Secretaría Académica\.$/, a);
+    assert.doesNotMatch(una(a), /volver a cursar/, a);
+  }
+  assert.match(dice('finales_pendientes', c), /^No tenés finales para rendir ahora\.\n\nEn esta ya usaste los 3 finales\./);
+  assert.match(dice('recursar', c), /no tenés ninguna materia para volver a cursar/);
+  assert.match(dice('firmadas', c), /- Física II \(usaste los 3 finales\)/);
+});
+
+test('con 3 aplazos, las listas de firmadas avisan que hay que volver a cursarla', () => {
+  for (const t of ['firmadas', 'materias_cursando', 'materias_pendientes'] as const) assert.match(dice(t), /- Equilibrio \(hay que volver a cursarla\)/, t);
+});
+
+test('una firma de hace varios semestres no se da por vigente', () => {
+  const fb = [{ ...final('f2', 1), periodo: '2020-1' }, { ...final('f2', 1, 2), periodo: '2020-2' }];
+  const c = carrera({ finalesBrutos: fb, intentos: [], finalesPendientes: [], estados: new Map([['f1', est('aprobada', 4)], ['f2', est('firmada')]]) });
+  const t = responderMateria('rendir', c.materias.filter((m) => m.id === 'f2'), c).texto;
+  assert.doesNotMatch(t, /^Sí/);
+  assert.match(t, /la firma puede haber vencido: confirmalo en Secretaría Académica\.$/);
+  assert.match(dice('finales_pendientes', c), /- Física II: te queda 1 de 3 finales, pero confirmá si la firma sigue vigente/);
+  assert.match(dice('firmadas', c), /- Física II \(confirmá si la firma sigue vigente\)/);
 });

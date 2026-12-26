@@ -12,6 +12,8 @@ export interface FinalBruto {
   llamado: number | null;
   tipo: string | null;
   cursada_anterior: boolean | null;
+  /** Semestre en que lo rindió ("2026-1"). Las copias guardadas antes no lo traen. */
+  periodo?: string | null;
 }
 
 export interface FinalesDeMateria {
