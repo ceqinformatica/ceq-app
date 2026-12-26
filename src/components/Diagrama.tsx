@@ -493,7 +493,7 @@ export function Diagrama({ malla, onAyuda }: { malla: Malla; onAyuda?: () => voi
             <View style={est.barraFila} pointerEvents="box-none">
               <View style={{ flex: 1 }} accessible accessibilityLabel={`${nombreDe.get(elegida) ?? ''}, ${cajaDe.get(elegida)?.nivel}º nivel, ${nombreEstado(elegida)}`}>
                 <Text style={est.panelTitulo} numberOfLines={1}>{nombreDe.get(elegida)}</Text>
-                <Text style={[est.panelSub, recursar.has(elegida) && { color: colores.rojo }]} numberOfLines={1}>{cajaDe.get(elegida)?.nivel}º nivel - {nombreEstado(elegida)}</Text>
+                <Text style={[est.panelSub, recursar.has(elegida) && { color: colores.rojo }]} numberOfLines={angosta ? 2 : 1}>{cajaDe.get(elegida)?.nivel}º nivel - {nombreEstado(elegida)}</Text>
               </View>
               {!angosta && botonDetalles(elegida)}
               <Pressable onPress={() => setElegida(null)} accessibilityRole="button" accessibilityLabel="Quitar la selección" hitSlop={8} style={({ pressed }) => [est.zoomBoton, pressed && { opacity: 0.6 }]}>

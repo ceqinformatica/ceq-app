@@ -100,7 +100,7 @@ function Niveles({ grupos }: { grupos: GrupoDetalle[] }) {
 }
 
 const est = crearEstilos(() => ({
-  sub: { fontFamily: fuentes.medium, fontSize: 14, color: colores.textoSuave, textAlign: 'center', marginTop: -espacio.m, marginBottom: espacio.l },
+  sub: { fontFamily: fuentes.medium, fontSize: 14, color: colores.textoSuave, textAlign: 'center', marginBottom: espacio.l },
   titulo: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.xs },
   punto: { width: 12, height: 12, borderRadius: 6 },
   tituloTexto: { flexShrink: 1, fontFamily: fuentes.bold, fontSize: 18, letterSpacing: -0.4, color: colores.texto },
