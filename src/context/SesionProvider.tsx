@@ -2,7 +2,7 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { vaciarWidget } from '../datos/widget';
-import { borrarTodosLosHistorialesCurie } from '../datos/historial-curie';
+import { borrarTodosLosHistorialesCurie, charlaCurie, guardarCharlaYa } from '../datos/historial-curie';
 import { borrarCache, fijarUsuarioCache, guardarCache, leerCache } from '../datos/cache';
 import { olvidarCopiasEnMemoria } from '../datos/deshacer-firma';
 import { db as demo, MODO_DEMO, UID_DEMO } from '../datos/demo';
@@ -260,12 +260,15 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         enFondoDesde.current = Date.now();
         // Salió a un selector de la app (un PDF, una foto): no se bloquea al volver.
         fondoPorSelector.current = haySelectorAbierto();
+        charlaCurie.salir();
+        void guardarCharlaYa();
       }
       if (estado === 'active' && enFondoDesde.current) {
         const segundos = (Date.now() - enFondoDesde.current) / 1000;
         enFondoDesde.current = null;
         // Hasta 3 minutos en el selector: más que eso, se pide el PIN igual.
         if (fondoPorSelector.current && segundos < 180) return;
+        charlaCurie.volver(); // después de un rato afuera, Curie empieza con un chat vacío
         if (sesion && segundos > BLOQUEO_TRAS_SEGUNDOS && (await hayBloqueo())) setBloqueado(true);
       }
     });

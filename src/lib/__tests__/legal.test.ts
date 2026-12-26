@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { MAX_CHARLAS, MAX_MENSAJES_GUARDADOS } from '../historial-curie.ts';
 import { CORREO_CONTACTO, DOMICILIO_CEQ, PRIVACIDAD, TERMINOS, encabezadoArticulo, letraInciso, numerosDeApartados, textosDe, textosDeSeccion } from '../legal.ts';
 
 const DOCUMENTOS = [PRIVACIDAD, TERMINOS];
@@ -157,4 +158,10 @@ test('reportar una respuesta de Curie: la política dice qué se envía, quién 
     assert.ok(p.includes(frase), frase);
   }
   assert.ok(!/ni la pregunta ni el resumen en sus servidores;/.test(p), 'lo reportado sí se guarda');
+});
+
+test('lo que la política dice del historial de Curie es lo que hace la app', () => {
+  const texto = textosDe(PRIVACIDAD).join(' ');
+  assert.ok(texto.includes(`hasta las últimas treinta (${MAX_CHARLAS}), con los últimos cuarenta (${MAX_MENSAJES_GUARDADOS}) mensajes de cada una`));
+  assert.ok(!/papelera del chat/.test(texto));
 });

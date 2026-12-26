@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Confirmacion } from '../components/Confirmacion';
+import { BotonCabeceraCurie, HojaHistorialCurie } from '../components/HistorialCurie';
 import { HojaReporteCurie } from '../components/HojaReporteCurie';
-import { generacionHistorial, sinRespuestasVencidas } from '../lib/historial-curie';
-import { borrarHistorialCurie, cargarHistorialCurie, guardarHistorialCurie } from '../datos/historial-curie';
+import { fechasDeCharla } from '../lib/historial-curie';
+import { charlaCurie } from '../datos/historial-curie';
 import { router } from 'expo-router';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
+import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as WebBrowser from 'expo-web-browser';
-import { BarraSuperior, Boton, BotonIcono, Chip, Mensaje, Pantalla } from '../components/ui';
+import { BarraSuperior, Boton, Chip, Mensaje, Pantalla } from '../components/ui';
 import { Aparecer, movimientoReducido } from '../components/movimiento';
 import { EmblemaCurie, type EstadoCurie } from '../components/IconoCurie';
 import { useSesion } from '../context/SesionProvider';
@@ -19,7 +19,7 @@ import { textoError } from '../lib/errores';
 import { funcionActiva } from '../lib/ajustes-app';
 import { conLimite } from '../lib/reintento';
 import { aCurie, BIENVENIDA, destinoDe, NOMBRE_ASISTENTE, pideVer, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
-import { entenderEnCharla, rondaLaCarrera, type Intencion } from '../lib/curie-entender';
+import { entenderEnCharla, rondaLaCarrera } from '../lib/curie-entender';
 import { OFRECER_CARRERA } from '../lib/curie-respuestas';
 import { cargarDatosCarrera, responderConMisDatos } from '../datos/curie-datos';
 import { historialParaIa, mensajesParaIa, perfilParaIa } from '../lib/curie-charla';
@@ -38,97 +38,55 @@ const LARGO_RESUMEN = 380;
 /** Cuánto "piensa" Curie como mínimo antes de mostrar una respuesta: algo más si la respuesta es larga, con un poco de azar para que no parezca un mensaje fijo. */
 const pausaPara = (texto: string) => Math.round(650 + Math.min(1100, texto.length * 6) + Math.random() * 350);
 
+/** La conversación abierta en este momento, aunque esta pantalla ya no esté: una respuesta pedida en otra no se agrega acá. */
+const generacion = { get current() { return charlaCurie.generacion(); } };
+
 export default function Asistente() {
   useTema();
   const { datos: ajustes } = usarDatos(() => cargarAjustesAsistente().catch(() => null), []);
-  const [mensajes, setMensajes] = useState<Burbuja[]>([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
-  const [texto, setTexto] = useState('');
-  const [pensando, setPensando] = useState(false);
-  const [fase, setFase] = useState<EstadoCurie>('reposo');
+  const { sesion, perfil } = useSesion();
+  // La conversación abierta vive fuera de la pantalla (lib/charla-curie): salir y volver a entrar acá no la pierde.
+  const uid = sesion?.user.id ?? perfil?.id ?? null;
+  useEffect(() => { charlaCurie.fijarCuenta(uid); }, [uid]);
+  const estado = useSyncExternalStore(charlaCurie.escuchar, charlaCurie.ver, charlaCurie.ver);
+  const { charla, pensando, texto } = estado;
+  const setTexto = charlaCurie.escribir;
+  // Si se cambió de cuenta sin cerrar sesión, lo de la otra no se ve ni un instante.
+  const dichos = estado.uid === null || estado.uid === uid ? estado.mensajes : [];
+  const mensajes: Burbuja[] = [{ id: 0, de: 'bot', texto: BIENVENIDA }, ...dichos];
+  // Lo que ya estaba al entrar a la pantalla sale completo; lo que llega después se va escribiendo.
+  const alEntrar = useRef({ generacion: charla.generacion, id: estado.mensajes[estado.mensajes.length - 1]?.id ?? 0 }).current;
+  const restaurado = Math.max(estado.restauradoHasta, alEntrar.generacion === charla.generacion ? alEntrar.id : 0);
+  const [fase, setFase] = useState<EstadoCurie>(pensando ? 'esperando' : 'reposo');
   const [error, setError] = useState<string | null>(null);
   const lista = useRef<ComponentRef<typeof ScrollView>>(null);
-  const { perfil } = useSesion();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
   const [teclado, setTeclado] = useState(false);
   const posiciones = useRef<Record<number, number>>({});
-  const contador = useRef(1);
   const ultimoId = useRef(0);
   const perfilIa = useRef<{ plan: string; texto: string | null } | null>(null);
-  const ocupado = useRef(false);
-  const ultimaPregunta = useRef<string | null>(null);
-  /** Lo último que contestó con tus datos, para entender "¿y para cursar?". Una pregunta de reglamento lo borra. */
-  const ultimaIntencion = useRef<Intencion | null>(null);
-
-  // Historial: se guarda en este celular, por cuenta. Se carga una vez y se guarda cuando cambian los mensajes.
-  const uid = perfil?.id ?? null;
-  const historialListo = useRef(false);
-  const idRestaurado = useRef(0);
-  const generacionAlmacen = useRef(0);
-  const generacion = useRef(0);
-  const mensajesRef = useRef(mensajes);
-  mensajesRef.current = mensajes;
-  const uidRef = useRef(uid);
-  uidRef.current = uid;
-  const [preguntaBorrar, setPreguntaBorrar] = useState(false);
+  const [verHistorial, setVerHistorial] = useState(false);
   // La respuesta que se está reportando. Al cerrar la hoja se conserva, para que baje con su contenido y no se pierda lo escrito.
   const [reporte, setReporte] = useState<{ id: number; pregunta: string | null; respuesta: string | null; charla: number } | null>(null);
   const [verReporte, setVerReporte] = useState(false);
   const hojaAbierta = useRef(false);
-  hojaAbierta.current = verReporte;
+  hojaAbierta.current = verReporte || verHistorial;
+  // Con el reporte a medio escribir, volver a la app no cambia de conversación.
+  useEffect(() => { charlaCurie.retener(verReporte); return () => charlaCurie.retener(false); }, [verReporte]);
+  // Cambió la conversación (una nueva, una del historial u otra cuenta): lo de la anterior no queda en pantalla.
   useEffect(() => {
-    historialListo.current = false;
-    // Otra cuenta (o ninguna): se parte de cero, sin mezclar conversaciones.
-    generacion.current++;
-    ultimaPregunta.current = null;
-    ultimaIntencion.current = null;
-    contador.current = 1;
-    idRestaurado.current = 0;
-    setMensajes([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
+    posiciones.current = {};
+    setError(null);
     setReporte(null);
     setVerReporte(false);
-    generacionAlmacen.current = generacionHistorial();
-    if (!uid) return;
-    let vivo = true;
-    const gen = generacion.current;
-    cargarHistorialCurie(uid).then((leidos) => {
-      if (!vivo || gen !== generacion.current) return;
-      if (leidos === null) return; // no se pudo leer: no se guarda nada encima de lo que haya
-      const guardados = sinRespuestasVencidas(leidos, Date.now());
-      if (guardados.length) {
-        const mayor = Math.max(...guardados.map((g) => g.id));
-        idRestaurado.current = mayor;
-        contador.current = Math.max(contador.current, mayor + 1);
-        // Lo escrito mientras cargaba va después de lo guardado, con ids nuevos para no repetir.
-        setMensajes((actual) => {
-          const nuevos = actual.slice(1).map((m, k) => ({ ...m, id: mayor + 1 + k }));
-          contador.current = Math.max(contador.current, mayor + 1 + nuevos.length);
-          return [actual[0], ...guardados, ...nuevos];
-        });
-      }
-      historialListo.current = true;
-    });
-    return () => { vivo = false; };
-  }, [uid]);
-  useEffect(() => {
-    if (!uid || !historialListo.current) return;
-    const t = setTimeout(() => { guardarHistorialCurie(uid, mensajes.slice(1), generacionAlmacen.current); }, 400);
-    return () => clearTimeout(t);
-  }, [mensajes, uid]);
-  // Al salir de la pantalla se guarda lo pendiente (no se espera los 400 ms).
-  useEffect(() => () => {
-    const u = uidRef.current;
-    if (u && historialListo.current) void guardarHistorialCurie(u, mensajesRef.current.slice(1), generacionAlmacen.current);
-  }, []);
-  const borrarConversacion = async () => {
-    setPreguntaBorrar(false);
-    historialListo.current = true;
-    generacion.current++; // una respuesta que estaba en camino ya no se agrega
-    ultimaPregunta.current = null;
-    ultimaIntencion.current = null;
-    idRestaurado.current = 0;
-    setError(null);
-    setMensajes([{ id: 0, de: 'bot', texto: BIENVENIDA }]);
-    if (uid) await borrarHistorialCurie(uid).catch(() => setError('No pudimos borrar la conversación guardada. Probá de nuevo.'));
+  }, [charla]);
+  // La respuesta pudo llegar con esta pantalla cerrada y vuelta a abrir: el emblema no se queda girando.
+  useEffect(() => { if (!pensando) setFase((f) => (f === 'esperando' ? 'reposo' : f)); }, [pensando]);
+  const empezarNuevo = () => {
+    charlaCurie.empezar();
+    lista.current?.scrollTo({ y: 0, animated: false });
+    AccessibilityInfo.announceForAccessibility('Empezaste un chat nuevo');
   };
 
   const reportar = (id: number) => {
@@ -139,16 +97,15 @@ export default function Asistente() {
     setVerReporte(true);
   };
   // Si en el medio se borró la charla o cambió la cuenta, ese número ya es de otro mensaje.
-  const marcarReportada = (id: number, charla: number) => charla === generacion.current && setMensajes((x) => x.map((m) => (m.id === id && m.de === 'bot' ? { ...m, reportada: true } : m)));
+  const marcarReportada = (id: number, charla: number) => charla === generacion.current && charlaCurie.ver().charla.setMensajes((x) => x.map((m) => (m.id === id && m.de === 'bot' ? { ...m, reportada: true } : m)));
 
   const apagado = ajustes != null && !ajustes.activo;
-  const nuevoId = () => contador.current++;
 
   // Al enviar se baja hasta el final; cuando llega la respuesta se muestra desde su principio (no solo la última fuente).
   const bajadoHasta = useRef('');
   useEffect(() => {
     // Solo con un mensaje nuevo (o al empezar y terminar de pensar): marcar una respuesta como reportada no mueve la lista.
-    const paso = `${generacion.current}-${mensajes.length}-${mensajes[mensajes.length - 1]?.id}-${pensando}`;
+    const paso = `${charla.generacion}-${mensajes.length}-${mensajes[mensajes.length - 1]?.id}-${pensando}`;
     if (bajadoHasta.current === paso) return;
     bajadoHasta.current = paso;
     if (mensajes.length === 1) return; // solo la bienvenida: queda arriba, con el icono a la vista
@@ -159,7 +116,7 @@ export default function Asistente() {
       else lista.current?.scrollToEnd({ animated: true });
     }, 80);
     return () => clearTimeout(t);
-  }, [mensajes, pensando]);
+  }, [estado.mensajes, charla, pensando]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const mostrar = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => {
@@ -173,12 +130,15 @@ export default function Asistente() {
 
   const responder = (m: Omit<Extract<Burbuja, { de: 'bot' }>, 'id' | 'de'>) => {
     const texto = aCurie(m.texto);
+    const { setMensajes, nuevoId } = charlaCurie.ver().charla;
     setMensajes((x) => [...x, { id: nuevoId(), de: 'bot', ...m, texto, en: Date.now() }]);
     setFase('respuesta'); // ciclo breve de iluminación, sin retrasar el texto
     if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(`${NOMBRE_ASISTENTE}: ${texto}`);
   };
 
   const enviar = async (crudo = texto) => {
+    // Los de esta conversación: aunque se cierre la pantalla o la sesión mientras contesta, no toca otra.
+    const { ocupado, ultimaPregunta, ultimaIntencion, setMensajes, setPensando, nuevoId } = charlaCurie.ver().charla;
     if (ocupado.current) return;
     const gen = generacion.current;
     // Una respuesta que sale al instante (un saludo, "tus clases de hoy") se ve brusca: Curie "piensa" al menos un momento antes de mostrarla.
@@ -285,9 +245,16 @@ export default function Asistente() {
   // El aviso de "respuesta automática" sale una vez por charla, en la primera: repetido en cada mensaje se vuelve ruido.
   const primeraAutomatica = mensajes.find((x) => x.de === 'bot' && x.automatica)?.id;
   const soloBienvenida = mensajes.length === 1;
+  const fechas = fechasDeCharla(dichos);
   return (
     <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
-      <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} derecha={soloBienvenida ? undefined : <View style={{ flexDirection: 'row', alignItems: 'center' }}><EmblemaCurie tamano={28} estado={fase} onTermino={() => setFase('reposo')} /><BotonIcono icono="trash-outline" etiqueta="Borrar la conversación" plano onPress={() => setPreguntaBorrar(true)} /></View>} /></View>
+      <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} emblema={soloBienvenida || width / fontScale < 300 ? undefined : <EmblemaCurie tamano={26} estado={fase} onTermino={() => setFase('reposo')} />} derecha={
+        // Mientras Curie busca no se cambia de conversación: la respuesta tiene que caer donde se preguntó.
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          {soloBienvenida ? null : <BotonCabeceraCurie icono="create-outline" texto="Nuevo" etiqueta="Empezar un chat nuevo" onPress={empezarNuevo} deshabilitado={pensando} />}
+          {uid ? <BotonCabeceraCurie icono="time-outline" texto="Historial" etiqueta="Ver tus conversaciones anteriores" onPress={() => { Keyboard.dismiss(); setVerHistorial(true); }} deshabilitado={pensando} /> : null}
+        </View>
+      } /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
         {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={aCurie(ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Curie igual te dice qué finales y materias te faltan, tus clases y tu próximo examen.')} />}
         {soloBienvenida && <Aparecer estilo={{alignItems:'center', gap:6, paddingVertical:12}} distancia={12}>
@@ -296,15 +263,18 @@ export default function Asistente() {
           <Text style={{fontFamily:fuentes.regular,fontSize:16,color:colores.textoSuave,textAlign:'center',lineHeight:22}}>Tu asistente académico de la FCQ</Text>
         </Aparecer>}
         {mensajes.slice(1).map((m) => (
-          m.de === 'yo' ? (
-            <Aparecer key={m.id} estilo={[e.fila, { justifyContent: 'flex-end' }]} distancia={10}>
+          <Fragment key={`${charla.generacion}-${m.id}`}>
+          {fechas.has(m.id) ? <Text style={e.fecha}>{fechas.get(m.id)}</Text> : null}
+          {m.de === 'yo' ? (
+            <Aparecer estilo={[e.fila, { justifyContent: 'flex-end' }]} distancia={10}>
               <View style={[e.burbuja, e.mia]} accessible accessibilityLabel={`Vos: ${m.texto}`}><Text style={[e.texto, { color: colores.blanco }]} selectable>{m.texto}</Text></View>
             </Aparecer>
           ) : (
-            <Aparecer key={m.id} estilo={{ alignItems: 'flex-start', gap: espacio.s }} distancia={10} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
-              <RespuestaCurie m={m} nota={m.id === primeraAutomatica} nueva={m.id > idRestaurado.current} onReportar={() => reportar(m.id)} onListo={() => { if (m.id === ultimoId.current) setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 380); }} />
+            <Aparecer estilo={{ alignItems: 'flex-start', gap: espacio.s }} distancia={10} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
+              <RespuestaCurie m={m} nota={m.id === primeraAutomatica} nueva={m.id > restaurado} onReportar={() => reportar(m.id)} onListo={() => { if (m.id === ultimoId.current) setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 380); }} />
             </Aparecer>
-          )
+          )}
+          </Fragment>
         ))}
         {pensando && (
           <Aparecer estilo={{ alignItems: 'flex-start' }} distancia={6}>
@@ -360,16 +330,7 @@ export default function Asistente() {
           </View>
         </View>
       )}
-      <Confirmacion
-        visible={preguntaBorrar}
-        icono="trash-outline"
-        titulo="¿Borrar la conversación?"
-        detalle={`Se borra de este celular. Curie no guarda tus conversaciones en el servidor.${mensajes.some((m) => m.de === 'bot' && m.reportada) ? ' Lo que reportaste ya le llegó al CEQ y no se borra.' : ''}`}
-        textoBoton="Borrar"
-        tono="peligro"
-        onCancelar={() => setPreguntaBorrar(false)}
-        onConfirmar={borrarConversacion}
-      />
+      {uid ? <HojaHistorialCurie visible={verHistorial} uid={uid} onCerrar={() => setVerHistorial(false)} /> : null}
       {reporte && <HojaReporteCurie key={`${reporte.charla}-${reporte.id}`} visible={verReporte} pregunta={reporte.pregunta} respuesta={reporte.respuesta} onCerrar={() => setVerReporte(false)} onEnviado={() => marcarReportada(reporte.id, reporte.charla)} />}
     </Pantalla>
   );
@@ -509,7 +470,7 @@ function FuenteCita({ fuente, numero }: { fuente: FuenteAsistente; numero: numbe
           <Text style={e.fuenteTexto} selectable>{completa || !largo ? fuente.texto : `${fuente.texto.slice(0, LARGO_RESUMEN).trimEnd()}…`}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
             {largo && <Boton texto={completa ? 'Ver menos' : 'Ver completo'} compacto variante="suave" icono={completa ? 'chevron-up' : 'chevron-down'} onPress={() => setCompleta((v) => !v)} />}
-            {fuente.url ? <Boton texto="Documento oficial" compacto variante="suave" icono="open-outline" onPress={() => WebBrowser.openBrowserAsync(fuente.url!)} /> : null}
+            {fuente.url ? <Boton texto="Documento oficial" compacto variante="suave" icono="open-outline" onPress={() => { charlaCurie.abreDocumento(); void WebBrowser.openBrowserAsync(fuente.url!); }} /> : null}
           </View>
         </View>
       </Desplegable>
@@ -523,6 +484,7 @@ const e = crearEstilos(() => ({
   mia: { backgroundColor: colores.marinoFijo, borderBottomRightRadius: 6 },
   suya: { backgroundColor: fondos.relleno, borderBottomLeftRadius: 6 },
   aviso: { backgroundColor: fondos.alertaFondo },
+  fecha: { alignSelf: 'center', fontFamily: fuentes.medium, fontSize: 12.5, color: colores.textoSuave, paddingVertical: espacio.xs },
   texto: { fontFamily: fuentes.regular, fontSize: 15.5, lineHeight: 22, color: colores.texto },
   nota: { fontFamily: fuentes.regular, fontSize: 12.5, lineHeight: 17, color: colores.texto, marginTop: espacio.s },
   reportar: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs + 1, alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: espacio.xs },
