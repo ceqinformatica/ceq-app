@@ -9,6 +9,7 @@ import { supabase } from '../lib/supabase';
 import type { CalendarioDb } from '../lib/tipos-db';
 import { CALENDARIO_FCQ_2026 } from './calendario-fcq';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
+import { generacionWidget, guardarDiasLibresWidget } from './widget';
 
 const aEvento = (c: CalendarioDb): EventoCalendario => ({
   id: c.id, anio: c.anio, semestre: c.semestre, categoria: c.categoria, titulo: c.titulo, desde: c.desde, hasta: c.hasta, detalle: c.detalle,
@@ -28,11 +29,15 @@ export async function cargarCalendario(copiaSiFalta = true): Promise<EventoCalen
     await esperar(150);
     return [...db.calendario].sort(orden).map(aEvento);
   }
+  const generacion = generacionWidget();
   const { data, error } = await supabase.from('calendario_academico').select('*').order('desde').order('hasta').limit(1000);
   // Si la tabla todavía no existe en la base, se usa la copia que viene con la app.
   if (error && copiaSiFalta && (error.code === 'PGRST205' || error.code === '42P01')) return copiaLocal();
   lanzar(error);
-  return (data ?? []).map(aEvento);
+  const calendario = (data ?? []).map(aEvento);
+  // El widget del celular respeta los feriados y asuetos de lo último que se cargó (sin esperar).
+  void guardarDiasLibresWidget(calendario, generacion);
+  return calendario;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 import { paletas } from '../tema';
-import { medirWidget, repartir, type MedidasWidget } from '../lib/widget-medidas';
+import { medirLibre, medirWidget, repartir, type MedidasLibre, type MedidasWidget } from '../lib/widget-medidas';
 import type { ClaseVista, ClaseWidget, ExamenVisto, VistaWidget } from '../lib/widget-datos';
 
 /** Nombre del widget: el mismo en app.json (plugin) y acá. */
@@ -110,13 +110,29 @@ function FilaClase({ p, c }: { p: Pincel; c: ClaseVista }) {
   );
 }
 
+/** "Lun: Cálculo II, 07:30". */
+const textoSiguiente = (s: NonNullable<VistaWidget['siguiente']>) => `${s.etiqueta}: ${s.clase.titulo}, ${s.clase.inicio}`;
+
 /** Cuando ya no quedan clases hoy. */
 function SinClases({ p, v, lineas, conSiguiente = true }: { p: Pincel; v: VistaWidget; lineas: number; conSiguiente?: boolean }) {
   return (
     <FlexWidget style={{ width: 'match_parent', marginTop: p.d(6) }}>
       <Texto p={p} texto="Sin más clases hoy" tam={15} peso="700" c={p.k.texto} />
       {v.siguiente && conSiguiente ? (
-        <Texto p={p} texto={`${v.siguiente.etiqueta}: ${v.siguiente.clase.titulo}, ${v.siguiente.clase.inicio}`} tam={11.5} c={p.k.suave} lineas={lineas} arriba={2} />
+        <Texto p={p} texto={textoSiguiente(v.siguiente)} tam={11.5} c={p.k.suave} lineas={lineas} arriba={2} />
+      ) : null}
+    </FlexWidget>
+  );
+}
+
+/** Feriado o asueto: qué día es y que no hay clases, con las palabras de Inicio, y cuándo es la próxima. */
+function DiaLibre({ p, v, ml, conSiguiente = true }: { p: Pincel; v: VistaWidget; ml: MedidasLibre; conSiguiente?: boolean }) {
+  return (
+    <FlexWidget style={{ width: 'match_parent', marginTop: p.d(ml.conEncabezado ? 6 : 0) }}>
+      <Texto p={p} texto={v.libre ?? ''} tam={15} peso="700" c={p.k.texto} lineas={ml.lineasTitulo} />
+      {ml.conDetalle ? <Texto p={p} texto="Hoy no hay clases" tam={11.5} c={p.k.suave} arriba={2} /> : null}
+      {v.siguiente && conSiguiente && ml.lineasSiguiente > 0 ? (
+        <Texto p={p} texto={textoSiguiente(v.siguiente)} tam={11.5} c={p.k.suave} lineas={ml.lineasSiguiente} arriba={2} />
       ) : null}
     </FlexWidget>
   );
@@ -181,6 +197,8 @@ function Cuerpo({ v, e, ancho, alto, letra, pantalla }: { v: VistaWidget; e: Esq
     );
   }
 
+  const ml = v.libre ? medirLibre(m, v.libre, !!v.examen) : null;
+
   if (m.modo === 'chico') {
     const c = v.hoy[0] ?? null;
     // Si el widget es alto (por ejemplo 2x4), las clases que siguen entran en una línea cada una.
@@ -188,8 +206,10 @@ function Cuerpo({ v, e, ancho, alto, letra, pantalla }: { v: VistaWidget; e: Esq
     const despues = v.hoy.slice(1, 1 + reparto.mostrar);
     return (
       <FlexWidget style={raiz} {...toque}>
-        <Encabezado p={p} icono={c ? 'reloj' : 'calendario'} texto={c ? (c.enCurso ? 'Clase en curso' : 'Próxima clase') : 'Hoy'} />
-        {c ? (
+        {!ml || ml.conEncabezado ? <Encabezado p={p} icono={c ? 'reloj' : 'calendario'} texto={c ? (c.enCurso ? 'Clase en curso' : 'Próxima clase') : 'Hoy'} /> : null}
+        {ml ? (
+          <DiaLibre p={p} v={v} ml={ml} />
+        ) : c ? (
           <FlexWidget style={{ width: 'match_parent' }}>
             <Texto p={p} texto={c.titulo} tam={15} peso="700" c={k.texto} lineas={2} arriba={3} />
             <Texto p={p} texto={`Hoy ${c.inicio} - ${c.fin}`} tam={11.5} c={k.suave} />
@@ -223,7 +243,9 @@ function Cuerpo({ v, e, ancho, alto, letra, pantalla }: { v: VistaWidget; e: Esq
   const lista = (
     <FlexWidget style={{ flex: 1, width: 'match_parent' }}>
       <Encabezado p={p} icono="calendario" texto={`Hoy - ${v.fecha}`} />
-      {clases.length === 0 ? (
+      {ml ? (
+        <DiaLibre p={p} v={v} ml={ml} conSiguiente={!siguienteALaDerecha} />
+      ) : clases.length === 0 ? (
         <SinClases p={p} v={v} lineas={1} conSiguiente={!siguienteALaDerecha} />
       ) : (
         clases.map((c, i) => (

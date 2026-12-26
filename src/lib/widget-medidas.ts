@@ -142,3 +142,64 @@ export function repartir(total: number, lugar: number): { mostrar: number; resto
   if (lugar <= 1) return { mostrar: Math.max(0, lugar), resto: 0 };
   return { mostrar: lugar - 1, resto: total - (lugar - 1) };
 }
+
+/** Cuántos lugares hay para el aviso de un feriado o asueto. */
+export interface MedidasLibre {
+  /** false si el widget es tan bajo que el "Hoy" de arriba le saca el lugar al aviso. */
+  conEncabezado: boolean;
+  /** Líneas para "Feriado: Año Nuevo" (letra 15). */
+  lineasTitulo: number;
+  /** Entra el "Hoy no hay clases" (letra 11,5). */
+  conDetalle: boolean;
+  /** Líneas para la próxima clase (letra 11,5); 0 = no entra. */
+  lineasSiguiente: number;
+}
+
+const ALTO_TITULO = 20; // una línea de 15 a 1,33
+const ALTO_DETALLE = 15.3; // una línea de 11,5 a 1,33
+/** Ancho de una letra en negrita respecto de su tamaño: tirando a ancha, para no contar de menos las líneas. */
+const ANCHO_LETRA = 0.62;
+
+/** En cuántas líneas se parte un texto si entran `porLinea` letras en cada una (corta entre palabras, como Android). */
+export function lineasDe(texto: string, porLinea: number): number {
+  const tope = Math.max(1, Math.floor(porLinea));
+  let lineas = 1;
+  let usado = 0;
+  for (const palabra of texto.trim().split(/\s+/)) {
+    const n = palabra.length;
+    if (usado > 0 && usado + 1 + n > tope) {
+      lineas++;
+      usado = 0;
+    }
+    usado += (usado > 0 ? 1 : 0) + n;
+    // Una palabra más larga que la línea sigue en la de abajo.
+    while (usado > tope) {
+      lineas++;
+      usado -= tope;
+    }
+  }
+  return lineas;
+}
+
+/**
+ * Reparte el alto del widget en un feriado o asueto: primero el nombre (hasta
+ * 3 líneas), después "Hoy no hay clases" y, si sobra, la próxima clase.
+ */
+export function medirLibre(m: MedidasWidget, titulo: string, conExamen: boolean): MedidasLibre {
+  const { letra } = m;
+  const util = m.modo === 'ancho' ? ((m.anchoBase - BORDE - 14) * 3) / 5 : m.anchoBase - BORDE;
+  // En el modo ancho el examen va al costado.
+  const cuerpo = m.altoBase - BORDE - MARGEN - (conExamen && m.modo !== 'ancho' ? altoExamen(letra) : 0);
+  // Con encabezado, el aviso lleva un margen de 6 arriba.
+  const arriba = altoEncabezado(letra) + 6;
+  const conEncabezado = cuerpo - arriba >= ALTO_TITULO * letra;
+  const libre = cuerpo - (conEncabezado ? arriba : 0);
+  const entran = Math.max(1, Math.floor(libre / (ALTO_TITULO * letra)));
+  const lineasTitulo = Math.min(3, entran, lineasDe(titulo, util / (15 * ANCHO_LETRA * letra)));
+  // Cada renglón de abajo lleva 2 de margen.
+  const queda = libre - lineasTitulo * ALTO_TITULO * letra;
+  const detalle = 2 + ALTO_DETALLE * letra;
+  const conDetalle = queda >= detalle;
+  const lineasSiguiente = conDetalle ? Math.min(2, Math.max(0, Math.floor((queda - detalle - 2) / (ALTO_DETALLE * letra)))) : 0;
+  return { conEncabezado, lineasTitulo, conDetalle, lineasSiguiente };
+}
