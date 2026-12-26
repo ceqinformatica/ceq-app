@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { armarDiagrama, cadenaDe, COLUMNAS_MAXIMAS, type Diagrama } from '../diagrama.ts';
+import { armarDiagrama, barraApretada, COLUMNAS_MAXIMAS, directasDe, reservaAbajo, type Diagrama } from '../diagrama.ts';
 import type { Materia, Prerrequisito } from '../progreso.ts';
 
 const m = (id: string, semestre: number): Materia => ({ id, nombre: id, semestre });
@@ -135,12 +135,11 @@ test('una correlativa entre materias del mismo nivel baja a la fila de abajo', (
   assert.equal(d.lineas.length, 2);
 });
 
-test('la cadena de una materia separa lo que necesita de lo que abre', () => {
-  const rel = [p('b', 'a'), p('c', 'b'), p('d', 'c'), p('d', 'x')].map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
-  const c = cadenaDe('c', rel);
-  assert.deepEqual([...c.antes].sort(), ['a', 'b']);
+test('al tocar una materia se marcan solo las directas, no las que llegan a través de otra', () => {
+  const rel = [p('b', 'a'), p('c', 'b'), p('d', 'c'), p('d', 'x'), p('e', 'd'), p('c', 'c')].map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
+  const c = directasDe('c', rel);
+  assert.deepEqual([...c.antes], ['b']);
   assert.deepEqual([...c.despues], ['d']);
-  assert.ok(c.todas.has('c') && !c.todas.has('x'));
 });
 
 /** Arma las materias y correlativas igual que el seed de producción (generar_seed.py). */
@@ -210,26 +209,22 @@ test('M19: el lienzo deja libre el lugar de los controles', async () => {
   assert.deepEqual(limitesEje(100, 400, 12, 40, 64), [138, 138]);
 });
 
-test('ver detalles: prerrequisitos y lo que habilita, por nivel, con lo pegado aparte de lo que sigue', async () => {
+test('ver detalles: solo lo que pide y lo que habilita directamente, por nivel', async () => {
   const { detallesDe } = await import('../diagrama.ts');
   const ms = [
     { id: 'a', nombre: 'Álgebra', nivel: 1, optativa: false }, { id: 'b', nombre: 'Biología', nivel: 2, optativa: false },
     { id: 'x', nombre: 'Yoduros', nivel: 3, optativa: false }, { id: 'o', nombre: 'Arte', nivel: 3, optativa: true },
     { id: 'z', nombre: 'Zoología', nivel: 3, optativa: false }, { id: 'f', nombre: 'Final', nivel: 5, optativa: false },
   ];
-  const rel = [p('b', 'a'), p('o', 'b'), p('z', 'b'), p('x', 'b'), p('f', 'z'), p('f', 'b'), p('b', 'zzz')].map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
-  const b = detallesDe('b', rel, ms);
-  // La que no existe en la malla no aparece ni se cuenta; la optativa va después de las obligatorias del nivel.
-  assert.deepEqual(b.antes, { directas: [{ nivel: 1, ids: ['a'] }], lejanas: [], totalDirectas: 1, totalLejanas: 0 });
-  // "Final" la pide directo y también a través de otra: cuenta una sola vez, como directa.
-  assert.deepEqual(b.despues, { directas: [{ nivel: 3, ids: ['x', 'z', 'o'] }, { nivel: 5, ids: ['f'] }], lejanas: [], totalDirectas: 4, totalLejanas: 0 });
-  const a = detallesDe('a', rel, ms);
-  assert.deepEqual(a.antes, { directas: [], lejanas: [], totalDirectas: 0, totalLejanas: 0 });
-  assert.deepEqual(a.despues.directas, [{ nivel: 2, ids: ['b'] }]);
-  assert.deepEqual(a.despues.lejanas, [{ nivel: 3, ids: ['x', 'z', 'o'] }, { nivel: 5, ids: ['f'] }]);
+  const rel = [p('b', 'a'), p('o', 'b'), p('z', 'b'), p('x', 'b'), p('f', 'z'), p('f', 'b'), p('f', 'b'), p('b', 'zzz')].map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
+  // La que no existe en la malla no aparece, una repetida sale una vez y la optativa va después de las obligatorias del nivel.
+  assert.deepEqual(detallesDe('b', rel, ms), { antes: [{ nivel: 1, ids: ['a'] }], despues: [{ nivel: 3, ids: ['x', 'z', 'o'] }, { nivel: 5, ids: ['f'] }] });
+  // Lo que viene a través de "b" no es de "a".
+  assert.deepEqual(detallesDe('a', rel, ms), { antes: [], despues: [{ nivel: 2, ids: ['b'] }] });
+  assert.deepEqual(detallesDe('f', rel, ms), { antes: [{ nivel: 2, ids: ['b'] }, { nivel: 3, ids: ['z'] }], despues: [] });
 });
 
-test('ver detalles en los 14 planes: cada materia de la cadena sale una sola vez y los niveles van en orden', async () => {
+test('ver detalles en los 14 planes: exactamente las correlativas del plan, con los niveles en orden', async () => {
   const { detallesDe } = await import('../diagrama.ts');
   const dir = new URL('../../../supabase/datos-fcq/', import.meta.url);
   for (const f of readdirSync(dir).filter((x) => /^[A-Z]+-20\d\d\.json$/.test(x))) {
@@ -238,20 +233,52 @@ test('ver detalles en los 14 planes: cada materia de la cadena sale una sola vez
     const fichas = materias.map((x) => ({ id: x.id, nombre: x.nombre, nivel: x.semestre, optativa: !!x.grupoOptativaId }));
     for (const x of materias) {
       const d = detallesDe(x.id, rel, fichas);
-      const c = cadenaDe(x.id, rel);
-      for (const [lado, cadena] of [[d.antes, c.antes], [d.despues, c.despues]] as const) {
-        const ids = [...lado.directas, ...lado.lejanas].flatMap((n) => n.ids);
-        assert.deepEqual([...ids].sort(), [...cadena].sort(), `${f}: ${x.nombre}`);
-        assert.equal(lado.totalDirectas + lado.totalLejanas, ids.length);
-        for (const grupo of [lado.directas, lado.lejanas]) assert.ok(grupo.every((n, i) => i === 0 || grupo[i - 1].nivel < n.nivel), `${f}: niveles en orden`);
-      }
+      const pide = pre.filter((q) => q.materiaId === x.id).map((q) => q.requiereId);
+      const laPiden = pre.filter((q) => q.requiereId === x.id).map((q) => q.materiaId);
+      assert.deepEqual(d.antes.flatMap((n) => n.ids).sort(), pide.sort(), `${f}: ${x.nombre}, lo que pide`);
+      assert.deepEqual(d.despues.flatMap((n) => n.ids).sort(), laPiden.sort(), `${f}: ${x.nombre}, lo que habilita`);
+      for (const lado of [d.antes, d.despues]) assert.ok(lado.every((n, i) => i === 0 || lado[i - 1].nivel < n.nivel), `${f}: niveles en orden`);
     }
   }
 });
 
-test('ver detalles: lo que espera una materia se dice corto', async () => {
-  const { textoEspera } = await import('../diagrama.ts');
-  assert.equal(textoEspera(['Física I'], true), 'Además de esta, le falta Física I');
-  assert.equal(textoEspera(['Física I', 'Cálculo II'], false), 'Le faltan Física I y Cálculo II');
-  assert.equal(textoEspera(['a', 'b', 'c'], true), 'Además de esta, le faltan 3 materias');
+test('solo las directas del plan: Termodinámica II no marca Termodinámica I, ni Laboratorio III marca Cálculo I (ejemplos de Josie)', () => {
+  const { materias, pre } = planComoEnProduccion(JSON.parse(readFileSync(new URL('../../../supabase/datos-fcq/IQ-2018.json', import.meta.url), 'utf8')));
+  const nombre = new Map(materias.map((x) => [x.id, x.nombre]));
+  const de = (n: string) => {
+    const d = directasDe(materias.find((x) => x.nombre === n)!.id, pre.map((q) => ({ desde: q.requiereId, hacia: q.materiaId })));
+    return { antes: [...d.antes].map((i) => nombre.get(i)).sort(), despues: [...d.despues].map((i) => nombre.get(i)) };
+  };
+  assert.deepEqual(de('Termodinámica II').antes, ['Balances de Masa y Energía', 'Fisicoquímica']);
+  const lab3 = de('Laboratorio de Ingeniería Química III').antes;
+  assert.ok(lab3.includes('Laboratorio de Ingeniería Química II') && !lab3.includes('Cálculo I') && !lab3.includes('Laboratorio de Ingeniería Química I'));
+  assert.ok(de('Termodinámica I').despues.includes('Fisicoquímica') && !de('Termodinámica I').despues.includes('Termodinámica II'));
+});
+
+test('directa no es "del nivel siguiente": Termodinámica II habilita en los niveles 7, 8, 10 y 11, agrupadas por nivel (ejemplo de Josie)', async () => {
+  const { detallesDe } = await import('../diagrama.ts');
+  const { materias, pre } = planComoEnProduccion(JSON.parse(readFileSync(new URL('../../../supabase/datos-fcq/IQ-2018.json', import.meta.url), 'utf8')));
+  const nombre = new Map(materias.map((x) => [x.id, x.nombre]));
+  const id = materias.find((x) => x.nombre === 'Termodinámica II')!.id;
+  const rel = pre.map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
+  const { despues } = detallesDe(id, rel, materias.map((x) => ({ id: x.id, nombre: x.nombre, nivel: x.semestre, optativa: !!x.grupoOptativaId })));
+  assert.deepEqual(despues.map((n) => [n.nivel, n.ids.map((i) => nombre.get(i))]), [
+    [7, ['Laboratorio de Ingeniería Química I', 'Operaciones Unitarias I', 'Salud, Higiene y Seguridad Industrial']],
+    [8, ['Diseño de Reactores']],
+    [10, ['Seminario III']],
+    [11, ['Diseño de Experimentos', 'Pasantía', 'Proyecto Industrial', 'Trabajo de Grado']],
+  ]);
+  // El diagrama marca exactamente las mismas que la lista.
+  assert.deepEqual([...directasDe(id, rel).despues].sort(), despues.flatMap((n) => n.ids).sort());
+});
+
+test('la barra de la materia elegida: deja libre lo que mide y se acomoda con letra grande', () => {
+  assert.equal(reservaAbajo(328), 116);
+  assert.equal(reservaAbajo(328, 90), 116);
+  assert.equal(reservaAbajo(328, 130), 146);
+  assert.equal(reservaAbajo(780), 64);
+  assert.equal(barraApretada(328, 1), false);
+  assert.equal(barraApretada(288, 1.3), true);
+  assert.equal(barraApretada(328, 1.3), true);
+  assert.equal(barraApretada(780, 1.3), false);
 });
