@@ -147,6 +147,8 @@ export function repartir(total: number, lugar: number): { mostrar: number; resto
 export interface MedidasLibre {
   /** false si el widget es tan bajo que el "Hoy" de arriba le saca el lugar al aviso. */
   conEncabezado: boolean;
+  /** true si solo entra una línea angosta: va "Feriado" a secas en vez de "Feriad…". */
+  corto: boolean;
   /** Líneas para "Feriado: Año Nuevo" (letra 15). */
   lineasTitulo: number;
   /** Entra el "Hoy no hay clases" (letra 11,5). */
@@ -195,11 +197,15 @@ export function medirLibre(m: MedidasWidget, titulo: string, conExamen: boolean)
   const conEncabezado = cuerpo - arriba >= ALTO_TITULO * letra;
   const libre = cuerpo - (conEncabezado ? arriba : 0);
   const entran = Math.max(1, Math.floor(libre / (ALTO_TITULO * letra)));
-  const lineasTitulo = Math.min(3, entran, lineasDe(titulo, util / (15 * ANCHO_LETRA * letra)));
+  const porLinea = util / (15 * ANCHO_LETRA * letra);
+  const pide = lineasDe(titulo, porLinea);
+  const lineasTitulo = Math.min(3, entran, pide);
+  // Con menos de 14 letras no se llega a leer qué feriado es.
+  const corto = lineasTitulo === 1 && pide > 1 && porLinea < 14;
   // Cada renglón de abajo lleva 2 de margen.
   const queda = libre - lineasTitulo * ALTO_TITULO * letra;
   const detalle = 2 + ALTO_DETALLE * letra;
   const conDetalle = queda >= detalle;
   const lineasSiguiente = conDetalle ? Math.min(2, Math.max(0, Math.floor((queda - detalle - 2) / (ALTO_DETALLE * letra)))) : 0;
-  return { conEncabezado, lineasTitulo, conDetalle, lineasSiguiente };
+  return { conEncabezado, corto, lineasTitulo, conDetalle, lineasSiguiente };
 }

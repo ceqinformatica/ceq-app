@@ -188,3 +188,10 @@ test('en un 2x2 de celular con examen entran el feriado y "Hoy no hay clases"', 
     assert.ok(x.conEncabezado && x.conDetalle && x.lineasTitulo >= 2, t);
   }
 });
+
+test('en el widget más chico, con examen, va "Feriado" a secas; con lugar va el nombre', () => {
+  const x = (a: number, h: number, conExamen: boolean) => medirLibre(medirWidget(a, h, { conExamen, tamañoLetra: 1.2, pantalla: celular }), 'Feriado: Año Nuevo', conExamen).corto;
+  assert.equal(x(110, 110, true), true);
+  assert.equal(x(180, 186, true), false);
+  assert.equal(x(350, 110, true), false);
+});

@@ -129,7 +129,7 @@ function SinClases({ p, v, lineas, conSiguiente = true }: { p: Pincel; v: VistaW
 function DiaLibre({ p, v, ml, conSiguiente = true }: { p: Pincel; v: VistaWidget; ml: MedidasLibre; conSiguiente?: boolean }) {
   return (
     <FlexWidget style={{ width: 'match_parent', marginTop: p.d(ml.conEncabezado ? 6 : 0) }}>
-      <Texto p={p} texto={v.libre ?? ''} tam={15} peso="700" c={p.k.texto} lineas={ml.lineasTitulo} />
+      <Texto p={p} texto={(ml.corto ? v.libre?.split(':')[0] : v.libre) ?? ''} tam={15} peso="700" c={p.k.texto} lineas={ml.lineasTitulo} />
       {ml.conDetalle ? <Texto p={p} texto="Hoy no hay clases" tam={11.5} c={p.k.suave} arriba={2} /> : null}
       {v.siguiente && conSiguiente && ml.lineasSiguiente > 0 ? (
         <Texto p={p} texto={textoSiguiente(v.siguiente)} tam={11.5} c={p.k.suave} lineas={ml.lineasSiguiente} arriba={2} />
