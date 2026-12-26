@@ -254,3 +254,20 @@ test('solo las directas del plan: Termodinámica II no marca Termodinámica I, n
   assert.ok(lab3.includes('Laboratorio de Ingeniería Química II') && !lab3.includes('Cálculo I') && !lab3.includes('Laboratorio de Ingeniería Química I'));
   assert.ok(de('Termodinámica I').despues.includes('Fisicoquímica') && !de('Termodinámica I').despues.includes('Termodinámica II'));
 });
+
+test('directa no es "del nivel siguiente": Termodinámica II habilita en los niveles 7, 8, 10 y 11, agrupadas por nivel (ejemplo de Josie)', async () => {
+  const { detallesDe } = await import('../diagrama.ts');
+  const { materias, pre } = planComoEnProduccion(JSON.parse(readFileSync(new URL('../../../supabase/datos-fcq/IQ-2018.json', import.meta.url), 'utf8')));
+  const nombre = new Map(materias.map((x) => [x.id, x.nombre]));
+  const id = materias.find((x) => x.nombre === 'Termodinámica II')!.id;
+  const rel = pre.map((q) => ({ desde: q.requiereId, hacia: q.materiaId }));
+  const { despues } = detallesDe(id, rel, materias.map((x) => ({ id: x.id, nombre: x.nombre, nivel: x.semestre, optativa: !!x.grupoOptativaId })));
+  assert.deepEqual(despues.map((n) => [n.nivel, n.ids.map((i) => nombre.get(i))]), [
+    [7, ['Laboratorio de Ingeniería Química I', 'Operaciones Unitarias I', 'Salud, Higiene y Seguridad Industrial']],
+    [8, ['Diseño de Reactores']],
+    [10, ['Seminario III']],
+    [11, ['Diseño de Experimentos', 'Pasantía', 'Proyecto Industrial', 'Trabajo de Grado']],
+  ]);
+  // El diagrama marca exactamente las mismas que la lista.
+  assert.deepEqual([...directasDe(id, rel).despues].sort(), despues.flatMap((n) => n.ids).sort());
+});
