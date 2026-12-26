@@ -434,7 +434,7 @@ export interface CambioEstado {
 }
 
 /**
- * Guarda muchos estados de una sola vez (marcar varias aprobadas, deshacer).
+ * Guarda muchos estados de una sola vez (las que se eligen como cursando en la Agenda).
  * No exige prerrequisitos: quien carga en bloque su historial ya los cumplió.
  */
 export async function guardarEstadosEnBloque(cambios: CambioEstado[], opciones: { soloNuevas?: boolean } = {}) {

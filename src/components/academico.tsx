@@ -21,7 +21,7 @@ export const nota = (n: number | null | undefined) => (n == null ? '—' : Numbe
 /** Ficha de una materia en la malla. */
 export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPress, seleccionada, retraso = 0, separador }: {
   nombre: string; codigo?: string | null; estado: EstadoVisual; notaFinal?: number | null; faltan?: number; onPress: () => void;
-  /** En modo "Marcar varias": undefined = modo normal; true/false = casilla marcada o no. */
+  /** En modo "Marcar las que curso": undefined = modo normal; true/false = casilla marcada o no. */
   seleccionada?: boolean;
   /** ms antes de aparecer (las fichas entran escalonadas). */
   retraso?: number;

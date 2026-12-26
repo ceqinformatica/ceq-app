@@ -53,7 +53,7 @@ export const PASOS_RECORRIDO: readonly PasoRecorrido[] = [
   {
     id: 'carrera',
     titulo: 'Mi carrera',
-    texto: 'Tu malla completa. Para empezar, importá tu extracto del EALU o marcá varias aprobadas de una. Tocá una materia para ver su estado, sus parciales y sus finales: la app te dice qué se desbloquea y calcula tu progreso y tu promedio.',
+    texto: 'Tu malla completa. Para empezar, importá tu extracto del EALU. Tocá una materia para ver su estado, sus parciales y sus finales: la app te dice qué se desbloquea y calcula tu progreso y tu promedio.',
     icono: 'school',
     pestana: 1,
     ruta: '/carrera',

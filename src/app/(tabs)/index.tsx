@@ -149,7 +149,6 @@ export default function Inicio() {
           <Text style={[s.filaTitulo, { paddingTop: espacio.m }]} accessibilityRole="header">Empezá cargando tu historial</Text>
           <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Así calculamos tu avance, tu promedio y qué materias podés cursar.</Text>
           <Fila icono="document-text-outline" titulo="Importar extracto del EALU" detalle="Cargá de una vez lo que ya aprobaste" onPress={() => router.push('/extracto')} />
-          <Fila icono="checkbox-outline" titulo="Marcar varias aprobadas" onPress={() => router.navigate({ pathname: '/carrera', params: { marcar: 'aprobadas' } })} />
           <Fila icono="book-outline" titulo="Marcar las que curso" onPress={() => router.navigate({ pathname: '/carrera', params: { marcar: 'cursando' } })} ultima />
         </Tarjeta>
       )}
