@@ -371,6 +371,53 @@ export function cadenaDe(id: string, relaciones: { desde: string; hacia: string 
   return { antes, despues, todas: new Set([id, ...antes, ...despues]) };
 }
 
+/** Las materias de un nivel, en el orden en que se leen. */
+export interface NivelDetalle { nivel: number; ids: string[] }
+/** Un lado de la materia: lo que está pegado a ella y lo que sigue más lejos en la cadena, cada parte por nivel. */
+export interface LadoDetalle { directas: NivelDetalle[]; lejanas: NivelDetalle[]; totalDirectas: number; totalLejanas: number }
+
+/**
+ * Lo que muestra "Ver detalles" (pedido de Josie, 25/12): los prerrequisitos
+ * y lo que habilita la materia, por nivel. `directas` son las que el plan pide
+ * (o las que la piden) sin nada en el medio; `lejanas`, el resto de la cadena.
+ * Dentro de un nivel van primero las obligatorias y después, por nombre.
+ */
+export function detallesDe(
+  id: string,
+  relaciones: { desde: string; hacia: string }[],
+  materias: { id: string; nombre: string; nivel: number; optativa: boolean }[],
+): { antes: LadoDetalle; despues: LadoDetalle } {
+  const info = new Map(materias.map((m) => [m.id, m]));
+  const porNivel = (ids: string[]): NivelDetalle[] => {
+    const orden = ids.flatMap((x) => info.get(x) ?? []).sort((a, b) => a.nivel - b.nivel || Number(a.optativa) - Number(b.optativa) || a.nombre.localeCompare(b.nombre, 'es'));
+    const res: NivelDetalle[] = [];
+    for (const m of orden) {
+      const ultimo = res[res.length - 1];
+      if (ultimo?.nivel === m.nivel) ultimo.ids.push(m.id);
+      else res.push({ nivel: m.nivel, ids: [m.id] });
+    }
+    return res;
+  };
+  const lado = (cadena: Set<string>, pegadas: Set<string>): LadoDetalle => {
+    const existentes = [...cadena].filter((x) => info.has(x));
+    const directas = existentes.filter((x) => pegadas.has(x));
+    const lejanas = existentes.filter((x) => !pegadas.has(x));
+    return { directas: porNivel(directas), lejanas: porNivel(lejanas), totalDirectas: directas.length, totalLejanas: lejanas.length };
+  };
+  const { antes, despues } = cadenaDe(id, relaciones);
+  return {
+    antes: lado(antes, new Set(relaciones.filter((l) => l.hacia === id).map((l) => l.desde))),
+    despues: lado(despues, new Set(relaciones.filter((l) => l.desde === id).map((l) => l.hacia))),
+  };
+}
+
+/** "Le falta A", "Le faltan A y B" o "Le faltan 5 materias": lo que espera una materia, además de la elegida si esa también falta. */
+export function textoEspera(faltan: string[], tambienEsta: boolean): string {
+  const n = faltan.length;
+  const que = n > 2 ? `${n} materias` : faltan.join(' y ');
+  return `${tambienEsta ? 'Además de esta, le' : 'Le'} ${n === 1 ? 'falta' : 'faltan'} ${que}`;
+}
+
 const sinTildes = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
 /**
@@ -404,6 +451,10 @@ export function buscarMaterias(consulta: string, materias: { id: string; nombre:
  * libre de esos controles, y "centrar" usa el centro del espacio libre.
  */
 export const RESERVA_CONTROLES = { derecha: 56, abajo: 64, arriba: 40 } as const;
+
+/** En un marco angosto (celular parado) "Ver detalles" va debajo del nombre, para no cortarlo, y la barra ocupa más alto. */
+export const barraEnDosFilas = (anchoVista: number) => anchoVista < 480;
+export const reservaAbajo = (anchoVista: number) => (barraEnDosFilas(anchoVista) ? 116 : RESERVA_CONTROLES.abajo);
 
 /** Desplazamiento permitido en un eje: [mínimo, máximo] del origen del lienzo. Si entra, queda centrado en el espacio libre. */
 export function limitesEje(tamLienzo: number, tamVista: number, margen: number, reservaInicio: number, reservaFin: number): [number, number] {

@@ -20,3 +20,9 @@ test('los pasos son cortos y no usan emojis', () => {
     assert.ok(!emoji.test(p.titulo + p.texto), `sin emojis en ${p.id}`);
   }
 });
+
+test('el diagrama ya no enseña a mantener apretado: se toca y se usa "Ver detalles"', () => {
+  const textos = PASOS_TUTORIAL.map((p) => p.texto).join(' ');
+  assert.ok(!/manten/i.test(textos));
+  assert.ok(textos.includes('"Ver detalles"'));
+});
