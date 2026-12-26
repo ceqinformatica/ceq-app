@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { leerConReintento } from './lectura-segura';
@@ -38,6 +39,21 @@ const almacen = {
   borrar: (k: string) => (Platform.OS === 'web' ? Promise.resolve(globalThis.localStorage?.removeItem(k)) : SecureStore.deleteItemAsync(k)),
 };
 
+/**
+ * Marca, fuera del almacenamiento cifrado, de que la cuenta puso un PIN (solo
+ * eso: no dice nada del PIN). El sistema puede borrar un dato cifrado que ya no
+ * logra descifrar; sin la marca eso parecía "sin PIN" y la app se abría sola.
+ * Android no la copia a otro equipo (allowBackup: false) y se va al desinstalar.
+ */
+const marca = {
+  clave: (c: { pin: string }) => `ceq.conPin.${c.pin}`,
+  puesta: (c: { pin: string }) => AsyncStorage.getItem(marca.clave(c)).then((v) => v === '1', () => false),
+  poner: (c: { pin: string }) => AsyncStorage.setItem(marca.clave(c), '1').catch(() => {}),
+  sacar: (c: { pin: string }) => AsyncStorage.removeItem(marca.clave(c)).catch(() => {}),
+};
+/** Sube al guardar o borrar un PIN: una lectura que empezó antes no vuelve a poner la marca. */
+let cambios = 0;
+
 interface Intentos { fallos: number; ultimo: number | null }
 
 /** El PIN guardado antes de que fuera por cuenta pasa a la primera cuenta que entra. */
@@ -64,12 +80,18 @@ async function leerIntentos(): Promise<Intentos> {
   }
 }
 
-/** null si la cuenta no tiene PIN. Si lo tiene pero no se puede leer, lanza el error. */
+/** null si la cuenta no tiene PIN. Si lo tiene pero no se puede leer (o el sistema lo perdió), lanza un error. */
 async function leerPin(): Promise<PinGuardado | null> {
   const c = clavesPin(cuenta);
   if (!c) return null;
   await migrarLegado(c).catch(() => {});
-  return leerPinGuardado(await leerConReintento(() => almacen.get(c.pin)));
+  const antes = cambios;
+  const guardado = leerPinGuardado(await leerConReintento(() => almacen.get(c.pin)));
+  const marcada = await marca.puesta(c);
+  if (antes !== cambios) return guardado;
+  if (guardado && !marcada) await marca.poner(c);
+  if (!guardado && marcada) throw new Error('pin-perdido');
+  return guardado;
 }
 
 /** Cantidad de números del PIN guardado, o null si no hay PIN. Lanza el error si hay uno y no se puede leer. */
@@ -94,7 +116,9 @@ export async function guardarPin(pin: string): Promise<string | null> {
   const problema = problemaPin(pin);
   if (problema) return problema;
   const c = claves();
+  cambios++;
   await almacen.set(c.pin, JSON.stringify(crearRegistroPin(pin, nuevaSal())));
+  await marca.poner(c);
   await almacen.borrar(c.intentos);
   return null;
 }
@@ -103,6 +127,8 @@ export async function guardarPin(pin: string): Promise<string | null> {
 export async function borrarPin(): Promise<void> {
   const c = clavesPin(cuenta);
   if (!c) return;
+  cambios++;
+  await marca.sacar(c);
   await almacen.borrar(c.pin);
   await almacen.borrar(c.intentos);
 }
