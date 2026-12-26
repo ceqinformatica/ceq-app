@@ -66,8 +66,7 @@ const claro = {
   // Celeste del CEQ: cabeceras y carnet (con texto blanco grande)
   celesteMarca: '#1A7BB8',
 
-  // Diagrama de correlativas: lo que habilita la materia elegida (turquesa, vecino del celeste) y las optativas (violeta suave)
-  ramaDespues: '#0B7A70',
+  // Diagrama de correlativas: las optativas (violeta suave)
   optativa: '#6A58C7',
   optativaFondo: '#EEEAFB',
 
@@ -133,7 +132,6 @@ const tintaOscura: Paleta = {
   borde: '#38383A',
   marinoFijo: '#1879B4',
   celesteMarca: '#8CCDF2',
-  ramaDespues: '#5FD3C5',
   optativa: '#B9AEF2',
   optativaFondo: '#2A2547',
   franja: '#112C40',
@@ -167,7 +165,6 @@ const fondoOscuro: Paleta = {
   primario: '#2878A8',
   celesteMarca: '#236A94',
   alerta: '#A15C00',
-  ramaDespues: '#0D7F74',
   optativa: '#6A58C7',
 };
 

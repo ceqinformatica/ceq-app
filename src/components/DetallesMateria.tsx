@@ -19,10 +19,10 @@ export interface GrupoDetalle { nivel: number; filas: FilaDetalle[] }
  * cuáles habilita, solo las directas, cada parte por nivel y con los mismos
  * colores con que se marcan en el diagrama.
  */
-export function HojaDetalles({ visible, nombre, sub, detalles, colorAntes, colorDespues, onCerrar }: {
+export function HojaDetalles({ visible, nombre, sub, detalles, color, onCerrar }: {
   visible: boolean; nombre: string; sub: string;
   detalles: { antes: GrupoDetalle[]; despues: GrupoDetalle[]; previas: number; sinAprobar: number } | null;
-  colorAntes: string; colorDespues: string; onCerrar: () => void;
+  color: string; onCerrar: () => void;
 }) {
   return (
     <Hoja visible={visible} titulo={nombre} onCerrar={onCerrar}>
@@ -31,13 +31,13 @@ export function HojaDetalles({ visible, nombre, sub, detalles, colorAntes, color
           <Text style={est.sub}>{sub}</Text>
           <Parte
             titulo="Necesitás antes"
-            color={colorAntes}
+            color={color}
             resumen={detalles.previas === 0 ? 'Nada: no tiene correlativas.' : detalles.previas === 1 ? (detalles.sinAprobar ? 'Te falta aprobarla.' : 'Ya la aprobaste.') : detalles.sinAprobar ? `Te falta aprobar ${detalles.sinAprobar} de ${detalles.previas}.` : 'Ya las aprobaste todas.'}
             grupos={detalles.antes}
           />
           <Parte
             titulo="Te habilita"
-            color={colorDespues}
+            color={color}
             resumen={detalles.despues.length === 0 ? 'Ninguna materia la pide.' : null}
             grupos={detalles.despues}
           />

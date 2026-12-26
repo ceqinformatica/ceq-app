@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { armarDiagrama, COLUMNAS_MAXIMAS, directasDe, type Diagrama } from '../diagrama.ts';
+import { armarDiagrama, barraApretada, COLUMNAS_MAXIMAS, directasDe, reservaAbajo, type Diagrama } from '../diagrama.ts';
 import type { Materia, Prerrequisito } from '../progreso.ts';
 
 const m = (id: string, semestre: number): Materia => ({ id, nombre: id, semestre });
@@ -270,4 +270,15 @@ test('directa no es "del nivel siguiente": Termodinámica II habilita en los niv
   ]);
   // El diagrama marca exactamente las mismas que la lista.
   assert.deepEqual([...directasDe(id, rel).despues].sort(), despues.flatMap((n) => n.ids).sort());
+});
+
+test('la barra de la materia elegida: deja libre lo que mide y se acomoda con letra grande', () => {
+  assert.equal(reservaAbajo(328), 116);
+  assert.equal(reservaAbajo(328, 90), 116);
+  assert.equal(reservaAbajo(328, 130), 146);
+  assert.equal(reservaAbajo(780), 64);
+  assert.equal(barraApretada(328, 1), false);
+  assert.equal(barraApretada(288, 1.3), true);
+  assert.equal(barraApretada(328, 1.3), true);
+  assert.equal(barraApretada(780, 1.3), false);
 });

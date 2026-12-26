@@ -425,7 +425,10 @@ export const RESERVA_CONTROLES = { derecha: 56, abajo: 64, arriba: 40 } as const
 
 /** En un marco angosto (celular parado) "Ver detalles" va debajo del nombre, para no cortarlo, y la barra ocupa más alto. */
 export const barraEnDosFilas = (anchoVista: number) => anchoVista < 480;
-export const reservaAbajo = (anchoVista: number) => (barraEnDosFilas(anchoVista) ? 116 : RESERVA_CONTROLES.abajo);
+/** Lo que tapan abajo los controles. Con un nombre largo o letra grande la barra es más alta: ahí cuenta lo que mide (más 8 de margen de cada lado). */
+export const reservaAbajo = (anchoVista: number, altoBarra = 0) => Math.max(barraEnDosFilas(anchoVista) ? 116 : RESERVA_CONTROLES.abajo, altoBarra ? altoBarra + 16 : 0);
+/** En una pantalla muy angosta o con letra grande, la cruz de la barra baja al lado de "Ver detalles" y el nombre usa todo el ancho. */
+export const barraApretada = (anchoVista: number, letra: number) => barraEnDosFilas(anchoVista) && anchoVista < 286 * letra;
 
 /** Desplazamiento permitido en un eje: [mínimo, máximo] del origen del lienzo. Si entra, queda centrado en el espacio libre. */
 export function limitesEje(tamLienzo: number, tamVista: number, margen: number, reservaInicio: number, reservaFin: number): [number, number] {
