@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import { infoTipoClase } from '../lib/tipo-clase';
-import { CLAVE_WIDGET, type InstantaneaWidget } from '../lib/widget-datos';
+import { soloDiasLibres, type EventoCalendario } from '../lib/calendario';
+import { CLAVE_WIDGET, CLAVE_WIDGET_LIBRES, type InstantaneaWidget } from '../lib/widget-datos';
 import { HORA_SIN_ESPECIFICAR } from './agenda';
 import type { Agenda } from './agenda';
 import { MODO_DEMO } from './demo';
@@ -63,12 +64,35 @@ export async function actualizarWidget(agenda: Agenda, gen: number) {
   }
 }
 
+/**
+ * Deja guardados los feriados y asuetos del calendario que se acaba de cargar, para que el widget
+ * los respete sin internet. Va aparte de las clases porque el calendario se carga por su lado.
+ */
+export async function guardarDiasLibresWidget(calendario: readonly EventoCalendario[], gen: number) {
+  if (Platform.OS !== 'android' || MODO_DEMO) return;
+  // Un calendario sin ninguna fecha es una lectura fallida, no un año sin feriados: queda lo de antes.
+  if (gen !== generacion || calendario.length === 0) return;
+  try {
+    const texto = JSON.stringify(soloDiasLibres(calendario));
+    if (texto === (await AsyncStorage.getItem(CLAVE_WIDGET_LIBRES))) return;
+    if (gen !== generacion) return;
+    await AsyncStorage.setItem(CLAVE_WIDGET_LIBRES, texto);
+    if (gen !== generacion) {
+      await AsyncStorage.removeItem(CLAVE_WIDGET_LIBRES);
+      return;
+    }
+    await redibujar();
+  } catch {
+    // Sin widget o sin espacio: la app sigue igual.
+  }
+}
+
 /** Al cerrar sesión: el widget no puede seguir mostrando las clases de la cuenta anterior. */
 export async function vaciarWidget() {
   generacion++;
   if (Platform.OS !== 'android') return;
   try {
-    await AsyncStorage.removeItem(CLAVE_WIDGET);
+    await AsyncStorage.multiRemove([CLAVE_WIDGET, CLAVE_WIDGET_LIBRES]);
     await redibujar();
   } catch {
     // Nada que hacer.

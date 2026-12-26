@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALTO_LINEA, altoEncabezado, altoExamen, altoFila, altoNota, ESCALA_MAXIMA, esTablet, medirWidget, repartir } from '../widget-medidas.ts';
+import { ALTO_LINEA, altoEncabezado, altoExamen, altoFila, altoNota, ESCALA_MAXIMA, esTablet, lineasDe, medirLibre, medirWidget, repartir } from '../widget-medidas.ts';
 
 const celular = { ancho: 360, alto: 780 };
 const tablet = { ancho: 1280, alto: 800 };
@@ -147,4 +147,51 @@ test('si Android manda un tamaño roto se usa el base', () => {
   const m = medirWidget(0, Number.NaN, { pantalla: tablet });
   assert.equal(m.escala, 1);
   assert.ok(m.filas >= 1);
+});
+
+test('lineasDe corta entre palabras', () => {
+  assert.equal(lineasDe('Feriado: Navidad', 16), 1);
+  assert.equal(lineasDe('Feriado: Navidad', 15), 2);
+  assert.equal(lineasDe('Feriado: Jura de la Constitución Nacional', 16), 3);
+  assert.equal(lineasDe('Otorrinolaringología', 8), 3);
+  assert.equal(lineasDe('', 10), 1);
+});
+
+test('el aviso de feriado entra en todos los tamaños del widget', () => {
+  const titulos = ['Feriado: Navidad', 'Feriado: Año Nuevo', 'Feriado: Jura de la Constitución Nacional', 'Feriado: Virgen de Caacupé (Inmaculada Concepción)', 'Asueto: Fundación de San Lorenzo (sede central)'];
+  for (const pantalla of [celular, tablet]) {
+    for (let a = 110; a <= 900; a += 23) {
+      for (let h = 110; h <= 700; h += 7) {
+        for (const l of [1, 1.1, 1.2]) {
+          for (const conExamen of [false, true]) {
+            for (const titulo of titulos) {
+              const m = medirWidget(a, h, { conExamen, tamañoLetra: l, pantalla });
+              const x = medirLibre(m, titulo, conExamen);
+              const usado = 28 + (x.conEncabezado ? 12 * 1.33 * m.letra + 6 : 0) + x.lineasTitulo * 15 * 1.33 * m.letra
+                + (x.conDetalle ? 2 + 11.5 * 1.33 * m.letra : 0) + (x.lineasSiguiente ? 2 + x.lineasSiguiente * 11.5 * 1.33 * m.letra : 0)
+                + (conExamen && m.modo !== 'ancho' ? 20 + 24 * 1.33 * m.letra : 0);
+              // Medio dp de más (solo en 110x110 con la letra grande y examen) se lo come el borde de abajo.
+              assert.ok(usado <= m.altoBase + 0.5, `${a}x${h} letra ${l} examen ${conExamen} "${titulo}": ${usado.toFixed(1)} > ${m.altoBase.toFixed(1)}`);
+              assert.ok(x.lineasTitulo >= 1);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test('en un 2x2 de celular con examen entran el feriado y "Hoy no hay clases"', () => {
+  const m = medirWidget(180, 186, { conExamen: true, pantalla: celular });
+  for (const t of ['Feriado: Año Nuevo', 'Feriado: Independencia Nacional']) {
+    const x = medirLibre(m, t, true);
+    assert.ok(x.conEncabezado && x.conDetalle && x.lineasTitulo >= 2, t);
+  }
+});
+
+test('en el widget más chico, con examen, va "Feriado" a secas; con lugar va el nombre', () => {
+  const x = (a: number, h: number, conExamen: boolean) => medirLibre(medirWidget(a, h, { conExamen, tamañoLetra: 1.2, pantalla: celular }), 'Feriado: Año Nuevo', conExamen).corto;
+  assert.equal(x(110, 110, true), true);
+  assert.equal(x(180, 186, true), false);
+  assert.equal(x(350, 110, true), false);
 });

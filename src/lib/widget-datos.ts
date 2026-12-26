@@ -3,10 +3,15 @@
  * tus próximas clases y tu próximo examen. La app guarda una "instantánea"
  * chica del horario y de las fechas (sin internet ni sesión abierta el widget
  * sigue andando) y acá se calcula, para la hora de ahora, qué se ve.
- * Sin dependencias para poder probarlo con node --test.
+ * Los feriados y asuetos se guardan aparte (son del calendario de la
+ * facultad, no de la persona) y se miran con las mismas funciones que Inicio.
+ * Sin dependencias de React Native para poder probarlo con node --test.
  */
+import { diaLibre, isoDeFecha, soloDiasLibres, textoDiaLibre, type EventoCalendario } from './calendario.ts';
 
 export const CLAVE_WIDGET = 'ceq.widget.v1';
+/** Los feriados y asuetos del calendario académico, para el widget. */
+export const CLAVE_WIDGET_LIBRES = 'ceq.widget.libres.v1';
 
 export interface ClaseWidget {
   /** 1 = lunes … 7 = domingo. */
@@ -55,9 +60,11 @@ export interface VistaWidget {
   vacio: boolean;
   /** "Mié 16 dic". */
   fecha: string;
-  /** Lo que queda de hoy (en curso incluida). */
+  /** Si hoy es feriado o asueto: "Feriado: Año Nuevo". Ese día no hay clases. */
+  libre: string | null;
+  /** Lo que queda de hoy (en curso incluida). Vacío en un feriado o asueto. */
   hoy: ClaseVista[];
-  /** Si hoy no queda nada: la primera clase del próximo día con clases. */
+  /** Si hoy no queda nada: la primera clase del próximo día con clases (saltea feriados y asuetos). */
   siguiente: { etiqueta: string; clase: ClaseWidget } | null;
   examen: ExamenVisto | null;
 }
@@ -90,6 +97,19 @@ export function leerInstantanea(texto: string | null | undefined): InstantaneaWi
   }
 }
 
+/** Los feriados y asuetos guardados. Si no hay, están rotos o son de otra versión, una lista vacía: el widget muestra el horario de siempre. */
+export function leerDiasLibres(texto: string | null | undefined): EventoCalendario[] {
+  if (!texto) return [];
+  try {
+    const o = JSON.parse(texto) as Partial<EventoCalendario>[];
+    if (!Array.isArray(o)) return [];
+    const dia = (x: unknown) => typeof x === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x);
+    return soloDiasLibres(o.filter((e): e is EventoCalendario => !!e && typeof e.titulo === 'string' && dia(e.desde) && dia(e.hasta)));
+  } catch {
+    return [];
+  }
+}
+
 /** "Mié 16 dic". */
 export const fechaCortaWidget = (f: Date) => `${DIAS[f.getDay()]} ${f.getDate()} ${MESES[f.getMonth()]}`;
 
@@ -100,24 +120,32 @@ export function cuentaDias(dias: number): string {
   return `En ${dias} días`;
 }
 
-export function armarVista(snap: InstantaneaWidget | null, ahora: Date = new Date()): VistaWidget {
+/** Hasta cuántos días adelante se busca la próxima clase: alcanza aunque caigan feriados tres semanas seguidas. */
+const DIAS_ADELANTE = 28;
+
+export function armarVista(snap: InstantaneaWidget | null, ahora: Date = new Date(), diasLibres: readonly EventoCalendario[] = []): VistaWidget {
   const fecha = fechaCortaWidget(ahora);
-  if (!snap) return { vacio: true, fecha, hoy: [], siguiente: null, examen: null };
+  if (!snap) return { vacio: true, fecha, libre: null, hoy: [], siguiente: null, examen: null };
 
   const min = ahora.getHours() * 60 + ahora.getMinutes();
   const porHora = (a: ClaseWidget, b: ClaseWidget) => minutosDe(a.inicio) - minutosDe(b.inicio);
   const delDia = (d: number) => snap.clases.filter((c) => c.dia === d).sort(porHora);
 
-  const hoy: ClaseVista[] = delDia(diaSemana(ahora))
+  // El día es el del celular, el mismo que elige las clases: los dos cambian juntos a la medianoche.
+  const libreEl = (f: Date) => diaLibre(diasLibres, isoDeFecha(f));
+  const libreHoy = libreEl(ahora);
+
+  const hoy: ClaseVista[] = (libreHoy ? [] : delDia(diaSemana(ahora)))
     .filter((c) => minutosDe(c.fin) > min)
     .map((c) => ({ ...c, enCurso: minutosDe(c.inicio) <= min }));
 
   let siguiente: VistaWidget['siguiente'] = null;
   if (hoy.length === 0) {
-    for (let i = 1; i <= 7 && !siguiente; i++) {
+    for (let i = 1; i <= DIAS_ADELANTE && !siguiente; i++) {
       const f = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + i);
-      const clase = delDia(diaSemana(f))[0];
-      if (clase) siguiente = { etiqueta: i === 1 ? 'Mañana' : DIAS[f.getDay()], clase };
+      const clase = libreEl(f) ? undefined : delDia(diaSemana(f))[0];
+      // Más allá de una semana, "Vie" solo se confundiría con este viernes: va con el número.
+      if (clase) siguiente = { etiqueta: i === 1 ? 'Mañana' : i <= 7 ? DIAS[f.getDay()] : `${DIAS[f.getDay()]} ${f.getDate()}`, clase };
     }
   }
 
@@ -136,5 +164,6 @@ export function armarVista(snap: InstantaneaWidget | null, ahora: Date = new Dat
       }
     : null;
 
-  return { vacio: snap.clases.length === 0 && !examen, fecha, hoy, siguiente, examen };
+  // En un feriado se dice aunque no haya nada cargado, igual que en Inicio.
+  return { vacio: snap.clases.length === 0 && !examen && !libreHoy, fecha, libre: libreHoy ? textoDiaLibre(libreHoy) : null, hoy, siguiente, examen };
 }
