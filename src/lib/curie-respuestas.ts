@@ -57,7 +57,7 @@ const detalleFinal = (f: FinalesDeMateria) =>
 
 export const SIN_MATERIAS: Respuesta = {
   texto: 'Todavía no cargaste tus materias, así que no sé qué aprobaste ni qué te falta. Importá tu extracto del EALU, o marcalas una por una en Mi carrera, y preguntame de nuevo.',
-  ir: { ruta: '/extracto', nombre: 'Importar extracto del EALU' },
+  ir: { ruta: '/extracto', nombre: 'la importación del EALU' },
 };
 
 export function responderCarrera(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): Respuesta {

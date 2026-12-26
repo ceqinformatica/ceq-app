@@ -51,13 +51,9 @@ export async function responderConMisDatos(que: Intencion, perfil: Quien): Promi
     return { texto: textoProximoExamen(agenda.eventos.map((v) => ({ titulo: v.titulo, tipo: v.tipo, fecha: v.fecha, materia: v.materia_id ? agenda.nombres.get(v.materia_id) : null })), new Date(), sinHora), ir: AGENDA };
   }
   if (!perfil?.plan_id) return que.tipo === 'materia' ? null : SIN_PLAN;
-  if (que.tipo !== 'materia') {
-    const { malla } = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 20000);
-    return responderCarrera(que.tipo, malla, que.niveles);
-  }
-  // Sin poder leer el plan no se sabe si era una materia: que sigan los textos del CEQ, como antes.
-  const malla = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 15000).then((d) => d.malla, () => null);
-  if (!malla) return null;
+  // Si no se puede leer el plan, el error llega a la pantalla ("Sin conexión…") y la pregunta queda escrita para reintentar.
+  const { malla } = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 20000);
+  if (que.tipo !== 'materia') return responderCarrera(que.tipo, malla, que.niveles);
   const elegidas = buscarMateria(que.dicha, malla.materias);
   if (!elegidas.length) return null;
   if (que.accion !== 'cuando') return responderMateria(que.accion, elegidas, malla);
