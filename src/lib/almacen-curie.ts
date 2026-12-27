@@ -4,7 +4,7 @@
  */
 import { crearCharlaCurie } from './charla-curie.ts';
 import {
-  charlaDeAntes, charlasDeMas, claveCharla, claveHistorial, generacionHistorial, leerCharla, ordenarCharlas, prefijoCharlas, PREFIJO_HISTORIAL,
+  charlaDeAntes, charlasDeMas, claveCharla, claveHistorial, generacionHistorial, ID_CHARLA_ANTERIOR, leerCharla, ordenarCharlas, prefijoCharlas, PREFIJO_HISTORIAL,
   puedeGuardarHistorial, subirGeneracionHistorial, textoCharla, type CharlaGuardada,
 } from './historial-curie.ts';
 
@@ -31,8 +31,8 @@ export function crearHistorialCurie(almacen: Almacen, ahora: () => number = Date
     if (!p || !puedeGuardarHistorial(p.generacion)) return;
     const clave = claveCharla(p.uid, p.charla.id);
     const primera = ultimaEscrita !== clave;
-    ultimaEscrita = clave;
     try { await almacen.setItem(clave, textoCharla(p.charla)); } catch { return; /* sin lugar: el chat sigue, no se guarda */ }
+    ultimaEscrita = clave;
     // Si en el medio se cerró la sesión, ya no hay nada que ordenar.
     if (primera && puedeGuardarHistorial(p.generacion)) await cargarCharlasCurie(p.uid); // de paso convierte la de antes y saca las que sobran
   }
@@ -54,36 +54,51 @@ export function crearHistorialCurie(almacen: Almacen, ahora: () => number = Date
     const generacion = generacionHistorial();
     try {
       if (pendiente) await guardarCharlaYa();
-      await convertirLaDeAntes(uid, generacion);
+      const sinConvertir = await convertirLaDeAntes(uid, generacion);
       const prefijo = prefijoCharlas(uid);
       const claves = (await almacen.getAllKeys()).filter((k) => k.startsWith(prefijo));
-      if (!claves.length) return [];
+      if (!claves.length) return sinConvertir ? [sinConvertir] : [];
       // De a una: si una no se puede leer, las demás se ven igual.
       const leidas = await Promise.all(claves.map(async (k) => ({ id: k.slice(prefijo.length), crudo: await almacen.getItem(k).catch(() => null) })));
-      if (leidas.every((l) => l.crudo == null)) return null;
+      if (!sinConvertir && leidas.every((l) => l.crudo == null)) return null;
       const buenas = leidas.flatMap(({ id, crudo }) => { const c = leerCharla(id, crudo); return c ? [{ ...c, letras: crudo!.length }] : []; });
       const rotas = leidas.filter((l) => l.crudo != null && !buenas.some((c) => c.id === l.id)).map((l) => l.id);
       const sobran = new Set(charlasDeMas(buenas));
       const fuera = [...rotas, ...sobran].map((id) => claveCharla(uid, id));
       if (fuera.length) await almacen.multiRemove(fuera).catch(() => {});
-      return ordenarCharlas(buenas.filter((c) => !sobran.has(c.id)).map(({ letras: _, ...c }) => c));
+      const quedan: CharlaGuardada[] = buenas.filter((c) => !sobran.has(c.id)).map(({ letras: _, ...c }) => c);
+      return ordenarCharlas(sinConvertir ? [...quedan, sinConvertir] : quedan);
     } catch {
       return null;
     }
   }
 
-  /** Antes había una sola conversación por cuenta: pasa a ser una más del historial. Se borra la vieja recién cuando la nueva quedó escrita. */
-  async function convertirLaDeAntes(uid: string, generacion: number): Promise<void> {
-    const crudo = await almacen.getItem(claveHistorial(uid));
-    if (crudo == null) return;
-    const c = charlaDeAntes(crudo, ahora());
-    // Si en el medio se cerró la sesión, no se vuelve a escribir.
-    if (c && puedeGuardarHistorial(generacion)) await almacen.setItem(claveCharla(uid, c.id), textoCharla(c));
-    await almacen.removeItem(claveHistorial(uid));
+  /**
+   * Antes había una sola conversación por cuenta: pasa a ser una más del historial. Se borra la vieja recién cuando la nueva quedó escrita.
+   * Si no se pudo (el celular sin lugar), la devuelve para mostrarla igual: las demás se ven y esta se puede leer o borrar.
+   */
+  async function convertirLaDeAntes(uid: string, generacion: number): Promise<CharlaGuardada | null> {
+    let c: CharlaGuardada | null = null;
+    try {
+      const crudo = await almacen.getItem(claveHistorial(uid));
+      if (crudo == null) return null;
+      const clave = claveCharla(uid, ID_CHARLA_ANTERIOR);
+      // Ya convertida, y quizás seguida después, pero la vieja no se llegó a borrar: no se escribe encima.
+      if (!leerCharla(ID_CHARLA_ANTERIOR, await almacen.getItem(clave))) {
+        c = charlaDeAntes(crudo, ahora());
+        // Si en el medio se cerró la sesión, no se vuelve a escribir.
+        if (c && puedeGuardarHistorial(generacion)) await almacen.setItem(clave, textoCharla(c));
+        c = null;
+      }
+      await almacen.removeItem(claveHistorial(uid));
+    } catch { /* se prueba de nuevo la próxima vez */ }
+    return c;
   }
 
   async function borrarCharlaCurie(uid: string, id: string): Promise<void> {
     if (pendiente?.charla.id === id) pendiente = null;
+    // La de antes puede seguir en su clave vieja: si quedara ahí, volvería a aparecer.
+    if (id === ID_CHARLA_ANTERIOR) await almacen.removeItem(claveHistorial(uid));
     await almacen.removeItem(claveCharla(uid, id));
   }
 
@@ -100,10 +115,16 @@ export function crearHistorialCurie(almacen: Almacen, ahora: () => number = Date
     pendiente = null;
     clearTimeout(espera);
     abierta.olvidar();
-    try {
-      const claves = (await almacen.getAllKeys()).filter((k) => k.startsWith(PREFIJO_HISTORIAL));
-      if (claves.length) await almacen.multiRemove(claves);
-    } catch { /* sin historial que borrar */ }
+    // Si falla, se prueba otra vez y de a una: que una no se pueda borrar no deja las demás en el celular.
+    for (const juntas of [true, false]) {
+      try {
+        const claves = (await almacen.getAllKeys()).filter((k) => k.startsWith(PREFIJO_HISTORIAL));
+        if (!claves.length) return;
+        if (juntas) await almacen.multiRemove(claves);
+        else await Promise.allSettled(claves.map((k) => almacen.removeItem(k)));
+        return;
+      } catch { /* sigue con el otro intento */ }
+    }
   }
 
   return { abierta, guardarYa: guardarCharlaYa, cargar: cargarCharlasCurie, borrarUna: borrarCharlaCurie, borrarLasDe: borrarCharlasDe, borrarTodo: borrarTodosLosHistorialesCurie };

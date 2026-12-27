@@ -68,11 +68,6 @@ function mensajesValidos(datos: unknown[]): MensajeGuardado[] {
   return salida.slice(-MAX_MENSAJES_GUARDADOS);
 }
 
-/** Lo que se guarda: solo los últimos mensajes. */
-export function textoHistorial(mensajes: MensajeGuardado[]): string {
-  return JSON.stringify(mensajes.slice(-MAX_MENSAJES_GUARDADOS));
-}
-
 export const claveHistorial = (uid: string) => `${PREFIJO_HISTORIAL}${uid}`;
 
 export const prefijoCharlas = (uid: string) => `${PREFIJO_HISTORIAL}${uid}.`;

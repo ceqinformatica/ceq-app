@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { textoHistorial } from './historial-de-antes.ts';
 import {
   charlaDeAntes, charlasDeMas, claveCharla, claveHistorial, cuandoCharla, diaCharla, fechasDeCharla, generacionHistorial, ID_CHARLA_ANTERIOR, leerCharla, leerHistorial, MAX_CHARLAS,
-  MAX_LETRAS_CHARLAS, MAX_MENSAJES_GUARDADOS, nuevoIdCharla, ordenarCharlas, prefijoCharlas, puedeGuardarHistorial, subirGeneracionHistorial, textoCharla, textoHistorial, tituloCharla,
+  MAX_LETRAS_CHARLAS, MAX_MENSAJES_GUARDADOS, nuevoIdCharla, ordenarCharlas, prefijoCharlas, puedeGuardarHistorial, subirGeneracionHistorial, textoCharla, tituloCharla,
   type CharlaGuardada, type MensajeGuardado,
 } from '../historial-curie.ts';
 

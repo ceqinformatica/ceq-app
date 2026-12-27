@@ -48,6 +48,7 @@ export function HojaHistorialCurie({ visible, uid, onCerrar }: { visible: boolea
     if (!visible) return;
     let vivo = true;
     setError(null);
+    setCharlas(undefined); // la lista de la vez anterior puede estar vieja: abrir una de ahí pisaría lo que se escribió después
     cargarCharlasCurie(uid).then((c) => { if (vivo) { setAhora(Date.now()); setCharlas(c); } });
     return () => { vivo = false; };
   }, [visible, uid, intento]);
@@ -82,7 +83,7 @@ export function HojaHistorialCurie({ visible, uid, onCerrar }: { visible: boolea
     <Hoja visible={visible} titulo="Tus conversaciones" onCerrar={onCerrar}>
       <Mensaje texto={error} />
       {charlas === undefined ? <Cargando /> : charlas === null ? (
-        <EstadoVacio icono="alert-circle-outline" titulo="No pudimos leer tus conversaciones" texto="Siguen en tu celular. Probá de nuevo." accion={{ texto: 'Reintentar', onPress: () => { setCharlas(undefined); setIntento((n) => n + 1); } }} />
+        <EstadoVacio icono="alert-circle-outline" titulo="No pudimos leer tus conversaciones" texto="Siguen en tu celular. Probá de nuevo." accion={{ texto: 'Reintentar', onPress: () => setIntento((n) => n + 1) }} />
       ) : charlas.length === 0 ? (
         <EstadoVacio icono="chatbubbles-outline" titulo="Todavía no hay conversaciones" texto="Cuando le preguntes algo a Curie, la conversación queda acá para volver a leerla o seguirla." />
       ) : (
@@ -106,7 +107,7 @@ export function HojaHistorialCurie({ visible, uid, onCerrar }: { visible: boolea
               );
             })}
           </Tarjeta>
-          <Boton texto="Borrar todas" icono="trash-outline" variante="fantasma" compacto onPress={() => setABorrar('todas')} />
+          <Boton texto="Borrar todas" icono="trash-outline" variante="suave" compacto estilo={{ alignSelf: 'center' }} onPress={() => setABorrar('todas')} />
         </>
       )}
       <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.s, marginBottom: espacio.s }]}>Quedan solo en este celular y se borran al cerrar sesión.</Text>

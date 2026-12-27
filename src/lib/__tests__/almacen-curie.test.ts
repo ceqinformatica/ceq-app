@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { textoHistorial } from './historial-de-antes.ts';
 import { crearHistorialCurie, type Almacen } from '../almacen-curie.ts';
-import { claveCharla, claveHistorial, leerCharla, MAX_CHARLAS, textoCharla, textoHistorial, type MensajeGuardado } from '../historial-curie.ts';
+import { claveCharla, claveHistorial, ID_CHARLA_ANTERIOR, leerCharla, MAX_CHARLAS, textoCharla, type MensajeGuardado } from '../historial-curie.ts';
 
 const T = new Date(2026, 11, 26, 18, 0).getTime();
 const MIN = 60_000;
@@ -9,13 +10,13 @@ const MIN = 60_000;
 /** Un celular de mentira: el almacén, el reloj y la conversación abierta. Con el mismo `m` y otro `armar` es cerrar y abrir la app. */
 function celular(m = new Map<string, string>()) {
   const reloj = { t: T };
-  const falla = { leer: new Set<string>(), escribir: false };
+  const falla = { leer: new Set<string>(), escribir: false, borrar: new Set<string>(), juntas: 0, claves: 0 };
   const a: Almacen = {
     getItem: async (k) => { if (falla.leer.has(k)) throw new Error('no se pudo leer'); return m.get(k) ?? null; },
     setItem: async (k, v) => { if (falla.escribir) throw new Error('sin lugar'); m.set(k, v); },
-    removeItem: async (k) => { m.delete(k); },
-    getAllKeys: async () => [...m.keys()],
-    multiRemove: async (ks) => { ks.forEach((k) => m.delete(k)); },
+    removeItem: async (k) => { if (falla.borrar.has(k)) throw new Error('no se pudo borrar'); m.delete(k); },
+    getAllKeys: async () => { if (falla.claves-- > 0) throw new Error('claves'); return [...m.keys()]; },
+    multiRemove: async (ks) => { if (falla.juntas-- > 0) throw new Error('juntas'); ks.forEach((k) => m.delete(k)); },
   };
   const h = crearHistorialCurie(a, () => reloj.t);
   h.abierta.fijarCuenta('ana');
@@ -144,11 +145,64 @@ test('la conversación única de antes se convierte una sola vez', async () => {
   await c.h.guardarYa();
   assert.equal(c.m.has(claveHistorial('ana')), false);
   assert.deepEqual(await c.titulos(), ['Mis clases', 'Mi promedio']);
-  // Si no se pudo escribir la nueva, la vieja queda.
-  const d = celular(new Map([[claveHistorial('ana'), textoHistorial([{ id: 4, de: 'yo', texto: 'x' }])]]));
-  d.falla.escribir = true;
-  assert.equal(await d.h.cargar('ana'), null);
-  assert.equal(d.m.has(claveHistorial('ana')), true);
+});
+
+test('sin lugar para convertir la de antes, se ve igual con las demás y se puede borrar', async () => {
+  const vieja = textoHistorial([{ id: 4, de: 'yo', texto: 'mi promedio', en: T - 1000 }]);
+  const sola = celular(new Map([[claveHistorial('ana'), vieja]]));
+  sola.falla.escribir = true;
+  assert.deepEqual(await sola.titulos(), ['Mi promedio']);
+  assert.equal(sola.m.get(claveHistorial('ana')), vieja, 'no se pierde');
+  const c = celular();
+  c.di('yo', 'mis clases');
+  await c.h.guardarYa();
+  c.m.set(claveHistorial('ana'), vieja);
+  c.falla.escribir = true;
+  assert.deepEqual(await c.titulos(), ['Mis clases', 'Mi promedio']);
+  await c.h.borrarUna('ana', ID_CHARLA_ANTERIOR);
+  assert.deepEqual(await c.titulos(), ['Mis clases'], 'borrada de verdad: no vuelve');
+  // Con lugar otra vez, se convierte.
+  c.m.set(claveHistorial('ana'), vieja);
+  c.falla.escribir = false;
+  await c.titulos();
+  assert.deepEqual([c.m.has(claveHistorial('ana')), c.m.has(claveCharla('ana', ID_CHARLA_ANTERIOR))], [false, true]);
+});
+
+test('si la clave vieja no se pudo borrar, no pisa lo que se escribió después', async () => {
+  const c = celular(new Map([[claveHistorial('ana'), textoHistorial([{ id: 1, de: 'yo', texto: 'mi promedio', en: T - 1000 }])]]));
+  c.falla.borrar.add(claveHistorial('ana'));
+  c.h.abierta.abrir((await c.h.cargar('ana'))![0]);
+  c.di('yo', 'y mis clases');
+  await c.h.guardarYa();
+  c.falla.borrar.clear();
+  assert.deepEqual((await c.h.cargar('ana'))!.map((x) => x.mensajes.length), [2]);
+  assert.equal(c.m.has(claveHistorial('ana')), false);
+});
+
+test('si la primera vez no se pudo guardar, al lograrlo se ordena igual', async () => {
+  const c = celular(new Map([[claveHistorial('ana'), textoHistorial([{ id: 1, de: 'yo', texto: 'mi promedio' }])]]));
+  c.falla.escribir = true;
+  c.di('yo', 'mis clases');
+  await c.h.guardarYa();
+  c.falla.escribir = false;
+  c.di('yo', 'y mañana');
+  await c.h.guardarYa();
+  assert.equal(c.m.has(claveHistorial('ana')), false);
+  assert.equal(c.m.size, 2);
+});
+
+test('cerrar sesión insiste si el primer borrado falla, y una que no se borra no deja las demás', async () => {
+  for (const caso of ['claves', 'juntas'] as const) {
+    const c = celular(new Map([['ceq.curie.historial.a.1', 'x'], ['ceq.curie.historial.b.2', 'x'], ['ceq.otra', '1']]));
+    c.falla[caso] = 1;
+    await c.h.borrarTodo();
+    assert.deepEqual([...c.m.keys()], ['ceq.otra'], caso);
+  }
+  const c = celular(new Map([['ceq.curie.historial.a.1', 'x'], ['ceq.curie.historial.b.2', 'x']]));
+  c.falla.juntas = 1;
+  c.falla.borrar.add('ceq.curie.historial.a.1');
+  await c.h.borrarTodo();
+  assert.deepEqual([...c.m.keys()], ['ceq.curie.historial.a.1']);
 });
 
 test('borrar una deja las demás; borrar todas no toca otra cuenta', async () => {

@@ -252,7 +252,7 @@ export default function Asistente() {
         // Mientras Curie busca no se cambia de conversación: la respuesta tiene que caer donde se preguntó.
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.xs + 2 }}>
           {soloBienvenida ? null : <BotonCabeceraCurie icono="create-outline" texto="Nuevo" etiqueta="Empezar un chat nuevo" onPress={empezarNuevo} deshabilitado={pensando} />}
-          {uid ? <BotonCabeceraCurie icono="time-outline" texto="Historial" etiqueta="Ver tus conversaciones anteriores" onPress={() => { Keyboard.dismiss(); setVerHistorial(true); }} deshabilitado={pensando} /> : null}
+          {uid ? <BotonCabeceraCurie icono="time-outline" texto="Historial" etiqueta="Historial: ver tus conversaciones anteriores" onPress={() => { Keyboard.dismiss(); setVerHistorial(true); }} deshabilitado={pensando} /> : null}
         </View>
       } /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
@@ -330,7 +330,7 @@ export default function Asistente() {
           </View>
         </View>
       )}
-      {uid ? <HojaHistorialCurie visible={verHistorial} uid={uid} onCerrar={() => setVerHistorial(false)} /> : null}
+      {uid ? <HojaHistorialCurie key={uid} visible={verHistorial} uid={uid} onCerrar={() => setVerHistorial(false)} /> : null}
       {reporte && <HojaReporteCurie key={`${reporte.charla}-${reporte.id}`} visible={verReporte} pregunta={reporte.pregunta} respuesta={reporte.respuesta} onCerrar={() => setVerReporte(false)} onEnviado={() => marcarReportada(reporte.id, reporte.charla)} />}
     </Pantalla>
   );

@@ -1,8 +1,9 @@
 /// <reference types="node" />
 import { test } from 'node:test';
+import { textoHistorial } from './historial-de-antes.ts';
 import assert from 'node:assert/strict';
 import { avisoDeEnvio, CATEGORIA_REPORTE, MAX_COMENTARIO_REPORTE, MAX_REPORTE, MOTIVOS_REPORTE, paraReportar, partesReporte, sePuedeReportar, textoReporte } from '../reporte-curie.ts';
-import { leerHistorial, textoHistorial, type MensajeGuardado } from '../historial-curie.ts';
+import { leerHistorial, type MensajeGuardado } from '../historial-curie.ts';
 
 const largo = (t: string) => Array.from(t).length;
 
