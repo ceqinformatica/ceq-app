@@ -310,7 +310,7 @@ export default function Parciales() {
         <>
           <Seccion>Volver a cursar</Seccion>
           <Tarjeta>
-            <VolverACursar materiaId={materia.id} conLaboratorio={!!materia.tiene_laboratorio || !!datos.asistenciaLab} anioPlan={datos.anioPlan} motivo={situacion.motivo} laboratorioDeNuevo={situacion.laboratorioDeNuevo} sinOpuesto={situacion.sinOpuesto} enOpuesto={datos.semestreOpuesto} onHecho={recargar} />
+            <VolverACursar materiaId={materia.id} conLaboratorio={usaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio)} anioPlan={datos.anioPlan} motivo={situacion.motivo} laboratorioDeNuevo={situacion.laboratorioDeNuevo} sinOpuesto={situacion.sinOpuesto} enOpuesto={datos.semestreOpuesto} onHecho={recargar} />
           </Tarjeta>
         </>
       )}
