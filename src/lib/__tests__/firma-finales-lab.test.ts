@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { esSemestreOpuesto, periodoDe, periodoDelOpuesto, puedeSerDeAntes, vigenciaPorConfirmar } from '../finales.ts';
 import { evaluarAsistencia, evaluarFirma, semaforoVisible, soloFaltaLaboratorio } from '../firma.ts';
-import { ASISTENCIA_CUMPLIDA, asistenciaParaCalculo, calcularFirmaConNotas } from '../firma-carga.ts';
+import { ASISTENCIA_CUMPLIDA, asistenciaDePorcentaje, asistenciaParaCalculo, faltasContadas, calcularFirmaConNotas } from '../firma-carga.ts';
 import { aplicarRecuperatorio, aplicarRegularizacion, REGLA_FCQ } from '../reglamento-fcq.ts';
 import { situacionDeFirma } from '../volver-a-cursar.ts';
 import type { EstadoMateria } from '../progreso.ts';
@@ -94,19 +94,24 @@ test('laboratorio combinado o materia solo de laboratorio: también dice que fal
 /* ------------------------------------------------------- volver a cursar */
 
 /** Como la ficha: aplica Regu y Recu, y calcula la firma con la asistencia vacía dada por cumplida. */
-function situacion(evs: Ev[], o: { lab?: boolean; estado?: EstadoMateria; asistencia?: ReturnType<typeof asis>; asistenciaLab?: ReturnType<typeof asis>; semestreOpuesto?: boolean } = {}) {
+function situacion(evs: Ev[], o: { lab?: boolean; estado?: EstadoMateria; asistencia?: ReturnType<typeof asis>; asistenciaLab?: ReturnType<typeof asis>; faltasLab?: number | null; semestreOpuesto?: boolean } = {}) {
   const rec = aplicarRecuperatorio(aplicarRegularizacion(evs).evaluaciones);
   const { r } = calcularFirmaConNotas({
     regla: REGLA_FCQ, evaluacionesDb: evs, evaluaciones: rec.evaluaciones.map((e) => ({ ...e, ponderacion: 1 })),
     asistencia: o.asistencia ?? null, asistenciaLab: o.asistenciaLab ?? null, recuperado: rec.recuperado, soloLaboratorio: false, tieneLaboratorio: o.lab ?? false,
   });
-  return situacionDeFirma({ estado: o.estado ?? 'cursando', resultado: r, evaluaciones: evs, recuperado: rec.recuperado, semestreOpuesto: o.semestreOpuesto });
+  return situacionDeFirma({ estado: o.estado ?? 'cursando', resultado: r, evaluaciones: evs, faltasLab: o.faltasLab !== undefined ? o.faltasLab : o.asistenciaLab ? o.asistenciaLab.clasesDictadas - o.asistenciaLab.clasesAsistidas : null, semestreOpuesto: o.semestreOpuesto });
 }
+
+const queda = (...a: Parameters<typeof situacion>) => {
+  const s = situacion(...a);
+  return s.tipo === 'queda' ? s.por : s.tipo;
+};
 
 test('volver a cursar: aparece cuando la firma ya es imposible', () => {
   const s = situacion([P(20), P(25)]);
   assert.equal(s.tipo, 'perdida');
-  assert.match(s.tipo === 'perdida' ? s.motivo : '', /no alcanza los parciales/);
+  assert.match(s.tipo === 'perdida' ? s.motivo : '', /no alcanzan los parciales/);
   assert.equal(s.tipo === 'perdida' && s.sinOpuesto, null);
   assert.equal(situacion([P(20), P(25)], { estado: 'pendiente' }).tipo, 'perdida');
   // Recu rendido y desaprobado; en el opuesto no hay Recu; Regu que no alcanzó.
@@ -129,9 +134,10 @@ test('volver a cursar: no aparece mientras puede llegar, ni con firma o aprobada
 });
 
 test('volver a cursar: con Regu o Recu por rendir se ofrece aparte', () => {
-  assert.deepEqual(situacion([P(40), P(45)]), { tipo: 'queda', examen: 'recu' });
-  assert.deepEqual(situacion([P(40), P(45)], { lab: true }), { tipo: 'queda', examen: 'recu' }); // el laboratorio sin cargar no lo descarta
-  assert.deepEqual(situacion([P(60), P('falto')]), { tipo: 'queda', examen: 'regu' });
+  assert.equal(queda([P(40), P(45)]), 'recu');
+  assert.equal(queda([P(40), P(45)], { lab: true }), 'recu'); // el laboratorio sin cargar no lo descarta
+  assert.equal(queda([P(60), P('falto')]), 'regu');
+  assert.equal(queda([P(60), P('falto'), L(80)], { lab: true }), 'regu');
 });
 
 test('volver a cursar: laboratorio desaprobado o asistencia baja', () => {
@@ -141,19 +147,56 @@ test('volver a cursar: laboratorio desaprobado o asistencia baja', () => {
   assert.equal(situacion([P(40), P(45), L(40)], { lab: true }).tipo, 'perdida');
   const buenLab = situacion([P(20), P(25), L(80)], { lab: true });
   assert.ok(buenLab.tipo === 'perdida' && !buenLab.laboratorioDeNuevo && buenLab.sinOpuesto == null);
-  const faltas = situacion([P(70), P(70)], { asistencia: asis(20, 5) });
-  assert.ok(faltas.tipo === 'perdida' && faltas.sinOpuesto != null);
   assert.equal(situacion([P(70), P(null)], { asistencia: asis(20, 5) }).tipo, 'sigue');
   assert.equal(situacion([P(70), P(null)], { asistencia: asis(20, 5, 30) }).tipo, 'perdida'); // ya no llega aunque no falte más
-  const practica = situacion([P(70), P(70), L(80)], { lab: true, asistenciaLab: asis(5, 4) });
-  assert.ok(practica.tipo === 'perdida' && !practica.laboratorioDeNuevo && practica.motivo.includes('Art. 31'));
+});
+
+test('volver a cursar: con asistencia baja pero clases por delante no dice que perdió la firma', () => {
+  // 10 de 20 con 30 en total: puede llegar a 20 de 30 (66 %) y faltar 2 más.
+  assert.equal(situacion([P(70), P(70)], { asistencia: asis(20, 10, 30) }).tipo, 'sigue');
+  assert.equal(queda([P(40), P(45)], { asistencia: asis(20, 10, 30) }), 'recu'); // y no pierde el Recu
+  assert.equal(situacion([P(70), P(70)], { asistencia: asis(20, 8, 30) }).tipo, 'sigue'); // justo: no puede faltar más
+  assert.equal(situacion([P(70), P(70)], { asistencia: asis(20, 7, 30) }).tipo, 'perdida');
+  assert.equal(situacion([P(70), P(70)], { asistencia: asis(20, 5, 20) }).tipo, 'perdida'); // terminaron las clases
+  // Sin el total no se sabe: lo ofrece sin afirmarlo.
+  const duda = situacion([P(70), P(70)], { asistencia: asis(20, 5) });
+  assert.ok(duda.tipo === 'queda' && duda.por === 'asistencia' && duda.sinOpuesto != null && !/ya no llegás/.test(duda.texto));
+  assert.equal(queda([P(40), P(45)], { asistencia: asis(20, 5) }), 'recu');
+});
+
+test('volver a cursar: nunca da por perdida la asistencia a quien todavía puede llegar', () => {
+  for (let total = 1; total <= 16; total++) for (let dictadas = 1; dictadas <= total; dictadas++) for (let fue = 0; fue <= dictadas; fue++) {
+    const puede = (fue + total - dictadas) * 100 >= 60 * total;
+    assert.equal(situacion([P(70), P(70)], { asistencia: asis(dictadas, fue, total) }).tipo, puede ? 'sigue' : 'perdida', `${fue} de ${dictadas}, total ${total}`);
+  }
+});
+
+test('volver a cursar: la Regu no arregla un laboratorio perdido', () => {
+  const s = situacion([P(60), P('falto'), L(40)], { lab: true });
+  assert.ok(s.tipo === 'perdida' && s.laboratorioDeNuevo && s.sinOpuesto != null && /no alcanza el laboratorio/.test(s.motivo));
+  assert.equal(situacion([P(60), P('falto'), L(80)], { lab: true, asistenciaLab: asis(5, 3) }).tipo, 'perdida');
+});
+
+test('volver a cursar: una práctica se puede regularizar (Art. 31), dos no', () => {
+  const una = situacion([P(70), P(70), L(80)], { lab: true, asistenciaLab: asis(5, 4) });
+  assert.ok(una.tipo === 'queda' && una.por === 'practica' && una.laboratorioDeNuevo && una.sinOpuesto != null);
+  const dos = situacion([P(70), P(70), L(80)], { lab: true, asistenciaLab: asis(5, 3) });
+  assert.ok(dos.tipo === 'perdida' && dos.laboratorioDeNuevo && !dos.motivo.includes('regularizar'));
+  // Escrita como porcentaje no se sabe cuántas prácticas son: no lo afirma.
+  const pct = asistenciaDePorcentaje(80);
+  assert.equal(faltasContadas(pct), null);
+  assert.equal(faltasContadas({ clases_dictadas: 5, clases_asistidas: 3, clases_totales: null, origen: 'contada' }), 2);
+  assert.equal(faltasContadas(null), null);
+  assert.equal(queda([P(70), P(70), L(80)], { lab: true, asistenciaLab: asis(1000, 800, 0), faltasLab: null }), 'practica');
 });
 
 test('volver a cursar: con el Recu aprobado, si el promedio general no llega a 50, también', () => {
   // 30 y 30 con Recu 60 → teoría 45; con laboratorio 60 da 52,5 y firma.
   assert.equal(situacion([P(30), P(30), Recu(60), L(60)], { lab: true }).tipo, 'sigue');
   const sinLab = situacion([P(30), P(30), Recu(60)]);
-  assert.ok(sinLab.tipo === 'perdida' && sinLab.motivo.includes('promedio general'));
+  assert.ok(sinLab.tipo === 'perdida' && /no alcanza el promedio general/.test(sinLab.motivo));
+  // Con el promedio bien y la asistencia todavía posible, no.
+  assert.equal(situacion([P(40), P(45), Recu(70)], { asistencia: asis(20, 10, 30) }).tipo, 'sigue');
 });
 
 test('volver a cursar: nunca se ofrece como perdida una firma que todavía se puede guardar', () => {

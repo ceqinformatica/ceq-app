@@ -18,10 +18,10 @@ import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, aEvaluacion, cargarFirmas, firmaConNotas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
-import { porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
+import { asistenciaPosible, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
 import { situacionDeFirma, type SituacionFirma } from '../../lib/volver-a-cursar';
 import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
-import { ASISTENCIA_SUPUESTA, asistenciaSinMarcar, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
+import { ASISTENCIA_SUPUESTA, asistenciaSinMarcar, faltasContadas, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { pendienteDelExamen } from '../../lib/como-te-fue';
 import { usarDatos } from '../../datos/usarDatos';
@@ -337,7 +337,7 @@ export default function DetalleMateria() {
         // Si la firma ya no se puede, se ofrece volver a cursar (Art. 45 y 7 c).
         const situacion = situacionDeFirma({
           estado: malla.estados.get(id)?.estado ?? 'pendiente', resultado: r, evaluaciones: f.evaluacionesDb,
-          recuperado: f.recuperado, semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
+          faltasLab: faltasContadas(f.asistenciaLab), semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
         });
         const sinMarcar: ('teoria' | 'laboratorio')[] = [];
         if (asistenciaSinMarcar(aAsistencia(f.asistencia))) sinMarcar.push('teoria');
@@ -357,7 +357,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (${[r.teoria.noAplica ? null : `teoría ${r.teoria.minimo} %`, r.laboratorio ? `laboratorio ${r.laboratorio.minimo} %` : null].filter(Boolean).join(', ')}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
-        setFirmaEstimada({ id, situacion, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: alcanza && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || !!a.noAplica || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
+        setFirmaEstimada({ id, situacion, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: alcanza && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => asistenciaPosible(a) && (a == null || !!a.noAplica || a.porcentaje != null)) });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -909,21 +909,16 @@ export default function DetalleMateria() {
           {(() => {
             const sit = firmaEstimada?.id === materia.id && !firmaEstimada.error ? firmaEstimada.situacion : null;
             if (!sit || sit.tipo === 'sigue' || evaluaciones?.id !== materia.id || !evaluaciones.lista || evaluaciones.desactualizada || desactualizado || sinConexion || asistenciaPendiente) return null;
-            const perdida = sit.tipo === 'perdida' ? sit : null;
             return (
               <Tarjeta estilo={{ marginTop: espacio.m }}>
-                <Text style={s.filaDetalle}>
-                  {perdida ? perdida.motivo : sit.tipo === 'queda' && sit.examen === 'regu'
-                    ? '¿Ya pasó la fecha de la Regu o no la vas a rendir? Podés marcar que volvés a cursar la materia.'
-                    : '¿Ya pasó la fecha del Recu o no lo vas a rendir? Podés marcar que volvés a cursar la materia.'}
-                </Text>
-                <Boton texto="Volver a cursar" variante={perdida ? 'secundario' : 'suave'} compacto icono="refresh-outline" onPress={() => setHojaRecursar(true)} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+                <Text style={s.filaDetalle}>{sit.tipo === 'perdida' ? sit.motivo : sit.texto}</Text>
+                <Boton texto="Volver a cursar" variante={sit.tipo === 'perdida' ? 'secundario' : 'suave'} compacto icono="refresh-outline" onPress={() => setHojaRecursar(true)} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
                 <Hoja visible={hojaRecursar} titulo="Volver a cursar" onCerrar={() => setHojaRecursar(false)}>
                   <VolverACursar
                     materiaId={materia.id}
                     conLaboratorio={usaLaboratorio(evaluaciones.lista, materia.tiene_laboratorio)}
-                    laboratorioDeNuevo={perdida?.laboratorioDeNuevo}
-                    sinOpuesto={perdida?.sinOpuesto}
+                    laboratorioDeNuevo={sit.laboratorioDeNuevo}
+                    sinOpuesto={sit.sinOpuesto}
                     anioPlan={malla?.plan?.anio}
                     enOpuesto={!!actual?.semestreOpuesto}
                     onHecho={() => {

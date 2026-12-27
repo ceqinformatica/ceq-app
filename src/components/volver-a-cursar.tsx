@@ -36,7 +36,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
   materiaId: string;
   /** La materia tiene laboratorio: si no, los textos no hablan de conservarlo. */
   conLaboratorio?: boolean;
-  /** El laboratorio está desaprobado: no hay promedio que conservar y se cursa de nuevo. */
+  /** El laboratorio está desaprobado o le faltan prácticas: no hay promedio que conservar y se cursa de nuevo. */
   laboratorioDeNuevo?: boolean;
   /** Por qué no puede tomar el semestre opuesto según lo que cargó (Art. 7 c). */
   sinOpuesto?: string | null;
@@ -100,7 +100,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
       <Opcion
         titulo="Semestre normal"
         texto={todoDeNuevo
-          ? `Cursás todo de nuevo, teoría y laboratorio${conAplazos ? ' (Art. 62)' : ', porque el laboratorio no está aprobado'}. Tus finales quedan en el historial.`
+          ? `Cursás todo de nuevo, teoría y laboratorio${conAplazos ? ' (Art. 62)' : ', porque el laboratorio no está completo o aprobado'}. Tus finales quedan en el historial.`
           : `Cursás la teoría de nuevo: parciales y asistencia.${conserva ? ' Tu laboratorio se conserva (Art. 45) y tus' : ' Tus'} finales quedan en el historial.`}
         elegida={modo === 'normal'}
         onPress={() => elegir('normal')}

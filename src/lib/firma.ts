@@ -88,6 +88,8 @@ export interface ResultadoFirma {
   faltaNotaLab?: boolean;
   /** Los parciales de teoría ya están todos cargados (o la materia no lleva). */
   teoriaCompleta?: boolean;
+  /** Se aplicó el Recu y el promedio general no llega al mínimo (Art. 46). */
+  pgInsuficiente?: boolean;
 }
 
 /** PG mínimo después del examen de recuperación (Art. 46). */
@@ -204,6 +206,10 @@ export function evaluarAsistencia(a: Asistencia | null | undefined, minimo: numb
   return { porcentaje, minimo, faltasDisponibles, semaforo };
 }
 
+/** Llega al mínimo de asistencia, o todavía puede llegar con las clases que quedan. */
+export const asistenciaPosible = (a: ResultadoAsistencia | null): boolean =>
+  a == null || !!a.noAplica || a.porcentaje == null || a.porcentaje >= a.minimo || (a.faltasDisponibles != null && a.faltasDisponibles >= 0);
+
 const ORDEN: Semaforo[] = ['rojo', 'amarillo', 'sin_datos', 'verde'];
 function peor(...s: Semaforo[]): Semaforo {
   return s.reduce((a, b) => (ORDEN.indexOf(b) < ORDEN.indexOf(a) ? b : a), 'verde' as Semaforo);
@@ -281,6 +287,7 @@ export function evaluarFirma(params: {
   const cumpleAsis = (a: ResultadoAsistencia | null) => a == null || !!a.noAplica || (a.porcentaje != null && a.porcentaje >= a.minimo);
   let firma = cumple(teoria) && cumple(laboratorio) && cumpleAsis(asistencia) && cumpleAsis(asistenciaLab);
   let sem = semaforo;
+  let pgInsuficiente = false;
   if (recuperado) {
     const t = teoria.actual;
     const l = laboratorio?.actual ?? null;
@@ -288,6 +295,7 @@ export function evaluarFirma(params: {
     const pg = teoria.noAplica ? l : t == null ? null : laboratorio ? (l == null ? null : t * (1 - wl) + l * wl) : t;
     if (pg == null || pg < ajustes().pgMinimoRecuperado) {
       firma = false;
+      pgInsuficiente = pg != null;
       sem = pg == null ? peor(sem, 'amarillo') : 'rojo';
     }
   }
@@ -302,7 +310,7 @@ export function evaluarFirma(params: {
 
   const teoriaCompleta = sinTeoria || (teoriaEvals.length > 0 && teoriaEvals.every((e) => e.rendida && porcentajeEvaluacion(e) != null));
   if (recuperado) teoria = { ...teoria, minimoReglamento: params.regla.minimoTeoria };
-  return { teoria, laboratorio, asistencia, asistenciaLab, semaforo: sem, firma, faltaNotaLab, teoriaCompleta };
+  return { teoria, laboratorio, asistencia, asistenciaLab, semaforo: sem, firma, faltaNotaLab, teoriaCompleta, pgInsuficiente };
 }
 
 /**

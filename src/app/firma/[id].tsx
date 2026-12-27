@@ -26,7 +26,7 @@ import { VolverACursar } from '../../components/volver-a-cursar';
 import { situacionDeFirma } from '../../lib/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
-import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, faltasContadas, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -122,7 +122,7 @@ export default function Parciales() {
   );
 
   // Ya no llega a la firma: puede volver a cursar (normal u opuesto, Art. 7 c). El mismo criterio que la ficha.
-  const situacion = situacionDeFirma({ estado: datos.estadoMateria, resultado: conNotas.r, evaluaciones: datos.evaluacionesDb, recuperado: datos.recuperado, semestreOpuesto: datos.semestreOpuesto });
+  const situacion = situacionDeFirma({ estado: datos.estadoMateria, resultado: conNotas.r, evaluaciones: datos.evaluacionesDb, faltasLab: faltasContadas(datos.asistenciaLab), semestreOpuesto: datos.semestreOpuesto });
 
   // Con la firma guardada: copia de cómo estaba todo antes del primer cambio (para Actualizar y Deshacer en la materia).
   const antesDeCambiar = async () => {
