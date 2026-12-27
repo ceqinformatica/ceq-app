@@ -204,7 +204,7 @@ const EXPRESIONES: [RegExp, string][] = [
   // "quiero ver mis notas", "saber qué me falta": lo que se pide es lo que sigue. "Ver el examen", "saber para rendir" y "qué tengo que saber", no.
   [new RegExp(` (?:necesito|quiero|kiero|quisiera|queria|me gustaria|ya quiero) (?:saber|ver|conocer|que me digas) ${NO_VER}`, 'g'), ' '],
   // "¿puedo ver mi examen?", "puedo ver mis exámenes": la hoja corregida, un trámite. "Puedo ver mis finales", los suyos.
-  [/ (?:puedo|podria|se puede) ver (?:el|la|mi|mis|un|los|las) (?:examen|examenes|parcial|parciales|prueba|pruebas|final) /g, ' requisito '],
+  [/ (?:puedo|podria|se puede) ver (?:el|la|mi|mis|un|los|las) (?:examen|examenes|parcial|parciales|prueba|pruebas|final) (?!de )/g, ' requisito '],
   [new RegExp(`(?:^| puedo| podria| para) (?:saber|ver|conocer) (?=(?:que|cual|cuales|cuantos|cuantas|cuanto|cuando|como|en que|a que|mis?|las?|los|el|lo) )${NO_VER}`, 'g'), ' '],
   [/ (saber|ver|decime|dime|fijate|sabes) si /g, ' '],
   [/ (?:por|x|a) (?:favor|fa) /g, ' '], [/ a ver /g, ' '],
@@ -226,11 +226,11 @@ const EXPRESIONES: [RegExp, string][] = [
   [/ cuando (?:es|son) las? proximas? mesas? /g, ' requisito '],
   // "¿hay finales en julio?", "los finales son en julio" preguntan por el calendario de la Facultad, no por los suyos.
   [/ (?:hay|ay|habra|va a haber) (?:algun |alguna |algunos |algunas )?(?:finales|final|examenes|examen|mesas?|parciales) (?=(?:en |este |el |proximo |durante )|$)/g, ' requisito '],
-  [/ (?:los )?(?:finales|examenes|parciales) (?:son|seran|empiezan|arrancan|terminan) /g, ' requisito '],
+  [/(?<! mis| tus) (?:los )?(?:finales|examenes|parciales) (?:son|seran|empiezan|arrancan|terminan) /g, ' requisito '],
   // En singular es el suyo; "los próximos finales" es el periodo de la Facultad.
   [/ (?:prox|proximo|siguiente) final /g, ' proximo examen '],
   // El final de las clases o del semestre no es un examen.
-  [/ (?:final|finales) (?:de |del )(?:las |los |este |esta |el |la )?(?:clases?|semestre|ano|periodo|cuatrimestre|curso|cursada|vacaciones) /g, ' requisito '],
+  [/ (?:el|al) final (?:de |del )(?:las |los |este |esta |el |la )?(?:clases?|semestre|ano|periodo|cuatrimestre|curso|cursada|vacaciones) /g, ' requisito '],
   // "cuántos días faltan para mi examen", "cuánto falta para el final": pide la fecha.
   [/ cuant[oa]s? (?:(?:dias|semanas|meses|tiempo) )?(?:me )?(?:falta|faltan|queda|quedan) para (?:el|mi) (?:proximo )?(?:examen|final|parcial) /g, ' cuando mi examen '],
   [/ que (?:dias?|fechas?) /g, ' cuando '], [/ en (?:que momento|cuantos dias|cuanto tiempo) /g, ' cuando '], [/ a que hora /g, ' que hora '],

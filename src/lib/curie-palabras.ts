@@ -124,3 +124,23 @@ vencia vencidas vencido vencidos venda vende venden vendera vendes vendi vendida
 vienes viese vigas vigentes vimos vince vine vinicio vinimos visito viste vistio vistos vivencia vivencias viviente vocacion vocaciones voces votas vuelas vuelos vuelta wanda yacen yago yates yema yenes yoda yodo yunque
 zorros zurdos
 `.trim().split(/\s+/));
+
+/** Lo mismo, solo para corregir preguntas de reglamento (curie-tecleo.ts): palabras de nombres de materias, palabras con ñ, poco frecuentes y apellidos. */
+export const PALABRAS_DEL_TECLEO = new Set(`
+abandonare acopiar acuñado acuñar adular afianzada afianzado afirmada afirmara afirmas agradado agravadas agravados agregale agregame agregarlo agrietado alegada allanada allegada allegar alojarme amaga anillado anotara
+anotarte anotes antas anudado anulara anularlo apilado aplaca aplacado aplanada aplazados aplazando aprobaran aprobarlas aprobarlos aprobas aprobase arrasados arrepentire atareada atareado atener atiene atienen atrapara
+atrasando atrasar ausenta auxilia auxiliado avale avalen avisale avisare avisto axilar añada añadan añado añorar cabes cabre calcificacion calculadores calculara calculas calculen cambiad cambiame cambiaras cambiate
+canicula cantame cantaste categoriza cerritos certificando certificaron cesada cesando ceses clamado computar contase contate convalida convicta convidar coordinaron copito copra corneo corred correlativo correlativos
+corriamos cortejos coses cosos costeo coñas coño crecidos cuidarlas culminada culmine curadas curara curarla curarlas curricula cursados cursaron cursas curvada curvadas cuña cuñado cuñas decantar decoraban defeccion
+desaprobado desaprobo desarticulacion desbloqueados desbloquee desisti desistido despides destrabar docilidad documente dueñas dueño dueños egresa egresadas egresan egresaron elevarla empezad empezase empeñar emplazar
+enfermes entregare entregase entregate enunciar erigen escale escaño escrutar españ españa estaño estresar estuarios estudiare exclamar exiges exigi eximia eximio exonerada extemporaneo extensor facultados facultar
+faltarte faltase fechar fiarme firmare firmase firpo foreros forjadas formulamos formulara fortificados germinan grasas gravas homologa homologada homologas homologia ilicitud imite ingresas inscribira inscribiran
+intentad intentais invalidacion invalidan jorobada justificara justificarla justificas justificativa justificativos lavarlas lectivas legada legajos legar llamador llamaras llegarias llegarme llegarte llenada llenarlas
+mapes matera matricial matriculada matricularon matriculo mejorate minimal modula montarme mostrale mostrase motas motilidad muestral necesitase normar ofendidas olfativa pagame panificacion papeleos pasale pasarias
+pasee pasma pastan perceptor perceptores perdiamos perentoria permitid permitis petrificados piñata plagios plegada plegar posas practicara precia presentate presentir prevenga procesara proferir programe promocionada
+promocionara promocione prorrogo provisor proyecte proyectos pruebala puños quejaria quemaran quepo queseria quiebro raptar reafirme rebosar recaba reces recibiese recibirle reclamara reclamas reclames recordarlas
+recubrir recuperare recuperase redime regañar reglamente regresados regresarme regulariza regularizada regularizado rehusar remora remplaza remunerar rencilla rendijas rendire rendiria rendis renunciare reprobados
+reprobando reprochado reprueban requisar resaltados restaban restaron restas resultare resultase retirare retirase retirate retrae reusar revelamos revisare revisora reñida reñidas reñir rotativas saltaria saltaste
+sancionen segregado signatura solicitas soño subid surcar suspendi suspendia suspendo suspensos tallando tasaciones telefoneo tendente terminarlas terminarlos teñida timar titule tiñe tiñen tolerancias tomaras tomarias
+tomarles tomatela tramitada tramitara tramiten transmito trasladarte trencito tuesta uñas vados varga venciera vendar vendere vibre videncia vigencias vivencial viñales yacer yesos ñora
+`.trim().split(/\s+/));

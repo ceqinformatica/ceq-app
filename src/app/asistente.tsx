@@ -275,7 +275,7 @@ export default function Asistente() {
         const texto = entendi + (esNoEncontrado(r.respuesta) ? sinRespuesta(contextual, r.respuesta) : r.respuesta);
         await resp({ texto: sinDatos ? `${texto}\n\nNo pude leer tus materias ahora, así que respondí en general.` : texto, fuentes: r.fuentes, automatica: true, conDatos: contexto != null });
       } else {
-        await resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
+        await resp({ texto: entendi + 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
       }
     } catch (err) {
       if (gen === generacion.current) setTexto((t) => t || limpia);

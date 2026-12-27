@@ -279,3 +279,9 @@ test('nada de lo que se escriba rompe ni tarda', () => {
   for (let i = 0; i < 50; i++) entender('xq no me dejam rendr la matreia q firmwe el semeztre pasadp cn el profw nuevp');
   assert.ok(performance.now() - t < 2000);
 });
+
+test('"mis finales son en julio" y "los finales de este semestre me faltan" siguen siendo de la persona', () => {
+  assert.deepEqual(entender('que finales de este semestre me faltan'), { tipo: 'finales_pendientes' });
+  assert.deepEqual(entender('mis finales son en julio'), { tipo: 'proximo_examen' });
+  assert.deepEqual(entender('puedo ver mis parciales de esta semana'), { tipo: 'proximo_examen' });
+});

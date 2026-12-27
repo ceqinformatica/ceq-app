@@ -1,6 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { limpiarRespuesta, leerRespuesta, MAX_PREGUNTA } from '../asistente.ts';
 import { corregirPregunta, paraBuscar, prepararConsulta, sinRespuesta, temasDe } from '../curie-tecleo.ts';
 
@@ -74,8 +75,81 @@ test('una regla que empieza con "no" y una respuesta a medias se dejan como est�
     'Pedilo en Secretaría Académica [2]. Eso no figura en los textos cargados, confirmalo en Secretaría Académica.',
     'El reglamento no permite usar el celular en el examen [1].',
   ]) assert.equal(limpiarRespuesta(t), t);
-  assert.equal(limpiarRespuesta('El título se pide al egresar [1]. Los textos cargados no dicen cuánto tarda. Eso no figura en los textos cargados, confirmalo en Secretaría Académica.'),
-    'El título se pide al egresar [1]. Los textos cargados no dicen cuánto tarda.');
+  assert.equal(limpiarRespuesta('El título se pide al egresar [1]. Los textos cargados no mencionan cuánto tarda. Eso no figura en los textos cargados, confirmalo en Secretaría Académica.'),
+    'El título se pide al egresar [1]. Los textos cargados no mencionan cuánto tarda.');
+});
+
+test('lo que el reglamento niega es una respuesta, no un "no encontré"', () => {
+  for (const t of [
+    'En el reglamento no hay justificativo para faltar a un final [1]. Si no vas, perdés el derecho [1].',
+    'El reglamento no incluye los sábados como días hábiles [1]. Se cuentan de lunes a viernes [1].',
+    'El reglamento no indica un límite de veces para rendir [1]. Hay tres convocatorias por semestre [2].',
+    'El reglamento no dice que haya que justificar la primera falta [1]. Podés faltar a un parcial [1].',
+    'En los textos no hay un plazo fijo para pedir el título [1]. Se pide al egresar [1].',
+    'En la guía no figura un costo para este trámite [1]. Llevá tu cédula [1].',
+  ]) {
+    assert.equal(limpiarRespuesta(t, 'una pregunta'), t);
+    const r = leerRespuesta({ estado: 'ok', modo: 'ia', respuesta: t, fuentes: [{ n: 1, titulo: 'Reglamento', url: null, texto: 'x' }] });
+    assert.ok(r && r.estado === 'ok' && r.respuesta === t && r.fuentes.length === 1);
+  }
+  // Dice que falta un dato, pero lo que sigue habla de lo que se preguntó: queda entera.
+  const util = 'No encontré el costo del carnet en los textos cargados [2]. El carnet de biblioteca se pide con tu cédula [2].';
+  assert.equal(limpiarRespuesta(util, 'cuanto cuesta el carnet'), util);
+});
+
+const linea = (l: string) => { const fin = l.indexOf('|', Math.max(0, l.indexOf(')'))); return l.slice(fin + 1).split('|'); };
+const banco = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8').split('\n').filter((l) => l && !l.startsWith('#')).map(linea);
+
+test('los nombres de todas las materias quedan como se escribieron, con tilde o sin tilde', () => {
+  const carpeta = new URL('../../../supabase/datos-fcq/', import.meta.url);
+  let n = 0;
+  for (const f of readdirSync(carpeta).filter((x) => /^[A-Z]+-20\d\d\.json$/.test(x))) {
+    const p = JSON.parse(readFileSync(new URL(f, carpeta), 'utf8')) as { materias: [unknown, string][]; optativas?: { materias?: [unknown, string][] } };
+    for (const [, nombre] of [...p.materias, ...(p.optativas?.materias ?? [])]) {
+      for (const t of [nombre.toLowerCase(), nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')]) { n++; assert.equal(bien(`que necesito para cursar ${t}`), `que necesito para cursar ${t}`); }
+    }
+  }
+  assert.ok(n > 1000);
+});
+
+test('palabras con ñ, poco frecuentes y apellidos en minúscula no se tocan', () => {
+  for (const p of ['me corté las uñas', 'el dueño de la cantina', 'mi cuñado estudia aca', 'puedo atrasar una materia', 'puedo rehusar la nota', 'soy promocionada', 'la profe varga', 'el profe firpo', 'como me matriculo', 'estoy matriculada', 'el laboratorio tiene computadoras']) assert.deepEqual(corregirPregunta(p), { texto: p, cambio: false }, p);
+});
+
+test('lo que se escribe así en un chat se entiende', () => {
+  assert.equal(bien('ke pasa si falto'), 'que pasa si falto');
+  assert.equal(bien('qe necesito pa rendir'), 'que necesito para rendir');
+  assert.equal(bien('ai clases mañana'), 'hay clases mañana');
+  assert.equal(bien('voy a in final'), 'voy a un final');
+  for (const p of ['ya di el final', 'tp de fisica', 'tu ex me dijo', 'es de la una']) assert.equal(bien(p), p);
+});
+
+test('nunca viaja una pregunta más larga que lo que acepta el servidor, tampoco después de corregirla', () => {
+  const larga = 'pa ke '.repeat(82).trim() + ' fnal';
+  assert.ok(larga.length <= MAX_PREGUNTA && corregirPregunta(larga).texto.length > MAX_PREGUNTA);
+  assert.deepEqual(prepararConsulta(larga, larga), { consulta: larga, entendi: '' });
+  for (const [p] of [...banco('curie-preguntas.txt'), ...banco('curie-preguntas-mal.txt')]) for (const n of [1, 6, 12]) {
+    const t = `${p} `.repeat(n).trim().slice(0, MAX_PREGUNTA);
+    assert.ok(prepararConsulta(t, t).consulta.length <= MAX_PREGUNTA);
+  }
+});
+
+test('las 220 preguntas de estudiantes no se cambian, y más de la mitad de las 188 mal escritas quedan idénticas a la original', () => {
+  const bienes = banco('curie-preguntas.txt'), males = banco('curie-preguntas-mal.txt');
+  assert.equal(bienes.length, 220);
+  assert.equal(males.length, 188);
+  for (const [p] of bienes) assert.equal(bien(p), p);
+  const igual = (a: string, b: string) => a.normalize('NFD').replace(/[\u0300-\u036f]/g, '') === b.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const arregladas = males.filter(([mal, original]) => igual(bien(mal), original)).length;
+  assert.ok(arregladas >= 110, `se arreglaron ${arregladas} de 188`);
+});
+
+test('una pregunta que no es de reglamento no suma temas ni dice que está en los reglamentos', () => {
+  for (const p of ['el agua es gratis', 'hay wifi gratis en la facultad', 'perdi el celular en la mesa', 'me olvide la mochila en el examen', 'venden papel en la cantina', 'donde retiro mi recibo', 'vendo libros de quimica', 'tengo que firmar la lista', 'firmar el convenio de pasantia', 'llego tarde a la fiesta', 'quien juega la final']) {
+    assert.deepEqual(temasDe(p), [], p);
+    assert.equal(sinRespuesta(p, 'general'), 'general', p);
+  }
+  assert.match(temasDe('no llego a pagar la cuota antes del final')[0], /pago de aranceles/);
 });
 
 test('de un tema que sí está cargado no dice que no hay nada', () => {

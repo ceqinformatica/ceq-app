@@ -1,0 +1,226 @@
+# Preguntas de estudiantes y el texto que las contesta: "artículo o trámite|pregunta". Las usan curie-tecleo.test.ts y scripts/medir-curie.mjs.
+# tanda a
+Art. 51|Que pasa si falto a un final?
+Art. 51|no pude ir al final, que hago
+Art. 51|puedo justificar mi falta a un final
+Art. 51|me enferme el dia del examen final
+Art. 40|cuantas veces puedo faltar a un parcial
+Art. 41|que pasa si no voy a un parcial
+Art. 41|cuando se rinde la regularizacion
+Art. 46|quienes pueden dar el recuperatorio
+Art. 46|que nota necesito en el recu
+Art. 46|que pasa si falto al recuperatorio
+Art. 43|que necesito para tener la firma
+Art. 43|cuanto de asistencia necesito
+Art. 43|que necesito para rendir el final
+Art. (49|50)|cuanto dura la firma
+Art. (49|50)|cuando vence mi firma
+Art. 45|que pasa si no saco la firma
+Art. 62|que pasa si me aplazo tres veces
+Art. 62|cuantas veces puedo rendir un final
+Art. 52|cuantos llamados hay por semestre
+Art. 52|cuantas fechas de final hay
+Art. 58|con que nota apruebo
+Art. (57|58)|como se calcula la nota final
+Art. 58|que porcentaje es un 3
+Art. 59|como pido revision de mi examen
+Art. 59|hasta cuando puedo reclamar la nota del final
+Art. 38|cuanto tardan en entregar las notas del parcial
+Art. 42|puedo usar el celular en el examen
+Art. (42|63)|que pasa si me copio en un examen
+Art. 32|que pasa si llego tarde a clase
+Art. 31|que pasa si falto a un laboratorio
+Art. (47|48)|puedo mejorar mi promedio de parciales
+Art. 65|puedo pedir que otro profe me tome el examen
+Art. 35|cuantos parciales hay por materia
+trámites: Matriculación e insc|como me inscribo a las materias
+trámites: Inscripción a exámenes finales|como me anoto para un final
+trámites: Desmatricularte|como me doy de baja de una materia
+trámites: Desmatricularte|como me desmatriculo
+trámites: Homologación|puedo homologar una materia de otra carrera
+trámites: Convalidación|vengo de otra universidad, me reconocen las materias
+trámites: Mesa examinadora|como pido una mesa especial
+trámites: Título|como saco mi titulo
+trámites: Carnet de biblioteca|como saco el carnet de la biblioteca
+(trámites: Exoneración|Arancel Cero)|como hago para no pagar la cuota
+(trámites: Exoneración|Beca)|hay becas
+trámites: Certificado de estudios|como pido mi certificado de notas
+trámites: Constancia|necesito una constancia de alumno regular
+trámites: Cambio de carrera|como me cambio de carrera
+trámites: Matriculación simult|puedo hacer dos carreras a la vez
+trámites: Correo inst|como consigo el correo de la facu
+# tanda b
+Art. 51|que pasa si no me presento a rendir
+Art. 51|falte al final, pierdo la oportunidad?
+Art. 51|sirve un certificado medico para el final
+Art. 40|falte a dos parciales, que hago
+Art. 41|falte a un parcial, como lo recupero
+Art. 41|hasta que hora me puedo inscribir a la regu
+Art. 46|para que sirve el recuperatorio
+Art. 46|tengo 40 de promedio, puedo recuperar
+Art. 43|con cuanto firmo una materia
+Art. 43|que promedio necesito para firmar
+Art. 43|cuantas faltas puedo tener a clase
+Art. (49|50)|hasta cuando me sirve la firma
+Art. (49|50)|cuantos semestres vale la habilitacion
+Art. 45|no firme la materia, tengo que cursar de nuevo?
+Art. 45|si recurso tengo que hacer otra vez el laboratorio
+Art. 62|tengo tres aplazos, que hago
+Art. 62|me bocharon tres veces en el final
+Art. 52|cuantas oportunidades tengo para rendir
+Art. 58|cual es la escala de notas
+Art. 58|con cuanto se aprueba una materia
+Art. 57|cuanto vale el final en la nota
+Art. 59|quiero ver mi examen corregido
+Art. 59|no estoy de acuerdo con mi nota
+Art. 57|cuando salen las notas del final
+Art. 42|se puede usar calculadora en el parcial
+Art. (42|63)|me encontraron con un machete
+Art. 32|cuanto esperan al profe si llega tarde
+Art. 31|falte a una practica, la puedo recuperar
+Art. (47|48)|quiero subir mi promedio
+Art. (65|66)|el profe me tiene bronca, puedo cambiar de mesa
+trámites: Matriculación e insc|hasta cuando me puedo matricular
+trámites: Inscripción a exámenes finales|hasta cuando me anoto al final
+trámites: Desmatricularte|quiero dejar una materia
+trámites: Homologación|me sirve la materia que aprobe en otra carrera
+trámites: Convalidación|quiero convalidar materias
+trámites: Mesa examinadora|puedo rendir en el semestre opuesto
+trámites: Título|que necesito para recibir el diploma
+trámites: Carnet de biblioteca|como retiro libros
+(trámites: Exoneración|Arancel Cero|Beca)|no tengo plata para pagar la matricula
+trámites: Certificado de estudios|donde pido mi historial de notas
+trámites: Constancia|me piden un papel que diga que estudio aca
+trámites: Cambio de carrera|quiero pasarme a farmacia
+trámites: Cambio de plan|como me paso al plan nuevo
+trámites: Agregar|quiero sumar una materia mas
+trámites: Ayudante|como hago para ser ayudante
+trámites: Justificar|tengo que justificar una falta a clases
+trámites: Cambio de horario|me chocan dos finales el mismo dia
+# tanda c (no se usó para armar los temas en su primera medición)
+Art. 51|se me paso la fecha del final, que hago ahora
+Art. 51|que consecuencia tiene faltar al examen
+Art. 51|tengo certificado medico, me toman otro dia el final?
+Art. 40|puedo faltar a los dos parciales
+Art. 41|no rendi el parcial porque estaba enferma
+Art. 41|si no rindo un parcial me ponen cero
+Art. 46|saque 35 en promedio puedo ir al recu
+Art. 46|el recuperatorio reemplaza la nota mas baja
+Art. 43|requisitos para poder rendir final
+Art. 43|que porcentaje de asistencia piden
+Art. 43|si debo cuotas puedo rendir
+Art. (49|50)|tengo la firma de hace un año, todavia sirve
+Art. 45|quede libre, que pasa
+Art. 62|desaprobe el final tres veces
+Art. 62|cuando tengo que recursar una materia
+Art. 52|cuantas mesas de final hay
+Art. 52|quienes toman el examen final
+Art. 58|con 60 apruebo?
+Art. 58|72 por ciento que nota es
+Art. 57|como se saca el promedio final con los parciales
+Art. 59|creo que me corrigieron mal el examen
+Art. 38|el profe no entrega las notas del parcial
+Art. 42|me pueden sacar el examen por el telefono
+Art. 63|que sancion hay por plagio
+Art. 32|cuantos minutos de tolerancia hay
+Art. 31|perdi un laboratorio, se puede reponer
+Art. 47|como renuncio a mi promedio
+Art. 65|como recuso a un profesor
+Art. 55|puedo irme del examen sin entregar
+Art. 68|quien me ayuda a presentar una nota al consejo
+trámites: Matriculación e insc|que papeles piden para matricularse
+trámites: Inscripción a exámenes finales|donde me inscribo para rendir
+trámites: Desmatricularte|hasta cuando puedo dar de baja una materia
+trámites: Homologación|como homologo materias
+trámites: Convalidación|estudie en otra facultad y quiero pasar mis materias
+trámites: Mesa examinadora|quiero que abran una mesa extraordinaria
+trámites: Título|cuanto tarda el titulo
+trámites: Carnet de biblioteca|puedo llevarme libros a mi casa
+(trámites: Exoneración|Arancel Cero)|como es la gratuidad
+trámites: Beca|como pido la beca del rectorado
+trámites: Certificado de estudios|necesito mi analitico
+trámites: Constancia|como pido una constancia de estudiante
+trámites: Cambio de carrera|se puede cambiar de carrera
+trámites: Matriculación simult|estoy en quimica industrial y quiero hacer farmacia tambien
+trámites: Correo inst|no puedo entrar al mail de la facultad
+trámites: Justificar|falte a clase por enfermedad como justifico
+trámites: Programas|necesito el programa de una materia
+trámites: Prórroga|deje la carrera hace años, puedo volver
+# tanda d (no se usó para armar los temas en su primera medición)
+Art. 51|no llegue al final por el paro de colectivos
+Art. 51|que pasa cuando uno no se presenta a la mesa
+Art. 40|ya falte a un parcial, puedo faltar a otro
+Art. 41|cuando recupero el parcial que perdi
+Art. 46|con cuanto apruebo el recuperatorio
+Art. 46|con 28 de promedio me dejan dar recuperatorio
+Art. 43|como consigo la firma de una materia
+Art. 43|me falta una practica de laboratorio, puedo rendir igual
+Art. (49|50)|cuanto tiempo tengo para rendir despues de firmar
+Art. 45|si pierdo la firma pierdo tambien el laboratorio
+Art. 62|a la tercera que repruebo que pasa
+Art. 58|cual es la nota minima para pasar
+Art. 58|un 85 que calificacion es
+Art. 57|cuanto pesan los parciales en la nota final
+Art. 59|cuantos dias tengo para pedir la revision
+Art. 38|en cuantos dias entregan los resultados del parcial
+Art. 42|puedo tener la notebook en el examen
+Art. (42|63)|que hacen si te agarran copiando
+Art. 32|llueve, puedo llegar mas tarde al laboratorio
+Art. (47|48)|quiero volver a cursar para tener mejor promedio
+Art. 65|que hago si un profe del tribunal es mi pariente
+Art. 55|si empiezo el examen puedo arrepentirme
+Art. 34|el examen puede ser oral
+Art. 70|como pido reconsideracion de una resolucion
+trámites: Matriculación e insc|cuando es la matriculacion
+trámites: Desmatricularte|me quiero salir de una materia
+trámites: Homologación|que materias me homologan si me cambio
+trámites: Traslado desde otra|quiero pasarme de la catolica a la una
+trámites: Mesa examinadora|como hago para rendir una materia que no es de este semestre
+trámites: Título|ya termine, como tramito el titulo
+trámites: Carnet de biblioteca|cuanto cuesta el carnet
+trámites: Certificado de estudios|cuanto sale el certificado de estudios
+trámites: Constancia|constancia para el trabajo
+trámites: Cambio de plan|me conviene cambiar al plan 2026
+trámites: Agregar|puedo agregar otra materia despues de matricularme
+trámites: Ayudante|que piden para ser auxiliar de catedra
+trámites: Verificación de firma|como verifico que me salio la firma
+trámites: Pago de aranceles|como pago la cuota
+trámites: Constancia de antecedentes|certificado de conducta
+trámites: Fotocopia|necesito copia de mis documentos
+# tanda e (no se usó para armar los temas en su primera medición)
+Art. 51|me dormi y no rendi el final
+Art. 51|falte al examen final con justificativo
+Art. 40|cuantas inasistencias a parciales se permiten
+Art. 41|donde me anoto para regularizar un parcial
+Art. 46|cuando se rinde el recuperatorio
+Art. 46|hay que haber dado todos los parciales para el recu
+Art. 43|falto mucho a clases, puedo perder el derecho a final
+Art. 43|con que promedio se habilita el final
+Art. (49|50)|la firma del semestre pasado sigue valiendo
+Art. 45|no llegue al promedio, que hago
+Art. 62|cuantos aplazos se permiten
+Art. 52|cuantas convocatorias de finales hay
+Art. 58|que nota es un 65
+Art. 57|el final vale mas que los parciales
+Art. 59|quiero reclamar la correccion de mi final
+Art. 38|cuanto pueden demorar las notas de un parcial
+Art. 42|puedo llevar calculadora al final
+Art. (42|63)|que castigo hay por hacer trampa
+Art. 32|hasta que hora puedo entrar a clase
+Art. (47|48)|puedo renunciar dos veces al promedio
+Art. (65|66)|no quiero que ese profesor me evalue
+trámites: Matriculación e insc|como es la inscripcion a materias
+trámites: Desmatricularte|como abandono una materia
+trámites: Homologación|puedo homologar materias
+trámites: Mesa examinadora|pedir mesa en semestre opuesto
+trámites: Título|que hago para recibir mi titulo
+trámites: Carnet de biblioteca|perdi mi carnet de biblioteca
+trámites: Certificado de estudios|certificado de notas
+trámites: Constancia|constancia de que soy alumno
+trámites: Cambio de carrera|quiero cambiarme a nutricion
+trámites: Agregar|me olvide de una materia en la matricula, la puedo agregar
+trámites: Beca|quien da las becas
+trámites: Correo inst|como activo mi cuenta una.py
+trámites: Prórroga|se me vencio el plazo para terminar la carrera
+trámites: Renunciar|quiero renunciar al promedio de una materia
+trámites: Pago de aranceles|donde se pagan los aranceles

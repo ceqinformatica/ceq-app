@@ -47,22 +47,32 @@ export const esNoEncontrado = (respuesta: string | null): boolean => /^No encont
 
 const NO_ENCONTRADO = 'No encontré eso en los reglamentos cargados. Consultalo en Secretaría Académica o escribile al CEQ.';
 const TEXTOS = '(?:reglamentos?|textos?|pasajes?|documentos?|guía|fuentes?)';
-/** "No encontré información sobre… en los reglamentos", "Los textos no mencionan…". "No hay justificativo válido" es una regla, no un "no encontré". */
+/**
+ * La IA dice que no lo encontró: "No encontré información sobre…", "No hay información de… en los textos", "Los textos cargados no
+ * mencionan…". Lo que el reglamento niega es una respuesta: "En el reglamento no hay justificativo", "El reglamento no indica un límite".
+ */
 const SIN_RESPUESTA = [
   new RegExp(`^(?:lo siento,? |perdón,? )?no (?:encontré|encuentro|hallé|pude encontrar|logré encontrar) .*\\b${TEXTOS}\\b`, 'i'),
-  new RegExp(`^(?:lo siento,? |perdón,? )?no (?:hay|tengo|figura|aparece|existe)\\w* (?:ninguna |nada de )?(?:información|datos|detalles|referencias?|nada|eso)\\b.*\\b${TEXTOS}\\b`, 'i'),
-  new RegExp(`^(?:los|las|el|la|en los|en las|en el|en la) (?:\\w+ )?${TEXTOS}\\b(?: \\w+){0,3} no (?:se )?(?:mencionan?|dicen?|incluyen?|contienen?|especifican?|aclaran?|indican?|hablan?|figura|aparece|hay|encontré)\\b`, 'i'),
+  new RegExp(`^(?:lo siento,? |perdón,? )?no (?:hay|tengo|figura|aparece|existe) (?:ninguna? )?(?:información|datos|detalles|referencias?)\\b.*\\b${TEXTOS}\\b`, 'i'),
+  /^(?:en )?los (?:textos|pasajes|documentos)(?: cargados| oficiales| disponibles)? no (?:mencionan|(?:contienen|traen|tienen|incluyen) (?:ninguna? )?(?:información|datos|detalles|referencias?)) /i,
 ];
 const CIERRE_REPETIDO = /\s*Eso no figura en los textos cargados, confirmalo en Secretaría Académica\.?\s*$/i;
+/** Palabras que no dicen de qué se habla: están en cualquier respuesta. */
+const DE_CUALQUIERA = /^(?:sobre|para|como|cuando|cuant|donde|desde|hasta|tiene|puede|puedo|debe|hacer|haces|segun|menci|solo|reg?lam|texto|carga|infor|encon|docum|pasaj|figur|secre|acade|consu|confi|estud|carre|facul|parte|sucede|suced|pasa|tema|temas|dice|esta|este|esos|tambi|algun|otra|otro|pode|tene|todo|toda|cada|mism|nece|quier|quien|cual|caso|person)/;
+const raices = (t: string) => new Set((t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]{4,}/g) ?? []).filter((p) => !DE_CUALQUIERA.test(p)).map((p) => p.slice(0, 5)));
 
 /**
- * Si la IA arranca diciendo que no lo encontró, se dice eso una sola vez: lo que sigue son artículos de otra cosa. Si el "no
- * figura" ya está dicho en el medio, se saca el cierre que lo repite. "No lo encontré, pero…" se deja: después viene algo útil.
+ * Si la IA arranca diciendo que no lo encontró y lo que sigue es de otra cosa, se dice eso una sola vez. Si lo que sigue habla de lo
+ * que se preguntó, la respuesta queda entera. Si el "no figura" ya está dicho en el medio, se saca el cierre que lo repite.
  */
-export function limpiarRespuesta(respuesta: string): string {
+export function limpiarRespuesta(respuesta: string, pregunta = ''): string {
   const oraciones = respuesta.split(/(?<=[.!?](?:\s*\[[\d,;y ]+\]\.?)*)\s+(?=[\p{Lu}¿¡])|\n+/u).map((x) => x.trim()).filter(Boolean);
   const dice = (o: string) => { const t = o.replace(/\s*\[[\d,;y ]+\]/g, ''); return SIN_RESPUESTA.some((r) => r.test(t)) && !/\b(?:pero|aunque|sin embargo|sí)\b/i.test(t); };
-  if (oraciones[0] && dice(oraciones[0])) return NO_ENCONTRADO;
+  if (oraciones[0] && dice(oraciones[0])) {
+    const pedido = raices(`${pregunta} ${oraciones[0]}`);
+    const resto = raices(oraciones.slice(1).join(' ').replace(CIERRE_REPETIDO, ''));
+    if (![...resto].some((p) => pedido.has(p))) return NO_ENCONTRADO;
+  }
   return CIERRE_REPETIDO.test(respuesta) && oraciones.slice(0, -1).some(dice) ? respuesta.replace(CIERRE_REPETIDO, '') : respuesta;
 }
 
@@ -116,7 +126,7 @@ export function validarAjustesAsistente(f: FormularioAjustesAsistente): { error:
 }
 
 /** Reconoce lo que devuelve la función aunque venga incompleto o de una versión vieja. */
-export function leerRespuesta(crudo: unknown): RespuestaAsistente | null {
+export function leerRespuesta(crudo: unknown, pregunta = ''): RespuestaAsistente | null {
   if (!crudo || typeof crudo !== 'object') return null;
   const c = crudo as Record<string, unknown>;
   const fuentes: FuenteAsistente[] = Array.isArray(c.fuentes)
@@ -128,7 +138,7 @@ export function leerRespuesta(crudo: unknown): RespuestaAsistente | null {
       })
     : [];
   if (c.estado === 'ok') {
-    const respuesta = typeof c.respuesta === 'string' && c.respuesta.trim() ? limpiarRespuesta(c.respuesta.trim()) : null;
+    const respuesta = typeof c.respuesta === 'string' && c.respuesta.trim() ? limpiarRespuesta(c.respuesta.trim(), pregunta) : null;
     return { estado: 'ok', modo: respuesta && c.modo === 'ia' ? 'ia' : 'extractos', respuesta, fuentes: esNoEncontrado(respuesta) ? [] : fuentes };
   }
   if (c.estado === 'sin_resultados' || c.estado === 'desactivado' || c.estado === 'limite_usuario' || c.estado === 'limite_total') {

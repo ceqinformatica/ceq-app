@@ -12,20 +12,43 @@ import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { corregir, errores, IDEAS, sinTildes, topeNombre } from '../src/lib/curie-entender.ts';
 import { corregirPregunta } from '../src/lib/curie-tecleo.ts';
-import { PALABRAS_REALES } from '../src/lib/curie-palabras.ts';
+import { PALABRAS_DEL_TECLEO, PALABRAS_REALES } from '../src/lib/curie-palabras.ts';
 
 /** Frecuencia mínima (escala Zipf de wordfreq). Más bajo suma palabras raras y también errores de tipeo. */
 const MINIMO = 2.5;
 /** Errores de tipeo tan comunes que wordfreq los cuenta como palabras: se tienen que corregir. Revisadas a mano una por una. */
 const SON_ERRORES = new Set('agora alquien bein conciente cuado cundo depues desarollo devo empeza empieze empiezen entoces entonce essa esso estoi firm guien hize jajaj jajja norm ocaciones pasao poque present program qual quando quen quier samana special teni tien tine tinen todxs vien'.split(' '));
 
+/** Palabras que existen pero son poco frecuentes: debajo de MINIMO hay tantas como errores de tipeo ("tanbien"), así que se eligieron a mano. */
+const POCO_FRECUENTES = `
+abandonare acopiar acuñar aclamado adular afianzada afianzado afirmada afirmara afirmas agradado agravadas agravados agregale agregame agregarlo agrietado alegada allanada allegada allegar alojarme amaga anillado anotara anotarte anotes antas anudado
+anulara anularlo aplaca aplacado aplanada aplazados aplazando apilado aprobaran aprobarlas aprobarlos aprobase aprobas arrasados arrepentire atareada atareado atenerse atener atiene atienen atracado atrapara atrasando atrasar ausenta auxiliado auxilia auxiliares avale avalen avisale avisare avisto axilar
+bajarla cabes cabre cambiaras cambiate cambiame cambiad calcificacion calculadores calculara calculas calculen canicula cantaste cantame categoriza certificando certificaron cerritos ceses cesando cesada clamado clausula computar contase contate convalida convidar convicta copito coordinaron copra corneo corred correlativo correlativos corriamos cortejos coses costeo crecidos culmine culminada
+curadas curara curarla curarlas curricula cursados cursaron cursas curvada curvadas cuidarlas cosos decantar decoraban defeccion desaprobado desaprobo desarticulacion desbloquee desbloqueados desistido desisti destrabar despides digas docilidad documente elevarla emplazar empezad empezase enfermes entregare entregase entregate enunciar egresa egresadas egresan egresaron erigen
+escale escrutar estresar estudiare estuarios exclamar exigi exiges eximia eximio exonerada extemporaneo extensor facultar facultados faltarte faltase fechar fiarme firmare firmase firmante foreros forjadas formulamos formulara fortificados germinan gravas homologa homologada homologas homologia
+ilicitud imite ingresas inscribira inscribiran invalidan invalidacion inscriban intentad intentais jorobada justificara justificarla justificas justificativa justificativos lavarlas lectivas legada legajos legar llamador llamaras llegarias llegarme llegarte llenada llenarlas mapes marinos matricial matriculada matricularon matriculo matera mejorate minimal modula montarme
+mostrase mostrale motas motilidad muestral muestreo necesitase normar notar obligado ofendidas olfativa pagame panificacion papeleos pasale pasarias pasee pasma pastan perceptor perceptores perentoria permitis permitid perdiamos petrificados plagios plegada plegar posas practicara precia presentate presentir prevenga procesara proferir profesorado programe promocionada promocionado promocione promocionara prorrogo pruebala provisor proyecte
+queseria quejaria quemaran quepo quiebro raptar reafirme rebosar recaba reces recibiese recibirle reclamas reclamara reclames recordarlas recubrir recuperare recuperase redime reglamente regresados regresarme regularizada regularizado regulariza rehusar remora remplaza remunerar rencilla rendijas rendire rendiria rendis renunciare reprobados reprobando reprochado reprueban requisar resaltados restaban restaron restas resultare resultase retirare retirase retirate retrae reusar revelamos revisara revisare revisora rotativas
+saltaria saltaste sancionen segregado signatura solicitas subid suspendi suspendia suspendo suspensos surcar tallando tasaciones telefoneo tendente terminarlas terminarlos timar titule tolerancias tomaras tomarias tomarles tomatela tramitada tramitara tramiten transmito trasladarte trencito tuesta vados vendar vendere venciera vibre videncia vigencias vivencial yacer yesos computo computadora computadoras impresora impresoras fotocopiadora cantina kiosco mochila casillero casilleros guardapolvo guardapolvos
+`.trim().split(/\s+/);
+/** Apellidos comunes en Paraguay: en minúscula no se distinguen de una palabra mal escrita ("varga" no es "carga"). */
+const APELLIDOS = `
+acosta acuna aguero aguilar aguilera aguirre alarcon alcaraz alfonso almada almeida alonso alvarenga alvarez amarilla aranda arce arevalo argana arguello armoa arrua avalos ayala baez balbuena barboza barreto barrios barua bareiro benitez bernal bobadilla bogado bogarin britez britos brizuela burgos caballero cabanas cabral cabrera caceres cano cantero cardozo carballo cardenas carrillo casco castillo castro centurion cespedes chamorro chavez colman
+coronel correa cristaldo cuevas davalos delgado delvalle diaz dominguez duarte dure echeverria encina enciso escobar escurra espinola espinoza esquivel estigarribia fariña fernandez ferreira ferreiro figueredo firpo fleitas flores florentin franco frutos galeano gamarra garay garcete garcia gauto gaona genes gimenez godoy gomez gonzalez gonzaga guerrero gutierrez haedo hermosa hermosilla ibarra insaurralde insfran irala jara jimenez larrea ledesma leguizamon leiva lezcano
+lopez lovera lugo maciel maidana marecos martinez medina melgarejo mendez mendieta mendoza mereles meza miranda molas molinas monges montiel mora morales moreira morel moreno morinigo nunez ocampo ocampos ojeda olmedo orrego ortega ortellado ortigoza ortiz osorio ovelar oviedo paez paiva palacios paniagua paredes patino pavon pedrozo penayo peralta pereira perez pineda portillo prieto quintana quiñonez ramirez ramos recalde riquelme rios rivarola rivas riveros rodas rodriguez rojas roman romero rolon ruiz ruiz diaz
+sanabria sanchez sandoval santacruz santander sarubbi servin silguero silva silvero sosa sotelo soto suarez talavera torres trinidad troche valdez vallejos vargas varga vazquez vega velazquez velazco vera verdun villalba villamayor villasboa villar yegros zarate zarza zayas zorrilla
+`.trim().split(/\s+/);
+
 const PYTHON = `
 import json, re, wordfreq
 print(json.dumps([[w, wordfreq.zipf_frequency(w, 'es')] for w in wordfreq.top_n_list('es', 300000) if re.fullmatch('[a-záéíóúüñ]{4,16}', w)]))
 `;
 const frecuencia = new Map();
+/** Las que tienen ñ, con su ñ: "uñas" no es "unas". */
+const conEnie = new Set();
 for (const [w, f] of JSON.parse(execFileSync('python3', ['-c', PYTHON], { maxBuffer: 1 << 28 }).toString())) {
   const s = sinTildes(w);
+  if (w.includes('ñ') && f >= 2) conEnie.add(w.replace(/[áéíóúü]/g, sinTildes));
   frecuencia.set(s, Math.max(frecuencia.get(s) ?? 0, f));
 }
 
@@ -38,6 +61,7 @@ for (const f of readdirSync(carpeta).filter((x) => /^[A-Z]+-20\d\d\.json$/.test(
 
 // La lista anterior no puede influir en la nueva.
 PALABRAS_REALES.clear();
+PALABRAS_DEL_TECLEO.clear();
 const seParece = (w) => {
   const c = corregir(w);
   if (c && c !== w && !IDEAS.get(c).has('general')) return true;
@@ -48,11 +72,18 @@ const seParece = (w) => {
 };
 const elegidas = [...frecuencia].filter(([w, f]) => f >= MINIMO && !SON_ERRORES.has(w) && !IDEAS.has(w) && !nombres.has(w) && seParece(w)).map(([w]) => w).sort();
 
-const renglones = [''];
-for (const w of elegidas) {
-  const ultimo = renglones[renglones.length - 1];
-  if (ultimo.length + w.length + 1 > 220) renglones.push(w); else renglones[renglones.length - 1] = ultimo ? `${ultimo} ${w}` : w;
-}
+// Las que solo cambiaría la corrección de las preguntas de reglamento: nombres de materias, con ñ, poco frecuentes y apellidos.
+for (const w of elegidas) PALABRAS_REALES.add(w);
+const delTecleo = [...new Set([...nombres, ...conEnie, ...POCO_FRECUENTES, ...APELLIDOS])].filter((w) => w.length > 3 && !SON_ERRORES.has(w) && corregirPregunta(w).cambio).sort();
+
+const enRenglones = (palabras) => {
+  const renglones = [''];
+  for (const w of palabras) {
+    const ultimo = renglones[renglones.length - 1];
+    if (ultimo.length + w.length + 1 > 220) renglones.push(w); else renglones[renglones.length - 1] = ultimo ? `${ultimo} ${w}` : w;
+  }
+  return renglones.join('\n');
+};
 writeFileSync(new URL('../src/lib/curie-palabras.ts', import.meta.url), `/**
  * Palabras del español que están a un error de tipeo de una palabra que Curie conoce, o del nombre de una materia, y son
  * otra cosa: "quitaron" (quedaron), "meses" (mesas), "puntos". Una palabra que existe no se corrige.
@@ -65,7 +96,12 @@ writeFileSync(new URL('../src/lib/curie-palabras.ts', import.meta.url), `/**
  * frecuencia y por parecido, y se les sacaron las tildes y la frecuencia. Créditos completos en TERCEROS.md.
  */
 export const PALABRAS_REALES = new Set(\`
-${renglones.join('\n')}
+${enRenglones(elegidas)}
+\`.trim().split(/\\s+/));
+
+/** Lo mismo, solo para corregir preguntas de reglamento (curie-tecleo.ts): palabras de nombres de materias, palabras con ñ, poco frecuentes y apellidos. */
+export const PALABRAS_DEL_TECLEO = new Set(\`
+${enRenglones(delTecleo)}
 \`.trim().split(/\\s+/));
 `);
-console.log(`${elegidas.length} palabras`);
+console.log(`${elegidas.length} palabras y ${delTecleo.length} para el tecleo`);
