@@ -14,7 +14,7 @@ import {
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma, semaforoVisible, soloFaltaLaboratorio, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { asistenciaPosible, evaluarFirma, porcentajeEvaluacion, promedioFirma, semaforoVisible, soloFaltaLaboratorio, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -116,10 +116,8 @@ export default function Parciales() {
   // Sin contar el laboratorio que falta cargar: para el aviso de asistencia.
   const firmaConAsistencia = conNotas.r.firma;
   const puedeGuardar = conNotas.firma && promedio != null;
-  // Asistencia cumplida o todavía sin cargar (no se descarta lo que no se sabe).
-  const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(
-    (a) => a == null || !!a.noAplica || a.porcentaje == null || a.porcentaje >= a.minimo,
-  );
+  // Asistencia cumplida, todavía posible o sin cargar (no se descarta lo que no se sabe).
+  const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(asistenciaPosible);
 
   // Ya no llega a la firma: puede volver a cursar (normal u opuesto, Art. 7 c). El mismo criterio que la ficha.
   const situacion = situacionDeFirma({ estado: datos.estadoMateria, resultado: conNotas.r, evaluaciones: datos.evaluacionesDb, faltasLab: faltasContadas(datos.asistenciaLab), semestreOpuesto: datos.semestreOpuesto });
