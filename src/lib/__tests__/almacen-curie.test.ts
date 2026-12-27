@@ -10,13 +10,13 @@ const MIN = 60_000;
 /** Un celular de mentira: el almacén, el reloj y la conversación abierta. Con el mismo `m` y otro `armar` es cerrar y abrir la app. */
 function celular(m = new Map<string, string>()) {
   const reloj = { t: T };
-  const falla = { leer: new Set<string>(), escribir: false, borrar: new Set<string>(), juntas: 0, claves: 0 };
+  const falla = { leer: new Set<string>(), escribir: false, borrar: new Set<string>(), juntas: 0, claves: 0, alFallar: () => {} };
   const a: Almacen = {
     getItem: async (k) => { if (falla.leer.has(k)) throw new Error('no se pudo leer'); return m.get(k) ?? null; },
     setItem: async (k, v) => { if (falla.escribir) throw new Error('sin lugar'); m.set(k, v); },
     removeItem: async (k) => { if (falla.borrar.has(k)) throw new Error('no se pudo borrar'); m.delete(k); },
     getAllKeys: async () => { if (falla.claves-- > 0) throw new Error('claves'); return [...m.keys()]; },
-    multiRemove: async (ks) => { if (falla.juntas-- > 0) throw new Error('juntas'); ks.forEach((k) => m.delete(k)); },
+    multiRemove: async (ks) => { if (falla.juntas-- > 0) { falla.alFallar(); throw new Error('juntas'); } ks.forEach((k) => m.delete(k)); },
   };
   const h = crearHistorialCurie(a, () => reloj.t);
   h.abierta.fijarCuenta('ana');
@@ -203,6 +203,44 @@ test('cerrar sesión insiste si el primer borrado falla, y una que no se borra n
   c.falla.borrar.add('ceq.curie.historial.a.1');
   await c.h.borrarTodo();
   assert.deepEqual([...c.m.keys()], ['ceq.curie.historial.a.1']);
+});
+
+test('si solo está la de antes y no se puede leer, lo dice; rota es como si no hubiera', async () => {
+  const vieja = textoHistorial([{ id: 1, de: 'yo', texto: 'mi promedio' }]);
+  for (const clave of [claveHistorial('ana'), claveCharla('ana', ID_CHARLA_ANTERIOR)]) {
+    const c = celular(new Map([[claveHistorial('ana'), vieja]]));
+    c.falla.leer.add(clave);
+    assert.equal(await c.titulos(), null, clave);
+    assert.equal(c.m.get(claveHistorial('ana')), vieja, 'no se pierde');
+    c.falla.leer.clear();
+    assert.deepEqual(await c.titulos(), ['Mi promedio'], 'al reintentar aparece');
+  }
+  const conOtra = celular();
+  conOtra.di('yo', 'mis clases');
+  await conOtra.h.guardarYa();
+  conOtra.m.set(claveHistorial('ana'), vieja);
+  conOtra.falla.leer.add(claveHistorial('ana'));
+  assert.deepEqual(await conOtra.titulos(), ['Mis clases'], 'las demás se ven');
+  const conRota = celular(new Map([[claveHistorial('ana'), vieja], [claveCharla('ana', 'x'), '{']]));
+  conRota.falla.leer.add(claveHistorial('ana'));
+  assert.equal(await conRota.titulos(), null, 'una rota no tapa que la otra no se pudo leer');
+  const rota = celular(new Map([[claveHistorial('ana'), '{']]));
+  rota.falla.borrar.add(claveHistorial('ana'));
+  assert.deepEqual(await rota.titulos(), []);
+});
+
+test('cerrar sesión mientras se convierte la de antes no deja nada', async () => {
+  const c = celular(new Map([[claveHistorial('ana'), textoHistorial([{ id: 1, de: 'yo', texto: 'mi promedio' }])]]));
+  await Promise.all([c.h.cargar('ana'), c.h.borrarTodo()]);
+  assert.equal(c.m.size, 0);
+});
+
+test('el segundo intento al cerrar sesión no toca lo de quien entra después', async () => {
+  const c = celular(new Map([['ceq.curie.historial.ana.1', 'x']]));
+  c.falla.juntas = 1;
+  c.falla.alFallar = () => { c.m.set('ceq.curie.historial.beto.2', 'x'); };
+  await c.h.borrarTodo();
+  assert.deepEqual([...c.m.keys()], ['ceq.curie.historial.beto.2']);
 });
 
 test('borrar una deja las demás; borrar todas no toca otra cuenta', async () => {

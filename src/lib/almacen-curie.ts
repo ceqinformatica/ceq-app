@@ -54,20 +54,21 @@ export function crearHistorialCurie(almacen: Almacen, ahora: () => number = Date
     const generacion = generacionHistorial();
     try {
       if (pendiente) await guardarCharlaYa();
-      const sinConvertir = await convertirLaDeAntes(uid, generacion);
+      const { sinConvertir, ilegible } = await convertirLaDeAntes(uid, generacion);
       const prefijo = prefijoCharlas(uid);
       const claves = (await almacen.getAllKeys()).filter((k) => k.startsWith(prefijo));
-      if (!claves.length) return sinConvertir ? [sinConvertir] : [];
       // De a una: si una no se puede leer, las demás se ven igual.
       const leidas = await Promise.all(claves.map(async (k) => ({ id: k.slice(prefijo.length), crudo: await almacen.getItem(k).catch(() => null) })));
-      if (!sinConvertir && leidas.every((l) => l.crudo == null)) return null;
       const buenas = leidas.flatMap(({ id, crudo }) => { const c = leerCharla(id, crudo); return c ? [{ ...c, letras: crudo!.length }] : []; });
       const rotas = leidas.filter((l) => l.crudo != null && !buenas.some((c) => c.id === l.id)).map((l) => l.id);
       const sobran = new Set(charlasDeMas(buenas));
       const fuera = [...rotas, ...sobran].map((id) => claveCharla(uid, id));
       if (fuera.length) await almacen.multiRemove(fuera).catch(() => {});
       const quedan: CharlaGuardada[] = buenas.filter((c) => !sobran.has(c.id)).map(({ letras: _, ...c }) => c);
-      return ordenarCharlas(sinConvertir ? [...quedan, sinConvertir] : quedan);
+      if (sinConvertir) quedan.push(sinConvertir);
+      // Nada para mostrar, pero alguna está y no se pudo leer: no se dice "no hay ninguna".
+      if (!quedan.length && (ilegible || leidas.some((l) => l.crudo == null))) return null;
+      return ordenarCharlas(quedan);
     } catch {
       return null;
     }
@@ -75,16 +76,19 @@ export function crearHistorialCurie(almacen: Almacen, ahora: () => number = Date
 
   /**
    * Antes había una sola conversación por cuenta: pasa a ser una más del historial. Se borra la vieja recién cuando la nueva quedó escrita.
-   * Si no se pudo (el celular sin lugar), la devuelve para mostrarla igual: las demás se ven y esta se puede leer o borrar.
+   * `sinConvertir`: no se pudo escribir (el celular sin lugar); se muestra igual, para poder leerla o borrarla. `ilegible`: no se pudo leer.
    */
-  async function convertirLaDeAntes(uid: string, generacion: number): Promise<CharlaGuardada | null> {
+  async function convertirLaDeAntes(uid: string, generacion: number): Promise<{ sinConvertir: CharlaGuardada | null; ilegible: boolean }> {
     let c: CharlaGuardada | null = null;
+    let leida = false;
     try {
       const crudo = await almacen.getItem(claveHistorial(uid));
-      if (crudo == null) return null;
+      if (crudo == null) return { sinConvertir: null, ilegible: false };
       const clave = claveCharla(uid, ID_CHARLA_ANTERIOR);
       // Ya convertida, y quizás seguida después, pero la vieja no se llegó a borrar: no se escribe encima.
-      if (!leerCharla(ID_CHARLA_ANTERIOR, await almacen.getItem(clave))) {
+      const convertida = leerCharla(ID_CHARLA_ANTERIOR, await almacen.getItem(clave));
+      leida = true;
+      if (!convertida) {
         c = charlaDeAntes(crudo, ahora());
         // Si en el medio se cerró la sesión, no se vuelve a escribir.
         if (c && puedeGuardarHistorial(generacion)) await almacen.setItem(clave, textoCharla(c));
@@ -92,7 +96,7 @@ export function crearHistorialCurie(almacen: Almacen, ahora: () => number = Date
       }
       await almacen.removeItem(claveHistorial(uid));
     } catch { /* se prueba de nuevo la próxima vez */ }
-    return c;
+    return { sinConvertir: c, ilegible: !leida };
   }
 
   async function borrarCharlaCurie(uid: string, id: string): Promise<void> {
@@ -116,9 +120,11 @@ export function crearHistorialCurie(almacen: Almacen, ahora: () => number = Date
     clearTimeout(espera);
     abierta.olvidar();
     // Si falla, se prueba otra vez y de a una: que una no se pueda borrar no deja las demás en el celular.
+    // Las claves son las de la primera lista: lo que guarde quien entre después no se toca.
+    let claves: string[] | null = null;
     for (const juntas of [true, false]) {
       try {
-        const claves = (await almacen.getAllKeys()).filter((k) => k.startsWith(PREFIJO_HISTORIAL));
+        claves ??= (await almacen.getAllKeys()).filter((k) => k.startsWith(PREFIJO_HISTORIAL));
         if (!claves.length) return;
         if (juntas) await almacen.multiRemove(claves);
         else await Promise.allSettled(claves.map((k) => almacen.removeItem(k)));
