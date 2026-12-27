@@ -90,8 +90,9 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
   }
   // Firmas guardadas que las notas no respaldan: la app las muestra como cursando (N-B9).
   const firmasSinRespaldo = malla ? [...malla.estados].filter(([, e]) => e.avisoFirmaSinRespaldo).map(([id]) => id) : [];
+  // Una copia de la Agenda de antes del 18/12 no tiene horarioDelPlan.
   // El horario, las fechas y el calendario van enteros: qué toca hoy se elige al mostrarlo, no acá.
-  return { progreso, firmas, firmasSinRespaldo, calendario, horario: agenda.horarioDelPlan, eventos: agenda.eventos.slice(0, 40), nombres: agenda.nombres, avisos, examenes, notas };
+  return { progreso, firmas, firmasSinRespaldo, calendario, horario: agenda.horarioDelPlan ?? agenda.horario ?? [], eventos: agenda.eventos.slice(0, 40), nombres: agenda.nombres, avisos, examenes, notas };
 }
 
 type DatosInicio = Awaited<ReturnType<typeof cargar>> & { /** Se armó con lo guardado y no había avisos guardados. */ faltanAvisos?: boolean };
@@ -156,7 +157,8 @@ export default function Inicio() {
       <PreguntaFinSemestre
         uid={sesion?.user.id}
         terminaron={datos && perfil && !sinConexion && !perfil.fin_clases ? clasesTerminadas(datos.calendario, hoyPy()) : null}
-        hayClases={!!datos?.horario.length}
+        horario={datos?.horario ?? []}
+        hoy={hoy}
         onCambio={recargar}
       />
 

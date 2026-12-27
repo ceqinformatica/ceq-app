@@ -43,6 +43,8 @@ export function detalleFinSemestre(fin: string | null | undefined, hoy: string):
 
 /** Cursos que no son del semestre (los mismos que ignora el vencimiento del carnet). */
 const NO_ES_DEL_SEMESTRE = /nivelaci|ingresante|admisi|probatori|cursillo/i;
+/** Un semestre cargado en tramos (por un receso, por ejemplo) sigue siendo uno si entre ellos no pasan más días que estos. */
+const RECESO_MAXIMO = 21;
 
 /**
  * Último día de clases (AAAA-MM-DD) del semestre que ya terminó según el calendario de la facultad, o
@@ -50,16 +52,32 @@ const NO_ES_DEL_SEMESTRE = /nivelaci|ingresante|admisi|probatori|cursillo/i;
  * preguntar en Inicio si se vacía el horario: nunca se vacía solo por esto.
  */
 export function clasesTerminadas(eventos: readonly EventoCalendario[], hoy: string): string | null {
-  const clases = eventos.filter((e) => e.categoria === 'clases' && !NO_ES_DEL_SEMESTRE.test(e.titulo));
+  const tramos: { desde: string; hasta: string }[] = [];
+  for (const e of eventos.filter((x) => x.categoria === 'clases' && !NO_ES_DEL_SEMESTRE.test(x.titulo)).sort((a, b) => a.desde.localeCompare(b.desde))) {
+    const t = tramos.at(-1);
+    if (t && diasEntre(t.hasta, e.desde) <= RECESO_MAXIMO) {
+      if (e.hasta > t.hasta) t.hasta = e.hasta;
+    } else tramos.push({ desde: e.desde, hasta: e.hasta });
+  }
   // Un semestre dura entre 60 y 180 días: una semana suelta o una fecha mal cargada no cuentan.
-  const fines = clases.filter((e) => e.hasta < hoy && diasEntre(e.desde, e.hasta) >= 60 && diasEntre(e.desde, e.hasta) <= 180).map((e) => e.hasta).sort();
-  const fin = fines.at(-1);
-  if (!fin) return null;
-  if (clases.some((e) => e.desde <= hoy && hoy <= e.hasta)) return null;
+  const fin = tramos.filter((t) => t.hasta < hoy && diasEntre(t.desde, t.hasta) >= 60 && diasEntre(t.desde, t.hasta) <= 180).at(-1)?.hasta;
+  if (!fin || tramos.some((t) => t.desde <= hoy && hoy <= t.hasta)) return null;
   // Desde que empiezan las que siguen, el horario puede ser el nuevo. Si ese inicio no está cargado (o el que
-  // hay es de otro año), se toma el 1 de marzo o el 1 de agosto, como el vencimiento del carnet.
+  // hay es de otro año), se toma lo más temprano que acepta el vencimiento del carnet: 15 de febrero o 15 de julio.
   const [anio, mes] = fin.split('-').map(Number);
-  const siguiente = clases.map((e) => e.desde).sort().find((d) => d > fin && diasEntre(fin, d) <= 120)
-    ?? (mes <= 7 ? `${anio}-08-01` : `${anio + 1}-03-01`);
+  const siguiente = tramos.find((t) => t.desde > fin && diasEntre(fin, t.desde) <= 120)?.desde
+    ?? (mes <= 7 ? `${anio}-07-15` : `${anio + 1}-02-15`);
   return hoy < siguiente ? fin : null;
+}
+
+/** El primer momento después de ese día, en hora de Paraguay: lo cargado desde ahí ya es del horario nuevo. */
+export const desdeElDiaSiguiente = (dia: string): string => new Date(Date.parse(`${dia}T00:00:00-03:00`) + 86_400_000).toISOString();
+
+/**
+ * true si se sabe que todas esas clases son del semestre que terminó en `fin`. Con una sola cargada o cambiada
+ * después, o sin el dato (copia vieja, o falta la migración), false: ante la duda no se ofrece vaciar el horario.
+ */
+export function horarioDelSemestreTerminado(horario: readonly { cambiada_el?: string | null }[], fin: string): boolean {
+  const nuevas = Date.parse(desdeElDiaSiguiente(fin));
+  return horario.length > 0 && horario.every((h) => h.cambiada_el === null || (h.cambiada_el !== undefined && Date.parse(h.cambiada_el) < nuevas));
 }
