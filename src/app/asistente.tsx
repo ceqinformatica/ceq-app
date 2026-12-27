@@ -21,10 +21,9 @@ import { conLimite } from '../lib/reintento';
 import { aCurie, BIENVENIDA, destinoDe, NOMBRE_ASISTENTE, pideVer, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
 import { entenderEnCharla, rondaLaCarrera } from '../lib/curie-entender';
 import { OFRECER_CARRERA } from '../lib/curie-respuestas';
-import { cargarDatosCarrera, responderConMisDatos } from '../datos/curie-datos';
+import { nombresDeCarrera, responderConMisDatos } from '../datos/curie-datos';
 import { historialParaIa, mensajesParaIa, perfilParaIa } from '../lib/curie-charla';
 import { paraReportar, sePuedeReportar } from '../lib/reporte-curie';
-import { frasePorMateria, preguntaPersonal, resumenAcademico } from '../lib/curie-datos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
@@ -184,31 +183,11 @@ export default function Asistente() {
         await resp({ texto: ajustes?.aviso?.trim() || 'El asistente está apagado por ahora, pero todavía puedo decirte qué finales y materias te faltan, tus clases, tu próximo examen o llevarte a una pantalla. Para lo demás, mirá la guía de trámites o consultá en Secretaría Académica.', aviso: true });
         return;
       }
-      // Solo si la pregunta es sobre su situación se manda un resumen de sus materias (sin nombre ni cédula).
-      let contexto: string | null = null;
-      let sinDatos = false;
-      if (perfil?.plan_id) {
-        // Se mira la pregunta y, si es una repregunta, la anterior; una frase sobre una materia concreta necesita los nombres del plan.
-        const previa = contextual !== limpia ? ultimaPregunta.current : null;
-        const directa = preguntaPersonal(limpia) || (previa != null && preguntaPersonal(previa));
-        const porMateria = !directa && (frasePorMateria(limpia) || (previa != null && frasePorMateria(previa)));
-        if (directa || porMateria) {
-          try {
-            const datos = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 15000);
-            const nombres = datos.materias.map((m) => m.nombre);
-            if (directa || preguntaPersonal(limpia, nombres) || (previa != null && preguntaPersonal(previa, nombres))) {
-              contexto = resumenAcademico(datos.carrera, datos.plan, datos.materias, datos.grupos);
-            }
-          } catch {
-            sinDatos = directa; // sin sus datos igual responde con los reglamentos
-          }
-        }
-      }
-      // Carrera y plan (por nombre) y los últimos mensajes de la charla, para entender la pregunta. Si no se pueden leer, se pregunta igual.
+      // De la persona solo viaja su carrera y su plan (por nombre), con los últimos mensajes de la charla, para entender la pregunta. A la IA no le llegan ni sus materias ni sus notas. Si no se pueden leer, se pregunta igual.
       let perfilTxt: string | null = null;
       if (perfil?.plan_id) {
         if (perfilIa.current?.plan !== perfil.plan_id) {
-          const d = await conLimite(cargarDatosCarrera(perfil.plan_id, perfil.carrera_id), 5000).catch(() => null);
+          const d = await conLimite(nombresDeCarrera(perfil.plan_id, perfil.carrera_id), 5000).catch(() => null);
           perfilIa.current = { plan: perfil.plan_id, texto: d ? perfilParaIa(d.carrera, d.plan) : null };
         }
         perfilTxt = perfilIa.current?.texto ?? null;
@@ -216,7 +195,7 @@ export default function Asistente() {
       if (gen !== generacion.current) return; // se borró la charla (o cambió la cuenta) mientras se preparaba la consulta
       // Al historial solo van las preguntas de la persona y las respuestas de la IA que NO usaron sus datos académicos: lo que Curie arma en el celular (materias, clases, exámenes) no sale de él.
       const previos = mensajesParaIa(mensajes.slice(1));
-      const r = await preguntarAlAsistente(contextual, contexto, { perfil: perfilTxt, historial: historialParaIa(previos) });
+      const r = await preguntarAlAsistente(contextual, { perfil: perfilTxt, historial: historialParaIa(previos) });
       // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.
       if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {
@@ -225,9 +204,9 @@ export default function Asistente() {
         const suya = r.estado === 'sin_resultados' && rondaLaCarrera(limpia);
         await resp({ texto: suya ? `${m.titulo}. ${OFRECER_CARRERA}` : `${m.titulo}. ${m.texto}`, aviso: true, ...(suya ? { ir: { ruta: '/carrera', nombre: 'Mi carrera' } } : {}) });
       } else if (esNoEncontrado(r.respuesta) && rondaLaCarrera(limpia)) {
-        await resp({ texto: `${r.respuesta}\n\n${OFRECER_CARRERA}`, automatica: true, conDatos: contexto != null, ir: { ruta: '/carrera', nombre: 'Mi carrera' } });
+        await resp({ texto: `${r.respuesta}\n\n${OFRECER_CARRERA}`, automatica: true, ir: { ruta: '/carrera', nombre: 'Mi carrera' } });
       } else if (r.respuesta) {
-        await resp({ texto: sinDatos ? `${r.respuesta}\n\nNo pude leer tus materias ahora, así que respondí en general.` : r.respuesta, fuentes: r.fuentes, automatica: true, conDatos: contexto != null });
+        await resp({ texto: r.respuesta, fuentes: r.fuentes, automatica: true });
       } else {
         await resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
       }

@@ -165,3 +165,12 @@ test('lo que la política dice del historial de Curie es lo que hace la app', ()
   assert.ok(texto.includes(`hasta las últimas treinta (${MAX_CHARLAS}), con los últimos cuarenta (${MAX_MENSAJES_GUARDADOS}) mensajes de cada una`));
   assert.ok(!/papelera del chat/.test(texto));
 });
+
+test('Curie y las notas: la política dice que no se envían, y la app no las manda', () => {
+  const texto = textosDe(PRIVACIDAD).join(' ');
+  for (const frase of ['no se envían sus materias, sus notas ni su avance', 'No se envían sus materias, sus notas ni su avance', 'ni las materias del Usuario, a los servicios de inteligencia artificial', 'tal como el Usuario las escribió']) assert.ok(texto.includes(frase), frase);
+  assert.ok(!/resumen de su carrera|resumen de carrera/.test(texto));
+  // Lo único que sale hacia la función: si se suma un campo, hay que mirar esta política.
+  const envio = readFileSync(new URL('../../datos/asistente.ts', import.meta.url), 'utf8').match(/invoke\('preguntar-reglamento', \{ body: (.*?) \}\), 45000/)?.[1] ?? '';
+  assert.equal(envio, '{ pregunta, ...(charla?.perfil ? { perfil: charla.perfil } : {}), ...(charla?.historial?.length ? { historial: charla.historial } : {}) }');
+});

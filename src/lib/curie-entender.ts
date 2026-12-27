@@ -617,4 +617,30 @@ function buscarUna<T extends { nombre: string }>(dicha: string, materias: T[]): 
 }
 
 /** Lo que usa la pantalla: primero como repregunta ("¿y qué nota saqué?" es la de la materia de recién), y si no, sola. */
-export const entenderEnCharla = (previa: Intencion | null, texto: string): Intencion | null => entenderRepregunta(previa, texto) ?? entender(texto);
+export const entenderEnCharla = (previa: Intencion | null, texto: string): Intencion | null => entenderRepregunta(previa, texto) ?? entender(texto) ?? fraseEntera(texto);
+
+/** Frases enteras sobre lo propio que palabra por palabra no se entienden. Se contestan acá con sus datos: antes iban a la IA con un resumen de sus notas. */
+const FRASES_ENTERAS: [RegExp, TipoIntencion][] = [
+  [/^mi promedio( actual)? academico( actual)?$/, 'promedio'],
+  [/^mi (avance|progreso|situacion)( actual)? academic[oa]( actual)?$/, 'avance'],
+  [/^que optativas (tengo que (rendir|cursar)|me (faltan|quedan))( para recibirme| para terminar la carrera)?$/, 'optativas'],
+  [/^que finales tengo que cursar$/, 'finales_pendientes'],
+  [/^que materias tengo que (rendir|cursar) (para recibirme|para terminar la carrera)$/, 'materias_pendientes'],
+];
+const FRASES_CON_MATERIA: [RegExp, AccionMateria][] = [
+  [/^(?:cuando|desde cuando) puedo rendir (?:el final de )?(.+)$/, 'requisitos_rendir'],
+  [/^debo rendir (.+)$/, 'rendir'], [/^debo cursar (.+)$/, 'cursar'], [/^(?:puedo|podria|debo) firmar (.+)$/, 'estado'],
+];
+function fraseEntera(texto: string): Intencion | null {
+  const t = sinTildes(texto).replace(/[^a-z0-9]+/g, ' ').trim()
+    .replace(/^(?:(?:hola|buenas|buen dia|buenos dias|buenas tardes|buenas noches|che|curie|por favor|disculpa|una consulta|una pregunta) )+/, '')
+    .replace(/^(?:cual es|cuales son|como es|como esta|mostrame|decime|quiero ver|quiero saber|ver) /, '');
+  const entera = FRASES_ENTERAS.find(([r]) => r.test(t));
+  if (entera) return { tipo: entera[1] };
+  for (const [r, accion] of FRASES_CON_MATERIA) {
+    // Lo que sigue tiene que leerse como el nombre de una materia: "debo firmar la lista de Física I" no lo es.
+    const dicha = r.exec(t)?.[1], leida = dicha ? entender(`puedo rendir ${dicha}`) : null;
+    if (leida?.tipo === 'materia' && leida.accion === 'rendir') return { ...leida, accion };
+  }
+  return null;
+}

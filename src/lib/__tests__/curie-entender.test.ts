@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { PREGUNTAS_EJEMPLO } from '../asistente.ts';
-import { buscarMateria, corregir, entender, entenderRepregunta, errores, rondaLaCarrera, type Intencion } from '../curie-entender.ts';
+import { buscarMateria, corregir, entender, entenderEnCharla, entenderRepregunta, errores, rondaLaCarrera, type Intencion } from '../curie-entender.ts';
 
 type Fila = [number, string];
 const IQ = JSON.parse(readFileSync(new URL('../../../supabase/datos-fcq/IQ-2018.json', import.meta.url), 'utf8')) as { materias: Fila[]; optativas: { materias: Fila[] } };
@@ -278,4 +278,17 @@ test('nada de lo que se escriba rompe ni tarda', () => {
   const t = performance.now();
   for (let i = 0; i < 50; i++) entender('xq no me dejam rendr la matreia q firmwe el semeztre pasadp cn el profw nuevp');
   assert.ok(performance.now() - t < 2000);
+});
+
+test('lo que antes viajaba a la IA con un resumen de las notas se contesta en el celular', () => {
+  const casos: [string, unknown][] = [
+    ['cuál es mi promedio académico', { tipo: 'promedio' }], ['Hola Curie, mostrame mi promedio académico', { tipo: 'promedio' }],
+    ['mi situación académica', { tipo: 'avance' }], ['quiero ver mi situación académica', { tipo: 'avance' }], ['mi progreso académico', { tipo: 'avance' }],
+    ['qué optativas tengo que cursar', { tipo: 'optativas' }], ['qué optativas me faltan para terminar la carrera', { tipo: 'optativas' }],
+    ['qué finales tengo que cursar', { tipo: 'finales_pendientes' }], ['qué materias tengo que rendir para recibirme', { tipo: 'materias_pendientes' }],
+    ['¿Cuándo puedo rendir Física II?', { tipo: 'materia', accion: 'requisitos_rendir', dicha: 'fisica ii' }], ['debo rendir Física II', { tipo: 'materia', accion: 'rendir', dicha: 'fisica ii' }],
+    ['debo cursar Física II', { tipo: 'materia', accion: 'cursar', dicha: 'fisica ii' }], ['puedo firmar Física II', { tipo: 'materia', accion: 'estado', dicha: 'fisica ii' }],
+  ];
+  for (const [p, que] of casos) assert.deepEqual(entenderEnCharla(null, p), que, p);
+  for (const p of ['cuándo puedo rendir finales', 'debo rendir libre', 'puedo firmar Cálculo II con 60% de asistencia', 'puedo firmar sin asistencia', 'debo rendir para cursar la siguiente', 'para qué sirve mi promedio académico', 'mi promedio académico alcanza para la beca']) assert.equal(entenderEnCharla(null, p), null, p);
 });

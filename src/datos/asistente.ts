@@ -11,8 +11,8 @@ import { supabase } from '../lib/supabase';
 import type { AsistenteAjustesDb, AsistenteDocumentoDb } from '../lib/tipos-db';
 import { esperar, MODO_DEMO } from './demo';
 
-/** `contexto`: resumen de las materias de la persona (sin nombre ni cédula), solo si la pregunta es sobre su situación. `charla`: carrera y plan de la persona y los últimos mensajes de la conversación, para entender la pregunta. */
-export async function preguntarAlAsistente(pregunta: string, contexto?: string | null, charla?: { perfil?: string | null; historial?: TurnoCharla[] }): Promise<RespuestaAsistente> {
+/** `charla`: carrera y plan de la persona (por nombre) y los últimos mensajes de la conversación, para entender la pregunta. Sus materias y sus notas no se mandan a la IA: lo que pregunta de su carrera se contesta en el celular (curie-entender.ts). */
+export async function preguntarAlAsistente(pregunta: string, charla?: { perfil?: string | null; historial?: TurnoCharla[] }): Promise<RespuestaAsistente> {
   if (MODO_DEMO) {
     await esperar(600);
     // Solo en la demo: una pregunta sobre cambio de plan se contesta sin IA, para ver cómo se muestran los textos citados.
@@ -35,7 +35,7 @@ export async function preguntarAlAsistente(pregunta: string, contexto?: string |
     if (r) return { estado: 'ok', modo: 'ia', respuesta: r.respuesta, fuentes: [{ n: 1, titulo: r.titulo, url: 'https://www.qui.una.py/', texto: r.texto }] };
     return { estado: 'ok', modo: 'extractos', respuesta: null, fuentes: [{ n: 1, titulo: 'Modo demostración', url: null, texto: 'Esta es una versión de demostración: Curie no consulta los reglamentos reales ni usa inteligencia artificial. Probá con una pregunta sobre faltas, parciales o el examen final, o con una sobre cambio de plan u homologación.' }] };
   }
-  const { data, error } = await conLimite(supabase.functions.invoke('preguntar-reglamento', { body: { pregunta, ...(contexto ? { contexto } : {}), ...(charla?.perfil ? { perfil: charla.perfil } : {}), ...(charla?.historial?.length ? { historial: charla.historial } : {}) } }), 45000);
+  const { data, error } = await conLimite(supabase.functions.invoke('preguntar-reglamento', { body: { pregunta, ...(charla?.perfil ? { perfil: charla.perfil } : {}), ...(charla?.historial?.length ? { historial: charla.historial } : {}) } }), 45000);
   if (error) {
     // Un 400 trae el motivo en el cuerpo (pregunta muy corta o larga).
     const ctx = (error as { context?: unknown }).context;
