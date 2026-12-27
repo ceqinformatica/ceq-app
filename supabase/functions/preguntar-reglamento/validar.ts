@@ -112,3 +112,12 @@ export function validarRespuesta(crudo: string, pasajes: string[], opciones: { p
   const resultado = buenas.join(' ');
   return `${resultado} ${AVISO_PARCIAL}`;
 }
+
+/**
+ * De los turnos que manda la app, las respuestas de Curie y las preguntas que ella contestó. Las versiones viejas mandan también las
+ * preguntas que se contestaron en el celular con datos de la persona, sin su respuesta: una pregunta suelta no llega a la IA.
+ */
+export function soloContestadas(turnos: unknown[]): unknown[] {
+  const deCurie = (t: unknown) => (t as { de?: unknown } | null | undefined)?.de === 'curie';
+  return turnos.filter((t, i) => deCurie(t) || deCurie(turnos[i + 1]));
+}

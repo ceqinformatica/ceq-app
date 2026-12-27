@@ -28,7 +28,7 @@
 //
 //   supabase functions deploy preguntar-reglamento
 
-import { validarRespuesta } from './validar.ts';
+import { soloContestadas, validarRespuesta } from './validar.ts';
 
 const IA_URL_POR_DEFECTO = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const IA_MODELO_POR_DEFECTO = 'gemini-2.5-flash-lite';
@@ -61,7 +61,7 @@ const limpiarDato = (t: string, max: number) => Array.from(t.replace(/[<>\[\]\u0
 function leerCharla(cuerpo: unknown): Charla {
   const c = (cuerpo ?? {}) as { perfil?: unknown; historial?: unknown };
   const perfil = typeof c.perfil === 'string' ? limpiarDato(c.perfil, MAX_PERFIL) : '';
-  const lista = Array.isArray(c.historial) ? c.historial.slice(-MAX_TURNOS) : [];
+  const lista = Array.isArray(c.historial) ? soloContestadas(c.historial.slice(-MAX_TURNOS)) : [];
   const lineas = lista
     .map((t) => {
       const x = (t ?? {}) as { de?: unknown; texto?: unknown };
@@ -133,7 +133,7 @@ const INSTRUCCIONES = [
   '- Cada oración de la respuesta termina con la cita del pasaje de donde sale, entre corchetes, por ejemplo [1] o [2]. No escribas oraciones sin cita, salvo el cierre final.',
   '- Si los pasajes se contradicen o parecen desactualizados, avisalo.',
   '- Empezá por la respuesta directa a lo que pregunta la persona y después explicá, con tus palabras, el motivo o la regla y qué tiene que hacer; no copies el texto ni respondas con una lista de artículos.',
-  '- Si la respuesta depende de datos de la persona (su plan, sus materias aprobadas, su carrera) y no hay un pasaje con sus datos, explicá qué reglas aplican y cerrá con esta frase exacta, sin números ni cantidades: Confirmá tu caso en Secretaría Académica.',
+  '- Si la respuesta depende de datos de la persona (su plan, sus materias aprobadas, su carrera), explicá qué reglas aplican y cerrá con esta frase exacta, sin números ni cantidades: Confirmá tu caso en Secretaría Académica.',
   '- Respondé en español rioplatense claro y cálido, como un compañero que sabe, en texto plano (sin asteriscos, sin numerales ni formato Markdown), en 3 a 6 oraciones cortas y hasta unas 170 palabras, sin opiniones ni asesoramiento legal.',
   '- Variá la redacción de la primera oración según la pregunta, pero que siempre dé ya la respuesta y termine con su cita [n]: no agregues saludos, frases que solo repitan la pregunta ni despedidas. Las dos frases de cierre exactas de arriba no se cambian.',
   '- Si hay un bloque <perfil> (su carrera y plan) o <charla_anterior> (los últimos mensajes), sirven solo para entender a qué se refiere la pregunta ("¿y si falto a dos?", "mi plan"). No son pasajes: no los cites, no los uses como fuente de reglas ni de datos, y toda oración sigue necesitando la cita de un pasaje. No escribas el nombre ni el año del plan salvo que figure en el pasaje citado.',

@@ -640,12 +640,12 @@ function fraseEntera(texto: string): Intencion | null {
   if (entera) return { tipo: entera[1] };
   // Firmar la tesis o la pasantía puede ser un trámite: va a los textos.
   if (/ firmar .*\b(?:tesis|pasantias?|convenio|trabajo (?:final )?de grado)\b/.test(` ${t}`)) return null;
-  // Con un mes ("cuándo puedo rendir Física II en febrero") pide la fecha: las de su agenda y las publicadas.
+  // Rendir con un mes ("cuándo puedo rendir Física II en febrero") pide la fecha: las de su agenda y las publicadas. Cursar y firmar no tienen fechas ahí.
   const conMes = / (?:en|para) (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)$/.test(t);
   for (const [r, accion] of FRASES_CON_MATERIA) {
     // Lo que sigue tiene que leerse como el nombre de una materia: "debo firmar la lista de Física I" no lo es.
     const dicha = r.exec(t)?.[1], leida = dicha ? entender(`puedo rendir ${dicha}`) : null;
-    if (leida?.tipo === 'materia' && leida.accion === 'rendir') return { ...leida, accion: conMes ? 'cuando' : accion };
+    if (leida?.tipo === 'materia' && leida.accion === 'rendir') return { ...leida, accion: conMes && accion === 'requisitos_rendir' ? 'cuando' : accion };
   }
   return null;
 }
