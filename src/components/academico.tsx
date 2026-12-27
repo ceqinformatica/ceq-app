@@ -66,21 +66,6 @@ export function InsigniaSemaforo({ semaforo, firma }: { semaforo: Semaforo; firm
   return <Insignia texto={c.nombre} color={c.texto} fondo={c.fondo} icono={icono[semaforo]} />;
 }
 
-/**
- * Semáforo para mostrar: el peor de los componentes que ya tienen datos.
- * (Un componente sin cargar no debería tapar que el resto va bien.)
- */
-export function semaforoVisible(r: ResultadoFirma): Semaforo {
-  if (r.firma) return 'verde';
-  const partes = [r.teoria.semaforo, r.laboratorio?.semaforo, r.asistencia.semaforo, r.asistenciaLab?.semaforo].filter(
-    (x): x is Semaforo => x != null && x !== 'sin_datos',
-  );
-  if (!partes.length) return 'sin_datos';
-  if (partes.includes('rojo')) return 'rojo';
-  if (partes.includes('amarillo') || r.faltaNotaLab) return 'amarillo';
-  return 'verde';
-}
-
 /** Frase corta que resume el resultado de firma. */
 export function resumenFirma(r: ResultadoFirma): string {
   if (r.firma) return 'Hoy cumplís todo lo que pide la firma. Cuando termine, registrala en la materia.';

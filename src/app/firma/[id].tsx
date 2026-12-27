@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { pct, resumenFirma, semaforoVisible } from '../../components/academico';
+import { pct, resumenFirma } from '../../components/academico';
 import { BarraProgreso } from '../../components/graficos';
 import {
   AvisoSinConexion, BarraSuperior, Boton, Cargando, Contador, Enlace, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta,
@@ -14,7 +14,7 @@ import {
 } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { evaluarFirma, porcentajeEvaluacion, promedioFirma, semaforoVisible, soloFaltaLaboratorio, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -23,6 +23,7 @@ import { vibrar } from '../../components/movimiento';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
+import { situacionDeFirma } from '../../lib/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
@@ -93,7 +94,7 @@ export default function Parciales() {
   const yaFirmada = datos.estadoMateria === 'firmada';
   const sem = yaFirmada ? 'verde' : semaforoVisible(resultado);
   const c = coloresSemaforo[sem];
-  const tituloEstado = yaFirmada ? 'Ya tenés firma' : resultado.firma ? '¡Llegás a la firma!' : c.nombre;
+  const tituloEstado = yaFirmada ? 'Ya tenés firma' : resultado.firma ? '¡Llegás a la firma!' : soloFaltaLaboratorio(resultado) ? 'Falta el laboratorio' : c.nombre;
   // Firmada a mano (o importada) con parciales todavía sin cargar: se avisa en vez de mostrar una firma sin respaldo.
   const avisoSinRespaldo = datos.avisoFirmaSinRespaldo;
   const resumenEstado = yaFirmada
@@ -120,12 +121,8 @@ export default function Parciales() {
     (a) => a == null || !!a.noAplica || a.porcentaje == null || a.porcentaje >= a.minimo,
   );
 
-  // Ya rindió todo y no le alcanza para la firma: puede volver a cursar (normal u opuesto, Art. 7 c).
-  // Solo mientras la cursa (no si ya firmó o aprobó) y si no le queda el recuperatorio.
-  const sinFirmaPosible = (datos.estadoMateria === 'cursando' || datos.estadoMateria === 'pendiente')
-    && !resultado.firma && !datos.evaluacionesDb.some((e) => !e.rendida && !esRecuperatorio(e) && !esRegularizacion(e))
-    && (resultado.teoria.imposible || (resultado.laboratorio?.imposible ?? false))
-    && !(!combinado && !datos.semestreOpuesto && !datos.recuperado && !tieneRecuperatorio && puedeRecuperar(resultado.teoria) && sinFaltaDeAsistencia);
+  // Ya no llega a la firma: puede volver a cursar (normal u opuesto, Art. 7 c). El mismo criterio que la ficha.
+  const situacion = situacionDeFirma({ estado: datos.estadoMateria, resultado: conNotas.r, evaluaciones: datos.evaluacionesDb, recuperado: datos.recuperado, semestreOpuesto: datos.semestreOpuesto });
 
   // Con la firma guardada: copia de cómo estaba todo antes del primer cambio (para Actualizar y Deshacer en la materia).
   const antesDeCambiar = async () => {
@@ -311,11 +308,11 @@ export default function Parciales() {
         <Mensaje tipo="exito" texto={`Recuperación aplicada: reemplazó tu parcial más bajo. Ahora necesitás un promedio de firma de ${ajustes().pgMinimoRecuperado} % o más.`} />
       )}
 
-      {sinFirmaPosible && !datos.recienRecursada && (
+      {situacion.tipo === 'perdida' && (
         <>
           <Seccion>Volver a cursar</Seccion>
           <Tarjeta>
-            <VolverACursar materiaId={materia.id} conLaboratorio={!!materia.tiene_laboratorio || !!datos.asistenciaLab} anioPlan={datos.anioPlan} motivo="Con estas notas ya no llegás a la firma." onHecho={recargar} />
+            <VolverACursar materiaId={materia.id} conLaboratorio={!!materia.tiene_laboratorio || !!datos.asistenciaLab} anioPlan={datos.anioPlan} motivo={situacion.motivo} laboratorioDeNuevo={situacion.laboratorioDeNuevo} sinOpuesto={situacion.sinOpuesto} enOpuesto={datos.semestreOpuesto} onHecho={recargar} />
           </Tarjeta>
         </>
       )}

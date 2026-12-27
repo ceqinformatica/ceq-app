@@ -2,13 +2,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
-import { pct, resumenFirma, semaforoVisible } from '../../components/academico';
+import { pct, resumenFirma } from '../../components/academico';
 import { BarraProgreso } from '../../components/graficos';
 import { Boton, CabeceraMarca, Cargando, EstadoVacio, Fila, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
-import { evaluarFirma, requisitosFirma, type RequisitoFirma } from '../../lib/firma';
+import { evaluarFirma, requisitosFirma, semaforoVisible, soloFaltaLaboratorio, type RequisitoFirma } from '../../lib/firma';
 import { esSeminario } from '../../lib/progreso';
 import { colores, coloresEstado, coloresSemaforo, espacio, fondos, fuentes, radio } from '../../tema';
 import { finalNecesario } from '../../lib/reglamento-fcq';
@@ -50,7 +50,7 @@ async function cargar(planId: string, carreraId?: string | null) {
     });
     const firmada = estadoDe(m.id) === 'firmada';
     const sinRespaldo = malla.estados.get(m.id)?.avisoFirmaSinRespaldo ?? null;
-    return [{ materia: m, resultado, semaforo: semaforoVisible(resultado), cargadas: f.evaluaciones.length, firmada, promedioFirma: malla.estados.get(m.id)?.promedioFirma ?? null, sinRespaldo }];
+    return [{ materia: m, resultado, semaforo: semaforoVisible(resultado), faltaLab: soloFaltaLaboratorio(resultado), cargadas: f.evaluaciones.length, firmada, promedioFirma: malla.estados.get(m.id)?.promedioFirma ?? null, sinRespaldo }];
   });
   return { actuales, anteriores };
 }
@@ -101,12 +101,12 @@ export default function Parciales() {
             <View key={g.clave}>
               <Seccion icono={g.icono}>{g.titulo}</Seccion>
               {g.detalle ? <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>{g.detalle}</Text> : null}
-              <Grilla>{g.items.map(({ materia, resultado, semaforo, cargadas, firmada, promedioFirma, sinRespaldo }) => {
+              <Grilla>{g.items.map(({ materia, resultado, semaforo, faltaLab, cargadas, firmada, promedioFirma, sinRespaldo }) => {
             const c = coloresSemaforo[semaforo];
             const necesario = firmada && promedioFirma != null ? finalNecesario(promedioFirma) : null;
-            const estado = estadoFicha({ firmada, firmaOk: resultado.firma, semaforo, cargadas, promedioFirma, necesario, resumen: cargadas ? resumenFirma(resultado) : 'Todavía no cargaste evaluaciones.' });
+            const estado = estadoFicha({ firmada, firmaOk: resultado.firma, semaforo, faltaLab, cargadas, promedioFirma, necesario, resumen: cargadas ? resumenFirma(resultado) : 'Todavía no cargaste evaluaciones.' });
             return (
-              <Tarjeta key={materia.id} onPress={() => router.push(`/materia/${materia.id}`)} etiqueta={`${materia.nombre}: ${firmada ? 'con firma' : c.nombre}`}>
+              <Tarjeta key={materia.id} onPress={() => router.push(`/materia/${materia.id}`)} etiqueta={`${materia.nombre}: ${firmada ? 'con firma' : faltaLab ? 'falta el laboratorio' : c.nombre}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
                   <Text style={[s.filaTitulo, { flex: 1, fontSize: 18, color: colores.texto }]}>{materia.nombre}</Text>
                   <Ionicons name="chevron-forward" size={18} color={colores.textoTenue} />
@@ -236,7 +236,7 @@ function Requisitos() {
 type EstadoFicha = { titulo: string; detalle: string; color: string; circulo: string; fondo: string; icono: 'checkmark-circle' | 'create' | 'warning' | 'close-circle' | 'ellipsis-horizontal-circle' };
 
 /** Cartel grande de la ficha: una frase clara y un color, sin siglas. */
-function estadoFicha(a: { firmada: boolean; firmaOk: boolean; semaforo: keyof typeof coloresSemaforo; cargadas: number; promedioFirma: number | null; necesario: number | null; resumen: string }): EstadoFicha {
+function estadoFicha(a: { firmada: boolean; firmaOk: boolean; semaforo: keyof typeof coloresSemaforo; faltaLab?: boolean; cargadas: number; promedioFirma: number | null; necesario: number | null; resumen: string }): EstadoFicha {
   if (a.firmada) {
     return {
       titulo: 'Ya tenés firma',
@@ -245,7 +245,7 @@ function estadoFicha(a: { firmada: boolean; firmaOk: boolean; semaforo: keyof ty
     };
   }
   if (a.firmaOk) return { titulo: '¡Llegás a la firma!', detalle: a.resumen, color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
-  if (!a.cargadas) return { titulo: 'Sin datos todavía', detalle: a.resumen, color: colores.gris, circulo: fondos.gris, fondo: fondos.grisFondo, icono: 'ellipsis-horizontal-circle' };
+  if (!a.cargadas || a.semaforo === 'sin_datos') return { titulo: a.faltaLab ? 'Falta el laboratorio' : 'Sin datos todavía', detalle: a.resumen, color: colores.gris, circulo: fondos.gris, fondo: fondos.grisFondo, icono: 'ellipsis-horizontal-circle' };
   if (a.semaforo === 'rojo') return { titulo: 'No alcanza', detalle: a.resumen, color: colores.rojo, circulo: fondos.rojo, fondo: fondos.rojoFondo, icono: 'close-circle' };
   if (a.semaforo === 'amarillo') return { titulo: 'En riesgo', detalle: a.resumen, color: colores.rojo, circulo: fondos.rojo, fondo: fondos.rojoFondo, icono: 'warning' };
   return { titulo: 'Vas bien', detalle: a.resumen, color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };

@@ -15,5 +15,5 @@ export const GLOSARIO: { termino: string; texto: string }[] = [
   { termino: 'Correlativa', texto: 'Materia que tenés que tener firmada o aprobada antes de cursar otra. Si te falta alguna, la materia aparece bloqueada en tu malla.' },
   { termino: 'Optativa', texto: 'Materia que elegís dentro de un grupo. Tu plan pide una cantidad por grupo: no hace falta cursarlas todas.' },
   { termino: 'EALU', texto: 'El sistema de la UNA donde está tu historial académico oficial. Desde ahí se descarga el extracto en PDF que la app puede importar.' },
-  { termino: 'Recursar', texto: 'Volver a cursar la materia desde cero. Si aprobaste el laboratorio, se te conserva.' },
+  { termino: 'Recursar', texto: 'Volver a cursar la materia. Si no llegaste a la firma y aprobaste el laboratorio, se te conserva (Art. 45). Con 3 aplazos o la firma vencida, el reglamento pide cursar de nuevo teoría y laboratorio (Art. 62).' },
 ];

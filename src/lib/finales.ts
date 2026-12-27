@@ -99,14 +99,15 @@ export function promedios(
 }
 
 /**
- * Periodo académico de una fecha: "2026-1" (feb–jul) o "2026-2" (ago–dic). Enero cuenta como el 2.º del año anterior.
+ * Periodo académico de una fecha: "2027-1" (marzo a julio) o "2026-2" (agosto a febrero). Enero y febrero cuentan como
+ * el 2.º del año anterior: en febrero es su 3.er período de finales (Art. 52) y las clases nuevas recién empiezan.
  * Se mira en hora de Paraguay (UTC-3 todo el año desde 2024), igual que la base: un celular en otra zona no cambia de periodo antes.
  */
 export function periodoDe(fecha: Date = new Date()): string {
   const py = new Date(fecha.getTime() - 3 * 3600 * 1000);
   const anio = py.getUTCFullYear();
   const mes = py.getUTCMonth(); // 0 = enero
-  if (mes === 0) return `${anio - 1}-2`;
+  if (mes <= 1) return `${anio - 1}-2`;
   return `${anio}-${mes <= 6 ? 1 : 2}`;
 }
 
@@ -201,6 +202,14 @@ export function vigenciaPorConfirmar(
 export function finalesSinUbicar<T extends { llamado?: number | null; tipo?: string | null; cursada_anterior?: boolean | null }>(finales: T[]): T[] {
   return finales.filter((f) => !f.cursada_anterior && f.llamado == null && esFinalRendido(f.tipo));
 }
+
+/**
+ * ¿Este final puede ser "de cuando cursé la materia antes"? Solo un aplazo
+ * importado sin ubicar: con un aprobado no hubo una cursada después, y al
+ * pasarlo la materia dejaba de estar aprobada. La base lo controla igual.
+ */
+export const puedeSerDeAntes = (f: { origen?: string | null; llamado?: number | null; nota: number | null } | null | undefined): boolean =>
+  f != null && f.origen === 'extracto' && f.llamado == null && f.nota != null && f.nota < 2;
 
 /**
  * Semestre en que la materia quedó firmada o aprobada (la agenda la sigue
