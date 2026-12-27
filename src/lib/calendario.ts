@@ -173,6 +173,12 @@ export function filtrar(eventos: EventoCalendario[], hoy: string, categoria: Cat
   return eventos.filter((e) => (categoria == null || e.categoria === categoria) && (verPasadas || momento(e, hoy) !== 'pasado'));
 }
 
+/**
+ * Qué va en "Hasta" al editar una fecha: vacío si es de un solo día. Con el mismo día escrito, al
+ * mover solo "Desde" un feriado quedaba de varios días.
+ */
+export const hastaParaEditar = (e: Pick<EventoCalendario, 'desde' | 'hasta'>): string => (e.hasta === e.desde ? '' : e.hasta);
+
 /** Revisa una fila antes de guardarla. Devuelve el problema o null. */
 export function problemaEvento(e: { titulo: string; desde: string; hasta: string }): string | null {
   if (e.titulo.trim().length < 3) return 'Escribí qué es (al menos 3 letras).';

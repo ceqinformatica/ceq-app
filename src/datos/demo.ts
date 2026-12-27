@@ -65,7 +65,7 @@ const ev = (id: string, materia_id: string, nombre: string, componente: 'teoria'
 });
 
 const hor = (id: string, materia_id: string, dia: number, ini: string, fin: string, aula: string, tipo_clase: HorarioDb['tipo_clase'] = 'teoria'): HorarioDb => ({
-  id, usuario_id: UID_DEMO, materia_id, titulo: null, dia_semana: dia, hora_inicio: ini, hora_fin: fin, aula, tipo_clase, aviso_minutos: dia === 1 ? 15 : null, avisado_el: null,
+  id, usuario_id: UID_DEMO, materia_id, titulo: null, dia_semana: dia, hora_inicio: ini, hora_fin: fin, aula, tipo_clase, aviso_minutos: dia === 1 ? 15 : null, avisado_el: null, cambiada_el: null,
 });
 
 export const db = {

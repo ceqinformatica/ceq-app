@@ -5,7 +5,7 @@ import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { claveRecordatorio } from '../lib/recordatorio-calendario';
 import { hoyPy } from '../lib/calendario';
-import { semestreTerminado } from '../lib/fin-semestre';
+import { desdeElDiaSiguiente, horarioDelSemestreTerminado, semestreTerminado } from '../lib/fin-semestre';
 import { clasesDelPlan, sigueAvisado, sinMateriasAprobadas } from '../lib/horario';
 import type { ExamenPasado } from '../lib/como-te-fue';
 import { actualizarWidget, generacionWidget } from './widget';
@@ -180,7 +180,7 @@ export type NuevaClase = Pick<HorarioDb, 'materia_id' | 'titulo' | 'dia_semana' 
 export async function crearClases(clases: NuevaClase[]) {
   if (clases.length === 0) return;
   if (MODO_DEMO) {
-    db.horario.push(...clases.map((c) => ({ ...c, id: idDemo(), usuario_id: UID_DEMO, avisado_el: null })));
+    db.horario.push(...clases.map((c) => ({ ...c, id: idDemo(), usuario_id: UID_DEMO, avisado_el: null, cambiada_el: new Date().toISOString() })));
     return;
   }
   const { error } = await supabase.from('horario').insert(clases);
@@ -211,6 +211,43 @@ export async function quitarMateriaDelHorario(materiaId: string) {
     return;
   }
   const { error } = await supabase.from('horario').delete().eq('materia_id', materiaId);
+  lanzar(error);
+}
+
+/** Filtro de la base: clases sin fecha (de antes de guardarla) o de hasta ese día. La fecha va entre comillas por los puntos. */
+const filtroDeAntes = (fin: string) => `cambiada_el.is.null,cambiada_el.lt."${desdeElDiaSiguiente(fin)}"`;
+
+/** Tus clases del semestre que terminó en `fin`: las que no se cargaron ni cambiaron después de ese día. */
+export async function clasesDelSemestreTerminado(uid: string, fin: string): Promise<HorarioDb[]> {
+  if (MODO_DEMO) return db.horario.filter((h) => horarioDelSemestreTerminado([h], fin));
+  const { data, error } = await supabase.from('horario').select('*').eq('usuario_id', uid)
+    .or(filtroDeAntes(fin));
+  lanzar(error);
+  return data ?? [];
+}
+
+/**
+ * Saca del horario las clases del semestre que terminó (las fechas de exámenes quedan). El filtro va en la base: aunque
+ * esta pantalla esté atrasada, una clase del horario nuevo cargada en otro celular no se borra.
+ */
+export async function vaciarHorarioTerminado(uid: string, fin: string): Promise<void> {
+  if (MODO_DEMO) {
+    db.horario = db.horario.filter((h) => !horarioDelSemestreTerminado([h], fin));
+    return;
+  }
+  const { error } = await supabase.from('horario').delete().eq('usuario_id', uid)
+    .or(filtroDeAntes(fin));
+  lanzar(error);
+}
+
+/** Devuelve clases recién sacadas, con su mismo id: si se corta y se reintenta, no se repiten ni vuelven a avisar. */
+export async function devolverClases(clases: HorarioDb[]): Promise<void> {
+  if (MODO_DEMO) {
+    const estan = new Set(db.horario.map((h) => h.id));
+    db.horario.push(...clases.filter((c) => !estan.has(c.id)));
+    return;
+  }
+  const { error } = await supabase.from('horario').upsert(clases, { onConflict: 'id', ignoreDuplicates: true });
   lanzar(error);
 }
 
@@ -283,6 +320,8 @@ export async function borrarEvento(id: string) {
 /* Fechas en castellano                                                */
 /* ------------------------------------------------------------------ */
 
+export { cuentaRegresiva, diasHasta } from '../lib/dia-actual';
+
 export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -312,26 +351,6 @@ export function horaDe(iso: string) {
   if (sinHora(iso)) return '';
   const f = new Date(iso);
   return `${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;
-}
-
-/** "Hoy", "Mañana", "En 5 días". */
-export function cuentaRegresiva(iso: string) {
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const f = new Date(iso);
-  f.setHours(0, 0, 0, 0);
-  const dias = Math.round((f.getTime() - hoy.getTime()) / 86400000);
-  if (dias <= 0) return 'Hoy';
-  if (dias === 1) return 'Mañana';
-  return `En ${dias} días`;
-}
-
-export function diasHasta(iso: string) {
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const f = new Date(iso);
-  f.setHours(0, 0, 0, 0);
-  return Math.round((f.getTime() - hoy.getTime()) / 86400000);
 }
 
 export function partesFecha(iso: string) {

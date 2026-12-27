@@ -1081,6 +1081,34 @@ select pg_temp.debe_ser('y la fecha queda en blanco para el próximo semestre',
   (select count(*) from public.perfiles where fin_clases is not null), 0);
 drop table clases_beto;
 
+-- De qué semestre es cada clase del horario (cambiada_el) ---------------
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+insert into public.horario (id, titulo, dia_semana, hora_inicio, hora_fin, avisado_el, cambiada_el) values
+  ('7a000000-0000-0000-0000-000000000001', 'Clase de prueba', 1, '07:00', '08:00', '2026-12-28', '2020-01-01');
+select pg_temp.debe_ser('la fecha la pone la base, no quien carga la clase',
+  (select count(*) from public.horario where titulo = 'Clase de prueba' and cambiada_el > now() - interval '1 minute'), 1);
+select pg_temp.debe_fallar('Beto no cambia esa fecha', $$update public.horario set cambiada_el = null where titulo = 'Clase de prueba'$$);
+reset role;
+alter table public.horario disable trigger fechar_clase;
+update public.horario set cambiada_el = null where titulo = 'Clase de prueba';
+alter table public.horario enable trigger fechar_clase;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update public.horario set aviso_minutos = 15, aula = null, hora_inicio = '07:00' where titulo = 'Clase de prueba';
+reset role;
+update public.horario set avisado_el = '2027-01-04' where titulo = 'Clase de prueba';
+select pg_temp.debe_ser('cambiar el aviso o avisar no la hace nueva',
+  (select count(*) from public.horario where titulo = 'Clase de prueba' and cambiada_el is null), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update public.horario set hora_inicio = '07:30' where titulo = 'Clase de prueba';
+select pg_temp.debe_ser('cambiarle la hora, sí',
+  (select count(*) from public.horario where titulo = 'Clase de prueba' and cambiada_el is not null), 1);
+insert into public.horario (id, usuario_id, titulo, dia_semana, hora_inicio, hora_fin) values
+  ('7a000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'Repetida', 1, '07:00', '08:00') on conflict (id) do nothing;
+select pg_temp.debe_ser('devolver dos veces la misma clase no la repite',
+  (select count(*) from public.horario where titulo in ('Clase de prueba', 'Repetida')), 1);
+delete from public.horario where titulo = 'Clase de prueba';
+reset role;
+
 -- Lista de estudiantes y encuestas privadas --------------------------
 reset role;
 select pg_temp.como('00000000-0000-0000-0000-00000000000a');
