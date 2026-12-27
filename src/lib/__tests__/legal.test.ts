@@ -170,6 +170,10 @@ test('Curie y las notas: la política dice que no se envían, y la app no las ma
   const texto = textosDe(PRIVACIDAD).join(' ');
   for (const frase of ['no se envían sus materias, sus notas ni su avance', 'No se envían sus materias, sus notas ni su avance', 'ni las materias del Usuario, a los servicios de inteligencia artificial', 'tal como el Usuario las escribió']) assert.ok(texto.includes(frase), frase);
   assert.ok(!/resumen de su carrera|resumen de carrera/.test(texto));
+  assert.equal(texto.split('las preguntas que ya respondió la inteligencia artificial y sus respuestas').length, 3);
+  // La función no lee el resumen que mandan las apps viejas.
+  const funcion = readFileSync(new URL('../../../supabase/functions/preguntar-reglamento/index.ts', import.meta.url), 'utf8');
+  assert.ok(!/contexto\?|\.contexto|Tus datos en la app/.test(funcion));
   // Lo único que sale hacia la función: si se suma un campo, hay que mirar esta política.
   const envio = readFileSync(new URL('../../datos/asistente.ts', import.meta.url), 'utf8').match(/invoke\('preguntar-reglamento', \{ body: (.*?) \}\), 45000/)?.[1] ?? '';
   assert.equal(envio, '{ pregunta, ...(charla?.perfil ? { perfil: charla.perfil } : {}), ...(charla?.historial?.length ? { historial: charla.historial } : {}) }');

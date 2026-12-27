@@ -193,7 +193,7 @@ export default function Asistente() {
         perfilTxt = perfilIa.current?.texto ?? null;
       }
       if (gen !== generacion.current) return; // se borró la charla (o cambió la cuenta) mientras se preparaba la consulta
-      // Al historial solo van las preguntas de la persona y las respuestas de la IA que NO usaron sus datos académicos: lo que Curie arma en el celular (materias, clases, exámenes) no sale de él.
+      // Al historial solo van las respuestas de la IA que NO usaron sus datos académicos y las preguntas que ella contestó así: lo que Curie arma en el celular (materias, clases, exámenes) y la pregunta que lo pidió no salen de él.
       const previos = mensajesParaIa(mensajes.slice(1));
       const r = await preguntarAlAsistente(contextual, { perfil: perfilTxt, historial: historialParaIa(previos) });
       // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.

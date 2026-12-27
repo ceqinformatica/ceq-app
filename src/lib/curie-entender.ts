@@ -629,7 +629,8 @@ const FRASES_ENTERAS: [RegExp, TipoIntencion][] = [
 ];
 const FRASES_CON_MATERIA: [RegExp, AccionMateria][] = [
   [/^(?:cuando|desde cuando) puedo rendir (?:el final de )?(.+)$/, 'requisitos_rendir'],
-  [/^debo rendir (.+)$/, 'rendir'], [/^debo cursar (.+)$/, 'cursar'], [/^(?:puedo|podria|debo) firmar (.+)$/, 'estado'],
+  // "¿debo…?" pregunta por una obligación: se contesta qué le falta, no "sí".
+  [/^debo rendir (.+)$/, 'requisitos_rendir'], [/^debo cursar (.+)$/, 'requisitos_cursar'], [/^(?:puedo|podria|debo) firmar (.+)$/, 'estado'],
 ];
 function fraseEntera(texto: string): Intencion | null {
   const t = sinTildes(texto).replace(/[^a-z0-9]+/g, ' ').trim()
@@ -637,10 +638,14 @@ function fraseEntera(texto: string): Intencion | null {
     .replace(/^(?:cual es|cuales son|como es|como esta|mostrame|decime|quiero ver|quiero saber|ver) /, '');
   const entera = FRASES_ENTERAS.find(([r]) => r.test(t));
   if (entera) return { tipo: entera[1] };
+  // Firmar la tesis o la pasantía puede ser un trámite: va a los textos.
+  if (/ firmar .*\b(?:tesis|pasantias?|convenio|trabajo (?:final )?de grado)\b/.test(` ${t}`)) return null;
+  // Con un mes ("cuándo puedo rendir Física II en febrero") pide la fecha: las de su agenda y las publicadas.
+  const conMes = / (?:en|para) (?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)$/.test(t);
   for (const [r, accion] of FRASES_CON_MATERIA) {
     // Lo que sigue tiene que leerse como el nombre de una materia: "debo firmar la lista de Física I" no lo es.
     const dicha = r.exec(t)?.[1], leida = dicha ? entender(`puedo rendir ${dicha}`) : null;
-    if (leida?.tipo === 'materia' && leida.accion === 'rendir') return { ...leida, accion };
+    if (leida?.tipo === 'materia' && leida.accion === 'rendir') return { ...leida, accion: conMes ? 'cuando' : accion };
   }
   return null;
 }

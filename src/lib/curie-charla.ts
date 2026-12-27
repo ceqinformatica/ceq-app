@@ -9,12 +9,13 @@ export type MensajeGuardadoCharla = MensajeCharla & { automatica?: boolean; conD
 export const TITULO_DATOS_PERSONALES = 'Tus datos en la app';
 
 /**
- * Qué mensajes de la charla pueden viajar a la IA: las preguntas de la persona y las respuestas de la IA que NO usaron sus datos
- * académicos. Lo que Curie arma en el celular (materias, clases, exámenes) no sale de él. Los chats guardados antes de la marca
- * `conDatos` se reconocen porque citan "Tus datos en la app".
+ * Qué mensajes de la charla pueden viajar a la IA: sus respuestas que NO usaron datos académicos, y las preguntas que ella
+ * contestó así. Lo que Curie arma en el celular (materias, clases, exámenes) no sale de él, y tampoco la pregunta: "¿qué nota saqué
+ * en Física II?" también es de la persona. Los chats guardados antes de la marca `conDatos` se reconocen porque citan "Tus datos en la app".
  */
 export function mensajesParaIa<T extends MensajeGuardadoCharla>(mensajes: T[]): T[] {
-  return mensajes.filter((m) => m.de === 'yo' || (m.automatica === true && m.conDatos !== true && !(m.fuentes ?? []).some((f) => f.titulo === TITULO_DATOS_PERSONALES)));
+  const deLaIa = (m: T | undefined) => m?.de === 'bot' && m.automatica === true && m.conDatos !== true && !(m.fuentes ?? []).some((f) => f.titulo === TITULO_DATOS_PERSONALES);
+  return mensajes.filter((m, i) => deLaIa(m.de === 'yo' ? mensajes[i + 1] : m));
 }
 export type TurnoCharla = { de: 'yo' | 'curie'; texto: string };
 

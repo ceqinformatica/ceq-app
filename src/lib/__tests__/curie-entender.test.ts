@@ -286,9 +286,9 @@ test('lo que antes viajaba a la IA con un resumen de las notas se contesta en el
     ['mi situación académica', { tipo: 'avance' }], ['quiero ver mi situación académica', { tipo: 'avance' }], ['mi progreso académico', { tipo: 'avance' }],
     ['qué optativas tengo que cursar', { tipo: 'optativas' }], ['qué optativas me faltan para terminar la carrera', { tipo: 'optativas' }],
     ['qué finales tengo que cursar', { tipo: 'finales_pendientes' }], ['qué materias tengo que rendir para recibirme', { tipo: 'materias_pendientes' }],
-    ['¿Cuándo puedo rendir Física II?', { tipo: 'materia', accion: 'requisitos_rendir', dicha: 'fisica ii' }], ['debo rendir Física II', { tipo: 'materia', accion: 'rendir', dicha: 'fisica ii' }],
-    ['debo cursar Física II', { tipo: 'materia', accion: 'cursar', dicha: 'fisica ii' }], ['puedo firmar Física II', { tipo: 'materia', accion: 'estado', dicha: 'fisica ii' }],
+    ['¿Cuándo puedo rendir Física II?', { tipo: 'materia', accion: 'requisitos_rendir', dicha: 'fisica ii' }], ['debo rendir Física II', { tipo: 'materia', accion: 'requisitos_rendir', dicha: 'fisica ii' }],
+    ['debo cursar Física II', { tipo: 'materia', accion: 'requisitos_cursar', dicha: 'fisica ii' }], ['cuándo puedo rendir Física II en febrero', { tipo: 'materia', accion: 'cuando', dicha: 'fisica ii' }], ['puedo firmar Física II', { tipo: 'materia', accion: 'estado', dicha: 'fisica ii' }],
   ];
   for (const [p, que] of casos) assert.deepEqual(entenderEnCharla(null, p), que, p);
-  for (const p of ['cuándo puedo rendir finales', 'debo rendir libre', 'puedo firmar Cálculo II con 60% de asistencia', 'puedo firmar sin asistencia', 'debo rendir para cursar la siguiente', 'para qué sirve mi promedio académico', 'mi promedio académico alcanza para la beca']) assert.equal(entenderEnCharla(null, p), null, p);
+  for (const p of ['cuándo puedo rendir finales', 'debo rendir libre', 'debo firmar la tesis', 'puedo firmar la pasantía', 'puedo firmar Cálculo II con 60% de asistencia', 'puedo firmar sin asistencia', 'debo rendir para cursar la siguiente', 'para qué sirve mi promedio académico', 'mi promedio académico alcanza para la beca']) assert.equal(entenderEnCharla(null, p), null, p);
 });
