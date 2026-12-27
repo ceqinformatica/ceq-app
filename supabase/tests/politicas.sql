@@ -281,6 +281,8 @@ alter table public.avisos enable trigger avisos_notificar;
 -- para que lo que sigue pruebe la versión que corre en producción.
 \ir ../migrations/20261213010000_recordatorios_y_limites.sql
 \ir ../migrations/20261214010000_avisos_y_celulares.sql
+-- La anterior vuelve a dejar deshacer_recursada como era: esta la pone al día.
+\ir ../migrations/20261231010000_recursar_teoria_y_practica.sql
 update public.avisos set titulo = 'Aviso viejo (corregido)' where id = '60000000-0000-0000-0000-0000000000ff';
 select pg_temp.debe_ser('editar un aviso viejo no lo notifica',
   (select count(*) from public.notificaciones where aviso_id = '60000000-0000-0000-0000-0000000000ff' and estado = 'pendiente'), 0);
@@ -700,6 +702,57 @@ select pg_temp.debe_fallar('no se deshace dos veces',
 reset role;
 select pg_temp.debe_fallar('sin sesión no se recursa',
   $$set local role anon; select public.recursar_materia('30000000-0000-0000-0000-000000000002')$$);
+
+-- Con 3 aplazos se cursa de nuevo teoría y práctica (Art. 62): también se va el laboratorio, y Deshacer lo devuelve.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into public.asistencias (materia_id, componente, clases_dictadas, clases_asistidas) values ('30000000-0000-0000-0000-000000000002', 'laboratorio', 5, 5);
+select public.recursar_materia('30000000-0000-0000-0000-000000000002', true);
+select pg_temp.debe_ser('recursar teoría y práctica no deja ninguna nota ni asistencia',
+  (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002')
+  + (select count(*) from public.asistencias where materia_id = '30000000-0000-0000-0000-000000000002'), 0);
+-- El laboratorio nuevo es un dato de la cursada nueva: no se deshace encima.
+insert into public.evaluaciones (materia_id, nombre, componente, ponderacion, porcentaje) values ('30000000-0000-0000-0000-000000000002', 'Lab nuevo', 'laboratorio', 1, 90);
+select pg_temp.debe_fallar('no se deshace con un laboratorio nuevo', $$select public.deshacer_recursada('30000000-0000-0000-0000-000000000002')$$);
+delete from public.evaluaciones where nombre = 'Lab nuevo';
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('deshacer devuelve parciales y laboratorio',
+  (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and (nombre, porcentaje) in (('1P', 55), ('2P', 60), ('Lab', 80))), 3);
+select pg_temp.debe_ser('deshacer devuelve las dos asistencias',
+  (select count(*) from public.asistencias where materia_id = '30000000-0000-0000-0000-000000000002' and (componente, clases_asistidas) in (('teoria', 18), ('laboratorio', 5))), 2);
+select pg_temp.debe_ser('deshacer devuelve la firma y los finales',
+  (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'firmada' and promedio_firma = 65)
+  + (select count(*) from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000002' and not cursada_anterior), 4);
+-- La vuelve a cursar y tampoco llega: con parciales nuevos lo puede marcar otra vez, en normal o en opuesto.
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+insert into public.evaluaciones (materia_id, nombre, ponderacion, porcentaje) values ('30000000-0000-0000-0000-000000000002', 'Segunda vuelta', 1, 20);
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('se puede volver a cursar una segunda vez', (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'), 0);
+select pg_temp.debe_fallar('pero no dos veces sin nada nuevo', $$select public.recursar_materia('30000000-0000-0000-0000-000000000002')$$);
+select pg_temp.debe_fallar('ni pasar al opuesto sin nada nuevo', $$select public.cursar_semestre_opuesto('30000000-0000-0000-0000-000000000002')$$);
+insert into public.evaluaciones (materia_id, nombre, ponderacion, porcentaje) values ('30000000-0000-0000-0000-000000000002', 'Tercera vuelta', 1, 20);
+select public.cursar_semestre_opuesto('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('después de recursar puede tomar el opuesto',
+  (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and semestre_opuesto and estado = 'cursando'), 1);
+select pg_temp.debe_ser('y el laboratorio sigue', (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'laboratorio'), 1);
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('deshacer el opuesto devuelve ese parcial', (select count(*) from public.evaluaciones where nombre = 'Tercera vuelta'), 1);
+delete from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.asistencias where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002';
+-- Un final importado y aprobado no pasa a "cuando cursaste antes"; un aplazo importado sí.
+insert into public.examenes_finales (materia_id, nota, fecha, origen, nota_extracto) values ('30000000-0000-0000-0000-000000000002', 4, '2025-12-01', 'extracto', 4), ('30000000-0000-0000-0000-000000000002', 1, '2025-07-01', 'extracto', 1);
+select pg_temp.debe_fallar('un aprobado importado no pasa a una cursada anterior',
+  $$select public.guardar_final('30000000-0000-0000-0000-000000000002', (select id from public.examenes_finales where nota = 4), 1, '{"cursada_anterior":true}'::jsonb)$$);
+select pg_temp.debe_ser('la materia sigue aprobada', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'aprobada'), 4);
+select public.guardar_final('30000000-0000-0000-0000-000000000002', (select id from public.examenes_finales where nota = 1), 1, '{"cursada_anterior":true}'::jsonb);
+select pg_temp.debe_ser('el aplazo sí pasó', (select count(*) from public.examenes_finales where cursada_anterior and nota = 1), 1);
+delete from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002';
+reset role;
+select pg_temp.debe_fallar('sin sesión no se recursa con laboratorio', $$set local role anon; select public.recursar_materia('30000000-0000-0000-0000-000000000002', true)$$);
+select pg_temp.debe_ser('el resumen de Curie nombra el Art. 62 una sola vez',
+  (select count(*) from regexp_matches((select string_agg(texto, '') from public.asistente_documentos), 'pierde el semestre opuesto', 'g')), 1);
 
 -- Recordatorios antes de clase ----------------------------------------
 -- Horas de Paraguay: lunes 23/11/2026.

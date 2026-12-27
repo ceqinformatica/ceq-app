@@ -267,7 +267,7 @@ export type Database = {
     Functions: {
       asistente_resumen: { Args: Record<string, never>; Returns: unknown };
       votar: { Args: { p_encuesta: string; p_opcion: string }; Returns: undefined };
-      recursar_materia: { Args: { p_materia: string }; Returns: undefined };
+      recursar_materia: { Args: { p_materia: string; p_laboratorio?: boolean }; Returns: undefined };
       cursar_semestre_opuesto: { Args: { p_materia: string }; Returns: undefined };
       guardar_llamados: { Args: { p_materia: string; p_periodos: string[]; p_filas: unknown[] }; Returns: undefined };
       guardar_final: { Args: { p_materia: string; p_id: string | null; p_version: number | null; p_fila: Record<string, unknown>; p_reemplaza?: string | null; p_reemplaza_version?: number | null }; Returns: string };

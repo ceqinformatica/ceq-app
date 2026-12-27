@@ -102,9 +102,9 @@ Los números editables (umbrales del Recu, pesos del final, escala) tienen el va
 
 | Regla oficial | Cómo debería comportarse la app | Dónde | Estado |
 | --- | --- | --- | --- |
-| Tres períodos de finales por semestre | En cada semestre hay llamados 1 a 3 | `finales.tsx:139`, guía de trámites | Citado por la guía de trámites |
+| Art. 52 (leído): tres períodos de finales por semestre | En cada semestre hay llamados 1 a 3. El 3.er período del 2.º semestre es en febrero: enero y febrero cuentan como el 2.º semestre del año anterior (como el carnet) | `periodoDe` en `finales.ts`; `periodo_actual` en la base | Coincide |
 | Art. 62: hasta 3 finales por cursada | Los 3 finales son de la materia y se comparten entre el semestre normal y el opuesto. Recu, Regu y "ausente" no gastan un final. La base no deja cargar un cuarto | `LLAMADOS_POR_MATERIA` y `llamadosUsados` en `finales.ts`; tope en `guardar_final` | **Citado por el código**, fuera de lo leído (17 a 61) |
-| Art. 62: con 3 aplazos se pierde la firma y hay que recursar | Con 3 aplazos sin aprobar pide volver a cursar y no ofrece el semestre opuesto | `aplazosDeLaCursada` en `finales.ts` | **Citado por el código** |
+| Art. 62 (leído): con 3 aplazos, o sin aprobar en 2 períodos en que se ofrece, se cursa de nuevo "(teoría y práctica)" y se pierde el opuesto | Pide volver a cursar todo: borra también el laboratorio (con Deshacer). Si a la persona le confirmaron que lo conserva, lo puede elegir | `aplazosDeLaCursada` en `finales.ts`; `ConfirmarRecursada` en `finales.tsx`; `recursar_materia(…, p_laboratorio)` | Coincide. Falta que Dirección Académica diga cómo lo aplica |
 | Art. 49 (leído): la firma dura dos períodos académicos en que se ofrece la materia | La app no afirma que la firma venció, porque no sabe en qué períodos se ofreció: si hay llamados en dos períodos sin aprobar, le pide al estudiante que lo confirme | `vigenciaPorConfirmar` en `finales.ts` | Decisión pendiente (N-I5) |
 | Al recursar, los intentos anteriores | Quedan en el historial y cuentan para el promedio con aplazos, pero los 3 finales se cuentan de nuevo | Columna `cursada_anterior` (`20261122160000`) | Citado por el código (Art. 45, 49-50 y 62) |
 
@@ -112,8 +112,8 @@ Los números editables (umbrales del Recu, pesos del final, escala) tienen el va
 
 | Regla oficial | Cómo debería comportarse la app | Dónde | Estado |
 | --- | --- | --- | --- |
-| Art. 45: al recursar se conserva el laboratorio | Se borran los parciales, la asistencia de teoría y la firma; el laboratorio se conserva. "Deshacer" devuelve todo desde un respaldo | `recursar_materia`, `deshacer_recursada`; `volver-a-cursar.tsx` | Citado por el código; la auditoría leyó el Art. 45 solo por Recu y Regu |
-| Art. 7 c: el semestre opuesto pide prácticas aprobadas y asistencia cumplida | Conserva el laboratorio y la asistencia; el estudiante confirma que cumple | `cursar_semestre_opuesto`, `semestreOpuesto` en `finales.ts` | Citado por el código |
+| Art. 45 (leído): quien no llegó a la firma recursa y conserva el promedio del laboratorio | La ficha ofrece "Volver a cursar" cuando la firma ya es imposible, o si le quedaba la Regu, el Recu o regularizar una práctica (Art. 31) y no lo hace. La asistencia a teoría se da por perdida solo si las faltas contadas ya no dejan llegar al mínimo con el total del semestre; sin el total no se afirma. La Regu y el Recu no arreglan un laboratorio perdido. Se borran los parciales, la asistencia de teoría y la firma; el laboratorio aprobado y con las prácticas completas se conserva. "Deshacer" devuelve todo desde un respaldo | `situacionDeFirma` en `volver-a-cursar.ts`; `recursar_materia`, `deshacer_recursada` | Coincide |
+| Art. 7 c: el semestre opuesto pide prácticas aprobadas y asistencia cumplida | Conserva el laboratorio y la asistencia; el estudiante confirma que cumple. Si lo que cargó dice que no cumple, no lo ofrece | `cursar_semestre_opuesto`, `semestreOpuesto` en `finales.ts` | Citado por el código |
 | Art. 23: en el opuesto solo hay parciales y finales | Sin Recu | Migración `20261124060000` | Citado por el código |
 | Art. 23 y plan 2018 | El Art. 23 dejaba afuera al plan 2018; el código dice que "una resolución posterior" lo abre, así que hoy no se oculta para ningún plan | `finales.ts:284` | **Por confirmar**: no se encontró esa resolución |
 | Semestre opuesto con firma | La firma se conserva; sin firma se anulan los parciales | PR #108 | Decisión del proyecto |

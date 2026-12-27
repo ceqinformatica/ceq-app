@@ -50,7 +50,12 @@ test('sin notas no hay promedio', () => {
 });
 
 test('periodo académico de una fecha', () => {
-  assert.equal(periodoDe(new Date(2026, 1, 10)), '2026-1');
+  // Febrero es el 3.er período de finales del 2.º semestre anterior (Art. 52): recién en marzo empieza el 1.er semestre.
+  assert.equal(periodoDe(new Date(2026, 1, 10)), '2025-2');
+  assert.equal(periodoDe(new Date(2027, 1, 1)), '2026-2');
+  assert.equal(periodoDe(new Date(2027, 1, 28)), '2026-2');
+  assert.equal(periodoDe(new Date(2027, 2, 2)), '2027-1');
+  assert.equal(periodoDe(new Date(Date.UTC(2027, 2, 1, 2, 30))), '2026-2');
   assert.equal(periodoDe(new Date(2026, 6, 31)), '2026-1');
   assert.equal(periodoDe(new Date(2026, 10, 22)), '2026-2');
   assert.equal(periodoDe(new Date(2027, 0, 15)), '2026-2');

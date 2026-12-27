@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { pct, semaforoVisible } from '../../components/academico';
+import { pct } from '../../components/academico';
 import { Columnas } from '../../components/disposicion';
 import { Aparecer, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
 import { EscalaCarrera } from '../../components/graficos';
@@ -21,7 +21,7 @@ import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
 import { leerCache } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
-import { evaluarFirma } from '../../lib/firma';
+import { evaluarFirma, semaforoVisible, soloFaltaLaboratorio } from '../../lib/firma';
 import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import type { AvisoDb } from '../../lib/tipos-db';
@@ -65,7 +65,7 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
     cargarExamenesRecientes(DIAS_PREGUNTA).catch(() => [] as ExamenPasado[]),
   ]);
   let progreso = null;
-  let firmas: { id: string; nombre: string; semaforo: keyof typeof coloresSemaforo; firma: boolean; teoria: number | null }[] = [];
+  let firmas: { id: string; nombre: string; semaforo: keyof typeof coloresSemaforo; /** Con los parciales completos, solo falta la nota de laboratorio. */ faltaLab?: boolean; firma: boolean; teoria: number | null }[] = [];
   const notas = new Map<string, NotasMateria>();
   if (malla) {
     // sinHistorial: todavía no cargó ninguna materia (Inicio muestra los primeros pasos).
@@ -82,7 +82,7 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
         rendidas: d.evaluacionesDb.filter((e) => e.rendida).length,
       });
       const r = evaluarFirma({ regla: reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, recuperado: d.recuperado, soloLaboratorio: d.soloLaboratorio, tieneLaboratorio: usaLaboratorio(d.evaluacionesDb, m.tiene_laboratorio), evaluaciones: d.evaluaciones, asistencia: aAsistencia(d.asistencia), asistenciaLab: aAsistencia(d.asistenciaLab) });
-      return { id: m.id, nombre: m.nombre, semaforo: semaforoVisible(r), firma: r.firma, teoria: r.teoria.noAplica ? r.laboratorio?.actual ?? null : r.teoria.actual };
+      return { id: m.id, nombre: m.nombre, semaforo: semaforoVisible(r), faltaLab: soloFaltaLaboratorio(r), firma: r.firma, teoria: r.teoria.noAplica ? r.laboratorio?.actual ?? null : r.teoria.actual };
     });
   }
   const hoy = diaSemanaHoy();
@@ -277,10 +277,10 @@ export default function Inicio() {
             {datos.firmas.map((m, i) => {
               const c = coloresSemaforo[m.firma ? 'verde' : m.semaforo];
               return (
-                <Pressable key={m.id} onPress={() => router.push(`/materia/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
+                <Pressable key={m.id} onPress={() => router.push(`/materia/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : m.faltaLab ? 'falta el laboratorio' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
                   <View style={[est.semaforo, { backgroundColor: c.texto }]} />
                   <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{m.nombre}</Text>
-                  <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color: c.texto }]}>{m.firma ? 'Llegás a la firma' : m.teoria != null ? pct(m.teoria) : c.nombre}</Text>
+                  <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color: c.texto }]}>{m.firma ? 'Llegás a la firma' : m.faltaLab ? 'Falta el laboratorio' : m.teoria != null ? pct(m.teoria) : c.nombre}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colores.textoTenue} />
                 </Pressable>
               );
