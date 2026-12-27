@@ -214,6 +214,19 @@ export async function quitarMateriaDelHorario(materiaId: string) {
   lanzar(error);
 }
 
+/** Vacía tu horario semanal (las fechas de exámenes quedan) y devuelve las clases que tenía, para poder deshacerlo. */
+export async function vaciarHorario(uid: string): Promise<NuevaClase[]> {
+  if (MODO_DEMO) {
+    const antes = db.horario;
+    db.horario = [];
+    return antes.map(({ materia_id, titulo, dia_semana, hora_inicio, hora_fin, aula, tipo_clase, aviso_minutos }) => ({ materia_id, titulo, dia_semana, hora_inicio, hora_fin, aula, tipo_clase, aviso_minutos }));
+  }
+  const { data, error } = await supabase.from('horario').delete().eq('usuario_id', uid)
+    .select('materia_id, titulo, dia_semana, hora_inicio, hora_fin, aula, tipo_clase, aviso_minutos');
+  lanzar(error);
+  return data ?? [];
+}
+
 export async function borrarClase(id: string) {
   if (MODO_DEMO) {
     db.horario = db.horario.filter((h) => h.id !== id);
@@ -283,6 +296,8 @@ export async function borrarEvento(id: string) {
 /* Fechas en castellano                                                */
 /* ------------------------------------------------------------------ */
 
+export { cuentaRegresiva, diasHasta } from '../lib/dia-actual';
+
 export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -312,26 +327,6 @@ export function horaDe(iso: string) {
   if (sinHora(iso)) return '';
   const f = new Date(iso);
   return `${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;
-}
-
-/** "Hoy", "Mañana", "En 5 días". */
-export function cuentaRegresiva(iso: string) {
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const f = new Date(iso);
-  f.setHours(0, 0, 0, 0);
-  const dias = Math.round((f.getTime() - hoy.getTime()) / 86400000);
-  if (dias <= 0) return 'Hoy';
-  if (dias === 1) return 'Mañana';
-  return `En ${dias} días`;
-}
-
-export function diasHasta(iso: string) {
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const f = new Date(iso);
-  f.setHours(0, 0, 0, 0);
-  return Math.round((f.getTime() - hoy.getTime()) / 86400000);
 }
 
 export function partesFecha(iso: string) {

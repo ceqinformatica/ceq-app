@@ -12,15 +12,19 @@ import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tar
 import { InicioVisible } from '../../components/EntradaPortal';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio, type Malla } from '../../datos/academico';
-import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diaSemanaHoy, diasHasta, fechaCorta, hora, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
+import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diasHasta, fechaCorta, hora, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
 import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
-import { destacados, diaLibre, hoyPy, soloDiasLibres, textoDiaLibre, type EventoCalendario } from '../../lib/calendario';
+import { destacados, diaLibre, hoyPy, textoDiaLibre, type EventoCalendario } from '../../lib/calendario';
 import { FilaCalendario } from '../../components/calendario';
+import { PreguntaFinSemestre } from '../../components/pregunta-fin-semestre';
 import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
 import { leerCache } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
+import { usarHoy } from '../../datos/usarHoy';
+import { clasesDeHoy, fechasVigentes } from '../../lib/dia-actual';
+import { clasesTerminadas } from '../../lib/fin-semestre';
 import { evaluarFirma } from '../../lib/firma';
 import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
@@ -49,8 +53,7 @@ async function armarConGuardado(planId: string | null | undefined) {
     leerCache<EventoCalendario[]>('calendario'),
   ]);
   if (!malla || !agenda) return null;
-  const vigente = { ...agenda.valor, eventos: agenda.valor.eventos.filter((e) => diasHasta(e.fecha) >= 0) };
-  const valor = await cargar(planId, null, null, { fuentes: [malla.valor, vigente, (avisos?.valor ?? []).slice(0, 2), calendario?.valor ?? [], []] });
+  const valor = await cargar(planId, null, null, { fuentes: [malla.valor, agenda.valor, (avisos?.valor ?? []).slice(0, 2), calendario?.valor ?? [], []] });
   return { valor: { ...valor, faltanAvisos: !avisos }, guardado: Math.min(malla.guardado, agenda.guardado) };
 }
 
@@ -85,10 +88,10 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
       return { id: m.id, nombre: m.nombre, semaforo: semaforoVisible(r), firma: r.firma, teoria: r.teoria.noAplica ? r.laboratorio?.actual ?? null : r.teoria.actual };
     });
   }
-  const hoy = diaSemanaHoy();
   // Firmas guardadas que las notas no respaldan: la app las muestra como cursando (N-B9).
   const firmasSinRespaldo = malla ? [...malla.estados].filter(([, e]) => e.avisoFirmaSinRespaldo).map(([id]) => id) : [];
-  return { progreso, firmas, firmasSinRespaldo, facultad: destacados(calendario, hoyPy(), 3), diasLibres: soloDiasLibres(calendario), clasesHoy: agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
+  // El horario, las fechas y el calendario van enteros: qué toca hoy se elige al mostrarlo, no acá.
+  return { progreso, firmas, firmasSinRespaldo, calendario, horario: agenda.horarioDelPlan, eventos: agenda.eventos.slice(0, 40), nombres: agenda.nombres, avisos, examenes, notas };
 }
 
 type DatosInicio = Awaited<ReturnType<typeof cargar>> & { /** Se armó con lo guardado y no había avisos guardados. */ faltanAvisos?: boolean };
@@ -98,10 +101,16 @@ export default function Inicio() {
   useTema();
   const { perfil, sesion } = useSesion();
   const { vistos, marcarVisto } = useExamenesVistos(sesion?.user.id);
-  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos<DatosInicio>(() => cargar(perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases], { cache: `inicio:${perfil?.plan_id}`, respaldo: () => armarConGuardado(perfil?.plan_id) });
+  // Si cambia el día con Inicio abierto (medianoche o volver a la app a la mañana), se recarga.
+  const hoy = usarHoy();
+  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos<DatosInicio>(() => cargar(perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases, hoy], { cache: `inicio2:${perfil?.plan_id}`, respaldo: () => armarConGuardado(perfil?.plan_id) });
   const preguntas = useMemo(() => (datos && vistos ? preguntasDeNota(datos.examenes ?? [], datos.notas ?? new Map(), vistos) : []), [datos, vistos]);
   // Se calcula al mostrarlo: con lo guardado de ayer, sin internet, no tiene que decir el feriado de ayer.
-  const libreHoy = diaLibre(datos?.diasLibres ?? [], hoyPy());
+  const libreHoy = diaLibre(datos?.calendario ?? [], hoyPy());
+  // Lo mismo con las clases, las fechas y lo de la facultad: nunca lo del día en que se guardó.
+  const clasesHoy = clasesDeHoy(datos?.horario ?? [], perfil?.fin_clases);
+  const eventos = fechasVigentes(datos?.eventos ?? []).slice(0, 3);
+  const facultad = destacados(datos?.calendario ?? [], hoyPy(), 3);
   const primerNombre = perfil?.nombre?.split(' ')[0];
   const f = new Date();
   const fecha = `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`;
@@ -143,6 +152,14 @@ export default function Inicio() {
       {/* Invitación para ser admin (si la cuenta tiene una vigente) */}
       <AvisoInvitacionAdmin />
 
+      {/* Terminaron las clases en el calendario y el horario sigue cargado. Quien eligió una fecha ya contestó. */}
+      <PreguntaFinSemestre
+        uid={sesion?.user.id}
+        terminaron={datos && perfil && !sinConexion && !perfil.fin_clases ? clasesTerminadas(datos.calendario, hoyPy()) : null}
+        hayClases={!!datos?.horario.length}
+        onCambio={recargar}
+      />
+
       {/* Primeros pasos: todavía no cargó ninguna materia */}
       {datos?.progreso?.sinHistorial && (
         <Tarjeta estilo={{ marginTop: espacio.m, paddingVertical: espacio.xs }}>
@@ -165,9 +182,9 @@ export default function Inicio() {
       <Seccion icono="calendar-outline" accion={{ texto: 'Horario', onPress: () => router.navigate('/agenda') }}>{textoApp('inicio.hoy')}</Seccion>
       {cargando && !datos ? (
         <Esqueleto alto={84} estilo={{ borderRadius: radio.l }} />
-      ) : datos?.clasesHoy.length && !libreHoy ? (
+      ) : datos && clasesHoy.length && !libreHoy ? (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-          {datos.clasesHoy.map((h, i) => (
+          {clasesHoy.map((h, i) => (
             <Pressable
               key={h.id}
               onPress={() => router.navigate(`/agenda?clase=${h.id}`)}
@@ -175,7 +192,7 @@ export default function Inicio() {
               accessibilityLabel={`${nombreConTipo(h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase', h.tipo_clase)}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}. Ver detalle`}
               style={({ pressed }) => pressed && { opacity: 0.85 }}
             >
-              <Aparecer retraso={180 + Math.min(i, 3) * 60} distancia={6} estilo={[est.clase, i < datos.clasesHoy.length - 1 && s.filaLinea]}>
+              <Aparecer retraso={180 + Math.min(i, 3) * 60} distancia={6} estilo={[est.clase, i < clasesHoy.length - 1 && s.filaLinea]}>
                 <View style={est.horas}>
                   <Text style={est.claseHora}>{hora(h.hora_inicio)}</Text>
                   <Text style={est.claseAula}>{hora(h.hora_fin)}</Text>
@@ -230,8 +247,8 @@ export default function Inicio() {
       <Tarjeta estilo={{ paddingVertical: espacio.s }}>
         {cargando && !datos ? (
           <Esqueleto alto={40} />
-        ) : datos?.eventos.length ? (
-          datos.eventos.map((e, i) => {
+        ) : datos && eventos.length ? (
+          eventos.map((e, i) => {
             const { dia, mes } = partesFecha(e.fecha);
             const urgente = diasHasta(e.fecha) <= 3;
             return (
@@ -240,7 +257,7 @@ export default function Inicio() {
                 onPress={() => router.navigate(`/agenda?evento=${e.id}`)}
                 accessibilityRole="button"
                 accessibilityLabel={`${[e.titulo, e.materia_id ? datos.nombres.get(e.materia_id) : null, fechaCorta(e.fecha), horaDe(e.fecha) ? `a las ${horaDe(e.fecha)}` : null, cuentaRegresiva(e.fecha)].filter(Boolean).join(', ')}. Ver detalle`}
-                style={({ pressed }) => [est.evento, i < datos.eventos.length - 1 && s.filaLinea, pressed && { opacity: 0.85 }]}
+                style={({ pressed }) => [est.evento, i < eventos.length - 1 && s.filaLinea, pressed && { opacity: 0.85 }]}
               >
                 <View style={[est.fechaCaja, urgente && { backgroundColor: fondos.marino }]}>
                   <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
@@ -293,13 +310,13 @@ export default function Inicio() {
       <AvisoFinalesPublicados onAgregado={recargar} noFirmadas={datos?.firmasSinRespaldo} />
 
       {/* Calendario de la facultad */}
-      {!!datos?.facultad?.length && (
+      {facultad.length > 0 && (
         <>
           <Seccion icono="school-outline" accion={{ texto: 'Calendario', onPress: () => router.push('/calendario') }}>{textoApp('inicio.facultad')}</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            {datos.facultad.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoyPy()} ultima={i === datos.facultad.length - 1} />)}
+            {facultad.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoyPy()} ultima={i === facultad.length - 1} />)}
           </Tarjeta>
-          {datos.facultad.some((e) => /ex[aá]menes finales|per[ií]odo de finales/i.test(e.titulo)) && (
+          {facultad.some((e) => /ex[aá]menes finales|per[ií]odo de finales/i.test(e.titulo)) && (
             <>
               <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Esto es el período general de la facultad. La fecha de tu materia está en Fechas de finales.</Text>
               <Boton texto="Ver la fecha de mi materia" icono="calendar-outline" variante="suave" compacto onPress={() => router.push('/finales-fechas')} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.s }} />

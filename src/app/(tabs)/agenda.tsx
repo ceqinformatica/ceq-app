@@ -20,6 +20,8 @@ import {
 } from '../../datos/agenda';
 import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
+import { usarHoy } from '../../datos/usarHoy';
+import { fechasVigentes } from '../../lib/dia-actual';
 import { abreviar, AVISO_FECHA_POR_DEFECTO, bloquesDelDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
@@ -44,7 +46,9 @@ const TIPOS: { valor: TipoEvento; texto: string; icono: 'school' | 'document-tex
 export default function Agenda() {
   useTema();
   const { perfil, sesion } = useSesion();
-  const { datos, setDatos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarAgenda(perfil?.plan_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.fin_clases], { cache: `agenda:${perfil?.plan_id}` });
+  // Si cambia el día con la Agenda abierta, se recarga y pasa a mostrar el de hoy.
+  const hoyIso = usarHoy();
+  const { datos, setDatos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarAgenda(perfil?.plan_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.fin_clases, hoyIso], { cache: `agenda:${perfil?.plan_id}` });
   // Feriados y asuetos del calendario académico. Es un extra: si no carga, la agenda se ve igual que siempre.
   const { datos: calendario } = usarDatos(cargarCalendario, [], { cache: 'calendario' });
   const [vista, setVista] = useState<'horario' | 'fechas'>('horario');
@@ -62,7 +66,15 @@ export default function Agenda() {
   const [editandoEvento, setEditandoEvento] = useState<EventoDb | null>(null);
   const [compartiendo, setCompartiendo] = useState(false);
   const [editandoFin, setEditandoFin] = useState(false);
-  const { nueva } = useLocalSearchParams<{ nueva?: string }>();
+  const { nueva, fin } = useLocalSearchParams<{ nueva?: string; fin?: string }>();
+
+  // Cambió el día: se muestra el de hoy, salvo que esté cargando una clase (el formulario se reiniciaría).
+  const diaVisto = useRef(hoyIso);
+  useEffect(() => {
+    if (diaVisto.current === hoyIso || nuevaClase || editando) return;
+    diaVisto.current = hoyIso;
+    setDia(diaSemanaHoy());
+  }, [hoyIso, nuevaClase, editando]);
 
   // Desde Inicio: "Agregar fecha" abre directo el formulario.
   useEffect(() => {
@@ -72,6 +84,14 @@ export default function Agenda() {
       router.setParams({ nueva: undefined });
     }
   }, [nueva]);
+  // Desde Inicio, "Todavía no" terminaron las clases: abre "Fin del semestre" para elegir la fecha.
+  useEffect(() => {
+    if (fin === 'elegir') {
+      setVista('horario');
+      setEditandoFin(true);
+      router.setParams({ fin: undefined });
+    }
+  }, [fin]);
   const [claseElegida, setClaseElegida] = useState<HorarioDb | null>(null);
   const [eventoElegido, setEventoElegido] = useState<EventoDb | null>(null);
   // Desde Inicio: tocar una clase de "Hoy" o una de "Próximas fechas" abre su detalle acá.
@@ -422,7 +442,9 @@ export default function Agenda() {
 }
 
 function ListaEventos({ datos, onElegir }: { datos: DatosAgenda; onElegir: (e: EventoDb) => void }) {
-  if (datos.eventos.length === 0) {
+  // Con lo guardado de otro día, lo que ya pasó no se muestra.
+  const eventos = fechasVigentes(datos.eventos);
+  if (eventos.length === 0) {
     return (
       <Tarjeta>
         <EstadoVacio icono="calendar-clear-outline" titulo="Sin fechas próximas" texto="Agregá tus parciales y entregas para tenerlos a mano y recibir recordatorios." />
@@ -431,7 +453,7 @@ function ListaEventos({ datos, onElegir }: { datos: DatosAgenda; onElegir: (e: E
   }
   return (
     <>
-      {datos.eventos.map((e) => {
+      {eventos.map((e) => {
         const { dia, mes } = partesFecha(e.fecha);
         const tipo = TIPOS.find((t) => t.valor === e.tipo)!;
         const dias = diasHasta(e.fecha);

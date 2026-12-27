@@ -244,6 +244,7 @@ Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya rev
 | Pantalla aparte para cargar parciales | PR #100 |
 | La calculadora dice "¡Llegás a la firma!" aunque haya un solo parcial | PR #147, "parciales libres": es una calculadora de escenarios |
 | Tutorial del diagrama una vez por sesión | Definido al unir el PR #120 |
+| El horario no se vacía solo al terminar las clases: Inicio lo pregunta una vez por semestre, según el calendario de la facultad. "Todavía no" abre "Fin del semestre" | Pedido de Josie (26/12); la respuesta queda en cada celular |
 | Imagen del horario cuadrada (1080 × 1080), no una captura | Para historias y WhatsApp (`imagen-horario.ts`) |
 
 ### Lógica académica
