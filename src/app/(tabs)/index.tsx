@@ -22,7 +22,7 @@ import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
 import { leerCache } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
-import { usarHoy } from '../../datos/usarHoy';
+import { useHoy } from '../../datos/useHoy';
 import { clasesDeHoy, fechasVigentes } from '../../lib/dia-actual';
 import { clasesTerminadas } from '../../lib/fin-semestre';
 import { evaluarFirma } from '../../lib/firma';
@@ -102,7 +102,7 @@ export default function Inicio() {
   const { perfil, sesion } = useSesion();
   const { vistos, marcarVisto } = useExamenesVistos(sesion?.user.id);
   // Si cambia el día con Inicio abierto (medianoche o volver a la app a la mañana), se recarga.
-  const hoy = usarHoy();
+  const hoy = useHoy();
   const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos<DatosInicio>(() => cargar(perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases, hoy], { cache: `inicio2:${perfil?.plan_id}`, respaldo: () => armarConGuardado(perfil?.plan_id) });
   const preguntas = useMemo(() => (datos && vistos ? preguntasDeNota(datos.examenes ?? [], datos.notas ?? new Map(), vistos) : []), [datos, vistos]);
   // Se calcula al mostrarlo: con lo guardado de ayer, sin internet, no tiene que decir el feriado de ayer.

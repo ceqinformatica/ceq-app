@@ -20,7 +20,7 @@ import {
 } from '../../datos/agenda';
 import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
-import { usarHoy } from '../../datos/usarHoy';
+import { useHoy } from '../../datos/useHoy';
 import { fechasVigentes } from '../../lib/dia-actual';
 import { abreviar, AVISO_FECHA_POR_DEFECTO, bloquesDelDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
@@ -47,7 +47,7 @@ export default function Agenda() {
   useTema();
   const { perfil, sesion } = useSesion();
   // Si cambia el día con la Agenda abierta, se recarga y pasa a mostrar el de hoy.
-  const hoyIso = usarHoy();
+  const hoyIso = useHoy();
   const { datos, setDatos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarAgenda(perfil?.plan_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.fin_clases, hoyIso], { cache: `agenda:${perfil?.plan_id}` });
   // Feriados y asuetos del calendario académico. Es un extra: si no carga, la agenda se ve igual que siempre.
   const { datos: calendario } = usarDatos(cargarCalendario, [], { cache: 'calendario' });

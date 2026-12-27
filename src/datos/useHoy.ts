@@ -7,7 +7,7 @@ import { msHastaManiana } from '../lib/dia-actual';
  * El día de hoy del celular (AAAA-MM-DD). Cambia solo a la medianoche y al volver a la app otro
  * día: la pantalla se vuelve a dibujar y, si está entre las dependencias de usarDatos, recarga.
  */
-export function usarHoy(): string {
+export function useHoy(): string {
   const [hoy, setHoy] = useState(() => isoDeFecha(new Date()));
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined;
