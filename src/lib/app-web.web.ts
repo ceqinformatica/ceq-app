@@ -30,11 +30,18 @@ export function prepararAppWeb(): () => void {
     // Con la página agrandada con dos dedos también se ve menos, y no es el teclado.
     if (ver.scale > 1.05) return;
     app.style.height = `${ver.height}px`;
-    app.style.top = escribiendo() ? `${Math.max(0, ver.pageTop)}px` : '0px';
-    if (!escribiendo() && window.scrollY > 0) window.scrollTo(0, 0);
+    app.style.top = `${Math.max(0, ver.pageTop)}px`;
   };
-  // Al cerrar el teclado la página puede quedar corrida; se la devuelve cuando ya se sabe que no se pasó a otro campo.
-  const acomodar = () => { for (const espera of [80, 500]) setTimeout(seguir, espera); };
+  // Al cerrar el teclado la página puede quedar corrida. Se la devuelve una sola vez, sin insistir: a veces el iPhone la
+  // deja un poco corrida igual, y ahí la app la sigue (con el aviso de `scroll` o, si no llega, con el último repaso).
+  const acomodar = () => {
+    setTimeout(() => {
+      if (escribiendo()) return;
+      app.style.top = '0px';
+      window.scrollTo(0, 0);
+    }, 400);
+    setTimeout(seguir, 700);
+  };
   ver.addEventListener('resize', seguir);
   ver.addEventListener('scroll', seguir);
   window.addEventListener('scroll', seguir);
