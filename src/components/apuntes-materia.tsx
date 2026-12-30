@@ -4,7 +4,7 @@
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { vibrar } from './movimiento';
 import { Boton, BotonIcono, Campo, Hoja, IconoFila, Mensaje, s, Seccion, Segmentado, Tarjeta } from './ui';
 import { nuevoId } from '../datos/academico';
@@ -76,6 +76,8 @@ export function ApuntesMateria({ materiaId }: { materiaId: string }) {
 
 function FilaApunte({ apunte: a, ultima, onAbrir, onEditar }: { apunte: ApunteDb; ultima: boolean; onAbrir: () => void; onEditar: () => void }) {
   const enlace = a.tipo === 'enlace';
+  // Con letra grande, el dibujito de "se abre afuera" le saca lugar al nombre: queda solo el lápiz.
+  const letraGrande = useWindowDimensions().fontScale > 1.25;
   const detalle = enlace ? sitioDe(a.url ?? '') : a.texto ?? '';
   return (
     <View style={[s.fila, s.filaConIcono]}>
@@ -92,7 +94,7 @@ function FilaApunte({ apunte: a, ultima, onAbrir, onEditar }: { apunte: ApunteDb
             <Text style={s.filaTitulo} numberOfLines={2}>{a.titulo}</Text>
             <Text style={s.filaDetalle} numberOfLines={2}>{detalle}</Text>
           </View>
-          <Ionicons name={enlace ? 'open-outline' : 'chevron-forward'} size={enlace ? 18 : 16} color={enlace ? colores.marino : colores.textoTenue} />
+          {enlace && letraGrande ? null : <Ionicons name={enlace ? 'open-outline' : 'chevron-forward'} size={enlace ? 18 : 16} color={enlace ? colores.marino : colores.textoTenue} />}
         </Pressable>
         {enlace ? <BotonIcono icono="pencil-outline" etiqueta={`Editar ${a.titulo}`} plano tamano={18} onPress={onEditar} /> : null}
       </View>

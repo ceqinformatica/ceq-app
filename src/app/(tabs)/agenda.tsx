@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ZONA_HORIZONTAL } from '../../lib/deslizar-pestanas';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
 import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../../components/aviso-permiso';
 import { pedirPermisoAlActivar, type EstadoRegistro } from '../../lib/notificaciones';
@@ -158,7 +158,7 @@ export default function Agenda() {
 
   // "Ya lo entregué" y Deshacer: pasa de una lista a la otra recién cuando la base lo guardó.
   const [marcando, setMarcando] = useState<string | null>(null);
-  const [errorEntrega, setErrorEntrega] = useState<string | null>(null);
+  const [errorEntrega, setErrorEntrega] = useState<{ id: string; texto: string } | null>(null);
   const ocupadoEntrega = useRef(false);
   const entregar = async (e: EventoDb, hecha: boolean) => {
     if (ocupadoEntrega.current) return;
@@ -181,7 +181,7 @@ export default function Agenda() {
     }
   };
   const entregarDesdeLista = (e: EventoDb, hecha: boolean) => {
-    entregar(e, hecha).catch((err) => setErrorEntrega(textoError(err, 'No se pudo guardar.')));
+    entregar(e, hecha).catch((err) => setErrorEntrega({ id: e.id, texto: textoError(err, 'No se pudo guardar.') }));
   };
 
   // En Semana, al bajar hasta las clases de la noche, los días quedan fijos arriba de la grilla.
@@ -359,8 +359,7 @@ export default function Agenda() {
           </>
         ) : (
           <>
-            <Mensaje texto={errorEntrega} />
-            <ListaEventos datos={datos!} onElegir={setEventoElegido} onEntregar={entregarDesdeLista} marcando={marcando} />
+            <ListaEventos datos={datos!} onElegir={setEventoElegido} onEntregar={entregarDesdeLista} marcando={marcando} error={errorEntrega} />
             <Tarjeta estilo={{ marginTop: espacio.m, paddingVertical: espacio.xs }}>
               <Fila
                 icono="school-outline"
@@ -476,16 +475,20 @@ export default function Agenda() {
   );
 }
 
-function ListaEventos({ datos, onElegir, onEntregar, marcando }: {
+function ListaEventos({ datos, onElegir, onEntregar, marcando, error }: {
   datos: DatosAgenda; onElegir: (e: EventoDb) => void;
   /** Marca una entrega como hecha o la deja pendiente de nuevo. */
   onEntregar: (e: EventoDb, hecha: boolean) => void;
   /** Id de la que se está guardando. */
   marcando: string | null;
+  /** Si no se pudo guardar, se dice debajo de esa entrega. */
+  error: { id: string; texto: string } | null;
 }) {
   // Con lo guardado de otro día, lo que ya pasó no se muestra.
   const eventos = fechasVigentes(datos.eventos);
   const entregadas = entregadasVisibles(datos.entregadas ?? []);
+  // Con letra grande, Deshacer va debajo: al lado no deja lugar para el nombre.
+  const letraGrande = useWindowDimensions().fontScale > 1.25;
   return (
     <>
       {eventos.length === 0 ? (
@@ -529,6 +532,7 @@ function ListaEventos({ datos, onElegir, onEntregar, marcando }: {
                 estilo={{ marginTop: espacio.m }}
               />
             ) : null}
+            {error?.id === e.id ? <Mensaje texto={error.texto} /> : null}
           </View>
         );
       })}
@@ -536,15 +540,18 @@ function ListaEventos({ datos, onElegir, onEntregar, marcando }: {
         <>
           <Seccion icono="checkmark-done-outline">Entregadas</Seccion>
           {entregadas.map((e) => (
-            <View key={e.id} style={[est.evento, est.entregada]}>
-              <Pressable onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}. ${textoEntregado(e.entregado_el!)}`} style={({ pressed }) => [est.eventoFila, { flex: 1 }, pressed && { opacity: 0.85 }]}>
-                <Ionicons name="checkmark-circle" size={30} color={colores.marino} />
-                <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={[s.filaTitulo, { color: colores.textoSuave }]} numberOfLines={2}>{e.titulo}</Text>
-                  <Text style={s.filaDetalle}>{textoEntregado(e.entregado_el!)}</Text>
-                </View>
-              </Pressable>
-              <Boton texto="Deshacer" etiquetaLector={`Deshacer: ${e.titulo} queda pendiente`} variante="fantasma" compacto cargando={marcando === e.id} deshabilitado={marcando != null} onPress={() => onEntregar(e, false)} estilo={{ paddingHorizontal: espacio.s }} />
+            <View key={e.id} style={est.evento}>
+              <View style={!letraGrande && est.entregada}>
+                <Pressable onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}. ${textoEntregado(e.entregado_el!)}`} style={({ pressed }) => [est.eventoFila, !letraGrande && { flex: 1 }, pressed && { opacity: 0.85 }]}>
+                  <Ionicons name="checkmark-circle" size={30} color={colores.marino} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[s.filaTitulo, { color: colores.textoSuave }]} numberOfLines={2}>{e.titulo}</Text>
+                    <Text style={s.filaDetalle}>{textoEntregado(e.entregado_el!)}</Text>
+                  </View>
+                </Pressable>
+                <Boton texto="Deshacer" etiquetaLector={`Deshacer: ${e.titulo} queda pendiente`} variante="fantasma" compacto cargando={marcando === e.id} deshabilitado={marcando != null} onPress={() => onEntregar(e, false)} estilo={{ paddingHorizontal: espacio.s }} />
+              </View>
+              {error?.id === e.id ? <Mensaje texto={error.texto} /> : null}
             </View>
           ))}
         </>

@@ -185,12 +185,12 @@ La app tiene cinco pestañas en una barra flotante en cápsula, más pantallas a
 
 | Pantalla | Qué hace |
 | --- | --- |
-| Inicio | Clases de hoy, próximas fechas, "¿Cómo te fue?" para cargar la nota de un examen que ya pasó, primeros pasos para quien no cargó materias, aviso cuando el CEQ publica fechas de final de materias firmadas |
+| Inicio | En qué semana del semestre va, clases de hoy, próximas fechas, "¿Cómo te fue?" para cargar la nota de un examen que ya pasó, primeros pasos para quien no cargó materias, aviso cuando el CEQ publica fechas de final de materias firmadas |
 | Mi carrera | Malla con correlativas y progreso, diagrama de correlativas a pantalla completa, marcar varias materias como cursando, importar el extracto del EALU |
 | Firma | Materias en curso con sus parciales y el avance de la firma; ficha de firma por materia; calculadora de firma aparte |
-| Agenda | Horario semanal, fechas (parciales, finales, entregas) con recordatorio push, horario oficial publicado por el CEQ, imagen del horario para compartir (1080 × 1080) |
+| Agenda | Horario semanal, fechas (parciales, finales, entregas que se marcan como hechas) con recordatorio push, horario oficial publicado por el CEQ, imagen del horario para compartir (1080 × 1080) |
 | Más (`/ceq`) | Carnet de socio, avisos, encuestas anónimas, sugerencias con respuesta del CEQ, guía de trámites, calendario académico, fechas de finales, contactos por área del CEQ y de la Representación Estudiantil (`/contactos`) |
-| Ficha de materia (`materia/[id]`) | Estado, parciales, finales con sus llamados, volver a cursar (con "Deshacer"), semestre opuesto |
+| Ficha de materia (`materia/[id]`) | Estado, parciales, finales con sus llamados, volver a cursar (con "Deshacer"), semestre opuesto, apuntes y enlaces propios |
 | Estadísticas y "Finales que me quedan" | Promedios con y sin aplazos, aplazos que cuentan |
 | Carnet | Frente y dorso como el carnet físico, QR, foto; pedido de carnet con foto para que el CEQ lo apruebe |
 | Validar carnet | Para `validador` y `admin`: escanea el QR y muestra si el socio está vigente |
@@ -206,7 +206,7 @@ La base tiene 37 tablas, todas con RLS, y la seguridad real está en el servidor
 
 | Grupo | Tablas | Quién accede |
 | --- | --- | --- |
-| Del estudiante | `perfiles`, `materias_estudiante`, `evaluaciones`, `asistencias`, `examenes_finales`, `eventos`, `horario`, `dispositivos`, `sugerencias`, `solicitudes_carnet` | Solo el dueño (pruebas cruzadas entre dos usuarios en `politicas.sql`); el admin lee lo que necesita el panel |
+| Del estudiante | `perfiles`, `materias_estudiante`, `evaluaciones`, `asistencias`, `examenes_finales`, `eventos`, `horario`, `apuntes_materia`, `dispositivos`, `sugerencias`, `solicitudes_carnet` | Solo el dueño (pruebas cruzadas entre dos usuarios en `politicas.sql`); el admin lee lo que necesita el panel |
 | Socios | `socios`, `verificaciones_carnet` | El socio lee su fila; el validador consulta por `verificar_carnet()` con tope por hora y registro |
 | Catálogo y contenido | `carreras`, `planes`, `materias`, `prerrequisitos`, `grupos_optativas`, `reglas_firma`, `reglamento_ajustes`, `textos_app`, `tramites`, `calendario_academico`, `fechas_finales`, `horarios_clases`, `horarios_finales`, `clases_oficiales`, `avisos`, `encuestas`, `opciones_encuesta`, `ventanas` | Lo lee cualquier usuario con sesión; lo edita solo admin |
 | Internas | `votos`, `ya_votaron`, `notificaciones`, `envios_push`, `admins_por_correo`, `migraciones_aplicadas`, `calendario_claves_borradas` | Sin acceso directo; solo por funciones o vistas |
@@ -245,6 +245,9 @@ Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya rev
 | La calculadora dice "¡Llegás a la firma!" aunque haya un solo parcial | PR #147, "parciales libres": es una calculadora de escenarios |
 | Tutorial del diagrama una vez por sesión | Definido al unir el PR #120 |
 | El horario no se vacía solo al terminar las clases: Inicio lo pregunta una vez por semestre, según el calendario de la facultad. "Todavía no" abre "Fin del semestre" | Pedido de Josie (26/12); la respuesta queda en cada celular |
+| Entregas con tilde: el botón "Ya lo entregué" está a la vista en Agenda > Fechas. Las hechas quedan en "Entregadas" hasta 30 días después de su fecha, y no salen en Inicio, el widget ni los recordatorios | Pedido de Josie (30/12); el día lo pone la base (`eventos.entregado_el`) |
+| "Semana 6 de 15" en Inicio cuenta las semanas del calendario de la facultad. El fin de clases que eligió el estudiante no cambia la cuenta: dice cuándo terminan las suyas y después la tarjeta no se ve. En vacaciones o sin esas fechas no aparece | Pedido de Josie (30/12); `avance-semestre.ts` |
+| Apuntes y enlaces por materia: tocar un enlace lo abre afuera de la app y el lápiz lo edita. Solo https. Son privados: ni el panel ni Curie los leen. Una materia con apuntes no se puede borrar del catálogo | Pedido de Josie (30/12); tabla `apuntes_materia` |
 | Imagen del horario cuadrada (1080 × 1080), no una captura | Para historias y WhatsApp (`imagen-horario.ts`) |
 
 ### Lógica académica
