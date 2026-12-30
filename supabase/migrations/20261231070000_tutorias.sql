@@ -3,9 +3,9 @@ do $control$
 declare hay boolean := false;
 begin
   if to_regclass('public.migraciones_aplicadas') is not null and coalesce(current_setting('ceq.permitir_migracion_vieja', true), '') <> 'si' then
-    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261231060000_tutorias';
+    execute 'select exists (select 1 from public.migraciones_aplicadas where nombre > $1)' into hay using '20261231070000_tutorias';
     if hay then
-      raise exception 'La migración 20261231060000_tutorias es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
+      raise exception 'La migración 20261231070000_tutorias es vieja: ya se aplicaron otras más nuevas y volver a correrla pisaría sus cambios. Hacé una migración nueva.';
     end if;
   end if;
 end $control$;
@@ -283,6 +283,6 @@ grant execute on function public.tutorias_por_revisar() to authenticated;
 -- control-migracion: registro
 do $control$ begin
   if to_regclass('public.migraciones_aplicadas') is not null then
-    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261231060000_tutorias';
+    execute 'insert into public.migraciones_aplicadas (nombre) values ($1) on conflict do nothing' using '20261231070000_tutorias';
   end if;
 end $control$;
