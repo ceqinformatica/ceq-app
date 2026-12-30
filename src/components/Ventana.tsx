@@ -113,32 +113,48 @@ export function VentanasDelCeq() {
   const { width, height } = useWindowDimensions();
   const { montado, progreso } = useEntradaFlotante(Boolean(actual) && !recorrido && !cerrando);
 
+  // Las carreras de la persona: primero la del perfil...
   useEffect(() => {
-    const propia = perfil?.carrera_id ? [perfil.carrera_id] : [];
-    // Solo se cambia el estado si la lista es distinta: así no se vuelve a pedir ni a decidir de más.
-    const poner = (nueva: string[]) => setCarreras((ant) => (ant.join('|') === nueva.join('|') ? ant : nueva));
-    poner(propia);
+    setCarreras(perfil?.carrera_id ? [perfil.carrera_id] : []);
+  }, [uid, perfil?.carrera_id]);
+
+  // ...y después, sumadas las de su lista. Al volver a una pantalla se lee de nuevo (por si agregó o quitó una).
+  // Si la lectura falla (sin conexión, o la migración sin aplicar) queda lo que ya había.
+  useEffect(() => {
     if (!uid || !perfil) return;
     let activo = true;
-    cargarMisCarreras(perfil).then((r) => activo && poner([...new Set([...propia, ...r.lista.map((c) => c.carreraId)])].sort()), () => undefined);
+    cargarMisCarreras(perfil).then(
+      (r) => {
+        if (!activo) return;
+        const nueva = [...new Set([...(perfil.carrera_id ? [perfil.carrera_id] : []), ...r.lista.map((c) => c.carreraId)])].sort();
+        setCarreras((ant) => (ant.slice().sort().join('|') === nueva.join('|') ? ant : nueva));
+      },
+      () => undefined,
+    );
     return () => {
       activo = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, perfil?.carrera_id, perfil?.plan_id, ruta]);
 
+  // Lo que ya vio esta cuenta se lee una vez por cuenta.
   useEffect(() => {
     if (!uid) return;
     let activo = true;
-    Promise.all([cargarVentanasParaMi().catch(() => [] as VentanaDb[]), leerVistas(uid)]).then(([l, v]) => {
-      if (!activo) return;
-      setLista(l);
-      setVistas(v);
-    });
+    leerVistas(uid).then((v) => activo && setVistas(v), () => undefined);
     return () => {
       activo = false;
     };
-    // Al sumar una carrera, sus ventanas se piden de nuevo.
+  }, [uid]);
+
+  // Las ventanas se piden de nuevo al sumar una carrera. Si falla, se conservan las que ya estaban.
+  useEffect(() => {
+    if (!uid) return;
+    let activo = true;
+    cargarVentanasParaMi().then((l) => activo && setLista(l), () => undefined);
+    return () => {
+      activo = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, carreras.join('|')]);
 
