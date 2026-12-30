@@ -85,7 +85,7 @@ else:
         foto(nombre)
         for h in hijos: h()
         if boton:
-            b = buscar(r'^(Volver|Cerrar|Cerrar perfil)$', ultimo=False)
+            b = buscar(r'^(Volver|Cerrar|Cerrar perfil)$', ultimo=True)
             if b: grabar(nombre + '-vuelta', toque(b)); time.sleep(1.5); return
         volver(nombre + '-vuelta')
     def solo(nombre, patron, ultimo=False, llave=False):
@@ -143,6 +143,19 @@ else:
         en(MAS); ver('36-tutorias', r'^Tutor.as$', y(solo, '37-ofrezco', r'^Ofrezco clases$'), boton=True)
         en(MAS); ver('38-hoja-sugerencias', r'^Sugerencias$', boton=True)
         en(MAS); ver('38b-contactos', r'(?i)contactos', boton=True)
+    elif parte == 'd':
+        en(FIR); ver('18-calculadora', r'^Calcular$', boton=True)
+        en(MAS); ver('38b-contactos', r'(?i)representa|contacto', boton=True)
+        PER = r'^Abrir mi perfil$'
+        en(INI); ver('46c-perfil', PER, y(ver, '52-terminos', r'^T.rminos', boton=True), y(ver, '53-privacidad', r'^Pol.tica', boton=True), y(ver, '54-cerrar-sesion', r'^Cerrar sesi.n'),
+            y(ver, '55-panel', r'^Panel del CEQ', y(ver, '55b-panel-avisos', r'^(Avisos|Socios|Tr.mites)', boton=True), boton=True), boton=True)
+        en(CAR); ver('10b-materia', r'^Qu.mica Anal.tica I,', y(ver, '61-apunte-agregar', r'^. Agregar$|^Agregar$', boton=True), y(ver, '62-apuntes-todos', r'^Ver todos', boton=True),
+            y(ver, '63-estado', r'^Cursando|^Estado', boton=True), y(ver, '64-parcial', r'^Segundo parcial', boton=True), y(ver, '65-agregar-evaluacion', r'^Agregar evaluaci', boton=True),
+            y(solo, '66-final', r'^Final$'), y(ver, '67-registrar', r'(?i)^registrar', boton=True))
+        en(AGE); ver('68-clase', r'^Qu.mica Anal.tica I', boton=True)
+        en(AGE); solo('69-fechas', r'^Fechas$'); ver('70-evento', r'^Segundo parcial', boton=True)
+        en(MAS); ver('71-tutorias', r'^Tutor.as$', y(solo, '72-virtual', r'^Virtual$'), y(ver, '73-tutor', r'^Luc.a', boton=True), boton=True)
+        en(INI); solo('74-pestana-carrera', r'^Mi carrera$', ultimo=True); solo('75-pestana-agenda', r'^Agenda$', ultimo=True); solo('76-pestana-inicio', r'^Inicio$', ultimo=True)
     else:
         en(INI)
         p = buscar(r'^Preguntale a Curie$')
