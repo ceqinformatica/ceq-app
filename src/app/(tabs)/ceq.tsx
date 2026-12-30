@@ -13,6 +13,7 @@ import { useSesion } from '../../context/SesionProvider';
 import { cargarAvisos, cargarEncuestas, cargarMisSugerencias, haceCuanto, cargarSocio, enviarSugerencia, votar, type EncuestaConResultados } from '../../datos/ceq';
 import { detalleSugerencias, respondidas, respuestaVisible, TEXTO_ESTADO_SUGERENCIA } from '../../lib/sugerencias';
 import type { SugerenciaDb } from '../../lib/tipos-db';
+import { leerCache } from '../../datos/cache';
 import { cargarTramites } from '../../datos/tramites';
 import { usarDatos } from '../../datos/usarDatos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
@@ -49,7 +50,14 @@ export default function Ceq() {
   const { sesion, perfil } = useSesion();
   const uid = sesion?.user.id ?? '';
   const { datos, cargando, error, refrescando, recargar: recargarResto, setDatos, sinConexion } = usarDatos(() => cargar(uid), [uid], { cache: 'ceq' });
-  const carnet = usarDatos(() => cargarCarnet(uid), [uid], { cache: 'ceq-carnet' });
+  const carnet = usarDatos(() => cargarCarnet(uid), [uid], {
+    cache: 'ceq-carnet',
+    // La primera vez acá sin señal: el que guardó la pantalla del carnet.
+    respaldo: async () => {
+      const g = await leerCache<Awaited<ReturnType<typeof cargarSocio>>>('carnet');
+      return g && { valor: { socio: g.valor }, guardado: g.guardado };
+    },
+  });
   const misSugerencias = usarDatos(() => cargarMisSugerencias(uid), [uid], { cache: 'ceq-mis-sugerencias' });
   const recargar = () => {
     carnet.recargar();
@@ -101,7 +109,8 @@ export default function Ceq() {
         )}
       </View>
 
-      {carnet.datos?.socio && <Boton variante="suave" texto="Mostrar mi código QR" icono="qr-code-outline" onPress={()=>router.push('/carnet')} />}
+      {/* También mientras carga o si no se pudo consultar: el carnet puede estar guardado en el celular. */}
+      {(!carnet.datos || carnet.datos.socio) && <Boton variante="suave" texto="Mostrar mi código QR" icono="qr-code-outline" onPress={()=>router.push('/carnet')} />}
       {error && !datos && <Mensaje texto={error} />}
 
       {perfil?.rol === 'admin' && (
