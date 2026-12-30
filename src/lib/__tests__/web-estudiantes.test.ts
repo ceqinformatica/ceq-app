@@ -119,10 +119,10 @@ test('sin internet: guarda solo los archivos de la app, nunca una respuesta de l
   };
   class Pedido { url: string; constructor(u: string) { this.url = u; } }
   const self = { location: { origin: 'https://app.dev' }, clients: { claim: async () => {} }, addEventListener: (n: string, f: (e: unknown) => void) => { oyentes[n] = f; } };
-  const codigo = trabajador({ base: '', version: 'v1', archivos: ['/js/a.js', '/letra.ttf'], primero: ['/js/a.js'] });
+  const codigo = trabajador({ base: '', version: 'v1', archivos: ['/js/a.js', '/js/[id].js', '/letra.ttf'], primero: ['/js/a.js', '/js/[id].js'] });
   new Function('self', 'caches', 'fetch', 'Request', codigo)(self, { open: async () => cache, keys: async () => [], delete: async () => true }, red, Pedido);
   await new Promise<void>((ok) => { oyentes.install({ waitUntil: (p: Promise<unknown>) => void p.then(() => ok()) }); });
-  assert.deepEqual([...guardado.keys()], ['/', '/js/a.js']);
+  assert.deepEqual([...guardado.keys()], ['/', '/js/a.js', '/js/[id].js']);
 
   const pedir = async (url: string, mode = 'cors', method = 'GET') => {
     let r: Promise<{ cuerpo: string }> | null = null;
@@ -141,6 +141,7 @@ test('sin internet: guarda solo los archivos de la app, nunca una respuesta de l
   assert.equal(await pedir('https://app.dev/materia/1', 'navigate'), 'red /');
   assert.equal(await pedir('https://app.dev/js/a.js'), 'red /js/a.js');
   assert.equal(await pedir('https://app.dev/letra.ttf'), 'red /letra.ttf');
+  for (const u of ['[id]', '%5Bid%5D']) assert.equal(await pedir(`https://app.dev/js/${u}.js`), 'red /js/[id].js');
   assert.ok([...guardado.keys()].every((k) => !k.includes('secreto')));
 });
 
