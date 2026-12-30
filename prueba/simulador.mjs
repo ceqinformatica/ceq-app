@@ -17,7 +17,8 @@ await abrir('/', '01-inicio', 25000); foto('01-inicio-b');
 for (const [r, n] of [['/carrera', 'carrera'], ['/firma', 'firma'], ['/agenda', 'agenda'], ['/ceq', 'mas'], ['/asistente', 'curie'], ['/carnet', 'carnet'], ['/perfil', 'perfil']]) await abrir(r, `02-${n}`);
 sim('ui', d.udid, 'appearance', 'dark'); await dormir(1500); await abrir('/', '03-oscuro'); sim('ui', d.udid, 'appearance', 'light');
 // Con WebDriver: teclado, errores y fluidez.
-spawn('safaridriver', ['-p', '4445'], { stdio: 'inherit' }); await dormir(2000);
+spawn('safaridriver', ['-p', '4445'], { stdio: 'inherit' });
+for (let i = 0; i < 30; i++) { await dormir(2000); if (await fetch('http://localhost:4445/status').then(() => true, () => false)) break; }
 const w = async (m, ruta, cuerpo) => { const r = await fetch(`http://localhost:4445${ruta}`, { method: m, body: cuerpo && JSON.stringify(cuerpo) }).then((x) => x.json()); if (r.value?.error) throw new Error(JSON.stringify(r.value).slice(0, 400)); return r.value; };
 try {
   const { sessionId: id } = await w('POST', '/session', { capabilities: { alwaysMatch: { browserName: 'Safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': d.udid } } });

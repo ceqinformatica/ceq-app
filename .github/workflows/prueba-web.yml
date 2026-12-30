@@ -39,13 +39,14 @@ jobs:
           node prueba/servir.mjs dist-estudiantes 8080 & sleep 1
           ln -s /tmp/pw/node_modules prueba/node_modules
           eval "$(supabase status -o env)"; export API_URL SERVICE_ROLE_KEY
-          node prueba/cuentas.mjs; cp fotos/notas.txt cuentas.txt
-          node prueba/pantallas.mjs; cp fotos/notas.txt pantallas.txt
+          DIR=fotos/1-cuentas node prueba/cuentas.mjs
+          DIR=fotos/2-pantallas node prueba/pantallas.mjs & P=$!; sleep 12
+          DIR=fotos/3-oscuro node prueba/pantallas.mjs oscuro; wait $P
       - name: Guardar las fotos
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p fotos && tar cz fotos *.txt | openssl smime -encrypt -binary -aes256 -outform DER -out webkit.bin prueba/cert.pem
+          mkdir -p fotos && tar cz fotos *.txt | openssl smime -encrypt -binary -aes256 -outform DER -out webkit.bin prueba/cert.crt
           mkdir /tmp/g && mv webkit.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-webkit
   ejemplo:
@@ -77,6 +78,6 @@ jobs:
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p fotos-sim && tar cz fotos-sim  | openssl smime -encrypt -binary -aes256 -outform DER -out simulador.bin prueba/cert.pem
+          mkdir -p fotos-sim && tar cz fotos-sim  | openssl smime -encrypt -binary -aes256 -outform DER -out simulador.bin prueba/cert.crt
           mkdir /tmp/g && mv simulador.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-simulador

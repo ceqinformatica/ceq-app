@@ -1,7 +1,8 @@
 import { webkit, devices } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 const URL_APP = 'http://localhost:8080', API = process.env.API_URL, SERVICIO = process.env.SERVICE_ROLE_KEY;
-mkdirSync('fotos', { recursive: true });
+const DIR = process.env.DIR ?? 'fotos';
+mkdirSync(DIR, { recursive: true });
 const notas = []; const anotar = (...x) => { console.log(...x); notas.push(x.join(' ')); };
 const admin = (ruta, cuerpo, metodo = 'POST', extra = {}) => fetch(`${API}${ruta}`, { method: metodo, headers: { apikey: SERVICIO, Authorization: `Bearer ${SERVICIO}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...extra }, body: cuerpo && JSON.stringify(cuerpo) }).then(async (r) => { const t = await r.text(); if (!r.ok) throw new Error(`${ruta} ${r.status} ${t}`); return t ? JSON.parse(t) : null; });
 const navegador = await webkit.launch();
@@ -15,7 +16,7 @@ const nuevo = async (nombre, mas = {}) => {
   return { c, p };
 };
 let n = 0;
-const foto = async (p, nombre) => { await p.waitForTimeout(900); await p.screenshot({ path: `fotos/${String(++n).padStart(2, '0')}-${nombre}.png` }); };
+const foto = async (p, nombre) => { await p.waitForTimeout(900); await p.screenshot({ path: `${DIR}/${String(++n).padStart(2, '0')}-${nombre}.png` }); };
 const tocar = async (p, texto, exacto = true) => {
   const b = p.getByRole('button', { name: texto, exact: exacto }).or(p.getByRole('tab', { name: texto, exact: exacto })).or(p.getByRole('link', { name: texto, exact: exacto })).or(p.getByText(texto, { exact: exacto }));
   const todos = await b.all();
@@ -29,4 +30,4 @@ const correos = async (a) => { const r = await fetch(`http://127.0.0.1:54324/api
 const enlace = async (a, desde = 0) => { for (let i = 0; i < 20; i++) { const m = await correos(a); if (m.length > desde) { const d = await fetch(`http://127.0.0.1:54324/api/v1/message/${m[0].ID}`).then((x) => x.json()); return /https?:\/\/[^\s"<>]*\/auth\/v1\/verify[^\s"<>]*/.exec(d.HTML)[0].replaceAll('&amp;', '&'); } await new Promise((r) => setTimeout(r, 500)); } throw new Error('no llegó el correo'); };
 
 export { admin, anotar, enlace, foto, guardado, hojear, IPHONE, navegador, notas, nuevo, paso, tocar, URL_APP, correos };
-export const terminar = async () => { writeFileSync('fotos/notas.txt', notas.join('\n')); await navegador.close(); };
+export const terminar = async () => { writeFileSync(`${DIR}/notas.txt`, notas.join('\n')); await navegador.close(); };
