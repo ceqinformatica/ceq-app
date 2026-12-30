@@ -64,49 +64,65 @@ if PARCHE == 'acceso':
     if ir('01-acceso-entrar', r'^Iniciar sesi.n$', ultimo=True): foto('formulario'); ir('02-acceso-volver', r'^Volver$', ultimo=True)
     if ir('03-acceso-crear', r'^Crear cuenta$', ultimo=True): foto('crear'); volver('04-acceso-volver-gesto')
 else:
-    def casa():
-        """Vuelve hasta ver las pestañas."""
+    pid = lambda: sh('pidof ' + P).strip()
+    primero = pid()
+    en_pestanas = lambda: buscar(r'^M.s$') and buscar(r'^Agenda$')
+    def en(pestana):
+        """Vuelve hasta ver las pestañas y va a esa, arriba de todo, sin grabar."""
         for _ in range(5):
-            if buscar(r'^M.s$'): return
+            if en_pestanas(): break
             atras(); time.sleep(2.5)
-        print('NO VOLVIÓ A LAS PESTAÑAS', flush=True); foto('perdida-%d' % len(datos))
-    def ida_y_vuelta(nombre, patron, *hijos, boton=False, ultimo=False):
-        """Abre, saca una foto, hace lo mismo con los de adentro y vuelve."""
+        else: print('NO VOLVIÓ A LAS PESTAÑAS', flush=True); foto('perdida-%d' % len(datos))
+        p = buscar(pestana, ultimo=True)
+        if p: toque(p)(); time.sleep(3)
+        for _ in range(3): sh('input swipe 270 400 270 1000 150')
+        time.sleep(1)
+    def ver(nombre, patron, *hijos, boton=False, ultimo=False, gesto=False):
+        """Abre, saca una foto, hace lo mismo con lo de adentro y vuelve (con el botón, o con Atrás)."""
         if not ir(nombre, patron, ultimo=ultimo): return
         foto(nombre)
         for h in hijos: h()
-        if boton and ir(nombre + '-vuelta', r'^Volver$', ultimo=True): pass
-        else: volver(nombre + '-vuelta')
-        foto(nombre + '-vuelta')
-    def adentro(*a, **k): return lambda: ida_y_vuelta(*a, **k)
-    pid = lambda: sh('pidof ' + P).strip()
-    primero = pid()
-    ida_y_vuelta('01-perfil', r'^Abrir mi perfil$',
-        adentro('02-perfil-cambiar-plan', r'^Cambiar (carrera|de|plan)', boton=True),
-        adentro('03-perfil-terminos', r'^T.rminos', boton=True),
-        adentro('04-perfil-cerrar-sesion', r'^Cerrar sesi.n'))
-    casa()
-    ida_y_vuelta('05-curie', r'^Preguntale a Curie$', ultimo=True); casa()
-    tab('06-tab-carrera', r'^Mi carrera$')
-    ida_y_vuelta('07-estadisticas', r'^Ver promedio y estad', boton=True); casa()
-    ida_y_vuelta('08-materia', r'^Qu.mica Anal.tica I,', boton=True); casa()
-    tab('09-tab-mas', r'^M.s$'); foto('mas')
-    ida_y_vuelta('10-carnet', r'^Mostrar mi c.digo QR', boton=True); casa()
-    ida_y_vuelta('11-avisos', r'^Avisos$', adentro('12-aviso', r'(?i)^(aviso|abrir|leer|importante|charla|inscrip|nuevo)', boton=True), boton=True); casa()
-    ida_y_vuelta('13-tramites', r'^Tr.mites$', adentro('14-tramite', r'(?i)^(constancia|certificado|inscripci|homolog|solicitud|reincorp)', boton=True), boton=True); casa()
-    ida_y_vuelta('15-tutorias', r'^Tutor.as$', boton=True); casa()
-    ida_y_vuelta('16-hoja-sugerencias', r'^Sugerencias$'); casa()
-    ida_y_vuelta('17-calendario', r'^Calendario'); casa()
-    ida_y_vuelta('18-contactos', r'^Contactos'); casa()
-    tab('19-tab-firma', r'^Firma$'); foto('firma')
-    ida_y_vuelta('20-firma-materia', r'^(Fisicoqu|Qu.mica|Termo|F.sica|C.lculo|Fen.meno|Operac|Balance|Bio|Estad)', boton=True); casa()
-    tab('21-tab-agenda', r'^Agenda$'); foto('agenda')
-    ida_y_vuelta('22-hoja-agenda', r'^(Agregar|Agregar clase|Nueva|Clase|Agregar fecha)', ultimo=True); casa()
-    # Modo oscuro: la misma ida y vuelta.
-    tab('23-tab-inicio', r'^Inicio$')
-    ida_y_vuelta('24-perfil-oscuro', r'^Abrir mi perfil$', lambda: (ir('25-modo-oscuro', r'^Modo oscuro'), time.sleep(2)), boton=True); casa()
-    tab('26-tab-carrera-oscuro', r'^Mi carrera$')
-    ida_y_vuelta('27-materia-oscuro', r'^Qu.mica Anal.tica I,', boton=True); casa()
+        if boton:
+            b = buscar(r'^(Volver|Cerrar|Cerrar perfil)$', ultimo=False)
+            if b: grabar(nombre + '-vuelta', toque(b)); time.sleep(1.5); return
+        volver(nombre + '-vuelta')
+    def solo(nombre, patron, ultimo=False):
+        """Toca algo que cambia dentro de la misma pantalla."""
+        if ir(nombre, patron, ultimo=ultimo): foto(nombre)
+    def y(f, *a, **k): return lambda: f(*a, **k)
+    INI, CAR, FIR, AGE, MAS = r'^Inicio$', r'^Mi carrera$', r'^Firma$', r'^Agenda$', r'^M.s$'
+    en(CAR)
+    solo('01-diagrama', r'^Diagrama$'); solo('02-materias', r'^Materias$')
+    en(CAR); ver('03-ealu', r'^Importar EALU$', boton=True)
+    en(CAR); solo('04-gestionar', r'^Gestionar$'); solo('05-gestionar-listo', r'^Listo$')
+    solo('06-buscar', r'^Buscar$'); solo('07-buscar-cerrar', r'^Limpiar$')
+    en(CAR); ver('08-estadisticas', r'^Ver promedio y estad', boton=True)
+    en(CAR); ver('09-estadisticas-icono', r'^Promedio y estad.sticas$', boton=True)
+    en(CAR); ver('10-materia', r'^Qu.mica Anal.tica I,', y(solo, '11-materia-final', r'^Final$'), y(solo, '12-materia-parciales', r'^Parciales y firma$'), y(solo, '13-asistencia', r'^Asistencia\.'), y(solo, '14-requisitos-materia', r'^Prerrequisitos y qu'), boton=False)
+    en(CAR); ver('15-materia-general', r'^Qu.mica General I,', boton=True)
+    en(FIR); solo('16-firma-requisitos', r'^Requisitos$'); solo('17-firma-requisitos-cerrar', r'^Requisitos$')
+    ver('18-calculadora', r'^Calculadora$', boton=True)
+    en(FIR); ver('19-firma-materia', r'^Fisicoqu.mica I:', boton=True)
+    en(AGE); solo('20-fechas', r'^Fechas$'); solo('21-horario', r'^Horario$'); solo('22-semana', r'^Semana$'); solo('23-por-dia', r'^Por d.a$')
+    ver('24-hoja-clase', r'^Agregar clase$', ultimo=True, boton=True)
+    en(AGE); solo('25-fechas', r'^Fechas$')
+    ver('26-finales-fechas', r'^Fechas de finales', y(solo, '27-toda-la-carrera', r'^Toda la carrera$'), boton=True)
+    en(AGE); solo('28-fechas', r'^Fechas$'); ver('29-calendario', r'^Calendario acad.mico', y(solo, '30-calendario-chip', r'^(Finales|Feriados|Ex.menes)$'), boton=True)
+    en(MAS); ver('31-carnet', r'^Mostrar mi c.digo QR', boton=True)
+    en(MAS); ver('32-avisos', r'^Avisos$', y(ver, '33-aviso', r'^Inscripciones a ex', boton=True), boton=True)
+    en(MAS); ver('34-tramites', r'^Tr.mites$', y(ver, '35-tramite', r'^(Constancia|Certificado|Inscripci|Homologaci|Solicitud|Revisi)', boton=True), boton=True)
+    en(MAS); ver('36-tutorias', r'^Tutor.as$', y(solo, '37-ofrezco', r'^Ofrezco clases$'), boton=True)
+    en(MAS); ver('38-hoja-sugerencias', r'^Sugerencias$', boton=True)
+    en(MAS); ver('39-curie-fila', r'^Preguntale a Curie$', y(solo, '40-curie-pregunta', r'^.Qu. clases tengo hoy'), y(solo, '41-curie-nuevo', r'^Empezar un chat nuevo$'), y(ver, '42-curie-historial', r'^Historial', boton=True), boton=True)
+    en(INI); ver('43-curie-icono', r'^Preguntale a Curie$')
+    en(INI); ver('44-tutorias-inicio', r'^Tutor.as$', boton=True)
+    en(INI); ver('45-aviso-inicio', r'^Inscripciones a ex', boton=True)
+    en(INI); ver('46-perfil', r'^Abrir mi perfil$', y(ver, '47-agregar-carrera', r'^Agregar otra carrera', boton=True), y(ver, '48-cambiar-plan', r'^Cambiar carrera o plan', boton=True), y(ver, '49-progreso', r'^Mi progreso acad', boton=True), y(ver, '50-pin', r'^PIN de la app$', boton=True), y(ver, '51-glosario', r'^Glosario', boton=True), y(ver, '52-terminos', r'^T.rminos', boton=True), y(ver, '53-privacidad', r'^Pol.tica|^Privacidad', boton=True), y(ver, '54-cerrar-sesion', r'^Cerrar sesi.n'))
+    en(INI); ver('55-panel', r'(?i)^(panel del ceq|administrar)')
+    en(INI)
+    if ir('56-perfil-para-oscuro', r'^Abrir mi perfil$'): solo('57-modo-oscuro', r'^Modo oscuro$')
+    en(CAR); ver('58-materia-oscuro', r'^Qu.mica Anal.tica I,', boton=True); solo('59-diagrama-oscuro', r'^Diagrama$')
+    en(AGE); ver('60-hoja-oscuro', r'^Agregar clase$', ultimo=True, boton=True)
     foto('final')
     print('¿SE COLGÓ?', 'no' if pid() == primero else 'SÍ', primero, pid(), flush=True)
 json.dump(datos, open('salida/datos.json', 'w'), indent=1, ensure_ascii=False)
