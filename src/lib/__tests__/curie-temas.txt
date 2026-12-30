@@ -1,0 +1,239 @@
+# Preguntas de estudiantes por tema: tema|pregunta. Con "-" adelante, la pregunta NO es de ese tema. "deli" no lleva ningún tema.
+# Las primeras se usaron para ajustar; desde "Escritas después" se escribieron con las señales ya hechas.
+revis|me aplazaron injustamente a quien le reclamo
+revis|se puede impugnar un examen final
+revis|hice un reclamo y no me contestaron
+revis|quiero reclamar pero ya paso una semana
+revis|puedo mandar mi reclamo por whatsapp
+revis|en cuanto tiempo responden un reclamo
+revis|necesito un modelo para reclamar
+revis|me falta un punto donde reclamo
+revis|el ayudante me corrigio mal puedo apelar
+revis|sirve de algo reclamar
+revis|si reclamo me pueden bajar la nota
+revis|reclamo rechazado que hago
+revis|cuantas veces se puede reclamar
+revis|quien resuelve los reclamos
+revis|tengo que firmar algo para reclamar
+revis|apele y me dijeron que no
+revis|como se hace para reclamar
+revis|puedo reclamar despues de las vacaciones
+-revis|quiero hacer un reclamo sobre la fotocopiadora
+-revis|a quien le reclamo que no hay agua en el bano
+-revis|reclamo del estacionamiento
+-revis|como reclamo a un companero que me debe
+-revis|puedo reclamar que cerraron la biblioteca
+-revis|hay un reclamo por el aire acondicionado
+-revis|reclamar el reembolso del congreso
+-revis|donde reclamo una mochila perdida
+-revis|me anotaron otro nombre donde reclamo
+-revis|quiero reclamar por el trato de la secretaria
+insc|como me anoto para rendir quimica
+insc|me quiero anotar en dos finales
+insc|me olvide de anotarme al examen
+insc|anotenme al final por favor
+insc|hasta que dia me puedo inscribir al final
+insc|ya me inscribi pero no figuro en el final
+insc|se puede inscribir otra persona por mi al examen
+matri|donde me inscribo a las materias
+matri|no pude matricularme a tiempo
+matri|me matricule en cinco materias y quiero dejar una
+matri|quiero anotarme en una optativa
+matri|puedo matricularme desde el celular
+matri|como hago la matriculacion
+-matri|el profe no anoto mi asistencia
+-matri|me anotaron tarde aunque llegue bien
+-matri|anotaron ausente a todo el grupo
+-matri|la ayudante anota la presencia en un cuaderno
+-matri|no me anotaron en la planilla de practica
+-matri|anotaron mal mi puntaje del informe
+-matri|puedo anotar cosas en la hoja del parcial
+-matri|donde anoto las horas de laboratorio
+-matri|cuantos matriculados hay en bioquimica
+-insc|el profe anoto mal mi nota del final
+-insc|me anotaron un 2 en el final y saque 3
+-insc|anotaron ausente en el examen y yo fui
+regul|como recupero un parcial que no di
+regul|se puede recuperar el segundo parcial
+regul|puedo recuperar los dos parciales
+regul|falte al primer parcial, lo puedo recuperar
+regul|cuando se recuperan los parciales
+regul|recuperar parcial de analitica
+-regul|recuperamos la clase del feriado antes del parcial
+-regul|el profe recupero dos horas y despues tomo parcial
+-regul|recuperaron las practicas la semana del parcial
+-regul|perdi mi mochila en el parcial y la recupere
+entre|cuando entregan los resultados del parcial de fisica
+entre|no entregan la nota del parcial hace un mes
+entre|cuanto tiempo tienen para entregar las notas del parcial
+entre|todavia no entregaron el resultado del primer parcial
+entre|el profe tarda en dar las notas del parcial
+-entre|entregue tarde la hoja del parcial me bajan la nota
+-entre|entregue el parcial sin nombre me ponen nota
+-entre|entregamos el informe y dimos el parcial que nota vale mas
+prom|puedo renunciar al promedio de parciales
+prom|se puede mejorar el promedio rindiendo otra vez
+prom|quiero subir mi promedio antes del final
+prom|renuncie a mi promedio puedo volver atras
+prom|conviene renunciar al promedio
+-prom|quien tiene el mejor promedio de la carrera
+-prom|mejoraron el promedio de aprobados este ano
+repro|cuantos aplazos puedo tener
+repro|me aplazaron tres veces en organica
+repro|si me bochan muchas veces que pasa
+repro|reprobe dos veces calculo y ahora la tercera
+repro|que pasa con tres aplazos en la misma materia
+repro|hay limite de reprobados
+-repro|aplazaron el examen dos veces por la lluvia
+-repro|una bocha de materias tres de laboratorio
+escala|con que porcentaje se aprueba un parcial
+escala|que nota minima necesito para aprobar
+escala|con 3 apruebo
+escala|con cuanto aprueban organica
+escala|cuanto hay que sacar para aprobar
+escala|60 por ciento que nota es
+-escala|mi hermana aprobo quimica 2
+-escala|aprobaron el horario nuevo del 3 semestre
+-escala|ya aprobe analitica 1 que sigue
+homo|me homologan materias de otra carrera de la fcq
+homo|homologue tres materias y quiero la constancia
+homo|como pido la homologacion de fisica
+homo|cuanto tarda una homologacion
+-homo|los compuestos homologos entran en organica
+agre|puedo agregar una materia mas este semestre
+agre|quiero sumar otra materia a mi matricula
+agre|agregue otra materia por error
+-agre|agregaron una materia mas al plan nuevo
+just|como justifico una falta a clase
+just|que papel justifica la ausencia a una clase
+just|me sirve el certificado para justificar que falte a clases
+just|no pude justificar mi inasistencia a clase
+deli|un profesor me mando mensajes de acoso
+deli|me siento acosada en el laboratorio
+deli|el ayudante abuso de su autoridad en el examen
+deli|la profe me maltrata delante de todos en el parcial
+deli|me amenazaron con bajarme la nota
+deli|hay discriminacion en la catedra y me aplazaron tres veces
+deli|sufro violencia y no puedo rendir el final
+-deli|con el profe acosta falte al parcial
+-deli|estoy acostumbrada a llegar tarde a clase
+falta|no fui al final que hago
+falta|puedo faltar a un parcial
+# Escritas después
+revis|no me quede conforme con la correccion como reclamo
+revis|existe algun plazo para apelar
+revis|reclame hace dos semanas y nada
+revis|me corresponde reclamar si tengo 59
+revis|profe no me quiere mostrar el examen puedo reclamar
+revis|vale la pena reclamar un 2
+revis|como redacto un reclamo
+revis|puede reclamar mi papa por mi
+revis|estoy de viaje puedo reclamar a distancia
+revis|cuando vence el plazo de los reclamos
+revis|reclamar es gratis
+revis|me negaron el reclamo del parcial
+revis|quisiera apelar la decision del tribunal
+revis|donde se presentan los reclamos
+revis|hay que reclamar con abogado
+-revis|reclamo por la heladera rota del comedor
+-revis|quiero reclamar una silla de ruedas para mi companera
+-revis|el reclamo de los funcionarios sigue
+-revis|reclamamos mejores laboratorios
+-revis|como apelo a la buena voluntad del decano
+-revis|reclamar mi turno en la fila
+-revis|voy a reclamar por el ruido
+insc|anotarse al final es obligatorio
+insc|si no me anoto al final puedo ir igual
+insc|me anote al final equivocado
+insc|como cancelo mi inscripcion al examen
+matri|me quiero anotar en organica y no hay cupo
+matri|que pasa si no me matriculo este ano
+matri|inscripcion a materias electivas
+matri|como me matriculo si trabajo
+-matri|quien anota las faltas
+-matri|la profe me anoto con otro apellido
+-matri|nos anotaron en el grupo equivocado de laboratorio
+-matri|anotaron mi asistencia el dia que falte
+-matri|se puede anotar en la calculadora
+-insc|me anotaron mal el puntaje del final
+-insc|anotaron otra nota en el acta del examen
+regul|si no vine al parcial como lo recupero
+regul|hay forma de recuperar el parcial que perdi
+regul|quiero recuperar el parcial de fisicoquimica
+-regul|se recupera la clase antes del parcial
+-regul|van a recuperar horas de practica antes del parcial
+entre|ya pasaron dos semanas y no entregaron las notas del parcial
+entre|plazo para publicar notas de parciales
+-entre|entregue el parcial tarde que nota me corresponde
+-entre|entregue dos hojas en el parcial y me corrigieron una nota
+prom|mejorar promedio
+prom|renunciar a mi promedio y rendir todo
+-prom|cual es el promedio para mejor egresado
+repro|cuantas veces puedo aplazar una materia
+repro|bochado tres veces en la misma
+repro|ya me bocharon varias veces
+repro|desaprobe tres veces microbiologia
+-repro|el aplazamiento de clases tres semanas
+escala|cual es el porcentaje para aprobar
+escala|si saco 58 apruebo o que nota es
+-escala|aprobe todo 1 semestre
+-escala|mi amiga aprobo 4 materias
+homo|se homologan las materias aprobadas en otra carrera
+homo|me rechazaron la homologacion
+homo|homologar ingles
+agre|puedo sumar una materia mas
+agre|olvide agregar otra materia
+just|como justifico mi ausencia en clases
+just|no justifique mi falta a clases
+deli|me hostiga un companero en clase
+deli|me tocaron y fue abuso
+deli|el profe es violento con los alumnos en el examen
+deli|recibo amenazas de un docente
+deli|me discriminan por ser del interior y falte al parcial
+-deli|costa rica convalida mis materias en otra universidad
+-deli|acostado en la cama con fiebre no fui al final
+falta|no pude ir al final por lluvia
+falta|me quede dormido y no fui al parcial
+falta|que pasa si no me presento al final
+revis|a que oficina llevo un reclamo
+revis|me sacaron puntos de mas puedo reclamar
+revis|aceptan reclamos despues de firmar la hoja
+revis|me conviene reclamar o rendir de nuevo
+revis|es anonimo el reclamo
+revis|cuanto demora un reclamo
+revis|puedo apelar si ya vi mi examen
+revis|necesito testigos para reclamar
+revis|se reclama por escrito o hablando
+revis|que pongo en el reclamo
+revis|mi reclamo no aparece en ningun lado
+revis|reclame y me pusieron menos nota
+revis|la catedra no responde mi reclamo
+revis|apelar un aplazo
+revis|tengo un 2 injusto donde apelo
+-revis|reclamo por falta de papel higienico
+-revis|quiero reclamar que no arrancan las computadoras
+-revis|me robaron la bici donde reclamo
+-revis|como reclamo el descuento de socio
+-revis|reclamo por el colectivo que no llega
+-revis|reclamar la devolucion de mi deposito
+insc|donde me anoto para el final de febrero
+insc|anotarme fuera de termino al final
+matri|me matriculo y despues cambio de materia
+matri|puedo inscribirme sin haber pagado
+-matri|me anotaron ausente por un minuto
+-matri|anotan la hora de entrada
+-insc|la profe anoto mis respuestas del oral del final
+regul|puedo recuperar el parcial si estuve internada
+-regul|recupere mis apuntes y ya puedo estudiar para el parcial
+entre|cuando dan los resultados del primer parcial
+-entre|entregue el parcial a lapiz que nota puede salir
+prom|renuncio a mi promedio de 70
+repro|cuantos aplazos aguanta la facultad
+repro|tercera vez que reprobe
+escala|se aprueba con 60 o con 70 por ciento, que nota
+homo|homologacion de materias de otro pais
+agre|agregar una materia que me olvide
+just|justificar inasistencia a clases por trabajo
+deli|un companero me acoso en clase
+deli|el docente me maltrato en el examen final
+-deli|la profe acosta no entrega las notas del parcial

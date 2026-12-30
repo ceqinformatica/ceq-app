@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { MAX_CHARLAS, MAX_MENSAJES_GUARDADOS } from '../historial-curie.ts';
 import { CORREO_CONTACTO, DOMICILIO_CEQ, PRIVACIDAD, TERMINOS, encabezadoArticulo, letraInciso, numerosDeApartados, textosDe, textosDeSeccion } from '../legal.ts';
 
 const DOCUMENTOS = [PRIVACIDAD, TERMINOS];
@@ -157,4 +158,23 @@ test('reportar una respuesta de Curie: la política dice qué se envía, quién 
     assert.ok(p.includes(frase), frase);
   }
   assert.ok(!/ni la pregunta ni el resumen en sus servidores;/.test(p), 'lo reportado sí se guarda');
+});
+
+test('lo que la política dice del historial de Curie es lo que hace la app', () => {
+  const texto = textosDe(PRIVACIDAD).join(' ');
+  assert.ok(texto.includes(`hasta las últimas treinta (${MAX_CHARLAS}), con los últimos cuarenta (${MAX_MENSAJES_GUARDADOS}) mensajes de cada una`));
+  assert.ok(!/papelera del chat/.test(texto));
+});
+
+test('Curie y las notas: la política dice que no se envían, y la app no las manda', () => {
+  const texto = textosDe(PRIVACIDAD).join(' ');
+  for (const frase of ['no se envían sus materias, sus notas ni su avance', 'No se envían sus materias, sus notas ni su avance', 'ni las materias del Usuario, a los servicios de inteligencia artificial', 'se ajustan algunas palabras para buscar mejor', 'lo demás se envía tal como el Usuario lo escribió']) assert.ok(texto.includes(frase), frase);
+  assert.ok(!/resumen de su carrera|resumen de carrera/.test(texto));
+  assert.equal(texto.split('las preguntas que ya respondió la inteligencia artificial y sus respuestas').length, 3);
+  // La función no lee el resumen que mandan las apps viejas.
+  const funcion = readFileSync(new URL('../../../supabase/functions/preguntar-reglamento/index.ts', import.meta.url), 'utf8');
+  assert.ok(!/contexto\?|\.contexto|Tus datos en la app/.test(funcion));
+  // Lo único que sale hacia la función: si se suma un campo, hay que mirar esta política.
+  const envio = readFileSync(new URL('../../datos/asistente.ts', import.meta.url), 'utf8').match(/invoke\('preguntar-reglamento', \{ body: (.*?) \}\), 45000/)?.[1] ?? '';
+  assert.equal(envio, '{ pregunta, ...(charla?.perfil ? { perfil: charla.perfil } : {}), ...(charla?.historial?.length ? { historial: charla.historial } : {}) }');
 });

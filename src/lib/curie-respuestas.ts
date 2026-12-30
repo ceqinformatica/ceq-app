@@ -104,12 +104,14 @@ function segunTipo(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): R
       const recursar = r.filter((f) => f.debeRecursar), usados = r.filter(agotados);
       const rendir = r.filter((f) => !recursar.includes(f) && !usados.includes(f));
       const cursando = con('cursando').filter((m) => !esSeminario(m.nombre) && !r.some((f) => f.materiaId === m.id));
+      const seminarios = con('firmada').filter((m) => esSeminario(m.nombre));
       const partes: string[] = [];
       if (rendir.length) partes.push(`Te falta aprobar el final de ${cuantas(rendir.length)}${donde}:\n${lista(rendir.map((f) => `${f.nombre}: ${detalleFinal(f)}${firmaDudosa(c, f.materiaId) ? `, pero ${CONFIRMAR_FIRMA}` : ''}`))}`);
       else if (usados.length || recursar.length) partes.push(`No tenés finales para rendir ahora${donde}.`);
-      else partes.push(`No tenés finales pendientes${donde}: no te figura ninguna materia firmada sin aprobar.`);
+      else partes.push(`No tenés finales pendientes${donde}${seminarios.length ? '' : ': no te figura ninguna materia firmada sin aprobar'}.`);
       if (recursar.length) partes.push(`${recursar.length === 1 ? 'Esta ya no la podés' : 'Estas ya no las podés'} rendir sin volver a ${recursar.length === 1 ? 'cursarla' : 'cursarlas'}, porque tenés ${LLAMADOS_POR_MATERIA} aplazos:\n${lista(recursar.map((f) => f.nombre))}`);
       if (usados.length) partes.push(`En ${usados.length === 1 ? 'esta' : 'estas'} ya usaste los ${LLAMADOS_POR_MATERIA} finales. ${SECRETARIA}:\n${lista(usados.map((f) => f.nombre))}`);
+      if (seminarios.length) partes.push(`Además firmaste ${seminarios.length === 1 ? 'este seminario y te falta que figure aprobado' : 'estos seminarios y te falta que figuren aprobados'} (no llevan final):\n${lista(nombres(seminarios))}`);
       if (cursando.length) partes.push(`Además estás cursando ${cuantas(cursando.length)}${donde}: el final lo rendís cuando ${cursando.length === 1 ? 'la firmes' : 'las firmes'}.`);
       return { texto: partes.join('\n\n'), ir: r.length ? FINALES : MI_CARRERA };
     }
@@ -198,7 +200,8 @@ function segunTipo(tipo: TipoDeCarrera, c: CarreraPropia, niveles?: number[]): R
         return { texto: `Aprobaste ${n('aprobada')} de las ${cuantas(todas, 'materia obligatoria', 'materias obligatorias')}${donde}.${otras.length ? ` Además tenés ${juntar(otras)}.` : ''}`, ir: MI_CARRERA };
       }
       const partes = [`Llevás ${coma(est.progreso.porcentaje)} % de la carrera: aprobaste ${est.exigidas - est.faltan} de ${cuantas(est.exigidas)}.`];
-      const hoy = [est.cursando ? `estás cursando ${est.cursando}` : null, est.firmadas ? `tenés ${est.firmadas === 1 ? '1 firmada' : `${est.firmadas} firmadas`} sin el final` : null].filter((x): x is string => x != null);
+      const seminarios = con('firmada').filter((m) => esSeminario(m.nombre)).length, sinFinal = est.firmadas - seminarios;
+      const hoy = [est.cursando ? `estás cursando ${est.cursando}` : null, sinFinal ? `tenés ${sinFinal === 1 ? '1 firmada' : `${sinFinal} firmadas`} sin el final` : null, seminarios ? `tenés ${seminarios === 1 ? '1 seminario firmado' : `${seminarios} seminarios firmados`} sin aprobar` : null].filter((x): x is string => x != null);
       if (hoy.length) partes.push(`Ahora ${juntar(hoy)}.`);
       if (est.promedio != null) partes.push(`Tu promedio es ${coma(est.promedio)}${est.aplazos ? ' contando los aplazos' : ''}.`);
       return { texto: partes.join(' '), ir: ESTADISTICAS };

@@ -259,7 +259,7 @@ export function Encabezado({ derecha }: { derecha?: ReactNode }) {
 }
 
 /** Barra de pantallas internas: volver + título. */
-export function BarraSuperior({ titulo, onVolver, derecha }: { titulo: string; onVolver?: () => void; derecha?: ReactNode }) {
+export function BarraSuperior({ titulo, onVolver, derecha, emblema }: { titulo: string; onVolver?: () => void; derecha?: ReactNode; /** Dibujo chico pegado al título (el de Curie). */ emblema?: ReactNode }) {
   useBarraEstado('dark');
   // En tablet el contenido tiene ancho máximo y queda centrado: la franja se estira hasta los bordes de la pantalla.
   const { width } = useWindowDimensions();
@@ -269,7 +269,12 @@ export function BarraSuperior({ titulo, onVolver, derecha }: { titulo: string; o
     <View style={{ marginHorizontal: -(espacio.l + lateral), marginTop: -espacio.l, backgroundColor: fondos.franja }}>
     <View style={[s.barraSuperior, { paddingHorizontal: espacio.l + lateral }]}>
       {onVolver ? <BotonIcono icono="chevron-back" etiqueta="Volver" onPress={onVolver} /> : <View style={{ width: 40 }} />}
-      <Text style={s.barraTitulo} numberOfLines={1} accessibilityRole="header">{titulo}</Text>
+      {emblema ? (
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espacio.s }}>
+          {emblema}
+          <Text style={[s.barraTitulo, { flex: 0, flexShrink: 1 }]} numberOfLines={1} accessibilityRole="header">{titulo}</Text>
+        </View>
+      ) : <Text style={s.barraTitulo} numberOfLines={1} accessibilityRole="header">{titulo}</Text>}
       {derecha ?? <View style={{ width: 40 }} />}
     </View>
     <View style={[s.inicioHoja, { height: 20 }]} />

@@ -1,4 +1,4 @@
-import { cargarMalla, type Malla } from './academico';
+import { cargarMalla } from './academico';
 import { cargarAgenda, diaSemanaHoy, sinHora, type Agenda } from './agenda';
 import { leerCache } from './cache';
 import { cargarCalendario } from './calendario';
@@ -7,7 +7,6 @@ import { funcionActiva } from '../lib/ajustes-app';
 import { avisoSinConexion } from '../lib/cache';
 import { diaLibre, hoyPy, isoDeFecha, soloDiasLibres, textoDiaLibre } from '../lib/calendario';
 import { diaPedido, fechaLarga, textoClases, textoExamenesDelDia, textoProximoExamen } from '../lib/curie-agenda';
-import type { GrupoResumen, MateriaResumen } from '../lib/curie-datos';
 import { buscarMateria, type Intencion } from '../lib/curie-entender';
 import { preguntarCual, responderCarrera, responderMateria, textoFechasDeMateria } from '../lib/curie-respuestas';
 import { esErrorDeRed } from '../lib/errores';
@@ -15,21 +14,10 @@ import { semestreTerminado } from '../lib/fin-semestre';
 import { textoLlamado } from '../lib/horario-finales';
 import { conLimite } from '../lib/reintento';
 
-export type DatosCarrera = { carrera: string | null; plan: string | null; materias: MateriaResumen[]; grupos: GrupoResumen[]; malla: Malla };
-
-/** Materias del plan de la persona con su estado y nota, el avance de cada grupo de optativas y la malla entera (`malla` no sale del celular). */
-export async function cargarDatosCarrera(planId: string, carreraId: string | null): Promise<DatosCarrera> {
-  const malla = await cargarMalla(planId, carreraId);
-  const materias: MateriaResumen[] = malla.materias.map((m) => {
-    const e = malla.estados.get(m.id);
-    return { nombre: m.nombre, semestre: m.semestre, estado: e?.estado ?? 'pendiente', nota: e?.estado === 'aprobada' ? (e.notaFinal ?? null) : null, optativa: !!m.grupoOptativaId };
-  });
-  const grupos: GrupoResumen[] = malla.grupos.map((g) => ({
-    nombre: g.nombre,
-    exigidas: g.cantidadExigida,
-    aprobadas: malla.materias.filter((m) => m.grupoOptativaId === g.id && malla.estados.get(m.id)?.estado === 'aprobada').length,
-  }));
-  return { carrera: malla.carrera, plan: malla.plan?.nombre ?? null, materias, grupos, malla };
+/** La carrera y el plan de la persona, por nombre: es lo único de su malla que se le cuenta a la IA. */
+export async function nombresDeCarrera(planId: string, carreraId: string | null): Promise<{ carrera: string | null; plan: string | null }> {
+  const { carrera, plan } = await cargarMalla(planId, carreraId);
+  return { carrera, plan: plan?.nombre ?? null };
 }
 
 type Quien = { plan_id: string | null; carrera_id: string | null; fin_clases?: string | null } | null;
