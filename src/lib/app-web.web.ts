@@ -12,16 +12,37 @@ export const INSTALACION: Instalacion = {
   dentroDe: WEB_ESTUDIANTES ? navegadorDeOtraApp(agente) : null,
 };
 
-/** Lo que la página necesita para portarse como una app: abrir sin internet y no quedar corrida al cerrar el teclado. */
+/**
+ * Lo que la página necesita para portarse como una app: abrir sin internet y ocupar justo lo que se ve.
+ *
+ * Con el teclado abierto, el iPhone no achica la ventana: corre lo que se ve, la barra de arriba desaparece y a veces
+ * no vuelve al cerrarlo. Por eso la app (`#root`) sigue siempre a la parte visible.
+ */
 export function prepararAppWeb(): () => void {
   if (!WEB_ESTUDIANTES) return () => {};
   if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register(`${(process.env.EXPO_PUBLIC_BASE_URL ?? '').replace(/\/$/, '')}/sw.js`).catch(() => {});
   }
-  // Safari corre toda la página para mostrar el campo donde se escribe, y a veces no la devuelve a su lugar.
-  const acomodar = () => setTimeout(() => { if (!escribiendo()) window.scrollTo(0, 0); }, 80);
+  const ver = window.visualViewport;
+  const app = document.getElementById('root');
+  if (!ver || !app) return () => {};
+  const seguir = () => {
+    // Con la página agrandada con dos dedos también se ve menos, y no es el teclado.
+    const { alto, arriba } = ver.scale > 1.05 ? { alto: '', arriba: '' } : { alto: `${ver.height}px`, arriba: `${Math.max(0, ver.offsetTop)}px` };
+    app.style.height = alto;
+    app.style.top = arriba;
+    app.style.bottom = alto ? 'auto' : '';
+  };
+  // Al cerrar el teclado, si la página quedó corrida, se la devuelve.
+  const acomodar = () => setTimeout(() => { if (!escribiendo()) window.scrollTo(0, 0); seguir(); }, 80);
+  ver.addEventListener('resize', seguir);
+  ver.addEventListener('scroll', seguir);
   document.addEventListener('focusout', acomodar);
-  return () => document.removeEventListener('focusout', acomodar);
+  return () => {
+    ver.removeEventListener('resize', seguir);
+    ver.removeEventListener('scroll', seguir);
+    document.removeEventListener('focusout', acomodar);
+  };
 }
 
 /** El color de lo que queda por fuera de la app: la barra de estado del iPhone y lo que asoma al estirar la página. */
@@ -33,36 +54,23 @@ export function pintarBordes(color: string) {
 
 const escribiendo = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
 
-/**
- * Cuánto tapa el teclado del iPhone. La ventana no se achica cuando aparece: Safari corre la página para arriba hasta
- * que se ve el campo. Se la devuelve a su lugar (así la barra de arriba no desaparece) y se le deja libre abajo lo que
- * tapa el teclado. Si no se deja devolver, no hay nada que dejar libre: por eso se descuenta lo corrido.
- */
+/** Cuánto tapa el teclado de una hoja o un cartel: van por encima de la app y no la siguen (ver `prepararAppWeb`). */
 export function useHuecoTeclado(): number {
   const [hueco, setHueco] = useState(0);
   useEffect(() => {
     const ver = window.visualViewport;
     if (!WEB_ESTUDIANTES || !ver) return;
-    let despues: ReturnType<typeof setTimeout> | undefined;
     const medir = () => {
-      // Con la página agrandada con dos dedos también se ve menos, y no es el teclado.
-      const teclado = ver.scale <= 1.05 && escribiendo() && window.innerHeight - ver.height > 120;
-      const tapado = teclado ? Math.round(window.innerHeight - ver.height - ver.pageTop) : 0;
-      setHueco(tapado > 0 ? tapado : 0);
-      clearTimeout(despues);
-      if (teclado && ver.pageTop > 0) despues = setTimeout(() => window.scrollTo(0, 0), 60);
+      const tapado = Math.round(window.innerHeight - ver.height - ver.offsetTop);
+      setHueco(ver.scale <= 1.05 && tapado > 60 && escribiendo() ? tapado : 0);
     };
     ver.addEventListener('resize', medir);
     ver.addEventListener('scroll', medir);
-    window.addEventListener('scroll', medir);
     return () => {
-      clearTimeout(despues);
       ver.removeEventListener('resize', medir);
       ver.removeEventListener('scroll', medir);
-      window.removeEventListener('scroll', medir);
     };
   }, []);
-  // Con el lugar ya hecho, el campo donde se está escribiendo tiene que quedar a la vista.
   useEffect(() => {
     if (!hueco) return;
     const cuadro = requestAnimationFrame(() => document.activeElement?.scrollIntoView({ block: 'nearest' }));

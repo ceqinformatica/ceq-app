@@ -79,7 +79,7 @@ test('la página: un solo título, en castellano y lista para la pantalla de ini
   assert.equal(p.match(/name="viewport"/g)?.length, 1);
   assert.match(p, /viewport-fit=cover/);
   assert.match(p, /rel="manifest" href="\/x\/manifest\.webmanifest"/);
-  assert.match(p, /rel="apple-touch-icon" href="\/x\/icono-180\.png"/);
+  assert.match(p, /rel="apple-touch-icon" sizes="180x180" href="\/x\/icono-180\.png"/);
   // Achicar la página con dos dedos tiene que seguir andando.
   assert.doesNotMatch(p, /user-scalable|maximum-scale/);
   assert.throws(() => pagina(HTML.replace('<body>', '<body><script>1</script>'), { base: '', supabase: SUPABASE }), /script/);

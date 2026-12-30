@@ -33,7 +33,7 @@ import { Cambia, Despliega } from './cambio';
  *   la ventana puede achicarse sola o no. En vez de adivinar, se mide cuánto
  *   del contenedor queda realmente debajo del teclado y solo eso se rellena:
  *   si la ventana ya se achicó, el hueco da 0 y no se evita dos veces.
- * - Web para estudiantes: la ventana del iPhone no se achica; se rellena lo que tapa (ver useHuecoTeclado).
+ * - Web para estudiantes: la app sigue a lo que se ve (ver prepararAppWeb); en una hoja se rellena lo que tapa.
  * - Editor web: nada.
  */
 export function EvitaTeclado({ children, estilo }: { children: ReactNode; estilo?: ViewStyle }) {
@@ -44,7 +44,10 @@ export function EvitaTeclado({ children, estilo }: { children: ReactNode; estilo
 
 function HuecoTecladoWeb({ children, estilo }: { children: ReactNode; estilo?: ViewStyle }) {
   const hueco = useHuecoTeclado();
-  return <View style={[{ flex: 1 }, estilo, hueco > 0 && { paddingBottom: hueco }]}>{children}</View>;
+  const caja = useRef<ComponentRef<typeof View>>(null);
+  // Adentro de la app no hace falta: toda ella se achica con el teclado.
+  const aparte = hueco > 0 && !(caja.current as unknown as HTMLElement | null)?.closest('#root');
+  return <View ref={caja} style={[{ flex: 1 }, estilo, aparte && { paddingBottom: hueco }]}>{children}</View>;
 }
 
 function HuecoTecladoAndroid({ children, estilo }: { children: ReactNode; estilo?: ViewStyle }) {

@@ -58,7 +58,7 @@ export function pagina(html, { base, supabase }) {
     '<meta name="format-detection" content="telephone=no">',
     `<meta name="theme-color" content="${CELESTE}">`,
     `<link rel="manifest" href="${base}/manifest.webmanifest">`,
-    `<link rel="apple-touch-icon" href="${base}/icono-180.png">`,
+    `<link rel="apple-touch-icon" sizes="180x180" href="${base}/icono-180.png">`,
     '<meta name="mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
@@ -150,6 +150,9 @@ function armar(salida) {
     cwd: RAIZ, stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_WEB: 'estudiantes' },
   });
   cpSync(join(RAIZ, 'assets', 'web'), salida, { recursive: true });
+  // El iPhone a veces no mira la página y busca el ícono con este nombre.
+  cpSync(join(salida, 'icono-180.png'), join(salida, 'apple-touch-icon.png'));
+  cpSync(join(salida, 'icono-180.png'), join(salida, 'apple-touch-icon-precomposed.png'));
   const index = join(salida, 'index.html');
   writeFileSync(index, pagina(readFileSync(index, 'utf8'), { base, supabase }));
   writeFileSync(join(salida, 'manifest.webmanifest'), JSON.stringify(manifiesto(base), null, 2));
