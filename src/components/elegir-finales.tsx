@@ -169,7 +169,7 @@ export function SelectorNivel({ niveles, elegido, onElegir }: { niveles: ClaveNi
             accessibilityRole="tab"
             accessibilityLabel={textoNivel(c)}
             accessibilityState={{ selected: activo }}
-            style={({ pressed }) => [est.nivel, activo && { backgroundColor: fondos.marino }, pressed && { opacity: 0.7 }]}
+            style={({ pressed }) => [est.nivel, activo && { backgroundColor: fondos.primario }, pressed && { opacity: 0.7 }]}
           >
             <Text style={[est.nivelTexto, activo && { color: colores.blanco }]}>{typeof c === 'number' ? c : textoNivel(c)}</Text>
           </Pressable>

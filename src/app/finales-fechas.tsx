@@ -67,7 +67,8 @@ export default function FechasDeFinales() {
   const horario = datos?.horarios[0];
 
   const niveles = useMemo(() => nivelesParaElegir(datos?.plan ?? [], fechas), [datos, fechas]);
-  const nivel = nivelElegido ?? nivelDeArranque(niveles, (datos?.plan ?? []).filter((m) => m.tuya));
+  // Al recargar, el nivel elegido puede dejar de estar (por ejemplo "Otras").
+  const nivel = nivelElegido != null && niveles.includes(nivelElegido) ? nivelElegido : nivelDeArranque(niveles, (datos?.plan ?? []).filter((m) => m.tuya));
   const delNivel = useMemo(() => fechas.filter((f) => nivelDe(f) === nivel), [fechas, nivel]);
   // Si se saca lo único que había ese día (un examen de tu agenda), se vuelve a la lista.
   const delDia = diaElegido ? { finales: aLaVista.filter((f) => f.fecha === diaElegido), otros: otros.filter((e) => e.fecha === diaElegido) } : null;
@@ -226,7 +227,7 @@ export default function FechasDeFinales() {
                         <Text style={[s.seccionTexto, SUBTITULO, { marginBottom: espacio.xs }]} accessibilityRole="header">{textoNivel(nivel)}</Text>
                       </>
                     ) : null}
-                    <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{!delNivel.length ? 'No hay fechas publicadas de este nivel.' : delNivel.every((f) => f.tuya) ? TOCA_LOS_QUE_RENDIS : SOLO_LAS_TUYAS}</Text>
+                    <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{!delNivel.length ? 'No quedan finales de este nivel.' : delNivel.every((f) => f.tuya) ? TOCA_LOS_QUE_RENDIS : SOLO_LAS_TUYAS}</Text>
                     {delNivel.length ? <ListaPorMateria finales={delNivel} manejo={conMes} /> : null}
                   </>
                 ) : (
