@@ -17,8 +17,10 @@ export function resumenDeFirma(r: ResultadoFirma, p: {
   alcanza: boolean;
   /** Se usó el Recu: la teoría sola ya no tiene mínimo (Art. 46). */
   recuperado?: boolean;
-  /** Todas las evaluaciones que cargó tienen nota. */
+  /** Todas las evaluaciones que cargó tienen nota: sin eso la firma todavía no se puede guardar. */
   completa: boolean;
+  /** Parciales a los que faltó y siguen sin nota (con la Regu rendida ya no cuentan). */
+  faltos?: number;
 }): ResumenFirma {
   const partes = ([
     r.teoria.noAplica || p.recuperado ? null : { nombre: 'teoría', c: r.teoria },
@@ -32,10 +34,19 @@ export function resumenDeFirma(r: ResultadoFirma, p: {
     ? `Para la firma necesitás ${partes.map((x) => por(x.c.minimo) + (dos ? ` en ${x.nombre}` : '')).join(' y ')}.`
     : null;
 
-  if (p.alcanza) return { titulo: 'Ya llegás a la firma', detalle: null, barras };
+  const faltos = p.faltos ?? 0;
+  if (faltos > 1) return { titulo: 'Con dos ausencias no llegás a la firma', detalle: 'La Regu sirve para un solo parcial (Art. 41).', barras };
+  if (p.alcanza && p.completa) return { titulo: 'Ya llegás a la firma', detalle: null, barras };
+  // El mínimo ya está asegurado, pero falta una nota: se dice cuál es el paso, porque el botón de guardar todavía no está.
+  if (p.alcanza) return { titulo: 'Tus notas ya alcanzan para la firma', detalle: faltos ? 'Para guardarla, cargá tu Regu por el parcial al que faltaste.' : 'Para guardarla, cargá las notas que faltan.', barras };
   if (r.teoria.actual == null && r.laboratorio?.actual == null) return { titulo: 'Todavía no cargaste notas', detalle: minimos, barras: [] };
 
   const debajo = conNota.filter((x) => x.c.actual! < x.c.minimo);
+  // Ni con 100 en lo que queda: no se dice "todavía".
+  const sinSalida = debajo.find((x) => x.c.imposible && x.c.necesario != null);
+  if (sinSalida && !p.recuperado) {
+    return { titulo: `Con ${sinSalida.nombre === 'teoría' ? 'tus parciales' : 'tu laboratorio'} ya no llegás a la firma`, detalle: `Ni con ${por(100)} en lo que te queda alcanzás el mínimo.`, barras };
+  }
   if (p.recuperado ? p.completa : debajo.some((x) => x.c.imposible || x.c.necesario == null)) {
     return { titulo: 'Con estas notas todavía no llegás a la firma', detalle: null, barras };
   }

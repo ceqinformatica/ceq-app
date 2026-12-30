@@ -20,7 +20,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { borrarResultadoFinal, cargarFinales, guardarFirma, guardarResultadoFinal, recursarMateria, type DatosResultado } from '../datos/academico';
+import { borrarResultadoFinal, cargarFinales, guardarResultadoFinal, recursarMateria, type DatosResultado } from '../datos/academico';
 import { sinOpuestoEnPlan, VolverACursar } from './volver-a-cursar';
 import {
   APLAZOS_PARA_RECURSAR, aplazosDeLaCursada, finalesSinUbicar, LLAMADOS_POR_MATERIA, llamadosRestantes, llamadosUsados, nombreLlamado, nombreSemestre, notaDelLlamado, periodoDe,
@@ -67,7 +67,7 @@ type QuePaso = 'nota' | 'aplazo' | 'espera' | 'ausente';
 /** otroSemestre: se pidió un semestre distinto del que está lleno (M17). */
 type HojaAbierta = { fila: ExamenFinalDb | null; otroSemestre?: string } | null;
 
-export function TarjetaFinales({ actualizando = false, sinConexion = false, materiaId, conLaboratorio = true, nivel, firma: firmaGuardadaEnMateria, firmaEstimada, aprobada, firmada, loQueLleva, avisoFirma, fechas, onGuardado, onSoloNota, onIrAParciales, semestreOpuesto, anioPlan, periodoFirma, validarFirma }: {
+export function TarjetaFinales({ actualizando = false, sinConexion = false, materiaId, conLaboratorio = true, nivel, firma: firmaGuardadaEnMateria, firmaEstimada, aprobada, firmada, loQueLleva, avisoFirma, fechas, onGuardado, onSoloNota, onIrAParciales, semestreOpuesto, anioPlan, periodoFirma, onGuardarFirma }: {
   /** La materia en pantalla es de antes de algo que guardaste y se está actualizando: no se registra encima. */
   actualizando?: boolean;
   /** Sin red: lo de antes no se puede actualizar todavía. */
@@ -75,8 +75,8 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
   materiaId: string;
   /** La materia tiene laboratorio: si no, al recursar no se habla de conservarlo. */
   conLaboratorio?: boolean;
-  /** Antes de guardar una firma: por qué no se puede (notas que no la respaldan) o null. */
-  validarFirma?: () => Promise<string | null>;
+  /** Guarda la firma escrita acá. Falla con el motivo si las notas no la respaldan. */
+  onGuardarFirma: (firma: number) => Promise<void>;
   /** Nivel de la materia: define si un semestre es el normal (el suyo) o el opuesto. */
   nivel?: number | null;
   /** Cursa en el semestre opuesto: sin Recu y con los llamados que le quedan. */
@@ -411,8 +411,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
 
       <HojaFirma
         visible={hojaFirma}
-        materiaId={materiaId}
-        validar={validarFirma}
+        guardarFirma={onGuardarFirma}
         firma={firma}
         onCerrar={() => setHojaFirma(false)}
         onGuardada={(f) => {
@@ -857,7 +856,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           opciones={([1, 2, 3] as const).map((n) => ({ valor: String(n) as '1' | '2' | '3', texto: nombreLlamado(n) }))}
           valor={String(llamado) as '1' | '2' | '3'}
           onCambio={(t) => setLlamado(Number(t) as 1 | 2 | 3)}
-          // El llamado que ocupa un Recu o una Regu no se ofrece: se cambia desde Parciales.
+          // El llamado que ocupa un Recu o una Regu no se ofrece: se cambia desde "Firma y notas".
           deshabilitadas={(['1', '2', '3'] as const).filter((n) => finales.some((f) => f.periodo === periodo && f.llamado === Number(n) && f.id !== fila?.id && esParcialEnFinales(f)))}
         />
         {ocupado && esParcialEnFinales(ocupado) && (
@@ -963,8 +962,8 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
 }
 
 /** Cargar o corregir el promedio de firma: con él la nota del final sale sola. */
-function HojaFirma({ visible, materiaId, firma, onCerrar, onGuardada, validar }: {
-  visible: boolean; materiaId: string; firma: number | null; onCerrar: () => void; onGuardada: (f: number) => void; validar?: () => Promise<string | null>;
+function HojaFirma({ visible, firma, onCerrar, onGuardada, guardarFirma }: {
+  visible: boolean; firma: number | null; onCerrar: () => void; onGuardada: (f: number) => void; guardarFirma: (f: number) => Promise<void>;
 }) {
   const [txt, setTxt] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -984,12 +983,7 @@ function HojaFirma({ visible, materiaId, firma, onCerrar, onGuardada, validar }:
     try {
       // La firma es un entero: desde 0,5 se redondea para arriba (90,5 → 91).
       const entera = Math.round(f! + 1e-9);
-      const motivo = await validar?.();
-      if (motivo) {
-        setError(motivo);
-        return;
-      }
-      await guardarFirma(materiaId, entera);
+      await guardarFirma(entera);
       onGuardada(entera);
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar la firma.'));

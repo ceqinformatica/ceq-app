@@ -68,3 +68,14 @@ export function textoAlDejarAprobada(p: {
   if (p.nuevo === 'cursando' && p.conFirma) partes.push('También se borra el semestre en que firmaste.');
   return partes.join(' ');
 }
+
+/**
+ * Qué parte se ve cuando cambia el estado guardado. Si la persona está en "Final" y la materia pasa a firmada
+ * (escribió ahí su porcentaje), se queda en "Final": lo que quería ver es cuánto necesita.
+ */
+export function vistaAlCambiarEstado(p: { antes: EstadoMateria | 'finales'; estado: EstadoMateria; seminario: boolean; irAFinales: boolean; vieneAPonerNota: boolean }): EstadoMateria | 'finales' {
+  if (p.seminario) return p.estado;
+  if (p.irAFinales || (p.antes === 'finales' && p.estado === 'firmada')) return 'finales';
+  if (p.estado === 'aprobada') return p.vieneAPonerNota ? 'firmada' : 'finales';
+  return p.estado;
+}

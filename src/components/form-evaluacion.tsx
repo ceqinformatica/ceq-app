@@ -288,8 +288,8 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
           />
           <Text style={s.filaDetalle}>
             {tipo === 'recuperatorio'
-              ? 'El Recu se rinde solo en el primer llamado y no en semestre opuesto. Al guardar, aparecerá en el historial de Finales como parcial. Conservás tus oportunidades de final.'
-              : 'Al guardar, aparecerá en el historial de Finales como parcial. Conservás tus oportunidades de final.'}
+              ? 'El Recu se rinde solo en el primer llamado y no en semestre opuesto. Al guardar, aparecerá en el historial de "Final" como parcial. Conservás tus oportunidades de final.'
+              : 'Al guardar, aparecerá en el historial de "Final" como parcial. Conservás tus oportunidades de final.'}
           </Text>
         </View>
       )}
@@ -303,7 +303,7 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
         onCambio={setRendida}
       />
       {permiteFalte && rendida === 'falte' && tipo === 'parcial' && (
-        <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Al guardar, debajo de tus parciales te aparece el botón para agregar tu Regu (regularización).</Text>
+        <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Al guardar, vas a poder cargar tu Regu (regularización) debajo de tus parciales.</Text>
       )}
       {rendida === 'si' && (
         <>
