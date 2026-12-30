@@ -579,7 +579,7 @@ export default function DetalleMateria() {
         </View>
         <Text style={[texto.titulo, { color: colores.marino }]} accessibilityRole="header">{materia.nombre}</Text>
         <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-          {[materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' · ')}
+          {[materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null].filter(Boolean).join(' - ')}
         </Text>
       </View>
 

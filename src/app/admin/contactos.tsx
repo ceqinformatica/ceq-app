@@ -107,7 +107,7 @@ export default function ContactosAdmin() {
                 {!!sec.titulo && <Text style={[s.filaDetalle, { fontFamily: fuentes.bold, marginBottom: espacio.xs }]} accessibilityRole="header">{sec.titulo}</Text>}
                 <Tarjeta estilo={{ paddingVertical: espacio.xs, marginBottom: espacio.s }}>
                   {sec.contactos.map((c, k) => (
-                    <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono, c.enlace].filter(Boolean).join(' · ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === sec.contactos.length - 1} />
+                    <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono, c.enlace].filter(Boolean).join(', ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === sec.contactos.length - 1} />
                   ))}
                 </Tarjeta>
               </Fragment>

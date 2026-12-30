@@ -8,6 +8,7 @@ import { esDeTuPlan, mismaMateria, textoLlamado, type FichaMateria, type FilaFin
 import type { EstadoMateriaDb, FechaFinalDb, HorarioFinalesDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import { conTituloSinPunto } from '../lib/separadores';
 import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
 
 const BUCKET = 'horarios-finales';
@@ -32,7 +33,7 @@ export async function cargarHorariosAdmin(): Promise<HorarioFinalesDb[]> {
   }
   const { data, error } = await supabase.from('horarios_finales').select('*').order('created_at', { ascending: false }).limit(100);
   lanzar(error);
-  return data ?? [];
+  return (data ?? []).map(conTituloSinPunto);
 }
 
 export async function cargarHorario(id: string): Promise<{ horario: HorarioFinalesDb; fechas: FechaFinalDb[] } | null> {
@@ -47,7 +48,7 @@ export async function cargarHorario(id: string): Promise<{ horario: HorarioFinal
   ]);
   lanzar(rH.error);
   lanzar(rF.error);
-  return rH.data ? { horario: rH.data, fechas: rF.data ?? [] } : null;
+  return rH.data ? { horario: conTituloSinPunto(rH.data), fechas: rF.data ?? [] } : null;
 }
 
 /** Nombres de las materias de una carrera (todos sus planes), sin repetir. */
@@ -250,7 +251,7 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
   } else {
     const rH = await supabase.from('horarios_finales').select('*').eq('carrera_id', carreraId).eq('publicado', true).order('publicado_en', { ascending: false }).limit(10);
     lanzar(rH.error);
-    horarios = rH.data ?? [];
+    horarios = (rH.data ?? []).map(conTituloSinPunto);
     const ids = horarios.map((h) => h.id);
     const [rF, rM, rS, rE, rP, rX] = await Promise.all([
       ids.length

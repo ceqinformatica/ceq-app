@@ -16,7 +16,7 @@ const FRECUENCIA: Record<string, string> = { una_vez: 'Una vez', diaria: 'Una ve
 function estado(v: VentanaDb) {
   const ahora = new Date();
   if (!v.activa) return { texto: 'Apagada', color: colores.gris, fondo: fondos.grisFondo };
-  if (new Date(v.desde) > ahora) return { texto: `Programada · ${describirCuando(v.desde)}`, color: colores.amarillo, fondo: fondos.amarilloFondo };
+  if (new Date(v.desde) > ahora) return { texto: `Programada - ${describirCuando(v.desde)}`, color: colores.amarillo, fondo: fondos.amarilloFondo };
   if (v.hasta && new Date(v.hasta) <= ahora) return { texto: 'Terminó', color: colores.gris, fondo: fondos.grisFondo };
   return vigente(v, ahora) ? { texto: v.hasta ? `Visible hasta ${describirCuando(v.hasta).toLowerCase()}` : 'Visible', color: colores.marino, fondo: fondos.tarjeta } : { texto: 'Apagada', color: colores.gris, fondo: fondos.grisFondo };
 }

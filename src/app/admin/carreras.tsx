@@ -33,7 +33,7 @@ export default function CarrerasAdmin() {
                   {!c.activa && <Insignia texto="Oculta" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />}
                 </View>
                 <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-                  {c.semestres} semestres · {planes.length === 0 ? 'sin planes' : planes.map((p) => p.nombre).join(', ')}
+                  {c.semestres} semestres - {planes.length === 0 ? 'sin planes' : planes.map((p) => p.nombre).join(', ')}
                 </Text>
               </Tarjeta>
             );

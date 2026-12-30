@@ -25,7 +25,7 @@ insert into public.carreras (id, nombre, sigla, semestres) values ('6aee2eab-6bd
 insert into public.carreras (id, nombre, sigla, semestres) values ('62b78cf9-4938-5263-869a-1d7b03208bb7', 'Nutrición', 'N', 10) on conflict (id) do nothing;
 insert into public.carreras (id, nombre, sigla, semestres) values ('04271a91-425c-5e60-96ce-2252ac3a199c', 'Ingeniería de Alimentos', 'IA', 11) on conflict (id) do nothing;
 
--- Bioquímica · Plan 2018 · Res. CSU N.º 0699-00-2018 (homologa el Proyecto Académico 2018 de Bioquímica), malla por nivel con correlatividades (págs. 9-12 del PDF)
+-- Bioquímica - Plan 2018 - Res. CSU N.º 0699-00-2018 (homologa el Proyecto Académico 2018 de Bioquímica), malla por nivel con correlatividades (págs. 9-12 del PDF)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('225458b9-e8ef-5888-9678-8a2df1193e4b', '9528764d-7180-5db8-852f-ab07e618ca29', 'Plan 2018', 2018, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('42ad28a8-eafb-5a74-b7a7-07d113a394ca', '225458b9-e8ef-5888-9678-8a2df1193e4b', 'Optativas I y II', 2) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('86b32442-9ccc-5b15-a821-9ea5b5707000', '225458b9-e8ef-5888-9678-8a2df1193e4b', 'Optativas III y IV', 2) on conflict (id) do nothing;
@@ -319,7 +319,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('8e32d
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('8e32dc0b-5192-55fb-9746-bdec79cad6b1', '03b4699b-076d-5fb2-a8cf-38db4165caf7', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('0b49c2c9-6450-57b6-83bd-451c4ec9f69a', '225458b9-e8ef-5888-9678-8a2df1193e4b', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Bioquímica · Plan 2026 · Res. CSU N.º 0875-00-2025, Tabla 2.1 (págs. 19-23)
+-- Bioquímica - Plan 2026 - Res. CSU N.º 0875-00-2025, Tabla 2.1 (págs. 19-23)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('cb99f492-2f77-54f0-9226-798d643110f2', '9528764d-7180-5db8-852f-ab07e618ca29', 'Plan 2026', 2026, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('5e4aba6e-c318-5a1d-9f41-e27f72227f0e', 'cb99f492-2f77-54f0-9226-798d643110f2', 'Optativas', 3) on conflict (id) do nothing;
 insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values ('f5b23263-cf9e-5030-a930-b71c9e391e86', 'cb99f492-2f77-54f0-9226-798d643110f2', 'Biología General', 1, 75, 5, true, null, 1, 2, 0, 3) on conflict (id) do nothing;
@@ -543,7 +543,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('8065b
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('8065b036-f044-5263-bc43-8b0fd4735bb0', '3ca86a14-1c0c-5be3-aee5-8d463ea4c01c', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('3bf51c59-e80f-53ef-b2fc-a776fa92d3ea', 'cb99f492-2f77-54f0-9226-798d643110f2', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Ciencia y Tecnología de Alimentos · Plan 2018 · Res. CSU N.º 0425-00-2024 (modifica el Proyecto Académico 2018), malla por nivel con correlatividades (págs. 9-11 del PDF)
+-- Ciencia y Tecnología de Alimentos - Plan 2018 - Res. CSU N.º 0425-00-2024 (modifica el Proyecto Académico 2018), malla por nivel con correlatividades (págs. 9-11 del PDF)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('a631bee2-1ced-5654-8393-8f465a6edd5d', '6aee2eab-6bd4-5bc5-947e-3105a329864d', 'Plan 2018', 2018, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('013382ce-b452-573d-9945-61becdd0d46e', 'a631bee2-1ced-5654-8393-8f465a6edd5d', 'Optativa I', 1) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('504cffac-2d74-56ca-a23a-0ba454ed8565', 'a631bee2-1ced-5654-8393-8f465a6edd5d', 'Optativas II y III', 2) on conflict (id) do nothing;
@@ -745,7 +745,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('7e7bf
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('96f296d1-85c7-53da-980b-54f8570f56c4', 'bedb16bc-e756-58a4-b087-168705da54cb', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('42f36561-6e15-5c6b-9f11-7fdfaf40573b', 'a631bee2-1ced-5654-8393-8f465a6edd5d', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Ciencia y Tecnología de Alimentos · Plan 2026 · Res. CSU N.º 0872-00-2025, Tabla 2.1 (págs. 15-19, apaisadas)
+-- Ciencia y Tecnología de Alimentos - Plan 2026 - Res. CSU N.º 0872-00-2025, Tabla 2.1 (págs. 15-19, apaisadas)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('f4027ad0-432a-5d3a-ae65-40e9859f0a9e', '6aee2eab-6bd4-5bc5-947e-3105a329864d', 'Plan 2026', 2026, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('68ee4cf3-0089-51f4-bc09-a9146071693d', 'f4027ad0-432a-5d3a-ae65-40e9859f0a9e', 'Optativas', 3) on conflict (id) do nothing;
 insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values ('cb949456-ec85-54f7-bde7-d73bda48bace', 'f4027ad0-432a-5d3a-ae65-40e9859f0a9e', 'Biología General', 1, 75, 5, true, null, 1, 2, 0, 3) on conflict (id) do nothing;
@@ -956,7 +956,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('bd0cf
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('81f7c77c-88af-51ae-9666-9cb42786773d', '05243471-b674-53ae-9029-db06a16a993e', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('5fad7d99-dd53-5108-b8be-bf7b26b3a5e7', 'f4027ad0-432a-5d3a-ae65-40e9859f0a9e', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Farmacia · Plan 2018 · Res. CSU N.º 0421-00-2024 (modifica el Proyecto Académico 2018), malla con correlatividades (págs. 9-11)
+-- Farmacia - Plan 2018 - Res. CSU N.º 0421-00-2024 (modifica el Proyecto Académico 2018), malla con correlatividades (págs. 9-11)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('f8cbd6d9-f915-550c-9554-29039fce41cc', '6b26f572-4d8f-5076-88d3-2f2bafa8c092', 'Plan 2018', 2018, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('519c8585-22bc-5c70-ba5e-e39b3ef71718', 'f8cbd6d9-f915-550c-9554-29039fce41cc', 'Optativa I', 1) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('4a0b76fd-0b52-5fcb-ae36-f2500f31150b', 'f8cbd6d9-f915-550c-9554-29039fce41cc', 'Optativa II', 1) on conflict (id) do nothing;
@@ -1246,7 +1246,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('e0e40
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('34cfe12f-9b05-55db-846c-d160aa7e1478', '269427dc-56f0-5d91-9231-31d23e1a602a', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('c37353a0-876f-5978-ba86-08ea61f82066', 'f8cbd6d9-f915-550c-9554-29039fce41cc', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Farmacia · Plan 2026 · Res. CSU N.º 0877-00-2025, Tabla 2.1 (págs. 19-23)
+-- Farmacia - Plan 2026 - Res. CSU N.º 0877-00-2025, Tabla 2.1 (págs. 19-23)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('3db2fe69-b28a-5826-882b-93cec452da8e', '6b26f572-4d8f-5076-88d3-2f2bafa8c092', 'Plan 2026', 2026, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('7045afd7-7872-52ca-b43a-bf7cdfff0412', '3db2fe69-b28a-5826-882b-93cec452da8e', 'Optativas', 4) on conflict (id) do nothing;
 insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values ('ecda8d9b-2ad7-5c9a-b336-9c9b0e9d0d63', '3db2fe69-b28a-5826-882b-93cec452da8e', 'Biología General', 1, 75, 5, true, null, 1, 2, 0, 3) on conflict (id) do nothing;
@@ -1475,7 +1475,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('a280c
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('4a6bcf12-75f9-5183-a15e-2d4c512a0a69', '207c90b2-8118-5d06-8e66-2c48bc121c4c', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('a1bdd15b-b260-5052-943a-88028dfbe7b4', '3db2fe69-b28a-5826-882b-93cec452da8e', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Ingeniería de Alimentos · Plan 2018 · Res. CSU N.º 0426-00-2024 (modifica el Proyecto Académico 2018), malla por nivel con correlatividades (págs. 9-14 del PDF)
+-- Ingeniería de Alimentos - Plan 2018 - Res. CSU N.º 0426-00-2024 (modifica el Proyecto Académico 2018), malla por nivel con correlatividades (págs. 9-14 del PDF)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('864b6858-ad8b-5468-af48-aee50215df4d', '04271a91-425c-5e60-96ce-2252ac3a199c', 'Plan 2018', 2018, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('b79bec10-352b-5b40-b97a-4007d808fd61', '864b6858-ad8b-5468-af48-aee50215df4d', 'Optativas', 4) on conflict (id) do nothing;
 insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values ('8e1f95f9-b841-533d-8c4c-3ae995d7be7c', '864b6858-ad8b-5468-af48-aee50215df4d', 'Química General', 1, 105, null, true, null, 1, 4, 0, 3) on conflict (id) do nothing;
@@ -1864,7 +1864,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('e2824
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('e2824471-7ecc-5538-b828-6b95e2b376c9', '151125cb-834a-521f-b27d-cd8561e961ca', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('99525863-f58d-5e7b-baa7-73bbe2f92205', '864b6858-ad8b-5468-af48-aee50215df4d', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Ingeniería de Alimentos · Plan 2026 · Res. CSU N.º 0874-00-2025, Tabla 2.1 (págs. 17-20)
+-- Ingeniería de Alimentos - Plan 2026 - Res. CSU N.º 0874-00-2025, Tabla 2.1 (págs. 17-20)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('32e3a988-d3d4-5264-a780-d6b97acc0832', '04271a91-425c-5e60-96ce-2252ac3a199c', 'Plan 2026', 2026, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('2f2d69d4-fa6b-56be-a261-95554543af57', '32e3a988-d3d4-5264-a780-d6b97acc0832', 'Optativas', 3) on conflict (id) do nothing;
 insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values ('4b5e9634-a7bb-5307-a00a-0f0b82efe2c0', '32e3a988-d3d4-5264-a780-d6b97acc0832', 'Cálculo I', 1, 105, 9, false, null, 1, 4, 3, 0) on conflict (id) do nothing;
@@ -2136,7 +2136,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('13f1c
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('4ce78060-5a78-5673-8d36-0b4ac04e0944', 'b84f964c-ade9-5b47-97a3-824e8a303ce4', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('60acac4a-5ddd-58a5-903e-0097eab3c5b9', '32e3a988-d3d4-5264-a780-d6b97acc0832', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Ingeniería Química · Plan 2018 · Res. CSU N.º 0423-00-2024 (modifica el Proyecto Académico 2018), malla con correlatividades (págs. 9-12)
+-- Ingeniería Química - Plan 2018 - Res. CSU N.º 0423-00-2024 (modifica el Proyecto Académico 2018), malla con correlatividades (págs. 9-12)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('7b902c05-8316-5b1e-b088-9e074bf1f1ae', 'effba2b9-1b56-5015-9d78-782946d17b60', 'Plan 2018', 2018, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('57014664-ede6-5d3d-8867-f97642bd3751', '7b902c05-8316-5b1e-b088-9e074bf1f1ae', 'Optativas', 4) on conflict (id) do nothing;
 insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values ('05ae9cf4-77be-58f4-8206-dfeee46367a5', '7b902c05-8316-5b1e-b088-9e074bf1f1ae', 'Química General', 1, 105, null, true, null, 1, 4, 0, 3) on conflict (id) do nothing;
@@ -2551,7 +2551,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('a943b
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('2abe6502-7732-5802-98ad-27b7ce0511d4', '6434af5f-eba2-5550-a1e8-a0aa501cd985', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('90a84b8c-6e7f-5556-beee-af298753fd9e', '7b902c05-8316-5b1e-b088-9e074bf1f1ae', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Ingeniería Química · Plan 2026 · Res. CSU N.º 0873-00-2025, Tabla 2.1 (págs. 17-23)
+-- Ingeniería Química - Plan 2026 - Res. CSU N.º 0873-00-2025, Tabla 2.1 (págs. 17-23)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('c77e8bfa-c58c-5bec-89f8-83615e0c3e09', 'effba2b9-1b56-5015-9d78-782946d17b60', 'Plan 2026', 2026, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('1724b6a1-af54-5484-a690-fd67d81bb620', 'c77e8bfa-c58c-5bec-89f8-83615e0c3e09', 'Idioma extranjero', 1) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('568083da-5c5d-5bc3-9e16-433076cffd3e', 'c77e8bfa-c58c-5bec-89f8-83615e0c3e09', 'Optativas', 2) on conflict (id) do nothing;
@@ -2832,7 +2832,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('8a190
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('0134b450-fb56-5d24-a819-54002f00aa2b', '418bf29f-0cc8-5380-9919-b6e73f3b79a5', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('a5120823-0c08-5b67-858a-8e373064dadf', 'c77e8bfa-c58c-5bec-89f8-83615e0c3e09', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Nutrición · Plan 2018 · Res. CSU N.º 0501-00-2024 (modifica el Proyecto Académico 2018, vigente desde el 11/09/2024), malla por nivel con correlatividades (págs. 15-18 del PDF)
+-- Nutrición - Plan 2018 - Res. CSU N.º 0501-00-2024 (modifica el Proyecto Académico 2018, vigente desde el 11/09/2024), malla por nivel con correlatividades (págs. 15-18 del PDF)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('346098bf-55ac-5f7f-b3cf-bc6dfdbd2a37', '62b78cf9-4938-5263-869a-1d7b03208bb7', 'Plan 2018', 2018, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('437314c4-adf2-5b17-a5fd-c75d6188c0fa', '346098bf-55ac-5f7f-b3cf-bc6dfdbd2a37', 'Optativa I', 1) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('90f671b7-baa2-5335-bbd5-ea2d7d6ec8ee', '346098bf-55ac-5f7f-b3cf-bc6dfdbd2a37', 'Optativa II', 1) on conflict (id) do nothing;
@@ -3129,7 +3129,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('91345
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('913454d7-e6b9-5a0d-a880-d639b180b027', 'cbefdf78-94cc-58e6-8d46-400f248dbc36', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('035bd976-6fe6-56fd-945e-5685a7b0bc14', '346098bf-55ac-5f7f-b3cf-bc6dfdbd2a37', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Nutrición · Plan 2026 · Res. CSU N.º 0879-00-2025, Tabla 2.1 (págs. 19-23)
+-- Nutrición - Plan 2026 - Res. CSU N.º 0879-00-2025, Tabla 2.1 (págs. 19-23)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('ffcb20ed-ff01-5df0-951c-0577e6a6597e', '62b78cf9-4938-5263-869a-1d7b03208bb7', 'Plan 2026', 2026, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('f8d4fdaf-cd00-5c1a-ba42-7915cb3acaca', 'ffcb20ed-ff01-5df0-951c-0577e6a6597e', 'Optativas', 4) on conflict (id) do nothing;
 insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values ('d14c3e3c-55a9-5f0a-b914-7dcea90284af', 'ffcb20ed-ff01-5df0-951c-0577e6a6597e', 'Anatomía Humana', 1, 60, 4, true, null, 1, 2, 0, 2) on conflict (id) do nothing;
@@ -3399,7 +3399,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('9fadb
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('9fadbdd9-245b-5bd5-a861-7ea5d3148f17', '39ec55e2-ada4-584f-97e7-2962ab74b3b0', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('556b3ae7-3068-52ad-818d-9ef2ff8e8793', 'ffcb20ed-ff01-5df0-951c-0577e6a6597e', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Química Industrial · Plan 2018 · Res. CSU N.º 0424-00-2024 (modifica el Proyecto Académico 2018), malla con correlatividades (págs. 7-9)
+-- Química Industrial - Plan 2018 - Res. CSU N.º 0424-00-2024 (modifica el Proyecto Académico 2018), malla con correlatividades (págs. 7-9)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('6df2d90e-e5ad-5a95-9b7a-544d98a031a1', 'e4c35c13-b8f0-5e40-9700-f3ac50d0ed18', 'Plan 2018', 2018, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('be665358-6a46-551e-8ca4-6fc3f5a31a60', '6df2d90e-e5ad-5a95-9b7a-544d98a031a1', 'Optativa I', 1) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('b7ee14b7-f08d-5e28-8d4f-f76c99e1a0aa', '6df2d90e-e5ad-5a95-9b7a-544d98a031a1', 'Optativa II', 1) on conflict (id) do nothing;
@@ -3594,7 +3594,7 @@ insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('3ce22
 insert into public.prerrequisitos (materia_id, requiere_id, tipo) values ('8655666f-51b8-55e6-8c0b-137eee06dde0', 'a0cd2a1a-886a-5909-8d23-a64b357ed885', 'aprobada') on conflict do nothing;
 insert into public.reglas_firma (id, plan_id, minimo_teoria, minimo_laboratorio, minimo_asistencia, minimo_asistencia_lab, modo_laboratorio, notas) values ('185b132c-38f1-5198-bde3-c584fd3734bd', '6df2d90e-e5ad-5a95-9b7a-544d98a031a1', 50, 60, 60, 100, 'separado', 'Res. CSU 0108-00-2024 (Art. 43): parciales teóricos >= 50 % (o >= 60 % en recuperación), parciales prácticos >= 60 %, asistencia a teoría >= 60 % y 100 % de las prácticas aprobadas. PG = (teoría + práctica) / 2 (Art. 44). CF = 0,40 PG + 0,60 EF, con EF >= 60 % (Art. 57).') on conflict (id) do nothing;
 
--- Química Industrial · Plan 2026 · Res. CSU N.º 0876-00-2025, Tabla 2.1 (págs. 15-20, apaisadas)
+-- Química Industrial - Plan 2026 - Res. CSU N.º 0876-00-2025, Tabla 2.1 (págs. 15-20, apaisadas)
 insert into public.planes (id, carrera_id, nombre, anio, vigente) values ('cdeddccc-2250-5c8a-977b-51a4c722d5c9', 'e4c35c13-b8f0-5e40-9700-f3ac50d0ed18', 'Plan 2026', 2026, true) on conflict (id) do nothing;
 insert into public.grupos_optativas (id, plan_id, nombre, cantidad_exigida) values ('f8a2615d-bab6-50a1-9f46-79bc5a55e794', 'cdeddccc-2250-5c8a-977b-51a4c722d5c9', 'Optativas', 3) on conflict (id) do nothing;
 insert into public.materias (id, plan_id, nombre, semestre, horas, creditos, tiene_laboratorio, grupo_optativa_id, orden, horas_teoria, horas_rp, horas_lab) values ('31391e36-c456-516a-b616-4347794530f8', 'cdeddccc-2250-5c8a-977b-51a4c722d5c9', 'Biología General', 1, 75, 5, true, null, 1, 2, 0, 3) on conflict (id) do nothing;

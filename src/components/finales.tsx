@@ -531,7 +531,7 @@ function FilaResultado({ f, ultima, conLinea, onPress, soloLectura, aprobada }: 
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.texto }}>{titulo}</Text>
-        <Text style={[s.filaDetalle, { marginTop: 2 }]}>{partes.join(' · ')}</Text>
+        <Text style={[s.filaDetalle, { marginTop: 2 }]}>{partes.join('. ')}</Text>
         {f.tipo === 'pendiente' && <View style={{ alignSelf: 'flex-start', marginTop: espacio.xs }}><Insignia texto="Completar nota" icono="create-outline" fondo={fondos.cielo} /></View>}
       </View>
       {!soloLectura && <Ionicons name="chevron-forward" size={18} color={colores.textoSuave} style={{ marginTop: 5 }} />}

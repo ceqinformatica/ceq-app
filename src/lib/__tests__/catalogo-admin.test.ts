@@ -54,7 +54,7 @@ test('idsQueHacenCiclo marca a quienes dependen de la materia', () => {
 });
 
 test('resumenHoras y validaciones de carrera y plan', () => {
-  assert.equal(resumenHoras({ horas_teoria: 3, horas_rp: 2, horas_lab: 0, horas: 75 }), '3 T · 2 RP');
+  assert.equal(resumenHoras({ horas_teoria: 3, horas_rp: 2, horas_lab: 0, horas: 75 }), '3 T, 2 RP');
   assert.equal(resumenHoras({ horas_teoria: null, horas_rp: null, horas_lab: null, horas: null }), 'Sin horas cargadas');
   assert.ok('error' in validarCarrera({ nombre: 'X', sigla: '', semestres: '25', activa: true }));
   const c = validarCarrera({ nombre: ' Farmacia ', sigla: 'f', semestres: '11', activa: true });

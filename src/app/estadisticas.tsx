@@ -125,7 +125,7 @@ export default function Estadisticas() {
               : [
                   !hayAplazos ? 'Sin aplazos' : verConAplazos ? `Incluye ${e.aplazos} ${e.aplazos === 1 ? 'aplazo' : 'aplazos'}` : 'No cuenta los aplazos',
                   ponderado != null ? `${prom2(ponderado)} ponderado por ${unidad}` : null,
-                ].filter(Boolean).join(' · ')}
+                ].filter(Boolean).join('\n')}
           </Text>
           {e.aplazos > 0 && (
             <View style={{ marginTop: espacio.m }}>
@@ -309,7 +309,7 @@ export default function Estadisticas() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <Text style={[s.filaTitulo, { color: colores.marino }]}>{nombreNivel(n.nivel)}</Text>
               <Text style={s.filaDetalle}>
-                {n.aprobadas}/{n.total} aprobadas{(verConAplazos ? n.promedioConAplazos : n.promedio) != null ? ' · promedio ' : ''}
+                {n.aprobadas}/{n.total} aprobadas{(verConAplazos ? n.promedioConAplazos : n.promedio) != null ? ', promedio ' : ''}
                 {(verConAplazos ? n.promedioConAplazos : n.promedio) != null && <Text style={{ fontFamily: fuentes.semibold, color: colorNota(verConAplazos ? n.promedioConAplazos : n.promedio) }}>{prom2(verConAplazos ? n.promedioConAplazos : n.promedio)}</Text>}
               </Text>
             </View>
@@ -322,7 +322,7 @@ export default function Estadisticas() {
               <Text style={[s.filaTitulo, { color: colores.marino }]}>Optativas</Text>
               <Text style={s.filaDetalle}>
                 {e.optativas.total > 0 ? `${e.optativas.aprobadas}/${e.optativas.total} aprobadas` : 'Sin mínimo en tu plan'}
-                {optProm != null ? ' · promedio ' : ''}
+                {optProm != null ? ', promedio ' : ''}
                 {optProm != null && <Text style={{ fontFamily: fuentes.semibold, color: colorNota(optProm) }}>{prom2(optProm)}</Text>}
               </Text>
             </View>

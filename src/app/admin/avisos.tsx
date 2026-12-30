@@ -13,8 +13,8 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/admi
 function estadoAviso(a: AvisoDb) {
   if (!a.publicado) return { texto: 'Oculto', color: colores.gris, fondo: fondos.grisFondo };
   const cuando = a.publicar_en ?? a.created_at;
-  if (new Date(cuando) > new Date()) return { texto: `Programado · ${describirCuando(cuando)}`, color: colores.amarillo, fondo: fondos.amarilloFondo };
-  return { texto: `Publicado · ${describirCuando(cuando)}`, color: colores.verde, fondo: fondos.verdeFondo };
+  if (new Date(cuando) > new Date()) return { texto: `Programado - ${describirCuando(cuando)}`, color: colores.amarillo, fondo: fondos.amarilloFondo };
+  return { texto: `Publicado - ${describirCuando(cuando)}`, color: colores.verde, fondo: fondos.verdeFondo };
 }
 
 export default function AvisosAdmin() {

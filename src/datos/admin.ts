@@ -9,6 +9,7 @@ import type { AvisoDb, Carrera, EncuestaDb, EstudianteRegistrado, InvitacionAdmi
 import { normalizarCorreo } from '../lib/invitaciones-admin';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import { avisoSinPunto } from '../lib/separadores';
 
 export async function cargarResumen(): Promise<ResumenAdmin> {
   if (MODO_DEMO) {
@@ -58,7 +59,7 @@ export async function cargarAvisosAdmin(): Promise<AvisoDb[]> {
   }
   const { data, error } = await supabase.from('avisos').select('*').order('publicar_en', { ascending: false }).limit(100);
   lanzar(error);
-  return data ?? [];
+  return (data ?? []).map(avisoSinPunto);
 }
 
 export interface AvisoNuevo {

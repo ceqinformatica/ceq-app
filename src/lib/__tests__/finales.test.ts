@@ -111,10 +111,10 @@ test('la Regu después de un final pendiente está fuera de orden; después de u
 test('nombres de semestre, llamado y resultado', () => {
   assert.equal(nombreSemestre('2026-2'), 'Segundo semestre de 2026');
   assert.equal(nombreLlamado(1), 'Primer llamado');
-  assert.equal(tituloResultado({ tipo: 'final', nota: 1 }), 'Aplazo · 1');
-  assert.equal(tituloResultado({ tipo: 'final', nota: 4 }), 'Aprobada · 4');
+  assert.equal(tituloResultado({ tipo: 'final', nota: 1 }), 'Aplazo (nota 1)');
+  assert.equal(tituloResultado({ tipo: 'final', nota: 4 }), 'Aprobada (nota 4)');
   assert.equal(tituloResultado({ tipo: 'pendiente', nota: null }), 'Resultado pendiente');
-  assert.equal(tituloResultado({ tipo: 'regularizacion', nota: null }), 'Regu · Regularización');
+  assert.equal(tituloResultado({ tipo: 'regularizacion', nota: null }), 'Regu (Regularización)');
 });
 
 test('semestre normal u opuesto según el nivel de la materia', () => {

@@ -117,7 +117,7 @@ export default function SociosAdmin() {
                   <Insignia texto={i.texto} color={i.color} fondo={i.fondo} />
                 </View>
                 <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-                  C.I. {formatearCi(x.ci)} · {x.vigente_hasta ? `vence el ${textoVencimiento(x)}` : 'sin vencimiento'}
+                  C.I. {formatearCi(x.ci)}, {x.vigente_hasta ? `vence el ${textoVencimiento(x)}` : 'sin vencimiento'}
                 </Text>
                 {!x.usuario_id && <Text style={[s.filaDetalle, { marginTop: 2, color: colores.amarillo }]}>Sin cuenta en la app: solo carnet físico</Text>}
               </Tarjeta>

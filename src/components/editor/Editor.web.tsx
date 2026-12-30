@@ -236,7 +236,7 @@ export default function Editor() {
         )}
       </View>
       {mensaje ? <View style={{ paddingHorizontal: espacio.l }}><Mensaje texto={mensaje.texto} tipo={mensaje.tipo} forma="linea" /></View> : null}
-      {errores.length > 0 && hayCambios ? <View style={{ paddingHorizontal: espacio.l }}><Mensaje texto={`Para publicar, arreglá: ${errores.slice(0, 3).join(' · ')}${errores.length > 3 ? ` (y ${errores.length - 3} más)` : ''}`} tipo="info" forma="linea" /></View> : null}
+      {errores.length > 0 && hayCambios ? <View style={{ paddingHorizontal: espacio.l }}><Mensaje texto={`Para publicar, arreglá: ${errores.slice(0, 3).join('; ')}${errores.length > 3 ? ` (y ${errores.length - 3} más)` : ''}`} tipo="info" forma="linea" /></View> : null}
 
       <View style={est.cuerpo}>
         {/* Menú */}

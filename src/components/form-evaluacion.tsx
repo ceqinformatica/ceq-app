@@ -268,7 +268,7 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
             <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Normal: el semestre en que se dicta la materia. Opuesto: el otro semestre del año.</Text>
           )}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.m, flexWrap: 'wrap' }}>
-            <Text style={s.filaDetalle}>{nombreSemestre(periodo)}{tipo === 'regularizacion' && opuestoDelPeriodo != null ? ` · ${opuestoDelPeriodo ? 'semestre opuesto' : 'semestre normal'} para esta materia` : ''}</Text>
+            <Text style={s.filaDetalle}>{nombreSemestre(periodo)}{tipo === 'regularizacion' && opuestoDelPeriodo != null ? `, ${opuestoDelPeriodo ? 'semestre opuesto' : 'semestre normal'} para esta materia` : ''}</Text>
             <Enlace texto={eligiendoSemestre ? 'Listo' : 'Cambiar'} onPress={() => setEligiendoSemestre(!eligiendoSemestre)} />
           </View>
           {eligiendoSemestre && (

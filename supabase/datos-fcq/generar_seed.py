@@ -116,7 +116,7 @@ def main():
         sigla, plan = d["carrera"], d["plan"]
         cid, pid = uid("carrera", sigla), uid("plan", sigla, plan)
         vigente = d.get("vigente", True)
-        out += ["", f"-- {CARRERAS[sigla][0]} · {plan} · {d['fuente']}"]
+        out += ["", f"-- {CARRERAS[sigla][0]} - {plan} - {d['fuente']}"]
         out.append(
             f"insert into public.planes (id, carrera_id, nombre, anio, vigente) values ({q(pid)}, {q(cid)}, {q(plan)}, {d['anio']}, {str(vigente).lower()})"
             f" on conflict (id) do nothing;"

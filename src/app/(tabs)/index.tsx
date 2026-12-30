@@ -211,7 +211,7 @@ export default function Inicio() {
                 <View style={{ flex: 1 }}>
                   <Text style={est.claseNombre}>{h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}</Text>
                   {(infoTipoClase(h.tipo_clase) || h.aula) && (
-                    <Text style={est.claseAula}>{[infoTipoClase(h.tipo_clase)?.texto, h.aula].filter(Boolean).join(' · ')}</Text>
+                    <Text style={est.claseAula}>{[infoTipoClase(h.tipo_clase)?.texto, h.aula].filter(Boolean).join(' - ')}</Text>
                   )}
                 </View>
                 <Ionicons name="chevron-forward" size={17} color={colores.marino} />
@@ -276,7 +276,7 @@ export default function Inicio() {
                 <View style={{ flex: 1 }}>
                   <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
                   <Text style={s.filaDetalle} numberOfLines={1}>
-                    {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(' · ')}
+                    {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(', ')}
                   </Text>
                 </View>
                 <Text style={[est.cuenta, urgente && { color: colores.amarillo }]}>{cuentaRegresiva(e.fecha)}</Text>

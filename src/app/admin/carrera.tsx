@@ -100,7 +100,7 @@ export default function EditarCarrera() {
                   key={p.id}
                   icono="layers-outline"
                   titulo={p.nombre}
-                  detalle={`${p.anio ?? 'sin año'}${p.vigente ? '' : ' · oculto'}`}
+                  detalle={`${p.anio ?? 'sin año'}${p.vigente ? '' : ' - oculto'}`}
                   derecha={p.vigente ? undefined : <Insignia texto="Oculto" color={colores.gris} fondo={fondos.grisFondo} />}
                   onPress={() => router.push(`/admin/plan?id=${p.id}`)}
                   ultima={i === planes.length - 1}

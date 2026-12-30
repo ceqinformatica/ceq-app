@@ -192,7 +192,7 @@ export const db = {
     id: `ff${i + 1}`, horario_id: 'hf1', materia, llamado, fecha: enDias(dias).slice(0, 10), hora, aula, planes: [], semestre_opuesto: materia === 'Física II', created_at: enDias(-1),
   })),
   horariosClases: [
-    { id: 'hc1', carrera_id: 'car-1', plan_anio: 2018, titulo: 'Horario de clases · 2.º periodo ' + ahora.getFullYear(), pdf_path: null, publicado: true, publicado_en: enDias(-3), avisado_en: enDias(-3), creado_por: null, created_at: enDias(-3), updated_at: enDias(-3) },
+    { id: 'hc1', carrera_id: 'car-1', plan_anio: 2018, titulo: 'Horario de clases - 2.º periodo ' + ahora.getFullYear(), pdf_path: null, publicado: true, publicado_en: enDias(-3), avisado_en: enDias(-3), creado_por: null, created_at: enDias(-3), updated_at: enDias(-3) },
   ] as HorarioClasesDb[],
   clasesOficiales: ([
     ['Química Analítica I', 3, 'A', 1, '07:30', '09:30', 'Aula 12', 'teoria'], ['Química Analítica I', 3, 'A', 3, '13:30', '17:30', 'Lab. 2', 'laboratorio'],

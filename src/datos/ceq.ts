@@ -3,6 +3,7 @@ import type { AvisoDb, EncuestaDb, SocioDb, SugerenciaDb } from '../lib/tipos-db
 import { esTopeSugerencias, ordenarSugerencias, TOPE_SUGERENCIAS } from '../lib/sugerencias';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import { avisoSinPunto } from '../lib/separadores';
 
 export async function cargarAvisos(limite = 30): Promise<AvisoDb[]> {
   if (MODO_DEMO) {
@@ -19,14 +20,14 @@ export async function cargarAvisos(limite = 30): Promise<AvisoDb[]> {
     .order('publicar_en', { ascending: false })
     .limit(limite);
   lanzar(error);
-  return data ?? [];
+  return (data ?? []).map(avisoSinPunto);
 }
 
 export async function cargarAviso(id: string): Promise<AvisoDb | null> {
   if (MODO_DEMO) return db.avisos.find((a) => a.id === id) ?? null;
   const { data, error } = await supabase.from('avisos').select('*').eq('id', id).maybeSingle();
   lanzar(error);
-  return data;
+  return data && avisoSinPunto(data);
 }
 
 export async function cargarSocio(uid: string): Promise<SocioDb | null> {

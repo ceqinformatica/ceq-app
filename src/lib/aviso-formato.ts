@@ -131,7 +131,7 @@ function textoPlanoCompleto(c: ContenidoAviso): string {
       if (t) partes.push(t);
     } else if (b.t === 'lista') {
       const items = itemsDeLista(sinMarcas(b.texto));
-      if (items.length) partes.push(items.map((it, i) => (b.numerada ? `${i + 1}. ${it}` : `• ${it}`)).join('\n'));
+      if (items.length) partes.push(items.map((it, i) => (b.numerada ? `${i + 1}. ${it}` : `- ${it}`)).join('\n'));
     } else if (b.t === 'boton') {
       partes.push(`${b.texto.trim() ? `${b.texto.trim()}: ` : ''}${b.url}`);
     }

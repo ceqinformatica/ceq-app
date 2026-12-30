@@ -148,8 +148,8 @@ test('detecta la carrera en el encabezado', async () => {
 
 test('título sugerido', async () => {
   const { tituloSugerido } = await import('../horario-finales.ts');
-  assert.equal(tituloSugerido(textoDePdfGeneral(fixture('finales-columnas.pdf'))), 'Anteproyecto de finales · diciembre 2026');
-  assert.equal(tituloSugerido('Horario', new Date(2027, 6, 2)), 'Horario de finales · julio 2027');
+  assert.equal(tituloSugerido(textoDePdfGeneral(fixture('finales-columnas.pdf'))), 'Anteproyecto de finales - diciembre 2026');
+  assert.equal(tituloSugerido('Horario', new Date(2027, 6, 2)), 'Horario de finales - julio 2027');
 });
 
 test('largo del flujo en otro objeto con número de 2 dígitos', () => {

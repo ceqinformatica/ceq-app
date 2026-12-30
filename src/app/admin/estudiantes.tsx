@@ -121,7 +121,7 @@ export default function EstudiantesAdmin() {
                   key={e.id}
                   icono={e.rol === 'admin' ? 'shield-checkmark-outline' : e.rol === 'validador' ? 'qr-code-outline' : 'person-outline'}
                   titulo={nombreDe(e)}
-                  detalle={[e.carrera ?? 'Sin carrera elegida', `desde el ${fecha(e.registrado_en)}`].join(' · ')}
+                  detalle={[e.carrera ?? 'Sin carrera elegida', `desde el ${fecha(e.registrado_en)}`].join(' - ')}
                   derecha={e.socio_vigente ? <Insignia texto="Socio" color={colores.verde} fondo={fondos.verdeFondo} /> : undefined}
                   onPress={() => setElegido(e)}
                   ultima={i === arr.length - 1}
