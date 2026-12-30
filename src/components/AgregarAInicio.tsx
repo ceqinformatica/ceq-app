@@ -7,7 +7,7 @@ import { Boton, Hoja, Mensaje, s, type NombreIcono } from './ui';
 
 const PASOS: { icono: NombreIcono; texto: string }[] = [
   { icono: 'share-outline', texto: 'Tocá Compartir en la barra de Safari. Si no lo ves, tocá primero los tres puntos.' },
-  { icono: 'add-outline', texto: 'Bajá y elegí "Agregar a inicio".' },
+  { icono: 'add-outline', texto: 'Bajá, o tocá "Más", y elegí "Agregar a inicio".' },
   { icono: 'checkmark', texto: 'Tocá "Agregar". Portal FCQ queda con tus otras apps.' },
 ];
 
