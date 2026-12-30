@@ -12,18 +12,27 @@ final class Inicio: XCTestCase {
     let fin = Date().addingTimeInterval(espera)
     let p = NSPredicate(format: "label IN %@ OR identifier IN %@", textos, textos)
     while Date() < fin {
-      let e = app.descendants(matching: .any).matching(p).allElementsBoundByIndex.first { $0.exists && $0.isHittable }
+      let e = app.descendants(matching: .any).matching(p).allElementsBoundByIndex.first { $0.exists && $0.isEnabled && $0.isHittable }
       if let e { return e }
       usleep(400_000)
     }
     return nil
+  }
+  var registro = ""
+  func anotar(_ x: String) { registro += x + "\n"; try? registro.write(toFile: "/tmp/fotos-inicio/notas.txt", atomically: true, encoding: .utf8) }
+  /// Un toque de verdad, en el lugar donde se ve el botón.
+  func saltar(_ app: XCUIApplication) {
+    let b = app.webViews.buttons["Saltar"].firstMatch
+    anotar("Saltar: existe \(b.exists) tocable \(b.exists && b.isHittable) marco \(b.exists ? "\(b.frame)" : "-")")
+    if b.exists { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3); anotar("después: existe \(b.exists)") }
+    if b.exists { b.tap(); sleep(3); anotar("segundo toque: existe \(b.exists)") }
   }
   func testAgregar() throws {
     continueAfterFailure = true
     XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!)
     _ = safari.wait(for: .runningForeground, timeout: 30)
     if !safari.webViews.buttons["Saltar"].waitForExistence(timeout: 90) { XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!); _ = safari.webViews.buttons["Saltar"].waitForExistence(timeout: 60) }
-    sleep(2); primero(safari, ["Saltar"], 5)?.tap(); sleep(2); foto("safari")
+    sleep(2); foto("safari-recorrido"); saltar(safari); foto("safari")
     primero(safari, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("safari-curie")
     if safari.webViews.textViews.firstMatch.waitForExistence(timeout: 4) { safari.webViews.textViews.firstMatch.tap(); sleep(3); foto("safari-teclado"); safari.webViews.textViews.firstMatch.typeText("Hola"); sleep(1); foto("safari-escribiendo") }
     primero(safari, ["Volver", "Atrás"], 4)?.tap(); sleep(2); foto("safari-volver")
@@ -42,7 +51,7 @@ final class Inicio: XCTestCase {
     icono.tap(); usleep(700_000); foto("abriendo"); sleep(12)
     let web = XCUIApplication(bundleIdentifier: "com.apple.webapp")
     let app = web.exists ? web : inicio
-    primero(app, ["Saltar"], 40)?.tap(); sleep(2); foto("app-inicio")
+    _ = app.webViews.buttons["Saltar"].waitForExistence(timeout: 40); saltar(app); foto("app-inicio")
     for t in ["Mi carrera", "Firma", "Agenda", "Más"] { primero(app, [t], 4)?.tap(); sleep(2); foto("app-" + t.replacingOccurrences(of: " ", with: "-")) }
     primero(app, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("app-curie")
     let campo = app.textViews.firstMatch
