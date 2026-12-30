@@ -34,7 +34,7 @@ final class Inicio: XCTestCase {
     if !safari.webViews.buttons["Saltar el recorrido"].waitForExistence(timeout: 90) { XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!); _ = safari.webViews.buttons["Saltar el recorrido"].waitForExistence(timeout: 60) }
     sleep(2); foto("safari-recorrido"); saltar(safari); foto("safari")
     primero(safari, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("safari-curie")
-    if safari.webViews.textViews.firstMatch.waitForExistence(timeout: 4) { safari.webViews.textViews.firstMatch.tap(); sleep(3); foto("safari-teclado"); safari.webViews.textViews.firstMatch.typeText("Hola"); sleep(1); foto("safari-escribiendo") }
+    if safari.webViews.textViews.firstMatch.waitForExistence(timeout: 4) { safari.webViews.textViews.firstMatch.tap(); sleep(3); foto("safari-teclado"); safari.webViews.textViews.firstMatch.typeText("Hola"); sleep(1); foto("safari-escribiendo"); primero(safari, ["Done", "Listo"], 5)?.tap(); sleep(3); foto("safari-sin-teclado") }
     primero(safari, ["Volver", "Atrás"], 4)?.tap(); sleep(2); foto("safari-volver")
     if let c = primero(safari, ["Continue", "Close", "Not Now"], 2) { c.tap() }
     if primero(safari, ["Share", "ShareButton"], 3) == nil { primero(safari, ["More", "MoreMenuButton", "PageFormatMenuButton", "Page Menu"], 5)?.tap(); sleep(2); foto("menu") }
@@ -55,7 +55,7 @@ final class Inicio: XCTestCase {
     for t in ["Mi carrera", "Firma", "Agenda", "Más"] { primero(app, [t], 4)?.tap(); sleep(2); foto("app-" + t.replacingOccurrences(of: " ", with: "-")) }
     primero(app, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("app-curie")
     let campo = app.textViews.firstMatch
-    if campo.waitForExistence(timeout: 4) { campo.tap(); sleep(2); foto("app-teclado") }
+    if campo.waitForExistence(timeout: 4) { campo.tap(); sleep(2); foto("app-teclado"); campo.typeText("Hola"); sleep(1); foto("app-escribiendo") }
     try app.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol.txt", atomically: true, encoding: .utf8)
   }
 }

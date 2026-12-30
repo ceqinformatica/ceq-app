@@ -24,7 +24,7 @@ try {
   const S = `/session/${id}`; const js = (script, args = []) => w('POST', `${S}/execute/sync`, { script, args }); const jsa = (script, args = []) => w('POST', `${S}/execute/async`, { script, args });
   const ir = async (r) => { await w('POST', `${S}/url`, { url: `http://localhost:8081${r}` }); await dormir(4500); };
   const buscar = async (x) => { const e = await w('POST', `${S}/element`, { using: 'xpath', value: x }); return Object.values(e)[0]; };
-  const medidas = () => js('const v=visualViewport;const c=document.activeElement?.getBoundingClientRect();return {alto:innerHeight,visible:v.height,corrido:scrollY,campo:c&&[Math.round(c.top),Math.round(c.bottom)],activo:document.activeElement?.tagName,rutas:location.pathname,agente:navigator.userAgent}');
+  const medidas = () => js('const v=visualViewport;const c=document.activeElement?.getBoundingClientRect();return {alto:innerHeight,visible:v.height,pan:v.pageTop,corrido:scrollY,campo:c&&[Math.round(c.top),Math.round(c.bottom)],activo:document.activeElement?.tagName,rutas:location.pathname,agente:navigator.userAgent}');
   await ir('/'); anotar(JSON.stringify(await medidas()));
   { const e = await buscar("//*[@role='button' and contains(.,'Saltar')]"); await js('arguments[0].click()', [{ 'element-6066-11e4-a52e-4f735466cecf': e }]); await dormir(1500); }
   // Fluidez: cuánto tarda cada cuadro mientras se cambia de pestaña.
