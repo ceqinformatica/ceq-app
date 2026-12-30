@@ -21,7 +21,9 @@ final class Inicio: XCTestCase {
   func testAgregar() throws {
     continueAfterFailure = true
     XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!)
-    _ = safari.wait(for: .runningForeground, timeout: 30); sleep(12); foto("safari")
+    _ = safari.wait(for: .runningForeground, timeout: 30)
+    if !safari.webViews.staticTexts["Mi carrera"].waitForExistence(timeout: 90) { XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!); _ = safari.webViews.staticTexts["Mi carrera"].waitForExistence(timeout: 60) }
+    sleep(3); foto("safari")
     if let c = primero(safari, ["Continue", "Close", "Not Now"], 2) { c.tap() }
     if primero(safari, ["Share", "ShareButton"], 3) == nil { primero(safari, ["More", "MoreMenuButton", "PageFormatMenuButton", "Page Menu"], 5)?.tap(); sleep(2); foto("menu") }
     primero(safari, ["Share", "ShareButton"], 5)?.tap(); sleep(3); foto("compartir")

@@ -1,0 +1,69 @@
+name: Prueba en iPhone simulado
+on:
+  push:
+    branches: [claude/prueba-web]
+    paths: ['src/**', 'scripts/**', 'assets/**', 'prueba/servir.mjs', 'prueba/ios/**', 'prueba/simulador.mjs', '.github/workflows/prueba-iphone.yml']
+permissions:
+  contents: read
+# Las fotos van cifradas a una rama temporal: la red desde donde se revisan no deja bajar los artefactos.
+jobs:
+  ejemplo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: EXPO_PUBLIC_DEMO=1 npm run web:estudiantes
+      - uses: actions/upload-artifact@v4
+        with: { name: ejemplo, path: dist-estudiantes, include-hidden-files: true }
+  simulador:
+    needs: ejemplo
+    runs-on: macos-latest
+    permissions: { contents: write }
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: ejemplo, path: ejemplo }
+      - run: |
+          sudo safaridriver --enable
+          node prueba/servir.mjs ejemplo 8081 & sleep 1
+          node prueba/simulador.mjs
+      - name: Guardar las fotos
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p fotos-sim && tar cz fotos-sim  | openssl smime -encrypt -binary -aes256 -outform DER -out simulador.bin prueba/cert.crt
+          mkdir /tmp/g && mv simulador.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-simulador
+
+  inicio:
+    needs: ejemplo
+    runs-on: macos-latest
+    permissions: { contents: write }
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: ejemplo, path: ejemplo }
+      - run: |
+          mkdir -p /tmp/fotos-inicio; brew install -q xcodegen
+          node prueba/servir.mjs ejemplo 8081 & sleep 1
+          (cd prueba/ios && xcodegen -q)
+          curl -s -o /dev/null http://localhost:8081/
+          D=$(xcrun simctl list devices available | sed -n 's/.*iPhone 17 (\([0-9A-F-]*\)).*/\1/p' | head -1)
+          xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; xcrun simctl status_bar $D override --time 9:41 --batteryState charged --batteryLevel 100
+          xcodebuild test -quiet -project prueba/ios/Inicio.xcodeproj -scheme Inicio -destination "id=$D" -derivedDataPath /tmp/dd 2>&1 | grep -vE 'note:|warning:' | tail -40 || true
+          mv /tmp/fotos-inicio fotos-inicio; ls fotos-inicio
+      - name: Guardar las fotos
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p fotos-inicio && tar cz fotos-inicio  | openssl smime -encrypt -binary -aes256 -outform DER -out inicio.bin prueba/cert.crt
+          mkdir /tmp/g && mv inicio.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-inicio
