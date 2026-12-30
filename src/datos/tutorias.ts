@@ -1,12 +1,12 @@
 import { supabase } from '../lib/supabase';
 import { lanzar } from '../lib/errores';
 import { TOPE_REPORTES, type MiTutoria, type MotivoReporte, type TutoriaGuardable, type TutoriaPublica } from '../lib/tutorias';
-import type { TutoriaParaModerar } from '../lib/tipos-db';
+import type { ReporteTutoria, TutoriaParaModerar } from '../lib/tipos-db';
 import { esperar, idDemo, MODO_DEMO } from './demo';
 
 /* ---- Modo demo: datos inventados en memoria (para capturas y pruebas de la interfaz) ---- */
 const hace = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
-const demoOtros: TutoriaPublica[] = [
+const demoOtros: (TutoriaPublica & { whatsapp: string })[] = [
   { id: 'tu1', nombre: 'Lucía Benítez', materias: ['Química General I', 'Química General II'], modalidad: 'presencial', whatsapp: '595981000111', descripcion: 'Estudiante de 4.º año. Repasamos teoría y resolvemos guías juntos, en la biblioteca de la facultad.', created_at: hace(1), es_mia: false },
   { id: 'tu2', nombre: 'Marcos Giménez', materias: ['Cálculo I', 'Cálculo II', 'Física I'], modalidad: 'virtual', whatsapp: '595982000222', descripcion: 'Clases por videollamada, de noche. Te mando ejercicios resueltos y vemos las dudas.', created_at: hace(2), es_mia: false },
   { id: 'tu3', nombre: 'Rocío Acosta', materias: ['Fisicoquímica I'], modalidad: 'ambas', whatsapp: '595983000333', descripcion: 'Preparación para parciales y finales.', created_at: hace(5), es_mia: false },
@@ -15,7 +15,7 @@ let demoMia: MiTutoria | null = null;
 let demoBloqueados: { id: string; nombre: string }[] = [];
 let demoReportadas = new Set<string>();
 
-const aPublica = (m: MiTutoria): TutoriaPublica => ({ id: m.id, nombre: m.nombre, materias: m.materias, modalidad: m.modalidad, whatsapp: m.whatsapp, descripcion: m.descripcion, created_at: m.created_at, es_mia: true });
+const aPublica = (m: MiTutoria): TutoriaPublica => ({ id: m.id, nombre: m.nombre, materias: m.materias, modalidad: m.modalidad, descripcion: m.descripcion, created_at: m.created_at, es_mia: true });
 const visible = (m: MiTutoria) => m.moderacion === 'aprobada' && !m.pausada;
 
 /** Todas las publicaciones visibles (la mía incluida), de la más nueva a la más vieja. */
@@ -76,6 +76,18 @@ export async function borrarMiTutoria(id: string): Promise<void> {
   if (!data?.length) throw new Error('No se pudo borrar: la publicación cambió. Actualizá la pantalla y probá de nuevo.');
 }
 
+/** El WhatsApp de una publicación. Se pide recién al usarlo, y la base pone un tope por día. */
+export async function whatsappDeTutoria(id: string): Promise<string> {
+  if (MODO_DEMO) {
+    await esperar(150);
+    return demoOtros.find((t) => t.id === id)?.whatsapp ?? demoMia?.whatsapp ?? '595981000000';
+  }
+  const { data, error } = await supabase.rpc('whatsapp_de_tutoria', { p_tutoria: id });
+  lanzar(error);
+  if (!data) throw new Error('Esa publicación ya no está disponible.');
+  return data;
+}
+
 export async function reportarTutoria(id: string, motivo: MotivoReporte, detalle: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(200);
@@ -119,9 +131,17 @@ export type FiltroModeracion = 'revisar' | 'publicadas' | 'quitadas';
 export async function cargarParaModerar(filtro: FiltroModeracion): Promise<TutoriaParaModerar[]> {
   if (MODO_DEMO) {
     await esperar(150);
-    return filtro === 'publicadas' ? demoOtros.map((t) => ({ ...t, moderacion: 'aprobada' as const, pausada: false, reportes: 0, motivos: [], detalles: [] })) : [];
+    return filtro === 'publicadas' ? demoOtros.map((t) => ({ ...t, moderacion: 'aprobada' as const, pausada: false, reportes: 0, cuenta_nombre: t.nombre, cuenta_correo: 'estudiante@ejemplo.com', cuenta_vetada: false, sacada_antes: false })) : [];
   }
   const { data, error } = await supabase.rpc('tutorias_para_moderar', { p_filtro: filtro });
+  lanzar(error);
+  return data ?? [];
+}
+
+/** Quién hizo cada reporte de una publicación, con los ya resueltos. */
+export async function cargarReportes(id: string): Promise<ReporteTutoria[]> {
+  if (MODO_DEMO) return [];
+  const { data, error } = await supabase.rpc('reportes_de_tutoria', { p_tutoria: id });
   lanzar(error);
   return data ?? [];
 }

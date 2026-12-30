@@ -5,13 +5,14 @@ import { Boton, CabeceraMarca, Campo, Dato, Fila, Mensaje, Pantalla, Seccion, Ta
 import type { ComponentProps } from 'react';
 import { cargarPendientes, cargarResumen } from '../../datos/admin';
 import { tutoriasPorRevisar } from '../../datos/tutorias';
+import { apelacionesPorRevisar } from '../../datos/vetos';
 import { usarDatos } from '../../datos/usarDatos';
 import { coincide } from '../../lib/buscar-panel';
 import { colores, espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
 type Icono = ComponentProps<typeof Fila>['icono'];
-type Datos = { usuarios?: number; sugerencias_nuevas?: number; tutorias_por_revisar?: number; pendientes?: { carnets_pendientes?: number; ventanas_activas?: number; horarios_borrador?: number; clases_borrador?: number } | null } | null;
+type Datos = { usuarios?: number; sugerencias_nuevas?: number; tutorias_por_revisar?: number; apelaciones?: number; pendientes?: { carnets_pendientes?: number; ventanas_activas?: number; horarios_borrador?: number; clases_borrador?: number } | null } | null;
 interface Entrada { icono: Icono; titulo: string; ruta: string; detalle: (d: Datos) => string; palabras?: string }
 
 /** Todo lo que se puede hacer desde el panel, agrupado por para qué sirve. */
@@ -22,7 +23,7 @@ const GRUPOS: { titulo: string; filas: Entrada[] }[] = [
       { icono: 'megaphone-outline', titulo: 'Avisos', ruta: '/admin/avisos', detalle: () => 'Publicar, programar y editar comunicados', palabras: 'comunicados noticias fotos' },
       { icono: 'notifications-outline', titulo: 'Notificaciones', ruta: '/admin/notificaciones', detalle: () => 'Mensajes al celular, ahora o programados' },
       { icono: 'albums-outline', titulo: 'Ventanas flotantes', ruta: '/admin/ventanas', detalle: (d) => (d?.pendientes?.ventanas_activas ? `${d.pendientes.ventanas_activas} visibles ahora` : 'Carteles que aparecen al abrir la app') },
-      { icono: 'school-outline', titulo: 'Tutorías', ruta: '/admin/tutorias', detalle: (d) => (d?.tutorias_por_revisar ? `${d.tutorias_por_revisar} por revisar` : 'Reportes y publicaciones de clases particulares'), palabras: 'clases particulares reportes bloquear tutores' },
+      { icono: 'school-outline', titulo: 'Tutorías', ruta: '/admin/tutorias', detalle: (d) => (d?.tutorias_por_revisar ? `${d.tutorias_por_revisar} por revisar` : 'Reportes y publicaciones de clases particulares'), palabras: 'clases particulares reportes bloquear vetar tutores' },
       { icono: 'stats-chart-outline', titulo: 'Encuestas', ruta: '/admin/encuestas', detalle: () => 'Anónimas, con resultados visibles o privados' },
       { icono: 'chatbubbles-outline', titulo: 'Sugerencias', ruta: '/admin/sugerencias', detalle: (d) => (d?.sugerencias_nuevas ? `${d.sugerencias_nuevas} sin leer` : 'Leer y responder lo que mandan los estudiantes') },
     ],
@@ -32,6 +33,7 @@ const GRUPOS: { titulo: string; filas: Entrada[] }[] = [
     filas: [
       { icono: 'people-outline', titulo: 'Estudiantes registrados', ruta: '/admin/estudiantes', detalle: (d) => (d?.usuarios != null ? `${d.usuarios} ${d.usuarios === 1 ? 'cuenta' : 'cuentas'}: buscar y ver sus datos` : 'Ver quién se registró en la app') },
       { icono: 'shield-checkmark-outline', titulo: 'Admins', ruta: '/admin/admins', detalle: () => 'Invitar por correo y ver quién administra', palabras: 'permisos roles invitar' },
+      { icono: 'ban-outline', titulo: 'Cuentas vetadas', ruta: '/admin/vetos', detalle: (d) => (d?.apelaciones ? `${d.apelaciones} ${d.apelaciones === 1 ? 'apelación' : 'apelaciones'} sin responder` : 'Ver los vetos, responder apelaciones y levantarlos'), palabras: 'veto vetar bloquear apelacion reporte falso expulsar' },
       { icono: 'card-outline', titulo: 'Socios y carnets', ruta: '/admin/socios', detalle: () => 'Dar de alta a quien pagó, renovar o dar de baja' },
       { icono: 'camera-outline', titulo: 'Revisar solicitudes de carnet', ruta: '/admin/solicitudes-carnet', detalle: (d) => (d?.pendientes?.carnets_pendientes ? `${d.pendientes.carnets_pendientes} por revisar` : 'Fotos de carnets físicos que mandaron') },
       { icono: 'qr-code-outline', titulo: 'Consultar vigencia de un carnet', ruta: '/verificar', detalle: () => 'Escanear el QR de un socio para ver si está al día' },
@@ -66,8 +68,8 @@ const GRUPOS: { titulo: string; filas: Entrada[] }[] = [
 export default function PanelAdmin() {
   useTema();
   const { datos, error, refrescando, recargar } = usarDatos(async () => {
-    const [resumen, pendientes, tutorias_por_revisar] = await Promise.all([cargarResumen(), cargarPendientes(), tutoriasPorRevisar().catch(() => 0)]);
-    return { ...resumen, pendientes, tutorias_por_revisar };
+    const [resumen, pendientes, tutorias_por_revisar, apelaciones] = await Promise.all([cargarResumen(), cargarPendientes(), tutoriasPorRevisar().catch(() => 0), apelacionesPorRevisar().catch(() => 0)]);
+    return { ...resumen, pendientes, tutorias_por_revisar, apelaciones };
   }, []);
   const [q, setQ] = useState('');
   const buscando = q.trim().length > 0;
@@ -75,7 +77,8 @@ export default function PanelAdmin() {
   const pendientesLista: { icono: Icono; titulo: string; detalle: string; ruta: string }[] = [];
   if (p?.carnets_pendientes) pendientesLista.push({ icono: 'camera-outline', titulo: p.carnets_pendientes === 1 ? '1 carnet para validar' : `${p.carnets_pendientes} carnets para validar`, detalle: 'Te llega una notificación cada vez que alguien manda uno', ruta: '/admin/solicitudes-carnet' });
   if (datos?.sugerencias_nuevas) pendientesLista.push({ icono: 'chatbubbles-outline', titulo: datos.sugerencias_nuevas === 1 ? '1 sugerencia sin leer' : `${datos.sugerencias_nuevas} sugerencias sin leer`, detalle: 'Los estudiantes esperan una respuesta', ruta: '/admin/sugerencias' });
-  if (datos?.tutorias_por_revisar) pendientesLista.push({ icono: 'school-outline', titulo: datos.tutorias_por_revisar === 1 ? '1 tutoría por revisar' : `${datos.tutorias_por_revisar} tutorías por revisar`, detalle: 'Reportadas por estudiantes: siguen visibles hasta que el CEQ las saque', ruta: '/admin/tutorias' });
+  if (datos?.tutorias_por_revisar) pendientesLista.push({ icono: 'school-outline', titulo: datos.tutorias_por_revisar === 1 ? '1 tutoría por revisar' : `${datos.tutorias_por_revisar} tutorías por revisar`, detalle: 'Reportadas (siguen visibles) o esperando que el CEQ las apruebe', ruta: '/admin/tutorias' });
+  if (datos?.apelaciones) pendientesLista.push({ icono: 'ban-outline', titulo: datos.apelaciones === 1 ? '1 apelación de un veto' : `${datos.apelaciones} apelaciones de vetos`, detalle: 'Una persona vetada pidió que revisen su caso', ruta: '/admin/vetos' });
   if (p?.horarios_borrador) pendientesLista.push({ icono: 'school-outline', titulo: `${p.horarios_borrador} ${p.horarios_borrador === 1 ? 'horario de finales' : 'horarios de finales'} sin publicar`, detalle: 'Revisá las fechas y publicalos para avisar a la carrera', ruta: '/admin/horarios-finales' });
   if (p?.clases_borrador) pendientesLista.push({ icono: 'time-outline', titulo: `${p.clases_borrador} ${p.clases_borrador === 1 ? 'horario de clases' : 'horarios de clases'} sin publicar`, detalle: 'Revisalos y publicalos para que los estudiantes los carguen', ruta: '/admin/horarios-clases' });
   const n = (v: number | undefined) => (v == null ? '…' : String(v));

@@ -11,8 +11,9 @@ import { colores, crearEstilos, espacio, fondos } from '../tema';
 export function TarjetaTutoria({ tutoria, onWhatsApp, onCompartir, onMas, estado }: {
   tutoria: TutoriaPublica;
   onWhatsApp: () => void;
-  onCompartir: () => void;
-  onMas: () => void;
+  /** Sin estas dos, no hay nada para compartir ni para hacer (publicación que nadie ve o que sacó el CEQ). */
+  onCompartir?: () => void;
+  onMas?: () => void;
   /** Cartel de estado (solo en la publicación propia). */
   estado?: { texto: string; tono: 'ok' | 'aviso' | 'error' };
 }) {
@@ -32,11 +33,11 @@ export function TarjetaTutoria({ tutoria, onWhatsApp, onCompartir, onMas, estado
         {tutoria.materias.map((m) => <Insignia key={m} texto={m} icono="book-outline" />)}
       </View>
       {tutoria.descripcion ? <Text style={[s.cuerpo, { marginTop: espacio.s }]}>{tutoria.descripcion}</Text> : null}
-      <View style={est.acciones}>
+      {!tutoria.es_mia || onCompartir || onMas ? <View style={est.acciones}>
         {!tutoria.es_mia ? <Boton texto="WhatsApp" etiquetaLector={`Escribirle por WhatsApp a ${tutoria.nombre}`} icono="logo-whatsapp" compacto onPress={onWhatsApp} estilo={{ flex: 1 }} /> : <View style={{ flex: 1 }} />}
-        <BotonIcono icono="share-social-outline" etiqueta={`Compartir la publicación de ${tutoria.nombre}`} onPress={onCompartir} />
-        <BotonIcono icono="ellipsis-vertical" etiqueta={`Más opciones de ${tutoria.nombre}`} onPress={onMas} />
-      </View>
+        {onCompartir ? <BotonIcono icono="share-social-outline" etiqueta={`Compartir la publicación de ${tutoria.nombre}`} onPress={onCompartir} /> : null}
+        {onMas ? <BotonIcono icono="ellipsis-vertical" etiqueta={`Más opciones de ${tutoria.nombre}`} onPress={onMas} /> : null}
+      </View> : null}
     </Tarjeta>
   );
 }

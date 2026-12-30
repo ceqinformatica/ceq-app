@@ -4,6 +4,7 @@
  * los demás la buscan, le escriben por WhatsApp, la comparten, la reportan o la bloquean.
  */
 import { celularParaWhatsApp } from './contactos.ts';
+import { CORREO_CONTACTO } from './legal.ts';
 
 export type Modalidad = 'virtual' | 'presencial' | 'ambas';
 export const MODALIDADES: { valor: Modalidad; texto: string }[] = [
@@ -27,9 +28,12 @@ export const MAX_DESCRIPCION = 300;
 export const MAX_NOMBRE = 60;
 export const MAX_LARGO_MATERIA = 60;
 
-/** Una publicación como la ven los demás (vista tutorias_publicas: sin el id de la persona). */
+/**
+ * Una publicación como la ven los demás (vista tutorias_publicas): sin el id de la persona y sin su
+ * número, que se pide al tocar WhatsApp o Compartir (así nadie se lleva la lista entera de celulares).
+ */
 export type TutoriaPublica = {
-  id: string; nombre: string; materias: string[]; modalidad: Modalidad; whatsapp: string; descripcion: string; created_at: string; es_mia: boolean;
+  id: string; nombre: string; materias: string[]; modalidad: Modalidad; descripcion: string; created_at: string; es_mia: boolean;
 };
 
 /** Mi propia publicación, con su estado (la tabla solo la lee su dueño). */
@@ -44,6 +48,15 @@ export type TutoriaGuardable = { nombre: string; materias: string[]; modalidad: 
 /** Sin tildes, en minúscula y con espacios simples: para buscar sin que importe cómo se escribió. */
 export const normalizar = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
+const ROMANOS: Record<string, string> = { 1: 'i', 2: 'ii', 3: 'iii', 4: 'iv', 5: 'v', 6: 'vi' };
+const ES_NUMERO = /^(i|ii|iii|iv|v|vi)$/;
+/** Las palabras de un texto para comparar: sin tildes y con 1, 2, 3 como I, II, III ("calculo 1" es Cálculo I). */
+const palabrasDe = (t: string) => normalizar(t).split(/[^a-z0-9]+/).filter(Boolean).map((p) => ROMANOS[p] ?? p);
+/** Dos nombres de materia escritos distinto que son la misma ("Cálculo 1" y "calculo I"). */
+const claveMateria = (t: string) => palabrasDe(t).join(' ') || normalizar(t);
+/** ¿Están todas las palabras buscadas? El número va entero (I no es II); el resto alcanza con una parte ("fisico"). */
+const estanTodas = (buscadas: string[], en: string[]) => buscadas.every((b) => en.some((p) => (ES_NUMERO.test(b) ? p === b : p.includes(b))));
+
 export const limpiarMateria = (t: string) => t.replace(/\s+/g, ' ').trim();
 
 /** Suma una materia a la lista si es válida y no está repetida (sin importar mayúsculas ni tildes). */
@@ -51,7 +64,7 @@ export function agregarMateria(lista: readonly string[], texto: string): { lista
   const m = limpiarMateria(texto);
   if (m.length < 2) return { error: 'Escribí el nombre de la materia.' };
   if (m.length > MAX_LARGO_MATERIA) return { error: `El nombre de la materia puede tener hasta ${MAX_LARGO_MATERIA} letras.` };
-  if (lista.some((x) => normalizar(x) === normalizar(m))) return { error: 'Esa materia ya está en la lista.' };
+  if (lista.some((x) => claveMateria(x) === claveMateria(m))) return { error: 'Esa materia ya está en la lista.' };
   if (lista.length >= MAX_MATERIAS) return { error: `Podés ofrecer hasta ${MAX_MATERIAS} materias.` };
   return { lista: [...lista, m] };
 }
@@ -81,13 +94,13 @@ export function mensajeWhatsApp(tutor: string, estudiante: string | null | undef
 }
 
 /** Enlace de wa.me con el mensaje ya escrito; `materia` es la que se buscó, o la primera. */
-export function enlaceWhatsApp(t: Pick<TutoriaPublica, 'nombre' | 'materias' | 'whatsapp'>, estudiante: string | null | undefined, materia?: string): string {
-  const elegida = (materia && t.materias.find((x) => normalizar(x) === normalizar(materia))) || t.materias[0];
+export function enlaceWhatsApp(t: Pick<TutoriaPublica, 'nombre' | 'materias'> & { whatsapp: string }, estudiante: string | null | undefined, materia?: string): string {
+  const elegida = (materia && t.materias.find((x) => claveMateria(x) === claveMateria(materia))) || t.materias[0];
   return `https://wa.me/${t.whatsapp}?text=${encodeURIComponent(mensajeWhatsApp(t.nombre, estudiante, elegida))}`;
 }
 
 /** Texto para compartir la publicación por fuera de la app (lleva el enlace de WhatsApp de quien la publicó). */
-export function textoCompartir(t: Pick<TutoriaPublica, 'nombre' | 'materias' | 'modalidad' | 'whatsapp' | 'descripcion'>): string {
+export function textoCompartir(t: Pick<TutoriaPublica, 'nombre' | 'materias' | 'modalidad' | 'descripcion'> & { whatsapp: string }): string {
   const lineas = [
     `Clases particulares en Portal FCQ: ${t.nombre}`,
     `Materias: ${t.materias.join(', ')}`,
@@ -98,27 +111,29 @@ export function textoCompartir(t: Pick<TutoriaPublica, 'nombre' | 'materias' | '
   return lineas.join('\n');
 }
 
-/** Filtra por lo escrito (materia, nombre o descripción) y por modalidad; "ambas" también sirve a quien busca una sola. */
+/** Filtra por lo escrito, palabra por palabra y en cualquier orden (materia, nombre o descripción), y por modalidad; "ambas" también sirve a quien busca una sola. */
 export function buscarTutorias<T extends Pick<TutoriaPublica, 'nombre' | 'materias' | 'modalidad' | 'descripcion'>>(lista: readonly T[], busqueda: string, modalidad: Modalidad | 'todas' = 'todas'): T[] {
-  const q = normalizar(busqueda);
+  const q = palabrasDe(busqueda);
   return lista.filter((t) => {
     if (modalidad !== 'todas' && t.modalidad !== modalidad && t.modalidad !== 'ambas') return false;
-    if (!q) return true;
-    return [t.nombre, t.descripcion, ...t.materias].some((x) => normalizar(x).includes(q));
+    if (!q.length) return true;
+    // Materia por materia: "calculo 1" no tiene que encontrar a quien da Cálculo II y Física I.
+    const resto = palabrasDe(`${t.nombre} ${t.descripcion}`);
+    return t.materias.some((m) => estanTodas(q, [...palabrasDe(m), ...resto]));
   });
 }
 
 /** La materia que se buscó entre las del tutor (para armar el mensaje), si la hay. */
 export function materiaBuscada(t: Pick<TutoriaPublica, 'materias'>, busqueda: string): string | undefined {
-  const q = normalizar(busqueda);
-  return q ? t.materias.find((m) => normalizar(m).includes(q)) : undefined;
+  const q = palabrasDe(busqueda);
+  return q.length ? t.materias.find((m) => estanTodas(q, palabrasDe(m))) : undefined;
 }
 
 /** Materias que hay en la lista, sin repetir, de la más ofrecida a la menos (para los atajos de búsqueda). */
 export function materiasOfrecidas(lista: readonly Pick<TutoriaPublica, 'materias'>[], max = 12): string[] {
   const cuenta = new Map<string, { texto: string; n: number }>();
   for (const t of lista) for (const m of t.materias) {
-    const k = normalizar(m);
+    const k = claveMateria(m);
     const e = cuenta.get(k);
     if (e) e.n++; else cuenta.set(k, { texto: m, n: 1 });
   }
@@ -127,7 +142,7 @@ export function materiasOfrecidas(lista: readonly Pick<TutoriaPublica, 'materias
 
 /** Cómo se ve mi publicación: lo que dice el cartel de estado. */
 export function estadoMiTutoria(t: Pick<MiTutoria, 'pausada' | 'moderacion'>): { texto: string; detalle: string; tono: 'ok' | 'aviso' | 'error' } {
-  if (t.moderacion === 'quitada') return { texto: 'Quitada por el CEQ', detalle: 'Ya no la ve nadie. Podés escribirle al CEQ para que la revise.', tono: 'error' };
+  if (t.moderacion === 'quitada') return { texto: 'Quitada por el CEQ', detalle: `Ya no la ve nadie. Si querés que la revisen de nuevo o que la borren, escribí a ${CORREO_CONTACTO}.`, tono: 'error' };
   if (t.moderacion === 'pendiente') return { texto: 'En revisión del CEQ', detalle: 'Hasta que el CEQ la revise no la ve nadie. Podés borrarla o esperar su respuesta.', tono: 'aviso' };
   if (t.pausada) return { texto: 'En pausa', detalle: 'Nadie la ve. Tocá "Mostrar de nuevo" cuando quieras volver a dar clases.', tono: 'aviso' };
   return { texto: 'Visible para todos', detalle: 'Los demás estudiantes la ven en "Busco tutor".', tono: 'ok' };

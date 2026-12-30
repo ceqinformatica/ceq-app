@@ -107,9 +107,11 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     const t = setTimeout(() => setArranqueVisto(true), DURACION_ARRANQUE);
     return () => clearTimeout(t);
   }, []);
+  // El CEQ vetó la cuenta: solo ve el motivo y la apelación (la base le corta todo lo demás). Un admin nunca está vetado.
+  const vetada = perfil?.vetado === true && perfil.rol !== 'admin';
   // Recién con las pantallas montadas (después del arranque) se puede abrir la de una notificación.
-  useAjustesReglamento(sesion?.user.id ?? null);
-  useNotificaciones(sesion?.user.id ?? null, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id));
+  useAjustesReglamento(vetada ? null : (sesion?.user.id ?? null));
+  useNotificaciones(sesion?.user.id ?? null, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id) && !vetada);
 
   // Sin sesión el Stack se monta debajo del arranque: si después aparece una sesión mientras el arranque sigue
   // (por ejemplo al canjear el enlace de restablecer contraseña), no se desmonta, para no perder la ruta.
@@ -199,12 +201,12 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       </View>
     );
   }
-  const conCarrera = Boolean(perfil?.plan_id) && !soloEditorWeb;
+  const conCarrera = Boolean(perfil?.plan_id) && !soloEditorWeb && !vetada;
   const esAdmin = perfil?.rol === 'admin' && (conCarrera || soloEditorWeb);
   // Adónde ir cuando la pantalla abierta queda prohibida (p. ej. al iniciar
   // sesión). Sin esto, expo-router elige la primera pantalla libre, que podía
   // ser auth/pin, y quedaba en blanco.
-  const inicio = !sesion ? '/login' : soloEditorWeb ? '/admin/editor' : conCarrera ? '/' : '/onboarding';
+  const inicio = !sesion ? '/login' : vetada && !soloEditorWeb ? '/vetada' : soloEditorWeb ? '/admin/editor' : conCarrera ? '/' : '/onboarding';
   return (
     <ArranqueActivo.Provider value={!arranqueVisto}>
     <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
@@ -212,7 +214,10 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />
       </Stack.Protected>
-      <Stack.Protected guard={Boolean(sesion) && !conCarrera && !soloEditorWeb} redirectTo={inicio}>
+      <Stack.Protected guard={Boolean(sesion) && vetada && !soloEditorWeb} redirectTo={inicio}>
+        <Stack.Screen name="vetada" options={{ animation: 'none' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={Boolean(sesion) && !conCarrera && !soloEditorWeb && !vetada} redirectTo={inicio}>
         <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && conCarrera} redirectTo={inicio}>

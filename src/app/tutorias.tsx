@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Linking, Share, Text, View } from 'react-native';
 import { TarjetaTutoria } from '../components/TarjetaTutoria';
 import { AvisoSinConexion, Boton, BarraSuperior, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Mensaje, Opcion, Pantalla, s, Segmentado, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
-import { bloquearTutor, borrarMiTutoria, cargarBloqueados, cargarMiTutoria, cargarTutorias, desbloquearTutor, guardarMiTutoria, pausarMiTutoria, reportarTutoria } from '../datos/tutorias';
+import { bloquearTutor, borrarMiTutoria, cargarBloqueados, cargarMiTutoria, cargarTutorias, desbloquearTutor, guardarMiTutoria, pausarMiTutoria, reportarTutoria, whatsappDeTutoria } from '../datos/tutorias';
 import { usarDatos } from '../datos/usarDatos';
 import { confirmarAccion } from '../lib/confirmar';
 import { textoError } from '../lib/errores';
@@ -13,6 +13,7 @@ import {
   agregarMateria, buscarTutorias, enlaceWhatsApp, estadoMiTutoria, materiaBuscada, materiasOfrecidas, MAX_DESCRIPCION, MAX_MATERIAS, MODALIDADES, MOTIVOS_REPORTE,
   telefonoLegible, textoCompartir, validarTutoria, type MiTutoria, type Modalidad, type MotivoReporte, type TutoriaPublica,
 } from '../lib/tutorias';
+import { AVISO_REPORTE_FALSO } from '../lib/vetos';
 import { espacio } from '../tema';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
@@ -44,8 +45,23 @@ export default function Tutorias() {
   const bloqueados = datos?.bloqueados ?? [];
 
   const abrir = (url: string) => Linking.openURL(url).catch(() => setAviso({ tipo: 'error', texto: 'No se pudo abrir en este celular.' }));
-  const compartir = (t: TutoriaPublica) => Share.share({ message: textoCompartir(t) }).catch(() => undefined);
-  const escribir = (t: TutoriaPublica) => abrir(enlaceWhatsApp(t, perfil?.nombre, materiaBuscada(t, busqueda)));
+  // El número no viene en la lista: se pide al usarlo. Mientras llega, un segundo toque no hace nada.
+  const pidiendo = useRef(false);
+  const conNumero = async (t: TutoriaPublica, usar: (whatsapp: string) => Promise<unknown>) => {
+    if (pidiendo.current) return;
+    pidiendo.current = true;
+    setAviso(null);
+    try {
+      const whatsapp = mia && t.id === mia.id ? mia.whatsapp : await whatsappDeTutoria(t.id);
+      await usar(whatsapp);
+    } catch (e) {
+      setAviso({ tipo: 'error', texto: textoError(e, 'No se pudo abrir. Probá de nuevo.') });
+    } finally {
+      pidiendo.current = false;
+    }
+  };
+  const compartir = (t: TutoriaPublica) => void conNumero(t, (whatsapp) => Share.share({ message: textoCompartir({ ...t, whatsapp }) }).catch(() => undefined));
+  const escribir = (t: TutoriaPublica) => void conNumero(t, (whatsapp) => abrir(enlaceWhatsApp({ ...t, whatsapp }, perfil?.nombre, materiaBuscada(t, busqueda))));
 
   const hacer = async (accion: () => Promise<void>, ok: string) => {
     setAviso(null);
@@ -70,7 +86,7 @@ export default function Tutorias() {
   };
   const editar = () => { setMenu(null); setFormulario(true); };
 
-  const comoLista = (m: MiTutoria): TutoriaPublica => ({ id: m.id, nombre: m.nombre, materias: m.materias, modalidad: m.modalidad, whatsapp: m.whatsapp, descripcion: m.descripcion, created_at: m.created_at, es_mia: true });
+  const comoLista = (m: MiTutoria): TutoriaPublica => ({ id: m.id, nombre: m.nombre, materias: m.materias, modalidad: m.modalidad, descripcion: m.descripcion, created_at: m.created_at, es_mia: true });
 
   return (
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
@@ -99,7 +115,7 @@ export default function Tutorias() {
             <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar las tutorías" texto={error ?? undefined} accion={{ texto: 'Reintentar', onPress: recargar }} />
           ) : encontradas.length ? (
             encontradas.map((t) => (
-              <TarjetaTutoria key={t.id} tutoria={t} onWhatsApp={() => escribir(t)} onCompartir={() => void compartir(t)} onMas={() => setMenu(t)} />
+              <TarjetaTutoria key={t.id} tutoria={t} onWhatsApp={() => escribir(t)} onCompartir={() => compartir(t)} onMas={() => setMenu(t)} />
             ))
           ) : (
             <EstadoVacio
@@ -122,7 +138,7 @@ export default function Tutorias() {
       ) : mia ? (
         <>
           {estadoMiTutoria(mia).tono !== 'ok' && <Mensaje texto={`${estadoMiTutoria(mia).texto}. ${estadoMiTutoria(mia).detalle}${mia.moderacion === 'quitada' && mia.motivo_quitada ? ` Motivo: ${mia.motivo_quitada}` : ''}`} tipo={estadoMiTutoria(mia).tono === 'error' ? 'error' : 'info'} />}
-          <TarjetaTutoria tutoria={comoLista(mia)} estado={estadoMiTutoria(mia)} onWhatsApp={() => undefined} onCompartir={() => void compartir(comoLista(mia))} onMas={() => setMenu(comoLista(mia))} />
+          <TarjetaTutoria tutoria={comoLista(mia)} estado={estadoMiTutoria(mia)} onWhatsApp={() => undefined} onCompartir={mia.moderacion === 'aprobada' && !mia.pausada ? () => compartir(comoLista(mia)) : undefined} onMas={mia.moderacion !== 'quitada' ? () => setMenu(comoLista(mia)) : undefined} />
           <View style={{ height: espacio.m }} />
           {mia.moderacion !== 'quitada' ? <Boton texto="Editar mi publicación" icono="create-outline" variante="suave" onPress={editar} /> : null}
           {mia.moderacion !== 'quitada' ? <Boton texto={mia.pausada ? 'Mostrar de nuevo' : 'Pausar mi publicación'} icono={mia.pausada ? 'eye-outline' : 'pause-outline'} variante="secundario" onPress={pausar} /> : null}
@@ -221,6 +237,7 @@ function HojaReporte({ tutoria, onCerrar, onEnviado }: { tutoria: TutoriaPublica
   return (
     <Hoja visible={tutoria != null} titulo="Reportar publicación" onCerrar={cerrar} pie={<Boton texto="Enviar reporte" icono="send" onPress={enviar} cargando={enviando} deshabilitado={!motivo} />}>
       <Text style={[s.cuerpo, { marginBottom: espacio.m }]}>¿Qué pasa con la publicación de {tutoria?.nombre}? El CEQ la revisa y, si corresponde, la saca.</Text>
+      <Mensaje tipo="info" texto={AVISO_REPORTE_FALSO} />
       {MOTIVOS_REPORTE.map((m) => <Opcion key={m.valor} texto={m.texto} elegida={motivo === m.valor} onPress={() => setMotivo(m.valor)} />)}
       <View style={{ height: espacio.m }} />
       <Campo etiqueta="Contanos más (opcional)" value={detalle} onChangeText={setDetalle} multiline maxLength={300} />
@@ -315,7 +332,7 @@ function HojaFormulario({ visible, mia, nombreInicial, onCerrar, onGuardada }: {
       <View style={{ height: espacio.m }} />
       <Campo etiqueta="Tu WhatsApp" value={telefono} onChangeText={setTelefono} keyboardType="phone-pad" placeholder="0981 123 456" maxLength={20} ayuda="Escribilo así: 0981 123 456 (celular de Paraguay)" />
       <Campo etiqueta="Contá cómo das las clases (opcional)" value={descripcion} onChangeText={setDescripcion} multiline maxLength={MAX_DESCRIPCION} ayuda={`${descripcion.length}/${MAX_DESCRIPCION}`} />
-      <Mensaje tipo="info" texto="Tu nombre, tus materias, tu descripción y tu número de WhatsApp los van a ver todos los estudiantes de Portal FCQ, y pueden compartirlos. Podés editarla, pausarla o borrarla cuando quieras, salvo que el CEQ la saque (en ese caso la borra el CEQ si se lo pedís)." />
+      <Mensaje tipo="info" texto="Tu nombre, tus materias, tu descripción y tu número de WhatsApp los puede ver cualquier persona con cuenta en Portal FCQ, sea o no estudiante, y puede compartirlos. Podés editarla, pausarla o borrarla cuando quieras, salvo que el CEQ la saque (en ese caso la borra el CEQ si se lo pedís)." />
       <Opcion texto="Acepto que se muestren mis datos y confirmo que el WhatsApp es mío" detalle="Sin esto no se puede publicar" elegida={acepto} onPress={() => setAcepto(!acepto)} icono="shield-checkmark-outline" />
       <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>Más detalles en Perfil, Política de privacidad (artículo 3).</Text>
       <Mensaje texto={error} />

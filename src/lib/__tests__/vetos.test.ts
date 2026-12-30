@@ -1,0 +1,42 @@
+/// <reference types="node" />
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { PRIVACIDAD, TERMINOS, textosDe } from '../legal.ts';
+import { AVISO_REPORTE_FALSO, esperaRespuesta, estadoApelacion, historialDeReportes, nombreVetado, problemaApelacion, problemaMotivo } from '../vetos.ts';
+
+test('el motivo y la apelación piden un mínimo y tienen tope, como en la base', () => {
+  assert.ok(problemaMotivo('   corto  '));
+  assert.equal(problemaMotivo('Reportó en falso a propósito'), null);
+  assert.ok(problemaMotivo('x'.repeat(301)));
+  assert.ok(problemaApelacion(' no '));
+  assert.equal(problemaApelacion('Me confundí de publicación.'), null);
+  assert.ok(problemaApelacion('x'.repeat(1001)));
+});
+
+test('la apelación pasa de poder mandarse a en revisión y a respondida', () => {
+  assert.equal(estadoApelacion({ apelada_en: null, respondida_en: null }), 'puede_apelar');
+  assert.equal(estadoApelacion({ apelada_en: '2026-12-30', respondida_en: null }), 'en_revision');
+  assert.equal(estadoApelacion({ apelada_en: '2026-12-30', respondida_en: '2026-12-31' }), 'respondida');
+  assert.equal(esperaRespuesta({ apelada_en: 'x', respondida_en: null, levantado_en: null }), true);
+  assert.equal(esperaRespuesta({ apelada_en: 'x', respondida_en: null, levantado_en: 'y' }), false);
+  assert.equal(esperaRespuesta({ apelada_en: null, respondida_en: null, levantado_en: null }), false);
+});
+
+test('el historial de quien reporta se lee bien en singular y plural', () => {
+  assert.equal(historialDeReportes(1, 0), 'Hizo 1 reporte. Ninguno se desestimó hasta ahora.');
+  assert.equal(historialDeReportes(1, 1), 'Hizo 1 reporte, y el CEQ mantuvo la publicación.');
+  assert.equal(historialDeReportes(5, 3), 'Hizo 5 reportes: en 3 el CEQ mantuvo la publicación.');
+});
+
+test('una cuenta eliminada se nombra como tal', () => {
+  assert.equal(nombreVetado({ nombre: ' ', correo: 'a@b.com' }), 'a@b.com');
+  assert.equal(nombreVetado({ nombre: null, correo: null }), 'Cuenta eliminada');
+});
+
+test('los términos prohíben el reporte falso y explican el veto; la política dice qué queda guardado', () => {
+  const t = textosDe(TERMINOS).join(' ');
+  for (const f of ['Están prohibidos los reportes falsos', 'nunca un sistema automático', 'puede apelar una vez', 'de buena fe no se sanciona']) assert.ok(t.includes(f), f);
+  const p = textosDe(PRIVACIDAD).join(' ');
+  for (const f of ['huella de su correo', 'quién hizo cada reporte', 'sea o no estudiante', 'Veto de la cuenta']) assert.ok(p.includes(f), f);
+  assert.match(AVISO_REPORTE_FALSO, /prohibido/);
+});
