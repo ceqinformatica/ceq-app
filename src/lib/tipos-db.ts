@@ -9,6 +9,7 @@ import type { TramiteNuevo } from './tramites';
 import type { HomologacionDb } from './homologaciones';
 import type { CategoriaCalendario } from './calendario';
 import type { TipoClase } from './tipo-clase';
+import type { MiVeto, VetoPanel } from './vetos';
 
 export type RolUsuario = 'estudiante' | 'validador' | 'admin';
 export type EstadoMateriaDb = 'pendiente' | 'cursando' | 'firmada' | 'aprobada';
@@ -56,6 +57,8 @@ export type Perfil = {
   id: string; nombre: string | null; ci: string | null; carrera_id: string | null; plan_id: string | null;
   anio_ingreso: number | null; rol: RolUsuario; avatar_url: string | null; created_at: string; updated_at: string;
   notif_avisos?: boolean; notif_recordatorios?: boolean;
+  /** El CEQ vetó la cuenta (la base le corta todo). Opcional: perfiles guardados de antes de la migración. */
+  vetado?: boolean;
   /** Último día de clases del semestre (AAAA-MM-DD); después se vacía el horario. */
   fin_clases?: string | null;
 }
@@ -230,6 +233,31 @@ export type VentanaDb = {
   carrera_id: string | null; desde: string; hasta: string | null; activa: boolean; prioridad: number;
   creada_por: string | null; created_at: string; updated_at: string;
 }
+export type TutoriaDb = {
+  id: string; usuario_id: string; nombre: string; materias: string[]; modalidad: 'virtual' | 'presencial' | 'ambas'; whatsapp: string; descripcion: string;
+  consentimiento_en: string; pausada: boolean; moderacion: 'pendiente' | 'aprobada' | 'quitada'; motivo_quitada: string | null; created_at: string; updated_at: string;
+}
+export type TutoriaBloqueoDb = { id: string; usuario_id: string; tutor_id: string; created_at: string }
+export type TutoriaParaModerar = {
+  id: string; nombre: string; materias: string[]; modalidad: TutoriaDb['modalidad']; whatsapp: string; descripcion: string; moderacion: TutoriaDb['moderacion'];
+  pausada: boolean; created_at: string; reportes: number;
+  /** La cuenta que publicó: el nombre de la publicación lo escribe la persona y puede no ser el suyo. */
+  cuenta_nombre: string | null; cuenta_correo: string | null; cuenta_vetada: boolean;
+  /** El CEQ ya le había sacado una publicación: por eso quedó pendiente. */
+  sacada_antes: boolean;
+  /** La publicación es de quien mira el panel: la revisa otra persona, y no se le dice si tiene reportes. */
+  es_mia: boolean;
+  /** Es la propia y no hay nadie más con administración que la pueda revisar. */
+  sin_revisor: boolean;
+  /** Publica una persona con administración: no se la puede suspender. */
+  cuenta_admin: boolean;
+}
+/** Un reporte con quién lo hizo. Sin cuenta: la persona la eliminó. Solo para la administración. */
+export type ReporteTutoria = {
+  id: string; motivo: string; detalle: string | null; created_at: string; resuelto: boolean; resultado: 'mantenida' | 'quitada' | null;
+  cuenta_id: string | null; cuenta_nombre: string | null; cuenta_correo: string | null; cuenta_admin: boolean; cuenta_vetada: boolean;
+  hechos: number; desestimados: number;
+}
 export type DispositivoDb = { token: string; usuario_id: string; plataforma: string | null; updated_at: string }
 
 export type Database = {
@@ -260,6 +288,8 @@ export type Database = {
       notificaciones: Tabla<NotificacionDb, 'id' | 'tipo' | 'ruta' | 'aviso_id' | 'evento_id' | 'usuario_id' | 'carrera_id' | 'plan_id' | 'programada_para' | 'estado' | 'enviada_en' | 'destinatarios' | 'creada_por' | 'created_at'>;
       tramites: Tabla<TramiteDb, 'id' | 'clave' | 'categoria' | 'descripcion' | 'pasos' | 'requisitos' | 'costo' | 'donde' | 'plazo' | 'contacto' | 'modalidad' | 'formulario_url' | 'fuente_url' | 'orden' | 'publicado' | 'updated_at'>;
       homologaciones: Tabla<HomologacionDb, 'id' | 'clave' | 'nivel_origen' | 'nivel_destino' | 'nota' | 'fuente' | 'publicado' | 'orden' | 'updated_at'>;
+      tutorias: Tabla<TutoriaDb, 'id' | 'usuario_id' | 'descripcion' | 'consentimiento_en' | 'pausada' | 'moderacion' | 'motivo_quitada' | 'created_at' | 'updated_at'>;
+      tutorias_bloqueos: Tabla<TutoriaBloqueoDb, 'id' | 'usuario_id' | 'created_at'>;
       sugerencias: Tabla<SugerenciaDb, 'id' | 'usuario_id' | 'categoria' | 'estado' | 'respuesta' | 'created_at'>;
       encuestas: Tabla<EncuestaDb, 'id' | 'abierta' | 'cierra_en' | 'created_at' | 'resultados_publicos'>;
       opciones_encuesta: Tabla<OpcionEncuestaDb, 'id' | 'orden'>;
@@ -275,9 +305,25 @@ export type Database = {
       ventanas: Tabla<VentanaDb, 'id' | 'cuerpo' | 'imagen_url' | 'icono' | 'boton_texto' | 'boton_destino' | 'color' | 'forma' | 'alineacion' | 'donde' | 'frecuencia' | 'cerrable' | 'carrera_id' | 'desde' | 'hasta' | 'activa' | 'prioridad' | 'creada_por' | 'created_at' | 'updated_at'>;
     };
     Views: {
+      tutorias_publicas: { Row: { id: string; nombre: string; materias: string[]; modalidad: TutoriaDb['modalidad']; descripcion: string; created_at: string; es_mia: boolean }; Relationships: [] };
       resultados_encuesta: { Row: { encuesta_id: string; opcion_id: string; texto: string; votos: number }; Relationships: [] };
     };
     Functions: {
+      reportar_tutoria: { Args: { p_tutoria: string; p_motivo: string; p_detalle?: string | null }; Returns: undefined };
+      bloquear_tutor: { Args: { p_tutoria: string }; Returns: undefined };
+      tutores_bloqueados: { Args: Record<string, never>; Returns: { id: string; nombre: string }[] };
+      tutorias_para_moderar: { Args: { p_filtro?: string }; Returns: TutoriaParaModerar[] };
+      moderar_tutoria: { Args: { p_tutoria: string; p_decision: string; p_motivo?: string | null }; Returns: undefined };
+      whatsapp_de_tutoria: { Args: { p_tutoria: string }; Returns: string };
+      reportes_de_tutoria: { Args: { p_tutoria: string }; Returns: ReporteTutoria[] };
+      mi_veto: { Args: Record<string, never>; Returns: MiVeto[] };
+      apelar_veto: { Args: { p_texto: string }; Returns: undefined };
+      vetar_cuenta: { Args: { p_usuario: string; p_motivo: string; p_reporte: string }; Returns: undefined };
+      vetar_tutor: { Args: { p_tutoria: string; p_motivo: string }; Returns: undefined };
+      vetos_para_panel: { Args: { p_filtro?: string }; Returns: VetoPanel[] };
+      resolver_veto: { Args: { p_veto: string; p_levantar: boolean; p_respuesta?: string | null }; Returns: undefined };
+      apelaciones_por_revisar: { Args: Record<string, never>; Returns: number };
+      tutorias_por_revisar: { Args: Record<string, never>; Returns: number };
       asistente_resumen: { Args: Record<string, never>; Returns: unknown };
       votar: { Args: { p_encuesta: string; p_opcion: string }; Returns: undefined };
       recursar_materia: { Args: { p_materia: string; p_laboratorio?: boolean }; Returns: undefined };

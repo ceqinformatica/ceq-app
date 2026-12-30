@@ -202,7 +202,7 @@ Otras piezas: recorrido de bienvenida (una vez por cuenta, o a pedido desde Perf
 
 ## Modelo de datos, RLS y migraciones
 
-La base tiene 47 tablas, todas con RLS, y la seguridad real está en el servidor: el panel solo se oculta en la interfaz, pero lo protegen RLS, `es_admin()` y `proteger_rol`.
+La base tiene 53 tablas (las de Tutorías: `tutorias`, `tutorias_reportes`, `tutorias_bloqueos`; `tutorias_sacadas` y `tutorias_numeros_pedidos`; las publicaciones salen directo y las reportadas las revisa el CEQ en el panel; y las del veto: `vetos` y `clave_huellas`), todas con RLS, y la seguridad real está en el servidor: el panel solo se oculta en la interfaz, pero lo protegen RLS, `es_admin()` y `proteger_rol`.
 
 | Grupo | Tablas | Quién accede |
 | --- | --- | --- |
@@ -210,6 +210,15 @@ La base tiene 47 tablas, todas con RLS, y la seguridad real está en el servidor
 | Socios | `socios`, `verificaciones_carnet` | El socio lee su fila; el validador consulta por `verificar_carnet()` con tope por hora y registro |
 | Catálogo y contenido | `carreras`, `planes`, `materias`, `prerrequisitos`, `grupos_optativas`, `reglas_firma`, `reglamento_ajustes`, `textos_app`, `tramites`, `calendario_academico`, `fechas_finales`, `horarios_clases`, `horarios_finales`, `clases_oficiales`, `avisos`, `encuestas`, `opciones_encuesta`, `ventanas` | Lo lee cualquier usuario con sesión; lo edita solo admin |
 | Internas | `votos`, `ya_votaron`, `notificaciones`, `envios_push`, `admins_por_correo`, `migraciones_aplicadas`, `calendario_claves_borradas` | Sin acceso directo; solo por funciones o vistas |
+
+### Veto de cuentas (30/12/2026)
+
+- En todo lo que lee una persona se dice "suspendida", "suspender" y "suspensión", nunca "veto" (pedido de Josie, 30/12/2026); los nombres internos (tablas, funciones, rutas) siguen con "veto". Al reportar no se avisa de la suspensión, para no asustar a quien reporta de buena fe: las razones están en los términos.
+- Lo pone una persona de la administración, con motivo, a quien hizo un reporte falso (`vetar_cuenta`) o a quien publicó una tutoría (`vetar_tutor`, que además saca la publicación); se levanta y se responden las apelaciones en `admin/vetos`. No se puede vetar a un admin. `perfiles.vetado` es la marca que lee la app (pantalla `vetada`); el detalle vive en `vetos`.
+- Dura un semestre, contado como seis meses: lo dicen `fin_de_suspension()` en la base y `MESES_SUSPENSION` en `src/lib/legal.ts` (una prueba los compara). `vetos.hasta` es el día en que vuelve a entrar, a las 0:00 de Paraguay. `es_vetado()` mira esa fecha, así que termina sola aunque no corra nada; `terminar_vetos()` (pg_cron, 0:05, y `mi_veto()` para la propia) saca la marca y borra la huella. No usar `perfiles.vetado` solo para saber si alguien está suspendido.
+- Con su propia publicación, quien administra es una persona más: no recibe el aviso, no ve quién la reportó (ni por funciones ni leyendo `tutorias_reportes`), no la modera y no puede suspender desde ese reporte. Los errores y los totales no lo delatan. Si no hay otra persona con administración, el panel lo dice. `vetar_cuenta` pide siempre un reporte que quien decide pueda ver.
+- Se cumple en la base: cada tabla tiene la política restrictiva "vetados no entran" y el disparador `frenar_vetado` (para lo que escriben las funciones `security definer`). **Toda migración que cree una tabla termina con `select public.frenar_vetados_en_tablas();`**: si falta, `politicas.sql` falla.
+- El veto y la publicación sacada siguen a la persona si elimina la cuenta y vuelve con el mismo correo (el veto, hasta la misma fecha), con una huella (`huella_correo`), no con el correo.
 
 ### Funciones clave
 

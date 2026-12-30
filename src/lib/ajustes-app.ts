@@ -14,12 +14,13 @@ export const FUNCIONES = [
   { id: 'asistente', titulo: 'Asistente Curie', detalle: 'La fila "Preguntale a Curie" de la pestaña "Más", el acceso de la cabecera y el botón flotante de chat' },
   { id: 'finales_fechas', titulo: 'Fechas de finales', detalle: 'La fila con los horarios oficiales de finales' },
   { id: 'homologaciones', titulo: 'Materias homologables', detalle: 'La fila de homologación y convalidación de materias' },
+  { id: 'tutorias', titulo: 'Tutorías', detalle: 'La fila para buscar y ofrecer clases particulares entre estudiantes' },
   { id: 'calendario', titulo: 'Calendario académico', detalle: 'La fila del calendario de la facultad en la pestaña "Más"' },
   { id: 'tramites', titulo: 'Guía de trámites', detalle: 'El acceso y la lista de trámites de la pestaña "Más"' },
   { id: 'sugerencias', titulo: 'Sugerencias al CEQ', detalle: 'El botón para mandar sugerencias' },
 ] as const;
 /** Las filas de la pestaña "Más" que se pueden reordenar (trámites y sugerencias tienen su lugar fijo). */
-export const ORDENABLES = ['asistente', 'finales_fechas', 'homologaciones', 'calendario'] as const;
+export const ORDENABLES = ['asistente', 'finales_fechas', 'homologaciones', 'tutorias', 'calendario'] as const;
 export type IdFuncion = (typeof FUNCIONES)[number]['id'];
 
 /** Textos que se pueden cambiar. `defecto` es lo que dice la app si el CEQ no escribió nada. */

@@ -30,6 +30,8 @@ const LIMITE_PERFIL_MS = 15000;
 const LECTURA_VENCIDA_MS = 30000;
 /** Al volver a la app sin perfil al día, se vuelve a leer después de esta espera. */
 const VOLVER_A_LA_APP_MS = 1500;
+/** Al volver a la app, el perfil se vuelve a leer si pasó más que esto: así un veto (o un cambio de rol) se ve sin cerrarla. */
+const PERFIL_VIEJO_MS = 5 * 60000;
 /** Primera espera antes de volver a leer el perfil mientras no se pudo (después crece). */
 const REINTENTO_PERFIL_MS = 10000;
 
@@ -76,6 +78,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const usuarioActual = useRef<string | null>(null);
   /** Sube con cada cambio guardado del perfil: una lectura anterior no lo pisa. */
   const generacionPerfil = useRef(0);
+  /** Cuándo llegó el último perfil del servidor. */
+  const perfilLeidoEl = useRef(0);
   // La cuenta con sesión, para saber cuándo alguien recién entra.
   const uidSesion = useRef<string | null>(null);
   const comprobandoEntrada = useRef<Promise<void> | null>(null);
@@ -122,6 +126,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       setErrorPerfil(esErrorDeRed(error) ? 'No pudimos cargar tu perfil. Revisá tu conexión.' : textoError(error, 'No pudimos cargar tu perfil.'));
       return;
     }
+    perfilLeidoEl.current = Date.now();
     setErrorPerfil(null);
     setPerfilSinActualizar(false);
     setPerfil(data ?? null);
@@ -346,6 +351,16 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       sub.remove();
     };
   }, [uidConSesion, errorPerfil, perfilSinActualizar, cargarPerfil]);
+
+  // Con el perfil al día, al volver a la app se relee cada tanto (si está sin actualizar, de eso se ocupa el reintento de arriba).
+  useEffect(() => {
+    if (!uidConSesion || MODO_DEMO) return;
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado !== 'active' || usuarioActual.current !== uidConSesion || !perfilActual.current) return;
+      if (perfilLeidoEl.current && Date.now() - perfilLeidoEl.current > PERFIL_VIEJO_MS) void cargarPerfil(uidConSesion).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [uidConSesion, cargarPerfil]);
 
   const actualizarPerfil = useCallback<SesionCtx['actualizarPerfil']>(
     async (cambios) => {

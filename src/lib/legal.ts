@@ -82,6 +82,10 @@ export function letraInciso(i: number): string {
 const CEQ_COMPLETO =
   'Centro de Estudiantes de Química de la Facultad de Ciencias Químicas de la Universidad Nacional de Asunción (en adelante, el «CEQ»)';
 
+/** Cuánto dura una suspensión. En la base lo dice fin_de_suspension() (20261231080000); una prueba compara los dos. */
+export const MESES_SUSPENSION = 6;
+export const DURACION_SUSPENSION = 'un semestre';
+
 export const PRIVACIDAD: DocumentoLegal = {
   titulo: 'Política de privacidad',
   version: '1.9',
@@ -116,6 +120,8 @@ export const PRIVACIDAD: DocumentoLegal = {
             { titulo: 'Extracto de notas', texto: 'si el Usuario importa su extracto de notas, el archivo se lee una sola vez en su celular para cargar sus materias y no se guarda.' },
             { titulo: 'Notificaciones', texto: 'si el Usuario las activa, un identificador de su celular para enviarle avisos y recordatorios. Este identificador se borra al cerrar sesión o al eliminar la cuenta, salvo una copia en el registro de envíos recientes, que se borra automáticamente a los dos (2) días.' },
             { titulo: 'Consultas al asistente de reglamentos', texto: 'la pregunta que el Usuario escribe se envía, sin su nombre, a un servicio externo de inteligencia artificial para redactar la respuesta, junto con la pregunta anterior si repregunta, con el nombre de su carrera y de su plan y con los últimos mensajes de la conversación (hasta cuatro: las preguntas que ya respondió la inteligencia artificial y sus respuestas; lo que se respondió en el celular con sus datos académicos no se incluye) para entender a qué se refiere; no se envían sus materias, sus notas ni su avance: lo que pregunta sobre su propia carrera se responde en su celular, sin inteligencia artificial, y, si no se puede responder ahí, la pregunta se envía sin esos datos; en la pregunta se ajustan algunas palabras para buscar mejor (por ejemplo, los errores de tecleo), y lo demás se envía tal como el Usuario lo escribió, por lo que no debe incluir en ella sus notas ni otros datos personales; el CEQ no guarda la pregunta en sus servidores, salvo lo que el Usuario envíe al reportar una respuesta; las conversaciones con el asistente (preguntas, respuestas y las fuentes que se muestran; hasta las últimas treinta (30), con los últimos cuarenta (40) mensajes de cada una) quedan solo en el celular del Usuario, salvo lo que envíe al reportar una respuesta, separadas por cuenta, y se borran desde el historial del chat (una por una o todas juntas), al cerrar sesión o al eliminar la cuenta; el CEQ solo registra la cuenta y la hora de cada consulta, para limitar cuántas se pueden hacer por día, y lo borra a los noventa (90) días.' },
+            { titulo: 'Tutorías', texto: 'si el Usuario ofrece clases particulares, el nombre que escribe, las materias que enseña, la modalidad, su número de WhatsApp y una descripción. Cualquier persona con cuenta en la App, sea o no estudiante, puede ver esos datos y compartirlos, y el Usuario los publica solo después de aceptarlo expresamente. El número se entrega recién cuando alguien toca WhatsApp o compartir, con un tope por día. Puede editar, pausar o borrar su publicación en cualquier momento, salvo que el CEQ la haya sacado. De quien busca tutor solo se guarda cuántos números pidió en el día, no cuáles, y ese registro se borra la próxima vez que pide uno otro día o al eliminar la cuenta; el mensaje de WhatsApp se arma en su celular. Si el Usuario reporta una publicación, se guardan quién lo hizo, el motivo y el texto que escriba, que ve solo el CEQ, y cómo lo resolvió el CEQ; la persona reportada no ve quién la reportó, aunque administre la App, y su caso lo revisa otra persona del CEQ; si bloquea a alguien, se guarda quién bloqueó a quién, para no mostrarle sus publicaciones. Los bloqueos que hizo el Usuario se borran al eliminar su cuenta; sus reportes se conservan sin su nombre. Los reportes contra una publicación se conservan aunque se borre, hasta que la persona reportada elimine su cuenta; si vuelve a publicar, los que estén sin resolver pasan a la nueva publicación. Quienes administran la App ven quién hizo cada reporte y cuántos de los suyos se desestimaron mientras el Usuario conserve su cuenta. Si el CEQ saca una publicación, el Usuario no puede editarla ni borrarla: puede pedirle al CEQ su borrado, o eliminar su cuenta. En ese caso se conserva una huella de su correo (un código que se calcula a partir del correo y desde el cual no se lo puede leer), aunque elimine la cuenta, para que el CEQ revise su próxima publicación antes de que se vea; se borra cuando el CEQ le aprueba una.' },
+            { titulo: 'Suspensión de la cuenta', texto: 'si el CEQ suspende la cuenta del Usuario, se guardan el motivo, la fecha, hasta cuándo dura, quién lo decidió, el reporte que la originó si se suspendió a quien lo hizo, la apelación que escriba el Usuario y la respuesta del CEQ. Lo ven el Usuario, salvo quién lo decidió y el reporte, y quienes administran la App. También se guarda la huella de su correo. Si el Usuario elimina su cuenta suspendida, se borra el texto de su apelación y se conservan el motivo, las fechas, la respuesta y la huella, sin su nombre ni su correo, para que la suspensión siga hasta la misma fecha si vuelve a registrarse con el mismo correo; se borran al llegar esa fecha, o antes si el CEQ levanta la suspensión. Si el Usuario conserva su cuenta, la huella se borra cuando la suspensión termina o se levanta, y el resto queda en el panel del CEQ hasta que elimine la cuenta.' },
             { titulo: 'Sugerencias, reportes y encuestas', texto: 'el texto de las sugerencias que envíe el Usuario y su voto en las encuestas; y, si el Usuario reporta una respuesta del asistente Curie, el motivo, su comentario, la pregunta y la respuesta, que la App le muestra antes de enviarlos. Si la respuesta usó sus datos académicos, el texto de esa respuesta no se envía. La pregunta y el comentario se envían tal como los escribió el Usuario, por lo que no debe incluir en ellos sus notas ni otros datos personales.' },
           ],
         },
@@ -125,7 +131,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       titulo: 'Finalidades',
       bloques: [
         { tipo: 'apartado', texto: 'Los datos se tratan exclusivamente para el funcionamiento de la App para el propio Usuario: mostrar su progreso, calcular su firma y sus promedios, y avisarle de fechas importantes.' },
-        { tipo: 'apartado', texto: 'Los datos no se venden, no se utilizan con fines publicitarios y no se muestran a otros estudiantes. Solo acceden a ellos las personas y los proveedores de servicios que se indican en los artículos 5 y 6.' },
+        { tipo: 'apartado', texto: 'Los datos no se venden, no se utilizan con fines publicitarios y no se muestran a otros estudiantes, salvo lo que el propio Usuario decida publicar en Tutorías. Solo acceden a ellos las personas y los proveedores de servicios que se indican en los artículos 5 y 6.' },
       ],
     },
     {
@@ -136,6 +142,7 @@ export const PRIVACIDAD: DocumentoLegal = {
         { tipo: 'apartado', texto: 'Si el Usuario es socio, quienes administran la App también ven sus datos de socio, la foto de su carnet y el registro de sus verificaciones, y revisan las solicitudes de carnet con su foto.' },
         { tipo: 'apartado', texto: 'El CEQ habilita cuentas de validación de carnets a personas del CEQ y también a comercios. Quienes validan pueden escanear el código QR del carnet o buscar al socio por número de socio o por cédula, y ven su nombre, número de socio, cédula, carrera, vigencia y foto, y si tiene cuenta en la App. Cada consulta queda registrada, y las búsquedas manuales tienen un límite por hora.' },
         { tipo: 'apartado', texto: 'Las sugerencias, incluidos los reportes de respuestas de Curie, las lee la Comisión Directiva del CEQ y, mientras el Usuario conserve su cuenta, quienes administran la App ven quién envió cada una.' },
+        { tipo: 'apartado', texto: 'Lo que el Usuario publica en Tutorías (nombre, materias, modalidad, descripción y número de WhatsApp) puede verlo cualquier persona con cuenta en la App.' },
         { tipo: 'apartado', texto: 'En las encuestas, nadie en la App puede ver qué votó cada Usuario: la App guarda por separado el registro de que votó y el voto.' },
       ],
     },
@@ -163,7 +170,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       bloques: [
         { tipo: 'apartado', texto: 'El Usuario puede eliminar su cuenta en cualquier momento desde la App, con los siguientes pasos:' },
         { tipo: 'pasos', items: ['Ingresar a Perfil.', 'Desplazarse hasta el final.', 'Tocar «Eliminar mi cuenta».'] },
-        { tipo: 'apartado', texto: 'Al eliminar la cuenta se borran de la App, en forma definitiva para el Usuario, el perfil, las materias, notas, evaluaciones, finales, horario, agenda y recordatorios del Usuario, los enlaces y notas que guardó en sus materias, y los celulares registrados para notificaciones.' },
+        { tipo: 'apartado', texto: 'Al eliminar la cuenta se borran de la App, en forma definitiva para el Usuario, el perfil, las materias, notas, evaluaciones, finales, horario, agenda y recordatorios del Usuario, los enlaces y notas que guardó en sus materias, su publicación de tutorías, y los celulares registrados para notificaciones. Si el CEQ le había sacado una publicación o suspendido la cuenta, se conserva lo que indica el artículo 3.' },
         { tipo: 'apartado', texto: 'Antes de eliminar la cuenta, la App borra desde el celular del Usuario las fotos de carnet que haya subido. Si ese borrado falla (por ejemplo, por falta de conexión), la cuenta no se elimina y la App lo informa; en tal caso, el Usuario puede intentarlo de nuevo o solicitar la eliminación por correo electrónico.' },
         { tipo: 'apartado', texto: 'El registro de los últimos envíos de notificaciones conserva una copia del identificador del celular por un plazo máximo de dos (2) días, vencido el cual se borra automáticamente.' },
         { tipo: 'apartado', texto: 'Se conservan las sugerencias y los reportes enviados, con su texto, ya sin vinculación con la cuenta, y los votos, sin vinculación con ninguna persona.' },
@@ -191,7 +198,7 @@ export const PRIVACIDAD: DocumentoLegal = {
           items: [
             { texto: 'cifrado de las comunicaciones entre la App y sus servidores (HTTPS);' },
             { texto: 'contraseñas protegidas con hash por el servicio de inicio de sesión;' },
-            { texto: 'acceso a los datos protegido por usuario, de modo que cada Usuario solo accede a sus propios datos y quienes administran la App no acceden a sus datos académicos;' },
+            { texto: 'acceso a los datos protegido por usuario, de modo que cada Usuario solo accede a sus propios datos (salvo lo que otros publican en Tutorías) y quienes administran la App no acceden a sus datos académicos;' },
             { texto: 'copias de seguridad semanales de la base de datos, cifradas y guardadas en un repositorio privado;' },
             { texto: 'registro de cada consulta y límite por hora a las búsquedas manuales;' },
             { texto: 'PIN y desbloqueo con huella o rostro que funcionan solo en el celular del Usuario.' },
@@ -224,8 +231,8 @@ export const PRIVACIDAD: DocumentoLegal = {
 
 export const TERMINOS: DocumentoLegal = {
   titulo: 'Términos y condiciones',
-  version: '1.0',
-  actualizado: '18 de diciembre de 2026',
+  version: '1.2',
+  actualizado: '30 de diciembre de 2026',
   revisado: false,
   intro:
     `Los presentes Términos y Condiciones de Uso (en adelante, los «Términos») regulan el uso de Portal FCQ, la aplicación del ${CEQ_COMPLETO}, y establecen lo que el Usuario puede esperar de ella.`,
@@ -272,6 +279,15 @@ export const TERMINOS: DocumentoLegal = {
       ],
     },
     {
+      titulo: 'Tutorías entre estudiantes',
+      bloques: [
+        { tipo: 'apartado', texto: 'La App permite que los estudiantes ofrezcan y busquen clases particulares. El CEQ solo facilita el contacto: no organiza, controla ni garantiza las clases, su calidad ni su precio, que se acuerdan directamente entre las personas.' },
+        { tipo: 'apartado', texto: 'Quien ofrece clases debe publicar datos verdaderos, usar un número de WhatsApp que sea suyo y es responsable de lo que publica. No se pueden publicar contenidos ofensivos, engañosos o publicitarios.' },
+        { tipo: 'apartado', texto: 'Cualquier Usuario puede reportar o bloquear una publicación. El CEQ puede sacar las publicaciones que incumplan estos Términos y revisar antes de que se vea la siguiente publicación de esa persona.' },
+        { tipo: 'apartado', texto: 'Están prohibidos los reportes falsos: reportar a propósito una publicación con un motivo que no es cierto, o para perjudicar a quien la hizo. El CEQ puede ver quién hizo cada reporte, y un reporte falso es motivo de suspensión de la cuenta. Un reporte hecho de buena fe no se sanciona, aunque el CEQ decida mantener la publicación.' },
+      ],
+    },
+    {
       titulo: 'Información académica',
       bloques: [
         { tipo: 'apartado', texto: 'Los cálculos de firma, promedios, finales restantes y demás resultados que muestra la App son orientativos: se obtienen de los datos que carga el Usuario y de las reglas del reglamento de la Facultad cargadas en la App.' },
@@ -295,10 +311,33 @@ export const TERMINOS: DocumentoLegal = {
           items: [
             { texto: 'Intentar acceder a cuentas ajenas o a datos que no le pertenecen.' },
             { texto: 'Utilizar la App para molestar a otras personas o para cargar contenido falso u ofensivo, por ejemplo en las sugerencias.' },
+            { texto: 'Hacer reportes falsos.' },
             { texto: 'Intentar sobrecargar, copiar de forma masiva o dañar el servicio.' },
           ],
         },
-        { tipo: 'parrafo', texto: 'Ante un mal uso de la App, el CEQ podrá limitar o quitar el acceso a la cuenta involucrada.' },
+        { tipo: 'parrafo', texto: 'Ante un mal uso de la App, el CEQ podrá suspender la cuenta involucrada, como indica el artículo siguiente.' },
+      ],
+    },
+    {
+      titulo: 'Suspensión de una cuenta y apelación',
+      bloques: [
+        { tipo: 'apartado', texto: 'El CEQ puede suspender una cuenta cuando el Usuario:' },
+        {
+          tipo: 'incisos',
+          items: [
+            { texto: 'Hace reportes falsos.' },
+            { texto: 'Publica en Tutorías datos falsos, un número de WhatsApp que no es suyo o contenidos ofensivos, engañosos o publicitarios.' },
+            { texto: 'Usa la App para molestar a otras personas o para cargar contenido falso u ofensivo.' },
+            { texto: 'Intenta acceder a cuentas ajenas o a datos que no le pertenecen.' },
+            { texto: 'Intenta sobrecargar, copiar de forma masiva o dañar el servicio.' },
+          ],
+        },
+        { tipo: 'apartado', texto: `La suspensión dura ${DURACION_SUSPENSION}, contado como ${MESES_SUSPENSION} meses desde el día en que se decide, y termina sola en esa fecha. El Usuario ve la fecha al abrir la App.` },
+        { tipo: 'apartado', texto: 'La suspensión quita el acceso a la App. La decide una persona de la administración del CEQ, nunca un sistema automático, y siempre con un motivo, que el Usuario puede leer al abrir la App.' },
+        { tipo: 'apartado', texto: 'El Usuario con la cuenta suspendida puede apelar una vez desde la App. La administración del CEQ lee la apelación y le responde en la misma pantalla, y puede mantener la suspensión o levantarla. También puede levantarla antes de la fecha sin que haya una apelación.' },
+        { tipo: 'apartado', texto: 'Mientras dure la suspensión, el Usuario conserva la posibilidad de leer estos Términos y la Política de Privacidad, cerrar sesión y eliminar su cuenta. Si se registra de nuevo con el mismo correo, la suspensión continúa hasta la misma fecha.' },
+        { tipo: 'apartado', texto: 'Si se suspende al Usuario por lo que publicó en Tutorías, el CEQ también saca la publicación. No vuelve sola al terminar la suspensión: antes la tiene que aprobar el CEQ.' },
+        { tipo: 'apartado', texto: 'La suspensión alcanza solo a la App: no cambia la condición de Socio ni los derechos del Usuario en el CEQ o en la Facultad.' },
       ],
     },
     {
