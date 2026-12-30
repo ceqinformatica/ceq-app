@@ -1,0 +1,44 @@
+import XCTest
+final class Inicio: XCTestCase {
+  let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+  let inicio = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+  var n = 0
+  func foto(_ nombre: String) {
+    n += 1
+    let d = XCUIScreen.main.screenshot().pngRepresentation
+    try? d.write(to: URL(fileURLWithPath: "/tmp/fotos-inicio/\(String(format: "%02d", n))-\(nombre).png"))
+  }
+  func primero(_ app: XCUIApplication, _ textos: [String], _ espera: TimeInterval = 8) -> XCUIElement? {
+    let fin = Date().addingTimeInterval(espera)
+    let p = NSPredicate(format: "label IN %@ OR identifier IN %@", textos, textos)
+    while Date() < fin {
+      let e = app.descendants(matching: .any).matching(p).allElementsBoundByIndex.first { $0.exists && $0.isHittable }
+      if let e { return e }
+      usleep(400_000)
+    }
+    return nil
+  }
+  func testAgregar() throws {
+    continueAfterFailure = true
+    XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!)
+    _ = safari.wait(for: .runningForeground, timeout: 30); sleep(12); foto("safari")
+    if let c = primero(safari, ["Continue", "Close", "Not Now"], 2) { c.tap() }
+    if primero(safari, ["Share", "ShareButton"], 3) == nil { primero(safari, ["More", "MoreMenuButton", "PageFormatMenuButton", "Page Menu"], 5)?.tap(); sleep(2); foto("menu") }
+    primero(safari, ["Share", "ShareButton"], 5)?.tap(); sleep(3); foto("compartir")
+    if primero(safari, ["Add to Home Screen"], 3) == nil { primero(safari, ["View More", "More", "Show More"], 3)?.tap(); sleep(2); safari.swipeUp(); sleep(1); foto("mas") }
+    primero(safari, ["Add to Home Screen"], 5)?.tap(); sleep(3); foto("agregar")
+    primero(safari, ["Add"], 5)?.tap(); sleep(3)
+    XCUIDevice.shared.press(.home); sleep(2); foto("pantalla-de-inicio")
+    let icono = inicio.icons["Portal FCQ"]
+    if !icono.exists { inicio.swipeLeft(); sleep(1); foto("pantalla-de-inicio-2") }
+    if !icono.exists { try safari.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol.txt", atomically: true, encoding: .utf8); XCTFail("no quedó el ícono"); return }
+    icono.tap(); usleep(700_000); foto("abriendo"); sleep(10); foto("app-inicio")
+    let web = XCUIApplication(bundleIdentifier: "com.apple.webapp")
+    let app = web.exists ? web : inicio
+    for t in ["Mi carrera", "Firma", "Agenda", "Más"] { primero(app, [t], 4)?.tap(); sleep(2); foto("app-" + t.replacingOccurrences(of: " ", with: "-")) }
+    primero(app, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("app-curie")
+    let campo = app.textViews.firstMatch
+    if campo.waitForExistence(timeout: 4) { campo.tap(); sleep(2); foto("app-teclado") }
+    try app.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol.txt", atomically: true, encoding: .utf8)
+  }
+}

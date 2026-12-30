@@ -1,0 +1,14 @@
+name: Inicio
+options: { bundleIdPrefix: py.prueba, deploymentTarget: { iOS: "17.0" } }
+settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: NO, SWIFT_VERSION: "5.0" }
+targets:
+  App: { type: application, platform: iOS, sources: [App] }
+  Pruebas:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Pruebas]
+    dependencies: [{ target: App }]
+schemes:
+  Inicio:
+    build: { targets: { App: all, Pruebas: [test] } }
+    test: { targets: [Pruebas] }
