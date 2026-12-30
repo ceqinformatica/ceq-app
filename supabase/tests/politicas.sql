@@ -2367,6 +2367,40 @@ delete from auth.users where id = '00000000-0000-0000-0000-0000000007a1';
 select pg_temp.debe_ser('al eliminar la cuenta se borra la publicación y sus reportes', (select count(*) from public.tutorias) + (select count(*) from public.tutorias_reportes), 0);
 delete from auth.users where id in ('00000000-0000-0000-0000-0000000007a2', '00000000-0000-0000-0000-0000000007a3', '00000000-0000-0000-0000-0000000007a4');
 
+-- Tutorías: borrar y volver a publicar no borra los reportes; se puede volver a reportar tras una resolución.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000007b1', 'tutb1@ejemplo.com', '{"full_name":"B Uno"}'),
+  ('00000000-0000-0000-0000-0000000007b2', 'tutb2@ejemplo.com', '{"full_name":"B Dos"}'),
+  ('00000000-0000-0000-0000-0000000007b3', 'tutb3@ejemplo.com', '{"full_name":"B Tres"}'),
+  ('00000000-0000-0000-0000-0000000007b4', 'tutb4@ejemplo.com', '{"full_name":"B Cuatro"}');
+select pg_temp.como('00000000-0000-0000-0000-0000000007b1');
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('B Uno', array['Física I'], 'virtual', '595981123456');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007b2');
+select public.reportar_tutoria((select id from public.tutorias_publicas where not es_mia limit 1), 'spam');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007b3');
+select public.reportar_tutoria((select id from public.tutorias_publicas where not es_mia limit 1), 'spam');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007b1');
+select pg_temp.debe_ser('con reportes abiertos puede borrar su publicación', pg_temp.filas($q$delete from public.tutorias where usuario_id = auth.uid()$q$), 1);
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('B Uno', array['Física I'], 'virtual', '595981123456');
+reset role;
+select pg_temp.debe_ser('los 2 reportes siguen abiertos y pasan a la nueva', (select count(*) from public.tutorias_reportes r join public.tutorias t on t.id = r.tutoria_id where not r.resuelto and t.usuario_id = '00000000-0000-0000-0000-0000000007b1'), 2);
+select pg_temp.como('00000000-0000-0000-0000-0000000007b4');
+select public.reportar_tutoria((select id from public.tutorias_publicas where not es_mia and nombre = 'B Uno'), 'spam');
+select pg_temp.debe_ser('el tercer reporte la esconde aunque se haya vuelto a publicar', (select count(*) from public.tutorias_publicas where nombre = 'B Uno'), 0);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.moderar_tutoria((select id from public.tutorias_para_moderar('revisar') where nombre = 'B Uno'), 'aprobar');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007b2');
+select pg_temp.debe_ser('tras la resolución se puede volver a reportar', (select count(public.reportar_tutoria((select id from public.tutorias_publicas where not es_mia and nombre = 'B Uno'), 'ofensivo'))), 1);
+reset role;
+select pg_temp.debe_ser('y el nuevo reporte queda abierto', (select count(*) from public.tutorias_reportes where not resuelto and usuario_id = '00000000-0000-0000-0000-0000000007b2'), 1);
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000007b1', '00000000-0000-0000-0000-0000000007b2', '00000000-0000-0000-0000-0000000007b3', '00000000-0000-0000-0000-0000000007b4');
+select pg_temp.debe_ser('al eliminar la cuenta de la publicada se borran sus reportes', (select count(*) from public.tutorias_reportes), 0);
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

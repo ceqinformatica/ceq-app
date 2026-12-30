@@ -45,15 +45,19 @@ create index if not exists tutorias_visibles_idx on public.tutorias (created_at 
 
 create table if not exists public.tutorias_reportes (
   id          uuid primary key default gen_random_uuid(),
-  tutoria_id  uuid not null references public.tutorias(id) on delete cascade,
+  -- Se guarda también a quién se reportó: si la persona borra la publicación y la vuelve a subir,
+  -- los reportes abiertos la siguen (se vuelven a unir a la nueva); se borran con su cuenta.
+  tutoria_id  uuid references public.tutorias(id) on delete set null,
+  tutor_id    uuid not null references auth.users(id) on delete cascade,
   usuario_id  uuid references auth.users(id) on delete set null,
   motivo      text not null check (motivo in ('datos_falsos', 'ofensivo', 'spam', 'otro')),
   detalle     text check (detalle is null or char_length(detalle) <= 300),
   resuelto    boolean not null default false,
-  created_at  timestamptz not null default now(),
-  unique (tutoria_id, usuario_id)
+  created_at  timestamptz not null default now()
 );
-create index if not exists tutorias_reportes_abiertos_idx on public.tutorias_reportes (tutoria_id) where not resuelto;
+-- Una sola persona puede tener un reporte abierto por publicación; si el CEQ ya lo resolvió, puede volver a reportar.
+create unique index if not exists tutorias_reportes_unico_abierto on public.tutorias_reportes (tutor_id, usuario_id) where not resuelto;
+create index if not exists tutorias_reportes_abiertos_idx on public.tutorias_reportes (tutor_id) where not resuelto;
 
 create table if not exists public.tutorias_bloqueos (
   id          uuid primary key default gen_random_uuid(),
@@ -81,10 +85,11 @@ create policy "editar mi tutoria" on public.tutorias for update to authenticated
   using (usuario_id = (select auth.uid()) or (select public.es_admin()))
   with check (usuario_id = (select auth.uid()) or (select public.es_admin()));
 drop policy if exists "borrar mi tutoria" on public.tutorias;
--- Una publicación escondida o quitada no se puede borrar y volver a publicar para saltearse al CEQ:
--- mientras tanto solo la borra el CEQ (o se borra sola al eliminar la cuenta).
+-- Una publicación que el CEQ sacó no se puede borrar y volver a publicar para saltearlo: la borra el CEQ
+-- (o se borra sola al eliminar la cuenta). Las demás las borra su dueña o dueño; si había reportes
+-- abiertos, vuelven a unirse a la nueva (ver tutorias_despues).
 create policy "borrar mi tutoria" on public.tutorias for delete to authenticated
-  using ((usuario_id = (select auth.uid()) and moderacion = 'aprobada') or (select public.es_admin()));
+  using ((usuario_id = (select auth.uid()) and moderacion <> 'quitada') or (select public.es_admin()));
 
 -- Reportes: solo el CEQ los lee; se crean con reportar_tutoria().
 revoke insert, update, delete on public.tutorias_reportes from authenticated;
@@ -103,7 +108,7 @@ create policy "quitar mis bloqueos de tutorias" on public.tutorias_bloqueos for 
   using (usuario_id = (select auth.uid()));
 
 -- Limpieza y reglas de cada publicación (nadie puede saltearse la moderación desde la app).
-create or replace function public.tutorias_antes() returns trigger language plpgsql set search_path = public as $$
+create or replace function public.tutorias_antes() returns trigger language plpgsql security definer set search_path = public as $$
 declare m text; limpias text[] := '{}'; admin boolean := coalesce(public.es_admin(), false);
 begin
   new.nombre := btrim(new.nombre);
@@ -123,7 +128,10 @@ begin
       new.usuario_id := auth.uid();
       new.pausada := false;
       new.motivo_quitada := null;
-      new.moderacion := case when public.tutorias_aprobacion_previa() then 'pendiente' else 'aprobada' end;
+      new.moderacion := case
+        when public.tutorias_aprobacion_previa() then 'pendiente'
+        when (select count(*) from public.tutorias_reportes r where r.tutor_id = new.usuario_id and not r.resuelto) >= 3 then 'pendiente'
+        else 'aprobada' end;
       new.consentimiento_en := now();
     end if;
   elsif not admin and coalesce(current_setting('ceq.moderacion_sistema', true), '') <> 'si' then
@@ -145,6 +153,15 @@ end $$;
 drop trigger if exists tutorias_antes on public.tutorias;
 create trigger tutorias_antes before insert or update on public.tutorias for each row execute function public.tutorias_antes();
 
+-- Los reportes abiertos de una publicación borrada pasan a la nueva.
+create or replace function public.tutorias_despues() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update public.tutorias_reportes set tutoria_id = new.id where tutor_id = new.usuario_id and tutoria_id is null and not resuelto;
+  return null;
+end $$;
+drop trigger if exists tutorias_despues on public.tutorias;
+create trigger tutorias_despues after insert on public.tutorias for each row execute function public.tutorias_despues();
+
 -- Lo que ven los demás: sin el id de la persona (no se puede cruzar con nada más) y sin lo bloqueado.
 -- Corre con los permisos de la base (no del que consulta) y filtra por quien consulta: es a propósito.
 create or replace view public.tutorias_publicas with (security_barrier = true) as
@@ -160,7 +177,7 @@ grant select on public.tutorias_publicas to authenticated;
 -- Reportar una publicación (una vez por persona y publicación, hasta 10 por día).
 create or replace function public.reportar_tutoria(p_tutoria uuid, p_motivo text, p_detalle text default null)
 returns void language plpgsql security definer set search_path = public as $$
-declare yo uuid := auth.uid(); n int;
+declare yo uuid := auth.uid(); n int; tutor uuid;
 begin
   if yo is null then raise exception 'Tenés que iniciar sesión.'; end if;
   if not exists (select 1 from public.tutorias_publicas where id = p_tutoria and not es_mia) then
@@ -169,10 +186,11 @@ begin
   if (select count(*) from public.tutorias_reportes where usuario_id = yo and created_at > now() - interval '1 day') >= 10 then
     raise exception 'Ya mandaste muchos reportes hoy. Probá de nuevo mañana.';
   end if;
-  insert into public.tutorias_reportes (tutoria_id, usuario_id, motivo, detalle)
-  values (p_tutoria, yo, p_motivo, nullif(btrim(coalesce(p_detalle, '')), ''))
-  on conflict (tutoria_id, usuario_id) do nothing;
-  select count(*) into n from public.tutorias_reportes where tutoria_id = p_tutoria and not resuelto;
+  select usuario_id into tutor from public.tutorias where id = p_tutoria;
+  insert into public.tutorias_reportes (tutoria_id, tutor_id, usuario_id, motivo, detalle)
+  values (p_tutoria, tutor, yo, p_motivo, nullif(btrim(coalesce(p_detalle, '')), ''))
+  on conflict (tutor_id, usuario_id) where not resuelto do nothing;
+  select count(*) into n from public.tutorias_reportes where tutor_id = tutor and not resuelto;
   if n >= 3 then
     -- Lo hace la base y no la persona que reportó: se avisa al disparador para que no lo deshaga.
     perform set_config('ceq.moderacion_sistema', 'si', true);
@@ -245,7 +263,7 @@ begin
   else
     raise exception 'Decisión desconocida.';
   end if;
-  update public.tutorias_reportes set resuelto = true where tutoria_id = p_tutoria and not resuelto;
+  update public.tutorias_reportes set resuelto = true where not resuelto and (tutoria_id = p_tutoria or tutor_id = (select usuario_id from public.tutorias where id = p_tutoria));
 end $$;
 revoke all on function public.moderar_tutoria(uuid, text, text) from public, anon;
 grant execute on function public.moderar_tutoria(uuid, text, text) to authenticated;

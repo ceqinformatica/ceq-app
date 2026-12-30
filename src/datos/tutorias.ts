@@ -48,10 +48,11 @@ export async function guardarMiTutoria(valor: TutoriaGuardable, existente: MiTut
     demoMia = { ...(existente ?? { id: idDemo(), pausada: false, moderacion: 'aprobada', motivo_quitada: null, created_at: new Date().toISOString() }), ...valor };
     return;
   }
-  const { error } = existente
-    ? await supabase.from('tutorias').update(valor).eq('id', existente.id)
-    : await supabase.from('tutorias').insert(valor);
+  const { data, error } = existente
+    ? await supabase.from('tutorias').update(valor).eq('id', existente.id).select('id')
+    : await supabase.from('tutorias').insert(valor).select('id');
   lanzar(error);
+  if (!data?.length) throw new Error('No se pudo guardar: la publicación cambió. Actualizá la pantalla y probá de nuevo.');
 }
 
 export async function pausarMiTutoria(id: string, pausada: boolean): Promise<void> {
@@ -59,8 +60,9 @@ export async function pausarMiTutoria(id: string, pausada: boolean): Promise<voi
     if (demoMia) demoMia = { ...demoMia, pausada };
     return;
   }
-  const { error } = await supabase.from('tutorias').update({ pausada }).eq('id', id);
+  const { data, error } = await supabase.from('tutorias').update({ pausada }).eq('id', id).select('id');
   lanzar(error);
+  if (!data?.length) throw new Error('No se pudo cambiar: la publicación cambió. Actualizá la pantalla y probá de nuevo.');
 }
 
 export async function borrarMiTutoria(id: string): Promise<void> {
@@ -68,8 +70,10 @@ export async function borrarMiTutoria(id: string): Promise<void> {
     demoMia = null;
     return;
   }
-  const { error } = await supabase.from('tutorias').delete().eq('id', id);
+  const { data, error } = await supabase.from('tutorias').delete().eq('id', id).select('id');
   lanzar(error);
+  // Si la publicación cambió de estado mientras tanto, la base no borra nada y tampoco da error.
+  if (!data?.length) throw new Error('No se pudo borrar: la publicación cambió. Actualizá la pantalla y probá de nuevo.');
 }
 
 export async function reportarTutoria(id: string, motivo: MotivoReporte, detalle: string): Promise<void> {

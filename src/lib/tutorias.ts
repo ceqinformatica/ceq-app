@@ -128,7 +128,7 @@ export function materiasOfrecidas(lista: readonly Pick<TutoriaPublica, 'materias
 /** Cómo se ve mi publicación: lo que dice el cartel de estado. */
 export function estadoMiTutoria(t: Pick<MiTutoria, 'pausada' | 'moderacion'>): { texto: string; detalle: string; tono: 'ok' | 'aviso' | 'error' } {
   if (t.moderacion === 'quitada') return { texto: 'Quitada por el CEQ', detalle: 'Ya no la ve nadie. Podés escribirle al CEQ para que la revise.', tono: 'error' };
-  if (t.moderacion === 'pendiente') return { texto: 'En revisión del CEQ', detalle: 'Hasta que el CEQ la revise no la ve nadie.', tono: 'aviso' };
+  if (t.moderacion === 'pendiente') return { texto: 'En revisión del CEQ', detalle: 'Hasta que el CEQ la revise no la ve nadie. Podés borrarla o esperar su respuesta.', tono: 'aviso' };
   if (t.pausada) return { texto: 'En pausa', detalle: 'Nadie la ve. Tocá "Mostrar de nuevo" cuando quieras volver a dar clases.', tono: 'aviso' };
   return { texto: 'Visible para todos', detalle: 'Los demás estudiantes la ven en "Busco tutor".', tono: 'ok' };
 }
