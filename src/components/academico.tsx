@@ -7,7 +7,7 @@ import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos,
 import { Segmentado, Insignia, type NombreIcono } from './ui';
 import { FilaTocable } from './FilaTocable';
 import { useAparecer } from './movimiento';
-import { abrirTransformando } from './Transformacion';
+import { abrirTransformando, type Medible } from './Transformacion';
 
 export type EstadoVisual = EstadoMateria | 'bloqueada';
 
@@ -35,8 +35,8 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
   const c = coloresEstado[estado];
   const modoSeleccion = seleccionada !== undefined;
   const { opacity, translateY } = useAparecer(retraso, 10);
-  const fila = useRef<View>(null);
-  const refNombre = useRef<Text>(null);
+  const fila = useRef<Medible>(null);
+  const refNombre = useRef<Medible>(null);
   return (
     <FilaTocable
       refFila={fila}

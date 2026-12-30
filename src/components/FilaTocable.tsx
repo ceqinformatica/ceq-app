@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Animated, Easing, Platform, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
 import { crearEstilos, fondos } from '../tema';
 import { CURVA_SALIDA, PressableAnimado, useReducido, vibrar } from './movimiento';
@@ -36,7 +36,7 @@ function Pastilla({ v, quieto, estilo }: { v: Animated.Value; quieto: boolean; e
 export function FilaTocable({ children, onPress, refFila, marcada, estilo, estiloContenido, estiloPastilla, ...resto }: {
   children: ReactNode; onPress: () => void;
   /** Para medir dónde está, si al tocarla se transforma en su pantalla. */
-  refFila?: Ref<View>;
+  refFila?: Ref<ComponentRef<typeof View>>;
   /** Para elegir varias: true deja la pastilla puesta. undefined si la fila no se elige. */
   marcada?: boolean;
   /** De la zona que se toca (fondo, línea separadora, animación de entrada). */

@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Animated, BackHandler, Easing, Platform, StyleSheet, useWindowDimensions, View, type Text } from 'react-native';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { Animated, BackHandler, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DURACION_CRECER, DURACION_ENCOGER, DURACION_LLEGAR, DURACION_RECOGER, enLaCaja, ESPERA_ABRIR, sirveDeOrigen, type Caja } from '../lib/transformacion';
 import { colores, espacio, fondos, texto as letra } from '../tema';
@@ -23,8 +23,9 @@ const ALTO_BARRA = 44 + espacio.l * 2;
 /** Si la pantalla nueva no avisa que está lista, la capa se va igual (ms después de abrirla). */
 const TOPE_ESPERA = 1500;
 
-type Medible = Pick<View, 'measureInWindow'>;
-type Origen = { clave: string; texto: string; fila: RefObject<View | null>; nombre: RefObject<Text | null> };
+/** Una vista o un texto ya dibujados: se les puede preguntar dónde están. */
+export type Medible = ComponentRef<typeof View>;
+type Origen = { clave: string; texto: string; fila: RefObject<Medible | null>; nombre: RefObject<Medible | null> };
 type Vuelo = { modo: 'abrir' | 'volver'; texto: string; fila: Caja | null; nombre: Caja | null; tapada?: boolean; cambiar: () => void };
 type Capa = { volar: (v: Vuelo) => void; llego: () => void; volando: () => boolean; yTitulo: number };
 
@@ -63,7 +64,7 @@ const pantallaAtras = () => (router.canGoBack() ? router.back() : router.replace
 export function useTransformada(clave: string | null, lista: boolean) {
   const [conCapa] = useState(() => clave != null && origen?.clave === clave && !!capa && !movimientoReducido());
   const fuera = useRef(new Animated.Value(1)).current;
-  const titulo = useRef<Text>(null);
+  const titulo = useRef<Medible>(null);
   const yendose = useRef(false);
 
   useLayoutEffect(() => {
