@@ -354,12 +354,12 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
 }) {
   const { opacity, translateY } = useAparecer(retraso);
   const { escala, onPressIn, onPressOut } = usePresion(0.98);
+  // Se corre y se angosta, pero no se funde por su cuenta: a una tarjeta semitransparente se le ve su propia sombra, gris.
   const parte = useParte();
   const base = [s.tarjeta, variantesTarjeta()[variante], estilo];
-  const opacidad = parte.opacidad ? Animated.multiply(opacity, parte.opacidad) : opacity;
   // Lo de adentro entra con la tarjeta: si cada fila se fundía por su cuenta, se veía en dos tiempos.
   const contenido = <Entrando durante={retraso + DURACION_FUNDIDO}>{children}</Entrando>;
-  if (!onPress) return <Animated.View needsOffscreenAlphaCompositing={!!parte.opacidad} onLayout={parte.onLayout} style={[...base, { opacity: opacidad, transform: [{ translateY }, ...parte.transform] }]}>{contenido}</Animated.View>;
+  if (!onPress) return <Animated.View onLayout={parte.onLayout} style={[...base, { opacity, transform: [{ translateY }, ...parte.transform] }]}>{contenido}</Animated.View>;
   return (
     <PressableAnimado
       onPress={() => { vibrar(); onPress(); }}
@@ -367,9 +367,8 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
       onPressOut={onPressOut}
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
-      needsOffscreenAlphaCompositing={!!parte.opacidad}
       onLayout={parte.onLayout}
-      style={[...base, { opacity: opacidad, transform: [{ translateY }, ...parte.transform, { scale: escala }] }]}
+      style={[...base, { opacity, transform: [{ translateY }, ...parte.transform, { scale: escala }] }]}
     >
       {contenido}
     </PressableAnimado>

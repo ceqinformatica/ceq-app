@@ -98,7 +98,7 @@ export function useParte() {
       },
       opacidad: salida.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }),
       transform: [
-        { translateY: salida.interpolate({ inputRange: [0, TURNO_ULTIMO], outputRange: [0, 34] }) },
+        { translateY: salida.interpolate({ inputRange: [0, TURNO_ULTIMO], outputRange: [0, 48] }) },
         { scaleX: fuera.interpolate({ inputRange: [0, 1], outputRange: [1, 0.86] }) },
       ],
     };
