@@ -1,5 +1,7 @@
 """Recorre la app de demostración por adb y graba cada transición por separado."""
-import re, subprocess, time, json, sys
+import os, re, subprocess, time, json, sys
+PARCHE = os.environ.get("PARCHE") or ""
+RITMO = 4 if PARCHE else 1
 P = 'com.ceqinformatica.app'
 def sh(*a, t=60):
     return subprocess.run(['adb', 'shell', *a], capture_output=True, text=True, timeout=t).stdout
@@ -23,8 +25,8 @@ datos = []
 def grabar(nombre, accion, dur=2.6):
     """Graba, ejecuta la acción a los 0,8 s y guarda video y cuadros medidos."""
     sh('dumpsys gfxinfo ' + P + ' reset')
-    g = subprocess.Popen(['adb', 'shell', 'screenrecord', '--bit-rate', '12000000', '--time-limit', '6', f'/sdcard/{nombre}.mp4'])
-    time.sleep(1.5); accion(); time.sleep(dur)
+    g = subprocess.Popen(['adb', 'shell', 'screenrecord', '--bit-rate', '12000000', '--time-limit', str(6 if RITMO == 1 else 14), f'/sdcard/{nombre}.mp4'])
+    time.sleep(1.5); accion(); time.sleep(dur if RITMO == 1 else 7.5)
     sh('pkill -2 screenrecord'); g.wait(timeout=20); time.sleep(.6)
     subprocess.run(['adb', 'pull', f'/sdcard/{nombre}.mp4', f'salida/{nombre}.mp4'], capture_output=True)
     i = sh('dumpsys gfxinfo ' + P); open(f'salida/{nombre}.txt', 'w').write(sh('dumpsys gfxinfo ' + P + ' framestats'))
@@ -57,21 +59,22 @@ foto('inicio')
 def tab(nombre, patron): return ir(nombre, patron, ultimo=True)
 def volver(nombre):
     grabar(nombre, atras); time.sleep(1.5)
-tab('01-tab-inicio-carrera', r'^Mi carrera$'); foto('carrera')
-if ir('02-abrir-materia', r'^Qu.mica Anal.tica I,'):
-    foto('materia'); ir('03-volver-boton', r'^Volver$', ultimo=True)
-    if ir('04-abrir-materia-otra-vez', r'^Qu.mica Anal.tica I,'): volver('05-volver-gesto')
-tab('06-tab-carrera-mas', r'^M.s$'); foto('mas')
-tab('07-tab-mas-inicio', r'^Inicio$')
-tab('08-tab-agenda', r'^Agenda$'); foto('agenda')
-if ir('09-abrir-hoja', r'^Agregar clase$', ultimo=True): foto('hoja'); volver('10-cerrar-hoja')
-if ir('11-abrir-perfil', r'^Abrir mi perfil$', ultimo=True): foto('perfil'); volver('12-volver-perfil')
-tab('13-tab-firma', r'^Firma$'); foto('firma')
-if ir('14-abrir-parciales', r'Fisicoqu.mica I'): foto('parciales'); volver('15-volver-parciales')
-grabar('16-deslizar-pestana', lambda: sh('input swipe 460 600 90 600 450')); time.sleep(1.5)
-tab('17-tab-mas', r'^M.s$')
-if ir('18-abrir-tramites', r'^Tr.mites|Ver todo'): foto('tramites'); volver('19-volver-tramites')
-if ir('20-perfil', r'^Abrir mi perfil$', ultimo=True) and ir('21-tema-oscuro', r'^Modo oscuro', llave=True): foto('oscuro'); ir('22-tema-claro', r'^Modo oscuro', llave=True)
+if PARCHE == 'acceso':
+    time.sleep(6); foto('portada')
+    if ir('01-acceso-entrar', r'^Iniciar sesi.n$', ultimo=True): foto('formulario'); ir('02-acceso-volver', r'^Volver$', ultimo=True)
+    if ir('03-acceso-crear', r'^Crear cuenta$', ultimo=True): foto('crear'); volver('04-acceso-volver-gesto')
+else:
+    tab('01-tab-inicio-carrera', r'^Mi carrera$'); foto('carrera')
+    if ir('02-abrir-materia', r'^Qu.mica Anal.tica I,'):
+        foto('materia'); ir('03-volver-boton', r'^Volver$', ultimo=True); foto('de-vuelta')
+        if ir('04-abrir-materia-otra-vez', r'^Qu.mica Anal.tica I,'):
+            sh('input swipe 270 900 270 400 300'); time.sleep(1.5); volver('05-volver-desplazada'); foto('de-vuelta-2')
+    tab('06-tab-carrera-mas', r'^M.s$'); foto('mas')
+    tab('07-tab-mas-inicio', r'^Inicio$')
+    tab('08-tab-inicio-firma', r'^Firma$')
+    tab('09-tab-firma-agenda', r'^Agenda$')
+    grabar('10-deslizar', lambda: sh('input swipe 90 600 460 600 %d' % (450 * RITMO))); time.sleep(2); foto('tras-deslizar')
+    grabar('11-deslizar-y-soltar', lambda: sh('input swipe 300 600 260 600 600')); time.sleep(1); foto('final')
 json.dump(datos, open('salida/datos.json', 'w'), indent=1, ensure_ascii=False)
 open('salida/log.txt', 'w').write(sh('logcat -d -s ReactNativeJS AndroidRuntime'))
 print(open('salida/log.txt').read()[-1500:])

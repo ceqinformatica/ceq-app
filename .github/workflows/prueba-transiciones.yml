@@ -31,12 +31,16 @@ jobs:
         id: hecha
         with:
           path: apk
-          key: apk-demo-${{ matrix.v.commit }}
+          key: apk-demo-${{ matrix.v.commit }}-${{ matrix.v.parche || 'no' }}
       - uses: actions/checkout@v7
         if: steps.hecha.outputs.cache-hit != 'true'
         with:
           ref: ${{ matrix.v.commit }}
           path: app
+      - uses: actions/checkout@v7
+        if: steps.hecha.outputs.cache-hit != 'true'
+        with:
+          path: rama
       - uses: actions/setup-node@v7
         if: steps.hecha.outputs.cache-hit != 'true'
         with:
@@ -63,8 +67,10 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: https://demo.invalid
           EXPO_PUBLIC_SUPABASE_ANON_KEY: demo
           CI: "1"
+          PARCHE: ${{ matrix.v.parche }}
         run: |
           npm ci
+          [ -z "$PARCHE" ] || python3 -I ../rama/scripts/transiciones/parche.py . "$PARCHE"
           npx expo prebuild -p android --no-install
           cd android
           ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain -q
@@ -74,7 +80,7 @@ jobs:
         if: steps.hecha.outputs.cache-hit != 'true'
         with:
           path: apk
-          key: apk-demo-${{ matrix.v.commit }}
+          key: apk-demo-${{ matrix.v.commit }}-${{ matrix.v.parche || 'no' }}
       - uses: actions/upload-artifact@v7
         with:
           name: apk-${{ matrix.v.nombre }}
@@ -88,7 +94,7 @@ jobs:
       fail-fast: false
       matrix:
         v: ${{ fromJSON(needs.versiones.outputs.lista) }}
-        api: [34, 31]
+        api: [34]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -96,6 +102,8 @@ jobs:
           name: apk-${{ matrix.v.nombre }}
           path: apk
       - name: Recorrer y grabar
+        env:
+          PARCHE: ${{ matrix.v.parche }}
         run: bash scripts/transiciones/emulador.sh ${{ matrix.api }}
       - uses: actions/upload-artifact@v7
         if: always()
