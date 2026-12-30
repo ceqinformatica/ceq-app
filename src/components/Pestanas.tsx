@@ -1,11 +1,12 @@
 import { createStandardRouterNavigator, TabRouter, unstable_useReconcileTabHistory, type NavigatorContentProps } from 'expo-router';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, PanResponder, Platform, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
-import { esDeslizamientoHorizontal, pestanaAlSoltar, pestanaVecina, zonaHorizontal } from '../lib/deslizar-pestanas';
+import { pestanaAlSoltar, pestanaVecina } from '../lib/deslizar-pestanas';
 import { alArrastrar, DURACION_LLEGAR, DURACION_PESTANA, DURACION_RECOGER, ESPERA_LLEGAR } from '../lib/transformacion';
 import { posicionAlArrastrar } from '../lib/transiciones';
 import { fondos } from '../tema';
+import { GestoPestanas } from './GestoPestanas';
 import { CURVA_CRECER, Fuera, movimientoReducido, useReducido } from './movimiento';
 
 const nativo = Platform.OS !== 'web';
@@ -105,12 +106,8 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
 
   const vivo = useRef({ ancho: ventana.width, total: rutas.length, reducido, cambiar, mover });
   vivo.current = { ancho: ventana.width, total: rutas.length, reducido, cambiar, mover };
-  const inicio = useRef(0);
-  const gesto = useMemo(() => PanResponder.create({
-    onMoveShouldSetPanResponder: (_e, g) => !zonaHorizontal.activa && esDeslizamientoHorizontal(g.dx, g.dy),
-    onPanResponderTerminationRequest: () => false,
-    onPanResponderGrant: (_e, g) => {
-      inicio.current = g.dx;
+  const gesto = useMemo(() => ({
+    empieza: () => {
       turno.current++;
       const a = destino.current;
       setViaje({ desde: a, hasta: a });
@@ -118,11 +115,11 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
       posicion.setValue(a);
       paginas.forEach((p, i) => { p.fuera.setValue(i === a ? 0 : 1); p.vista.setValue(i === a ? 1 : 0); });
     },
-    onPanResponderMove: (_e, g) => {
+    mueve: (dx: number) => {
       const v = vivo.current;
       if (v.reducido) return;
       const a = destino.current;
-      const pos = posicionAlArrastrar(a, a, g.dx - inicio.current, v.ancho, v.total);
+      const pos = posicionAlArrastrar(a, a, dx, v.ancho, v.total);
       posicion.setValue(pos);
       for (let i = Math.max(0, a - 1); i <= Math.min(v.total - 1, a + 1); i++) {
         const { fuera, vista } = alArrastrar(i, a, pos);
@@ -130,14 +127,14 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
         paginas[i].vista.setValue(vista);
       }
     },
-    onPanResponderRelease: (_e, g) => {
+    suelta: (total: number, vx: number) => {
       const v = vivo.current;
-      const hasta = pestanaVecina(destino.current, pestanaAlSoltar(g.dx, g.dy, g.vx), v.total);
-      const velocidad = (-g.vx * 1000) / v.ancho;
+      const hasta = pestanaVecina(destino.current, pestanaAlSoltar(total, vx), v.total);
+      const velocidad = (-vx * 1000) / v.ancho;
       if (hasta !== destino.current) v.cambiar(hasta, velocidad);
       else v.mover(hasta, 0);
     },
-    onPanResponderTerminate: () => vivo.current.mover(destino.current, 0),
+    cancela: () => vivo.current.mover(destino.current, 0),
   }), [paginas, posicion]);
 
   // El contenido no depende del movimiento: empezar un viaje no vuelve a dibujar las pestañas.
@@ -149,7 +146,7 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
 
   return (
     <View style={[{ flex: 1 }, estilo]}>
-      <View style={est.paginas} {...gesto.panHandlers}>
+      <GestoPestanas estilo={est.paginas} {...gesto}>
         {escenas.map(({ nombre, contenido }, i) => {
           const elegida = i === state.index;
           return (
@@ -167,7 +164,7 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
             </Animated.View>
           );
         })}
-      </View>
+      </GestoPestanas>
       {barra({
         state, descriptors, emitter, insets, position: posicion, viaje,
         jumpTo: (clave) => {
