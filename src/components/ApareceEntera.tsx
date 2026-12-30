@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { CURVA_ENTERA, DURACION_ENTERA } from '../lib/transformacion';
 import { movimientoReducido } from './movimiento';
 
@@ -9,11 +9,17 @@ import { movimientoReducido } from './movimiento';
  * Al terminar no queda nada puesto. Volver es directo: la pantalla que se va ya no está para fundirla.
  */
 export function ApareceEntera({ children }: { children: ReactNode }) {
-  const { height } = useWindowDimensions();
-  const [entrada] = useState(() => (movimientoReducido() ? null : ({
-    animationKeyframes: { '0%': { opacity: 0, transform: `translateY(${Math.round(height * 0.04)}px)` }, '50%': { opacity: 1 }, '100%': { opacity: 1, transform: 'translateY(0px)' } },
+  const [entra] = useState(() => !movimientoReducido());
+  return <View style={est.marco}><View style={[est.llena, entra && est.entrada]}>{children}</View></View>;
+}
+
+// La animación tiene que estar acá: puesta directo en el componente, react-native-web no la arma.
+const est = StyleSheet.create({
+  marco: { flex: 1, overflow: 'hidden' },
+  llena: { flex: 1 },
+  entrada: {
+    animationKeyframes: { '0%': { opacity: 0, transform: 'translateY(4%)' }, '50%': { opacity: 1 }, '100%': { opacity: 1, transform: 'translateY(0)' } },
     animationDuration: `${DURACION_ENTERA}ms`,
     animationTimingFunction: `cubic-bezier(${CURVA_ENTERA.join(',')})`,
-  } as ViewStyle)));
-  return <View style={{ flex: 1, overflow: 'hidden' }}><View style={[{ flex: 1 }, entrada]}>{children}</View></View>;
-}
+  } as ViewStyle,
+});
