@@ -23,39 +23,21 @@ for _ in range(4):
     if not m: break
     a, b, c, d = map(int, m.groups()); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(3)
 for i in range(5): ir(i); print('pestaña', i, pestana(), flush=True)
-CASOS = [('golpe corto 40 en 50 ms', 40, 0, 50), ('golpe corto 40 en 50 ms, algo torcido', 40, 14, 50), ('golpe 70 en 70 ms', 70, 0, 70), ('golpe 70 en 70 ms, algo torcido', 70, 25, 70),
-         ('golpe 120 en 100 ms, torcido', 120, 50, 100), ('normal 100 en 200 ms, algo torcido', 100, 25, 200), ('lento 60 en 500 ms', 60, 0, 500), ('lento 120 en 600 ms, algo torcido', 120, 30, 600)]
-LUGARES = {'una tarjeta de la lista': 620, 'un botón': 392}
-res = []; N = 3
-for nombre, dx, dy, ms in CASOS:
-    for lugar, y in LUGARES.items():
-        ok = tot = 0
-        for r in range(N):
-            for sentido, x in ((-1, 400), (1, 140)):
-                ir(2)
-                sh(desl(x, y, sentido * dx, (dy if r % 2 else -dy), ms)); time.sleep(.9)
-                p = pestana()[0]; tot += 1; ok += p == 2 - sentido
-        res.append((nombre, lugar, ok, tot)); print(f'{ok}/{tot}  {nombre}, sobre {lugar}', flush=True)
-print('--- no tienen que cambiar')
-for nombre, dx, dy, ms in [('vertical 200 en 150 ms', 0, -200, 150), ('vertical torcido 60x160 en 120 ms', 60, -160, 120), ('vertical torcido 60x160 lento', 60, -160, 500), ('roce 7 en 40 ms', 7, 0, 40)]:
-    ok = tot = 0
-    for r in range(N):
-        for s, x in ((-1, 400), (1, 140)):
-            ir(2); sh(desl(x, 800, s * dx, dy, ms)); time.sleep(.9); tot += 1; ok += pestana()[0] == 2
-    res.append((nombre, 'quedarse', ok, tot)); print(f'{ok}/{tot}  {nombre}: se queda', flush=True)
-print('--- seguidos y zonas')
-ok = 0
-for _ in range(4):
-    ir(0)
-    for _ in range(3): sh(desl(420, 700, -90, 0, 80)); time.sleep(.35)
-    time.sleep(1); p = pestana()[0]; ok += p == 3
-    print('tres golpes seguidos desde Inicio: llegó a', p, flush=True)
-ir(3); sh(desl(300, 640 - 150, -120, 0, 150)); time.sleep(1); print('sobre los días de la Agenda:', pestana()[0], '(3 es quedarse)')
-ir(1); sh('input tap 400 283'); time.sleep(3)
-for _ in range(2):
-    sh('uiautomator dump /sdcard/u.xml'); m = re.search(r'text="Saltar"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh('cat /sdcard/u.xml'))
+res = []
+subprocess.run('mkdir -p salida', shell=True)
+foto = lambda n: subprocess.run(f'adb exec-out screencap -p > salida/{n}.png', shell=True)
+ir(1); sh('input tap 400 377'); time.sleep(3)
+for _ in range(3):
+    sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml'); m = re.search(r'(?:text|content-desc)="(?:Saltar|Cerrar tutorial)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', sh('cat /sdcard/u.xml'))
     if m: a, b, c, d = map(int, m.groups()); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(2)
-sh(desl(400, 800, -150, 0, 150)); time.sleep(1); print('sobre el Diagrama:', pestana()[0], '(1 es quedarse)')
+time.sleep(2); foto('z1-diagrama')
+for k, (x, y, dx, dy, ms) in enumerate([(400, 800, -120, 0, 90), (150, 800, 120, 0, 90), (400, 700, -150, 60, 300), (300, 900, 0, -150, 150)]):
+    sh(desl(x, y, dx, dy, ms)); time.sleep(1); print('Diagrama, deslizar', dx, dy, 'en', ms, 'ms: pestaña', pestana()[0], '(1 es quedarse)', flush=True); foto('z2-diagrama-%d' % k)
+sh(desl(400, 230, -60, 0, 60)); time.sleep(1.2); print('sobre el título, con el Diagrama abierto: pestaña', pestana()[0], '(2 es pasar)', flush=True)
+ir(3); foto('z3-agenda')
+for y in (420, 480):
+    ir(3); sh(desl(400, y, -60, 0, 60)); time.sleep(1); print('Agenda, a la altura', y, ': pestaña', pestana()[0], flush=True); foto('z4-agenda-%d' % y)
+ir(2); sh('input swipe 1 700 300 700 120'); time.sleep(1.5); print('Atrás desde el borde, en Firma: pestaña', pestana()[0], flush=True); foto('z5-borde')
 subprocess.run('mkdir -p salida; adb exec-out screencap -p > salida/gesto-final.png', shell=True)
 json.dump(res, open('salida/gesto.json', 'w'), ensure_ascii=False)
 print('CERRÓ' if not sh('pidof ' + P).strip() else 'sigue abierta')
