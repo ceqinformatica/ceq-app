@@ -10,6 +10,7 @@ import { AnilloProgreso, BarraProgreso } from '../../components/graficos';
 import { Diagrama } from '../../components/Diagrama';
 import { TutorialDiagrama } from '../../components/TutorialDiagrama';
 import { marcarTutorialVisto, tutorialVisto } from '../../lib/tutorial-diagrama';
+import { Cascada } from '../../components/movimiento';
 import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
 import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useSesion } from '../../context/SesionProvider';
@@ -361,7 +362,7 @@ export default function Carrera() {
             const filas: (typeof materias)[] = [];
             for (let i = 0; i < materias.length; i += porFila) filas.push(materias.slice(i, i + porFila));
             return (
-              <View key={sem} style={{ marginBottom: espacio.s }}>
+              <Cascada key={sem} estilo={{ marginBottom: espacio.s }}>
                 <View style={est.semestre}>
                   <Text style={est.semestreTitulo} accessibilityRole="header" accessibilityLabel={`${sem === OPTATIVAS ? 'Optativas' : nombreNivel(sem)}, ${aprobadas} de ${materias.length} aprobadas`}>
                     {sem === OPTATIVAS ? 'Optativas' : nombreNivel(sem)}
@@ -385,7 +386,8 @@ export default function Carrera() {
                           faltan={faltan}
                           notaFinal={malla.estados.get(m.id)?.notaFinal}
                           seleccionada={seleccion && paraCursar.has(m.id) ? seleccion.has(m.id) : undefined}
-                          onPress={() => (seleccion ? paraCursar.has(m.id) && alternar(m.id) : router.push(`/materia/${m.id}`))}
+                          onPress={() => { if (paraCursar.has(m.id)) alternar(m.id); }}
+                          abrir={seleccion ? undefined : { clave: m.id, ir: (transforma) => router.push({ pathname: '/materia/[id]', params: transforma ? { id: m.id, desde: 'fila' } : { id: m.id } }) }}
                         />
                         </View>
                       );
@@ -394,7 +396,7 @@ export default function Carrera() {
                     {Array.from({ length: porFila - fila.length }, (_, k) => <View key={`v${k}`} style={{ flex: 1, minWidth: 0 }} />)}
                   </View>
                 ))}</View>
-              </View>
+              </Cascada>
             );
           })}
           {seleccion && <View style={{ height: altoBarraSeleccion + espacio.l * 2 }} />}

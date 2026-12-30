@@ -1,38 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { CURVA_PANTALLA, DURACION_PANTALLA, lugarDePestana, posicionAlArrastrar } from '../transiciones.ts';
-
-/** Igual que Animated: lineal por tramos y sigue de largo en las puntas. */
-function interpolar({ inputRange: e, outputRange: s }: { inputRange: number[]; outputRange: number[] }, x: number) {
-  let k = 0;
-  while (k < e.length - 2 && x > e[k + 1]) k++;
-  return s[k] + ((x - e[k]) / (e[k + 1] - e[k])) * (s[k + 1] - s[k]);
-}
-const lugares = (desde: number, hasta: number, x: number) => [0, 1, 2, 3, 4].map((i) => Math.round(interpolar(lugarDePestana(i, desde, hasta, 400), x)) + 0);
-
-test('pestañas vecinas: una al lado de la otra', () => {
-  assert.deepEqual(lugares(1, 2, 1), [-400, 0, 400, 800, 1200]);
-  assert.deepEqual(lugares(1, 2, 1.5), [-600, -200, 200, 600, 1000]);
-  assert.deepEqual(lugares(2, 2, 2), [-800, -400, 0, 400, 800]);
-});
-
-test('salto largo: solo se ven la que se va y la que llega, juntas', () => {
-  const visibles = (x: number, desde: number, hasta: number) => lugares(desde, hasta, x).flatMap((v, i) => (Math.abs(v) < 400 ? [[i, v]] : []));
-  assert.deepEqual(visibles(0, 0, 4), [[0, 0]]);
-  assert.deepEqual(visibles(2, 0, 4), [[0, -200], [4, 200]]);
-  assert.deepEqual(visibles(4, 0, 4), [[4, 0]]);
-  // Al volver es el mismo camino al revés.
-  assert.deepEqual(visibles(2, 4, 0), visibles(2, 0, 4));
-  assert.deepEqual(visibles(2, 1, 3), [[1, -200], [3, 200]]);
-});
-
-test('al llegar de un salto largo, la pestaña queda en el mismo lugar con las reglas de siempre', () => {
-  for (const [d, h] of [[0, 4], [4, 0], [1, 4], [3, 0], [0, 2]]) {
-    assert.equal(lugares(d, h, h)[h], 0);
-    assert.equal(lugares(h, h, h)[h], 0);
-  }
-});
+import { CURVA_PANTALLA, DURACION_PANTALLA, posicionAlArrastrar } from '../transiciones.ts';
 
 test('arrastrar: sigue al dedo, no pasa de la vecina y cede en las puntas', () => {
   assert.equal(posicionAlArrastrar(2, 2, -200, 400, 5), 2.5);

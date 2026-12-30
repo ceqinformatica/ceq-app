@@ -17,7 +17,7 @@ import { IconoCurie } from './IconoCurie';
 import { ObjetivoRecorrido } from './ObjetivoRecorrido';
 import { ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
 import { DURACION_FUNDIDO, ESPERA_CARGANDO } from '../lib/transiciones';
-import { Aparecer, Entrando, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
+import { Aparecer, Cascada, Entrando, Fuera, NumeroAnimado, Parte, PressableAnimado, TituloParte, useAparecer, useParte, useReducido, usePresion, vibrar } from './movimiento';
 import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 
@@ -110,7 +110,13 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   const conBoton = scroll && !enPestanas && mostrarBotonCurie(ruta) && funcionActiva('asistente');
   const extraBoton = conBoton ? ALTO_BOTON_CURIE : 0;
   const finalLibre = huecoBarra > 0 ? { paddingBottom: huecoBarra + (scroll ? espacio.xl : espacio.s) + extraBoton } : conBoton ? { paddingBottom: espacio.xxxl + espacio.xl + extraBoton } : null;
-  const contenido = <View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre]}>{children}</View>;
+  // Al cambiar de pestaña, el contenido se recoge hacia abajo y el de la otra sube a su lugar.
+  const recogido = useContext(Fuera);
+  const seRecoge = enPestanas && recogido ? {
+    opacity: recogido.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 0, 0] }),
+    transform: [{ translateY: recogido.interpolate({ inputRange: [0, 1], outputRange: [0, 46] }) }],
+  } : null;
+  const contenido = <Animated.View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre, seRecoge]}>{children}</Animated.View>;
   // Con CabeceraMarca, la barra "Portal FCQ" queda fija arriba y el resto se desplaza.
   const marca = isValidElement<ComponentProps<typeof CabeceraMarca>>(cabecera) && cabecera.type === CabeceraMarca ? cabecera.props : null;
   const barra = marca ? <BarraPortal derecha={marca.derecha} sinPerfil={marca.sinPerfil} /> : null;
@@ -217,11 +223,13 @@ export function CabeceraMarca({ titulo, sub, children, compacta, sinConexion }: 
     <View style={{ backgroundColor: fondos.franja }}>
       <View style={[s.cabeceraCuerpo, { paddingBottom: compacta ? 16 : 20 }]}>
         <View style={ancho}>
-          {titulo ? <Text style={s.cabeceraTitulo} accessibilityRole="header">{titulo}</Text> : null}
+          {titulo ? <TituloParte estilo={s.cabeceraTitulo}>{titulo}</TituloParte> : null}
+          <Parte>
           <Aparecer distancia={10}>
             {sub ? <Text style={s.cabeceraSub}>{sub}</Text> : null}
             {children}
           </Aparecer>
+          </Parte>
           {sinConexion ? (
             <View style={s.pildoraSinConexion} accessibilityRole="alert" accessibilityLiveRegion="polite">
               <Ionicons name="cloud-offline-outline" size={15} color={colores.marino} />
@@ -272,7 +280,7 @@ export function BarraSuperior({ titulo, onVolver, derecha, emblema, children }: 
   const lateral = anchoMaximo ? Math.max(0, (width - anchoMaximo) / 2) : 0;
   return (
     <View style={{ marginHorizontal: -(espacio.l + lateral), marginTop: -espacio.l, backgroundColor: fondos.franja }}>
-    <View style={[s.barraSuperior, { paddingHorizontal: espacio.l + lateral }]}>
+    <Parte baja={-12} estilo={[s.barraSuperior, { paddingHorizontal: espacio.l + lateral }]}>
       {onVolver ? <BotonIcono icono="chevron-back" etiqueta="Volver" onPress={onVolver} /> : <View style={{ width: 40 }} />}
       {emblema ? (
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espacio.s }}>
@@ -281,7 +289,7 @@ export function BarraSuperior({ titulo, onVolver, derecha, emblema, children }: 
         </View>
       ) : <Text style={s.barraTitulo} numberOfLines={1} accessibilityRole="header">{titulo}</Text>}
       {derecha ?? <View style={{ width: 40 }} />}
-    </View>
+    </Parte>
     {children ? <View style={{ paddingHorizontal: espacio.l + lateral + 4, paddingBottom: espacio.l }}>{children}</View> : null}
     <View style={[s.inicioHoja, { height: 20 }]} />
     </View>
@@ -301,6 +309,7 @@ export function Titulo({ children, sub }: { children: ReactNode; sub?: ReactNode
 /** Título de bloque, con un ícono opcional y una acción ("Ver todo ›") a la derecha. */
 export function Seccion({ children, accion, estilo, icono }: { children: ReactNode; accion?: { texto: string; onPress: () => void }; estilo?: ViewStyle; icono?: NombreIcono }) {
   return (
+    <Cascada>
     <Aparecer estilo={[s.seccionFila, estilo]} distancia={8}>
       {icono ? <Ionicons name={icono} size={18} color={colores.marino} /> : null}
       <Text style={s.seccionTexto} accessibilityRole="header">{children}</Text>
@@ -317,6 +326,7 @@ export function Seccion({ children, accion, estilo, icono }: { children: ReactNo
         </Pressable>
       )}
     </Aparecer>
+    </Cascada>
   );
 }
 
@@ -332,10 +342,11 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
 }) {
   const { opacity, translateY } = useAparecer(retraso);
   const { escala, onPressIn, onPressOut } = usePresion(0.98);
+  const parte = useParte();
   const base = [s.tarjeta, variantesTarjeta()[variante], estilo];
   // Lo de adentro entra con la tarjeta: si cada fila se fundía por su cuenta, se veía en dos tiempos.
   const contenido = <Entrando durante={retraso + DURACION_FUNDIDO}>{children}</Entrando>;
-  if (!onPress) return <Animated.View style={[...base, { opacity, transform: [{ translateY }] }]}>{contenido}</Animated.View>;
+  if (!onPress) return <Animated.View onLayout={parte.onLayout} style={[...base, { opacity, transform: [{ translateY }, ...parte.transform] }]}>{contenido}</Animated.View>;
   return (
     <PressableAnimado
       onPress={() => { vibrar(); onPress(); }}
@@ -343,7 +354,8 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
       onPressOut={onPressOut}
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
-      style={[...base, { opacity, transform: [{ translateY }, { scale: escala }] }]}
+      onLayout={parte.onLayout}
+      style={[...base, { opacity, transform: [{ translateY }, ...parte.transform, { scale: escala }] }]}
     >
       {contenido}
     </PressableAnimado>

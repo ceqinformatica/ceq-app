@@ -1,11 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
-import { CURVA_PANTALLA, DURACION_FUNDIDO, DURACION_PANTALLA } from '../lib/transiciones';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
+import { CURVA_ACCESO, recorridoDeParte } from '../lib/transformacion';
+import { DURACION_FUNDIDO, DURACION_PANTALLA } from '../lib/transiciones';
 
 /**
  * Movimiento de la app. Un solo lenguaje, corto y con el driver nativo:
- * - Las pantallas y las pestañas se mueven de costado, ida y vuelta por el mismo camino.
+ * - Las pestañas y lo que se transforma en su pantalla se mueven como el acceso: lo tocado se estira
+ *   y crece, lo que se va se recoge y lo que llega sube por partes (ver Transformacion y Pestanas).
+ * - Las demás pantallas entran de costado, ida y vuelta por el mismo camino.
  * - Las hojas y ventanas suben y bajan.
  * - Lo que ya viene con su pantalla (o con su hoja) no se anima aparte: solo se funde lo que
  *   aparece después, cuando la pantalla ya está quieta.
@@ -16,8 +19,8 @@ import { CURVA_PANTALLA, DURACION_FUNDIDO, DURACION_PANTALLA } from '../lib/tran
 export const CURVA_SALIDA = Easing.bezier(0.23, 1, 0.32, 1);
 /** Curva de las hojas de iOS (abrir y cerrar). */
 export const CURVA_HOJA = Easing.bezier(0.32, 0.72, 0, 1);
-/** Curva de las pantallas y las pestañas (la misma que usa la animación nativa entre pantallas). */
-export const CURVA_LATERAL = Easing.bezier(...CURVA_PANTALLA);
+/** Curva de la entrada del acceso, para lo que crece y se transforma. */
+export const CURVA_CRECER = Easing.bezier(...CURVA_ACCESO);
 
 let reducido = false;
 const avisar = new Set<() => void>();
@@ -65,6 +68,69 @@ function useVieneConLaPantalla() {
   const llegada = useContext(Llegada);
   const [viene] = useState(() => !llegada.lista);
   return viene;
+}
+
+/**
+ * Cuánto está recogido lo de adentro: 0 en su lugar, 1 recogido y sin verse. Lo mueve quien
+ * cambia de pestaña o abre la pantalla; null donde nada se recoge. El valor es siempre el mismo
+ * objeto: moverlo no vuelve a dibujar nada.
+ */
+export const Fuera = createContext<Animated.Value | null>(null);
+
+/** Para una tarjeta o un título de apartado: baja y se angosta al recogerse, más cuanto más abajo está. */
+export function useParte() {
+  const fuera = useContext(Fuera);
+  const recorrido = useRef(new Animated.Value(recorridoDeParte(0))).current;
+  return useMemo(() => (fuera ? {
+    onLayout: (e: LayoutChangeEvent) => recorrido.setValue(recorridoDeParte(e.nativeEvent.layout.y)),
+    transform: [
+      { translateY: Animated.multiply(fuera, recorrido) },
+      { scaleX: fuera.interpolate({ inputRange: [0, 1], outputRange: [1, 0.86] }) },
+    ],
+  } : { onLayout: undefined, transform: [] }), [fuera, recorrido]);
+}
+
+/** Un bloque que no es una tarjeta (un apartado, una lista) y llega o se va escalonado con las demás. */
+export function Cascada({ children, estilo }: { children: ReactNode; estilo?: StyleProp<ViewStyle> }) {
+  const { onLayout, transform } = useParte();
+  if (!onLayout) return <View style={estilo}>{children}</View>;
+  return <Animated.View onLayout={onLayout} style={[estilo, { transform }]}>{children}</Animated.View>;
+}
+
+/** Algo que se funde y se corre al recogerse. Donde nada se recoge es una vista común. */
+export function Parte({ children, estilo, baja = 14 }: { children: ReactNode; estilo?: StyleProp<ViewStyle>; /** Lo que se corre hacia abajo (negativo: hacia arriba). */ baja?: number }) {
+  const fuera = useContext(Fuera);
+  if (!fuera) return <View style={estilo}>{children}</View>;
+  return (
+    <Animated.View
+      style={[estilo, {
+        opacity: fuera.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 0, 0] }),
+        transform: [{ translateY: fuera.interpolate({ inputRange: [0, 1], outputRange: [0, baja] }) }],
+      }]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+/** Título de una pestaña: al irse se estira y se angosta, y el que llega hace lo mismo al revés, como en el acceso. */
+export function TituloParte({ children, estilo }: { children: ReactNode; estilo?: StyleProp<TextStyle> }) {
+  const fuera = useContext(Fuera);
+  return (
+    <Animated.Text
+      accessibilityRole="header"
+      style={[estilo, fuera && {
+        transformOrigin: 'left center',
+        opacity: fuera.interpolate({ inputRange: [0, 0.55, 1], outputRange: [1, 0.9, 0] }),
+        transform: [
+          { translateY: fuera.interpolate({ inputRange: [0, 1], outputRange: [0, 12] }) },
+          { scaleX: fuera.interpolate({ inputRange: [0, 0.28, 1], outputRange: [1, 1.1, 0.32] }) },
+        ],
+      }]}
+    >
+      {children}
+    </Animated.Text>
+  );
 }
 
 /** Vibración corta al tocar algo importante (no hace nada en la web). */

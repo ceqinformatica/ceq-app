@@ -1,5 +1,5 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, Easing, Platform, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useRef, type ReactNode, type Ref } from 'react';
+import { Animated, Easing, Platform, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
 import { crearEstilos, fondos } from '../tema';
 import { CURVA_SALIDA, PressableAnimado, useReducido, vibrar } from './movimiento';
 
@@ -33,8 +33,10 @@ function Pastilla({ v, quieto, estilo }: { v: Animated.Value; quieto: boolean; e
  * tarjeta, y el contenido cede apenas. Al soltar, los dos vuelven suaves. El fondo de la fila no se toca, así que
  * no pinta de borde a borde ni deja huecos con las filas vecinas.
  */
-export function FilaTocable({ children, onPress, marcada, estilo, estiloContenido, estiloPastilla, ...resto }: {
+export function FilaTocable({ children, onPress, refFila, marcada, estilo, estiloContenido, estiloPastilla, ...resto }: {
   children: ReactNode; onPress: () => void;
+  /** Para medir dónde está, si al tocarla se transforma en su pantalla. */
+  refFila?: Ref<View>;
   /** Para elegir varias: true deja la pastilla puesta. undefined si la fila no se elige. */
   marcada?: boolean;
   /** De la zona que se toca (fondo, línea separadora, animación de entrada). */
@@ -54,6 +56,7 @@ export function FilaTocable({ children, onPress, marcada, estilo, estiloContenid
   return (
     <PressableAnimado
       {...resto}
+      ref={refFila}
       unstable_pressDelay={ESPERA}
       // Apaga lo que haya dejado el toque anterior: con dos toques seguidos, React Native puede no avisar que el primero se soltó.
       onTouchStart={() => llevar(toque, 0, quieto)}

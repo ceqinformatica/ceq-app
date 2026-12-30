@@ -30,7 +30,8 @@ import { pendienteDelExamen } from '../../lib/como-te-fue';
 import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
 import { colores, coloresEstado, espacio, fondos, fuentes, radio, texto } from '../../tema';
-import { vibrar } from '../../components/movimiento';
+import { Parte, vibrar } from '../../components/movimiento';
+import { CuerpoQueSube, PartesDe, useTransformada } from '../../components/Transformacion';
 import { useTema } from '../../context/TemaProvider';
 import { esErrorDeRed, textoError } from '../../lib/errores';
 import { confirmarAccion } from '../../lib/confirmar';
@@ -38,8 +39,6 @@ import { type ResumenFirma } from '../../lib/resumen-firma';
 import { fechaLarga } from '../../lib/fin-semestre';
 import { conLimiteDeTiempo, muestraDeshacerRecursada, textoAlDejarAprobada, vistaAlCambiarEstado, vistaDeParciales } from '../../lib/ficha-avisos';
 import { useCuenta } from '../../components/useCuenta';
-
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
 
 const TEXTO_PIERDE_FIRMA = 'Al guardar como Pendiente se borra la firma que tenés cargada (el % y el semestre en que firmaste). Para volver a marcarla vas a tener que cargarla de nuevo.';
 const TEXTO_PIERDE_RESPALDO = 'Al guardar se borra la firma de tu cursada anterior, la que guardamos cuando marcaste que la volvías a cursar. Si querés recuperarla, tocá Deshacer en vez de cambiar el estado.';
@@ -51,13 +50,15 @@ export default function DetalleMateria() {
   useTema();
   // vista=finales: se llega desde los parciales ("Ver finales de esta materia") y abre la parte "Final".
   // nota=<título del examen>: se llega desde "¿Cómo te fue?" y abre esa evaluación lista para escribir la nota.
-  const { id, vista: vistaPedida, nota: notaPedida } = useLocalSearchParams<{ id: string; vista?: string; nota?: string }>();
+  const { id, vista: vistaPedida, nota: notaPedida, desde } = useLocalSearchParams<{ id: string; vista?: string; nota?: string; desde?: string }>();
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
   const { datos: malla, cargando, error, setDatos, recargar, sinConexion, desactualizado } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
 
   const materia = malla?.materiasDb.find((m) => m.id === id);
   const actual = malla?.estados.get(id ?? '');
+  // desde=fila: la abrió la fila de Mi carrera, que se transformó en esta pantalla.
+  const { fuera, titulo, volver } = useTransformada(desde === 'fila' ? id ?? null : null, !!materia);
   const [estado, setEstado] = useState<EstadoMateria>('pendiente');
   const [notaTxt, setNotaTxt] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -675,10 +676,11 @@ export default function DetalleMateria() {
   );
 
   return (
-    <>
+    <PartesDe fuera={fuera}>
     <Pantalla>
       <BarraSuperior titulo={nombreNivel(materia.semestre)} onVolver={volver} derecha={<BotonGlosario />}>
-        <Text style={[texto.titulo, { color: colores.texto }]} accessibilityRole="header">{materia.nombre}</Text>
+        <Text ref={titulo} style={[texto.titulo, { color: colores.texto }]} accessibilityRole="header">{materia.nombre}</Text>
+        <Parte>
         <Text style={[s.filaDetalle, { marginTop: 2 }]}>
           {[materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null, materia.tiene_laboratorio ? 'con laboratorio' : null, materia.grupo_optativa_id ? 'optativa' : null].filter(Boolean).join(' - ')}
         </Text>
@@ -694,7 +696,9 @@ export default function DetalleMateria() {
           <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino }}>{nombreEstado}</Text>
           {!seminario && <Ionicons name="chevron-down" size={15} color={colores.marino} />}
         </Pressable>
+        </Parte>
       </BarraSuperior>
+      <CuerpoQueSube fuera={fuera}>
       <AvisoSinConexion texto={sinConexion && malla ? error : null} />
 
       {/* Los apuntes de esta materia, siempre arriba de todo. */}
@@ -1134,7 +1138,8 @@ export default function DetalleMateria() {
         <Ionicons name="information-circle-outline" size={15} color={colores.textoSuave} />
         <Text style={[s.filaDetalle, { flex: 1, fontFamily: fuentes.regular }]}>Lo que marcás acá es solo tuyo y no reemplaza tu historial oficial.</Text>
       </View>
+      </CuerpoQueSube>
     </Pantalla>
-    </>
+    </PartesDe>
   );
 }

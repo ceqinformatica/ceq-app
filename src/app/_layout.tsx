@@ -13,6 +13,7 @@ import { Bloqueo } from '../components/Bloqueo';
 import { SalidaBloqueo } from '../components/SalidaBloqueo';
 import { Recorrido } from '../components/Recorrido';
 import { animacionDePantallas, useReducido } from '../components/movimiento';
+import { CapaTransformacion } from '../components/Transformacion';
 import { BotonCurie } from '../components/BotonCurie';
 import { Arranque, ArranqueActivo } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
@@ -233,7 +234,8 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
         <Stack.Screen name="cambiar-plan" />
         <Stack.Screen name="agregar-carrera" />
         <Stack.Screen name="pin" />
-        <Stack.Screen name="materia/[id]" />
+        {/* Desde la lista, la fila se transforma en la pantalla (components/Transformacion): no lleva otra animación. */}
+        <Stack.Screen name="materia/[id]" options={({ route }) => ((route.params as { desde?: string } | undefined)?.desde === 'fila' ? { animation: 'none' } : {})} />
         <Stack.Screen name="apuntes/[id]" />
         <Stack.Screen name="firma/[id]" />
         <Stack.Screen name="extracto" />
@@ -266,6 +268,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       {/* Enlace del correo "¿Olvidaste tu contraseña?" (con o sin sesión) y Cambiar contraseña. */}
       <Stack.Screen name="auth/restablecer" />
     </Stack>
+    <CapaTransformacion />
     </InicioVisible.Provider>
     {/* Ventanitas de bienvenida: la primera vez que la cuenta entra (o al pedirlo desde el perfil). */}
     {conCarrera && <Recorrido />}

@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { createContext, useContext, type ComponentProps } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { medidasCapsula, RELLENO_CAPSULA } from '../lib/barra-flotante';
+import { estirarLente } from '../lib/transformacion';
 import { colores, esquemaActual, fondos, fuentes } from '../tema';
 import type { PropsBarra } from './Pestanas';
 import { useReducido, vibrar } from './movimiento';
@@ -55,17 +56,18 @@ function sombraCapsula(): ViewStyle {
  * En la tablet horizontal va a la izquierda, como la barra lateral del iPad,
  * con la pestaña elegida resaltada.
  */
-export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, insets, lateral }: PropsBarra & { lateral: boolean }) {
+export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, viaje, insets, lateral }: PropsBarra & { lateral: boolean }) {
   const { width } = useWindowDimensions();
   const cantidad = state.routes.length;
   const capsula = medidasCapsula(width, insets.bottom, cantidad, insets.left, insets.right);
   const altoLente = capsula.alto - RELLENO_CAPSULA * 2;
   const quieto = useReducido();
-  // La lente se estira entre dos destinos y recupera su forma al llegar.
-  const pasos = Array.from({ length: cantidad * 2 - 1 }, (_, i) => i / 2);
-  const estirar = cantidad > 1 && !quieto ? position.interpolate({
-    inputRange: pasos, outputRange: pasos.map(v => Number.isInteger(v) ? 1 : 1.16), extrapolate: 'clamp',
-  }) : 1;
+  // La lente se estira de una pestaña hacia la otra y recupera su forma al llegar, como el botón del acceso.
+  const estirada = position.interpolate({ ...estirarLente(cantidad, viaje.desde, viaje.hasta), extrapolate: 'clamp' });
+  const estirar = cantidad > 1 && !quieto ? [
+    { scaleX: estirada.interpolate({ inputRange: [0, 1], outputRange: [1, 1.6] }) },
+    { scaleY: estirada.interpolate({ inputRange: [0, 1], outputRange: [1, 0.8] }) },
+  ] : [];
   const deslizar = cantidad > 1
     ? position.interpolate({ inputRange: [0, cantidad - 1], outputRange: [0, capsula.anchoPestana * (cantidad - 1)], extrapolate: 'clamp' })
     : 0;
@@ -112,7 +114,7 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
             height: altoLente,
             borderRadius: altoLente / 2,
             backgroundColor: fondos.lente,
-            transform: [{ translateX: deslizar }, { scaleX: estirar }],
+            transform: [{ translateX: deslizar }, ...estirar],
           }}
         />
       )}
@@ -140,8 +142,8 @@ export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, i
             style={({ pressed }) => [lateral ? { alignItems: 'center', paddingVertical: 8 } : { width: capsula.anchoPestana, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.6 }]}
           >
             <Animated.View style={{ transform: quieto ? [] : [
-              { translateY: cerca.interpolate({inputRange: [0, .55, 1], outputRange: [0, -3, 0]}) },
-              { scale: cerca.interpolate({inputRange: [0, .65, 1], outputRange: [1, 1.13, 1]}) },
+              { translateY: cerca.interpolate({inputRange: [0, .55, 1], outputRange: [0, -4, 0]}) },
+              { scale: cerca.interpolate({inputRange: [0, .65, 1], outputRange: [1, 1.2, 1]}) },
             ], width: 56, height: lateral ? 34 : 26, alignItems: 'center', justifyContent: 'center' }}>
               {lateral ? (
                 <Animated.View
