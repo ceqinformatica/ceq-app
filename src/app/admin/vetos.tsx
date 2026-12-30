@@ -23,8 +23,8 @@ export default function VetosAdmin() {
 
   return (
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
-      <BarraSuperior titulo="Cuentas vetadas" onVolver={volver} />
-      <Segmentado opciones={[{ valor: 'activos', texto: 'Vetadas' }, { valor: 'levantados', texto: 'Levantadas' }]} valor={filtro} onCambio={setFiltro} />
+      <BarraSuperior titulo="Cuentas suspendidas" onVolver={volver} />
+      <Segmentado opciones={[{ valor: 'activos', texto: 'Suspendidas' }, { valor: 'levantados', texto: 'Levantadas' }]} valor={filtro} onCambio={setFiltro} />
       <View style={{ height: espacio.m }} />
       <Mensaje texto={error && datos ? error : null} />
       {(cargando || (!error && !datos)) && !datos ? (
@@ -32,13 +32,13 @@ export default function VetosAdmin() {
       ) : !datos?.length ? (
         <EstadoVacio
           icono="ban-outline"
-          titulo={error ? 'No pudimos cargar los vetos' : 'Nada por acá'}
-          texto={error ?? (filtro === 'activos' ? 'No hay cuentas vetadas. Se veta desde Tutorías, tocando a quien hizo un reporte falso.' : 'Todavía no se levantó ningún veto.')}
+          titulo={error ? 'No pudimos cargar las suspensiones' : 'Nada por acá'}
+          texto={error ?? (filtro === 'activos' ? 'No hay cuentas suspendidas. Se suspende desde Tutorías, tocando a quien hizo un reporte falso.' : 'Todavía no se levantó ninguna suspensión.')}
           accion={error ? { texto: 'Reintentar', onPress: recargar } : undefined}
         />
       ) : (
         datos.map((v) => (
-          <Tarjeta key={v.id} onPress={() => setAbierto(v)} etiqueta={`Abrir el veto de ${nombreVetado(v)}`}>
+          <Tarjeta key={v.id} onPress={() => setAbierto(v)} etiqueta={`Abrir la suspensión de ${nombreVetado(v)}`}>
             <View style={{ flexDirection: 'row', gap: espacio.s, marginBottom: espacio.s, alignItems: 'center' }}>
               <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{nombreVetado(v)}</Text>
               {esperaRespuesta(v) ? <Insignia texto="Apeló" color={colores.azul} fondo={fondos.cielo} /> : null}
@@ -62,7 +62,7 @@ function Detalle({ veto: v, onCerrar, onListo }: { veto: VetoPanel; onCerrar: ()
   const pendiente = esperaRespuesta(v);
 
   const resolver = async (levantar: boolean) => {
-    if (!levantar && respuesta.trim().length < 5) return setError('Escribí la respuesta: la va a leer la persona vetada.');
+    if (!levantar && respuesta.trim().length < 5) return setError('Escribí la respuesta: la va a leer la persona suspendida.');
     setError(null);
     setTrabajando(levantar ? 'levantar' : 'mantener');
     try {
@@ -74,14 +74,14 @@ function Detalle({ veto: v, onCerrar, onListo }: { veto: VetoPanel; onCerrar: ()
       setTrabajando(null);
     }
   };
-  const levantar = () => confirmarAccion(`¿Levantar el veto de ${nombreVetado(v)}?`, v.nombre || v.correo ? 'Vuelve a usar la app con todos sus datos.' : 'Podrá volver a registrarse con el mismo correo.', 'Levantar', () => void resolver(true));
+  const levantar = () => confirmarAccion(`¿Levantar la suspensión de ${nombreVetado(v)}?`, v.nombre || v.correo ? 'Vuelve a usar la app con todos sus datos.' : 'Podrá volver a registrarse con el mismo correo.', 'Levantar', () => void resolver(true));
 
   return (
     <Hoja visible titulo={nombreVetado(v)} onCerrar={onCerrar}>
       {v.correo ? <Text style={[s.filaDetalle, { marginBottom: espacio.m }]} selectable>{v.correo}</Text> : null}
       <Text style={s.etiqueta}>Motivo</Text>
       <Text style={s.cuerpo} selectable>{v.motivo}</Text>
-      <Text style={[s.filaDetalle, { marginTop: espacio.xs, marginBottom: espacio.m }]}>Lo vetó {quien(v.vetado_por)} - {haceCuanto(v.created_at)}</Text>
+      <Text style={[s.filaDetalle, { marginTop: espacio.xs, marginBottom: espacio.m }]}>Suspendida por {quien(v.vetado_por)} - {haceCuanto(v.created_at)}</Text>
       {v.apelada_en ? (
         <>
           <Text style={s.etiqueta}>Apelación</Text>
@@ -98,13 +98,13 @@ function Detalle({ veto: v, onCerrar, onListo }: { veto: VetoPanel; onCerrar: ()
         </>
       ) : null}
       {v.levantado_en ? (
-        <Mensaje tipo="info" texto={`Levantó el veto ${quien(v.levantado_por)} - ${haceCuanto(v.levantado_en).toLowerCase()}`} />
+        <Mensaje tipo="info" texto={`Levantó la suspensión ${quien(v.levantado_por)} - ${haceCuanto(v.levantado_en).toLowerCase()}`} />
       ) : (
         <>
-          {pendiente ? <Campo etiqueta="Respuesta (la lee la persona vetada)" value={respuesta} onChangeText={setRespuesta} multiline maxLength={MAX_RESPUESTA} placeholder="Obligatoria si mantenés el veto" /> : null}
+          {pendiente ? <Campo etiqueta="Respuesta (la lee la persona suspendida)" value={respuesta} onChangeText={setRespuesta} multiline maxLength={MAX_RESPUESTA} placeholder="Obligatoria si mantenés la suspensión" /> : null}
           <Mensaje texto={error} />
-          {pendiente ? <Boton texto="Responder y mantener el veto" icono="send" variante="secundario" onPress={() => void resolver(false)} cargando={trabajando === 'mantener'} deshabilitado={trabajando != null} /> : null}
-          <Boton texto="Levantar el veto" icono="lock-open-outline" onPress={levantar} cargando={trabajando === 'levantar'} deshabilitado={trabajando != null} estilo={{ marginTop: espacio.s }} />
+          {pendiente ? <Boton texto="Responder y mantener" icono="send" variante="secundario" onPress={() => void resolver(false)} cargando={trabajando === 'mantener'} deshabilitado={trabajando != null} /> : null}
+          <Boton texto="Levantar la suspensión" icono="lock-open-outline" onPress={levantar} cargando={trabajando === 'levantar'} deshabilitado={trabajando != null} estilo={{ marginTop: espacio.s }} />
         </>
       )}
       <View style={{ height: espacio.l }} />

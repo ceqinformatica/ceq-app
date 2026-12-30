@@ -1,6 +1,7 @@
 /**
- * Veto de cuentas y apelación: lógica pura (sin React ni Supabase) con pruebas.
- * El veto lo pone siempre una persona del CEQ desde el panel, con un motivo; la base
+ * Suspensión de cuentas y apelación: lógica pura (sin React ni Supabase) con pruebas.
+ * Por dentro se llama "veto"; en todo lo que se lee va "suspendida" (pedido de Josie, 30/12/2026).
+ * La suspensión la pone siempre una persona del CEQ desde el panel, con un motivo; la base
  * es la que corta el acceso (migración 20261231080000) y la app solo lo muestra.
  */
 import { CORREO_CONTACTO } from './legal.ts';
@@ -25,7 +26,7 @@ export const MAX_RESPUESTA = 500;
 
 export function problemaMotivo(t: string): string | null {
   const n = t.trim().length;
-  if (n < MIN_MOTIVO) return 'Escribí el motivo con un poco más de detalle: lo va a leer la persona vetada.';
+  if (n < MIN_MOTIVO) return 'Escribí el motivo con un poco más de detalle: lo va a leer la persona suspendida.';
   return n > MAX_MOTIVO ? `El motivo puede tener hasta ${MAX_MOTIVO} letras.` : null;
 }
 
@@ -54,6 +55,6 @@ export function historialDeReportes(hechos: number, desestimados: number): strin
   return `${total}: en ${desestimados} el CEQ mantuvo la publicación.`;
 }
 
-export const AVISO_REPORTE_FALSO =
-  'El CEQ ve quién reporta; la persona reportada, no. Reportar en falso a propósito está prohibido y puede costarte el acceso a la app.';
+/** Al reportar no se nombra la suspensión, para no asustar a quien reporta de buena fe: las razones están en los términos. */
+export const AVISO_REPORTE = 'El CEQ ve quién reporta; la persona reportada, no.';
 export const CONTACTO_VETO = `Si necesitás algo más, escribí a ${CORREO_CONTACTO}.`;

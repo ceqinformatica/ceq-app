@@ -13,7 +13,7 @@ import {
   agregarMateria, buscarTutorias, enlaceWhatsApp, estadoMiTutoria, materiaBuscada, materiasOfrecidas, MAX_DESCRIPCION, MAX_MATERIAS, MODALIDADES, MOTIVOS_REPORTE,
   telefonoLegible, textoCompartir, validarTutoria, type MiTutoria, type Modalidad, type MotivoReporte, type TutoriaPublica,
 } from '../lib/tutorias';
-import { AVISO_REPORTE_FALSO } from '../lib/vetos';
+import { AVISO_REPORTE } from '../lib/vetos';
 import { espacio } from '../tema';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
@@ -237,7 +237,7 @@ function HojaReporte({ tutoria, onCerrar, onEnviado }: { tutoria: TutoriaPublica
   return (
     <Hoja visible={tutoria != null} titulo="Reportar publicación" onCerrar={cerrar} pie={<Boton texto="Enviar reporte" icono="send" onPress={enviar} cargando={enviando} deshabilitado={!motivo} />}>
       <Text style={[s.cuerpo, { marginBottom: espacio.m }]}>¿Qué pasa con la publicación de {tutoria?.nombre}? El CEQ la revisa y, si corresponde, la saca.</Text>
-      <Mensaje tipo="info" texto={AVISO_REPORTE_FALSO} />
+      <Mensaje tipo="info" texto={AVISO_REPORTE} />
       {MOTIVOS_REPORTE.map((m) => <Opcion key={m.valor} texto={m.texto} elegida={motivo === m.valor} onPress={() => setMotivo(m.valor)} />)}
       <View style={{ height: espacio.m }} />
       <Campo etiqueta="Contanos más (opcional)" value={detalle} onChangeText={setDetalle} multiline maxLength={300} />

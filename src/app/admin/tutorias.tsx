@@ -44,6 +44,7 @@ export default function TutoriasAdmin() {
           <Tarjeta key={t.id} onPress={() => setAbierta(t)} etiqueta={`Abrir la publicación de ${t.nombre}`}>
             <View style={{ flexDirection: 'row', gap: espacio.s, marginBottom: espacio.s, flexWrap: 'wrap', alignItems: 'center' }}>
               <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{t.nombre}</Text>
+              {t.es_mia ? <Insignia texto="Es la tuya" /> : null}
               {t.reportes ? <Insignia texto={`${t.reportes} ${t.reportes === 1 ? 'reporte' : 'reportes'}`} color={colores.rojo} fondo={fondos.rojoFondo} /> : null}
               {t.moderacion === 'pendiente' && !t.reportes ? <Insignia texto="Pendiente" color={colores.amarillo} fondo={fondos.amarilloFondo} /> : null}
             </View>
@@ -89,13 +90,14 @@ function Detalle({ tutoria: t, onCerrar, onListo }: { tutoria: TutoriaParaModera
 
   return (
     <Hoja visible titulo={t.nombre} onCerrar={cerrar}>
-      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]} selectable>Cuenta: {t.cuenta_nombre?.trim() || 'sin nombre'}{t.cuenta_correo ? ` - ${t.cuenta_correo}` : ''}{t.cuenta_vetada ? ' - vetada' : ''}</Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.m }]} selectable>Cuenta: {t.cuenta_nombre?.trim() || 'sin nombre'}{t.cuenta_correo ? ` - ${t.cuenta_correo}` : ''}{t.cuenta_vetada ? ' - suspendida' : ''}</Text>
       {t.sacada_antes && t.moderacion === 'pendiente' ? <Mensaje tipo="info" texto="A esta persona el CEQ ya le había sacado una publicación. Por eso esta no salió directo: espera que la revisen." /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
         {t.materias.map((m) => <Insignia key={m} texto={m} icono="book-outline" />)}
       </View>
       <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>{TEXTO_MODALIDAD[t.modalidad]} - WhatsApp {telefonoLegible(t.whatsapp)}{t.pausada ? ' - en pausa' : ''}</Text>
       {t.descripcion ? <Text style={[s.cuerpo, { marginBottom: espacio.m }]} selectable>{t.descripcion}</Text> : null}
+      {t.es_mia ? <Mensaje tipo="info" texto={textoPropia(t)} /> : null}
       {reportes.datos?.length ? (
         <>
           <Seccion>Reportes</Seccion>
@@ -105,7 +107,7 @@ function Detalle({ tutoria: t, onCerrar, onListo }: { tutoria: TutoriaParaModera
                 key={r.id}
                 icono="flag-outline"
                 titulo={`${TEXTO_MOTIVO[r.motivo as MotivoReporte] ?? r.motivo}${r.detalle ? `: "${r.detalle}"` : ''}`}
-                detalle={`${nombreReportero(r)}${r.cuenta_vetada ? ' (vetada)' : ''} - ${haceCuanto(r.created_at)}${r.resultado ? ` - ${TEXTO_RESULTADO[r.resultado]}` : ''}`}
+                detalle={`${nombreReportero(r)}${r.cuenta_vetada ? ' (suspendida)' : ''} - ${haceCuanto(r.created_at)}${r.resultado ? ` - ${TEXTO_RESULTADO[r.resultado]}` : ''}`}
                 onPress={() => setElegido(r)}
                 ultima={i === todos.length - 1}
               />
@@ -115,13 +117,19 @@ function Detalle({ tutoria: t, onCerrar, onListo }: { tutoria: TutoriaParaModera
       ) : reportes.error ? (
         <Mensaje texto={`No pudimos cargar quién reportó. ${reportes.error}`} />
       ) : null}
-      {t.moderacion !== 'quitada' ? <Campo etiqueta="Motivo (se lo mostramos a quien publicó)" value={motivo} onChangeText={setMotivo} maxLength={300} placeholder="Solo si la sacás" /> : null}
+      {t.moderacion !== 'quitada' && !t.es_mia ? <Campo etiqueta="Motivo (se lo mostramos a quien publicó)" value={motivo} onChangeText={setMotivo} maxLength={300} placeholder="Solo si la sacás" /> : null}
       <Mensaje texto={error} />
-      {t.moderacion !== 'aprobada' || t.reportes ? <Boton texto={t.moderacion === 'aprobada' ? 'Mantener publicada' : 'Aprobar y publicar'} icono="checkmark" onPress={() => decidir('aprobar')} cargando={trabajando} /> : null}
-      {t.moderacion !== 'quitada' ? <Boton texto="Sacar la publicación" icono="trash-outline" variante="peligro" onPress={() => decidir('quitar')} deshabilitado={trabajando} estilo={{ marginTop: espacio.s }} /> : null}
+      {!t.es_mia && (t.moderacion !== 'aprobada' || t.reportes) ? <Boton texto={t.moderacion === 'aprobada' ? 'Mantener publicada' : 'Aprobar y publicar'} icono="checkmark" onPress={() => decidir('aprobar')} cargando={trabajando} /> : null}
+      {t.moderacion !== 'quitada' && !t.es_mia ? <Boton texto="Sacar la publicación" icono="trash-outline" variante="peligro" onPress={() => decidir('quitar')} deshabilitado={trabajando} estilo={{ marginTop: espacio.s }} /> : null}
     </Hoja>
   );
 }
+
+/** La propia la revisa otra persona. Si no hay otra, se dice qué hacer (los reportes nunca se le muestran). */
+const textoPropia = (t: TutoriaParaModerar) =>
+  !t.sin_revisor
+    ? 'Es tu publicación. Si hay algo que revisar, lo hace otra persona del CEQ.'
+    : `Es tu publicación${t.reportes ? ' y está reportada' : ''}. No la podés revisar, y ahora nadie más del CEQ tiene administración. Invitá a otra persona desde "Admins", en el panel.`;
 
 const TEXTO_RESULTADO = { mantenida: 'se mantuvo la publicación', quitada: 'se sacó la publicación' } as const;
 const nombreReportero = (r: ReporteTutoria) => r.cuenta_nombre?.trim() || r.cuenta_correo || 'Cuenta eliminada';
@@ -139,13 +147,13 @@ function Reportero({ reporte: r, onVolver, onVetada }: { reporte: ReporteTutoria
     if (problema || !r.cuenta_id) return setError(problema);
     const cuenta = r.cuenta_id;
     setError(null);
-    confirmarAccion(`¿Vetar a ${nombre}?`, 'Deja de poder usar la app. Va a ver el motivo y puede apelar. Se puede levantar desde "Cuentas vetadas".', 'Vetar', async () => {
+    confirmarAccion(`¿Suspender a ${nombre}?`, 'Deja de poder usar la app. Va a ver el motivo y puede apelar. Se puede levantar desde "Cuentas suspendidas".', 'Suspender', async () => {
       setTrabajando(true);
       try {
         await vetarCuenta(cuenta, motivo, r.id);
         onVetada();
       } catch (e) {
-        setError(textoError(e, 'No se pudo vetar.'));
+        setError(textoError(e, 'No se pudo suspender.'));
         setTrabajando(false);
       }
     });
@@ -163,17 +171,17 @@ function Reportero({ reporte: r, onVolver, onVetada }: { reporte: ReporteTutoria
         <>
           <Mensaje tipo="info" texto={historialDeReportes(r.hechos, r.desestimados)} />
           {r.cuenta_vetada ? (
-            <Mensaje tipo="info" texto={'Esta cuenta está vetada. Se levanta desde "Cuentas vetadas", en el panel.'} />
+            <Mensaje tipo="info" texto={'Esta cuenta está suspendida. Se levanta desde "Cuentas suspendidas", en el panel.'} />
           ) : r.cuenta_admin ? (
-            <Text style={s.filaDetalle}>Es una cuenta de administración: no se puede vetar.</Text>
+            <Text style={s.filaDetalle}>Es una cuenta de administración: no se puede suspender.</Text>
           ) : vetando ? (
             <>
-              <Campo etiqueta="Motivo del veto (lo lee la persona vetada)" value={motivo} onChangeText={setMotivo} multiline maxLength={MAX_MOTIVO} placeholder="Por ejemplo: reportó en falso a propósito" ayuda="No nombres a la persona reportada" />
+              <Campo etiqueta="Motivo (lo lee la persona suspendida)" value={motivo} onChangeText={setMotivo} multiline maxLength={MAX_MOTIVO} placeholder="Por ejemplo: reportó en falso a propósito" ayuda="No nombres a la persona reportada" />
               <Mensaje texto={error} />
-              <Boton texto="Vetar la cuenta" icono="ban-outline" variante="peligro" onPress={vetar} cargando={trabajando} deshabilitado={!motivo.trim()} />
+              <Boton texto="Suspender" icono="ban-outline" variante="peligro" onPress={vetar} cargando={trabajando} deshabilitado={!motivo.trim()} />
             </>
           ) : (
-            <Boton texto="Vetar por reporte falso" icono="ban-outline" variante="peligro" onPress={() => setVetando(true)} />
+            <Boton texto="Suspender la cuenta" icono="ban-outline" variante="peligro" onPress={() => setVetando(true)} />
           )}
         </>
       )}

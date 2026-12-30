@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PRIVACIDAD, TERMINOS, textosDe } from '../legal.ts';
-import { AVISO_REPORTE_FALSO, esperaRespuesta, estadoApelacion, historialDeReportes, nombreVetado, problemaApelacion, problemaMotivo } from '../vetos.ts';
+import { AVISO_REPORTE, esperaRespuesta, estadoApelacion, historialDeReportes, nombreVetado, problemaApelacion, problemaMotivo } from '../vetos.ts';
 
 test('el motivo y la apelación piden un mínimo y tienen tope, como en la base', () => {
   assert.ok(problemaMotivo('   corto  '));
@@ -33,10 +33,14 @@ test('una cuenta eliminada se nombra como tal', () => {
   assert.equal(nombreVetado({ nombre: null, correo: null }), 'Cuenta eliminada');
 });
 
-test('los términos prohíben el reporte falso y explican el veto; la política dice qué queda guardado', () => {
+test('los términos prohíben el reporte falso y explican la suspensión; la política dice qué queda guardado', () => {
   const t = textosDe(TERMINOS).join(' ');
-  for (const f of ['Están prohibidos los reportes falsos', 'nunca un sistema automático', 'puede apelar una vez', 'de buena fe no se sanciona']) assert.ok(t.includes(f), f);
+  for (const f of ['Están prohibidos los reportes falsos', 'nunca un sistema automático', 'puede apelar una vez', 'de buena fe no se sanciona', 'El CEQ puede suspender una cuenta cuando el Usuario:']) assert.ok(t.includes(f), f);
   const p = textosDe(PRIVACIDAD).join(' ');
-  for (const f of ['huella de su correo', 'quién hizo cada reporte', 'sea o no estudiante', 'Veto de la cuenta']) assert.ok(p.includes(f), f);
-  assert.match(AVISO_REPORTE_FALSO, /prohibido/);
+  for (const f of ['huella de su correo', 'quién hizo cada reporte', 'sea o no estudiante', 'Suspensión de la cuenta']) assert.ok(p.includes(f), f);
+  // Al reportar se dice quién lo ve, sin nombrar la suspensión: asustaba a quien reporta de buena fe.
+  assert.match(AVISO_REPORTE, /la persona reportada, no/);
+  assert.doesNotMatch(AVISO_REPORTE, /falso|prohibid|suspen|acceso/i);
+  // En lo que se lee se dice "suspendida", nunca "vetada".
+  assert.doesNotMatch(`${t} ${p}`, /\bvet(o|os|a|ar|ad[oa]s?)\b/i);
 });

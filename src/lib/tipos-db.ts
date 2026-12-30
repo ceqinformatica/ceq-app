@@ -234,6 +234,10 @@ export type TutoriaParaModerar = {
   cuenta_nombre: string | null; cuenta_correo: string | null; cuenta_vetada: boolean;
   /** El CEQ ya le había sacado una publicación: por eso quedó pendiente. */
   sacada_antes: boolean;
+  /** La publicación es de quien mira el panel: la revisa otra persona, y no se le dice si tiene reportes. */
+  es_mia: boolean;
+  /** Es la propia y no hay nadie más con administración que la pueda revisar. */
+  sin_revisor: boolean;
 }
 /** Un reporte con quién lo hizo. Sin cuenta: la persona la eliminó. Solo para la administración. */
 export type ReporteTutoria = {
@@ -299,7 +303,7 @@ export type Database = {
       reportes_de_tutoria: { Args: { p_tutoria: string }; Returns: ReporteTutoria[] };
       mi_veto: { Args: Record<string, never>; Returns: MiVeto[] };
       apelar_veto: { Args: { p_texto: string }; Returns: undefined };
-      vetar_cuenta: { Args: { p_usuario: string; p_motivo: string; p_reporte?: string | null }; Returns: undefined };
+      vetar_cuenta: { Args: { p_usuario: string; p_motivo: string; p_reporte: string }; Returns: undefined };
       vetos_para_panel: { Args: { p_filtro?: string }; Returns: VetoPanel[] };
       resolver_veto: { Args: { p_veto: string; p_levantar: boolean; p_respuesta?: string | null }; Returns: undefined };
       apelaciones_por_revisar: { Args: Record<string, never>; Returns: number };

@@ -27,7 +27,7 @@ export async function cargarVetos(filtro: FiltroVetos): Promise<VetoPanel[]> {
   return data ?? [];
 }
 
-export async function vetarCuenta(usuario: string, motivo: string, reporte: string | null): Promise<void> {
+export async function vetarCuenta(usuario: string, motivo: string, reporte: string): Promise<void> {
   if (MODO_DEMO) return;
   const { error } = await supabase.rpc('vetar_cuenta', { p_usuario: usuario, p_motivo: motivo.trim(), p_reporte: reporte });
   lanzar(error);

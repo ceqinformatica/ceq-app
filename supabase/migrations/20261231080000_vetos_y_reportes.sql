@@ -59,7 +59,8 @@ create table if not exists public.vetos (
   usuario_id      uuid references auth.users(id) on delete set null,
   huella          text,
   motivo          text not null check (char_length(btrim(motivo)) between 10 and 300),
-  reporte_id      uuid references public.tutorias_reportes(id) on delete set null,
+  -- Se comprueba al final: al eliminar una cuenta, el reporte y las marcas de esta fila se borran en cadena y sin orden fijo.
+  reporte_id      uuid references public.tutorias_reportes(id) on delete set null deferrable initially deferred,
   vetado_por      uuid references auth.users(id) on delete set null,
   created_at      timestamptz not null default now(),
   apelacion       text check (apelacion is null or char_length(apelacion) between 10 and 1000),
@@ -95,10 +96,10 @@ create or replace function public.proteger_vetado() returns trigger
 language plpgsql set search_path = public as $$
 begin
   if new.vetado is distinct from old.vetado and current_user in ('authenticated', 'anon') then
-    raise exception 'El veto se maneja desde el panel del CEQ.';
+    raise exception 'La suspensión se maneja desde el panel del CEQ.';
   end if;
   if new.rol = 'admin' and old.rol <> 'admin' and new.vetado and auth.uid() is not null then
-    raise exception 'Esa cuenta está vetada: levantá el veto antes de darle la administración.';
+    raise exception 'Esa cuenta está suspendida: levantá la suspensión antes de darle la administración.';
   end if;
   return new;
 end $$;
@@ -155,7 +156,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   -- Lo que se borra en cadena al eliminar la cuenta pasa por otro disparador: eso sí se permite.
   if pg_trigger_depth() <= 1 and public.es_vetado() then
-    raise exception 'El CEQ vetó tu cuenta. Cerrá la app y volvé a abrirla para ver el motivo y apelar.';
+    raise exception 'El CEQ suspendió tu cuenta. Actualizá la app y volvé a abrirla para ver el motivo y apelar.';
   end if;
   return null;
 end $$;
@@ -221,29 +222,33 @@ revoke all on function public.asistente_turno(uuid) from public, anon, authentic
 grant execute on function public.asistente_turno(uuid) to service_role;
 
 -- 4) Vetar, apelar y resolver ----------------------------------------------
--- Una notificación a cada admin (menos a quien la provoca), como con los carnets. Sin textos escritos por estudiantes.
-create or replace function public.avisar_administracion(p_titulo text, p_cuerpo text, p_ruta text, p_menos uuid) returns void
+-- Una notificación a cada admin (menos a quienes tienen algo que ver), como con los carnets. Sin textos escritos por estudiantes.
+create or replace function public.avisar_administracion(p_titulo text, p_cuerpo text, p_ruta text, p_menos uuid[]) returns void
 language sql security definer set search_path = public as $$
   insert into public.notificaciones (tipo, titulo, cuerpo, ruta, usuario_id, programada_para, creada_por)
-  select 'mensaje', p_titulo, p_cuerpo, p_ruta, p.id, now(), null from public.perfiles p where p.rol = 'admin' and p.id is distinct from p_menos;
+  select 'mensaje', p_titulo, p_cuerpo, p_ruta, p.id, now(), null from public.perfiles p where p.rol = 'admin' and not (p.id = any(array_remove(coalesce(p_menos, '{}'), null)));
 $$;
-revoke all on function public.avisar_administracion(text, text, text, uuid) from public, anon, authenticated;
+revoke all on function public.avisar_administracion(text, text, text, uuid[]) from public, anon, authenticated;
 
-create or replace function public.vetar_cuenta(p_usuario uuid, p_motivo text, p_reporte uuid default null) returns void
+-- Siempre desde un reporte de esa persona que quien decide pueda ver: nunca uno contra su propia publicación. El mensaje es el
+-- mismo que con un reporte que no existe, y no se frena "porque te reportó": decirlo sería contar quién fue.
+create or replace function public.vetar_cuenta(p_usuario uuid, p_motivo text, p_reporte uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare elrol text; ya boolean; m text := btrim(coalesce(p_motivo, ''));
 begin
-  if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede vetar una cuenta.'; end if;
-  if p_usuario = auth.uid() then raise exception 'No podés vetar tu propia cuenta.'; end if;
-  if char_length(m) not between 10 and 300 then raise exception 'Escribí el motivo (entre 10 y 300 letras): lo va a leer la persona vetada.'; end if;
+  if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede suspender una cuenta.'; end if;
+  if p_usuario = auth.uid() then raise exception 'No podés suspender tu propia cuenta.'; end if;
+  if char_length(m) not between 10 and 300 then raise exception 'Escribí el motivo (entre 10 y 300 letras): lo va a leer la persona suspendida.'; end if;
+  if not exists (select 1 from public.tutorias_reportes where id = p_reporte and usuario_id = p_usuario and tutor_id <> auth.uid()) then
+    raise exception 'No encontramos ese reporte. Actualizá la lista.';
+  end if;
   -- Se bloquea la fila: si a la vez le están dando la administración, uno de los dos espera al otro.
   select rol::text, vetado into elrol, ya from public.perfiles where id = p_usuario for update;
   if elrol is null then raise exception 'Esa cuenta ya no existe.'; end if;
-  if elrol = 'admin' then raise exception 'No se puede vetar a una cuenta de administración.'; end if;
-  if ya then raise exception 'Esa cuenta ya está vetada.'; end if;
+  if elrol = 'admin' then raise exception 'No se puede suspender una cuenta de administración.'; end if;
+  if ya then raise exception 'Esa cuenta ya está suspendida.'; end if;
   insert into public.vetos (usuario_id, huella, motivo, reporte_id, vetado_por)
-  values (p_usuario, public.huella_correo((select email from auth.users where id = p_usuario)), m,
-          (select id from public.tutorias_reportes where id = p_reporte and usuario_id = p_usuario), auth.uid());
+  values (p_usuario, public.huella_correo((select email from auth.users where id = p_usuario)), m, p_reporte, auth.uid());
   update public.perfiles set vetado = true where id = p_usuario;
   -- Deja de recibir notificaciones.
   delete from public.dispositivos where usuario_id = p_usuario;
@@ -265,7 +270,7 @@ grant execute on function public.mi_veto() to authenticated;
 create or replace function public.avisar_apelacion() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  perform public.avisar_administracion('Apelación de un veto', 'Una persona vetada pidió que revisen su caso. Miralo en el panel.', '/admin/vetos', new.usuario_id);
+  perform public.avisar_administracion('Apelación de una suspensión', 'Una persona suspendida pidió que revisen su caso. Miralo en el panel.', '/admin/vetos', array[new.usuario_id]);
   return null;
 end $$;
 revoke all on function public.avisar_apelacion() from public, anon, authenticated;
@@ -278,7 +283,7 @@ language plpgsql security definer set search_path = public as $$
 declare v public.vetos; x text := btrim(coalesce(p_texto, ''));
 begin
   select * into v from public.vetos where usuario_id = auth.uid() and levantado_en is null for update;
-  if v.id is null then raise exception 'Tu cuenta no está vetada. Cerrá la app y volvé a abrirla.'; end if;
+  if v.id is null then raise exception 'Tu cuenta no está suspendida. Cerrá la app y volvé a abrirla.'; end if;
   if v.apelada_en is not null then raise exception 'Ya mandaste tu apelación.'; end if;
   if char_length(x) not between 10 and 1000 then raise exception 'Contanos qué pasó (entre 10 y 1000 letras).'; end if;
   update public.vetos set apelacion = x, apelada_en = now() where id = v.id;
@@ -313,10 +318,10 @@ create or replace function public.resolver_veto(p_veto uuid, p_levantar boolean,
 language plpgsql security definer set search_path = public as $$
 declare v public.vetos; x text := nullif(btrim(coalesce(p_respuesta, '')), '');
 begin
-  if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede resolver un veto.'; end if;
+  if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede resolver una suspensión.'; end if;
   if char_length(x) > 500 then raise exception 'La respuesta puede tener hasta 500 letras.'; end if;
   select * into v from public.vetos where id = p_veto for update;
-  if v.id is null or v.levantado_en is not null then raise exception 'Ese veto ya no está activo. Actualizá la lista.'; end if;
+  if v.id is null or v.levantado_en is not null then raise exception 'Esa suspensión ya no está activa. Actualizá la lista.'; end if;
   if coalesce(p_levantar, false) then
     if v.usuario_id is null then
       -- La cuenta ya no existe: no hay nada que guardar.
@@ -331,7 +336,7 @@ begin
   else
     if v.apelada_en is null then raise exception 'No hay una apelación para contestar.'; end if;
     if v.respondida_en is not null then raise exception 'Esa apelación ya se contestó. Actualizá la lista.'; end if;
-    if x is null or char_length(x) < 5 then raise exception 'Escribí la respuesta: la va a leer la persona vetada.'; end if;
+    if x is null or char_length(x) < 5 then raise exception 'Escribí la respuesta: la va a leer la persona suspendida.'; end if;
     update public.vetos set respuesta = x, respondida_en = now(), respondida_por = auth.uid() where id = v.id;
   end if;
 end $$;
@@ -358,6 +363,8 @@ revoke all on public.tutorias_sacadas from anon, authenticated;
 create or replace function public.tutorias_antes() returns trigger language plpgsql security definer set search_path = public as $$
 declare m text; limpias text[] := '{}'; admin boolean := coalesce(public.es_admin(), false);
 begin
+  -- Con su propia publicación, quien administra es una persona más: no la aprueba ni la vuelve a publicar.
+  admin := admin and (case tg_op when 'INSERT' then new.usuario_id else old.usuario_id end) is distinct from auth.uid();
   new.nombre := btrim(new.nombre);
   new.descripcion := btrim(coalesce(new.descripcion, ''));
   foreach m in array new.materias loop
@@ -398,6 +405,14 @@ begin
   end if;
   return new;
 end $$;
+
+-- Tampoco borra la suya si el CEQ la sacó, ni lee los reportes contra ella.
+drop policy if exists "borrar mi tutoria" on public.tutorias;
+create policy "borrar mi tutoria" on public.tutorias for delete to authenticated
+  using (case when usuario_id = (select auth.uid()) then moderacion <> 'quitada' else (select public.es_admin()) end);
+drop policy if exists "admin ve reportes de tutorias" on public.tutorias_reportes;
+create policy "admin ve reportes de tutorias" on public.tutorias_reportes for select to authenticated
+  using ((select public.es_admin()) and tutor_id <> (select auth.uid()));
 
 -- Lo que ven los demás: sin el número (se pide aparte) y sin lo de cuentas vetadas.
 drop view if exists public.tutorias_publicas;
@@ -461,32 +476,42 @@ begin
   values (p_tutoria, tutor, yo, p_motivo, nullif(btrim(coalesce(p_detalle, '')), ''))
   on conflict (tutor_id, usuario_id) where not resuelto do nothing;
   nuevo := found;
-  -- Solo con el primero que queda abierto: los demás se ven juntos en el panel.
+  -- Solo con el primero que queda abierto: los demás se ven juntos en el panel. A la persona reportada no le llega, aunque administre.
   if nuevo and (select count(*) from public.tutorias_reportes where tutor_id = tutor and not resuelto) = 1 then
-    perform public.avisar_administracion('Tutoría reportada', 'Reportaron una publicación de Tutorías. Sigue visible hasta que la revisen en el panel.', '/admin/tutorias', yo);
+    perform public.avisar_administracion('Tutoría reportada', 'Reportaron una publicación de Tutorías. Sigue visible hasta que la revisen en el panel.', '/admin/tutorias', array[yo, tutor]);
   end if;
 end $$;
 revoke all on function public.reportar_tutoria(uuid, text, text) from public, anon;
 grant execute on function public.reportar_tutoria(uuid, text, text) to authenticated;
 
+-- Es la única persona con administración: nadie más puede revisar lo suyo, y el panel se lo dice.
+create or replace function public.unico_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.es_admin(), false) and not exists (select 1 from public.perfiles where rol = 'admin' and id <> auth.uid());
+$$;
+revoke all on function public.unico_admin() from public, anon, authenticated;
+
 -- El panel ahora dice de qué cuenta es cada publicación (el nombre publicado lo escribe la persona).
+-- La propia no se revisa: no dice si tiene reportes, salvo que no haya nadie más para mirarlos (sin_revisor).
 drop function if exists public.tutorias_para_moderar(text);
 create function public.tutorias_para_moderar(p_filtro text default 'revisar')
 returns table (id uuid, nombre text, materias text[], modalidad text, whatsapp text, descripcion text, moderacion text, pausada boolean, created_at timestamptz,
-               reportes int, cuenta_nombre text, cuenta_correo text, cuenta_vetada boolean, sacada_antes boolean)
+               reportes int, cuenta_nombre text, cuenta_correo text, cuenta_vetada boolean, sacada_antes boolean, es_mia boolean, sin_revisor boolean)
 language plpgsql stable security definer set search_path = public as $$
+declare yo uuid := auth.uid(); solo boolean := public.unico_admin();
 begin
   if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede ver esto.'; end if;
   return query
   select t.id, t.nombre, t.materias, t.modalidad, t.whatsapp, t.descripcion, t.moderacion, t.pausada, t.created_at,
-         (select count(*)::int from public.tutorias_reportes r where r.tutoria_id = t.id and not r.resuelto),
+         case when t.usuario_id <> yo or solo then (select count(*)::int from public.tutorias_reportes r where r.tutoria_id = t.id and not r.resuelto) else 0 end,
          p.nombre, u.email::text, coalesce(p.vetado and p.rol <> 'admin', false),
-         exists (select 1 from public.tutorias_sacadas x where x.huella = public.huella_correo(u.email))
+         exists (select 1 from public.tutorias_sacadas x where x.huella = public.huella_correo(u.email)),
+         t.usuario_id = yo, t.usuario_id = yo and solo
   from public.tutorias t join auth.users u on u.id = t.usuario_id left join public.perfiles p on p.id = t.usuario_id
   where case p_filtro
           when 'publicadas' then t.moderacion = 'aprobada'
           when 'quitadas' then t.moderacion = 'quitada'
-          else t.moderacion = 'pendiente' or exists (select 1 from public.tutorias_reportes r where r.tutoria_id = t.id and not r.resuelto)
+          else (t.usuario_id <> yo or solo) and (t.moderacion = 'pendiente' or exists (select 1 from public.tutorias_reportes r where r.tutoria_id = t.id and not r.resuelto))
         end
   order by t.created_at desc
   limit 200;
@@ -494,7 +519,19 @@ end $$;
 revoke all on function public.tutorias_para_moderar(text) from public, anon;
 grant execute on function public.tutorias_para_moderar(text) to authenticated;
 
--- Quién reportó una publicación (los abiertos y los ya resueltos). Solo la administración: nunca la persona reportada.
+-- El número del panel cuenta lo mismo que la lista.
+create or replace function public.tutorias_por_revisar() returns int
+language sql stable security definer set search_path = public as $$
+  select case when coalesce(public.es_admin(), false) then
+    (select count(*)::int from public.tutorias t where (t.usuario_id <> auth.uid() or public.unico_admin())
+       and (t.moderacion = 'pendiente' or exists (select 1 from public.tutorias_reportes r where r.tutoria_id = t.id and not r.resuelto)))
+    else 0 end;
+$$;
+revoke all on function public.tutorias_por_revisar() from public, anon;
+grant execute on function public.tutorias_por_revisar() to authenticated;
+
+-- Quién reportó una publicación (los abiertos y los ya resueltos). Solo la administración: nunca la persona reportada, aunque administre.
+-- Los totales de cada persona tampoco cuentan los reportes contra quien mira: la diferencia lo delataría.
 create or replace function public.reportes_de_tutoria(p_tutoria uuid)
 returns table (id uuid, motivo text, detalle text, created_at timestamptz, resuelto boolean, resultado text,
                cuenta_id uuid, cuenta_nombre text, cuenta_correo text, cuenta_admin boolean, cuenta_vetada boolean, hechos int, desestimados int)
@@ -504,10 +541,10 @@ begin
   return query
   select r.id, r.motivo, r.detalle, r.created_at, r.resuelto, r.resultado, r.usuario_id, p.nombre, u.email::text,
          coalesce(p.rol = 'admin', false), coalesce(p.vetado and p.rol <> 'admin', false),
-         (select count(*)::int from public.tutorias_reportes x where x.usuario_id = r.usuario_id),
-         (select count(*)::int from public.tutorias_reportes x where x.usuario_id = r.usuario_id and x.resultado = 'mantenida')
+         (select count(*)::int from public.tutorias_reportes x where x.usuario_id = r.usuario_id and x.tutor_id <> auth.uid()),
+         (select count(*)::int from public.tutorias_reportes x where x.usuario_id = r.usuario_id and x.resultado = 'mantenida' and x.tutor_id <> auth.uid())
   from public.tutorias_reportes r left join auth.users u on u.id = r.usuario_id left join public.perfiles p on p.id = r.usuario_id
-  where r.tutor_id = (select t.usuario_id from public.tutorias t where t.id = p_tutoria)
+  where r.tutor_id = (select t.usuario_id from public.tutorias t where t.id = p_tutoria and t.usuario_id <> auth.uid())
   order by r.resuelto, r.created_at desc
   limit 100;
 end $$;
@@ -519,6 +556,9 @@ returns void language plpgsql security definer set search_path = public as $$
 declare dueno uuid; h text;
 begin
   if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede moderar.'; end if;
+  if exists (select 1 from public.tutorias where id = p_tutoria and usuario_id = auth.uid()) then
+    raise exception 'Es tu publicación: la tiene que revisar otra persona del CEQ.';
+  end if;
   if p_decision = 'aprobar' then
     update public.tutorias set moderacion = 'aprobada', motivo_quitada = null where id = p_tutoria returning usuario_id into dueno;
   elsif p_decision = 'quitar' then

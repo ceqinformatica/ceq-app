@@ -213,7 +213,9 @@ La base tiene 53 tablas (las de Tutorías: `tutorias`, `tutorias_reportes`, `tut
 
 ### Veto de cuentas (30/12/2026)
 
+- En todo lo que lee una persona se dice "suspendida", "suspender" y "suspensión", nunca "veto" (pedido de Josie, 30/12/2026); los nombres internos (tablas, funciones, rutas) siguen con "veto". Al reportar no se avisa de la suspensión, para no asustar a quien reporta de buena fe: las razones están en los términos.
 - Lo pone una persona de la administración, con motivo, desde el reporte de una tutoría; se levanta y se responden las apelaciones en `admin/vetos`. No se puede vetar a un admin. `perfiles.vetado` es la marca que lee la app (pantalla `vetada`); el detalle vive en `vetos`.
+- Con su propia publicación, quien administra es una persona más: no recibe el aviso, no ve quién la reportó (ni por funciones ni leyendo `tutorias_reportes`), no la modera y no puede suspender desde ese reporte. Los errores y los totales no lo delatan. Si no hay otra persona con administración, el panel lo dice. `vetar_cuenta` pide siempre un reporte que quien decide pueda ver.
 - Se cumple en la base: cada tabla tiene la política restrictiva "vetados no entran" y el disparador `frenar_vetado` (para lo que escriben las funciones `security definer`). **Toda migración que cree una tabla termina con `select public.frenar_vetados_en_tablas();`**: si falta, `politicas.sql` falla.
 - El veto y la publicación sacada siguen a la persona si elimina la cuenta y vuelve con el mismo correo, con una huella (`huella_correo`), no con el correo.
 
