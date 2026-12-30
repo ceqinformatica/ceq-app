@@ -7,7 +7,8 @@ def sh(*a, t=60):
     return subprocess.run(['adb', 'shell', *a], capture_output=True, text=True, timeout=t).stdout
 def pantalla():
     for _ in range(5):
-        sh('uiautomator dump /sdcard/u.xml')
+        # Con el emblema de Curie moviéndose no hay volcado: que no quede el de la pantalla de antes.
+        sh('rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml')
         x = sh('cat /sdcard/u.xml')
         if '<node' in x: return x
         time.sleep(1)
@@ -46,9 +47,9 @@ def ir(nombre, patron, dur=2.6, ultimo=False, espera=1.5, llave=False):
     if not p:
         print('NO ESTÁ', patron, [(a or b)[:30] for a, b, _ in nodos(x) if len(a or b) > 1][-45:], flush=True); foto('falta-' + nombre); return False
     grabar(nombre, toque(p), dur); time.sleep(espera); return True
-def foto(n):
+def foto(n, xml=True):
     open(f'salida/{n}.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-    open(f'salida/{n}.xml', 'w').write(pantalla())
+    if xml: open(f'salida/{n}.xml', 'w').write(pantalla())
 atras = lambda: sh('input keyevent 4')
 sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(25)
 for _ in range(4):
@@ -71,68 +72,91 @@ else:
         """Vuelve hasta ver las pestañas y va a esa, arriba de todo, sin grabar."""
         for _ in range(5):
             if en_pestanas(): break
+            if buscar(r'^Google app$|^Chrome$'): sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(6); continue
             atras(); time.sleep(2.5)
         else: print('NO VOLVIÓ A LAS PESTAÑAS', flush=True); foto('perdida-%d' % len(datos))
         p = buscar(pestana, ultimo=True)
         if p: toque(p)(); time.sleep(3)
         for _ in range(3): sh('input swipe 270 400 270 1000 150')
         time.sleep(1)
-    def ver(nombre, patron, *hijos, boton=False, ultimo=False, gesto=False):
+    def ver(nombre, patron, *hijos, boton=False, ultimo=False, gesto=False, llave=False):
         """Abre, saca una foto, hace lo mismo con lo de adentro y vuelve (con el botón, o con Atrás)."""
-        if not ir(nombre, patron, ultimo=ultimo): return
+        if not ir(nombre, patron, ultimo=ultimo, llave=llave): return
         foto(nombre)
         for h in hijos: h()
         if boton:
             b = buscar(r'^(Volver|Cerrar|Cerrar perfil)$', ultimo=False)
             if b: grabar(nombre + '-vuelta', toque(b)); time.sleep(1.5); return
         volver(nombre + '-vuelta')
-    def solo(nombre, patron, ultimo=False):
+    def solo(nombre, patron, ultimo=False, llave=False):
         """Toca algo que cambia dentro de la misma pantalla."""
-        if ir(nombre, patron, ultimo=ultimo): foto(nombre)
+        if ir(nombre, patron, ultimo=ultimo, llave=llave): foto(nombre)
     def y(f, *a, **k): return lambda: f(*a, **k)
-    def preguntar(palabra):
-        p = buscar(r'^Mensaje para Curie|^Preguntale a Curie')
-        if not p: print('SIN CAMPO DE CURIE', flush=True); return
-        toque(p)(); time.sleep(2); sh('input text ' + palabra); time.sleep(1)
-        b = buscar(r'^Enviar$')
-        if b: toque(b)(); time.sleep(6)
+    # Curie va por lugar en la pantalla: su emblema se mueve y no deja leerla.
+    def cu(nombre, x, y, dur=2.6, espera=4):
+        grabar(nombre, toque((x, y)), dur); time.sleep(espera); foto(nombre, xml=False)
+    def preguntar(nombre, palabra):
+        toque((230, 1136))(); time.sleep(3); foto(nombre + '-teclado', xml=False)
+        sh('input text ' + palabra); time.sleep(1.5)
+        grabar(nombre, lambda: sh('input keyevent 66'), 4.5)
         if 'mInputShown=true' in sh('dumpsys input_method'): atras(); time.sleep(2)
-        foto('curie-' + palabra)
+        foto(nombre, xml=False)
+    def curie():
+        cu('40-curie-pregunta', 270, 580, 4.5)
+        preguntar('40b-curie-segunda', 'finales'); preguntar('40c-curie-tercera', 'parciales')
+        cu('41-curie-nuevo', 420, 178)
+        cu('42-curie-historial', 484, 178)
+        p = buscar(r'clases tengo hoy.*\. ')
+        print('EN EL HISTORIAL', p, flush=True)
+        if p: cu('42b-curie-elegido', 200, p[1]); foto('42b-curie-elegido-despues', xml=False)
     INI, CAR, FIR, AGE, MAS = r'^Inicio$', r'^Mi carrera$', r'^Firma$', r'^Agenda$', r'^M.s$'
-    en(CAR)
-    solo('01-diagrama', r'^Diagrama$'); solo('02-materias', r'^Materias$')
-    en(CAR); ver('03-ealu', r'^Importar EALU$', boton=True)
-    en(CAR); solo('04-gestionar', r'^Gestionar$'); solo('05-gestionar-listo', r'^Listo$')
-    solo('06-buscar', r'^Buscar$'); solo('07-buscar-cerrar', r'^Limpiar$')
-    en(CAR); ver('08-estadisticas', r'^Ver promedio y estad', boton=True)
-    en(CAR); ver('09-estadisticas-icono', r'^Promedio y estad.sticas$', boton=True)
-    en(CAR); ver('10-materia', r'^Qu.mica Anal.tica I,', y(solo, '11-materia-final', r'^Final$'), y(solo, '12-materia-parciales', r'^Parciales y firma$'), y(solo, '13-asistencia', r'^Asistencia\.'), y(solo, '13b-asistencia-cierra', r'^Asistencia\.'), y(solo, '13c-asistencia-reabre', r'^Asistencia\.'), y(solo, '13d-asistencia-cierra', r'^Asistencia\.'), y(solo, '13e-asistencia-reabre', r'^Asistencia\.'), y(solo, '14-requisitos-materia', r'^Prerrequisitos y qu'), boton=False)
-    en(CAR); ver('15-materia-general', r'^Qu.mica General I,', boton=True)
-    en(CAR); ver('15b-materia-aprobada', r'^Biolog', boton=True)
-    en(FIR); solo('16-firma-requisitos', r'^Requisitos$'); solo('17-firma-requisitos-cerrar', r'^Requisitos$')
-    ver('18-calculadora', r'^Calculadora$', boton=True)
-    en(FIR); ver('19-firma-materia', r'^Fisicoqu.mica I:', boton=True)
-    en(AGE); solo('20-fechas', r'^Fechas$'); solo('21-horario', r'^Horario$'); solo('22-semana', r'^Semana$'); solo('23-por-dia', r'^Por d.a$')
-    ver('24-hoja-clase', r'^Agregar clase$', ultimo=True, boton=True)
-    en(AGE); solo('25-fechas', r'^Fechas$')
-    ver('26-finales-fechas', r'^Fechas de finales', y(solo, '27-toda-la-carrera', r'^Toda la carrera$'), boton=True)
-    en(AGE); solo('28-fechas', r'^Fechas$'); ver('29-calendario', r'^Calendario acad.mico', y(solo, '30-calendario-chip', r'^(Finales|Feriados|Ex.menes)$'), boton=True)
-    en(MAS); ver('31-carnet', r'^Mostrar mi c.digo QR', boton=True)
-    en(MAS); ver('32-avisos', r'^Avisos$', y(ver, '33-aviso', r'^Inscripciones a ex', boton=True), boton=True)
-    en(MAS); ver('34-tramites', r'^Tr.mites$', y(ver, '35-tramite', r'^(Constancia|Certificado|Inscripci|Homologaci|Solicitud|Revisi)', boton=True), boton=True)
-    en(MAS); ver('36-tutorias', r'^Tutor.as$', y(solo, '37-ofrezco', r'^Ofrezco clases$'), boton=True)
-    en(MAS); ver('38-hoja-sugerencias', r'^Sugerencias$', boton=True)
-    en(MAS); ver('39-curie-fila', r'^Preguntale a Curie$', y(solo, '40-curie-pregunta', r'^.Qu. clases tengo hoy'), y(preguntar, 'finales'), y(preguntar, 'parciales'), y(solo, '41-curie-nuevo', r'^Empezar un chat nuevo$'), y(solo, '42-curie-historial', r'^Historial'), y(solo, '42b-curie-elegido', r'clases tengo hoy.*\. ', ), boton=True)
-    en(INI); ver('43-curie-icono', r'^Preguntale a Curie$')
-    en(INI); ver('44-tutorias-inicio', r'^Tutor.as$', boton=True)
-    en(INI); ver('45-aviso-inicio', r'^Inscripciones a ex', boton=True)
-    en(INI); ver('45b-cargar-puntaje', r'^Cargar puntaje$', boton=True)
-    en(INI); ver('46-perfil', r'^Abrir mi perfil$', y(ver, '47-agregar-carrera', r'^Agregar otra carrera', boton=True), y(ver, '48-cambiar-plan', r'^Cambiar carrera o plan', boton=True), y(ver, '49-progreso', r'^Mi progreso acad', boton=True), y(ver, '50-pin', r'^PIN de la app$', boton=True), y(ver, '51-glosario', r'^Glosario', boton=True), y(ver, '52-terminos', r'^T.rminos', boton=True), y(ver, '53-privacidad', r'^Pol.tica|^Privacidad', boton=True), y(ver, '54-cerrar-sesion', r'^Cerrar sesi.n'))
-    en(INI); ver('55-panel', r'(?i)^(panel del ceq|administrar)')
-    en(INI)
-    if ir('56-perfil-para-oscuro', r'^Abrir mi perfil$'): solo('57-modo-oscuro', r'^Modo oscuro$')
-    en(CAR); ver('58-materia-oscuro', r'^Qu.mica Anal.tica I,', boton=True); solo('59-diagrama-oscuro', r'^Diagrama$')
-    en(AGE); ver('60-hoja-oscuro', r'^Agregar clase$', ultimo=True, boton=True)
+    parte = os.environ.get('PARTE', 'a')
+    if parte == 'a':
+        en(CAR); ver('03-ealu', r'^Importar EALU$', boton=True)
+        en(CAR); solo('04-gestionar', r'^Gestionar$'); solo('05-gestionar-listo', r'^Listo$')
+        en(CAR); solo('06-buscar', r'^Buscar$'); solo('07-buscar-cerrar', r'^Limpiar$')
+        en(CAR); ver('08-estadisticas', r'^Ver promedio y estad', boton=True)
+        A = r'^Asistencia\.'
+        en(CAR); ver('10-materia', r'^Qu.mica Anal.tica I,', y(solo, '11-materia-final', r'^Final$'), y(solo, '12-materia-parciales', r'^Parciales y firma$'),
+            y(solo, '13-asistencia', A), y(solo, '13b-asistencia-cierra', A), y(solo, '13c-asistencia-reabre', A), y(solo, '13d-asistencia-cierra', A), y(solo, '13e-asistencia-reabre', A),
+            y(solo, '14-requisitos-materia', r'^Prerrequisitos y qu'))
+        en(CAR); ver('15-materia-general', r'^Qu.mica General I,', boton=True)
+        en(CAR); ver('15b-materia-aprobada', r'^Biolog', boton=True)
+        en(CAR); solo('01-diagrama', r'^Diagrama$')
+        for _ in range(3):
+            p = buscar(r'^(Cerrar tutorial|Saltar)$')
+            if not p: break
+            toque(p)(); time.sleep(3)
+        solo('02-materias', r'^Materias$', ultimo=True); solo('02b-diagrama', r'^Diagrama$', ultimo=True); solo('02c-materias', r'^Materias$', ultimo=True)
+    elif parte == 'b':
+        en(FIR); solo('16-firma-requisitos', r'^Requisitos$'); solo('17-firma-requisitos-cerrar', r'^Requisitos$')
+        en(FIR); ver('18-calculadora', r'(?i)calculadora', boton=True)
+        en(FIR); ver('19-firma-materia', r'^Fisicoqu.mica I:', y(ver, '19b-ver-finales', r'^Ver finales de esta materia$', boton=True), boton=True)
+        en(AGE); solo('20-fechas', r'^Fechas$'); solo('21-horario', r'^Horario$'); solo('22-semana', r'^Semana$'); solo('23-por-dia', r'^Por d.a$')
+        ver('24-hoja-clase', r'^Agregar clase$', ultimo=True, boton=True)
+        en(AGE); solo('25-fechas', r'^Fechas$')
+        ver('26-finales-fechas', r'^Fechas de finales', y(solo, '27-toda-la-carrera', r'^Toda la carrera$'), boton=True)
+        en(AGE); ver('29-calendario', r'^Calendario acad.mico', y(solo, '30-calendario-chip', r'^(Finales|Feriados|Ex.menes)$'), boton=True)
+        en(MAS); ver('31-carnet', r'^Mostrar mi c.digo QR', boton=True)
+        en(MAS); ver('32-avisos', r'^Avisos$', y(ver, '33-aviso', r'^Inscripciones a ex', boton=True), boton=True)
+        en(MAS); ver('34-tramites', r'^Tr.mites$', y(ver, '35-tramite', r'^(Constancia|Certificado|Homologaci|Solicitud|Revisi)', boton=True), boton=True)
+        en(MAS); ver('36-tutorias', r'^Tutor.as$', y(solo, '37-ofrezco', r'^Ofrezco clases$'), boton=True)
+        en(MAS); ver('38-hoja-sugerencias', r'^Sugerencias$', boton=True)
+        en(MAS); ver('38b-contactos', r'(?i)contactos', boton=True)
+    else:
+        en(INI)
+        p = buscar(r'^Preguntale a Curie$')
+        if p: cu('39-curie-abre', *p); curie(); volver('39-curie-vuelta')
+        en(INI); ver('44-tutorias-inicio', r'^Tutor.as$', boton=True)
+        en(INI); ver('45b-cargar-puntaje', r'^Cargar puntaje$', boton=True)
+        PER = r'^Abrir mi perfil$'
+        en(INI); ver('46-perfil', PER, y(ver, '47-agregar-carrera', r'^Agregar otra carrera', boton=True), y(ver, '48-cambiar-plan', r'^Cambiar carrera o plan', boton=True), y(ver, '49-progreso', r'^Mi progreso acad', boton=True), y(ver, '51-glosario', r'^Glosario', boton=True), y(ver, '52-terminos', r'^T.rminos', boton=True), y(ver, '53-privacidad', r'^Pol.tica|^Privacidad', boton=True), y(ver, '54-cerrar-sesion', r'^Cerrar sesi.n'), boton=True)
+        en(INI); ver('46b-perfil', PER, y(ver, '50-pin', r'^PIN de la app$', boton=True, llave=True), boton=True)
+        en(INI); ver('55-panel', r'(?i)^(panel del ceq|administrar)', boton=True)
+        en(INI)
+        if ir('56-perfil-para-oscuro', PER): solo('57-modo-oscuro', r'^Modo oscuro$', llave=True)
+        en(CAR); ver('58-materia-oscuro', r'^Qu.mica Anal.tica I,', boton=True)
+        en(AGE); ver('60-hoja-oscuro', r'^Agregar clase$', ultimo=True, boton=True)
     foto('final')
     print('¿SE COLGÓ?', 'no' if pid() == primero else 'SÍ', primero, pid(), flush=True)
 json.dump(datos, open('salida/datos.json', 'w'), indent=1, ensure_ascii=False)
