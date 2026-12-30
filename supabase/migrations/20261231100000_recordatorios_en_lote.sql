@@ -20,7 +20,7 @@ end $control$;
 --   * El recordatorio de una clase que ya empezó no sale. Y si el celular estaba apagado, tampoco le llega después.
 --   * Si Expo rechaza un pedido, los suyos vuelven a la cola y salen en la pasada siguiente, hasta 3 intentos. Si
 --     el rechazo es por el contenido, van de a uno, para que uno malo no arrastre a los otros 99. Si no se sabe si
---     llegó (se cortó por tiempo), no se repite.
+--     llegó (se cortó por tiempo o a mitad de camino), no se repite.
 -- Los avisos generales siguen exactamente igual que antes.
 -- ORDEN: después de TODAS las que tocan procesar_notificaciones (20261231030000, 20261231060000 y
 -- 20261231090000). Parte de la función instalada y le cambia solo tres líneas, para no pisar otras versiones.
@@ -171,7 +171,9 @@ declare
 begin
   for r in
     select e.id, e.tokens, e.notificaciones, h.status_code, h.content,
-           coalesce((to_jsonb(h) ->> 'timed_out')::boolean, false) as cortado
+           -- Lo único seguro sin respuesta: el mensaje de pg_net (curl) dice que no encontró el servidor o no pudo
+           -- conectar, así que no salió nada. timed_out no alcanza: pg_net 0.14 lo deja vacío al cortar por tiempo.
+           coalesce(to_jsonb(h) ->> 'error_msg', '') ~* '^(couldn''t|could not) (resolve|connect)' as no_conecto
     from public.envios_push e join net._http_response h on h.id = e.request_id
     where not e.revisado and e.notificacion_id is null
   loop
@@ -201,11 +203,11 @@ begin
           delete from public.dispositivos where token = any (r.tokens) and not (token = any (propios));
         end if;
         perform public.devolver_a_la_cola(r.notificaciones, propios is null);
-      elsif r.status_code = 429 or r.status_code >= 500 or (r.status_code is null and not r.cortado) then
-        -- Demasiados a la vez, Expo caído o sin conexión: Expo pide esperar y volver a mandar.
+      elsif r.status_code = 429 or r.status_code >= 500 or (r.status_code is null and r.no_conecto) then
+        -- Demasiados a la vez, Expo caído o no se llegó a conectar: Expo pide esperar y volver a mandar.
         perform public.devolver_a_la_cola(r.notificaciones, false);
       elsif r.status_code is null then
-        -- Se cortó esperando la respuesta: pudo haber salido. No se repite.
+        -- Se cortó por tiempo, a mitad de camino o no se sabe por qué: pudo haber salido. No se repite.
         update public.notificaciones set estado = 'error' where id = any (r.notificaciones) and estado = 'enviada';
       elsif cardinality(r.notificaciones) > 1 then
         perform public.devolver_a_la_cola(r.notificaciones, true);

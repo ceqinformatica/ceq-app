@@ -2434,8 +2434,9 @@ insert into net._http_response (id, status_code, content)
   select id, 200, (select jsonb_build_object('data', jsonb_agg(case when o = 2 then '{"status":"error","details":{"error":"DeviceNotRegistered"}}'::jsonb else '{"status":"ok"}' end order by o))
                    from generate_series(1, jsonb_array_length(body)) o)::text from lotes where nro = 1;
 insert into net._http_response (id, status_code, content) select id, 429, '{"errors":[{"code":"TOO_MANY_REQUESTS"}]}' from lotes where nro = 2;
-alter table net._http_response add column timed_out boolean;
-insert into net._http_response (id, status_code, content, timed_out) select id, null, null, true from lotes where nro = 3;
+-- Como lo guarda pg_net 0.14: al cortarse por tiempo solo llena el mensaje y deja timed_out vacío.
+alter table net._http_response add column timed_out boolean, add column error_msg text;
+insert into net._http_response (id, error_msg) select id, 'Timeout of 10000 ms reached. Total time: 10001.2 ms (DNS time: 1.2 ms, TCP/SSL handshake time: 30.1 ms, HTTP Request/Response time: 9969.9 ms)' from lotes where nro = 3;
 create temp table baja as select body -> 1 ->> 'to' as token from lotes where nro = 1;
 select pg_temp.debe_ser('la pasada siguiente revisa las respuestas', public.procesar_notificaciones(), 0);
 select pg_temp.debe_ser('se da de baja solo el celular que Expo dijo, el del mismo lugar',
@@ -2472,6 +2473,30 @@ do $$ begin for i in 1 .. 6 loop
 end loop; end $$;
 select pg_temp.debe_ser('con Expo caído prueba 3 veces y no más', (select count(*) from net.pedidos), 3);
 select pg_temp.debe_ser('y queda en error', (select count(*) from public.notificaciones where estado = 'error'), 1);
+
+-- Sin respuesta: se repite solo si el mensaje dice que no llegó a conectar.
+create temp table sin_respuesta (nro int, timed_out boolean, error_msg text, pedidos int);
+insert into sin_respuesta values
+  (11, null, 'Timeout of 10000 ms reached. Total time: 10001.2 ms', 1), (12, true, 'Timeout was reached', 1),
+  (13, null, 'Failure when receiving data from the peer', 1), (14, null, 'Server returned nothing (no headers, no data)', 1), (15, null, null, 1),
+  (16, null, 'Couldn''t connect to server', 3), (17, false, 'Could not connect to server', 3),
+  (18, null, 'Couldn''t resolve host name', 3), (19, false, 'Could not resolve hostname', 3);
+do $$ declare c record; n int; e text; begin
+  for c in select * from sin_respuesta loop
+    delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+    insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id) values ('recordatorio', 'Parcial', 'x', '00000000-0000-0000-0002-000000000005');
+    for i in 1 .. 5 loop
+      perform public.procesar_notificaciones();
+      insert into net._http_response (id, timed_out, error_msg) select id, c.timed_out, c.error_msg from net.pedidos p where not exists (select 1 from net._http_response h where h.id = p.id);
+      perform public.revisar_envios_personales();
+    end loop;
+    select count(*) into n from net.pedidos;
+    select estado into e from public.notificaciones;
+    perform pg_temp.debe_ser('sin respuesta, "' || coalesce(c.error_msg, 'sin mensaje') || '"', n, c.pedidos);
+    perform pg_temp.debe_ser('y termina en error', (e = 'error')::int, 1);
+  end loop;
+end $$;
+drop table sin_respuesta;
 
 -- Una clase que ya empezó no se avisa; una fecha sin vencimiento sale igual.
 delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
@@ -2512,7 +2537,7 @@ select pg_temp.debe_fallar('ni devuelve avisos a la cola', $$select public.devol
 select pg_temp.debe_fallar('ni manda los personales', 'select public.enviar_notificaciones_personales()');
 select pg_temp.debe_fallar('ni revisa los envíos', 'select public.revisar_envios_personales()');
 reset role;
-alter table net._http_response drop column timed_out;
+alter table net._http_response drop column timed_out, drop column error_msg;
 drop table lotes; drop table baja; drop table antes;
 delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
 delete from auth.users where email like 'lote%@ejemplo.com';
