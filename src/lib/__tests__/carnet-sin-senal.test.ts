@@ -10,7 +10,7 @@ test('Más: sin señal se llega igual al carnet guardado en el celular', () => {
   assert.match(mas, /cache: 'ceq-carnet',[\s\S]{0,200}respaldo: async[\s\S]{0,120}leerCache<[^\n]+>\('carnet'\)/);
   assert.match(readFileSync(new URL('../../app/carnet.tsx', import.meta.url), 'utf8'), /usarDatos\(\(\) => cargarSocio\([^\n]+cache: 'carnet'/);
   // Y el botón del QR solo falta cuando se sabe que no tiene carnet.
-  assert.match(mas, /\(!carnet\.datos \|\| carnet\.datos\.socio\) && <Boton variante="suave" texto="Mostrar mi código QR"[^\n]+router\.push\('\/carnet'\)/);
+  assert.match(mas, /\(!carnet\.datos \|\| carnet\.datos\.socio\) && <Boton variante="suave" texto="Mostrar mi código QR"[^\n]+abrirPantalla\('\/carnet'\)/);
 });
 
 test('Más: el acceso repetido de Carnet no vuelve', () => {
