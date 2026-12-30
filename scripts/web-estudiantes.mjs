@@ -63,8 +63,9 @@ export function pagina(html, { base, supabase }) {
     '<meta name="apple-mobile-web-app-capable" content="yes">',
     '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
     `<meta name="apple-mobile-web-app-title" content="${NOMBRE}">`,
-    // Sin el estirón de Safari ni el recuadro gris al tocar: es una app, no una página.
-    `<style>html{background:${CELESTE}}html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}body{-webkit-tap-highlight-color:transparent}</style>`,
+    // Sin el estirón de Safari ni el recuadro gris al tocar: es una app, no una página. Con la app fija, Safari pinta la
+    // barra de estado del color de lo que hay arriba de todo.
+    `<style>html{background:${CELESTE}}html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}body{-webkit-tap-highlight-color:transparent}#root{position:fixed;inset:0}</style>`,
   ].join('');
   const sacar = (t, patron) => t.replace(patron, '');
   let r = sacar(sacar(html, /<title[^>]*>[^<]*<\/title>/i), /<meta name="viewport"[^>]*>/i);
