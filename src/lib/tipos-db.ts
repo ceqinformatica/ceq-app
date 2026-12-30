@@ -219,6 +219,15 @@ export type VentanaDb = {
   carrera_id: string | null; desde: string; hasta: string | null; activa: boolean; prioridad: number;
   creada_por: string | null; created_at: string; updated_at: string;
 }
+export type TutoriaDb = {
+  id: string; usuario_id: string; nombre: string; materias: string[]; modalidad: 'virtual' | 'presencial' | 'ambas'; whatsapp: string; descripcion: string;
+  consentimiento_en: string; pausada: boolean; moderacion: 'pendiente' | 'aprobada' | 'quitada'; motivo_quitada: string | null; created_at: string; updated_at: string;
+}
+export type TutoriaBloqueoDb = { id: string; usuario_id: string; tutor_id: string; created_at: string }
+export type TutoriaParaModerar = {
+  id: string; nombre: string; materias: string[]; modalidad: TutoriaDb['modalidad']; whatsapp: string; descripcion: string; moderacion: TutoriaDb['moderacion'];
+  pausada: boolean; created_at: string; reportes: number; motivos: string[]; detalles: string[];
+}
 export type DispositivoDb = { token: string; usuario_id: string; plataforma: string | null; updated_at: string }
 
 export type Database = {
@@ -247,6 +256,8 @@ export type Database = {
       notificaciones: Tabla<NotificacionDb, 'id' | 'tipo' | 'ruta' | 'aviso_id' | 'evento_id' | 'usuario_id' | 'carrera_id' | 'plan_id' | 'programada_para' | 'estado' | 'enviada_en' | 'destinatarios' | 'creada_por' | 'created_at'>;
       tramites: Tabla<TramiteDb, 'id' | 'clave' | 'categoria' | 'descripcion' | 'pasos' | 'requisitos' | 'costo' | 'donde' | 'plazo' | 'contacto' | 'modalidad' | 'formulario_url' | 'fuente_url' | 'orden' | 'publicado' | 'updated_at'>;
       homologaciones: Tabla<HomologacionDb, 'id' | 'clave' | 'nivel_origen' | 'nivel_destino' | 'nota' | 'fuente' | 'publicado' | 'orden' | 'updated_at'>;
+      tutorias: Tabla<TutoriaDb, 'id' | 'usuario_id' | 'descripcion' | 'consentimiento_en' | 'pausada' | 'moderacion' | 'motivo_quitada' | 'created_at' | 'updated_at'>;
+      tutorias_bloqueos: Tabla<TutoriaBloqueoDb, 'id' | 'usuario_id' | 'created_at'>;
       sugerencias: Tabla<SugerenciaDb, 'id' | 'usuario_id' | 'categoria' | 'estado' | 'respuesta' | 'created_at'>;
       encuestas: Tabla<EncuestaDb, 'id' | 'abierta' | 'cierra_en' | 'created_at' | 'resultados_publicos'>;
       opciones_encuesta: Tabla<OpcionEncuestaDb, 'id' | 'orden'>;
@@ -262,9 +273,16 @@ export type Database = {
       ventanas: Tabla<VentanaDb, 'id' | 'cuerpo' | 'imagen_url' | 'icono' | 'boton_texto' | 'boton_destino' | 'color' | 'forma' | 'alineacion' | 'donde' | 'frecuencia' | 'cerrable' | 'carrera_id' | 'desde' | 'hasta' | 'activa' | 'prioridad' | 'creada_por' | 'created_at' | 'updated_at'>;
     };
     Views: {
+      tutorias_publicas: { Row: { id: string; nombre: string; materias: string[]; modalidad: TutoriaDb['modalidad']; whatsapp: string; descripcion: string; created_at: string; es_mia: boolean }; Relationships: [] };
       resultados_encuesta: { Row: { encuesta_id: string; opcion_id: string; texto: string; votos: number }; Relationships: [] };
     };
     Functions: {
+      reportar_tutoria: { Args: { p_tutoria: string; p_motivo: string; p_detalle?: string | null }; Returns: undefined };
+      bloquear_tutor: { Args: { p_tutoria: string }; Returns: undefined };
+      tutores_bloqueados: { Args: Record<string, never>; Returns: { id: string; nombre: string }[] };
+      tutorias_para_moderar: { Args: { p_filtro?: string }; Returns: TutoriaParaModerar[] };
+      moderar_tutoria: { Args: { p_tutoria: string; p_decision: string; p_motivo?: string | null }; Returns: undefined };
+      tutorias_por_revisar: { Args: Record<string, never>; Returns: number };
       asistente_resumen: { Args: Record<string, never>; Returns: unknown };
       votar: { Args: { p_encuesta: string; p_opcion: string }; Returns: undefined };
       recursar_materia: { Args: { p_materia: string }; Returns: undefined };

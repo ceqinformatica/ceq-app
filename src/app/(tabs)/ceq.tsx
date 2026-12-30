@@ -27,6 +27,7 @@ const SERVICIOS = [
   { id: 'asistente', icono: 'sparkles-outline', titulo: 'Preguntale a Curie', detalle: 'El asistente: reglamentos, trámites, homologaciones y tu agenda, con la fuente', ruta: '/asistente' },
   { id: 'finales_fechas', icono: 'school-outline', titulo: 'Fechas de finales', detalle: 'Cuándo rendís cada materia, según el horario oficial', ruta: '/finales-fechas' },
   { id: 'homologaciones', icono: 'swap-horizontal-outline', titulo: 'Materias homologables', detalle: 'Homologación entre planes y convalidación de otra facultad', ruta: '/homologaciones' },
+  { id: 'tutorias', icono: 'school-outline', titulo: 'Tutorías', detalle: 'Buscá clases particulares o ofrecé las tuyas', ruta: '/tutorias' },
   { id: 'calendario', icono: 'calendar-outline', titulo: 'Calendario académico', detalle: 'Inscripciones, finales, aranceles y feriados de la FCQ', ruta: '/calendario' },
 ] as const satisfies readonly { id: IdFuncion; icono: ComponentProps<typeof Fila>['icono']; titulo: string; detalle: string; ruta: string }[];
 

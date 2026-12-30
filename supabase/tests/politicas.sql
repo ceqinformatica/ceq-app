@@ -2265,6 +2265,96 @@ select pg_temp.debe_ser('sin nadie usándola, la carrera entera se borra', pg_te
 reset role;
 delete from public.socios where id = '70000000-0000-0000-0000-00000000caf5';
 
+-- Tutorías ------------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000007a1', 'tuti1@ejemplo.com', '{"full_name":"Tuti Uno"}'),
+  ('00000000-0000-0000-0000-0000000007a2', 'tuti2@ejemplo.com', '{"full_name":"Tuti Dos"}'),
+  ('00000000-0000-0000-0000-0000000007a3', 'tuti3@ejemplo.com', '{"full_name":"Tuti Tres"}'),
+  ('00000000-0000-0000-0000-0000000007a4', 'tuti4@ejemplo.com', '{"full_name":"Tuti Cuatro"}');
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee la vista de tutorías', 'select * from public.tutorias_publicas');
+select pg_temp.debe_fallar('anon no lee tutorías', 'select * from public.tutorias');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a1');
+select pg_temp.debe_fallar('materia de una letra', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['a'], 'virtual', '595981123456')$$);
+select pg_temp.debe_fallar('más de 8 materias', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['m1','m2','m3','m4','m5','m6','m7','m8','m9'], 'virtual', '595981123456')$$);
+select pg_temp.debe_fallar('whatsapp que no es celular paraguayo', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['Física I'], 'virtual', '5952123456')$$);
+select pg_temp.debe_fallar('modalidad rara', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['Física I'], 'por carta', '595981123456')$$);
+-- Intenta saltearse la moderación: la base la ignora.
+insert into public.tutorias (nombre, materias, modalidad, whatsapp, descripcion, moderacion, pausada)
+  values ('  Tuti Uno ', array['Física I', ' física  i ', 'Cálculo'], 'virtual', '595981123456', 'Clases por videollamada', 'quitada', true);
+select pg_temp.debe_ser('la publicación sale directo y se limpia', (select count(*) from public.tutorias where moderacion = 'aprobada' and not pausada and nombre = 'Tuti Uno' and cardinality(materias) = 2), 1);
+select pg_temp.debe_fallar('una sola publicación por persona', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['Química'], 'virtual', '595981123456')$$);
+update public.tutorias set moderacion = 'quitada', motivo_quitada = 'hackeo' where usuario_id = auth.uid();
+select pg_temp.debe_ser('nadie se cambia su propia moderación', (select count(*) from public.tutorias where moderacion = 'aprobada' and motivo_quitada is null), 1);
+select pg_temp.debe_ser('veo la mía en la vista, marcada como mía', (select count(*) from public.tutorias_publicas where es_mia), 1);
+reset role;
+
+select pg_temp.como('00000000-0000-0000-0000-0000000007a2');
+select pg_temp.debe_ser('otra persona ve la publicación en la vista', (select count(*) from public.tutorias_publicas where nombre = 'Tuti Uno' and not es_mia), 1);
+select pg_temp.debe_ser('pero no lee la tabla (ahí está el id de la persona)', (select count(*) from public.tutorias), 0);
+select pg_temp.debe_ser('no puede cambiar la ajena', pg_temp.filas($q$update public.tutorias set nombre = 'Hackeada'$q$), 0);
+select pg_temp.debe_ser('no puede borrar la ajena', pg_temp.filas($q$delete from public.tutorias$q$), 0);
+select pg_temp.debe_ser('la tabla de reportes está vacía para ella', (select count(*) from public.tutorias_reportes), 0);
+select pg_temp.debe_fallar('no inserta reportes a mano', $$insert into public.tutorias_reportes (tutoria_id, motivo) select id, 'spam' from public.tutorias_publicas$$);
+select pg_temp.debe_fallar('no inserta bloqueos a mano', $$insert into public.tutorias_bloqueos (tutor_id) values ('00000000-0000-0000-0000-0000000007a1')$$);
+select pg_temp.debe_fallar('motivo de reporte inventado', $$select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'porque sí')$$);
+select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'datos_falsos', 'No es de la facultad');
+select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'datos_falsos');
+reset role;
+select pg_temp.debe_ser('reportar dos veces cuenta una sola', (select count(*) from public.tutorias_reportes), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000007a1');
+select pg_temp.debe_fallar('no se reporta la propia publicación', $$select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'spam')$$);
+select pg_temp.debe_fallar('no se bloquea a sí mismo', $$select public.bloquear_tutor((select id from public.tutorias_publicas limit 1))$$);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a3');
+select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'spam');
+select pg_temp.debe_ser('con 2 reportes sigue visible', (select count(*) from public.tutorias_publicas), 1);
+select pg_temp.debe_fallar('quien no es del CEQ no ve la lista de moderación', $$select * from public.tutorias_para_moderar()$$);
+select pg_temp.debe_fallar('quien no es del CEQ no modera', $$select public.moderar_tutoria((select id from public.tutorias_publicas limit 1), 'quitar')$$);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a4');
+select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'ofensivo');
+select pg_temp.debe_ser('con 3 reportes se esconde sola', (select count(*) from public.tutorias_publicas), 0);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el CEQ ve la publicación escondida con sus 3 reportes', (select count(*) from public.tutorias_para_moderar('revisar') where reportes = 3 and moderacion = 'pendiente'), 1);
+select pg_temp.debe_ser('y le llega el aviso', public.tutorias_por_revisar(), 1);
+select public.moderar_tutoria((select id from public.tutorias_para_moderar('revisar') limit 1), 'aprobar');
+select pg_temp.debe_ser('al mantenerla se cierran los reportes', (select count(*) from public.tutorias_reportes where not resuelto), 0);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a2');
+select pg_temp.debe_ser('vuelve a verse', (select count(*) from public.tutorias_publicas), 1);
+-- Bloquear
+select public.bloquear_tutor((select id from public.tutorias_publicas limit 1));
+select pg_temp.debe_ser('quien bloquea ya no la ve', (select count(*) from public.tutorias_publicas), 0);
+select pg_temp.debe_ser('y ve a quién bloqueó', (select count(*) from public.tutores_bloqueados() where nombre = 'Tuti Uno'), 1);
+select pg_temp.debe_ser('puede desbloquear', pg_temp.filas($q$delete from public.tutorias_bloqueos$q$), 1);
+select pg_temp.debe_ser('y vuelve a verla', (select count(*) from public.tutorias_publicas), 1);
+reset role;
+-- El CEQ la saca y la dueña no la puede editar
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.moderar_tutoria((select id from public.tutorias_para_moderar('publicadas') limit 1), 'quitar', 'No cumple');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a1');
+select pg_temp.debe_fallar('una publicación quitada no se edita', $$update public.tutorias set descripcion = 'otra' where usuario_id = auth.uid()$$);
+select pg_temp.debe_ser('veo el motivo de la baja', (select count(*) from public.tutorias where moderacion = 'quitada' and motivo_quitada = 'No cumple'), 1);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a2');
+select pg_temp.debe_ser('nadie más la ve quitada', (select count(*) from public.tutorias_publicas), 0);
+reset role;
+-- Pausa propia y borrado de cuenta
+update public.tutorias set moderacion = 'aprobada' where usuario_id = '00000000-0000-0000-0000-0000000007a1';
+select pg_temp.como('00000000-0000-0000-0000-0000000007a1');
+update public.tutorias set pausada = true where usuario_id = auth.uid();
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a2');
+select pg_temp.debe_ser('en pausa no se ve', (select count(*) from public.tutorias_publicas), 0);
+reset role;
+delete from auth.users where id = '00000000-0000-0000-0000-0000000007a1';
+select pg_temp.debe_ser('al eliminar la cuenta se borra la publicación y sus reportes', (select count(*) from public.tutorias) + (select count(*) from public.tutorias_reportes), 0);
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000007a2', '00000000-0000-0000-0000-0000000007a3', '00000000-0000-0000-0000-0000000007a4');
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

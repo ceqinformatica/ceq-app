@@ -21,6 +21,7 @@ const GRUPOS: { titulo: string; filas: Entrada[] }[] = [
       { icono: 'megaphone-outline', titulo: 'Avisos', ruta: '/admin/avisos', detalle: () => 'Publicar, programar y editar comunicados', palabras: 'comunicados noticias fotos' },
       { icono: 'notifications-outline', titulo: 'Notificaciones', ruta: '/admin/notificaciones', detalle: () => 'Mensajes al celular, ahora o programados' },
       { icono: 'albums-outline', titulo: 'Ventanas flotantes', ruta: '/admin/ventanas', detalle: (d) => (d?.pendientes?.ventanas_activas ? `${d.pendientes.ventanas_activas} visibles ahora` : 'Carteles que aparecen al abrir la app') },
+      { icono: 'school-outline', titulo: 'Tutorías', ruta: '/admin/tutorias', detalle: () => 'Reportes y publicaciones de clases particulares', palabras: 'clases particulares reportes bloquear tutores' },
       { icono: 'stats-chart-outline', titulo: 'Encuestas', ruta: '/admin/encuestas', detalle: () => 'Anónimas, con resultados visibles o privados' },
       { icono: 'chatbubbles-outline', titulo: 'Sugerencias', ruta: '/admin/sugerencias', detalle: (d) => (d?.sugerencias_nuevas ? `${d.sugerencias_nuevas} sin leer` : 'Leer y responder lo que mandan los estudiantes') },
     ],

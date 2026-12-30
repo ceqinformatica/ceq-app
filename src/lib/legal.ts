@@ -84,8 +84,8 @@ const CEQ_COMPLETO =
 
 export const PRIVACIDAD: DocumentoLegal = {
   titulo: 'Política de privacidad',
-  version: '1.6',
-  actualizado: '25 de diciembre de 2026',
+  version: '1.7',
+  actualizado: '30 de diciembre de 2026',
   revisado: false,
   intro:
     `La presente Política de Privacidad (en adelante, la «Política») informa de qué manera el ${CEQ_COMPLETO} trata los datos personales de quienes utilizan Portal FCQ (en adelante, la «App»), su aplicación para ayudar a los estudiantes a organizar su vida académica: malla de la carrera, cálculo de firma, notas, horario, calendario, carnet de socio y comunicados del CEQ. Los términos con mayúscula inicial tienen el significado que les asignan los Términos y Condiciones.`,
@@ -116,6 +116,7 @@ export const PRIVACIDAD: DocumentoLegal = {
             { titulo: 'Extracto de notas', texto: 'si el Usuario importa su extracto de notas, el archivo se lee una sola vez en su celular para cargar sus materias y no se guarda.' },
             { titulo: 'Notificaciones', texto: 'si el Usuario las activa, un identificador de su celular para enviarle avisos y recordatorios. Este identificador se borra al cerrar sesión o al eliminar la cuenta, salvo una copia en el registro de envíos recientes, que se borra automáticamente a los dos (2) días.' },
             { titulo: 'Consultas al asistente de reglamentos', texto: 'la pregunta que el Usuario escribe se envía, sin su nombre, a un servicio externo de inteligencia artificial para redactar la respuesta, junto con la pregunta anterior si repregunta, con el nombre de su carrera y de su plan y con los últimos mensajes de la conversación (hasta cuatro: sus preguntas y las respuestas del asistente que no usaron sus datos académicos) para entender a qué se refiere; cuando la pregunta es sobre su situación académica, también un resumen de su carrera, su plan y sus materias con su estado y sus notas, sin nombre, cédula ni correo; el CEQ no guarda ni la pregunta ni el resumen en sus servidores, salvo lo que el Usuario envíe al reportar una respuesta; la conversación con el asistente (preguntas, respuestas y las fuentes que se muestran, hasta los últimos 40 mensajes) queda solo en el celular del Usuario, salvo lo que envíe al reportar una respuesta, separada por cuenta, y se borra con el botón de la papelera del chat, al cerrar sesión o al eliminar la cuenta; el CEQ solo registra la cuenta y la hora de cada consulta, para limitar cuántas se pueden hacer por día, y lo borra a los noventa (90) días.' },
+            { titulo: 'Tutorías', texto: 'si el Usuario ofrece clases particulares, el nombre que escribe, las materias que enseña, la modalidad, su número de WhatsApp y una descripción. Todos los usuarios de la App ven esos datos y pueden compartirlos, y el Usuario los publica solo después de aceptarlo expresamente. Puede editar, pausar o borrar su publicación en cualquier momento. Quien busca tutor no deja ningún dato en la App: el mensaje de WhatsApp se arma en su celular. Si el Usuario reporta una publicación, se guardan el motivo y el texto que escriba, que ve solo el CEQ; si bloquea a alguien, se guarda quién bloqueó a quién, para no mostrarle sus publicaciones. Los reportes y bloqueos que hizo el Usuario se borran al eliminar su cuenta.' },
             { titulo: 'Sugerencias, reportes y encuestas', texto: 'el texto de las sugerencias que envíe el Usuario y su voto en las encuestas; y, si el Usuario reporta una respuesta del asistente Curie, el motivo, su comentario, la pregunta y la respuesta, que la App le muestra antes de enviarlos. Si la respuesta usó sus datos académicos, el texto de esa respuesta no se envía. La pregunta y el comentario se envían tal como los escribió el Usuario, por lo que no debe incluir en ellos sus notas ni otros datos personales.' },
           ],
         },
@@ -163,7 +164,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       bloques: [
         { tipo: 'apartado', texto: 'El Usuario puede eliminar su cuenta en cualquier momento desde la App, con los siguientes pasos:' },
         { tipo: 'pasos', items: ['Ingresar a Perfil.', 'Desplazarse hasta el final.', 'Tocar «Eliminar mi cuenta».'] },
-        { tipo: 'apartado', texto: 'Al eliminar la cuenta se borran de la App, en forma definitiva para el Usuario, el perfil, las materias, notas, evaluaciones, finales, horario, agenda y recordatorios del Usuario, y los celulares registrados para notificaciones.' },
+        { tipo: 'apartado', texto: 'Al eliminar la cuenta se borran de la App, en forma definitiva para el Usuario, el perfil, las materias, notas, evaluaciones, finales, horario, agenda y recordatorios del Usuario, su publicación de tutorías, y los celulares registrados para notificaciones.' },
         { tipo: 'apartado', texto: 'Antes de eliminar la cuenta, la App borra desde el celular del Usuario las fotos de carnet que haya subido. Si ese borrado falla (por ejemplo, por falta de conexión), la cuenta no se elimina y la App lo informa; en tal caso, el Usuario puede intentarlo de nuevo o solicitar la eliminación por correo electrónico.' },
         { tipo: 'apartado', texto: 'El registro de los últimos envíos de notificaciones conserva una copia del identificador del celular por un plazo máximo de dos (2) días, vencido el cual se borra automáticamente.' },
         { tipo: 'apartado', texto: 'Se conservan las sugerencias y los reportes enviados, con su texto, ya sin vinculación con la cuenta, y los votos, sin vinculación con ninguna persona.' },
@@ -224,8 +225,8 @@ export const PRIVACIDAD: DocumentoLegal = {
 
 export const TERMINOS: DocumentoLegal = {
   titulo: 'Términos y condiciones',
-  version: '1.0',
-  actualizado: '18 de diciembre de 2026',
+  version: '1.1',
+  actualizado: '30 de diciembre de 2026',
   revisado: false,
   intro:
     `Los presentes Términos y Condiciones de Uso (en adelante, los «Términos») regulan el uso de Portal FCQ, la aplicación del ${CEQ_COMPLETO}, y establecen lo que el Usuario puede esperar de ella.`,
@@ -269,6 +270,14 @@ export const TERMINOS: DocumentoLegal = {
         { tipo: 'apartado', texto: 'El Usuario debe utilizar sus datos reales y tener una sola cuenta por persona.' },
         { tipo: 'apartado', texto: 'La cuenta es personal: el Usuario no debe compartirla y debe cuidar su contraseña y su PIN.' },
         { tipo: 'apartado', texto: 'El Usuario puede eliminar su cuenta en cualquier momento desde Perfil.' },
+      ],
+    },
+    {
+      titulo: 'Tutorías entre estudiantes',
+      bloques: [
+        { tipo: 'apartado', texto: 'La App permite que los estudiantes ofrezcan y busquen clases particulares. El CEQ solo facilita el contacto: no organiza, controla ni garantiza las clases, su calidad ni su precio, que se acuerdan directamente entre las personas.' },
+        { tipo: 'apartado', texto: 'Quien ofrece clases debe publicar datos verdaderos y es responsable de lo que publica. No se pueden publicar contenidos ofensivos, engañosos o publicitarios.' },
+        { tipo: 'apartado', texto: 'Cualquier Usuario puede reportar o bloquear una publicación. El CEQ puede sacar las publicaciones que incumplan estos Términos.' },
       ],
     },
     {

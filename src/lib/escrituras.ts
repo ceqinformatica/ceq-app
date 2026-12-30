@@ -13,6 +13,9 @@
  * llama la app.
  */
 export const RPC_QUE_GUARDAN: ReadonlySet<string> = new Set([
+  'bloquear_tutor',
+  'moderar_tutoria',
+  'reportar_tutoria',
   'aprobar_solicitud_carnet',
   'borrar_final',
   'borrar_historial_notificaciones',
@@ -58,6 +61,9 @@ export const RPC_SIN_CAMBIOS_VISIBLES: ReadonlySet<string> = new Set([
   // Se llama al abrir la app y en Perfil: anota el celular, no datos que se ven.
   'registrar_dispositivo',
   'resumen_admin',
+  'tutores_bloqueados',
+  'tutorias_para_moderar',
+  'tutorias_por_revisar',
   // Anota la consulta en el registro de verificaciones, que no se muestra.
   'carnet_vale_hasta',
   'verificar_carnet',
