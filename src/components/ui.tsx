@@ -116,7 +116,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
     opacity: recogido.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 0, 0] }),
     transform: [{ translateY: recogido.interpolate({ inputRange: [0, 1], outputRange: [0, 72] }) }],
   } : null;
-  const suelo = useRef<View>(null);
+  const suelo = useRef<ComponentRef<typeof View>>(null);
   // Se funde como una sola imagen: si no, a través de cada tarjeta semitransparente se le ve la sombra.
   const contenido = (
     <Animated.View ref={suelo} needsOffscreenAlphaCompositing={!!seRecoge} style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre, seRecoge]}>
@@ -503,10 +503,21 @@ export function BotonIcono({ icono, etiqueta, onPress, claro, plano, tamano = 22
 
 /** Botón flotante para agregar. */
 export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: NombreIcono; etiqueta: string; onPress: () => void }) {
+  return (
+    <LugarFlotante>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}>
+        <Ionicons name={icono} size={22} color={colores.blanco} />
+        <Text style={s.flotanteTexto}>{etiqueta}</Text>
+      </Pressable>
+    </LugarFlotante>
+  );
+}
+
+/** Dónde va un botón flotante. Al cambiar de pestaña se achica y vuelve con un rebote chico, como el ícono del acceso. */
+export function LugarFlotante({ children }: { children: ReactNode }) {
   const huecoBarra = useHuecoBarraPestanas();
   const fuera = useContext(Fuera);
   return (
-    // Al cambiar de pestaña se achica y vuelve con un rebote chico, como el ícono del acceso.
     <Animated.View
       needsOffscreenAlphaCompositing={!!fuera}
       style={[s.flotanteLugar, huecoBarra > 0 && { bottom: huecoBarra }, fuera && {
@@ -514,10 +525,7 @@ export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: No
         transform: [{ scale: fuera.interpolate({ inputRange: [0, 0.2, 1], outputRange: [1, 1.06, 0.6] }) }],
       }]}
     >
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}>
-        <Ionicons name={icono} size={22} color={colores.blanco} />
-        <Text style={s.flotanteTexto}>{etiqueta}</Text>
-      </Pressable>
+      {children}
     </Animated.View>
   );
 }

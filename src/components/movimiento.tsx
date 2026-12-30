@@ -89,7 +89,8 @@ export function useParte() {
     // La altura en la pantalla y no dentro de su fila: si no, una tarjeta metida en otra caja se encimaba con el título de arriba.
     onLayout: (e: LayoutChangeEvent) => {
       const piso = suelo?.current;
-      if (piso) e.currentTarget.measureLayout(piso, (_x, y) => recorrido.setValue(recorridoDeParte(y)));
+      const esta = e.currentTarget as unknown as ComponentRef<typeof View>;
+      if (piso) esta.measureLayout(piso, (_x: number, y: number) => recorrido.setValue(recorridoDeParte(y)));
       else recorrido.setValue(recorridoDeParte(e.nativeEvent.layout.y));
     },
     transform: [

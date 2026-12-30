@@ -10,10 +10,9 @@ import { pedirPermisoAlActivar, type EstadoRegistro } from '../../lib/notificaci
 import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
-import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useDisposicion } from '../../components/disposicion';
 import { FilaClase } from '../../components/fila-clase';
-import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
+import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, LugarFlotante, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
 import { vibrar } from '../../components/movimiento';
 import { useSesion } from '../../context/SesionProvider';
 import {
@@ -59,7 +58,6 @@ export default function Agenda() {
   // Feriados y asuetos del calendario académico. Es un extra: si no carga, la agenda se ve igual que siempre.
   const { datos: calendario } = usarDatos(cargarCalendario, [], { cache: 'calendario' });
   const [vista, setVista] = useState<'horario' | 'fechas'>('horario');
-  const huecoBarra = useHuecoBarraPestanas();
   const [dia, setDia] = useState(diaSemanaHoy());
   // El domingo solo se muestra si hay alguna clase ese día; si no, la vista diaria arranca el lunes.
   const hayDomingo = !!datos?.horario.some((h) => h.dia_semana === 7);
@@ -368,16 +366,17 @@ export default function Agenda() {
         <View style={{ height: 64 }} />
       </Pantalla>
 
-      <Pressable
-        onPress={() => (vista === 'horario' ? setNuevaClase(true) : setNuevoEvento(true))}
-        accessibilityRole="button"
-        accessibilityLabel={vista === 'horario' ? 'Agregar clase' : 'Agregar fecha'}
-        // Por encima de la cápsula de pestañas.
-        style={({ pressed }) => [s.flotante, huecoBarra > 0 && { bottom: huecoBarra }, pressed && { backgroundColor: fondos.marinoProfundo }]}
-      >
-        <Ionicons name="add" size={22} color={colores.blanco} />
-        <Text style={s.flotanteTexto}>{vista === 'horario' ? 'Clase' : 'Fecha'}</Text>
-      </Pressable>
+      <LugarFlotante>
+        <Pressable
+          onPress={() => (vista === 'horario' ? setNuevaClase(true) : setNuevoEvento(true))}
+          accessibilityRole="button"
+          accessibilityLabel={vista === 'horario' ? 'Agregar clase' : 'Agregar fecha'}
+          style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}
+        >
+          <Ionicons name="add" size={22} color={colores.blanco} />
+          <Text style={s.flotanteTexto}>{vista === 'horario' ? 'Clase' : 'Fecha'}</Text>
+        </Pressable>
+      </LugarFlotante>
 
       <FormClase
         visible={nuevaClase || editando != null}
