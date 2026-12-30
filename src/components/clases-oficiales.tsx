@@ -6,7 +6,7 @@ import { crearClases, DIAS, hora, type Agenda } from '../datos/agenda';
 import { horarioOficialDe, PERIODO_HORARIOS_FCQ } from '../datos/horario-oficial';
 import { cargarHorarioClasesPublicado, urlPdfHorarioClases } from '../datos/horarios-clases';
 import { clasesDeMisMaterias, seccionSugerida } from '../lib/clases-oficiales';
-import { abrirArchivoPdf } from '../lib/abrir-pdf';
+import { abrirArchivoPdf, guardarArchivoPdf } from '../lib/abrir-pdf';
 import { textoError } from '../lib/errores';
 import { infoTipoClase } from '../lib/tipo-clase';
 import type { ClaseOficialDb, HorarioClasesDb } from '../lib/tipos-db';
@@ -65,7 +65,8 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
   // periodo); si no, el enlace fijo de la facultad con su periodo.
   const conPdf = !!oficial?.horario.pdf_path;
   const [abriendoPdf, setAbriendoPdf] = useState(false);
-  const abrirPdf = async () => {
+  const [guardado, setGuardado] = useState(false);
+  const abrirPdf = async (guardar = false) => {
     setErrorPdf(null);
     if (!oficial?.horario.pdf_path) {
       WebBrowser.openBrowserAsync(url);
@@ -76,7 +77,8 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
     try {
       const firmado = await urlPdfHorarioClases(oficial.horario.pdf_path);
       if (!firmado) throw new Error('No se pudo abrir el PDF');
-      await abrirArchivoPdf(firmado, oficial.horario.titulo);
+      if (guardar) setGuardado(await guardarArchivoPdf(firmado, oficial.horario.titulo));
+      else await abrirArchivoPdf(firmado, oficial.horario.titulo);
     } catch (e) {
       setErrorPdf(textoError(e, 'No se pudo abrir el PDF. Probá de nuevo con internet.'));
     } finally {
@@ -99,9 +101,10 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
           icono="document-text-outline"
           titulo={conPdf ? 'PDF original del horario' : deTuCarrera ? 'PDF del horario de tu carrera' : 'Horarios oficiales de la FCQ'}
           detalle={abriendoPdf ? 'Abriendo el PDF…' : conPdf ? `${oficial!.horario.titulo}. El original que subió el CEQ.` : `${PERIODO_HORARIOS_FCQ}. Abrilo y copiá tus clases con el botón Clase.`}
-          onPress={abrirPdf}
-          ultima
+          onPress={() => abrirPdf()}
+          ultima={!conPdf}
         />
+        {conPdf ? <Fila icono="save-outline" titulo="Descargar el PDF" detalle={guardado ? 'Listo: quedó en tu celular.' : 'Para tenerlo guardado en tu celular.'} onPress={() => abrirPdf(true)} ultima /> : null}
         {errorPdf ? <Mensaje tipo="error" texto={errorPdf} /> : null}
       </Tarjeta>
       {oficial ? (

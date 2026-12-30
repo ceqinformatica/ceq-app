@@ -3,8 +3,10 @@ import { abrirArchivoPdf } from '../../lib/abrir-pdf';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../../lib/selector-propio';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo, useState, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
+import { HojaFormato, HojaMateria, itemsDeNombres, itemsDePendientes, ItemsARevisar, ParaMirar, TarjetaFormato, type ItemARevisar } from '../../components/cargar-formato';
+import { CompararPdf } from '../../components/comparar-pdf';
 import { Columnas } from '../../components/disposicion';
 import { CampoFechaHora } from '../../components/fecha';
 import { textoProgreso, useLectorOcr } from '../../components/LectorOcr';
@@ -14,11 +16,16 @@ import { useTema } from '../../context/TemaProvider';
 import { cargarCarreras } from '../../datos/admin';
 import { aniosDePlanes, bytesDeArchivo, fichasDeMaterias, materiasDeCarrera } from '../../datos/finales-oficiales';
 import {
-  actualizarHorarioClases, borrarHorarioClases, cargarHorarioClases, crearHorarioClases, guardarClasesOficiales, ocultarHorarioClases, publicarHorarioClases,
+  actualizarHorarioClases, borrarHorarioClases, cambiarPdfHorarioClases, cargarHorarioClases, crearHorarioClases, guardarClasesOficiales, ocultarHorarioClases, publicarHorarioClases,
   urlPdfHorarioClases, type ClaseEditable,
 } from '../../datos/horarios-clases';
 import { estadoAviso, TEXTO_AVISO } from '../../lib/aviso-publicacion';
+import { clasesDelPdf, compararClases } from '../../lib/comparar-pdf';
 import { textoError } from '../../lib/errores';
+import {
+  carreraDelFormato, carreraEscrita, leerFormatoClases, paraMirarClases, pedidoParaIA, plantilla, revisarClases, tituloDelFormato,
+  type DatosClase, type LecturaFormato, type NombreDesconocido, type Periodo, type RenglonLeido, type RenglonPendiente,
+} from '../../lib/formato-horarios';
 import { leerHorarioClases, NOMBRE_DIA, planesDeHojas, textoNivel, type ParaRevisar } from '../../lib/horario-clases';
 import { detectarCarrera, detectarPlan, normalizar, type FichaMateria } from '../../lib/horario-finales';
 import { confianzaMedia, filasDeOcr, textoDeFilas, type FilaDoc, type Zona } from '../../lib/ocr/documento';
@@ -30,21 +37,37 @@ import { colores, espacio, fondos } from '../../tema';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/horarios-clases'));
 
 /** Clase en edición: la materia puede faltar hasta que el admin la elija. */
-type FilaClase = Omit<ClaseEditable, 'materia'> & { clave: string; materia: string | null; origen?: string; zona?: Zona | null; pagina?: number };
+type FilaClase = Omit<ClaseEditable, 'materia'> & { clave: string; materia: string | null; origen?: string; zona?: Zona | null; pagina?: number;
+  /** `origen` es del texto pegado y no del PDF. */
+  delFormato?: boolean };
+
+/** Lo que quedó por revisar del texto pegado (las clases buenas ya están en la lista). */
+interface FormatoCargado {
+  nombres: NombreDesconocido<DatosClase>[];
+  pendientes: RenglonPendiente<DatosClase>[];
+  sinUsar: string[];
+  periodo: Periodo | null;
+}
+
+const aFila = (r: RenglonLeido<DatosClase>, materia: string): FilaClase => ({
+  clave: nuevaClave(), materia, nivel: r.datos.nivel, seccion: r.datos.seccion, dia_semana: r.datos.dia!, hora_inicio: r.datos.inicio!, hora_fin: r.datos.fin!, aula: r.datos.aula, tipo_clase: r.datos.tipo,
+});
+const CAMPOS = ['materia', 'nivel', 'seccion', 'dia_semana', 'hora_inicio', 'hora_fin', 'aula', 'tipo_clase'] as const;
+const mismaFila = (a: FilaClase, b: FilaClase) => CAMPOS.every((k) => a[k] === b[k]);
 
 let contador = 0;
 const nuevaClave = () => `k${++contador}`;
 
-/** "Horario de clases · 1.er periodo 2027" a partir del encabezado. */
+/** "Horario de clases - 1.er periodo 2027" a partir del encabezado. */
 function tituloDeHorario(texto: string, ahora = new Date()): string {
   const n = normalizar(texto.slice(0, 1500));
   const m = /\b(1|2|primer|segundo)\s*\.?\s*(?:er|do|o)?\.?\s*(periodo|semestre)\s*(?:academico\s*)?(?:de\s*|del\s*)?(20\d\d)?/.exec(n);
   const anio = m?.[3] ?? /\b(20[2-4]\d)\b/.exec(n)?.[1] ?? String(ahora.getFullYear());
   if (m) {
     const num = m[1] === '1' || m[1] === 'primer' ? '1.er' : '2.º';
-    return `Horario de clases · ${num} ${m[2]} ${anio}`;
+    return `Horario de clases - ${num} ${m[2]} ${anio}`;
   }
-  return `Horario de clases · ${anio}`;
+  return `Horario de clases - ${anio}`;
 }
 
 /**
@@ -87,6 +110,24 @@ export default function HorarioClasesAdmin() {
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [cambios, setCambios] = useState(false);
+  // Cargar con el formato de la app (pegado o de un archivo).
+  const [conFormato, setConFormato] = useState(false);
+  const [formato, setFormato] = useState<FormatoCargado | null>(null);
+  const [pegado, setPegado] = useState<string | null>(null);
+  const [eligiendo, setEligiendo] = useState<NombreDesconocido<DatosClase> | null>(null);
+  // Nombres que el admin dejó aunque no estén en la malla, y rarezas a las que dijo "Está bien así".
+  const [aceptados, setAceptados] = useState<Set<string>>(new Set());
+  // Renglón del formato que se está completando en el editor: sale de la lista solo si se guarda.
+  const completando = useRef<{ quitar: () => void } | null>(null);
+  const [errorFichas, setErrorFichas] = useState(false);
+  const [intento, setIntento] = useState(0);
+  // PDF original para comparar: sus renglones (vacío si es escaneado) y las hojas dibujadas.
+  const [docPdf, setDocPdf] = useState<FilaDoc[] | null>(null);
+  const [comparando, setComparando] = useState(false);
+  const [hojas, setHojas] = useState<{ paginas: PaginaVista[]; total: number } | null>(null);
+  const [errorHojas, setErrorHojas] = useState<string | null>(null);
+  const [adjuntando, setAdjuntando] = useState(false);
+  const [confirmarSinPdf, setConfirmarSinPdf] = useState(false);
 
   useEffect(() => {
     cargarCarreras().then(setCarreras).catch(() => {});
@@ -108,10 +149,17 @@ export default function HorarioClasesAdmin() {
   }, [id]);
 
   useEffect(() => {
+    setErrorFichas(false);
+    // Sin las de la carrera anterior: lo pegado se leería con la malla equivocada.
+    setFichas([]);
     if (!carreraId) return setPlanes([]);
-    aniosDePlanes(carreraId).then(setPlanes).catch(() => {});
-    fichasDeMaterias(carreraId).then(setFichas).catch(() => setFichas([]));
-  }, [carreraId]);
+    let activo = true;
+    aniosDePlanes(carreraId).then((p) => activo && setPlanes(p)).catch(() => {});
+    fichasDeMaterias(carreraId).then((f) => activo && setFichas(f)).catch(() => { if (activo) { setFichas([]); setErrorFichas(true); } });
+    return () => {
+      activo = false;
+    };
+  }, [carreraId, intento]);
 
   // PDF con hojas de varios planes: se muestra el plan con más hojas de los que tiene la carrera
   // (un horario por plan, para que cada estudiante vea solo el suyo).
@@ -143,7 +191,7 @@ export default function HorarioClasesAdmin() {
     return () => {
       activo = false;
     };
-  }, [carreraId, plan]);
+  }, [carreraId, plan, intento]);
 
   // Con el documento y las materias se leen las clases (y se vuelven a leer si cambia la carrera o el plan).
   useEffect(() => {
@@ -166,6 +214,7 @@ export default function HorarioClasesAdmin() {
       const bytes = await bytesDeArchivo(a as { uri: string; file?: File });
       await new Promise((ok) => setTimeout(ok, 50));
       let filasDoc = filasDePdfGeneral(bytes);
+      const directo = filasDoc;
       setVistas(null);
       if (!filasDoc.length) {
         setProgreso(textoProgreso(null));
@@ -176,6 +225,9 @@ export default function HorarioClasesAdmin() {
       }
       const texto = textoDeFilas(filasDoc);
       setPdf({ bytes, nombre: a.name ?? 'horario.pdf' });
+      setHojas(null);
+      setDocPdf(directo);
+      setFormato(null);
       setDoc(filasDoc);
       if (!filasDoc.length) {
         setFilas([]);
@@ -200,6 +252,115 @@ export default function HorarioClasesAdmin() {
     }
   };
 
+  /* ---------------- Formato de la app ---------------- */
+
+  const carrera = carreras.find((c) => c.id === carreraId) ?? null;
+  const leerTexto = useCallback(
+    (t: string) => leerFormatoClases(t, { fichas: plan == null ? fichas : fichas.filter((f) => f.plan === plan), planesCarrera: planes, planes: plan == null ? [] : [plan], carreraId, carreras }),
+    [fichas, planes, plan, carreraId, carreras],
+  );
+  /** Abre la hoja con lo pegado; si todavía no hay carrera, la toma del texto. */
+  const abrirTexto = (t: string | null) => {
+    setError(null);
+    const dicha = !carreraId && t ? carreraEscrita(t) : null;
+    const id = dicha ? carreraDelFormato(dicha, carreras) : null;
+    if (id) { setCarreraId(id); setDetectada(false); }
+    setPegado(t ?? plantilla('clases', { carrera: carrera?.nombre ?? null, plan }));
+  };
+  const cargarFormato = (L: LecturaFormato<DatosClase>, modo: 'reemplazar' | 'sumar') => {
+    const base = modo === 'sumar' ? filas : [];
+    const nuevas = L.filas.map((r) => aFila(r, r.datos.materia!)).filter((f) => !base.some((x) => mismaFila(x, f)));
+    setFilas([...base, ...nuevas]);
+    const previo = modo === 'sumar' ? formato : null;
+    setFormato({
+      nombres: [...(previo?.nombres ?? []), ...L.nombres],
+      pendientes: [...(previo?.pendientes ?? []), ...L.pendientes],
+      sinUsar: [...(previo?.sinUsar ?? []), ...L.sinUsar.map((x) => x.texto)],
+      periodo: L.periodo ?? previo?.periodo ?? null,
+    });
+    // Desde acá manda lo pegado: cambiar algo no vuelve a leer el PDF encima.
+    setDoc(null);
+    setVistas(null);
+    if (modo === 'reemplazar') setRevisar([]);
+    if (plan == null && L.plan != null && planes.includes(L.plan)) { setPlan(L.plan); setPlanDetectado(false); }
+    if (!titulo) setTitulo(tituloDelFormato('clases', L.periodo));
+    setPegado(null);
+    setCambios(true);
+    setAviso(null);
+  };
+  const quitarNombre = (n: NombreDesconocido<DatosClase>) => setFormato((v) => (v ? { ...v, nombres: v.nombres.filter((x) => x !== n) } : v));
+  const quitarPendiente = (p: RenglonPendiente<DatosClase>) => setFormato((v) => (v ? { ...v, pendientes: v.pendientes.filter((x) => x !== p) } : v));
+  /** El admin dijo qué materia es (o que el nombre queda como está): entran todos sus renglones. */
+  const resolverNombre = (n: NombreDesconocido<DatosClase>, materia: string) => {
+    setEligiendo(null);
+    if (!materias.includes(materia)) setAceptados((v) => new Set(v).add(materia));
+    setFilas((l) => [...l, ...n.filas.map((r) => aFila(r, materia)).filter((f) => !l.some((x) => mismaFila(x, f)))]);
+    quitarNombre(n);
+    setCambios(true);
+  };
+  const completar = (p: RenglonPendiente<DatosClase>) => {
+    completando.current = { quitar: () => quitarPendiente(p) };
+    const d = p.datos;
+    setEditando({ clave: nuevaClave(), materia: d.materia, nivel: d.nivel, seccion: d.seccion, dia_semana: d.dia ?? 0, hora_inicio: d.inicio ?? '', hora_fin: d.fin ?? '', aula: d.aula, tipo_clase: d.tipo, origen: p.texto, delFormato: true });
+  };
+
+  /* ---------------- PDF original ---------------- */
+
+  /** Elige el PDF sin leerlo: queda para comparar y para que lo descarguen los estudiantes. */
+  const adjuntarPdf = async () => {
+    setError(null);
+    setAviso(null);
+    const r = await conSelectorPropio(() => DocumentPicker.getDocumentAsync({ type: 'application/pdf', copyToCacheDirectory: true, multiple: false }));
+    const a = r.assets?.[0];
+    if (r.canceled || !a) return;
+    if (a.size && a.size > 20 * 1024 * 1024) return setError('El PDF pesa más de 20 MB.');
+    setAdjuntando(true);
+    try {
+      const bytes = await bytesDeArchivo(a as { uri: string; file?: File });
+      if (String.fromCharCode(...bytes.subarray(0, 4)) !== '%PDF') throw new Error('Ese archivo no es un PDF.');
+      if (horario) {
+        const path = await cambiarPdfHorarioClases(horario, horario.carrera_id, bytes);
+        setHorario((h) => (h ? { ...h, pdf_path: path } : h));
+        setAviso(horario.publicado ? 'Listo: los estudiantes ya pueden abrir y descargar este PDF.' : 'PDF guardado con el borrador.');
+      }
+      setPdf({ bytes, nombre: a.name ?? 'horario.pdf' });
+      setHojas(null);
+      setDocPdf(filasDePdfGeneral(bytes));
+      setConfirmarSinPdf(false);
+      setCambios(true);
+    } catch (e) {
+      setError(textoError(e, 'No se pudo adjuntar el PDF.'));
+    } finally {
+      setAdjuntando(false);
+    }
+  };
+  const hayPdf = Boolean(pdf || horario?.pdf_path);
+  const abrirComparacion = async () => {
+    setComparando(true);
+    if (hojas) return;
+    setErrorHojas(null);
+    try {
+      let bytes = pdf?.bytes;
+      if (!bytes) {
+        const url = await urlPdfHorarioClases(horario?.pdf_path ?? null);
+        const r = url ? await fetch(url).catch(() => null) : null;
+        if (!r?.ok) throw new Error('No se pudo bajar el PDF. Probá de nuevo con internet.');
+        bytes = new Uint8Array(await r.arrayBuffer());
+        setDocPdf(filasDePdfGeneral(bytes));
+      }
+      const d = await lector.dibujar(bytes, (p) => setProgreso(textoProgreso(p)));
+      setHojas({ total: d.total, paginas: d.paginas.map((p) => ({ ancho: p.ancho, alto: p.alto, imagen: p.imagen })) });
+    } catch (e) {
+      setErrorHojas(textoError(e, 'No se pudo abrir el PDF.'));
+    } finally {
+      setProgreso(null);
+    }
+  };
+  // Se controla lo pegado y los borradores; lo que se está leyendo del PDF tiene sus propios motivos.
+  const controlar = Boolean(formato || (horario && !horario.publicado));
+  const delPdf = useMemo(() => (controlar && docPdf?.length && fichas.length ? clasesDelPdf(docPdf, { fichas, plan }) : null), [controlar, docPdf, fichas, plan]);
+  const comparacion = useMemo(() => (delPdf ? compararClases(filas, delPdf) : null), [delPdf, filas]);
+
   const sinMateria = filas.filter((f) => !f.materia);
   // Lo que conviene mirar antes de publicar, cada cosa con su motivo.
   const dudosas = useMemo(() => {
@@ -207,12 +368,51 @@ export default function HorarioClasesAdmin() {
     const l: { fila: FilaClase; motivo: string }[] = [];
     for (const f of filas) {
       if (!f.materia) l.push({ fila: f, motivo: 'No reconocimos la materia. Elegila (o borrá la clase).' });
-      else if (materias.length && !enMalla.has(f.materia)) l.push({ fila: f, motivo: `"${f.materia}" no está en la malla de este plan. Elegí la materia correcta, o dejala así si es una optativa.` });
+      else if (materias.length && !enMalla.has(f.materia) && !aceptados.has(f.materia)) l.push({ fila: f, motivo: `"${f.materia}" no está en la malla de este plan. Elegí la materia correcta, o dejala así si es una optativa.` });
     }
     const pag = (x: { fila: FilaClase }) => x.fila.pagina ?? x.fila.zona?.pagina ?? 999;
     return l.sort((a, b) => pag(a) - pag(b));
-  }, [filas, materias]);
-  const totalRevisar = dudosas.length + revisar.length;
+  }, [filas, materias, aceptados]);
+  const rarezas = useMemo(() => {
+    if (!controlar) return [];
+    const l = revisarClases(filas);
+    if (comparacion?.estado === 'ok') for (const [fila, motivo] of comparacion.distintas) l.push({ fila, id: `pdf|${motivo}`, motivo });
+    return l.filter((r) => !aceptados.has(r.id));
+  }, [controlar, filas, comparacion, aceptados]);
+  const claveFalta = (f: { materia: string; dia: number; inicio: string }) => `falta|${f.materia}|${f.dia}|${f.inicio}`;
+  const faltanDelPdf = useMemo(() => (comparacion?.faltan ?? []).filter((f) => !aceptados.has(claveFalta(f))), [comparacion, aceptados]);
+  const paraMirar = useMemo(() => {
+    if (!formato) return [];
+    return [
+      ...(comparacion?.estado === 'otro' ? ['Casi nada de lo cargado coincide con el PDF adjunto. ¿Es el PDF de este horario?'] : []),
+      ...paraMirarClases(filas, fichas, plan),
+      ...(formato.sinUsar.length ? [`Renglones del texto que no son una clase y no se usaron: ${formato.sinUsar.map((x) => `"${x}"`).join(', ')}.`] : []),
+    ];
+  }, [formato, comparacion, filas, fichas, plan]);
+  const aceptar = (id: string) => setAceptados((v) => new Set(v).add(id));
+  const itemsFormato: ItemARevisar[] = [
+    ...itemsDeNombres(formato?.nombres ?? [], { onEs: resolverNombre, onElegir: setEligiendo, onNoVa: (n) => { quitarNombre(n); setCambios(true); } }),
+    ...itemsDePendientes(formato?.pendientes ?? [], { onCompletar: completar, onNoVa: quitarPendiente }),
+    ...faltanDelPdf.map((f): ItemARevisar => ({
+      clave: `x-${claveFalta(f)}`,
+      motivo: `En el PDF figura ${f.materia} el ${NOMBRE_DIA[f.dia].toLowerCase()} de ${f.inicio} a ${f.fin}, y no está cargada.`,
+      acciones: [
+        { texto: 'Agregar', icono: 'add', onPress: () => setEditando({ clave: nuevaClave(), materia: f.materia, nivel: f.nivel, seccion: f.seccion, dia_semana: f.dia, hora_inicio: f.inicio, hora_fin: f.fin, aula: f.aula, tipo_clase: f.tipo }) },
+        { texto: 'No va', icono: 'close', variante: 'fantasma', onPress: () => aceptar(claveFalta(f)) },
+      ],
+    })),
+    ...rarezas.map((r): ItemARevisar => {
+      const f = filas.find((x) => x.clave === r.fila);
+      return {
+        clave: `r-${r.id}`,
+        motivo: r.motivo,
+        contenido: f ? <View style={{ marginLeft: espacio.xl }}><FilaDeClase f={f} ultima onPress={() => setEditando(f)} /></View> : null,
+        acciones: [{ texto: 'Está bien así', icono: 'checkmark', variante: 'suave', onPress: () => aceptar(r.id) }],
+      };
+    }),
+  ];
+  const sinCompletar = (formato?.pendientes.length ?? 0) + (formato?.nombres.reduce((t, n) => t + n.filas.length, 0) ?? 0);
+  const totalRevisar = dudosas.length + revisar.length + itemsFormato.length;
 
   const resolver = (clave: string) => setRevisar((l) => l.filter((x) => x.clave !== clave));
   const completarClase = (r: ParaRevisar & { clave: string }) => {
@@ -231,7 +431,7 @@ export default function HorarioClasesAdmin() {
     for (const f of filas) {
       if (!f.materia) continue;
       const k = `${f.nivel ?? 99}|${f.seccion ?? ''}`;
-      const t = [f.nivel ? textoNivel(f.nivel) : 'Sin nivel', f.seccion ? `sección ${f.seccion}` : ''].filter(Boolean).join(' · ');
+      const t = [f.nivel ? textoNivel(f.nivel) : 'Sin nivel', f.seccion ? `sección ${f.seccion}` : ''].filter(Boolean).join(' - ');
       m.set(k, { titulo: t, filas: [...(m.get(k)?.filas ?? []), f] });
     }
     return [...m.entries()]
@@ -242,6 +442,8 @@ export default function HorarioClasesAdmin() {
   const aplicarEdicion = (f: FilaClase | null) => {
     const original = editando;
     setEditando(null);
+    completando.current?.quitar();
+    completando.current = null;
     if (pendiente.current) {
       const clave = pendiente.current;
       pendiente.current = null;
@@ -262,10 +464,10 @@ export default function HorarioClasesAdmin() {
       return null;
     }
     if (titulo.trim().length < 3) {
-      setError('Poné un título (por ejemplo, "Horario de clases · 1.er periodo 2027").');
+      setError('Poné un título (por ejemplo, "Horario de clases - 1.er periodo 2027").');
       return null;
     }
-    const listas = filas.filter((f): f is FilaClase & { materia: string } => Boolean(f.materia)).map(({ clave: _c, origen: _o, ...c }) => c);
+    const listas = filas.filter((f): f is FilaClase & { materia: string } => Boolean(f.materia)).map(({ clave: _c, origen: _o, delFormato: _d, ...c }) => c);
     if (horario) {
       if (titulo.trim() !== horario.titulo || plan !== horario.plan_anio) await actualizarHorarioClases(horario.id, { titulo, plan_anio: plan });
       await guardarClasesOficiales(horario.id, listas);
@@ -285,6 +487,8 @@ export default function HorarioClasesAdmin() {
     setError(null);
     setAviso(null);
     if (tipo === 'publicar' && !filas.some((f) => f.materia)) return setError('No hay clases con materia para publicar.');
+    if (tipo === 'publicar' && !hayPdf && !confirmarSinPdf) return setConfirmarSinPdf(true);
+    setConfirmarSinPdf(false);
     setGuardando(tipo);
     try {
       if (tipo === 'ocultar') {
@@ -355,13 +559,29 @@ export default function HorarioClasesAdmin() {
 
   const nuevo = !horario;
   // Sin PDF leído también se puede armar el borrador a mano (por ejemplo, si el lector falló).
-  const hayAlgo = Boolean(pdf || horario || manual);
+  const hayAlgo = Boolean(pdf || horario || manual || conFormato);
+
+  const tarjetaFormato = (
+    <TarjetaFormato
+      tipo="clases"
+      abierta={conFormato}
+      leidoMal={Boolean(doc?.length)}
+      sinPedido={!carreraId ? 'Elegí la carrera y el plan, arriba.' : errorFichas ? 'No se pudieron cargar las materias. Revisá la conexión.' : !fichas.length ? 'Cargando las materias…' : plan == null && planes.length > 1 ? 'Elegí el plan, arriba: va un horario por plan.' : null}
+      materias={new Set(fichas.filter((f) => plan == null || f.plan === plan).map((f) => f.nombre)).size}
+      pedido={() => pedidoParaIA('clases', { carrera: carrera?.nombre ?? '', fichas, planes: plan == null ? planes : [plan] })}
+      onAbrir={() => { setConFormato(true); setError(null); }}
+      onVolver={nuevo && !formato ? () => setConFormato(false) : undefined}
+      onTexto={abrirTexto}
+      onError={setError}
+    />
+  );
 
   const datosGenerales = (
     <>
-      {nuevo && (
+      {nuevo && !conFormato && !doc?.length && !leyendo ? tarjetaFormato : null}
+      {nuevo && !conFormato && (
         <Tarjeta variante="celeste">
-          <Text style={s.filaTitulo}>{pdf ? pdf.nombre : '1. Elegí el PDF de una carrera'}</Text>
+          <Text style={s.filaTitulo}>{pdf ? pdf.nombre : 'Que la app lea el PDF'}</Text>
           <Text style={[s.filaDetalle, { marginTop: 2 }]}>
             {leyendo && progreso
               ? `${progreso} La primera vez descarga el lector (unos 8 MB).`
@@ -371,12 +591,12 @@ export default function HorarioClasesAdmin() {
                     ? `Encontramos ${filas.length} clases${totalRevisar ? `, ${totalRevisar} para revisar` : ''}.`
                     : 'Elegí la carrera para reconocer las materias.'
                   : 'Sin texto para leer.'
-                : 'El horario de clases del periodo que publica la facultad. Si está escaneado (con firmas y sellos), lo leemos igual.'}
+                : 'El horario de clases del periodo que publica la facultad. Si está escaneado (con firmas y sellos) puede leerse mal: ahí conviene cargarlo con una IA.'}
           </Text>
           <Boton
             texto={pdf ? 'Elegir otro PDF' : 'Elegir PDF'}
             icono="document-attach-outline"
-            variante={pdf ? 'secundario' : 'primario'}
+            variante="suave"
             compacto
             onPress={elegirPdf}
             cargando={leyendo}
@@ -393,7 +613,7 @@ export default function HorarioClasesAdmin() {
           {nuevo && !carreraId && doc?.length ? <Mensaje tipo="info" texto="No encontramos la carrera en el PDF: elegila para reconocer las materias." /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
             {carreras.map((c) => (
-              <Chip key={c.id} texto={c.sigla ?? c.nombre} elegido={carreraId === c.id} onPress={nuevo ? () => { setCarreraId(c.id); setDetectada(false); } : undefined} />
+              <Chip key={c.id} texto={c.sigla ?? c.nombre} elegido={carreraId === c.id} onPress={nuevo && !(formato && filas.length) ? () => { setCarreraId(c.id); setPlan(conFormato ? null : plan); setDetectada(false); } : undefined} />
             ))}
           </View>
           {carreraId && planes.length > 0 && (
@@ -405,15 +625,31 @@ export default function HorarioClasesAdmin() {
               </View>
             </>
           )}
-          <Campo etiqueta="Título" value={titulo} onChangeText={(t) => { setTitulo(t); setCambios(true); }} maxLength={120} placeholder="Ej.: Horario de clases · 1.er periodo 2027" />
+          {conFormato || (nuevo && doc?.length) ? tarjetaFormato : null}
+          <Campo etiqueta="Título" value={titulo} onChangeText={(t) => { setTitulo(t); setCambios(true); }} maxLength={120} placeholder="Ej.: Horario de clases - 1.er periodo 2027" />
         </>
       )}
+      {hayAlgo && (conFormato || horario || manual) ? (
+        <Tarjeta>
+          <Text style={s.filaTitulo}>PDF original</Text>
+          <Text style={[s.filaDetalle, { marginTop: 2 }]}>
+            {hayPdf
+              ? `${pdf ? pdf.nombre : 'Ya está subido'}. Los estudiantes lo van a poder abrir y descargar.${docPdf?.length ? ' Tiene texto: la app compara sola y marca las diferencias.' : docPdf ? ' Es escaneado: comparalo vos, con los dos a la vista.' : ''}`
+              : 'Subilo también: sirve para comparar y para que los estudiantes lo descarguen.'}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.m }}>
+            {hayPdf && filas.length ? <Boton texto="Comparar" icono="git-compare-outline" compacto onPress={abrirComparacion} /> : null}
+            <Boton texto={hayPdf ? 'Cambiar el PDF' : 'Adjuntar el PDF'} icono="document-attach-outline" variante="secundario" compacto onPress={adjuntarPdf} cargando={adjuntando} />
+          </View>
+        </Tarjeta>
+      ) : null}
       {horario && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
           {horario.publicado ? <Insignia texto="Publicado" icono="eye-outline" /> : <Insignia texto="Borrador" icono="create-outline" color={colores.gris} fondo={fondos.grisFondo} />}
           {horario.pdf_path ? (
             <Boton texto="Ver PDF" icono="open-outline" variante="suave" compacto cargando={abriendoPdf} onPress={verPdf} estilo={{ marginTop: 0 }} />
           ) : null}
+          {!conFormato ? <Boton texto="Volver a cargar con el formato" icono="clipboard-outline" variante="suave" compacto onPress={() => setConFormato(true)} estilo={{ marginTop: 0 }} /> : null}
         </View>
       )}
       <Mensaje tipo="info" texto={aviso} />
@@ -432,8 +668,9 @@ export default function HorarioClasesAdmin() {
           ultima
         />
       </Tarjeta>
+      {confirmarSinPdf ? <Mensaje texto="Falta el PDF original: sin él los estudiantes no van a poder descargarlo ni comprobar los horarios. Adjuntalo, o tocá de nuevo para publicar igual." /> : null}
       {!horario?.publicado && (
-        <Boton texto="Publicar" icono="send" onPress={() => accion('publicar')} cargando={guardando === 'publicar'} deshabilitado={Boolean(guardando)} estilo={{ marginBottom: espacio.m }} />
+        <Boton texto={confirmarSinPdf ? 'Publicar sin el PDF' : 'Publicar'} icono="send" onPress={() => accion('publicar')} cargando={guardando === 'publicar'} deshabilitado={Boolean(guardando)} estilo={{ marginBottom: espacio.m }} />
       )}
       <Boton
         texto={horario?.publicado ? 'Guardar cambios' : 'Guardar borrador'}
@@ -447,6 +684,7 @@ export default function HorarioClasesAdmin() {
       {horario?.publicado && (
         <Boton texto="Ocultar a los estudiantes" icono="eye-off-outline" variante="fantasma" onPress={() => accion('ocultar')} cargando={guardando === 'ocultar'} deshabilitado={Boolean(guardando)} />
       )}
+      {sinCompletar > 0 && <Mensaje tipo="info" texto={`${sinCompletar === 1 ? 'Queda 1 renglón sin resolver: no se guarda ni se publica' : `Quedan ${sinCompletar} renglones sin resolver: no se guardan ni se publican`}. Buscá "Para revisar".`} />}
       {sinMateria.length > 0 && <Mensaje tipo="info" texto={`Las ${sinMateria.length} clases sin materia no se guardan: elegí la materia o borralas.`} />}
       {horario && (
         <>
@@ -462,16 +700,18 @@ export default function HorarioClasesAdmin() {
       <Seccion accion={{ texto: 'Agregar', onPress: agregarAMano }}>{filas.length ? `${filas.length} clases` : 'Clases'}</Seccion>
       {!filas.length && (
         <Tarjeta>
-          <Text style={s.filaDetalle}>Todavía no hay clases. Cargalas a mano con "Agregar".</Text>
+          <Text style={s.filaDetalle}>{conFormato ? 'Todavía no hay clases. Pegá el resultado de la IA, o cargalas de a una con "Agregar".' : 'Todavía no hay clases. Cargalas a mano con "Agregar".'}</Text>
         </Tarjeta>
       )}
+      {formato && filas.length ? <ParaMirar textos={paraMirar} /> : null}
       {totalRevisar > 0 && (
         <>
           <Text style={[s.etiqueta, { color: colores.rojo }]}>Para revisar ({totalRevisar})</Text>
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
-            {vistas ? 'Lo que no pudimos leer bien, con el pedazo del PDF marcado en rojo.' : 'Lo que no pudimos leer bien.'}
+            {formato || !(dudosas.length + revisar.length) ? 'Lo que falta, no se entiende o no coincide.' : vistas ? 'Lo que no pudimos leer bien, con el pedazo del PDF marcado en rojo.' : 'Lo que no pudimos leer bien.'}
           </Text>
           <Tarjeta estilo={{ paddingVertical: espacio.xs, borderWidth: 1, borderColor: colores.rojo }}>
+            <ItemsARevisar items={itemsFormato} cierra={!dudosas.length && !revisar.length} />
             {dudosas.map(({ fila, motivo }, i) => (
               <ItemRevision key={fila.clave} motivo={motivo} pagina={fila.pagina ?? fila.zona?.pagina} ultima={i === dudosas.length - 1 && !revisar.length}>
                 <FilaDeClase f={fila} ultima onPress={() => setEditando(fila)} mostrarOrigen={!vistas} />
@@ -520,20 +760,53 @@ export default function HorarioClasesAdmin() {
     <Pantalla>
       <BarraSuperior titulo={nuevo ? 'Subir horario de clases' : 'Horario de clases'} onVolver={volver} />
       <Columnas proporcion={1} izquierda={<>{datosGenerales}{acciones}</>} derecha={<>{lista}</>} />
-      <EditorClase fila={editando} materias={materias} vistas={vistas} onListo={aplicarEdicion} onCerrar={() => { pendiente.current = null; setEditando(null); }} />
+      <HojaFormato
+        visible={pegado != null}
+        tipo="clases"
+        inicial={pegado ?? ''}
+        plantilla={plantilla('clases', { carrera: carrera?.nombre ?? null, plan })}
+        leer={leerTexto}
+        hay={filas.length}
+        esperando={!carreraId ? 'El texto no dice la carrera: elegila para reconocer las materias.' : errorFichas ? 'No se pudieron cargar las materias. Revisá la conexión.' : !fichas.length ? 'Cargando las materias…' : null}
+        onReintentar={errorFichas ? () => setIntento((n) => n + 1) : undefined}
+        onCargar={cargarFormato}
+        onCerrar={() => setPegado(null)}
+      >
+        {!carreraId ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
+            {carreras.map((c) => <Chip key={c.id} texto={c.sigla ?? c.nombre} onPress={() => setCarreraId(c.id)} />)}
+          </View>
+        ) : null}
+      </HojaFormato>
+      <HojaMateria escrito={eligiendo?.escrito ?? null} materias={materias} onElegir={(m) => eligiendo && resolverNombre(eligiendo, m)} onCerrar={() => setEligiendo(null)} />
+      <CompararPdf
+        visible={comparando}
+        paginas={hojas?.paginas ?? null}
+        total={hojas?.total ?? 0}
+        progreso={progreso}
+        error={errorHojas}
+        filas={filas.filter((f) => f.materia).map((f) => ({ clave: f.clave, grupo: f.nivel ? textoNivel(f.nivel) : 'Sin nivel', titulo: f.materia!, detalle: detalleClase(f), marcada: rarezas.some((r) => r.fila === f.clave) }))}
+        resumen={comparacion?.estado === 'ok' ? (comparacion.distintas.size + faltanDelPdf.length ? `La app comparó sola: ${comparacion.iguales} coinciden, ${comparacion.distintas.size} no y ${faltanDelPdf.length} del PDF no están.` : 'La app comparó sola y todo coincide con el PDF.') : null}
+        onFila={(k) => setEditando(filas.find((f) => f.clave === k) ?? null)}
+        onReintentar={abrirComparacion}
+        onCerrar={() => setComparando(false)}
+      />
+      <EditorClase fila={editando} materias={materias} vistas={vistas} onListo={aplicarEdicion} onCerrar={() => { pendiente.current = null; completando.current = null; setEditando(null); }} />
       {lector.vista}
     </Pantalla>
   );
 }
 
+/** "Lunes - 07:30 a 09:30 - Teoría - Aula 12". */
+const detalleClase = (f: FilaClase) => [NOMBRE_DIA[f.dia_semana], `${f.hora_inicio} a ${f.hora_fin}`, infoTipoClase(f.tipo_clase)?.texto ?? '', f.aula ?? ''].filter(Boolean).join(' - ');
+
 function FilaDeClase({ f, ultima, onPress, mostrarOrigen }: { f: FilaClase; ultima: boolean; onPress: () => void; mostrarOrigen?: boolean }) {
-  const tipo = infoTipoClase(f.tipo_clase);
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Editar ${f.materia ?? 'clase'} ${NOMBRE_DIA[f.dia_semana]}`} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s + 2, borderBottomWidth: ultima ? 0 : 1, borderBottomColor: colores.linea, opacity: pressed ? 0.6 : 1 })}>
       <View style={{ flex: 1, minWidth: 0 }}>
         {f.materia ? <Text style={[s.filaTitulo, { fontSize: 15 }]} numberOfLines={1}>{f.materia}</Text> : null}
         <Text style={s.filaDetalle}>
-          <Text style={{ color: colores.texto }}>{NOMBRE_DIA[f.dia_semana]}</Text> · {f.hora_inicio} a {f.hora_fin}{tipo ? ` · ${tipo.texto}` : ''}{f.aula ? ` · ${f.aula}` : ''}
+          <Text style={{ color: colores.texto }}>{NOMBRE_DIA[f.dia_semana]}</Text>{detalleClase(f).slice(NOMBRE_DIA[f.dia_semana].length)}
         </Text>
         {mostrarOrigen && f.origen ? <Text style={[s.filaDetalle, { fontSize: 12, marginTop: 2 }]} numberOfLines={2}>"{f.origen}"</Text> : null}
       </View>
@@ -579,6 +852,7 @@ function EditorClase({ fila, materias, vistas, onListo, onCerrar }: { fila: Fila
   const listo = () => {
     if (!fila) return;
     if (!materia) return setError('Elegí la materia.');
+    if (!dia) return setError('Elegí el día.');
     if (!/^\d{2}:\d{2}$/.test(inicio) || !/^\d{2}:\d{2}$/.test(fin)) return setError('Elegí la hora de inicio y de fin.');
     if (fin <= inicio) return setError('La clase tiene que terminar después de empezar.');
     onListo({ ...fila, materia, nivel, seccion: seccion.trim() || null, dia_semana: dia, hora_inicio: inicio, hora_fin: fin, aula: aula.trim() || null, tipo_clase: tipo });
@@ -589,7 +863,7 @@ function EditorClase({ fila, materias, vistas, onListo, onCerrar }: { fila: Fila
       {fila?.zona && vistas?.[fila.zona.pagina]?.imagen ? (
         <RecorteOcr key={fila.clave} paginas={vistas} zona={fila.zona} titulo={`Así está en el PDF (página ${fila.zona.pagina + 1})`} />
       ) : fila?.origen ? (
-        <Mensaje tipo="info" texto={`En el PDF: "${fila.origen}"`} />
+        <Mensaje tipo="info" texto={`${fila.delFormato ? 'En el texto' : 'En el PDF'}: "${fila.origen}"`} />
       ) : null}
       <Text style={s.etiqueta}>Materia</Text>
       {materia ? (

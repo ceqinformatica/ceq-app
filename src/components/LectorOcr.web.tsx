@@ -6,7 +6,12 @@ import { atender, ESPERA_MAXIMA_MS, type MensajeOcr, type Pedido, type ProgresoO
 export { textoProgreso, type ProgresoOcr } from './lector-ocr/comun';
 
 /** Igual que en el celular, pero con un iframe invisible en vez de una WebView. */
-export function useLectorOcr(): { leer: (bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => Promise<PaginaOcr[]>; vista: ReactElement | null } {
+export function useLectorOcr(): {
+  leer: (bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => Promise<PaginaOcr[]>;
+  /** Solo la imagen de cada hoja, sin OCR. `total` son las hojas del PDF. */
+  dibujar: (bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => Promise<{ paginas: PaginaOcr[]; total: number }>;
+  vista: ReactElement | null;
+} {
   const [activo, setActivo] = useState(0);
   const marco = useRef<HTMLIFrameElement | null>(null);
   const pedido = useRef<Pedido | null>(null);
@@ -35,7 +40,7 @@ export function useLectorOcr(): { leer: (bytes: Uint8Array, progreso?: (p: Progr
       const p = pedido.current;
       if (!m || !p) return;
       if (m.tipo === 'lista') {
-        marco.current.contentWindow?.postMessage({ ocrCeqApp: { tipo: 'bytes', bytes: p.bytes } }, '*');
+        marco.current.contentWindow?.postMessage({ ocrCeqApp: { tipo: 'bytes', bytes: p.bytes, dibujar: p.dibujar } }, '*');
         return;
       }
       if (atender(m, p, rearmar)) terminar();
@@ -44,20 +49,22 @@ export function useLectorOcr(): { leer: (bytes: Uint8Array, progreso?: (p: Progr
     return () => window.removeEventListener('message', oir);
   }, [rearmar, terminar]);
 
-  const leer = useCallback(
-    (bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) =>
-      new Promise<PaginaOcr[]>((ok, mal) => {
+  const pedir = useCallback(
+    (bytes: Uint8Array, dibujar: boolean, progreso?: (p: ProgresoOcr) => void) =>
+      new Promise<{ paginas: PaginaOcr[]; total: number }>((ok, mal) => {
         const anterior = pedido.current;
         if (anterior) {
           if (anterior.reloj) clearTimeout(anterior.reloj);
           anterior.mal(new Error('Se empezó a leer otro PDF.'));
         }
-        pedido.current = { bytes, ok, mal, progreso };
+        pedido.current = { bytes, dibujar, ok: (paginas, total) => ok({ paginas, total }), mal, progreso };
         rearmar();
         setActivo((n) => n + 1);
       }),
     [rearmar],
   );
+  const leer = useCallback((bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => pedir(bytes, false, progreso).then((r) => r.paginas), [pedir]);
+  const dibujar = useCallback((bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => pedir(bytes, true, progreso), [pedir]);
 
   const vista = activo
     ? createElement('iframe', {
@@ -72,5 +79,5 @@ export function useLectorOcr(): { leer: (bytes: Uint8Array, progreso?: (p: Progr
       })
     : null;
 
-  return { leer, vista };
+  return { leer, dibujar, vista };
 }

@@ -30,7 +30,12 @@ const TROZO = 512 * 1024;
  * dibujar (es una WebView invisible que solo existe mientras lee), y
  * `leer`, que devuelve las palabras de cada página.
  */
-export function useLectorOcr(): { leer: (bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => Promise<PaginaOcr[]>; vista: ReactElement | null } {
+export function useLectorOcr(): {
+  leer: (bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => Promise<PaginaOcr[]>;
+  /** Solo la imagen de cada hoja, sin OCR. `total` son las hojas del PDF. */
+  dibujar: (bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => Promise<{ paginas: PaginaOcr[]; total: number }>;
+  vista: ReactElement | null;
+} {
   const [activo, setActivo] = useState(0);
   const ref = useRef<WebView>(null);
   const pedido = useRef<Pedido | null>(null);
@@ -52,20 +57,22 @@ export function useLectorOcr(): { leer: (bytes: Uint8Array, progreso?: (p: Progr
     }, ESPERA_MAXIMA_MS);
   }, [terminar]);
 
-  const leer = useCallback(
-    (bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) =>
-      new Promise<PaginaOcr[]>((ok, mal) => {
+  const pedir = useCallback(
+    (bytes: Uint8Array, dibujar: boolean, progreso?: (p: ProgresoOcr) => void) =>
+      new Promise<{ paginas: PaginaOcr[]; total: number }>((ok, mal) => {
         const anterior = pedido.current;
         if (anterior) {
           if (anterior.reloj) clearTimeout(anterior.reloj);
           anterior.mal(new Error('Se empezó a leer otro PDF.'));
         }
-        pedido.current = { bytes, ok, mal, progreso };
+        pedido.current = { bytes, dibujar, ok: (paginas, total) => ok({ paginas, total }), mal, progreso };
         rearmar();
         setActivo((n) => n + 1);
       }),
     [rearmar],
   );
+  const leer = useCallback((bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => pedir(bytes, false, progreso).then((r) => r.paginas), [pedir]);
+  const dibujar = useCallback((bytes: Uint8Array, progreso?: (p: ProgresoOcr) => void) => pedir(bytes, true, progreso), [pedir]);
 
   const enviarPdf = () => {
     const p = pedido.current;
@@ -75,7 +82,7 @@ export function useLectorOcr(): { leer: (bytes: Uint8Array, progreso?: (p: Progr
       const m = { tipo: i === 0 ? 'pdf' : 'trozo', base64: b64.slice(i, i + TROZO) };
       ref.current.injectJavaScript(`window.recibirOcr(${JSON.stringify(m)});true;`);
     }
-    ref.current.injectJavaScript(`window.recibirOcr({tipo:'leer'});true;`);
+    ref.current.injectJavaScript(`window.recibirOcr({tipo:'${p.dibujar ? 'dibujar' : 'leer'}'});true;`);
   };
 
   const alMensaje = (e: WebViewMessageEvent) => {
@@ -111,5 +118,5 @@ export function useLectorOcr(): { leer: (bytes: Uint8Array, progreso?: (p: Progr
     />
   ) : null;
 
-  return { leer, vista };
+  return { leer, dibujar, vista };
 }

@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { abrirArchivoPdf } from '../lib/abrir-pdf';
+import { abrirArchivoPdf, guardarArchivoPdf } from '../lib/abrir-pdf';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -55,13 +55,15 @@ export default function FechasDeFinales() {
   };
 
   const [abriendoPdf, setAbriendoPdf] = useState(false);
-  const abrirPdf = async () => {
+  const abrirPdf = async (guardar = false) => {
     if (abriendoPdf) return;
     setAbriendoPdf(true);
     try {
       const url = await urlPdfHorario(horario?.pdf_path ?? null);
       if (!url) throw new Error('No se pudo abrir el PDF. Probá de nuevo con internet.');
-      await abrirArchivoPdf(url, horario?.titulo ?? 'Horario de finales');
+      const nombre = horario?.titulo ?? 'Horario de finales';
+      if (!guardar) await abrirArchivoPdf(url, nombre);
+      else if (await guardarArchivoPdf(url, nombre)) setAviso({ tipo: 'exito', texto: 'Listo: el PDF quedó en tu celular.' });
     } catch (e) {
       setAviso({ tipo: 'error', texto: textoError(e, 'No se pudo abrir el PDF. Probá de nuevo con internet.') });
     } finally {
@@ -90,7 +92,12 @@ export default function FechasDeFinales() {
               <Text style={[s.filaDetalle, { marginTop: 2 }]}>
                 Publicado por el CEQ. Las fechas pueden cambiar: ante cualquier duda, mirá el PDF oficial.
               </Text>
-              {horario.pdf_path ? <Boton texto="Ver PDF oficial" icono="document-text-outline" variante="secundario" compacto cargando={abriendoPdf} onPress={abrirPdf} estilo={{ marginTop: espacio.m, alignSelf: 'flex-start' }} /> : null}
+              {horario.pdf_path ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.m }}>
+                  <Boton texto="Ver PDF oficial" icono="document-text-outline" variante="secundario" compacto cargando={abriendoPdf} onPress={() => abrirPdf()} />
+                  <Boton texto="Descargar" icono="download-outline" variante="secundario" compacto deshabilitado={abriendoPdf} onPress={() => abrirPdf(true)} />
+                </View>
+              ) : null}
             </Tarjeta>
           )}
 

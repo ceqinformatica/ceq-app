@@ -109,6 +109,26 @@ export async function guardarClasesOficiales(horarioId: string, clases: ClaseEdi
   lanzar(error);
 }
 
+/** Pone (o cambia) el PDF original de un horario ya guardado. Devuelve dónde quedó. */
+export async function cambiarPdfHorarioClases(h: Pick<HorarioClasesDb, 'id' | 'pdf_path'>, carreraId: string, pdf: Uint8Array): Promise<string | null> {
+  if (MODO_DEMO) {
+    await esperar(300);
+    return null;
+  }
+  const path = `${carreraId}/${Date.now()}.pdf`;
+  const cuerpo = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
+  const { error } = await supabase.storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false });
+  lanzar(error);
+  const { error: e2 } = await supabase.from('horarios_clases').update({ pdf_path: path }).eq('id', h.id);
+  if (e2) {
+    await supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
+    lanzar(e2);
+  }
+  // El anterior ya no lo nombra nadie. Si no se puede borrar, no pasa nada.
+  if (h.pdf_path) await supabase.storage.from(BUCKET).remove([h.pdf_path]).catch(() => undefined);
+  return path;
+}
+
 export async function actualizarHorarioClases(id: string, cambios: { titulo: string; plan_anio: number | null }) {
   if (MODO_DEMO) {
     db.horariosClases = db.horariosClases.map((h) => (h.id === id ? { ...h, ...cambios } : h));

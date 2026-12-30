@@ -668,7 +668,7 @@ function nombreEntreCodigoYPlan(crudo: string): string | null {
  * rindan en días distintos) y cada tanda es un llamado. Así una fila que el
  * OCR perdió no corre la numeración de las demás.
  */
-function numerarLlamados(filas: FilaFinal[]): FilaFinal[] {
+export function numerarLlamados(filas: FilaFinal[]): FilaFinal[] {
   const porMateria = new Map<string, Set<string>>();
   for (const f of filas) {
     if (!f.materia) continue;
@@ -779,10 +779,10 @@ export function textoAIso(t: string): string | null {
 
 const NOMBRE_MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
-/** Título para el horario: "Anteproyecto de finales · diciembre 2026". */
+/** Título para el horario: "Anteproyecto de finales - diciembre 2026". */
 export function tituloSugerido(texto: string, ahora = new Date()): string {
   const n = normalizar(texto.slice(0, 1500));
   const m = /\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\s+(?:de\s+)?(20\d\d)\b/.exec(n);
   const periodo = m ? `${m[1] === 'setiembre' ? 'septiembre' : m[1]} ${m[2]}` : `${NOMBRE_MES[ahora.getMonth()]} ${ahora.getFullYear()}`;
-  return `${/anteproyecto/.test(n) ? 'Anteproyecto de finales' : 'Horario de finales'} · ${periodo}`;
+  return `${/anteproyecto/.test(n) ? 'Anteproyecto de finales' : 'Horario de finales'} - ${periodo}`;
 }

@@ -196,7 +196,7 @@ La app tiene cinco pestañas en una barra flotante en cápsula, más pantallas a
 | Validar carnet | Para `validador` y `admin`: escanea el QR y muestra si el socio está vigente |
 | Perfil | Datos, cambiar carrera o plan, PIN y huella, glosario, recorrido de bienvenida, escribir al CEQ, cerrar sesión, eliminar la cuenta |
 | Acceso | Entrar con Google, Microsoft o correo; recuperar PIN y contraseña por enlace del correo |
-| Panel (`admin/`) | Avisos y notificaciones push, ventanas flotantes, encuestas, sugerencias, socios y solicitudes de carnet, estudiantes y roles, carreras, planes, materias, reglamento editable, calendario, horarios de clases y de finales (subiendo el PDF oficial, con OCR), trámites, asistente de reglamentos (documentos, topes y apagado) y textos de la app |
+| Panel (`admin/`) | Avisos y notificaciones push, ventanas flotantes, encuestas, sugerencias, socios y solicitudes de carnet, estudiantes y roles, carreras, planes, materias, reglamento editable, calendario, horarios de clases y de finales (con un formato de texto y el PDF oficial al lado, o leyendo el PDF con OCR), trámites, asistente de reglamentos (documentos, topes y apagado) y textos de la app |
 
 Otras piezas: recorrido de bienvenida (una vez por cuenta, o a pedido desde Perfil), modo claro y oscuro, widget de Android, y el modo demo para revisar el diseño sin Supabase (nunca entra en las compilaciones de EAS).
 
@@ -248,6 +248,8 @@ Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya rev
 | Entregas con tilde: el botón "Ya lo entregué" está a la vista en Agenda > Fechas. Las hechas quedan en "Entregadas" hasta 30 días después de su fecha, con "Deshacer" hasta el día de la entrega (después no volvería a ninguna lista), y no salen en Inicio, el widget ni los recordatorios | Pedido de Josie (30/12); el día lo pone la base (`eventos.entregado_el`) |
 | "Semana 6 de 15" en Inicio cuenta las semanas del calendario de la facultad. El fin de clases que eligió el estudiante no cambia la cuenta: dice cuándo terminan las suyas y después la tarjeta no se ve. En vacaciones o sin esas fechas no aparece | Pedido de Josie (30/12); `avance-semestre.ts` |
 | Apuntes y enlaces por materia: tocar un enlace lo abre afuera de la app y el lápiz lo edita. Solo https. Hasta 25 por materia y 300 por cuenta. Son privados: ni el panel ni Curie los leen. Una materia con apuntes no se puede borrar del catálogo | Pedido de Josie (30/12); tabla `apuntes_materia` |
+| Horarios de clases y de finales en el panel: el camino principal es un formato de texto fijo (`PORTAL FCQ - FINALES - V1` y `- CLASES - V1`), una fila por renglón y columnas con `\|`. El admin lo escribe o copia un pedido listo para Claude o ChatGPT, y pega la respuesta. `-` es "el documento no lo dice" y `?` "no se lee". La app no le manda nada a ninguna IA, no adivina materias sin preguntar y no publica sola. El lector del PDF (OCR) queda como segunda opción | Pedido de Josie (30/12): el OCR lee mal; `formato-horarios.ts` |
+| Con el formato se sube también el PDF original: se ven los dos juntos para compararlos y los estudiantes lo descargan. Si el PDF tiene texto, la app marca sola lo que no coincide; si es escaneado no acusa errores. Publicar sin el PDF pide confirmarlo | Pedido de Josie (30/12); `comparar-pdf.ts` |
 | Imagen del horario cuadrada (1080 × 1080), no una captura | Para historias y WhatsApp (`imagen-horario.ts`) |
 
 ### Lógica académica
