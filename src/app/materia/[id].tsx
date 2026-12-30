@@ -20,7 +20,7 @@ import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reg
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, aEvaluacion, cargarFirmas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio, leerFirma } from '../../datos/academico';
+import { aAsistencia, aEvaluacion, cargarFirmas, firmaLeida, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio, leerFirma, type DatosFirma } from '../../datos/academico';
 import { asistenciaPosible, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
 import { type SituacionFirma } from '../../lib/volver-a-cursar';
 import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -31,7 +31,7 @@ import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
 import { colores, coloresEstado, espacio, fondos, fuentes, radio, texto } from '../../tema';
 import { Parte, vibrar } from '../../components/movimiento';
-import { Cambia, Despliega, Filas } from '../../components/cambio';
+import { Cambia, Despliega, ESCONDIDO, Filas } from '../../components/cambio';
 import { abrirPantalla, NombreQueLlega, TituloQueLlega, volverA } from '../../components/Transformacion';
 import { useTema } from '../../context/TemaProvider';
 import { esErrorDeRed, textoError } from '../../lib/errores';
@@ -336,6 +336,43 @@ export default function DetalleMateria() {
     let vivo = true;
     const version = versionAsistencia.current;
     setEvaluaciones((e) => (e?.id === id && e.error ? null : e));
+    const mostrar = (f: DatosFirma | undefined) => {
+      setEvaluaciones({ id, lista: f?.evaluacionesDb ?? [], asistencia: f?.asistencia ?? null, asistenciaLab: f?.asistenciaLab ?? null });
+      if (!f) {
+        if (estimar) setFirmaEstimada({ id, valor: null });
+        return;
+      }
+      if (!estimar) return;
+      const regla = reglaDe(malla.reglas, id) ?? REGLA_POR_DEFECTO;
+      // La misma lectura que la lista de Firma, Parciales e Inicio. La asistencia sin marcar se anota al guardar la firma.
+      const { r, alcanza, completa, situacion, paraElRecu, resumen } = leerFirma(f, regla, {
+        tieneLaboratorio: materia?.tiene_laboratorio, estado: malla.estados.get(id)?.estado, semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
+      });
+      const sinMarcar: ('teoria' | 'laboratorio')[] = [];
+      if (asistenciaSinMarcar(aAsistencia(f.asistencia))) sinMarcar.push('teoria');
+      if (tieneLab(f.evaluacionesDb) && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(f.asistenciaLab))) sinMarcar.push('laboratorio');
+      // Laboratorio combinado con la teoría: la calculadora tampoco saca un promedio de firma.
+      if (tieneLab(f.evaluacionesDb) && regla.modoLaboratorio === 'combinado') {
+        setFirmaEstimada({ id, valor: null, situacion, resumen });
+        return;
+      }
+      // Con todo cargado, la firma; si falta algo, el promedio de lo que lleva.
+      // Solo laboratorio (Art. 35): lo que lleva es la nota del laboratorio.
+      const parcial = r.teoria.noAplica ? r.laboratorio?.actual ?? null : promedioGeneralFcq(r.teoria.actual, r.laboratorio?.actual ?? null, regla.pesoLabPromedio);
+      const debajo = [r.teoria, r.laboratorio].filter((c) => c != null && c.actual != null && c.actual < c.minimo) as { minimo: number }[];
+      const aviso = paraElRecu != null
+        ? 'Con los parciales solos no llegás a la firma, pero todavía podés ir al Recu. Fijate en "Parciales y firma".'
+        : r.teoria.imposible || r.laboratorio?.imposible
+        ? 'Con lo que llevás ya no llegás a la firma. Fijate en "Parciales y firma" si te corresponde el Recu o la Regu.'
+        : debajo.length
+          ? `Con lo que llevás todavía no llegás a la firma (${[r.teoria.noAplica ? null : `teoría ${r.teoria.minimo} %`, r.laboratorio ? `laboratorio ${r.laboratorio.minimo} %` : null].filter(Boolean).join(', ')}). El cálculo es para cuando firmes.`
+          : undefined;
+      const prom = promedioFirma(r, { recuperado: f.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
+      setFirmaEstimada({ id, situacion, resumen, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa, puede: alcanza && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => asistenciaPosible(a) && (a == null || !!a.noAplica || a.porcentaje != null)) });
+    };
+    // Lo que otra pantalla ya leyó, si nadie guardó nada desde entonces: se entra con los parciales puestos y no a medias.
+    const leida = evaluaciones?.id === id ? null : firmaLeida(id);
+    if (leida) mostrar(leida);
     cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas })
       .then((firmas) => {
         if (!vivo) return;
@@ -343,39 +380,7 @@ export default function DetalleMateria() {
         // Se guardó asistencia después de pedir esta lectura: ya no es lo último; la relectura diferida trae lo nuevo.
         if (version !== versionAsistencia.current) return;
         setRelecturaPendiente(false);
-        const f = firmas.get(id);
-        setEvaluaciones({ id, lista: f?.evaluacionesDb ?? [], asistencia: f?.asistencia ?? null, asistenciaLab: f?.asistenciaLab ?? null });
-        if (!f) {
-          if (estimar) setFirmaEstimada({ id, valor: null });
-          return;
-        }
-        if (!estimar) return;
-        const regla = reglaDe(malla.reglas, id) ?? REGLA_POR_DEFECTO;
-        // La misma lectura que la lista de Firma, Parciales e Inicio. La asistencia sin marcar se anota al guardar la firma.
-        const { r, alcanza, completa, situacion, paraElRecu, resumen } = leerFirma(f, regla, {
-          tieneLaboratorio: materia?.tiene_laboratorio, estado: malla.estados.get(id)?.estado, semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
-        });
-        const sinMarcar: ('teoria' | 'laboratorio')[] = [];
-        if (asistenciaSinMarcar(aAsistencia(f.asistencia))) sinMarcar.push('teoria');
-        if (tieneLab(f.evaluacionesDb) && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(f.asistenciaLab))) sinMarcar.push('laboratorio');
-        // Laboratorio combinado con la teoría: la calculadora tampoco saca un promedio de firma.
-        if (tieneLab(f.evaluacionesDb) && regla.modoLaboratorio === 'combinado') {
-          setFirmaEstimada({ id, valor: null, situacion, resumen });
-          return;
-        }
-        // Con todo cargado, la firma; si falta algo, el promedio de lo que lleva.
-        // Solo laboratorio (Art. 35): lo que lleva es la nota del laboratorio.
-        const parcial = r.teoria.noAplica ? r.laboratorio?.actual ?? null : promedioGeneralFcq(r.teoria.actual, r.laboratorio?.actual ?? null, regla.pesoLabPromedio);
-        const debajo = [r.teoria, r.laboratorio].filter((c) => c != null && c.actual != null && c.actual < c.minimo) as { minimo: number }[];
-        const aviso = paraElRecu != null
-          ? 'Con los parciales solos no llegás a la firma, pero todavía podés ir al Recu. Fijate en "Parciales y firma".'
-          : r.teoria.imposible || r.laboratorio?.imposible
-          ? 'Con lo que llevás ya no llegás a la firma. Fijate en "Parciales y firma" si te corresponde el Recu o la Regu.'
-          : debajo.length
-            ? `Con lo que llevás todavía no llegás a la firma (${[r.teoria.noAplica ? null : `teoría ${r.teoria.minimo} %`, r.laboratorio ? `laboratorio ${r.laboratorio.minimo} %` : null].filter(Boolean).join(', ')}). El cálculo es para cuando firmes.`
-            : undefined;
-        const prom = promedioFirma(r, { recuperado: f.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
-        setFirmaEstimada({ id, situacion, resumen, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa, puede: alcanza && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => asistenciaPosible(a) && (a == null || !!a.noAplica || a.porcentaje != null)) });
+        mostrar(firmas.get(id));
       })
       .catch((e) => {
         if (!vivo) return;
@@ -883,7 +888,7 @@ export default function DetalleMateria() {
         </>
       )}
 
-      <View style={enFinal ? { display: 'none' } : null}>
+      <View style={enFinal ? ESCONDIDO : null}>
       {/* Pendiente: qué pide y qué habilita, a la vista. */}
       {guardado === 'pendiente' && requisitos}
       {conNotas && (

@@ -85,6 +85,23 @@ export function lugarDelTitulo(ruta: string): LugarDelTitulo {
   return camino === '/perfil' || camino === '/admin' ? 'marca' : 'barra';
 }
 
+/** La materia no crece desde lo tocado: aparece entera, con un fundido corto y una subida mínima (plugins/entrar-materia). */
+export const apareceEntera = (ruta: string) => /^\/?materia\//.test(ruta);
+/** Lo que tarda en aparecer entera (ENTRAR en plugins/entrar-materia). */
+export const DURACION_ENTERA = 260;
+/** Y su curva (ceq_curva_entrar en plugins/entrar-materia). */
+export const CURVA_ENTERA = [0.05, 0.7, 0.1, 1] as const;
+/** Una apertura: qué ruta y cuándo, en ms de un reloj que no retrocede aunque se corrija la hora del celular. */
+export type Apertura = { ruta: string; cuando: number };
+/** ¿Es el segundo toque de un doble toque? Solo si es la misma: entrar, volver y tocar otra enseguida la abre. */
+export const abreDosVeces = (antes: Apertura | null, ahora: Apertura) => antes?.ruta === ahora.ruta && ahora.cuando - antes.cuando < 500;
+
+/** La animación del sistema para una pantalla. La que creció desde lo tocado no lleva otra encima. */
+export function animacionDePantalla(nombre: string, creciendo: boolean, reducido: boolean): 'none' | 'fade' | 'fade_from_bottom' {
+  if (creciendo) return 'none';
+  return apareceEntera(nombre) && !reducido ? 'fade_from_bottom' : 'fade';
+}
+
 /** La marca que lleva en la dirección una pantalla que se abrió creciendo: esa no lleva otra animación. */
 export const DESDE_TOQUE = 'toque';
 export const conMarca = (ruta: string) => `${ruta}${ruta.includes('?') ? '&' : '?'}desde=${DESDE_TOQUE}`;

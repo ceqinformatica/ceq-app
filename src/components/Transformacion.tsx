@@ -3,8 +3,8 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { Animated, BackHandler, Easing, Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  conMarca, DESDE_TOQUE, DURACION_CRECER, DURACION_ENCOGER, DURACION_LLEGAR, DURACION_RECOGER, enLaCaja, ESPERA_ABRIR, lugarDelTitulo, sirveDeOrigen,
-  type Caja, type LugarDelTitulo,
+  abreDosVeces, apareceEntera, conMarca, DESDE_TOQUE, DURACION_CRECER, DURACION_ENCOGER, DURACION_ENTERA, DURACION_LLEGAR, DURACION_RECOGER, enLaCaja, ESPERA_ABRIR, lugarDelTitulo, sirveDeOrigen,
+  type Apertura, type Caja, type LugarDelTitulo,
 } from '../lib/transformacion';
 import { DURACION_PANTALLA } from '../lib/transiciones';
 import { colores, espacio, fondos, fuentes, texto as letra } from '../tema';
@@ -48,9 +48,11 @@ const letraTitulo = (lugar: LugarDelTitulo) => (lugar === 'grande'
 type Origen = Toque & { lugar: LugarDelTitulo; anchoNombre: number };
 const anotarAncho = (de: Origen, ancho: number) => { de.anchoNombre = ancho; };
 type Vuelo = { modo: 'abrir' | 'volver' | 'ir'; de: Origen; fila: Caja | null; nombre: Caja | null; tapada?: boolean; cambiar: () => void };
-type Capa = { volar: (v: Vuelo) => void; llego: () => void; mostrada: () => void; volando: () => boolean; alturaTitulo: (l: LugarDelTitulo) => number; abajo: () => Caja };
+type Capa = { volar: (v: Vuelo) => void; llego: () => void; mostrada: () => void; volando: () => boolean; alturaTitulo: (l: LugarDelTitulo) => number; abajo: () => Caja; frenarToques: () => void };
 
 let capa: Capa | null = null;
+/** La última pantalla que se abrió entera (la materia), y cuándo, con un reloj que no cambia aunque cambie la hora del celular. */
+let ultimaEntera: Apertura | null = null;
 /** De qué salió la pantalla que se está por montar. */
 let pendiente: Origen | null = null;
 /** Lo que hay que hacer en la pantalla nueva cuando la capa se va. */
@@ -75,6 +77,18 @@ const marcada = (ruta: Href) => (typeof ruta === 'string' ? conMarca(ruta) : { .
 export function abrirPantalla(ruta: Href, enLugarDeEsta = false) {
   const toque = toqueActual();
   const ir = enLugarDeEsta ? router.replace : router.push;
+  if (apareceEntera(camino(ruta))) {
+    // Un segundo toque mientras se está abriendo no la abre dos veces.
+    const esta = { ruta: JSON.stringify(ruta), cuando: performance.now() };
+    if (abreDosVeces(ultimaEntera, esta)) return;
+    // Mientras otra se abre, los toques no cuentan; lo que se abre solo (un aviso, Curie), sí.
+    if (toque && (capa?.volando() || midiendo)) return;
+    ultimaEntera = esta;
+    Keyboard.dismiss();
+    capa?.frenarToques();
+    ir(ruta);
+    return;
+  }
   if (!capa || movimientoReducido()) { ir(ruta); return; }
   // Un segundo toque mientras algo ya se está abriendo no abre dos veces.
   if (capa.volando() || midiendo) { if (!toque) ir(ruta); return; }
@@ -293,6 +307,13 @@ export function CapaTransformacion() {
   const { top } = useSafeAreaInsets();
   const { anchoMaximo } = useDisposicion();
   const [vuelo, setVuelo] = useState<Vuelo | null>(null);
+  /** Mientras la materia aparece: el segundo toque de un doble toque no cae sobre algo de ella. */
+  const [frenados, setFrenados] = useState(0);
+  useEffect(() => {
+    if (!frenados) return;
+    const t = setTimeout(() => setFrenados(0), DURACION_ENTERA);
+    return () => clearTimeout(t);
+  }, [frenados]);
   const crecido = useRef(new Animated.Value(0)).current;
   const visto = useRef(new Animated.Value(1)).current;
   /** Lo que mide el nombre con la letra del título: hace falta para dejarlo en el medio de la barra. */
@@ -325,6 +346,7 @@ export function CapaTransformacion() {
       volando: () => e.volando,
       alturaTitulo: (l) => top + (l === 'grande' ? ALTO_BARRA : l === 'marca' ? ALTO_MARCA : ALTO_BARRA / 2),
       abajo: () => ({ x: width * 0.1, y: height - 10, ancho: width * 0.8, alto: 10 }),
+      frenarToques: () => setFrenados((n) => n + 1),
     };
     capa = mia;
     return () => { if (capa === mia) capa = null; };
@@ -411,7 +433,8 @@ export function CapaTransformacion() {
     };
   }, [vuelo, width, height, top, anchoMaximo, crecido, anchoNombre]);
 
-  if (!vuelo) return null;
+  // Sin `collapsable`, Android descarta una vista vacía y los toques pasan de largo.
+  if (!vuelo) return frenados ? <View collapsable={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={StyleSheet.absoluteFill} /> : null;
   // El botón del acceso arranca pintado y con la letra blanca; al volver, lo tocado ya no se pinta.
   const pintado = vuelo.modo !== 'volver' ? crecido.interpolate({ inputRange: [0, 0.2, 0.6], outputRange: [1, 1, 0], extrapolate: 'clamp' }) : null;
   const aparece = crecido.interpolate({ inputRange: [0, 0.05], outputRange: [0, 1], extrapolate: 'clamp' });
