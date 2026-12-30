@@ -14,7 +14,7 @@ await paso('computadora: mantener la sesión', async () => {
   const p = await c.newPage(); await entrar(p, clic); await p.getByRole('checkbox').click(); await foto(p, 'compu-mantener'); await clic(p, 'Entrar'); await p.waitForTimeout(5000); await p.close();
   const n = await c.newPage(); await n.goto(URL_APP); await n.waitForTimeout(3500); if (/Iniciar sesión/.test(await hojear(n))) throw new Error('no se mantuvo');
   // En dos pestañas a la vez: salir en una la cierra en la otra, porque comparten la sesión.
-  const m = await c.newPage(); await m.goto(`${URL_APP}/perfil`); await m.waitForTimeout(3000); await clic(m, 'Cerrar sesión'); await m.waitForTimeout(1000); await m.getByRole('button', { name: 'Cerrar sesión', exact: true }).last().click(); await m.waitForTimeout(3000);
+  const m = await c.newPage(); await m.goto(URL_APP); await m.waitForTimeout(3500); await clic(m, 'Saltar').catch(() => {}); await m.waitForTimeout(1000); await m.goto(`${URL_APP}/perfil`); await m.waitForTimeout(3000); await clic(m, 'Cerrar sesión'); await m.waitForTimeout(1000); await m.getByRole('button', { name: 'Cerrar sesión', exact: true }).last().click(); await m.waitForTimeout(3000);
   anotar('quedó', JSON.stringify(await guardado(m))); await n.reload(); await n.waitForTimeout(3000); if (!/Iniciar sesión/.test(await hojear(n))) throw new Error('la otra sigue abierta');
 });
 await c.close();
@@ -23,7 +23,7 @@ const teclear = async (n) => { for (const d of n) await tocar(p, d); };
 await paso('PIN: crear, recargar, equivocarse, entrar', async () => {
   await entrar(p); await tocar(p, 'Entrar'); await p.waitForTimeout(5000); await tocar(p, 'Saltar').catch(() => {}); await p.goto(`${URL_APP}/pin`); await p.waitForTimeout(2500);
   const listo = async () => { for (const x of await p.getByRole('button', { name: /listo|confirmar|seguir|aceptar|guardar|✓/i }).all()) if (await x.isVisible()) return x.tap(); anotar('botones', JSON.stringify(await p.getByRole('button').evaluateAll((b) => b.map((x) => x.getAttribute('aria-label') ?? x.innerText)))); throw new Error('sin botón'); };
-  await teclear('2468'); await listo(); await p.waitForTimeout(1500); await foto(p, 'pin-repetir'); await teclear('2468'); await listo(); await p.waitForTimeout(2500); await foto(p, 'pin-listo');
+  await teclear('2468'); await listo(); await p.waitForTimeout(1500); await foto(p, 'pin-repetir'); await teclear('2468'); await p.waitForTimeout(2500); await foto(p, 'pin-listo');
   await p.goto(URL_APP); await p.waitForTimeout(3000); await foto(p, 'bloqueo'); anotar(await hojear(p));
   await teclear('1357'); await listo().catch(() => {}); await p.waitForTimeout(1500); await foto(p, 'pin-mal');
   await tocar(p, 'Cerrar sesión'); await p.waitForTimeout(3000); anotar('salir desde el bloqueo', JSON.stringify(await guardado(p)));

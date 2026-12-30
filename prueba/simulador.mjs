@@ -11,7 +11,7 @@ anotar('aparato', d.name, d.so);
 execFileSync('defaults', ['write', 'com.apple.iphonesimulator', 'ConnectHardwareKeyboard', '-bool', 'false']);
 sim('boot', d.udid); sim('bootstatus', d.udid, '-b');
 const foto = (n) => sim('io', d.udid, 'screenshot', `fotos-sim/${n}.png`);
-const abrir = async (ruta, n, espera = 5000) => { sim('openurl', d.udid, `http://localhost:8081${ruta}`); await dormir(espera); foto(n); anotar('foto', n); };
+const abrir = async (ruta, n, espera = 5000) => { for (let i = 0; ; i++) { try { sim('openurl', d.udid, `http://localhost:8081${ruta}`); break; } catch (e) { if (i > 3) throw e; await dormir(5000); } } await dormir(espera); foto(n); anotar('foto', n); };
 sim('status_bar', d.udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100');
 await abrir('/', '01-inicio', 25000); foto('01-inicio-b');
 for (const [r, n] of [['/carrera', 'carrera'], ['/firma', 'firma'], ['/agenda', 'agenda'], ['/ceq', 'mas'], ['/asistente', 'curie'], ['/carnet', 'carnet'], ['/perfil', 'perfil']]) await abrir(r, `02-${n}`);
