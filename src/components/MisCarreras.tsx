@@ -1,7 +1,7 @@
 /**
  * Varias carreras: lista para cambiar de una a otra (perfil) y selector chico de Inicio.
  * Cambiar de carrera solo cambia cuál está a la vista: cada plan guarda sus materias, notas y finales,
- * y los avisos siguen la carrera que está a la vista (ver src/lib/mis-carreras.ts).
+ * y los avisos y recordatorios llegan de todas las carreras de la lista (ver src/lib/mis-carreras.ts).
  */
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
@@ -108,7 +108,7 @@ export function MisCarreras() {
         visible={!!destino}
         icono="swap-horizontal"
         titulo={`¿Ver ${destino?.carreraNombre ?? 'esta carrera'}?`}
-        detalle="Vas a ver sus materias, notas y avisos. Lo de tu otra carrera queda guardado."
+        detalle="Vas a ver sus materias y notas. Lo de tu otra carrera queda guardado, y los avisos y recordatorios te siguen llegando de todas."
         textoBoton="Ver esta carrera"
         cargando={ocupado}
         onCancelar={() => setDestino(null)}
@@ -119,7 +119,7 @@ export function MisCarreras() {
         icono="close-circle-outline"
         tono="peligro"
         titulo={`¿Quitar ${aQuitar?.carreraNombre ?? 'esta carrera'} de tu lista?`}
-        detalle="Lo que cargaste en ella no se borra: si la volvés a agregar, lo vas a ver de nuevo."
+        detalle="Lo que cargaste en ella no se borra: si la volvés a agregar, lo vas a ver de nuevo. Dejás de recibir sus avisos y recordatorios."
         textoBoton="Quitar"
         cargando={ocupado}
         onCancelar={() => setAQuitar(null)}

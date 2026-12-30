@@ -1,8 +1,8 @@
 /**
  * Varias carreras por estudiante (30/12/2026). Funciones puras.
  *
- * El perfil guarda la carrera que se ve AHORA (la activa): los avisos, los recordatorios y las pantallas siguen
- * ese plan. La lista de carreras cargadas está en `carreras_estudiante`; cambiar de carrera es poner una de esa
+ * El perfil guarda la carrera que se ve AHORA (la activa): las pantallas siguen ese plan. Los avisos y recordatorios
+ * llegan de todas las carreras de la lista (migración 20261231060000). La lista de carreras cargadas está en `carreras_estudiante`; cambiar de carrera es poner una de esa
  * lista como la activa. Las materias, notas y finales son de cada plan, así que no se mezclan ni se pierden.
  */
 import { normalizarCi } from './carnet.ts';

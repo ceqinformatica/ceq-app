@@ -2314,6 +2314,17 @@ select pg_temp.debe_ser('Dani no ve el aviso de una carrera que no tiene', (sele
 select pg_temp.como('00000000-0000-0000-0000-0000000c0e01');
 select pg_temp.debe_ser('Eli no ve avisos de carreras que no tiene', (select count(*) from public.avisos where id in ('60000000-0000-0000-0000-0000000c0001', '60000000-0000-0000-0000-0000000c0002', '60000000-0000-0000-0000-0000000c0003')), 0);
 reset role;
+insert into public.ventanas (id, titulo, carrera_id) values ('80000000-0000-0000-0000-0000000c0001', 'Ventana carrera de varias', '10000000-0000-0000-0000-0000000c0001');
+insert into public.dispositivos (token, usuario_id, plataforma) values ('ExponentPushToken[c0d01abcdefgh]', '00000000-0000-0000-0000-0000000c0d01', 'android');
+select pg_temp.como('00000000-0000-0000-0000-0000000c0d01');
+select pg_temp.debe_ser('Dani ve la ventana de la carrera de su lista', (select count(*) from public.ventanas where id = '80000000-0000-0000-0000-0000000c0001'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000c0e01');
+select pg_temp.debe_ser('Eli no ve la ventana de una carrera que no tiene', (select count(*) from public.ventanas where id = '80000000-0000-0000-0000-0000000c0001'), 0);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('el panel cuenta los celulares de quien la tiene en su lista', public.alcance_notificacion('10000000-0000-0000-0000-0000000c0001'), 1);
+reset role;
+delete from public.ventanas where id = '80000000-0000-0000-0000-0000000c0001';
+delete from public.dispositivos where token = 'ExponentPushToken[c0d01abcdefgh]';
 select pg_temp.debe_ser('las notificaciones también miran la lista de carreras',
   (select (position('carreras_estudiante' in pg_get_functiondef('public.procesar_notificaciones()'::regprocedure)) > 0)::int), 1);
 select pg_temp.debe_ser('los recordatorios de clases también miran la lista de carreras',

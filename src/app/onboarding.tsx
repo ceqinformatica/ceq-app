@@ -126,7 +126,7 @@ function Alta() {
             }
             setError(null);
             if (hay) setPaso('otra');
-            else void terminar([e]);
+            else await terminar([e]);
           }}
         />
       )}

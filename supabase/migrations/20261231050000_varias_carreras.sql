@@ -13,8 +13,9 @@ end $control$;
 -- Varias carreras por estudiante (pedido de Josie, 30/12/2026).
 --
 -- perfiles.carrera_id / plan_id / anio_ingreso siguen siendo la carrera que la persona tiene a la vista AHORA:
--- los avisos, los recordatorios y todo lo que ya mira perfiles.plan_id siguen funcionando igual, y nada de una
--- carrera se mezcla con otra. Esta tabla es la lista de las carreras que cargó; cambiar de carrera en la app es
+-- las pantallas y todo lo que ya mira perfiles.plan_id siguen funcionando igual, y nada de una
+-- carrera se mezcla con otra. Los avisos y recordatorios de todas las carreras de la lista los resuelve
+-- 20261231060000_avisos_de_todas_las_carreras. Esta tabla es la lista de las carreras que cargó; cambiar de carrera en la app es
 -- copiar una fila de acá a perfiles. Las materias, notas y finales ya se guardan por materia (y cada materia es de
 -- un plan), así que no se pierden ni se cruzan al cambiar.
 -- Se puede ejecutar más de una vez.

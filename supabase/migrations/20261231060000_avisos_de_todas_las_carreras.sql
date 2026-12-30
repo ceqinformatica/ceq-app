@@ -78,11 +78,16 @@ begin
     nuevo := replace(def,
       'and (n.carrera_id is null or p.carrera_id = n.carrera_id)',
       'and (n.carrera_id is null or p.carrera_id = n.carrera_id or exists (select 1 from public.carreras_estudiante ce where ce.usuario_id = p.id and ce.carrera_id = n.carrera_id))');
-    nuevo := replace(nuevo,
+    -- Las dos condiciones tienen que haber cambiado: con una sola quedaría a medias y no se volvería a corregir.
+    if position('ce.carrera_id = n.carrera_id' in nuevo) = 0 or nuevo = def then
+      raise exception 'procesar_notificaciones cambió y no se pudo adaptar sola: revisar la condición de carrera a mano.';
+    end if;
+    def := nuevo;
+    nuevo := replace(def,
       'and (n.plan_id is null or p.plan_id = n.plan_id)',
       'and (n.plan_id is null or p.plan_id = n.plan_id or exists (select 1 from public.carreras_estudiante ce where ce.usuario_id = p.id and ce.plan_id = n.plan_id))');
-    if position('carreras_estudiante' in nuevo) = 0 or nuevo = def then
-      raise exception 'procesar_notificaciones cambió y no se pudo adaptar sola: revisar la condición de carrera y plan a mano.';
+    if position('ce.plan_id = n.plan_id' in nuevo) = 0 then
+      raise exception 'procesar_notificaciones cambió y no se pudo adaptar sola: revisar la condición de plan a mano.';
     end if;
     execute nuevo;
   end if;
