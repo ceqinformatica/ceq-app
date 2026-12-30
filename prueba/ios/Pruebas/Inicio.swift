@@ -73,7 +73,7 @@ final class Inicio: XCTestCase {
     for t in ["Mi carrera", "Firma", "Agenda", "Más"] { primero(app, [t], 4)?.tap(); sleep(2); foto("app-" + t.replacingOccurrences(of: " ", with: "-")) }
     primero(app, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("app-curie")
     let campo = app.textViews.firstMatch
-    if campo.waitForExistence(timeout: 4) { campo.tap(); sleep(2); foto("app-teclado"); campo.typeText("Hola"); sleep(1); foto("app-escribiendo") }
+    if campo.waitForExistence(timeout: 4) { campo.tap(); sleep(2); foto("app-teclado"); campo.typeText("Hola"); sleep(1); foto("app-escribiendo"); primero(app, ["Done", "Listo"], 6)?.tap(); sleep(3); foto("app-cerrado") }
     try app.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol.txt", atomically: true, encoding: .utf8)
   }
 }
