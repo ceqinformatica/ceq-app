@@ -123,7 +123,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
             valor={f.tieneLab}
             onCambio={(v) => { setLabManual(true); cambiar('tieneLab')(v); }}
             titulo="Tiene laboratorio"
-            detalle="Si lo apagás, la materia no muestra laboratorio ni pide su nota. La resolución de problemas (RP) cuenta como parte de la teoría."
+            detalle="Si lo apagás, la materia no muestra laboratorio ni pide su porcentaje. La resolución de problemas (RP) cuenta como parte de la teoría."
           />
         </Tarjeta>
 
@@ -170,7 +170,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
         </Tarjeta>
         {propia && <FormRegla f={fr} onCambio={setFr} conLab={f.tieneLab} />}
 
-        <Campo etiqueta="Nota (opcional)" value={f.notas} onChangeText={cambiar('notas')} multiline placeholder="Por ejemplo: la cátedra cuenta distinto." ayuda="La puede ver cualquier estudiante: no escribas datos privados." />
+        <Campo etiqueta="Aclaración (opcional)" value={f.notas} onChangeText={cambiar('notas')} multiline placeholder="Por ejemplo: la cátedra cuenta distinto." ayuda="La puede ver cualquier estudiante: no escribas datos privados." />
         <Mensaje texto={msg} />
         <Boton texto="Guardar materia" icono="checkmark" onPress={guardar} cargando={guardando} />
         {materia && (

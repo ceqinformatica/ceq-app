@@ -117,7 +117,7 @@ export default function EditarFecha() {
       </View>
       <Text style={[s.filaDetalle, { marginTop: -espacio.s, marginBottom: espacio.m }]}>Si es un solo día, dejá "Hasta" vacío.</Text>
 
-      <Campo etiqueta="Nota (opcional)" value={detalle} onChangeText={setDetalle} multiline maxLength={500} placeholder="Ej.: Hasta las 18:00. Se hace por el sistema de la facultad." />
+      <Campo etiqueta="Aclaración (opcional)" value={detalle} onChangeText={setDetalle} multiline maxLength={500} placeholder="Ej.: Hasta las 18:00. Se hace por el sistema de la facultad." />
 
       <Mensaje texto={error} />
       <Boton texto={editando ? 'Guardar cambios' : 'Agregar fecha'} icono="checkmark" onPress={guardar} cargando={guardando} />

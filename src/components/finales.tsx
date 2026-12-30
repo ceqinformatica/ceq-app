@@ -494,9 +494,9 @@ function CuantoNecesitas({ firma, estado, aviso, irAParciales, onFirma, onEscrib
     return (
       <Tarjeta>
         <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>¿Cuánto necesitás en el final?</Text>
-        <Text style={[s.filaDetalle, { marginTop: 2 }]}>{irAParciales ? 'Lo calculamos con tus notas o con tu porcentaje de firma.' : 'Escribí con qué porcentaje firmaste y te lo calculamos.'}</Text>
+        <Text style={[s.filaDetalle, { marginTop: 2 }]}>{irAParciales ? 'Lo calculamos con tus parciales o con tu porcentaje de firma.' : 'Escribí con qué porcentaje firmaste y te lo calculamos.'}</Text>
         <View style={{ marginTop: espacio.s }}>
-          {irAParciales && <Enlace icono="document-text-outline" texto="Cargar mis notas" onPress={onFirma} />}
+          {irAParciales && <Enlace icono="document-text-outline" texto="Cargar mis parciales" onPress={onFirma} />}
           <Enlace icono="create-outline" texto={irAParciales ? 'Ya sé mi porcentaje de firma' : 'Cargar mi firma'} onPress={onEscribirFirma} />
         </View>
       </Tarjeta>
@@ -528,7 +528,7 @@ function CuantoNecesitas({ firma, estado, aviso, irAParciales, onFirma, onEscrib
       <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginTop: espacio.m }} />
       <Fila
         titulo={estado === 'lleva' ? 'Con lo que llevás' : 'Tu firma'}
-        detalle={estado === 'guardada' ? undefined : estado === 'lleva' ? 'Cambia con cada nota que cargues' : 'Calculada con tus notas, sin guardar'}
+        detalle={estado === 'guardada' ? undefined : estado === 'lleva' ? 'Cambia con cada parcial que cargues' : 'Calculada con tus parciales, sin guardar'}
         derecha={(
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
             <Text style={{ fontFamily: fuentes.semibold, fontSize: 16, color: colores.marino }}>{pct(firma)}</Text>
@@ -921,7 +921,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
               ) : null}
             </View>
           </View>
-          {rendimiento != null && <Text style={[s.filaDetalle, { marginTop: 4 }]}>Nota final {pct2(rendimiento)} ({ajustes().pesoFirma} % firma + {ajustes().pesoFinal} % final)</Text>}
+          {rendimiento != null && <Text style={[s.filaDetalle, { marginTop: 4 }]}>Porcentaje total {pct2(rendimiento)} ({ajustes().pesoFirma} % firma + {ajustes().pesoFinal} % final)</Text>}
         </View>
       )}
       <Opcion texto="Rendí y espero la nota" elegida={quePaso === 'espera'} onPress={() => setQuePaso('espera')} />
@@ -1123,7 +1123,7 @@ export function TarjetaNotaNecesaria({ firma, estimada, aviso, sinDatos, onGuard
           </Text>
           {aviso && <Mensaje tipo="info" texto={aviso} />}
           <Text style={[s.etiqueta, { marginBottom: espacio.xs }]}>Porcentaje que tenés que sacar en el examen final (sobre 100) para tener cada nota:</Text>
-          <FilaNota nota={1} texto={paraDos == null ? 'Con cualquier nota' : `Menos de ${pct2(paraDos)} en el final`} apagada />
+          <FilaNota nota={1} texto={paraDos == null ? 'Con cualquier porcentaje' : `Menos de ${pct2(paraDos)} en el final`} apagada />
           {tabla.map(({ nota, necesario }) => (
             <FilaNota key={nota} nota={nota} texto={necesario == null ? 'No alcanza' : `${pct2(necesario)} o más en el final`} apagada={necesario == null} />
           ))}

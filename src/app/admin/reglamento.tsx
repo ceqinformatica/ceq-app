@@ -53,10 +53,10 @@ export default function ReglamentoAdmin() {
       </Text>
       <Seccion>Recuperatorio (Art. 46)</Seccion>
       {campo('recuperacionDesde', 'Teoría desde', 'Con la teoría entre este valor y el mínimo se puede rendir el recuperatorio.')}
-      {campo('recuperacionMinimo', 'Nota mínima del recuperatorio', 'Con esta nota o más reemplaza al parcial más bajo.')}
+      {campo('recuperacionMinimo', 'Porcentaje mínimo del recuperatorio', 'Con ese porcentaje o más reemplaza al parcial más bajo.')}
       {campo('pgMinimoRecuperado', 'PG mínimo tras recuperar', 'Después del recuperatorio alcanza con un promedio general de este valor.')}
       <Seccion>Final (Art. 57)</Seccion>
-      {campo('finalMinimo', 'Nota mínima del final', 'Con menos el final es aplazo.')}
+      {campo('finalMinimo', 'Porcentaje mínimo del final', 'Con menos el final es aplazo.')}
       {campo('pesoFirma', 'Peso de la firma', 'Calificación = peso de la firma × PG + peso del final × final.')}
       {campo('pesoFinal', 'Peso del final', 'Los dos pesos tienen que sumar 100.')}
       <Seccion>Escala de notas (Art. 58)</Seccion>

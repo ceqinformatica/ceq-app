@@ -70,7 +70,7 @@ export default function CalculadoraFirma() {
   // Un 4 o un 3 suele ser la nota, no el porcentaje: se pregunta antes de decir que no llega.
   const de1a5 = [
     ...(soloLab ? [] : parcialesTodos.slice(0, casilleros).map((t, i) => ({ nombre: `Parcial ${i + 1}`, valor: leer(t) }))),
-    ...(conLab !== 'no' ? [{ nombre: 'Nota del laboratorio', valor: leer(lab) }] : []),
+    ...(conLab !== 'no' ? [{ nombre: 'Laboratorio', valor: leer(lab) }] : []),
   ].filter((x) => pareceNota1a5(x.valor));
   const claveDe1a5 = de1a5.map((x) => `${x.nombre}=${x.valor}`).join('|');
   const dudosas = claveDe1a5 !== confirmadas ? de1a5 : [];
@@ -87,34 +87,34 @@ export default function CalculadoraFirma() {
   };
   const textoSinLlegar = incumplidos.length
     ? `No llegás en ${incumplidos.map((k) => NOMBRE_REQUISITO[k]).join(' y ')}.${incumplidos.includes('teoria') && !soloLab ? ' Si todavía te queda algún parcial, agregalo y se recalcula.' : ''}`
-    : soloLab ? 'Con esta nota no llegás al mínimo del laboratorio.' : 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.';
+    : soloLab ? 'Con ese porcentaje no llegás al mínimo del laboratorio.' : 'Con estos datos no llegás al mínimo. Si todavía te queda algún parcial, agregalo y se recalcula.';
   // Lo escrito que no es un porcentaje no se cuenta: se avisa en vez de tratarlo como "Sin rendir".
   const malEscritos = [
     ...(soloLab ? [] : parcialesTodos.slice(0, casilleros).map((t, i) => (invalido(t) ? `Parcial ${i + 1}` : null))),
     !soloLab && invalido(asistencia) ? 'Asistencia a teoría' : null,
-    conLab !== 'no' && invalido(lab) ? 'Nota del laboratorio' : null,
+    conLab !== 'no' && invalido(lab) ? 'Laboratorio' : null,
     conLab !== 'no' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null && invalido(asistenciaLab) ? 'Asistencia a laboratorio' : null,
   ].filter((x): x is string => x != null);
   // Con un dato mal escrito el resultado es provisional: no se dice "¡Llegás a la firma!" como si fuera seguro.
   const provisional = hayDatos && (malEscritos.length > 0 || dudosas.length > 0);
   const color = provisional ? colores.gris : llega ? colores.marino : sinLlegar ? colores.rojo : colores.gris;
   const fondo = provisional ? fondos.grisFondo : llega ? fondos.tarjeta : sinLlegar ? fondos.rojoFondo : fondos.grisFondo;
-  const titulo = !hayDatos ? 'Cargá algunas notas' : provisional ? 'Resultado provisional: revisá los datos' : llegaPorNotas && faltaAsis ? 'Llegás por notas: falta tu asistencia' : llega ? '¡Llegás a la firma!' : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
+  const titulo = !hayDatos ? 'Cargá lo que ya rendiste' : provisional ? 'Resultado provisional: revisá los datos' : llegaPorNotas && faltaAsis ? 'Llegás con tus porcentajes: falta tu asistencia' : llega ? '¡Llegás a la firma!' : sinLlegar ? 'No alcanzás la firma' : 'Todavía falta cargar';
   const detalle = !hayDatos
-    ? 'Escribí las notas en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
+    ? 'Escribí cuánto sacaste en porcentaje (0 a 100). Alcanza con los parciales que ya rendiste: los casilleros vacíos no cuentan.'
     : dudosas.length > 0
-      ? 'Acá va el porcentaje de cada nota, de 0 a 100, no la nota del 1 al 5. Corregilo o confirmalo para ver si llegás.'
+      ? 'Acá va el porcentaje, de 0 a 100, no un número del 1 al 5. Corregilo o confirmalo para ver si llegás.'
     : llegaPorNotas && faltaAsis
       ? soloLab
-        ? `Con esta nota firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % de asistencia a laboratorio.`
-        : `Con estas notas firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en laboratorio` : ''}.`
+        ? `Con ese porcentaje firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % de asistencia a laboratorio.`
+        : `Con esos parciales firmarías con ${pct(prom)}, pero falta confirmar la asistencia: necesitás al menos ${REGLA_POR_DEFECTO.minimoAsistencia} %${conLab === 'si' && REGLA_POR_DEFECTO.minimoAsistenciaLab != null ? ` en teoría y ${REGLA_POR_DEFECTO.minimoAsistenciaLab} % en laboratorio` : ''}.`
     : llega
       ? provisional
         ? `Sin contar lo que está mal escrito, firmarías con ${pct(prom)}. Corregilo para ver el resultado real.`
         : `Con lo que cargaste firmás con ${pct(prom)}. Abajo ves cuánto necesitás en el final para cada nota.`
       : (sinLlegar
         ? textoSinLlegar
-        : soloLab ? 'Escribí tu nota de laboratorio para ver el promedio.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
+        : soloLab ? 'Escribí el porcentaje de tu laboratorio para ver el promedio.' : 'Escribí al menos un parcial y completá el laboratorio, si tiene, para ver el promedio.');
 
 
   const setParcial = (i: number, t: string) => setParciales((p) => p.map((x, j) => (j === i ? t : x)));
@@ -146,7 +146,7 @@ export default function CalculadoraFirma() {
           <Segmentado opciones={[{ valor: 'no', texto: 'No tiene' }, { valor: 'si', texto: 'Tiene' }]} valor={conLab} onCambio={setConLab} />
           {conLab !== 'no' && (
             <View style={{ marginTop: espacio.m }}>
-              <Campo etiqueta="Nota del laboratorio (%)" value={lab} onChangeText={setLab} keyboardType="decimal-pad" placeholder="Sin rendir" maxLength={5} />
+              <Campo etiqueta="Laboratorio (%)" value={lab} onChangeText={setLab} keyboardType="decimal-pad" placeholder="Sin rendir" maxLength={5} />
               {REGLA_POR_DEFECTO.minimoAsistenciaLab != null && (
                 <Campo etiqueta="Asistencia a laboratorio (%)" ayuda="Si no la escribís, queda a confirmar." value={asistenciaLab} onChangeText={setAsistenciaLab} keyboardType="decimal-pad" placeholder="Ej. 100" maxLength={5} />
               )}
@@ -156,11 +156,11 @@ export default function CalculadoraFirma() {
 
         <Seccion icono="ribbon-outline">Resultado</Seccion>
         {malEscritos.length > 0 && (
-          <Mensaje texto={`Revisá ${malEscritos.join(', ')}: ${malEscritos.every((m) => m.startsWith('Asistencia')) ? 'la asistencia va' : malEscritos.some((m) => m.startsWith('Asistencia')) ? 'las notas y la asistencia van' : 'las notas van'} de 0 a 100. Mientras tanto ${malEscritos.length === 1 ? 'no se cuenta' : 'no se cuentan'}.`} />
+          <Mensaje texto={`Revisá ${malEscritos.join(', ')}: ${malEscritos.every((m) => m.startsWith('Asistencia')) ? 'la asistencia va' : malEscritos.some((m) => m.startsWith('Asistencia')) ? 'los porcentajes y la asistencia van' : malEscritos.length === 1 ? 'el porcentaje va' : 'los porcentajes van'} de 0 a 100. Mientras tanto ${malEscritos.length === 1 ? 'no se cuenta' : 'no se cuentan'}.`} />
         )}
         {dudosas.length > 0 && (
           <>
-            <Mensaje tipo="info" texto={dudosas.map((x) => `${x.nombre}: ¿sacaste ${pct(x.valor)} o es la nota?`).join(' ')} />
+            <Mensaje tipo="info" texto={dudosas.map((x) => `${x.nombre}: ¿sacaste ${pct(x.valor)} o es un número del 1 al 5?`).join(' ')} />
             <Enlace texto={dudosas.length === 1 ? 'Sí, es el porcentaje' : 'Sí, son porcentajes'} onPress={() => setConfirmadas(claveDe1a5)} />
           </>
         )}

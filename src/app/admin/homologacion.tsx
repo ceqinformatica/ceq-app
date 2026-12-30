@@ -145,7 +145,7 @@ export default function EditarHomologacion() {
       <Campo etiqueta="Aclaración para el estudiante" value={f.nota} onChangeText={cambiar('nota')} maxLength={LIMITE_NOTA_HOMOLOGACION} multiline placeholder="Ej.: Solo si aprobaste también el laboratorio." />
 
       <Seccion>De dónde sale</Seccion>
-      <Campo etiqueta="Fuente" value={f.fuente} onChangeText={cambiar('fuente')} maxLength={200} placeholder={FUENTE_OFICIAL_2008_2018} ayuda="Resolución o nota de Secretaría Académica. Tiene que ser una fuente oficial." />
+      <Campo etiqueta="Fuente" value={f.fuente} onChangeText={cambiar('fuente')} maxLength={200} placeholder={FUENTE_OFICIAL_2008_2018} ayuda="Resolución o carta de Secretaría Académica. Tiene que ser una fuente oficial." />
 
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila

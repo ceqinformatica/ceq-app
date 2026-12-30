@@ -127,7 +127,7 @@ export default function Vetada() {
         icono={pregunta === 'borrar' ? 'trash-outline' : 'log-out-outline'}
         tono={pregunta === 'borrar' ? 'peligro' : 'normal'}
         titulo={pregunta === 'borrar' ? '¿Eliminar tu cuenta?' : '¿Cerrar sesión?'}
-        detalle={pregunta === 'borrar' ? 'Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer. Si volvés a registrarte con el mismo correo, la suspensión sigue hasta la misma fecha.' : 'Para ver la respuesta del CEQ vas a tener que volver a entrar.'}
+        detalle={pregunta === 'borrar' ? 'Se borran tu perfil, tus materias, parciales, notas, finales y agenda. No se puede deshacer. Si volvés a registrarte con el mismo correo, la suspensión sigue hasta la misma fecha.' : 'Para ver la respuesta del CEQ vas a tener que volver a entrar.'}
         textoBoton={pregunta === 'borrar' ? 'Eliminar' : 'Cerrar sesión'}
         cargando={trabajando}
         onCancelar={() => setPregunta(null)}

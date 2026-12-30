@@ -224,15 +224,15 @@ export default function Inicio() {
             {preguntas.map((p, i) => (
               <View key={p.eventoId} style={[{ paddingVertical: espacio.m }, i < preguntas.length - 1 && s.filaLinea]}>
                 <Text style={s.filaTitulo} numberOfLines={2}>{p.titulo} de {p.materia}</Text>
-                <Text style={s.filaDetalle}>Fue {p.hace}. Cargá la nota para que tu firma esté al día.</Text>
+                <Text style={s.filaDetalle}>Fue {p.hace}. Cargá cuánto sacaste para que tu firma esté al día.</Text>
                 <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
                   <Boton
-                    texto="Cargar nota"
+                    texto="Cargar puntaje"
                     icono="create-outline"
                     compacto
                     onPress={() => abrirPantalla({ pathname: '/materia/[id]', params: { id: p.materiaId, nota: p.titulo } })}
                   />
-                  <Boton texto="Ya la cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
+                  <Boton texto="Ya lo cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
                 </View>
               </View>
             ))}

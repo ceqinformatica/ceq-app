@@ -241,7 +241,7 @@ export default function DetalleMateria() {
       // La lista en pantalla puede no estar al día: la copia sale de la base. Si no se puede
       // leer, el cambio no se hace (el formulario queda abierto y el campo conserva lo escrito).
       const f = malla ? await cargarFirmas([id], { materias: malla.materiasDb, reglas: malla.reglas }).then((m) => m.get(id)).catch(() => undefined) : undefined;
-      if (!f) throw new Error('No pudimos leer tus notas para poder deshacer este cambio. Revisá tu conexión y probá de nuevo.');
+      if (!f) throw new Error('No pudimos leer tus parciales para poder deshacer este cambio. Revisá tu conexión y probá de nuevo.');
       setEvaluaciones({ id, lista: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null });
       nueva = { firma: firmaRespaldo, evaluaciones: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null };
     }
@@ -381,7 +381,7 @@ export default function DetalleMateria() {
         // Si ya había notas cargadas de esta materia (una relectura tras guardar o deshacer,
         // por ejemplo sin conexión), se dejan como están: no se desmontan los campos ni se
         // pierde lo escrito. El error con Reintentar es solo para la primera carga.
-        setEvaluaciones((prev) => trasErrorDeLectura(prev, id, (p) => p.lista != null, { id, lista: null, error: textoError(e, 'No pudimos cargar tus evaluaciones.') }, textoError(e, 'No pudimos actualizar tus notas.')));
+        setEvaluaciones((prev) => trasErrorDeLectura(prev, id, (p) => p.lista != null, { id, lista: null, error: textoError(e, 'No pudimos cargar tus evaluaciones.') }, textoError(e, 'No pudimos actualizar tus parciales.')));
         // La firma calculada sí se descarta: con datos que pueden no estar al día no se ofrece guardarla.
         if (estimar) setFirmaEstimada({ id, valor: null, error: true });
       });
@@ -613,19 +613,19 @@ export default function DetalleMateria() {
         titulo: `Tu firma: ${pct(firmaRespaldo)}`,
         barras: [],
         detalle: asistenciaPendiente && esperaDeError ? textoPendiente
-          : !cambioFirma ? (sinRespaldoHoy ? 'Hoy no la respaldan tus notas.' : null)
-          : puedeFirmar ? 'Cambiaste una nota o tu asistencia: podés actualizarla.'
+          : !cambioFirma ? (sinRespaldoHoy ? 'Hoy no la respaldan tus parciales.' : null)
+          : puedeFirmar ? 'Cambiaste un puntaje o tu asistencia: podés actualizarla.'
           : !f ? 'Calculando tu firma con los cambios…'
           : f.faltaAsistencia ? 'Con la asistencia que pusiste no llegás al mínimo.'
-          : f.valor == null || !f.completa ? 'Para actualizarla, cargá todas tus notas.'
-          : 'Con tus notas de hoy no llegás a la firma.',
+          : f.valor == null || !f.completa ? 'Para actualizarla, cargá todo lo que rendiste.'
+          : 'Con tus parciales de hoy no llegás a la firma.',
       }
     : guardado === 'firmada' || guardado === 'aprobada'
-      ? { titulo: guardado === 'firmada' ? 'Ya firmaste esta materia' : 'Ya aprobaste esta materia', barras: f?.resumen?.barras ?? [], detalle: puedeFirmar ? 'Con tus notas ya podés guardar con cuánto firmaste.' : 'Si cargás tus notas, calculamos con cuánto firmaste.' }
+      ? { titulo: guardado === 'firmada' ? 'Ya firmaste esta materia' : 'Ya aprobaste esta materia', barras: f?.resumen?.barras ?? [], detalle: puedeFirmar ? 'Con tus parciales ya podés guardar con cuánto firmaste.' : 'Si cargás tus parciales, calculamos con cuánto firmaste.' }
       : f?.resumen
         // Laboratorio y teoría en una sola nota: la app no saca el porcentaje, así que se marca a mano.
         ? { ...f.resumen, detalle: asistenciaPendiente && esperaDeError ? textoPendiente : f.puede == null && f.resumen.titulo === 'Ya llegás a la firma' ? 'Cuando firmes, cambiá el estado de la materia arriba.' : f.resumen.detalle }
-        : { titulo: firmaEstimada?.id === materia.id && firmaEstimada.error ? 'No pudimos calcular tu firma ahora' : f ? 'Todavía no cargaste notas' : 'Calculando tu firma…', barras: [], detalle: firmaEstimada?.id === materia.id && firmaEstimada.error ? 'Revisá tu conexión y probá de nuevo.' : null };
+        : { titulo: firmaEstimada?.id === materia.id && firmaEstimada.error ? 'No pudimos calcular tu firma ahora' : f ? 'Todavía no cargaste parciales' : 'Calculando tu firma…', barras: [], detalle: firmaEstimada?.id === materia.id && firmaEstimada.error ? 'Revisá tu conexión y probá de nuevo.' : null };
 
   const nombreEstado = claveEstado === 'firmada' ? 'Firmada' : c.nombre;
   const valorALaDerecha = (texto: string) => (
@@ -933,7 +933,7 @@ export default function DetalleMateria() {
                 <Confirmacion
                   visible={confirmarDeshacerCambios}
                   titulo="¿Deshacer los cambios?"
-                  detalle={`Tus notas y tu asistencia vuelven a como estaban cuando guardaste tu firma de ${pct(copiaActual?.firma ?? firmaRespaldo)}.`}
+                  detalle={`Tus parciales y tu asistencia vuelven a como estaban cuando guardaste tu firma de ${pct(copiaActual?.firma ?? firmaRespaldo)}.`}
                   textoBoton="Deshacer"
                   icono="arrow-undo"
                   cargando={deshaciendo}
@@ -977,7 +977,7 @@ export default function DetalleMateria() {
                   const valor = conValor ? pct(Math.round(p * 10) / 10) : 'Cargar';
                   const detalle = [
                     e.componente === 'laboratorio' && !/lab/i.test(e.nombre) ? 'Laboratorio' : null,
-                    conValor ? (e.fecha ? fechaLarga(e.fecha) : null) : e.falto ? 'Faltaste' : 'Todavía sin nota',
+                    conValor ? (e.fecha ? fechaLarga(e.fecha) : null) : e.falto ? 'Faltaste' : 'Sin cargar',
                   ].filter(Boolean).join(' - ');
                   return (
                     <Fila
@@ -986,7 +986,7 @@ export default function DetalleMateria() {
                       titulo={e.nombre}
                       detalle={detalle || undefined}
                       derecha={valorALaDerecha(valor)}
-                      etiqueta={`${e.nombre}. ${detalle ? `${detalle}. ` : ''}${conValor ? `${valor}. Cambiar` : 'Cargar la nota'}`}
+                      etiqueta={`${e.nombre}. ${detalle ? `${detalle}. ` : ''}${conValor ? `${valor}. Cambiar` : 'Cargar el puntaje'}`}
                       onPress={() => setEditando(e)}
                     />
                   );
@@ -995,7 +995,7 @@ export default function DetalleMateria() {
                 {recuRegu === 'regu' && <Fila icono="swap-horizontal-outline" titulo="Regu (regularización)" detalle="Faltar no es un cero. Va en el 1.º o 2.º llamado" derecha={valorALaDerecha('Cargar')} etiqueta="Agregar mi Regu. Faltar a un parcial no es un cero: la Regu va en el primer o segundo llamado" onPress={() => agregar('regularizacion')} />}
                 {recuRegu === 'recu' && <Fila icono="refresh-outline" titulo="Recu (recuperatorio)" detalle="Para llegar a la firma, en el 1.er llamado" derecha={valorALaDerecha('Cargar')} etiqueta="Agregar mi Recu. Con tus parciales no llegás a la firma, pero lo podés rendir en el primer llamado" onPress={() => agregar('recuperatorio')} />}
                 {materia.tiene_laboratorio && !listas.some((e) => e.componente === 'laboratorio') && (
-                  <Fila icono="flask-outline" titulo="Laboratorio" detalle="Todavía sin nota" derecha={valorALaDerecha('Cargar')} etiqueta="Laboratorio. Todavía sin nota. Cargar la nota" onPress={() => agregar('laboratorio')} />
+                  <Fila icono="flask-outline" titulo="Laboratorio" detalle="Sin cargar" derecha={valorALaDerecha('Cargar')} etiqueta="Laboratorio. Sin cargar. Cargar el puntaje" onPress={() => agregar('laboratorio')} />
                 )}
                 {/* Asistencia: una fila que se abre. Queda montada para no perder lo que se está contando. Sin cargar nada se da por cumplido el mínimo. */}
                 {malla && (() => {
@@ -1073,7 +1073,7 @@ export default function DetalleMateria() {
             );
           })()}
           {/* Un solo botón grande: si ya se puede guardar la firma, el principal es ese. */}
-          {listas != null && <Boton texto="Agregar nota" icono="add" variante={botonFirma ? 'secundario' : 'primario'} onPress={() => agregar()} />}
+          {listas != null && <Boton texto="Agregar evaluación" icono="add" variante={botonFirma ? 'secundario' : 'primario'} onPress={() => agregar()} />}
           <FormEvaluacion
             visible={editando != null && !enFinal}
             evaluacion={editando === 'nueva' ? null : editando}
@@ -1111,7 +1111,7 @@ export default function DetalleMateria() {
                 </View>
               </Tarjeta>
             ) : (
-              <Boton texto="Ya tengo la firma (sin cargar notas)" icono="checkmark" variante="fantasma" compacto onPress={() => setConfirmarFirmaManual(true)} estilo={{ alignSelf: 'center', marginTop: espacio.s }} />
+              <Boton texto="Ya tengo la firma (sin cargar parciales)" icono="checkmark" variante="fantasma" compacto onPress={() => setConfirmarFirmaManual(true)} estilo={{ alignSelf: 'center', marginTop: espacio.s }} />
             )
           )}
         </>

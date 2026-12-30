@@ -325,7 +325,7 @@ export default function Perfil() {
         icono="trash-outline"
         tono="peligro"
         titulo="¿Eliminar tu cuenta?"
-        detalle="Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer."
+        detalle="Se borran tu perfil, tus materias, parciales, notas, finales y agenda. No se puede deshacer."
         textoBoton="Eliminar"
         cargando={borrando}
         onCancelar={() => setPreguntaBorrar(false)}

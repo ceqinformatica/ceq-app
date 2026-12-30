@@ -172,8 +172,8 @@ export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaborato
   }
   return avisoFirmaSinRespaldo(f.evaluacionesDb, usaLaboratorio(f.evaluacionesDb, tieneLaboratorio), (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e), bloqueo)
     ?? (bloqueo
-      ? 'Todavía no podés marcarla como firmada: las notas que cargaste no llegan al mínimo para firmar. Revisá que estén bien.'
-      : 'La marcaste como firmada, pero tus notas cargadas no llegan al mínimo para firmar. Mientras tanto figura como cursando: revisá que estén bien.');
+      ? 'Todavía no podés marcarla como firmada: los parciales que cargaste no llegan al mínimo para firmar. Revisá que estén bien.'
+      : 'La marcaste como firmada, pero tus parciales cargados no llegan al mínimo para firmar. Mientras tanto figura como cursando: revisá que estén bien.');
 }
 
 /**

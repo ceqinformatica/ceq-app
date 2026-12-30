@@ -257,7 +257,7 @@ function estadoFicha(a: { firmada: boolean; firmaOk: boolean; semaforo: keyof ty
   return { titulo: 'Vas bien', detalle: a.resumen, color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
 }
 
-function Medidor({ titulo, valor, minimo, marca, vacio = 'Sin nota' }: { titulo: string; valor: number | null; minimo: number; marca?: number; vacio?: string }) {
+function Medidor({ titulo, valor, minimo, marca, vacio = 'Sin cargar' }: { titulo: string; valor: number | null; minimo: number; marca?: number; vacio?: string }) {
   const ok = valor != null && valor >= minimo;
   const color = valor == null ? colores.linea : ok ? colores.marino : colores.alerta;
   return (

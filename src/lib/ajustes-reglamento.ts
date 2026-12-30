@@ -82,8 +82,8 @@ export const formularioDeAjustes = (a: AjustesReglamento): FormularioAjustes => 
 });
 
 const ETIQUETAS: Record<keyof AjustesReglamento, string> = {
-  recuperacionDesde: 'Recuperación: teoría desde', recuperacionMinimo: 'Recuperación: nota mínima', pgMinimoRecuperado: 'PG mínimo tras recuperar',
-  finalMinimo: 'Final: nota mínima', pesoFirma: 'Peso de la firma', pesoFinal: 'Peso del final',
+  recuperacionDesde: 'Recuperación: teoría desde', recuperacionMinimo: 'Recuperación: porcentaje mínimo', pgMinimoRecuperado: 'PG mínimo tras recuperar',
+  finalMinimo: 'Final: porcentaje mínimo', pesoFirma: 'Peso de la firma', pesoFinal: 'Peso del final',
   notaDos: 'Nota 2 desde', notaTres: 'Nota 3 desde', notaCuatro: 'Nota 4 desde', notaCinco: 'Nota 5 desde',
 };
 

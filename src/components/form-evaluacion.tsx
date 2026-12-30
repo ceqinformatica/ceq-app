@@ -299,8 +299,8 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>¿Ya la rendiste?</Text>
       <Segmentado
         opciones={permiteFalte && tipo === 'parcial'
-          ? [{ valor: 'si', texto: 'Sí, tengo la nota' }, { valor: 'no', texto: 'Todavía no' }, { valor: 'falte', texto: 'Falté' }]
-          : [{ valor: 'si', texto: 'Sí, tengo la nota' }, { valor: 'no', texto: 'Todavía no' }]}
+          ? [{ valor: 'si', texto: 'Sí, ya sé cuánto' }, { valor: 'no', texto: 'Todavía no' }, { valor: 'falte', texto: 'Falté' }]
+          : [{ valor: 'si', texto: 'Sí, ya sé cuánto' }, { valor: 'no', texto: 'Todavía no' }]}
         valor={permiteFalte && tipo === 'parcial' ? rendida : rendida === 'falte' ? 'no' : rendida}
         onCambio={setRendida}
       />
@@ -327,11 +327,11 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
           {vistaPrevia != null && Number.isFinite(vistaPrevia) && <Mensaje tipo="info" texto={`Equivale a ${pct(Math.round(vistaPrevia * 10) / 10)}`} />}
         </>
       )}
-      {evaluacion && !esPredefinida(evaluacion) && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => confirmarAccion('¿Eliminar esta evaluación?', 'Se borra la nota cargada. No se puede deshacer.', 'Eliminar', borrar)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
+      {evaluacion && !esPredefinida(evaluacion) && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => confirmarAccion('¿Eliminar esta evaluación?', 'Se borra lo que cargaste. No se puede deshacer.', 'Eliminar', borrar)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
       <Confirmacion
         visible={preguntandoNota}
         titulo={`¿Sacaste ${pct(num(porcentaje))}?`}
-        detalle={`Acá va el porcentaje, de 0 a 100, no la nota del 1 al 5. Si ${porcentaje.trim()} es tu nota, cancelá y cargá tu porcentaje o tus puntos.`}
+        detalle={`Acá va el porcentaje, de 0 a 100, no un número del 1 al 5. Si ${porcentaje.trim()} no es tu porcentaje, cancelá y cargá tu porcentaje o tus puntos.`}
         textoBoton={`Sí, saqué ${pct(num(porcentaje))}`}
         icono="help"
         onConfirmar={() => { setPreguntandoNota(false); void guardar(); }}
