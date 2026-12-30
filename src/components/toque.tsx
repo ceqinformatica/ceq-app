@@ -11,6 +11,8 @@ export type Medible = ComponentRef<typeof View>;
 export type Toque = {
   /** El nombre que se lee en lo tocado, y su tamaño de letra: sube a ser el título. Vacío si es solo un ícono. */
   texto: string; letra: number;
+  /** Dice qué hace ("Cargar puntaje") y no el nombre de lo que se abre. */
+  accion: boolean;
   caja: RefObject<Medible | null>; nombre: RefObject<Medible | null>;
 };
 
@@ -25,8 +27,8 @@ export const EnVentana = createContext(false);
 const Tocado = createContext<Toque | null>(null);
 
 const ponerNombre = (toque: Toque, texto: string, letra: number, donde: Medible | null) => { anotar(toque, texto, letra); toque.nombre.current = donde; };
-const crearToque = (): Toque => ({ texto: '', letra: 16, caja: createRef<Medible>(), nombre: createRef<Medible>() });
-const anotar = (toque: Toque, texto: string, letra: number) => { toque.texto = texto; toque.letra = letra; };
+const crearToque = (): Toque => ({ texto: '', letra: 16, accion: false, caja: createRef<Medible>(), nombre: createRef<Medible>() });
+const anotar = (toque: Toque, texto: string, letra: number, accion = false) => { toque.texto = texto; toque.letra = letra; toque.accion = accion; };
 /** Corre `f` dejando anotado de dónde salió. */
 function correr(toque: Toque | null, f: () => void) {
   actual = toque && { ...toque };
@@ -34,10 +36,10 @@ function correr(toque: Toque | null, f: () => void) {
 }
 
 /** Para algo que se toca: su nombre y el tamaño de su letra (si es una tarjeta, los pone su `Nombre`). */
-export function useToque(texto?: string, letra = 16) {
+export function useToque(texto?: string, letra = 16, accion = false) {
   const enVentana = useContext(EnVentana);
   const [toque] = useState(crearToque);
-  useLayoutEffect(() => { if (texto != null) anotar(toque, texto, letra); }, [toque, texto, letra]);
+  useLayoutEffect(() => { if (texto != null) anotar(toque, texto, letra, accion); }, [toque, texto, letra, accion]);
   const tocar = useCallback((f: () => void) => correr(enVentana ? null : toque, f), [enVentana, toque]);
   return { toque, tocar };
 }

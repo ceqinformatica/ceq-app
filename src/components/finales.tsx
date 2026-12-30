@@ -38,7 +38,7 @@ import { avisoSinConexion } from '../lib/cache';
 import { esDeEstaCuenta, guardarCache, leerCache, sellar } from '../datos/cache';
 import { useCuenta } from './useCuenta';
 import { abrirPantalla } from './Transformacion';
-import { Despliega } from './cambio';
+import { Despliega, Filas } from './cambio';
 
 /** Porcentaje con dos decimales: junto al límite de aprobación, uno solo engaña (65,84 se vería 65,8). */
 const pct2 = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',').replace(/0$/, '')} %`;
@@ -324,7 +324,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
             <Text style={s.filaDetalle}>{g.detalle}</Text>
           </View>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            {g.filas.map((f, i) => (
+            <Filas>{g.filas.map((f, i) => (
               <FilaResultado
                 key={f.id}
                 f={f}
@@ -335,7 +335,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
                 onPress={() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : abrirPantalla(`/firma/${materiaId}`)) : errorCarga ? undefined : setHoja({ fila: f }))}
                 soloLectura={!!errorCarga && !esParcialEnFinales(f)}
               />
-            ))}
+            ))}</Filas>
           </Tarjeta>
         </View>
       ))}
@@ -346,9 +346,9 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
             <Text style={s.filaDetalle}>Las notas siguen en tu promedio. No gastan los llamados de ahora. Tocá una para eliminarla si la cargaste por error.</Text>
           </View>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            {anteriores.map((f, i) => (
+            <Filas>{anteriores.map((f, i) => (
               <FilaResultado key={f.id} f={f} ultima={i === anteriores.length - 1} conLinea={i < anteriores.length - 1} onPress={errorCarga ? undefined : () => setAnteriorAbierto(f)} soloLectura={!!errorCarga} />
-            ))}
+            ))}</Filas>
           </Tarjeta>
         </View>
       )}

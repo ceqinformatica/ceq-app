@@ -304,7 +304,7 @@ export default function Carrera() {
             </Tarjeta>
           )}
 
-          {aviso && (
+          <Despliega abierto={!!aviso} alMontar>{aviso && (
             <Tarjeta variante="celeste" estilo={aviso.error ? { backgroundColor: fondos.rojoFondo } : undefined}>
               <View style={{ flexDirection: 'row', gap: espacio.s, alignItems: 'flex-start' }}>
                 <Ionicons name={aviso.error ? 'alert-circle' : 'checkmark-circle'} size={20} color={aviso.error ? colores.rojo : colores.verde} />
@@ -315,8 +315,9 @@ export default function Carrera() {
                 <Boton texto="Cerrar" variante="fantasma" compacto onPress={() => setAviso(null)} />
               </View>
             </Tarjeta>
-          )}
+          )}</Despliega>
 
+          <Cambia clave={!!seleccion}>
           {seleccion ? (
             <Tarjeta>
               <Text style={[s.filaTitulo, { color: colores.marino }]}>Marcá las que estás cursando</Text>
@@ -359,6 +360,7 @@ export default function Carrera() {
               </View></>}</Despliega>
             </>
           )}
+          </Cambia>
           {error && !sinConexion && <Mensaje texto={error} />}
 
           <Cambia clave={filtro}>

@@ -84,3 +84,9 @@ test('adónde sube el nombre de lo tocado, y la marca en la dirección', () => {
   assert.equal(conMarca('/avisos'), '/avisos?desde=toque');
   assert.equal(conMarca('/firma/2?x=1'), '/firma/2?x=1&desde=toque');
 });
+
+test('la capa no se va hasta que el sistema mostró la pantalla nueva: no se vuelve a ver la de antes', () => {
+  const t = readFileSync('src/components/Transformacion.tsx', 'utf8');
+  assert.match(t, /addListener\('transitionEnd'/);
+  assert.match(t, /e\.crecio && e\.llego && e\.mostrada/);
+});

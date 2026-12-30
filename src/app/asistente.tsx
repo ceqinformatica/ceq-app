@@ -105,6 +105,21 @@ export default function Asistente() {
 
   // Al enviar se baja hasta el final; cuando llega la respuesta se muestra desde su principio (no solo la última fuente).
   const bajadoHasta = useRef('');
+  const claveChat = `${charla.generacion}-${mensajes.length === 1}`;
+  // El chat que se está viendo: al elegir otro, el nuevo se pone recién cuando el de antes se fue.
+  const chatPuesto = useRef(claveChat);
+  const porMostrar = useRef(false);
+  const mostrarUltimo = (animado: boolean) => {
+    const ultimo = mensajes[mensajes.length - 1];
+    if (!ultimo) return;
+    if (ultimo.de === 'bot' && !pensando && posiciones.current[ultimo.id] != null) lista.current?.scrollTo({ y: Math.max(0, posiciones.current[ultimo.id] + espacio.l - 8), animated: animado });
+    else lista.current?.scrollToEnd({ animated: animado });
+  };
+  /** Se midió un mensaje. Si es el último del chat que se acaba de poner, se va derecho ahí, todavía sin verse. */
+  const mensajeMedido = (id: number, y: number) => {
+    posiciones.current[id] = y;
+    if (porMostrar.current && id === ultimoId.current) { porMostrar.current = false; requestAnimationFrame(() => mostrarUltimo(false)); }
+  };
   useEffect(() => {
     // Solo con un mensaje nuevo (o al empezar y terminar de pensar): marcar una respuesta como reportada no mueve la lista.
     const paso = `${charla.generacion}-${mensajes.length}-${mensajes[mensajes.length - 1]?.id}-${pensando}`;
@@ -113,9 +128,8 @@ export default function Asistente() {
     if (mensajes.length === 1) return; // solo la bienvenida: queda arriba, con el icono a la vista
     const ultimo = mensajes[mensajes.length - 1];
     const t = setTimeout(() => {
-      if (!ultimo) return;
-      if (ultimo.de === 'bot' && !pensando && posiciones.current[ultimo.id] != null) lista.current?.scrollTo({ y: Math.max(0, posiciones.current[ultimo.id] + espacio.l - 8), animated: true });
-      else lista.current?.scrollToEnd({ animated: true });
+      if (!ultimo || chatPuesto.current !== claveChat) return; // todavía se ve el de antes: baja solo cuando se pone (mensajeMedido)
+      mostrarUltimo(true);
     }, 80);
     return () => clearTimeout(t);
   }, [estado.mensajes, charla, pensando]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -244,7 +258,7 @@ export default function Asistente() {
       } /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
         {/* Un chat nuevo, uno del historial o la primera pregunta: lo de antes se recoge y lo nuevo sube. */}
-        <Cambia justo clave={`${charla.generacion}-${soloBienvenida}`} estilo={{ gap: espacio.m }}>
+        <Cambia justo clave={claveChat} alPoner={() => { chatPuesto.current = claveChat; posiciones.current = {}; porMostrar.current = !soloBienvenida; }} estilo={{ gap: espacio.m }}>
         {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={aCurie(ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Curie igual te dice qué finales y materias te faltan, tus clases y tu próximo examen.')} />}
         {soloBienvenida && <Aparecer estilo={{alignItems:'center', gap:6, paddingVertical:12}} distancia={12}>
           <EmblemaCurie tamano={84} estado={fase} onTermino={() => setFase('reposo')} />
@@ -255,11 +269,11 @@ export default function Asistente() {
           <Fragment key={`${charla.generacion}-${m.id}`}>
           {fechas.has(m.id) ? <Text style={e.fecha}>{fechas.get(m.id)}</Text> : null}
           {m.de === 'yo' ? (
-            <Aparecer estilo={[e.fila, { justifyContent: 'flex-end' }]} distancia={10}>
+            <Aparecer estilo={[e.fila, { justifyContent: 'flex-end' }]} distancia={10} onLayout={(ev) => mensajeMedido(m.id, ev.nativeEvent.layout.y)}>
               <View style={[e.burbuja, e.mia]} accessible accessibilityLabel={`Vos: ${m.texto}`}><Text style={[e.texto, { color: colores.blanco }]} selectable>{m.texto}</Text></View>
             </Aparecer>
           ) : (
-            <Aparecer estilo={{ alignItems: 'flex-start', gap: espacio.s }} distancia={10} onLayout={(ev) => { posiciones.current[m.id] = ev.nativeEvent.layout.y; }}>
+            <Aparecer estilo={{ alignItems: 'flex-start', gap: espacio.s }} distancia={10} onLayout={(ev) => mensajeMedido(m.id, ev.nativeEvent.layout.y)}>
               <RespuestaCurie m={m} nota={m.id === primeraAutomatica} nueva={m.id > restaurado} onReportar={() => reportar(m.id)} onListo={() => { if (m.id === ultimoId.current) setTimeout(() => lista.current?.scrollToEnd({ animated: true }), 380); }} />
             </Aparecer>
           )}

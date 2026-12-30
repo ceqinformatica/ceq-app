@@ -37,7 +37,7 @@ import { detalleFinSemestre, isoDesdeTexto, semestreTerminado, textoDesdeIso } f
 import { infoTipoClase, nombreConTipo, TIPOS_CLASE, type TipoClase } from '../../lib/tipo-clase';
 import { useCuenta } from '../../components/useCuenta';
 import { abrirPantalla } from '../../components/Transformacion';
-import { Cambia } from '../../components/cambio';
+import { Cambia, Despliega, Filas } from '../../components/cambio';
 import { WEB_ESTUDIANTES } from '../../lib/version-web';
 
 /** Tonos para distinguir materias en el horario: celestes y grises del CEQ (sin verdes ni naranjas). */
@@ -324,7 +324,7 @@ export default function Agenda() {
               </Tarjeta>
             ) : (
               <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-                {clasesDelDia.map((h, i) => (
+                <Filas key={dia}>{clasesDelDia.map((h, i) => (
                   <FilaClase
                     key={h.id}
                     nombre={nombreClase(h)}
@@ -335,7 +335,7 @@ export default function Agenda() {
                     ultima={i === clasesDelDia.length - 1}
                     onPress={() => setClaseElegida(h)}
                   />
-                ))}
+                ))}</Filas>
               </Tarjeta>
             )}
             </Cambia>
@@ -493,7 +493,7 @@ function ListaEventos({ datos, onElegir, onEntregar, marcando, error }: {
         <Tarjeta>
           <EstadoVacio icono="calendar-clear-outline" titulo="Sin fechas próximas" texto="Agregá tus parciales y entregas para tenerlos a mano y recibir recordatorios." />
         </Tarjeta>
-      ) : eventos.map((e) => {
+      ) : <Filas>{eventos.map((e) => {
         const { dia, mes } = partesFecha(e.fecha);
         const tipo = TIPOS.find((t) => t.valor === e.tipo)!;
         const dias = diasHasta(e.fecha);
@@ -533,11 +533,11 @@ function ListaEventos({ datos, onElegir, onEntregar, marcando, error }: {
             {error?.id === e.id ? <Mensaje texto={error.texto} /> : null}
           </View>
         );
-      })}
-      {entregadas.length > 0 ? (
+      })}</Filas>}
+      <Despliega abierto={entregadas.length > 0} alMontar>{entregadas.length > 0 ? (
         <>
           <Seccion icono="checkmark-done-outline">Entregadas</Seccion>
-          {entregadas.map((e) => (
+          <Filas>{entregadas.map((e) => (
             <View key={e.id} style={est.evento}>
               <View style={!letraGrande && est.entregada}>
                 <Pressable onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}. ${textoEntregado(e.entregado_el!)}`} style={({ pressed }) => [est.eventoFila, !letraGrande && { flex: 1 }, pressed && { opacity: 0.85 }]}>
@@ -553,9 +553,9 @@ function ListaEventos({ datos, onElegir, onEntregar, marcando, error }: {
               </View>
               {error?.id === e.id ? <Mensaje texto={error.texto} /> : null}
             </View>
-          ))}
+          ))}</Filas>
         </>
-      ) : null}
+      ) : null}</Despliega>
     </>
   );
 }
