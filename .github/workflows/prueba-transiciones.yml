@@ -1,0 +1,105 @@
+# Temporal: arma la app con datos inventados (modo demostración, sin Supabase) de una o más versiones,
+# la recorre en un emulador y graba las transiciones. No publica nada ni usa secretos.
+name: Prueba de transiciones
+on:
+  push:
+    branches: [claude/prueba-transiciones]
+permissions:
+  contents: read
+concurrency:
+  group: prueba-transiciones
+  cancel-in-progress: false
+jobs:
+  versiones:
+    runs-on: ubuntu-latest
+    outputs:
+      lista: ${{ steps.v.outputs.lista }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: v
+        run: echo "lista=$(tr -d '\n' < scripts/transiciones/versiones.json)" >> "$GITHUB_OUTPUT"
+  apk:
+    needs: versiones
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ${{ fromJSON(needs.versiones.outputs.lista) }}
+    steps:
+      - uses: actions/cache/restore@v5
+        id: hecha
+        with:
+          path: apk
+          key: apk-demo-${{ matrix.v.commit }}
+      - uses: actions/checkout@v7
+        if: steps.hecha.outputs.cache-hit != 'true'
+        with:
+          ref: ${{ matrix.v.commit }}
+          path: app
+      - uses: actions/setup-node@v7
+        if: steps.hecha.outputs.cache-hit != 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v6
+        if: steps.hecha.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/cache@v5
+        if: steps.hecha.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-demo-${{ hashFiles('app/package-lock.json') }}
+      - name: Compilar
+        if: steps.hecha.outputs.cache-hit != 'true'
+        working-directory: app
+        env:
+          EXPO_PUBLIC_DEMO: "1"
+          EXPO_PUBLIC_SUPABASE_URL: https://demo.invalid
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: demo
+          CI: "1"
+        run: |
+          npm ci
+          npx expo prebuild -p android --no-install
+          cd android
+          ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain -q
+          mkdir -p "$GITHUB_WORKSPACE/apk"
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/apk/demo.apk"
+      - uses: actions/cache/save@v5
+        if: steps.hecha.outputs.cache-hit != 'true'
+        with:
+          path: apk
+          key: apk-demo-${{ matrix.v.commit }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: apk-${{ matrix.v.nombre }}
+          path: apk/demo.apk
+          retention-days: 3
+  grabar:
+    needs: [versiones, apk]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ${{ fromJSON(needs.versiones.outputs.lista) }}
+        api: [34, 31]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-${{ matrix.v.nombre }}
+          path: apk
+      - name: Recorrer y grabar
+        run: bash scripts/transiciones/emulador.sh ${{ matrix.api }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: video-${{ matrix.v.nombre }}-${{ matrix.api }}
+          path: salida
+          retention-days: 3
