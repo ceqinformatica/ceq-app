@@ -27,6 +27,22 @@ final class Inicio: XCTestCase {
     if b.exists { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(3); anotar("después: existe \(b.exists)") }
     if b.exists { b.tap(); sleep(3); anotar("segundo toque: existe \(b.exists)") }
   }
+  /// Solo el teclado, en Safari: abrirlo, escribir, cerrarlo, y otra vez.
+  func testTeclado() throws {
+    continueAfterFailure = true
+    XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!)
+    _ = safari.wait(for: .runningForeground, timeout: 30)
+    _ = safari.webViews.buttons["Saltar el recorrido"].waitForExistence(timeout: 90)
+    sleep(2); primero(safari, ["Close"], 2)?.tap(); sleep(1); saltar(safari)
+    primero(safari, ["Preguntale a Curie"], 6)?.tap(); sleep(3); foto("curie")
+    let campo = safari.webViews.textViews.firstMatch
+    guard campo.waitForExistence(timeout: 10) else { XCTFail("no está el campo"); return }
+    for v in 1...2 {
+      campo.tap(); usleep(600_000); foto("v\(v)-abriendo"); sleep(3); foto("v\(v)-teclado")
+      campo.typeText("Hola"); sleep(1); foto("v\(v)-escribiendo")
+      primero(safari, ["Done", "Listo"], 6)?.tap(); sleep(1); foto("v\(v)-cerrando"); sleep(3); foto("v\(v)-cerrado")
+    }
+  }
   func testAgregar() throws {
     continueAfterFailure = true
     XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!)
