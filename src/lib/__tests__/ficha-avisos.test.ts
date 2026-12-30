@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { conLimiteDeTiempo, muestraDeshacerRecursada, textoAlDejarAprobada, vistaDeParciales } from '../ficha-avisos.ts';
+import { conLimiteDeTiempo, muestraDeshacerRecursada, textoAlDejarAprobada, vistaAlCambiarEstado, vistaDeParciales } from '../ficha-avisos.ts';
 import { esErrorDeRed } from '../errores.ts';
 
 test('Deshacer la recursada no depende de la pestaña: solo del respaldo y del estado guardado', () => {
@@ -38,4 +38,16 @@ test('Aprobada a Pendiente avisa que la nota deja de contar, aunque no haya firm
   assert.match(aCursando, /Se borran los finales aprobados/);
   assert.match(aCursando, /semestre en que firmaste/);
   assert.equal(textoAlDejarAprobada({ nuevo: 'aprobada', notaFinal: 3, finalesAprobados: 0, conFirma: true }), null);
+});
+
+test('al guardar la firma desde Final, la persona se queda en Final', () => {
+  const ver = (antes: 'pendiente' | 'cursando' | 'firmada' | 'finales', estado: 'pendiente' | 'cursando' | 'firmada' | 'aprobada', o = {}) =>
+    vistaAlCambiarEstado({ antes, estado, seminario: false, irAFinales: false, vieneAPonerNota: false, ...o });
+  assert.equal(ver('finales', 'firmada'), 'finales');
+  assert.equal(ver('cursando', 'firmada'), 'firmada');
+  assert.equal(ver('finales', 'cursando'), 'cursando'); // volver a cursar
+  assert.equal(ver('pendiente', 'aprobada'), 'finales');
+  assert.equal(ver('pendiente', 'aprobada', { vieneAPonerNota: true }), 'firmada');
+  assert.equal(ver('pendiente', 'cursando', { irAFinales: true }), 'finales');
+  assert.equal(ver('cursando', 'aprobada', { seminario: true }), 'aprobada');
 });

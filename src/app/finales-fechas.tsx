@@ -1,11 +1,11 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, BackHandler, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { router } from 'expo-router';
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNotificacionesBloqueadas } from '../components/aviso-permiso';
 import { useDisposicion } from '../components/disposicion';
-import { CalendarioFinales, ListaFinales } from '../components/elegir-finales';
-import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Mensaje, Pantalla, s, Tarjeta } from '../components/ui';
+import { CalendarioFinales, ListaDelDia, ListaDeOtros, ListaPorMateria, SelectorNivel } from '../components/elegir-finales';
+import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../components/ui';
 import { useRendir } from '../components/useRendir';
 import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
@@ -13,7 +13,7 @@ import { cargarMisFinales, urlPdfHorario } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
 import { abrirArchivoPdf, guardarArchivoPdf } from '../lib/abrir-pdf';
 import { ALTO_BOTON_CURIE } from '../lib/curie';
-import { juntarAulas, mesesConFinales, otrosExamenes, textoCuandoAvisa, textoDelRecordatorio, yaPaso } from '../lib/elegir-finales';
+import { diaCompleto, juntarAulas, mesesConFinales, nivelDe, nivelDeArranque, nivelesParaElegir, otrosExamenes, textoCuandoAvisa, textoDelRecordatorio, textoNivel, yaPaso, type ClaveNivel } from '../lib/elegir-finales';
 import { textoError } from '../lib/errores';
 import { pedirPermisoAlActivar } from '../lib/notificaciones';
 import { colores, espacio, fondos, radio, sombras } from '../tema';
@@ -21,13 +21,20 @@ import { colores, espacio, fondos, radio, sombras } from '../tema';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/agenda'));
 
 /** Con menos alto que esto, o con la letra muy grande, el calendario fijo no dejaría lugar para la lista: se desplaza con ella. */
-const ALTO_PARA_FIJAR = 700;
+const ALTO_PARA_FIJAR = 750;
 const LETRA_PARA_FIJAR = 1.3;
 
+const TOCA_LOS_QUE_RENDIS = 'Tocá los que vas a rendir y quedan en tu agenda.';
+const SOLO_LAS_TUYAS = 'Solo podés marcar las que cursás o firmaste.';
+/** Más chico que los títulos de sección: abajo del calendario queda poco lugar. */
+const SUBTITULO = { fontSize: 18, letterSpacing: -0.4 };
+const conMayuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
+
 /**
- * Fechas de finales que publicó el CEQ: un solo calendario y, abajo, todos los
- * finales de tus materias ya a la vista. Tocás los que vas a rendir y quedan en
- * tu agenda. Toda la carrera está en un enlace al final.
+ * Fechas de finales que publicó el CEQ: un solo calendario y, abajo, cada materia
+ * una vez con sus llamados. Tocás los que vas a rendir y quedan en tu agenda.
+ * Arriba se pasa de "Mis materias" a "Toda la carrera", en la misma pantalla; ahí
+ * se elige el nivel. Tocar un día muestra solo lo de ese día.
  */
 export default function FechasDeFinales() {
   useTema();
@@ -39,22 +46,32 @@ export default function FechasDeFinales() {
   );
   const [carrera, setCarrera] = useState(false);
   const [mesElegido, setMesElegido] = useState<string | null>(null);
-  const [dia, setDia] = useState<string | null>(null);
+  /** El día que se toca en el calendario: abajo queda solo lo de ese día. */
+  const [diaElegido, setDia] = useState<string | null>(null);
+  const [nivelElegido, setNivel] = useState<ClaveNivel | null>(null);
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'info' | 'error'; texto: string } | null>(null);
 
   // Lo que ya pasó no se puede elegir: no se muestra.
   const fechas = useMemo(() => juntarAulas((datos?.fechas ?? []).filter((f) => !yaPaso(f))), [datos]);
   const tuyas = useMemo(() => fechas.filter((f) => f.tuya), [fechas]);
-  const meses = useMemo(() => mesesConFinales(carrera ? fechas : tuyas), [carrera, fechas, tuyas]);
+  const aLaVista = carrera ? fechas : tuyas;
+  const meses = useMemo(() => mesesConFinales(aLaVista), [aLaVista]);
   // Abre en el mes del próximo final.
   const mes = meses.find((m) => m.clave === mesElegido) ?? meses[0];
   // También son días en que rendís los exámenes de la otra carrera y los cargados a mano. Una fecha que el CEQ ya cambió
   // no se marca: ese día no hay final. Lo guardado por una versión vieja no trae `examenes`.
   const otros = useMemo(() => {
     const cambiaron = new Set(tuyas.map((f) => f.cambio?.id));
-    return otrosExamenes((datos?.examenes ?? []).filter((e) => !cambiaron.has(e.id)), tuyas);
-  }, [datos, tuyas]);
+    return otrosExamenes((datos?.examenes ?? []).filter((e) => !cambiaron.has(e.id)), aLaVista);
+  }, [datos, tuyas, aLaVista]);
   const horario = datos?.horarios[0];
+
+  const niveles = useMemo(() => nivelesParaElegir(datos?.plan ?? [], fechas), [datos, fechas]);
+  const nivel = nivelElegido ?? nivelDeArranque(niveles, (datos?.plan ?? []).filter((m) => m.tuya));
+  const delNivel = useMemo(() => fechas.filter((f) => nivelDe(f) === nivel), [fechas, nivel]);
+  // Si se saca lo único que había ese día (un examen de tu agenda), se vuelve a la lista.
+  const delDia = diaElegido ? { finales: aLaVista.filter((f) => f.fecha === diaElegido), otros: otros.filter((e) => e.fecha === diaElegido) } : null;
+  const dia = delDia && delDia.finales.length + delDia.otros.length ? diaElegido : null;
 
   // Sin el permiso del celular no se promete el aviso, como en Inicio.
   const celularBloquea = useNotificacionesBloqueadas();
@@ -86,47 +103,38 @@ export default function FechasDeFinales() {
   const fijo = dosColumnas || (height >= ALTO_PARA_FIJAR && fontScale <= LETRA_PARA_FIJAR);
 
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const lugares = useRef(new Map<string, ComponentRef<typeof View>>());
-  const anotarLugar = useCallback((clave: string, lugar: ComponentRef<typeof View> | null) => {
-    if (lugar) lugares.current.set(clave, lugar);
-    else lugares.current.delete(clave);
-  }, []);
-  const irA = (clave: string) => {
-    try {
-      const interno = scroll.current?.getInnerViewRef();
-      lugares.current.get(clave)?.measureLayout(interno as never, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - espacio.s), animated: true }), () => {});
-    } catch {
-      // Sin poder medir, la lista queda donde está: todo sigue a un desplazamiento de distancia.
-    }
-  };
+  const encabezado = useRef<ComponentRef<typeof Text>>(null);
+  const yLista = useRef(0);
+  // La lista empieza de nuevo: si el calendario se desplaza con ella, queda justo debajo.
+  const alEmpezar = () => scroll.current?.scrollTo({ y: fijo ? 0 : Math.max(0, yLista.current - espacio.s), animated: true });
   const cambiarMes = (clave: string) => {
     setMesElegido(clave);
     setDia(null);
-    // Si el calendario se desplaza con la lista, moverla lo sacaría de la vista.
-    if (fijo) irA(clave);
   };
   const abrirDia = (d: string) => {
+    // Tocar otra vez el mismo día vuelve a la lista.
+    if (d === dia) { setDia(null); return; }
     setDia(d);
-    irA(d);
-    const lugar = lugares.current.get(d);
+    alEmpezar();
     // Con lector de pantalla, el foco pasa a los finales de ese día.
-    if (lugar && Platform.OS !== 'web') setTimeout(() => AccessibilityInfo.sendAccessibilityEvent(lugar, 'focus'), 450);
+    if (Platform.OS !== 'web') setTimeout(() => { if (encabezado.current) AccessibilityInfo.sendAccessibilityEvent(encabezado.current as never, 'focus'); }, 450);
   };
   const alternar: typeof manejo.alternar = (f) => {
     setAviso(null);
-    setDia(null);
     // Que se vea cómo se pinta el día.
     setMesElegido(f.fecha.slice(0, 7));
     manejo.alternar(f);
   };
+  const conMes = { ...manejo, alternar };
 
-  const verCarrera = (si: boolean) => { setCarrera(si); setDia(null); scroll.current?.scrollTo({ y: 0, animated: false }); };
-  // Desde toda la carrera, atrás vuelve a tus materias (también el botón del celular).
-  useFocusEffect(useCallback(() => {
-    if (!carrera) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setCarrera(false); return true; });
-    return () => sub.remove();
-  }, [carrera]));
+  // Cambia lo que se ve, no la pantalla: queda en el mismo mes y los que marcaste siguen marcados.
+  const cambiarParte = (toda: boolean) => {
+    if (toda === carrera) return;
+    if (mes && !mesElegido) setMesElegido(mes.clave);
+    setDia(null);
+    setCarrera(toda);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
 
   // Solo gira cuando tiraste vos: después de cada toque también se recarga, y no hace falta verlo.
   const [tirando, setTirando] = useState(false);
@@ -149,14 +157,21 @@ export default function FechasDeFinales() {
     }
   };
 
-  const calendario = !carrera && mes ? (
-    <CalendarioFinales meses={meses} mes={mes} onMes={cambiarMes} finales={tuyas} otros={otros} manejo={manejo} onDia={abrirDia} />
+  const calendario = mes ? (
+    <CalendarioFinales meses={meses} mes={mes} onMes={cambiarMes} finales={aLaVista} otros={otros} manejo={manejo} dia={dia} onDia={abrirDia} />
   ) : null;
 
   return (
     <View style={{ flex: 1 }}>
     <Pantalla scroll={false} estilo={{ flex: 1, paddingBottom: 0 }}>
-      <BarraSuperior titulo={carrera ? 'Toda la carrera' : 'Fechas de finales'} onVolver={carrera ? () => verCarrera(false) : volver} />
+      <BarraSuperior titulo="Fechas de finales" onVolver={volver} />
+      {fechas.length ? (
+        <Segmentado
+          opciones={[{ valor: 'mias', texto: 'Mis materias' }, { valor: 'todas', texto: 'Toda la carrera' }]}
+          valor={carrera ? 'todas' : 'mias'}
+          onCambio={(v) => cambiarParte(v === 'todas')}
+        />
+      ) : null}
       <View style={{ flex: 1, flexDirection: dosColumnas ? 'row' : 'column', columnGap: espacio.xl }}>
       {fijo && calendario ? <View style={dosColumnas ? { flex: 1 } : null}>{calendario}</View> : null}
       <ScrollView
@@ -187,16 +202,46 @@ export default function FechasDeFinales() {
                 <EstadoVacio
                   icono="checkmark-done-outline"
                   titulo="No hay finales de tus materias"
-                  texto="Mostramos las materias que estás cursando o que firmaste y te falta aprobar. Marcalas en Mi carrera, o mirá toda la carrera."
-                  accion={{ texto: 'Ver toda la carrera', onPress: () => verCarrera(true) }}
+                  texto="Mostramos las materias que estás cursando o que firmaste y te falta aprobar. Marcalas en Mi carrera, o mirá todos los finales en Toda la carrera."
+                  accion={{ texto: 'Ver toda la carrera', onPress: () => cambiarParte(true) }}
                 />
               </Tarjeta>
             ) : (
-              <>
-                {!carrera && <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Tocá los que vas a rendir y quedan en tu agenda.</Text>}
-                <ListaFinales meses={meses} finales={carrera ? fechas : tuyas} otros={carrera ? undefined : otros} manejo={{ ...manejo, alternar }} dia={dia} onLugar={anotarLugar} />
-                {!carrera && <Boton texto="Ver toda la carrera" variante="fantasma" onPress={() => verCarrera(true)} />}
-              </>
+              <View onLayout={({ nativeEvent }) => { yLista.current = nativeEvent.layout.y; }}>
+                {dia && delDia ? (
+                  <>
+                    <View style={{ flexDirection: fontScale > LETRA_PARA_FIJAR ? 'column' : 'row', alignItems: fontScale > LETRA_PARA_FIJAR ? 'flex-start' : 'center', gap: espacio.s, marginBottom: espacio.s }}>
+                      <Text ref={encabezado} style={[s.seccionTexto, SUBTITULO, fontScale > LETRA_PARA_FIJAR ? null : { flex: 1 }]} accessibilityRole="header">{conMayuscula(diaCompleto(dia))}</Text>
+                      <Boton texto={carrera ? 'Ver por nivel' : 'Ver todos'} variante="suave" compacto onPress={() => setDia(null)} />
+                    </View>
+                    <ListaDelDia finales={delDia.finales} otros={delDia.otros} manejo={conMes} />
+                    {delDia.finales.some((f) => !f.tuya) ? <Text style={s.filaDetalle}>{SOLO_LAS_TUYAS}</Text> : null}
+                  </>
+                ) : carrera ? (
+                  <>
+                    {/* Sin los niveles (lo guardado por una versión anterior) queda una sola lista. */}
+                    {niveles.length > 1 && nivel != null ? (
+                      <>
+                        <SelectorNivel niveles={niveles} elegido={nivel} onElegir={setNivel} />
+                        <Text style={[s.seccionTexto, SUBTITULO, { marginBottom: espacio.xs }]} accessibilityRole="header">{textoNivel(nivel)}</Text>
+                      </>
+                    ) : null}
+                    <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{!delNivel.length ? 'No hay fechas publicadas de este nivel.' : delNivel.every((f) => f.tuya) ? TOCA_LOS_QUE_RENDIS : SOLO_LAS_TUYAS}</Text>
+                    {delNivel.length ? <ListaPorMateria finales={delNivel} manejo={conMes} /> : null}
+                  </>
+                ) : (
+                  <>
+                    <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{TOCA_LOS_QUE_RENDIS}</Text>
+                    <ListaPorMateria finales={tuyas} manejo={conMes} />
+                    {otros.length ? (
+                      <>
+                        <Text style={[s.seccionTexto, SUBTITULO, { marginTop: espacio.m, marginBottom: espacio.s }]} accessibilityRole="header">También en tu agenda</Text>
+                        <ListaDeOtros otros={otros} />
+                      </>
+                    ) : null}
+                  </>
+                )}
+              </View>
             )}
             {horario?.pdf_path ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: espacio.s }}>

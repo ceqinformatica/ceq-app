@@ -6,13 +6,14 @@ import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { pct } from '../../components/academico';
 import { Columnas } from '../../components/disposicion';
-import { Aparecer, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
+import { FilaClase } from '../../components/fila-clase';
+import { PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
 import { EscalaCarrera } from '../../components/graficos';
 import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { InicioVisible } from '../../components/EntradaPortal';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio, type Malla } from '../../datos/academico';
-import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diasHasta, fechaCorta, hora, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
+import { cargarFirmas, cargarMalla, leerFirma, REGLA_POR_DEFECTO, reglaDe, type Malla } from '../../datos/academico';
+import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diasHasta, fechaCorta, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
 import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
 import { destacados, diaLibre, hoyPy, textoDiaLibre, type EventoCalendario } from '../../lib/calendario';
@@ -29,13 +30,11 @@ import { clasesDeHoy, fechasVigentes } from '../../lib/dia-actual';
 import { renglonesDelTitulo } from '../../lib/elegir-finales';
 import { avanceSemestre } from '../../lib/avance-semestre';
 import { clasesTerminadas } from '../../lib/fin-semestre';
-import { evaluarFirma, semaforoVisible, soloFaltaLaboratorio } from '../../lib/firma';
 import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import type { AvisoDb } from '../../lib/tipos-db';
 import { useTema } from '../../context/TemaProvider';
 import { AvisoFinalesPublicados } from '../../components/aviso-finales';
-import { infoTipoClase, nombreConTipo } from '../../lib/tipo-clase';
 import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type NotasMateria } from '../../lib/como-te-fue';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -88,8 +87,8 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
         pendientes: d.evaluacionesDb.filter((e) => !e.rendida && !e.falto).length,
         rendidas: d.evaluacionesDb.filter((e) => e.rendida).length,
       });
-      const r = evaluarFirma({ regla: reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, recuperado: d.recuperado, soloLaboratorio: d.soloLaboratorio, tieneLaboratorio: usaLaboratorio(d.evaluacionesDb, m.tiene_laboratorio), evaluaciones: d.evaluaciones, asistencia: aAsistencia(d.asistencia), asistenciaLab: aAsistencia(d.asistenciaLab) });
-      return { id: m.id, nombre: m.nombre, semaforo: semaforoVisible(r), faltaLab: soloFaltaLaboratorio(r), firma: r.firma, teoria: r.teoria.noAplica ? r.laboratorio?.actual ?? null : r.teoria.actual };
+      const { r, semaforo, faltaLab, llega } = leerFirma(d, reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, { tieneLaboratorio: m.tiene_laboratorio, estado: malla.estados.get(m.id)?.estado, semestreOpuesto: malla.estados.get(m.id)?.semestreOpuesto });
+      return { id: m.id, nombre: m.nombre, semaforo, faltaLab, firma: llega, teoria: r.teoria.noAplica ? r.laboratorio?.actual ?? null : r.teoria.actual };
     });
   }
   // Firmas guardadas que las notas no respaldan: la app las muestra como cursando (N-B9).
@@ -196,28 +195,14 @@ export default function Inicio() {
       ) : datos && clasesHoy.length && !libreHoy ? (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {clasesHoy.map((h, i) => (
-            <Pressable
+            <FilaClase
               key={h.id}
+              nombre={h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}
+              clase={h}
+              retraso={180 + Math.min(i, 3) * 60}
+              ultima={i === clasesHoy.length - 1}
               onPress={() => router.navigate(`/agenda?clase=${h.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`${nombreConTipo(h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase', h.tipo_clase)}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}. Ver detalle`}
-              style={({ pressed }) => pressed && { opacity: 0.85 }}
-            >
-              <Aparecer retraso={180 + Math.min(i, 3) * 60} distancia={6} estilo={[est.clase, i < clasesHoy.length - 1 && s.filaLinea]}>
-                <View style={est.horas}>
-                  <Text style={est.claseHora}>{hora(h.hora_inicio)}</Text>
-                  <Text style={est.claseAula}>{hora(h.hora_fin)}</Text>
-                </View>
-                <View style={est.separadorHora} />
-                <View style={{ flex: 1 }}>
-                  <Text style={est.claseNombre}>{h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}</Text>
-                  {(infoTipoClase(h.tipo_clase) || h.aula) && (
-                    <Text style={est.claseAula}>{[infoTipoClase(h.tipo_clase)?.texto, h.aula].filter(Boolean).join(' - ')}</Text>
-                  )}
-                </View>
-                <Ionicons name="chevron-forward" size={17} color={colores.marino} />
-              </Aparecer>
-            </Pressable>
+            />
           ))}
         </Tarjeta>
       ) : (
@@ -385,12 +370,7 @@ const est = crearEstilos(() => ({
   accesos: { flexDirection:'row',marginTop:-30,marginBottom:14,gap:6 },
   acceso: { flex:1,alignItems:'center',justifyContent:'center',gap:7 },
   accesoTexto: { fontFamily:fuentes.semibold,fontSize:13,color:colores.texto },
-  clase: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.m },
-  horas: { alignItems: 'center', gap: 2 },
-  separadorHora: { width: 3, borderRadius: 3, height: 36, backgroundColor: fondos.celesteMarca },
-  claseHora: { fontFamily: fuentes.bold, fontSize: 16, color: colores.marino },
   claseNombre: { fontFamily: fuentes.bold, fontSize: 17, lineHeight: 22, color: colores.texto },
-  claseAula: { fontFamily: fuentes.regular, fontSize: 12.5, color: colores.textoSuave },
   evento: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s + 2 },
   fechaCaja: { width: 46, height: 48, borderRadius: 10, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },
   fechaDia: { fontFamily: fuentes.bold, fontSize: 17, lineHeight: 20, color: colores.marino },

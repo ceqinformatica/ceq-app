@@ -20,11 +20,11 @@ import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reg
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, aEvaluacion, cargarFirmas, firmaConNotas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
+import { aAsistencia, aEvaluacion, cargarFirmas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio, leerFirma } from '../../datos/academico';
 import { asistenciaPosible, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
-import { situacionDeFirma, type SituacionFirma } from '../../lib/volver-a-cursar';
+import { type SituacionFirma } from '../../lib/volver-a-cursar';
 import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
-import { ASISTENCIA_SUPUESTA, asistenciaEnUnaLinea, asistenciaSinMarcar, faltasContadas, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
+import { ASISTENCIA_SUPUESTA, asistenciaEnUnaLinea, asistenciaSinMarcar, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { pendienteDelExamen } from '../../lib/como-te-fue';
 import { usarDatos } from '../../datos/usarDatos';
@@ -34,9 +34,9 @@ import { vibrar } from '../../components/movimiento';
 import { useTema } from '../../context/TemaProvider';
 import { esErrorDeRed, textoError } from '../../lib/errores';
 import { confirmarAccion } from '../../lib/confirmar';
-import { resumenDeFirma, type ResumenFirma } from '../../lib/resumen-firma';
+import { type ResumenFirma } from '../../lib/resumen-firma';
 import { fechaLarga } from '../../lib/fin-semestre';
-import { conLimiteDeTiempo, muestraDeshacerRecursada, textoAlDejarAprobada, vistaDeParciales } from '../../lib/ficha-avisos';
+import { conLimiteDeTiempo, muestraDeshacerRecursada, textoAlDejarAprobada, vistaAlCambiarEstado, vistaDeParciales } from '../../lib/ficha-avisos';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
 
@@ -96,7 +96,7 @@ export default function DetalleMateria() {
       router.setParams({ vista: undefined });
     }
     setEstado(e);
-    setVista(((e === 'aprobada' && !notaPedida) || irAFinales) && !seminario ? 'finales' : e === 'aprobada' && !seminario ? 'firmada' : e);
+    setVista((antes) => vistaAlCambiarEstado({ antes, estado: e, seminario, irAFinales, vieneAPonerNota: !!notaPedida }));
     // Aprobada sin finales cargados (por ejemplo, marcada en bloque): se ve su nota.
     setSoloNota(e === 'aprobada' && sinFinalesCargados);
     setNotaTxt(actual?.notaFinal != null ? String(actual.notaFinal) : '');
@@ -252,7 +252,7 @@ export default function DetalleMateria() {
   const [pendientes, setPendientes] = useState<Record<string, EstadoPendiente>>({});
   const asistenciaPendiente = relecturaPendiente || Object.values(pendientes).some((p) => p != null);
   const esperaDeError = Object.values(pendientes).includes('revisar');
-  const textoPendiente = esperaDeError ? 'Tenés asistencia sin guardar: revisala acá.' : 'Guardando tu asistencia…';
+  const textoPendiente = esperaDeError ? 'Tenés asistencia sin guardar: revisala en Asistencia, más abajo.' : 'Guardando tu asistencia…';
   const marcarPendiente = (comp: string) => (p: EstadoPendiente) => {
     pendientesRef.current[comp] = p;
     setPendientes((x) => ((x[comp] ?? null) === p ? x : { ...x, [comp]: p }));
@@ -343,18 +343,13 @@ export default function DetalleMateria() {
         }
         if (!estimar) return;
         const regla = reglaDe(malla.reglas, id) ?? REGLA_POR_DEFECTO;
-        // El mismo cálculo que el aviso de firma sin respaldo (firmaConNotas). La asistencia sin marcar se anota al guardar la firma.
-        const { r, firma: alcanza } = firmaConNotas(f, regla, materia?.tiene_laboratorio);
-        // Si la firma ya no se puede, se ofrece volver a cursar (Art. 45 y 7 c).
-        const situacion = situacionDeFirma({
-          estado: malla.estados.get(id)?.estado ?? 'pendiente', resultado: r, evaluaciones: f.evaluacionesDb,
-          faltasLab: faltasContadas(f.asistenciaLab), semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
+        // La misma lectura que la lista de Firma, Parciales e Inicio. La asistencia sin marcar se anota al guardar la firma.
+        const { r, alcanza, completa, situacion, paraElRecu, resumen } = leerFirma(f, regla, {
+          tieneLaboratorio: materia?.tiene_laboratorio, estado: malla.estados.get(id)?.estado, semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
         });
         const sinMarcar: ('teoria' | 'laboratorio')[] = [];
         if (asistenciaSinMarcar(aAsistencia(f.asistencia))) sinMarcar.push('teoria');
         if (tieneLab(f.evaluacionesDb) && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(f.asistenciaLab))) sinMarcar.push('laboratorio');
-        const completa = f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null);
-        const resumen = resumenDeFirma(r, { alcanza, recuperado: f.recuperado, completa });
         // Laboratorio combinado con la teoría: la calculadora tampoco saca un promedio de firma.
         if (tieneLab(f.evaluacionesDb) && regla.modoLaboratorio === 'combinado') {
           setFirmaEstimada({ id, valor: null, situacion, resumen });
@@ -364,7 +359,9 @@ export default function DetalleMateria() {
         // Solo laboratorio (Art. 35): lo que lleva es la nota del laboratorio.
         const parcial = r.teoria.noAplica ? r.laboratorio?.actual ?? null : promedioGeneralFcq(r.teoria.actual, r.laboratorio?.actual ?? null, regla.pesoLabPromedio);
         const debajo = [r.teoria, r.laboratorio].filter((c) => c != null && c.actual != null && c.actual < c.minimo) as { minimo: number }[];
-        const aviso = r.teoria.imposible || r.laboratorio?.imposible
+        const aviso = paraElRecu != null
+          ? 'Con los parciales solos no llegás a la firma, pero todavía podés ir al Recu. Fijate en "Firma y notas".'
+          : r.teoria.imposible || r.laboratorio?.imposible
           ? 'Con lo que llevás ya no llegás a la firma. Fijate en "Firma y notas" si te corresponde el Recu o la Regu.'
           : debajo.length
             ? `Con lo que llevás todavía no llegás a la firma (${[r.teoria.noAplica ? null : `teoría ${r.teoria.minimo} %`, r.laboratorio ? `laboratorio ${r.laboratorio.minimo} %` : null].filter(Boolean).join(', ')}). El cálculo es para cuando firmes.`
@@ -455,12 +452,12 @@ export default function DetalleMateria() {
   const avisoCambioEstado = [avisoDejarAprobada ?? (pierde && pierde !== 'respaldo' ? TEXTOS_PIERDE[pierde] : null), pierde === 'respaldo' ? TEXTOS_PIERDE.respaldo : null].filter(Boolean).join(' ') || null;
   const cambio = estado !== (actual?.estado ?? 'pendiente') || (estado === 'aprobada' && notaNum !== (actual?.notaFinal ?? null));
 
-  // Guarda la firma (desde el botón de Parciales o desde la tabla de nota necesaria).
-  const guardarFirmaAhora = async (f: number) => {
+  // Guarda la firma (desde el botón de "Firma y notas" o escribiéndola en "Final", que la pide en una ventana).
+  const guardarFirmaAhora = async (f: number, desdeVentana = false) => {
     const yaFirmada = actual?.estado === 'firmada';
     // Con notas cargadas que no alcanzan, no se puede firmar a mano: se dice qué falta.
-    // También desde la tabla del final: con asistencia sin guardar se espera.
-    if (asistenciaPendiente) throw new Error('Esperá a que se guarde tu asistencia y probá de nuevo.');
+    // También escribiéndola en "Final": con asistencia sin guardar se espera.
+    if (asistenciaPendiente) throw new Error(esperaDeError ? 'Tenés asistencia sin guardar: revisala en Asistencia, en "Firma y notas", y probá de nuevo.' : 'Esperá a que se guarde tu asistencia y probá de nuevo.');
     const motivo = malla ? await motivoNoPuedeFirmar(id!, malla.reglas, materia?.tiene_laboratorio ?? false) : null;
     if (motivo) throw new Error(motivo);
     await guardarFirma(id!, f);
@@ -472,7 +469,10 @@ export default function DetalleMateria() {
     if (!yaFirmada && actual?.estado !== 'aprobada') {
       setTrasQuitar('');
       // Si esta consulta falla, la firma ya quedó guardada: no mostrar error.
-      setClasesEnAgenda(await clasesEnAgendaDe(id!).catch(() => 0));
+      const clases = await clasesEnAgendaDe(id!).catch(() => 0);
+      // La otra ventana se cierra primero (en iOS dos ventanas juntas fallan).
+      if (desdeVentana) setTimeout(() => setClasesEnAgenda(clases), 400);
+      else setClasesEnAgenda(clases);
     }
   };
   const [guardandoFirmaDirecta, setGuardandoFirmaDirecta] = useState(false);
@@ -592,7 +592,9 @@ export default function DetalleMateria() {
   const teoricos = (listas ?? []).filter((e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e));
   const hayRegu = (listas ?? []).some(esRegularizacion);
   const recuRendido = (listas ?? []).find((e) => esRecuperatorio(e) && e.rendida) ?? null;
-  const faltoAUno = teoricos.some((e) => e.falto && !e.rendida);
+  const faltos = teoricos.filter((e) => e.falto && !e.rendida).length;
+  // Con dos ausencias no se puede regularizar (Art. 40): no se ofrece.
+  const faltoAUno = faltos === 1;
   const recuAIntercambiar = !hayRegu && faltoAUno ? recuRendido : null;
   const recuRegu = hayRegu || recuRendido ? null
     : faltoAUno ? 'regu'
@@ -828,7 +830,7 @@ export default function DetalleMateria() {
             actualizando={desactualizado}
             sinConexion={sinConexion}
             conLaboratorio={usaLaboratorio(evaluaciones?.id === materia.id ? evaluaciones.lista ?? [] : [], materia.tiene_laboratorio)}
-            validarFirma={() => (malla ? motivoNoPuedeFirmar(id!, malla.reglas, materia.tiene_laboratorio) : Promise.resolve(null))}
+            onGuardarFirma={(f) => guardarFirmaAhora(f, true)}
             key={versionFinales}
             materiaId={materia.id}
             nivel={materia.semestre}
@@ -935,9 +937,8 @@ export default function DetalleMateria() {
             )}
           </Tarjeta>
           {/* Faltó a un parcial y no cargó la Regu: la firma guardada puede no ser la actual. */}
-          {(firmaGuardada != null || actual?.estado === 'firmada') && evaluaciones?.id === materia.id && evaluaciones.lista
-            && evaluaciones.lista.some((e) => e.componente === 'teoria' && e.falto && !e.rendida) && !evaluaciones.lista.some(esRegularizacion) && (
-            <Mensaje tipo="info" texto={`Marcaste que faltaste a un parcial: tu firma guardada${firmaGuardada != null ? ` (${pct(firmaGuardada)})` : ''} puede no ser la actual. Cargá tu Regu para actualizarla.`} />
+          {(firmaGuardada != null || actual?.estado === 'firmada') && faltos > 0 && !hayRegu && (
+            <Mensaje tipo="info" texto={`Marcaste que faltaste a ${faltoAUno ? 'un parcial' : `${faltos} parciales`}: tu firma guardada${firmaGuardada != null ? ` (${pct(firmaGuardada)})` : ''} puede no ser la actual.${faltoAUno ? ' Cargá tu Regu para actualizarla.' : ''}`} />
           )}
           <Seccion>Tus notas</Seccion>
           {/* La última relectura falló: lo que se ve puede no estar al día, y la firma no se ofrece hasta releer. */}
@@ -1105,12 +1106,6 @@ export default function DetalleMateria() {
             ) : (
               <Boton texto="Ya tengo la firma (sin cargar notas)" icono="checkmark" variante="fantasma" compacto onPress={() => setConfirmarFirmaManual(true)} estilo={{ alignSelf: 'center', marginTop: espacio.s }} />
             )
-          )}
-          {botonFirma && guardado !== 'firmada' && finalesAprobados.length > 0 && (
-            <Mensaje
-              tipo="info"
-              texto={`Al registrar la firma se borra ${finalesAprobados.length === 1 ? `el final aprobado que cargaste (nota ${finalesAprobados[0].nota})` : 'los finales aprobados que cargaste'} y deja de contar en tu promedio. Los aplazos se conservan.`}
-            />
           )}
         </>
       )}

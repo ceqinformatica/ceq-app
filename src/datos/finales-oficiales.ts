@@ -12,7 +12,7 @@ import { lanzar, textoError } from '../lib/errores';
 import { conTituloSinPunto } from '../lib/separadores';
 import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
 import { isoDeFecha } from '../lib/calendario';
-import { cambiosDeFecha, claveFinal, esElAgendado, sinRepetir, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../lib/elegir-finales';
+import { cambiosDeFecha, claveFinal, esElAgendado, sinRepetir, tituloEnAgenda, yaPaso, type ConNivel, type ExamenAgendado } from '../lib/elegir-finales';
 import { agregarExamenes, AVISO_DEL_FINAL, sacarExamen, type FilaDeExamen, type Guardado } from '../lib/rendir';
 import { sinHora } from './agenda';
 
@@ -245,6 +245,9 @@ export interface FinalOficial extends FechaFinalDb {
   /** La cursás o la firmaste y todavía no la aprobaste. */
   tuya: boolean;
   estado: EstadoMateriaDb | null;
+  /** El nivel de la materia en tu plan; null si no está en tu plan. Falta en lo guardado sin conexión por una versión anterior. */
+  nivel?: number | null;
+  optativa?: boolean;
   /** Ya no le quedan llamados en esta cursada (3 aplazos o los 3 llamados usados): tiene que recursar. */
   sinLlamados?: boolean;
   /** Este llamado está en tu agenda con una fecha u hora que el CEQ ya no publica: lo que dice la agenda. */
@@ -258,6 +261,8 @@ export interface MisFinales {
   enAgenda: Set<string>;
   /** Los exámenes de tu agenda, sean de la carrera que sean o cargados a mano (sin los de materias aprobadas). */
   examenes: ExamenAgendado[];
+  /** Las materias de tu plan, para elegir el nivel aunque alguno no tenga fechas. `tuya`: la cursás o la firmaste. */
+  plan?: (ConNivel & { tuya: boolean })[];
 }
 
 const PENDIENTES: EstadoMateriaDb[] = ['cursando', 'firmada'];
@@ -274,7 +279,7 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
   const desdeDia = desde.toISOString().slice(0, 10);
   let horarios: HorarioFinalesDb[];
   let fechas: FechaFinalDb[];
-  let materias: { id: string; nombre: string }[];
+  let materias: { id: string; nombre: string; semestre: number | null; grupo_optativa_id: string | null }[];
   let estados: { materia_id: string; estado: EstadoMateriaDb }[];
   let eventos: { id: string; titulo: string; fecha: string; tipo: string; materia_id: string | null }[];
   let misFinales: { materia_id: string; nota: number | null; tipo: string | null; llamado: number | null; cursada_anterior: boolean | null }[];
@@ -297,7 +302,7 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
       ids.length
         ? supabase.from('fechas_finales').select('*').in('horario_id', ids).gte('fecha', desdeDia).order('fecha').order('hora').limit(2000)
         : Promise.resolve({ data: [], error: null }),
-      planId ? supabase.from('materias').select('id, nombre').eq('plan_id', planId) : Promise.resolve({ data: [], error: null }),
+      planId ? supabase.from('materias').select('id, nombre, semestre, grupo_optativa_id').eq('plan_id', planId) : Promise.resolve({ data: [], error: null }),
       supabase.from('materias_estudiante').select('materia_id, estado'),
       supabase.from('eventos').select('id, titulo, fecha, tipo, materia_id').not('usuario_id', 'is', null).gte('fecha', desde.toISOString()).order('fecha').limit(1000),
       planId ? supabase.from('planes').select('anio').eq('id', planId).maybeSingle() : Promise.resolve({ data: null, error: null }),
@@ -306,7 +311,7 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
     lanzar(rF.error); lanzar(rM.error); lanzar(rS.error); lanzar(rE.error); lanzar(rX.error);
     misFinales = ((rX.data ?? []) as typeof misFinales).map((f) => ({ ...f, nota: f.nota == null ? null : Number(f.nota) }));
     fechas = (rF.data ?? []) as FechaFinalDb[];
-    materias = (rM.data ?? []) as { id: string; nombre: string }[];
+    materias = (rM.data ?? []) as typeof materias;
     estados = (rS.data ?? []) as typeof estados;
     eventos = (rE.data ?? []) as typeof eventos;
     anioPlan = (rP.data as { anio: number | null } | null)?.anio ?? null;
@@ -321,6 +326,7 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
       return { id: e.id, titulo: e.titulo, materiaId: e.materia_id, materia: materias.find((m) => m.id === e.materia_id)?.nombre ?? null, fecha: isoDeFecha(d), hora: sinHora(e.fecha) ? null : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
     });
   const cambios = cambiosDeFecha(fechas, examenes);
+  const esTuya = (estado: EstadoMateriaDb | null) => Boolean(estado && PENDIENTES.includes(estado));
   const lista: FinalOficial[] = fechas.filter((f) => f.fecha >= hoy).map((f) => {
     const m = materias.find((x) => mismaMateria(x.nombre, f.materia));
     const estado = m ? estadoDe.get(m.id) ?? null : null;
@@ -330,10 +336,11 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
     // Si ya cargó cómo le fue en ese llamado, la fecha de la agenda es la que rindió: no cambió nada.
     const rendido = finalesDe.some((x) => x.llamado === f.llamado && !x.cursada_anterior);
     const cambio = rendido || yaPaso(f) ? null : cambios.get(claveFinal(f)) ?? null;
-    return { ...f, materiaId: m?.id ?? null, estado, tuya: Boolean(estado && PENDIENTES.includes(estado)), sinLlamados, cambio };
+    return { ...f, materiaId: m?.id ?? null, estado, tuya: esTuya(estado), nivel: m?.semestre ?? null, optativa: m?.grupo_optativa_id != null, sinLlamados, cambio };
   });
   lista.sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? '').localeCompare(b.hora ?? '') || a.materia.localeCompare(b.materia, 'es'));
-  return { horarios, fechas: lista, enAgenda: new Set(eventos.map((e) => claveAgenda(e.titulo, e.fecha))), examenes };
+  const plan = materias.map((m) => ({ nivel: m.semestre, optativa: m.grupo_optativa_id != null, tuya: esTuya(estadoDe.get(m.id) ?? null) }));
+  return { horarios, fechas: lista, enAgenda: new Set(eventos.map((e) => claveAgenda(e.titulo, e.fecha))), examenes, plan };
 }
 
 /** Fecha y hora del final (hora de Asunción; si no tiene hora, 07:00). */

@@ -168,3 +168,46 @@ export function textoDelRecordatorio(sinPermiso: boolean, apagados: boolean, cua
   if (sinPermiso) return 'Este celular tiene las notificaciones de la app apagadas, así que no te va a llegar aviso hasta que las actives en los ajustes del teléfono.';
   return apagados ? 'Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.' : cuando;
 }
+
+/* ------------------------------------------------- por materia y por nivel */
+
+/** Un nivel de la malla, las optativas (van juntas, como en Mi carrera) o lo publicado que no está en tu plan. */
+export type ClaveNivel = number | 'optativas' | 'otras';
+/** `nivel` puede faltar en lo guardado sin conexión por una versión anterior. */
+export interface ConNivel { nivel?: number | null; optativa?: boolean }
+
+export const nivelDe = (m: ConNivel): ClaveNivel => (m.optativa ? 'optativas' : m.nivel || 'otras');
+export const textoNivel = (c: ClaveNivel): string => (c === 'optativas' ? 'Optativas' : c === 'otras' ? 'Otras' : `Nivel ${c}`);
+const puesto = (c: ClaveNivel) => (c === 'optativas' ? 1000 : c === 'otras' ? 1001 : c);
+
+/** Los niveles para elegir: todos los de tu plan, tengan fechas o no; al final las optativas y lo que no está en tu plan. */
+export function nivelesParaElegir(plan: readonly ConNivel[], fechas: readonly ConNivel[]): ClaveNivel[] {
+  const claves = new Set([...plan.map(nivelDe).filter((c) => c !== 'otras'), ...fechas.map(nivelDe)]);
+  return [...claves].sort((a, b) => puesto(a) - puesto(b));
+}
+
+/** El nivel en que abre: donde tenés más materias cursando o firmadas (si empatan, el más bajo). Sin ninguna, el primero. */
+export function nivelDeArranque(niveles: readonly ClaveNivel[], tuyas: readonly ConNivel[]): ClaveNivel | null {
+  const cuantas = (c: ClaveNivel) => tuyas.filter((m) => nivelDe(m) === c).length;
+  return niveles.reduce<ClaveNivel | null>((mejor, c) => (mejor == null || cuantas(c) > cuantas(mejor) ? c : mejor), null);
+}
+
+const enOrden = (a: FechaElegible, b: FechaElegible) => a.fecha.localeCompare(b.fecha) || horaDe(a).localeCompare(horaDe(b));
+
+/** Cada materia una sola vez, con sus llamados en orden. Primero la que se rinde antes. */
+export function porMateria<T extends FechaElegible & { materiaId?: string | null }>(finales: readonly T[]): { clave: string; materia: string; finales: T[] }[] {
+  const grupos = new Map<string, T[]>();
+  for (const f of finales) {
+    const clave = f.materiaId ?? f.materia;
+    grupos.set(clave, [...(grupos.get(clave) ?? []), f]);
+  }
+  return [...grupos]
+    .map(([clave, lista]) => ({ clave, materia: lista[0].materia, finales: lista.sort((a, b) => a.llamado - b.llamado || enOrden(a, b)) }))
+    .sort((a, b) => enOrden([...a.finales].sort(enOrden)[0], [...b.finales].sort(enOrden)[0]) || a.materia.localeCompare(b.materia, 'es'));
+}
+
+/** "Mar 2 feb, 13:00". El día y la hora no se parten entre dos renglones. */
+export function cuandoCorto(f: Pick<FechaElegible, 'fecha' | 'hora'>): string {
+  const dia = diaCompleto(f.fecha).slice(0, 3);
+  return `${dia[0].toUpperCase()}${dia.slice(1)} ${rango(f.fecha, f.fecha)}, ${f.hora?.slice(0, 5) ?? 'sin hora'}`.replace(/ /g, '\u00a0').replace(',\u00a0', ', ');
+}
