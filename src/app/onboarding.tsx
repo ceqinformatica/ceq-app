@@ -19,7 +19,14 @@ type Paso = 'datos' | 'estudios' | 'otra' | 'otra-elegir';
  */
 export default function Onboarding() {
   useTema();
-  const { perfil, perfilPendiente, sesion, actualizarPerfil } = useSesion();
+  const { perfil, perfilPendiente } = useSesion();
+  if (perfilPendiente) return null;
+  // Con la key, si el perfil llega después de abrir la pantalla, el formulario arranca con lo que ya tiene (nombre de Google, cédula).
+  return <Alta key={perfil?.id ?? 'sin-perfil'} />;
+}
+
+function Alta() {
+  const { perfil, sesion, actualizarPerfil } = useSesion();
   const previo = separarNombre(perfil?.nombre);
   const [paso, setPaso] = useState<Paso>('datos');
   const [nombre, setNombre] = useState(previo.nombre);
@@ -34,13 +41,11 @@ export default function Onboarding() {
 
   useEffect(() => {
     let vigente = true;
-    hayVariasCarreras().then((v) => vigente && setVarias(v), () => vigente && setVarias(false));
+    hayVariasCarreras().then((v) => vigente && setVarias(v), () => undefined);
     return () => {
       vigente = false;
     };
   }, []);
-
-  if (perfilPendiente) return null;
 
   const todas = principal ? [principal, ...otras] : otras;
   const pasos: Paso[] = varias ? ['datos', 'estudios', 'otra'] : ['datos', 'estudios'];
@@ -91,7 +96,7 @@ export default function Onboarding() {
       {paso === 'datos' && (
         <>
           <Seccion>Tus datos</Seccion>
-          <Campo etiqueta="Nombre" value={nombre} onChangeText={setNombre} autoComplete="given-name" textContentType="givenName" autoCapitalize="words" maxLength={60} />
+          <Campo etiqueta="Nombre" value={nombre} onChangeText={setNombre} autoComplete="given-name" textContentType="givenName" autoCapitalize="words" maxLength={59} />
           <Campo etiqueta="Apellido" value={apellido} onChangeText={setApellido} autoComplete="family-name" textContentType="familyName" autoCapitalize="words" maxLength={60} />
           <Campo etiqueta="Cédula de identidad (opcional)" ayuda="Se usa para tu carnet de socio. Podés cargarla después." value={ci} onChangeText={setCi} keyboardType="number-pad" maxLength={14} placeholder="Ej.: 4.555.666" />
           <Mensaje texto={problema} />
@@ -103,14 +108,24 @@ export default function Onboarding() {
         <ElegirPlan
           modo="paso"
           inicial={principal}
-          textoBoton={varias ? 'Seguir' : 'Empezar'}
+          textoBoton={varias === false ? 'Empezar' : 'Seguir'}
           onCancelar={() => setPaso('datos')}
-          onListo={(e) => {
+          onListo={async (e) => {
             setPrincipal(e);
             // Si cambió la carrera principal, las otras no pueden repetirla.
-            const resto = otras.filter((o) => o.planId !== e.planId);
-            setOtras(resto);
-            if (varias) setPaso('otra');
+            setOtras(otras.filter((o) => o.planId !== e.planId));
+            // Si todavía no se sabe si se pueden cargar varias, se averigua acá: no se saltea la pregunta por una mala conexión.
+            let hay = varias;
+            if (hay === null) {
+              try {
+                hay = await hayVariasCarreras();
+                setVarias(hay);
+              } catch {
+                return setError('No pudimos revisar tu conexión. Probá de nuevo.');
+              }
+            }
+            setError(null);
+            if (hay) setPaso('otra');
             else void terminar([e]);
           }}
         />
@@ -120,7 +135,12 @@ export default function Onboarding() {
         <>
           <Seccion>Tus carreras</Seccion>
           {todas.map((c, i) => (
-            <Opcion key={c.planId} icono="school-outline" texto={c.carreraNombre} detalle={[c.planNombre, c.anio ? `ingreso ${c.anio}` : null, i === 0 ? 'la que vas a ver primero' : null].filter(Boolean).join(' - ')} elegida={i === 0} onPress={() => undefined} />
+            <View key={c.planId}>
+              <Opcion icono="school-outline" texto={c.carreraNombre} detalle={[c.planNombre, c.anio ? `ingreso ${c.anio}` : null, i === 0 ? 'la que vas a ver primero' : null].filter(Boolean).join(' - ')} elegida={i === 0} onPress={() => undefined} />
+              {i > 0 && (
+                <Boton texto="Quitar" variante="suave" compacto icono="close" onPress={() => setOtras(otras.filter((o) => o.planId !== c.planId))} deshabilitado={guardando} estilo={{ alignSelf: 'flex-end', marginBottom: espacio.s }} />
+              )}
+            </View>
           ))}
           <Text style={{ fontFamily: fuentes.regular, fontSize: 13, color: colores.textoSuave, marginTop: espacio.s }}>
             Si llevás dos carreras a la vez, cargá la otra ahora. Después las cambiás con un toque desde Inicio o tu perfil, y cada una guarda sus propias materias y notas.

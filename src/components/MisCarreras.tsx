@@ -3,22 +3,25 @@
  * Cambiar de carrera solo cambia cuál está a la vista: cada plan guarda sus materias, notas y finales,
  * y los avisos siguen la carrera que está a la vista (ver src/lib/mis-carreras.ts).
  */
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSesion } from '../context/SesionProvider';
-import { cargarMisCarreras, quitarDeLista } from '../datos/mis-carreras';
+import { asegurarActivaEnLista, cargarMisCarreras, quitarDeLista } from '../datos/mis-carreras';
 import { puedeAgregar, type CarreraCargada } from '../lib/mis-carreras';
 import { colores, espacio, fuentes } from '../tema';
 import { Confirmacion } from './Confirmacion';
 import { Boton, Chip, Hoja, Mensaje, Opcion, s, Seccion } from './ui';
 
-/** La lista de carreras de la cuenta, al día con el perfil. `null` mientras carga o si no se pudo leer. */
+/** La lista de carreras de la cuenta, al día con el perfil y cada vez que se vuelve a la pantalla. */
 export function useMisCarreras() {
   const { perfil } = useSesion();
   const [lista, setLista] = useState<CarreraCargada[] | null>(null);
   const [disponible, setDisponible] = useState(false);
+  const [fallo, setFallo] = useState(false);
   const [intento, setIntento] = useState(0);
+  // Al volver a Inicio o al perfil (por ejemplo después de agregar o quitar una carrera) se lee de nuevo.
+  useFocusEffect(useCallback(() => setIntento((n) => n + 1), []));
   useEffect(() => {
     if (!perfil?.plan_id) return;
     let vigente = true;
@@ -27,27 +30,31 @@ export function useMisCarreras() {
         if (!vigente) return;
         setLista(r.lista);
         setDisponible(r.disponible);
+        setFallo(false);
       },
-      () => undefined,
+      () => vigente && setFallo(true),
     );
     return () => {
       vigente = false;
     };
   }, [perfil?.plan_id, perfil?.carrera_id, perfil?.anio_ingreso, intento]); // eslint-disable-line react-hooks/exhaustive-deps
-  return { lista, disponible, recargar: useCallback(() => setIntento((n) => n + 1), []) };
+  return { lista, disponible, fallo, recargar: useCallback(() => setIntento((n) => n + 1), []) };
 }
 
 /** Pone otra carrera de la lista a la vista. Devuelve el error, o null si salió bien. */
 export function useCambiarCarrera() {
-  const { actualizarPerfil } = useSesion();
+  const { actualizarPerfil, perfil, sesion } = useSesion();
   return useCallback(
     async (c: CarreraCargada) => {
+      // La de ahora se guarda en la lista antes de irse, para poder volver con un toque.
+      const previo = sesion ? await asegurarActivaEnLista(sesion.user.id, perfil) : null;
+      if (previo) return previo;
       const e = await actualizarPerfil({ carrera_id: c.carreraId, plan_id: c.planId, anio_ingreso: c.anio });
       // Como al cambiar de plan: se vuelve a Inicio y todo se carga con la carrera nueva.
       if (!e) router.replace('/');
       return e;
     },
-    [actualizarPerfil],
+    [actualizarPerfil, perfil, sesion],
   );
 }
 

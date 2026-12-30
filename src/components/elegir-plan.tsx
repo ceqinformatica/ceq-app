@@ -96,7 +96,7 @@ export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, 
   const planValido = planDeLaCarrera(planes, carreraId, planId);
   const anioNum = Number(anio);
   const anioValido = cambio || anioIngresoValido(anio);
-  const yaLaTiene = !!planId && !!excluirPlanes?.includes(planId) && planId !== perfil?.plan_id;
+  const yaLaTiene = !!planId && !!excluirPlanes?.includes(planId) && !(cambio && planId === perfil?.plan_id);
   const puedeGuardar = !yaLaTiene && (cambio ? hayCambioDePlan(perfil?.plan_id, planes, carreraId, planId) : planValido && anioValido);
 
   const guardar = async () => {

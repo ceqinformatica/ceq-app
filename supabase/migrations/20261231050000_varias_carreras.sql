@@ -37,8 +37,8 @@ begin
   if not exists (select 1 from public.planes where id = new.plan_id and carrera_id = new.carrera_id) then
     raise exception 'El plan no es de esa carrera.';
   end if;
-  -- Tope: nadie necesita más de 5 carreras en la lista.
-  if tg_op = 'INSERT' and (select count(*) from public.carreras_estudiante where usuario_id = new.usuario_id) >= 5 then
+  -- Tope: nadie necesita más de 5 carreras en la lista. Se cuentan las OTRAS: repetir un upsert con 5 no falla.
+  if (select count(*) from public.carreras_estudiante where usuario_id = new.usuario_id and plan_id <> new.plan_id and id <> new.id) >= 5 then
     raise exception 'Ya cargaste el máximo de carreras (5).';
   end if;
   return new;
@@ -48,6 +48,8 @@ drop trigger if exists carreras_estudiante_validar on public.carreras_estudiante
 create trigger carreras_estudiante_validar before insert or update on public.carreras_estudiante
   for each row execute function public.carreras_estudiante_validar();
 
+revoke all on public.carreras_estudiante from anon;
+grant select, insert, update, delete on public.carreras_estudiante to authenticated;
 alter table public.carreras_estudiante enable row level security;
 drop policy if exists "ver mis carreras" on public.carreras_estudiante;
 create policy "ver mis carreras" on public.carreras_estudiante for select to authenticated using (usuario_id = auth.uid());
@@ -60,7 +62,7 @@ create policy "quitar mis carreras" on public.carreras_estudiante for delete to 
 
 -- Quien ya tenía carrera la conserva en la lista.
 insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso)
-select p.id, p.carrera_id, p.plan_id, p.anio_ingreso
+select p.id, p.carrera_id, p.plan_id, case when p.anio_ingreso between 1990 and 2100 then p.anio_ingreso end
 from public.perfiles p
 join public.planes pl on pl.id = p.plan_id and pl.carrera_id = p.carrera_id
 where p.carrera_id is not null and p.plan_id is not null

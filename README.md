@@ -40,7 +40,7 @@ src/app/          pantallas (Expo Router)
   admin/          panel de administración (solo rol admin)
   materia/        ficha de cada materia (estado, parciales, finales)
   login.tsx       entrar con Google o correo
-  onboarding.tsx  elegir carrera y plan la primera vez
+  onboarding.tsx  alta por partes: datos, carrera y plan, otra carrera
   perfil.tsx      datos, cambiar carrera, huella, cerrar sesión
 src/components/   sistema de diseño (ui, gráficos, carnet, malla) y bloqueo
 src/datos/        lectura y escritura en Supabase para las pantallas, y modo demo

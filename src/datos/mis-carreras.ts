@@ -32,11 +32,29 @@ export async function cargarMisCarreras(perfil: Pick<Perfil, 'carrera_id' | 'pla
   return { lista: conNombres(lista, carreras.data ?? [], planes.data ?? []), disponible: !error };
 }
 
-/** ¿Se puede guardar más de una carrera? (migración aplicada) */
+/**
+ * ¿Se puede guardar más de una carrera? (migración aplicada). Solo dice que no si la tabla no existe:
+ * un error de conexión se lanza, para no saltear sin querer la pregunta "¿Llevás otra carrera?".
+ */
 export async function hayVariasCarreras(): Promise<boolean> {
   if (MODO_DEMO) return true;
   const { error } = await supabase.from('carreras_estudiante').select('id').limit(1);
-  return !error;
+  if (!error) return true;
+  if (sinTabla(error)) return false;
+  throw error;
+}
+
+/**
+ * Antes de cambiar de carrera o de agregar otra: la que está a la vista tiene que estar en la lista, o al
+ * pasar a otra se perdería el camino de vuelta. Si la tabla no existe no hace nada. Devuelve el error, o null.
+ */
+export async function asegurarActivaEnLista(uid: string, perfil: Pick<Perfil, 'carrera_id' | 'plan_id' | 'anio_ingreso'> | null): Promise<string | null> {
+  if (!perfil?.carrera_id || !perfil.plan_id) return null;
+  if (MODO_DEMO) return guardarEnLista(uid, [{ carrera_id: perfil.carrera_id, plan_id: perfil.plan_id, anio_ingreso: perfil.anio_ingreso }]);
+  const { data, error } = await supabase.from('carreras_estudiante').select('id').eq('usuario_id', uid).eq('plan_id', perfil.plan_id).maybeSingle();
+  if (error) return sinTabla(error) ? null : 'No se pudo revisar tus carreras. Probá de nuevo.';
+  if (data) return null;
+  return guardarEnLista(uid, [{ carrera_id: perfil.carrera_id, plan_id: perfil.plan_id, anio_ingreso: perfil.anio_ingreso }]);
 }
 
 interface Nueva { carrera_id: string; plan_id: string; anio_ingreso: number | null }

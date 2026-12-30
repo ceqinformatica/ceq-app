@@ -2265,6 +2265,34 @@ select pg_temp.debe_ser('sin nadie usándola, la carrera entera se borra', pg_te
 reset role;
 delete from public.socios where id = '70000000-0000-0000-0000-00000000caf5';
 
+-- Varias carreras por estudiante ---------------------------------------
+insert into public.carreras (id, nombre, semestres) values ('10000000-0000-0000-0000-0000000c0001', 'Carrera de varias', 8);
+insert into public.planes (id, carrera_id, nombre) values
+  ('20000000-0000-0000-0000-0000000c0001', '10000000-0000-0000-0000-0000000c0001', 'V1'),
+  ('20000000-0000-0000-0000-0000000c0002', '10000000-0000-0000-0000-0000000c0001', 'V2'),
+  ('20000000-0000-0000-0000-0000000c0003', '10000000-0000-0000-0000-0000000c0001', 'V3'),
+  ('20000000-0000-0000-0000-0000000c0004', '10000000-0000-0000-0000-0000000c0001', 'V4'),
+  ('20000000-0000-0000-0000-0000000c0005', '10000000-0000-0000-0000-0000000c0001', 'V5'),
+  ('20000000-0000-0000-0000-0000000c0006', '10000000-0000-0000-0000-0000000c0001', 'V6');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana carga una carrera', pg_temp.filas($q$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 2021)$q$), 1);
+select pg_temp.debe_fallar('Ana no carga carreras a nombre de Beto', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values ('00000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0002')$$);
+select pg_temp.debe_fallar('el plan tiene que ser de la carrera', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values (auth.uid(), '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-0000000c0002')$$);
+select pg_temp.debe_fallar('año de ingreso fuera de rango', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0002', 1850)$$);
+select pg_temp.debe_fallar('el mismo plan no se carga dos veces', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001')$$);
+select pg_temp.debe_ser('Ana llega a 5 carreras', pg_temp.filas($q$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) select auth.uid(), '10000000-0000-0000-0000-0000000c0001', id from public.planes where id between '20000000-0000-0000-0000-0000000c0002' and '20000000-0000-0000-0000-0000000c0005'$q$), 4);
+select pg_temp.debe_fallar('la 6.ª carrera no entra', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0006')$$);
+select pg_temp.debe_ser('repetir el guardado con 5 carreras no falla', pg_temp.filas($q$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 2022) on conflict (usuario_id, plan_id) do update set anio_ingreso = excluded.anio_ingreso$q$), 1);
+select pg_temp.debe_ser('Ana ve sus 5 carreras', (select count(*) from public.carreras_estudiante), 5);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('Beto no ve las de Ana', (select count(*) from public.carreras_estudiante), 0);
+select pg_temp.debe_ser('Beto no edita las de Ana', pg_temp.filas($q$update public.carreras_estudiante set anio_ingreso = 2000$q$), 0);
+select pg_temp.debe_ser('Beto no borra las de Ana', pg_temp.filas($q$delete from public.carreras_estudiante$q$), 0);
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee las carreras de nadie', 'select * from public.carreras_estudiante');
+reset role;
+delete from public.carreras where id = '10000000-0000-0000-0000-0000000c0001';
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
