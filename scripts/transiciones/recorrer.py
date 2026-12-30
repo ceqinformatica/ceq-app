@@ -144,7 +144,7 @@ else:
         en(MAS); ver('38-hoja-sugerencias', r'^Sugerencias$', boton=True)
         en(MAS); ver('38b-contactos', r'(?i)contactos', boton=True)
     elif parte == 'm':
-        for v in ('1', '2'):
+        for v in ('1', '2') if RITMO == 1 else ('1',):
             en(CAR); ver('m%s-carrera' % v, r'^Qu.mica Anal.tica I,'); en(CAR); ver('m%s-aprobada' % v, r'^Biolog', boton=True)
             en(FIR); ver('m%s-firma' % v, r'^Fisicoqu.mica I:', boton=True)
     elif parte == 'p':

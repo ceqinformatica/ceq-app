@@ -96,7 +96,7 @@ jobs:
       matrix:
         v: ${{ fromJSON(needs.versiones.outputs.lista) }}
         api: [34]
-        parte: [g]
+        parte: [m]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
