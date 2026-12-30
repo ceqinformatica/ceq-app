@@ -241,3 +241,17 @@ test('la planilla real de Ingeniería Química (2.º y 3.er llamado): cada fila 
   // Con uno de cada tres números perdidos por el OCR.
   assert.deepEqual(new Set(soloLlamados(texto((i) => i % 3 !== 0), materias)), esperado);
 });
+
+test('la columna "Per." manda aunque el título o una nota nombren un llamado', () => {
+  const filas = (per: boolean) => [['IQ001   Química General', 2, '02-feb'], ['IQ003   Cálculo I', 2, '29-ene'], ['IQ001   Química General', 3, '16-feb'], ['IQ003   Cálculo I', 3, '12-feb']]
+    .map(([m, n, f]) => `${m}   IQ2018   1   IQ   SEMESTRE OPUESTO   CE   ${per ? `${n}   ` : ''}${f}   08:00`);
+  const bien = ['Química General 2 02-02', 'Cálculo I 2 01-29', 'Química General 3 02-16', 'Cálculo I 3 02-12'];
+  for (const t of ['RECALENDARIZACIÓN - SEGUNDO Y TERCER LLAMADO', '2do llamado y 3er llamado', 'Nota: el 3er llamado es el último']) {
+    assert.deepEqual(soloLlamados(`${t}\n${planilla(filas(true))}`), bien, `arriba: ${t}`);
+    assert.deepEqual(soloLlamados(planilla(filas(true), t)), bien, `abajo: ${t}`);
+    assert.deepEqual(soloLlamados(`${t}\n${planilla(filas(false), 'Horario de Exámenes Finales del 2º y 3º Período')}`), bien, `solo con el pie: ${t}`);
+  }
+  // Sin nada leído en esa columna ni en el pie, las secciones por llamado siguen valiendo.
+  const l = filas(false);
+  assert.deepEqual(soloLlamados([ENCABEZADO, 'SEGUNDO LLAMADO', l[0], l[1], 'TERCER LLAMADO', l[2], l[3]].join('\n')), bien);
+});
