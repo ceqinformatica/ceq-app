@@ -109,6 +109,12 @@ export interface MesCalendario {
   eventos: EventoCalendario[];
 }
 
+/** "Diciembre 2026" a partir de "2026-12". */
+export function tituloMes(clave: string): string {
+  const { a, m } = partes(`${clave}-01`);
+  return `${MESES[m - 1].charAt(0).toUpperCase()}${MESES[m - 1].slice(1)} ${a}`;
+}
+
 /** Agrupa por el mes en que empieza cada actividad, en orden. */
 export function porMes(eventos: EventoCalendario[]): MesCalendario[] {
   const grupos = new Map<string, EventoCalendario[]>();
@@ -116,10 +122,7 @@ export function porMes(eventos: EventoCalendario[]): MesCalendario[] {
     const k = e.desde.slice(0, 7);
     grupos.set(k, [...(grupos.get(k) ?? []), e]);
   }
-  return [...grupos.entries()].map(([k, ev]) => {
-    const { a, m } = partes(`${k}-01`);
-    return { clave: k, titulo: `${MESES[m - 1].charAt(0).toUpperCase()}${MESES[m - 1].slice(1)} ${a}`, eventos: ev };
-  });
+  return [...grupos.entries()].map(([k, ev]) => ({ clave: k, titulo: tituloMes(k), eventos: ev }));
 }
 
 /** Feriados y asuetos: los días en que no hay clases. Valen para todas las carreras (el calendario no distingue carrera). */
