@@ -1,12 +1,13 @@
 /**
- * "Apuntes y enlaces" en la ficha de cada materia: enlaces (Drive, Classroom) y notas cortas, solo de la persona.
+ * Los apuntes de cada materia, arriba de todo en su ficha: enlaces (Drive, Classroom) y notas cortas, solo de la persona.
  * Tocar un enlace lo abre afuera de la app; el lápiz lo edita. Tocar una nota la abre para leerla o cambiarla.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { vibrar } from './movimiento';
-import { Boton, BotonIcono, Campo, Hoja, IconoFila, Mensaje, s, Seccion, Segmentado, Tarjeta } from './ui';
+import { Boton, BotonIcono, Campo, Cargando, Fila, Hoja, IconoFila, Mensaje, s, Seccion, Segmentado, Tarjeta } from './ui';
 import { nuevoId } from '../datos/academico';
 import { borrarApunte, cargarApuntes, guardarApunte } from '../datos/apuntes';
 import { usarDatos } from '../datos/usarDatos';
@@ -14,18 +15,18 @@ import { apuntesDe, armarApunte, leerEnlace, MAX_ENLACE, MAX_NOTA, MAX_TITULO_AP
 import { textoError } from '../lib/errores';
 import { conLimite } from '../lib/reintento';
 import type { ApunteDb, TipoApunte } from '../lib/tipos-db';
-import { colores, espacio } from '../tema';
+import { colores, espacio, fondos, radio } from '../tema';
 
 const ESPERA_MS = 20000;
 
-export function ApuntesMateria({ materiaId }: { materiaId: string }) {
+/** Las que se ven en la ficha; el resto está en "Ver todos". */
+const A_LA_VISTA = 3;
+
+/** Los apuntes de una materia y lo que se hace con ellos: igual en la ficha que en la lista completa. */
+function useApuntesDe(materiaId: string) {
   const { datos, setDatos, cargando, error, refrescando, recargar } = usarDatos(cargarApuntes, [], { cache: 'apuntes' });
   const [abierto, setAbierto] = useState<ApunteDb | 'nuevo' | null>(null);
   const [errorAbrir, setErrorAbrir] = useState<string | null>(null);
-
-  // La base todavía no los guarda, o es la primera carga: no se muestra nada.
-  if (datos ? !datos.disponible : cargando) return null;
-  const lista = apuntesDe(datos?.lista ?? [], materiaId);
 
   const abrirEnlace = (a: ApunteDb) => {
     setErrorAbrir(null);
@@ -35,27 +36,21 @@ export function ApuntesMateria({ materiaId }: { materiaId: string }) {
     Linking.openURL(r.url).catch(() => setErrorAbrir('No se pudo abrir en este celular.'));
   };
 
-  return (
-    <>
-      <Seccion icono="bookmark-outline" accion={datos ? { texto: '+ Agregar', onPress: () => setAbierto('nuevo') } : undefined} estilo={{ marginTop: espacio.xl }}>Apuntes y enlaces</Seccion>
-      {!datos ? (
-        <Tarjeta>
-          <Text style={s.filaDetalle}>{error ?? 'No pudimos cargar tus apuntes.'}</Text>
-          <Boton texto="Reintentar" variante="fantasma" compacto icono="refresh" cargando={refrescando} onPress={recargar} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
-        </Tarjeta>
-      ) : (
-        <>
-          {lista.length ? (
-            <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-              {lista.map((a, i) => <FilaApunte key={a.id} apunte={a} ultima={i === lista.length - 1} onAbrir={() => (a.tipo === 'enlace' ? abrirEnlace(a) : setAbierto(a))} onEditar={() => setAbierto(a)} />)}
-            </Tarjeta>
-          ) : (
-            <Tarjeta><Text style={s.filaDetalle}>Guardá acá la carpeta de Drive, el Classroom o una nota corta de esta materia. Solo los ves vos.</Text></Tarjeta>
-          )}
-          <Mensaje texto={errorAbrir} />
-          <Boton texto="Agregar apunte o enlace" icono="add" variante="secundario" onPress={() => setAbierto('nuevo')} estilo={{ marginTop: 0, marginBottom: espacio.m }} />
-        </>
-      )}
+  return {
+    // La base todavía no los guarda: no se muestra nada.
+    estado: datos ? (datos.disponible ? 'listo' : 'sin-tabla') : cargando ? 'cargando' : 'error',
+    lista: apuntesDe(datos?.lista ?? [], materiaId),
+    agregar: () => setAbierto('nuevo'),
+    editar: (a: ApunteDb) => setAbierto(a),
+    abrir: (a: ApunteDb) => (a.tipo === 'enlace' ? abrirEnlace(a) : setAbierto(a)),
+    errorAbrir: <Mensaje texto={errorAbrir} />,
+    errorCarga: (
+      <Tarjeta>
+        <Text style={s.filaDetalle}>{error ?? 'No pudimos cargar tus apuntes.'}</Text>
+        <Boton texto="Reintentar" variante="fantasma" compacto icono="refresh" cargando={refrescando} onPress={recargar} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+      </Tarjeta>
+    ),
+    formulario: (
       <FormApunte
         materiaId={materiaId}
         visible={abierto != null}
@@ -70,7 +65,90 @@ export function ApuntesMateria({ materiaId }: { materiaId: string }) {
           setAbierto(null);
         }}
       />
+    ),
+  } as const;
+}
+
+/** Arriba de todo en la ficha: hasta tres tarjetas chicas, o una sola fila para agregar si no hay ninguno. */
+export function ApuntesMateria({ materiaId }: { materiaId: string }) {
+  const a = useApuntesDe(materiaId);
+  // Con letra grande no entran tres al lado: van una debajo de la otra.
+  const enColumna = useWindowDimensions().fontScale > 1.25;
+  if (a.estado === 'sin-tabla' || a.estado === 'cargando') return null;
+  const vista = a.lista.slice(0, A_LA_VISTA);
+  return (
+    <View style={{ marginBottom: espacio.m }}>
+      {a.estado === 'error' ? a.errorCarga : a.lista.length === 0 ? (
+        <Tarjeta estilo={{ paddingVertical: espacio.xs, marginBottom: 0 }}>
+          <Fila icono="document-text-outline" titulo={enColumna ? 'Agregar apunte' : 'Agregar apunte o enlace'} detalle={enColumna ? 'o un enlace' : 'Drive, Classroom, temas'} etiqueta="Agregar apunte o enlace" derecha={<Ionicons name="add" size={22} color={colores.marino} />} onPress={a.agregar} ultima />
+        </Tarjeta>
+      ) : (
+        <>
+          <Seccion accion={enColumna ? undefined : { texto: '+ Agregar', onPress: a.agregar }} estilo={{ marginTop: 0 }}>Apuntes</Seccion>
+          <View style={{ flexDirection: enColumna ? 'column' : 'row', gap: espacio.s }}>
+            {vista.map((x) => <TarjetaApunte key={x.id} apunte={x} ancha={enColumna} onAbrir={() => a.abrir(x)} onEditar={() => a.editar(x)} />)}
+            {/* Con uno o dos, cada tarjeta conserva su ancho. */}
+            {enColumna ? null : Array.from({ length: A_LA_VISTA - vista.length }, (_, i) => <View key={i} style={{ flex: 1 }} />)}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: espacio.s, marginTop: enColumna ? espacio.s : espacio.xs }}>
+            {enColumna && <Boton texto="Agregar" icono="add" variante="suave" compacto onPress={a.agregar} />}
+            {a.lista.length > A_LA_VISTA && <Boton texto="Ver todos" etiquetaLector={`Ver todos los apuntes: ${a.lista.length}`} variante="fantasma" compacto onPress={() => router.push(`/apuntes/${materiaId}`)} />}
+          </View>
+          {a.errorAbrir}
+        </>
+      )}
+      {a.formulario}
+    </View>
+  );
+}
+
+/** La lista completa de una materia: se agrega, se abre, se edita y se borra. */
+export function TodosLosApuntes({ materiaId }: { materiaId: string }) {
+  const a = useApuntesDe(materiaId);
+  if (a.estado === 'cargando') return <Cargando />;
+  if (a.estado === 'error') return a.errorCarga;
+  if (a.estado === 'sin-tabla') return null;
+  return (
+    <>
+      <Boton texto="Agregar apunte o enlace" icono="add" onPress={a.agregar} estilo={{ marginBottom: espacio.m }} />
+      {a.lista.length ? (
+        <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+          {a.lista.map((x, i) => <FilaApunte key={x.id} apunte={x} ultima={i === a.lista.length - 1} onAbrir={() => a.abrir(x)} onEditar={() => a.editar(x)} />)}
+        </Tarjeta>
+      ) : (
+        <Tarjeta><Text style={s.filaDetalle}>Guardá acá la carpeta de Drive, el Classroom o una nota corta de esta materia. Solo los ves vos.</Text></Tarjeta>
+      )}
+      {a.errorAbrir}
+      {a.formulario}
     </>
+  );
+}
+
+/** Tocarla abre el enlace o la nota. El lápiz es para los enlaces: la nota se cambia al abrirla. */
+function TarjetaApunte({ apunte: a, ancha, onAbrir, onEditar }: { apunte: ApunteDb; ancha: boolean; onAbrir: () => void; onEditar: () => void }) {
+  const enlace = a.tipo === 'enlace';
+  const icono = <IconoFila icono={enlace ? 'link-outline' : 'document-text-outline'} />;
+  return (
+    <View style={{ flex: ancha ? undefined : 1, borderRadius: radio.l, backgroundColor: fondos.superficieBlanca }}>
+      <Pressable
+        onPress={onAbrir}
+        accessibilityRole={enlace ? 'link' : 'button'}
+        accessibilityLabel={`${a.titulo}. ${enlace ? `Enlace, ${sitioDe(a.url ?? '')}` : 'Apunte'}`}
+        accessibilityHint={enlace ? 'Se abre afuera de la app' : 'Abre la nota'}
+        style={({ pressed }) => [{ flexGrow: 1, padding: espacio.m, gap: espacio.s }, ancha && { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingRight: enlace ? 52 : espacio.m }, pressed && { opacity: 0.55 }]}
+      >
+        {icono}
+        <View style={ancha ? { flex: 1 } : null}>
+          <Text style={[s.filaTitulo, !ancha && { fontSize: 14, lineHeight: 18 }]} numberOfLines={2}>{a.titulo}</Text>
+          <Text style={[s.filaDetalle, !ancha && { fontSize: 13 }]} numberOfLines={1}>{enlace ? 'Enlace' : 'Apunte'}</Text>
+        </View>
+      </Pressable>
+      {enlace ? (
+        <View style={[{ position: 'absolute', right: 4 }, ancha ? { top: 0, bottom: 0, justifyContent: 'center' } : { top: 8 }]}>
+          <BotonIcono icono="pencil-outline" etiqueta={`Editar ${a.titulo}`} plano tamano={17} onPress={onEditar} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -81,7 +159,7 @@ function FilaApunte({ apunte: a, ultima, onAbrir, onEditar }: { apunte: ApunteDb
   const detalle = enlace ? sitioDe(a.url ?? '') : a.texto ?? '';
   return (
     <View style={[s.fila, s.filaConIcono]}>
-      <IconoFila icono={enlace ? 'link-outline' : 'create-outline'} />
+      <IconoFila icono={enlace ? 'link-outline' : 'document-text-outline'} />
       <View style={[s.filaCuerpo, !ultima && s.filaLinea, enlace && { paddingVertical: 0 }]}>
         <Pressable
           onPress={onAbrir}

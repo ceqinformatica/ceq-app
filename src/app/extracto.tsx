@@ -746,7 +746,7 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
   if (c.aprobadasSoloEnApp.length) {
     motivos.push(`${n(c.aprobadasSoloEnApp.length, 'materia figura', 'materias figuran')} aprobada${c.aprobadasSoloEnApp.length === 1 ? '' : 's'} en la app y no en el EALU (${listaNombres(c.aprobadasSoloEnApp.map(nombreDe))}). Si alguna la cargaste por error, corregila desde Mi carrera.`);
   }
-  const avisosAusente = c.aplazosConAusente.map((id) => `En ${nombreDe(id)} el EALU dice ausente y vos tenés un aplazo. Si no rendiste, cambialo a «No rendí» desde Finales.`);
+  const avisosAusente = c.aplazosConAusente.map((id) => `En ${nombreDe(id)} el EALU dice ausente y vos tenés un aplazo. Si no rendiste, cambialo a «No rendí» desde "Final", en la materia.`);
   motivos.push(...avisosAusente);
   if (c.conservadas) motivos.push(`En ${n(c.conservadas, 'materia', 'materias')} quedó tu nota en vez de la del EALU.`);
   if (c.noLeidas) motivos.push(`${n(c.noLeidas, 'fila del PDF no la pudimos leer', 'filas del PDF no las pudimos leer')} o puede faltar, así que no entra${c.noLeidas === 1 ? '' : 'n'} en la cuenta.`);
@@ -761,12 +761,12 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
   // todos quedaron en una materia, no hay filas sin leer ni saltos, la fórmula del EALU se sabe y el
   // promedio no coincide ya contando esos aplazos). Si no, se explica el motivo.
   const textosNoQuitar: Record<NonNullable<ComparacionPromedio['motivoNoQuitar']>, string> = {
-    ealuSinAplazos: 'Tu extracto no trae aplazos, así que no sabemos si el EALU los lista: no te proponemos quitar ninguno. Si alguno lo cargaste por error, borralo desde Finales.',
-    aplazosSinUbicar: 'Hay aplazos del EALU que no quedaron en ninguna materia de tu malla, así que no podemos saber cuáles de los tuyos sobran. Revisalos desde Finales.',
-    filasSinLeer: 'Hay filas del extracto que no pudimos leer, y alguna puede ser uno de esos aplazos: no te proponemos quitar ninguno. Revisalos desde Finales.',
-    formulaDesconocida: 'El promedio del EALU no cuadra con sus propias filas, así que no podemos saber cuáles de tus aplazos sobran. Revisalos desde Finales.',
-    ausenteSinUbicar: 'Hay un final que el EALU da como ausente y no lo ubicamos en tu malla: si lo cargaste como aplazo, parecería de más. No te proponemos quitar ninguno. Revisalos desde Finales.',
-    yaCoincide: 'Tu promedio ya coincide con el del EALU contando esos aplazos: si quitás alguno, dejaría de coincidir. Si igual alguno lo cargaste por error, borralo desde Finales.',
+    ealuSinAplazos: 'Tu extracto no trae aplazos, así que no sabemos si el EALU los lista: no te proponemos quitar ninguno. Si alguno lo cargaste por error, borralo desde "Final", en la materia.',
+    aplazosSinUbicar: 'Hay aplazos del EALU que no quedaron en ninguna materia de tu malla, así que no podemos saber cuáles de los tuyos sobran. Revisalos desde "Final", en la materia.',
+    filasSinLeer: 'Hay filas del extracto que no pudimos leer, y alguna puede ser uno de esos aplazos: no te proponemos quitar ninguno. Revisalos desde "Final", en la materia.',
+    formulaDesconocida: 'El promedio del EALU no cuadra con sus propias filas, así que no podemos saber cuáles de tus aplazos sobran. Revisalos desde "Final", en la materia.',
+    ausenteSinUbicar: 'Hay un final que el EALU da como ausente y no lo ubicamos en tu malla: si lo cargaste como aplazo, parecería de más. No te proponemos quitar ninguno. Revisalos desde "Final", en la materia.',
+    yaCoincide: 'Tu promedio ya coincide con el del EALU contando esos aplazos: si quitás alguno, dejaría de coincidir. Si igual alguno lo cargaste por error, borralo desde "Final", en la materia.',
   };
   const porQueNoQuitar = c.aplazosDeMas.length && c.motivoNoQuitar ? textosNoQuitar[c.motivoNoQuitar] : null;
   const quitar = final && c.puedeQuitarAplazos && onQuitar && marcados && onMarcar ? (

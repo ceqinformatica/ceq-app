@@ -659,7 +659,7 @@ export async function guardarResultadoFinal(
       }
       const ocupante = datos.llamado == null ? undefined : db.finales.find((f) => f.materia_id === materiaId && !f.cursada_anterior && f.periodo === datos.periodo && f.llamado === datos.llamado && f.id !== fila?.id);
       if (ocupante) {
-        if (ocupante.tipo === 'recuperatorio' || ocupante.tipo === 'regularizacion') throw new Error('Ese llamado lo usaste para el Recu o la Regu. Elegí otro, o cambialo desde Parciales.');
+        if (ocupante.tipo === 'recuperatorio' || ocupante.tipo === 'regularizacion') throw new Error('Ese llamado lo usaste para el Recu o la Regu. Elegí otro, o cambialo desde "Firma y notas".');
         if (ocupante.id !== reemplaza?.id || (ocupante.version ?? 1) !== (reemplaza.version ?? 1)) throw new Error(ERROR_DESACTUALIZADO);
         db.finales = db.finales.filter((f) => f.id !== ocupante.id);
       }
@@ -1012,7 +1012,7 @@ export async function guardarParcial(materiaId: string, id: string, datos: Nueva
       const actual = db.finales.find((f) => f.materia_id === materiaId && !f.cursada_anterior && (f.tipo === 'recuperatorio' || f.tipo === 'regularizacion'));
       if (uso) {
         if (db.finales.some((f) => f.materia_id === materiaId && !f.cursada_anterior && f.periodo === uso.periodo && f.llamado === uso.llamado && f.id !== actual?.id)) {
-          throw new Error('En ese llamado ya cargaste un resultado de final. Elegí otro llamado o cambiá ese resultado en Finales.');
+          throw new Error('En ese llamado ya cargaste un resultado de final. Elegí otro llamado o cambiá ese resultado en "Final".');
         }
         if (actual) Object.assign(actual, { ...uso, semestre_opuesto: !!uso.semestre_opuesto, nota: null, porcentaje: null, evaluacion_id: id, version: (actual.version ?? 1) + 1 });
         else db.finales.push({ id: idDemo(), usuario_id: UID_DEMO, materia_id: materiaId, created_at: new Date().toISOString(), cursada_anterior: false, version: 1, origen: 'manual', fecha: null, nota: null, porcentaje: null, evaluacion_id: id, ...uso, semestre_opuesto: !!uso.semestre_opuesto });

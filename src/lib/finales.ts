@@ -328,7 +328,7 @@ export function semestreOpuesto(params: {
 export const TEXTO_SIN_OPUESTO: Record<MotivoSinOpuesto, string> = {
   llamados: 'Ya rendiste los 3 finales de esta materia: no te queda ninguno para el semestre opuesto.',
   aplazos: 'Con 3 aplazos tenés que volver a cursarla entera y perdés el semestre opuesto (Art. 62).',
-  sinUbicar: 'Tenés finales importados del extracto sin ubicar: indicá en Finales el semestre y el llamado de cada uno (o si son de una cursada anterior) para saber cuántos te quedan.',
+  sinUbicar: 'Tenés finales importados del extracto sin ubicar: indicá en "Final", dentro de la materia, el semestre y el llamado de cada uno (o si son de una cursada anterior) para saber cuántos te quedan.',
   aprobada: 'Ya aprobaste esta materia.',
   plan: 'Esta materia no se ofrece en semestre opuesto.',
 };

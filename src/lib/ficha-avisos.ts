@@ -36,11 +36,11 @@ export function muestraDeshacerRecursada(actual: { puedeDeshacerRecursada?: bool
 }
 
 /**
- * Pestaña de Parciales según el estado guardado: una materia cursando se ve
- * como "cursando" (así Deshacer y los avisos no cambian al ir y volver de Finales).
+ * "Firma y notas" según el estado guardado: una materia pendiente o cursando se ve
+ * como tal (así Deshacer y los avisos no cambian al ir y volver de "Final").
  */
-export const vistaDeParciales = (estado: EstadoMateria | null | undefined): 'cursando' | 'firmada' =>
-  estado === 'cursando' ? 'cursando' : 'firmada';
+export const vistaDeParciales = (estado: EstadoMateria | null | undefined): 'pendiente' | 'cursando' | 'firmada' =>
+  estado === 'firmada' || estado === 'aprobada' ? 'firmada' : estado ?? 'pendiente';
 
 /**
  * Qué se pierde al sacar una materia de Aprobada (a Pendiente o a Cursando),

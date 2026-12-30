@@ -16,8 +16,8 @@ test('Deshacer la recursada no depende de la pestaña: solo del respaldo y del e
 test('Parciales de una materia cursando se ven como cursando al volver de Finales', () => {
   assert.equal(vistaDeParciales('cursando'), 'cursando');
   assert.equal(vistaDeParciales('firmada'), 'firmada');
-  assert.equal(vistaDeParciales('pendiente'), 'firmada');
-  assert.equal(vistaDeParciales(null), 'firmada');
+  assert.equal(vistaDeParciales('pendiente'), 'pendiente');
+  assert.equal(vistaDeParciales(null), 'pendiente');
 });
 
 test('conLimiteDeTiempo: deja pasar lo que llega a tiempo y corta lo que no, como error de red', async () => {

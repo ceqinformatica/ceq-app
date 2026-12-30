@@ -234,6 +234,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
         <Stack.Screen name="agregar-carrera" />
         <Stack.Screen name="pin" />
         <Stack.Screen name="materia/[id]" />
+        <Stack.Screen name="apuntes/[id]" />
         <Stack.Screen name="firma/[id]" />
         <Stack.Screen name="extracto" />
         <Stack.Screen name="estadisticas" />

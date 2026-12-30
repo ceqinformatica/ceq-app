@@ -27,3 +27,20 @@ test('"Cambiar carrera o plan" ofrece sumar otra en vez de reemplazar la de ahor
   assert.match(leer('app/cambiar-plan.tsx'), /onAgregarOtra=\{disponible && lista && puedeAgregar\(lista\) \?/);
   assert.match(leer('components/elegir-plan.tsx'), /cambio && onAgregarOtra &&/);
 });
+
+test('la ficha: apuntes arriba de todo, después el selector de dos partes', () => {
+  const f = leer('app/materia/[id].tsx');
+  assert.ok(f.indexOf('<ApuntesMateria ') > 0 && f.indexOf('<ApuntesMateria ') < f.indexOf("<Segmentado<'firma' | 'final'>"));
+  assert.match(f, /texto: 'Firma y notas' \}, \{ valor: 'final', texto: 'Final' \}/);
+  assert.equal(f.match(/<ApuntesMateria /g)?.length, 1);
+  // "Firma y notas" se esconde y no se desmonta: lo que estaba a medio cargar sigue ahí.
+  assert.match(f, /<View style=\{enFinal \? \{ display: 'none' \} : null\}>/);
+});
+
+test('la ficha: cada formulario se abre desde un solo lugar y nada se perdió', () => {
+  const f = leer('app/materia/[id].tsx') + leer('components/finales.tsx') + leer('components/apuntes-materia.tsx');
+  for (const x of ['texto="Agregar nota"', 'Regu (regularización)', 'Recu (recuperatorio)', 'Cambiar mi Recu a Regu', 'Volver a cursar', 'Guardar firma (', 'Actualizar firma (', 'Deshacer cambios', 'Ya tengo la firma', 'Prerrequisitos y qué te habilita', 'Te habilita para',
+    'Para aprobar con 2', 'Ver las otras notas', 'Ya sé mi porcentaje de firma', 'Tus intentos', 'Registrar un final', 'Solo sé mi nota final', 'Historial', 'Ver todos', 'Agregar apunte o enlace', 'Editar ${a.titulo}']) assert.ok(f.includes(x), x);
+  assert.equal(leer('app/materia/[id].tsx').match(/texto="Agregar nota"/g)?.length, 1);
+  assert.doesNotMatch(f, /Cargá todas tus notas\$/);
+});

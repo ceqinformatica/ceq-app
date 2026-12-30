@@ -259,7 +259,7 @@ export function Encabezado({ derecha }: { derecha?: ReactNode }) {
 }
 
 /** Barra de pantallas internas: volver + título. */
-export function BarraSuperior({ titulo, onVolver, derecha, emblema }: { titulo: string; onVolver?: () => void; derecha?: ReactNode; /** Dibujo chico pegado al título (el de Curie). */ emblema?: ReactNode }) {
+export function BarraSuperior({ titulo, onVolver, derecha, emblema, children }: { titulo: string; onVolver?: () => void; derecha?: ReactNode; /** Dibujo chico pegado al título (el de Curie). */ emblema?: ReactNode; /** Va debajo de la barra, dentro de la franja (nombre y estado de una materia). */ children?: ReactNode }) {
   useBarraEstado('dark');
   // En tablet el contenido tiene ancho máximo y queda centrado: la franja se estira hasta los bordes de la pantalla.
   const { width } = useWindowDimensions();
@@ -277,6 +277,7 @@ export function BarraSuperior({ titulo, onVolver, derecha, emblema }: { titulo: 
       ) : <Text style={s.barraTitulo} numberOfLines={1} accessibilityRole="header">{titulo}</Text>}
       {derecha ?? <View style={{ width: 40 }} />}
     </View>
+    {children ? <View style={{ paddingHorizontal: espacio.l + lateral + 4, paddingBottom: espacio.l }}>{children}</View> : null}
     <View style={[s.inicioHoja, { height: 20 }]} />
     </View>
   );
@@ -362,11 +363,13 @@ export function IconoFila({ icono, color = colores.marino, fondo = fondos.tarjet
  * Fila de lista al estilo de Ajustes de iOS: ícono en un cuadradito
  * celeste claro, textos, y la línea separadora empieza después del ícono.
  */
-export function Fila({ icono, colorIcono, fondoIcono, titulo, detalle, derecha, onPress, ultima, abierta }: {
+export function Fila({ icono, colorIcono, fondoIcono, titulo, detalle, derecha, onPress, ultima, abierta, etiqueta }: {
   icono?: NombreIcono; colorIcono?: string; fondoIcono?: string; titulo: string; detalle?: string;
   derecha?: ReactNode; onPress?: () => void; ultima?: boolean;
   /** Fila que despliega algo abajo: flecha arriba o abajo, y se anuncia si está abierta. */
   abierta?: boolean;
+  /** Lo que lee el lector de pantalla, si el título solo no alcanza (por ejemplo, con la nota a la derecha). */
+  etiqueta?: string;
 }) {
   const cuerpo = (
     <>
@@ -386,7 +389,7 @@ export function Fila({ icono, colorIcono, fondoIcono, titulo, detalle, derecha, 
   if (!onPress) return <Aparecer distancia={0}><View style={estilo}>{cuerpo}</View></Aparecer>;
   return (
     <Aparecer distancia={0}>
-      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={titulo} accessibilityState={abierta == null ? undefined : { expanded: abierta }} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta ?? titulo} accessibilityState={abierta == null ? undefined : { expanded: abierta }} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
         {cuerpo}
       </Pressable>
     </Aparecer>
@@ -433,9 +436,9 @@ export function Boton({
       {cargando ? (
         <ActivityIndicator color={v.color} />
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%', gap: espacio.s }}>
           {icono && <Ionicons name={icono} size={compacto ? 17 : 19} color={v.color} />}
-          <Text style={[s.botonTexto, compacto && { fontSize: 15 }, { color: v.color }]}>{etiqueta}</Text>
+          <Text style={[s.botonTexto, { flexShrink: 1, textAlign: 'center' }, compacto && { fontSize: 15 }, { color: v.color }]}>{etiqueta}</Text>
         </View>
       )}
     </PressableAnimado>
@@ -916,7 +919,7 @@ export const s = crearEstilos(() => ({
   segmentado: { flexDirection: 'row', backgroundColor: fondos.relleno, borderRadius: 24, padding: 2, marginBottom: espacio.l },
   segmento: { flex: 1, minHeight: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 22 },
   segmentoActivo: { backgroundColor: fondos.seleccion, ...sombras.suave },
-  segmentoTexto: { fontFamily: fuentes.semibold, fontSize: 13.5, letterSpacing: -0.1, color: colores.texto },
+  segmentoTexto: { textAlign: 'center', fontFamily: fuentes.semibold, fontSize: 13.5, letterSpacing: -0.1, color: colores.texto },
 
   contador: { flexDirection: 'row', alignItems: 'center', backgroundColor: fondos.relleno, borderRadius: 9, padding: 2 },
   contadorBoton: { width: 40, height: 32, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
