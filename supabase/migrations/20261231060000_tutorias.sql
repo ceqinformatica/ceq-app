@@ -187,6 +187,7 @@ begin
     raise exception 'Ya mandaste muchos reportes hoy. Probá de nuevo mañana.';
   end if;
   select usuario_id into tutor from public.tutorias where id = p_tutoria for update;
+  if tutor is null then raise exception 'Esa publicación ya no está disponible.'; end if;
   insert into public.tutorias_reportes (tutoria_id, tutor_id, usuario_id, motivo, detalle)
   values (p_tutoria, tutor, yo, p_motivo, nullif(btrim(coalesce(p_detalle, '')), ''))
   on conflict (tutor_id, usuario_id) where not resuelto do nothing;
