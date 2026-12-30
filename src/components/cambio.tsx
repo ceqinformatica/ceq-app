@@ -129,6 +129,8 @@ export function Despliega({ abierto, estilo, montado, alMontar, children }: {
   const moviendo = fase === 'moviendo';
   return (
     <Animated.View
+      // Mientras se funde va como una sola imagen: si no, las sombras se ven grises a través de las tarjetas.
+      needsOffscreenAlphaCompositing={moviendo}
       pointerEvents={abierto ? 'box-none' : 'none'}
       style={fase === 'cerrado' ? { display: 'none' } : moviendo ? { height: Animated.multiply(paso, alto), opacity: paso, overflow: 'hidden' } : null}
     >
