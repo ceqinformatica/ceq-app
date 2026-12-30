@@ -13,6 +13,7 @@ import { clasificarPermiso, debePedirAlAbrirAvisos, type EstadoPermiso } from '.
 import { rutaSegura } from './programacion';
 import { conCuenta, supabase } from './supabase';
 import type { Cuenta } from './cuenta-abierta';
+import { WEB_ESTUDIANTES } from './version-web';
 
 const CLAVE_TOKEN = 'ceq.push.token';
 const CLAVE_PERMISO_AVISOS = 'ceq.permiso.avisos.v1';
@@ -56,8 +57,12 @@ export function configurarNotificaciones() {
   }
 }
 
-/** Cómo está el permiso en este celular. En la web, el modo demo o sin un celular real, 'concedido' (no hay nada que pedir). */
+/**
+ * Cómo está el permiso en este celular. En el editor web, el modo demo o sin un celular real, 'concedido' (no hay nada
+ * que pedir). En la versión web para estudiantes, 'bloqueado': no llega ninguna, y las pantallas no la prometen.
+ */
 export async function estadoPermiso(): Promise<EstadoPermiso> {
+  if (WEB_ESTUDIANTES) return 'bloqueado';
   if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return 'concedido';
   return clasificarPermiso(await Notifications.getPermissionsAsync());
 }

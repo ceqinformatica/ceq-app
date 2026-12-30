@@ -26,6 +26,7 @@ const MAX_USADOS = 20;
  * mismo código ya usado se volvía a canjear en cada apertura y salía
  * "código inválido".
  */
+export const CLAVE_ENLACE = 'ceq.enlacePin';
 export interface EstadoEnlace { pedido: number | null; usados: string[] }
 export interface MemoriaEnlace {
   leer(): Promise<EstadoEnlace>;

@@ -22,6 +22,7 @@ import { textoError } from '../../lib/errores';
 import { useCuenta } from '../../components/useCuenta';
 import { abrirPantalla } from '../../components/Transformacion';
 import { Nombre, Tocable } from '../../components/toque';
+import { WEB_ESTUDIANTES } from '../../lib/version-web';
 
 /** Los más consultados: se muestran primero en la pestaña "Más". */
 const TRAMITES_DESTACADOS = ['inscripcion-finales', 'certificado-estudios', 'constancia-general', 'matriculacion'];
@@ -116,7 +117,7 @@ export default function Ceq() {
       {(!carnet.datos || carnet.datos.socio) && <Boton variante="suave" texto="Mostrar mi código QR" icono="qr-code-outline" onPress={()=>abrirPantalla('/carnet')} />}
       {error && !datos && <Mensaje texto={error} />}
 
-      {perfil?.rol === 'admin' && (
+      {perfil?.rol === 'admin' && !WEB_ESTUDIANTES && (
         <Tarjeta variante="marino" onPress={() => abrirPantalla('/admin')} etiqueta="Abrir el panel del CEQ" estilo={{ marginTop: espacio.m }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
             <Ionicons name="construct" size={22} color={colores.blanco} />

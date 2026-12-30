@@ -8,6 +8,7 @@ import { agregarFinalesAAgenda, cargarMisFinales, estaEnAgenda } from '../datos/
 import { usarDatos } from '../datos/usarDatos';
 import { rango } from '../lib/calendario';
 import { sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio } from '../lib/elegir-finales';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { textoError } from '../lib/errores';
 import { avisosDeFinales, clavesDeAviso, cuantosLlamados } from '../lib/finales-publicados';
 import { espacio } from '../tema';
@@ -95,7 +96,7 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
       setAgregadas((antes) => new Set(antes).add(materiaId));
       // Recién al activar un recordatorio se pide el permiso de notificaciones (B5).
       const permiso = nuevos + cambiados > 0 && perfil?.notif_recordatorios !== false ? await pedirPermisoAlActivar().catch(() => 'error' as const) : null;
-      const sinPermiso = celularBloquea || permiso === 'sin_permiso';
+      const sinPermiso = WEB_ESTUDIANTES ? 'web' : celularBloquea || permiso === 'sin_permiso';
       setAviso({
         tipo: 'exito',
         texto: nuevos + cambiados === 0

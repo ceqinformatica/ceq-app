@@ -8,6 +8,7 @@ import { ES_PREVIA } from '../lib/es-previa';
 import { CAMPO_CUENTA, claveRecorrido, yaVioRecorrido } from '../lib/recorrido';
 import { pasosDelRecorrido, versionRecorrido } from '../lib/textos-app';
 import { supabase } from '../lib/supabase';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { useSesion } from './SesionProvider';
 
 type ValorRecorrido = {
@@ -59,7 +60,7 @@ export function RecorridoProvider({ children }: { children: ReactNode }) {
       return;
     }
     // En la web (editor del administrador) el recorrido no se abre solo; en la vista previa lo manda el editor.
-    if (!listo || revisado.current === uid || ES_PREVIA || Platform.OS === 'web') return;
+    if (!listo || revisado.current === uid || ES_PREVIA || (Platform.OS === 'web' && !WEB_ESTUDIANTES)) return;
     revisado.current = uid;
     let vigente = true;
     let decidido = false;

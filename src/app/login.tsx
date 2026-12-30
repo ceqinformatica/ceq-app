@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, BackHandler, Easing, Keyboard, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BotonProveedor } from '../components/BotonProveedor';
 import { EnlacesLegales } from '../components/EnlacesLegales';
@@ -15,6 +15,11 @@ import { entrarConCorreo, entrarConGoogle, entrarConMicrosoft, pedirRecuperarCla
 import { CORREO_SIN_CONFIRMAR } from '../lib/errores-acceso';
 import { CLAVE_MINIMA, correoValido } from '../lib/recuperacion';
 import { supabaseConfigurado } from '../lib/supabase';
+import { ES_COMPUTADORA, mantenerSesion, sesionTemporal } from '../lib/almacen-web';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
+import { INSTALACION } from '../lib/app-web';
+import { AyudaDelIphone, sePuedeAgregar } from '../components/AgregarAInicio';
+import { PegarCodigo } from '../components/EnlaceDelCorreo';
 import { colores, crearEstilos, espacio, fuentes } from '../tema';
 import { useTema } from '../context/TemaProvider';
 
@@ -117,6 +122,18 @@ function EnviarEnlace({ enviado, espera, ocupado, valido, onPress }: {
   );
 }
 
+/** En una computadora, que puede no ser suya: si no lo pide, la sesión se cierra con la pestaña. */
+function MantenerSesion() {
+  const [si, setSi] = useState(() => !sesionTemporal());
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: si }} accessibilityLabel="Mantener la sesión abierta en esta computadora"
+      onPress={() => { mantenerSesion(!si); setSi(!si); }} style={est.mantener}>
+      <Ionicons name={si ? 'checkbox' : 'square-outline'} size={22} color={azul} />
+      <Text style={[s.filaDetalle, { flex: 1, color: colores.marinoOscuro }]}>Mantener la sesión abierta en esta computadora. No la marques si es compartida.</Text>
+    </Pressable>
+  );
+}
+
 export default function Login() {
   useTema();
   useBarraEstado('dark');
@@ -135,6 +152,7 @@ export default function Login() {
   const { height: alto, fontScale, width: ancho } = useWindowDimensions();
   const extra = Math.max(0, fontScale - 1) * 240 + (ancho < 370 ? 40 : 0);
   const alturaPortada = Math.min(760, Math.max(438, alto - insets.top - insets.bottom - 225)) + Math.max(0, fontScale - 1) * 240;
+  const altoAyuda = INSTALACION.dentroDe ? 110 : sePuedeAgregar() ? 48 : 0;
   const altoTitulo = 139 + extra * 0.58;
   const altoFormulario = altoTitulo + 64 + extra * 0.42;
   const enPortada = modo === 'portada';
@@ -422,6 +440,9 @@ export default function Login() {
           />
           {conOtras ? <Text style={[s.filaDetalle, { marginTop: espacio.m, color: colores.marinoOscuro }]}>Si entrás con {conOtras}, recuperá tu contraseña desde esa cuenta.</Text> : null}
           {mensajes}
+          {WEB_ESTUDIANTES && yaPidioEnlace && (
+            <PegarCodigo onCodigo={(code, flujo) => router.push({ pathname: '/auth/restablecer', params: { code, ...(flujo ? { sb_flow_id: flujo } : {}) } })} />
+          )}
         </>
       );
     } else if (m === 'entrar') {
@@ -496,6 +517,7 @@ export default function Login() {
           <Desplegar abierto={m === 'recuperar'}>
             <Text style={est.ayuda}>Te enviamos un enlace para cambiar tu contraseña.</Text>
           </Desplegar>
+          {ES_COMPUTADORA && m !== 'recuperar' && <MantenerSesion />}
           <Aparecer key={m} retraso={90} distancia={16}>{cuerpo}</Aparecer>
         </Sacudir>
         {m !== 'recuperar' && (
@@ -579,7 +601,7 @@ export default function Login() {
   return (
     <EvitaTeclado estilo={{ backgroundColor: cieloCEQ }}>
       <ScrollView ref={scroll} bounces={false} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top, minHeight: enPortada ? insets.top + alturaPortada + altoBoton * 2 + 120 + insets.bottom : undefined }}>
+        contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top, minHeight: enPortada ? insets.top + alturaPortada + altoBoton * 2 + 120 + altoAyuda + insets.bottom : undefined }}>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', top: insets.top + logoY - 50,
           width: '100%', alignItems: 'center', transform: [{ translateY: Animated.add(llegada, subir) },
             { scale: Animated.multiply(tramo(entrada, [0, .8, 1], [1.15, piso > 380 ? 1.48 : 1.16, piso > 380 ? 1.42 : 1.12]),
@@ -628,6 +650,7 @@ export default function Login() {
         {enPortada && <Animated.View style={{ position: 'absolute', top: insets.top + alturaPortada + altoBoton * 2 + 24,
           width: '100%', paddingHorizontal: 16, opacity: Animated.multiply(tramo(entrada, [0.74, 1], [0, 1]), tramo(avance,[0,0.3],[1,0])) }}>
           {avisoConfig}
+          <AyudaDelIphone />
           <EnlacesLegales />
         </Animated.View>}
         {accion('entrar')}
@@ -662,6 +685,7 @@ const est = crearEstilos(() => ({
   alternar: { minHeight: 44, justifyContent: 'center', marginTop: 10 },
   enlace: { color: colores.marinoOscuro, fontFamily: fuentes.semibold, fontSize: 15, textAlign: 'center' },
   separador: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, marginVertical: espacio.l },
+  mantener: { flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 44 },
   linea: { flex: 1, height: 1, backgroundColor: colores.regla },
   ojo: { position: 'absolute', right: 14, top: 38 },
 }));

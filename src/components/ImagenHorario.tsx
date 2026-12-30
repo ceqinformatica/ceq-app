@@ -15,6 +15,7 @@ import {
 } from '../lib/imagen-horario';
 import type { HorarioDb } from '../lib/tipos-db';
 import { infoTipoClase } from '../lib/tipo-clase';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 
 /** La imagen se diseña en 420 × 420 puntos y sale en 1080 × 1080 (cuadrada). */
@@ -140,7 +141,7 @@ export function CompartirHorario({ visible, clases, nombre, onCerrar }: {
       {puedeCompartirImagen ? (
         <Boton texto="Compartir imagen" icono="share-social-outline" onPress={compartir} cargando={enviando} deshabilitado={clases.length === 0} />
       ) : (
-        <Mensaje tipo="info" texto="Para compartir la imagen, abrí tu horario desde la app del teléfono." />
+        <Mensaje tipo="info" texto={WEB_ESTUDIANTES ? 'Para compartirla, sacale una captura de pantalla a la imagen de arriba.' : 'Para compartir la imagen, abrí tu horario desde la app del teléfono.'} />
       )}
       <View style={{ height: espacio.l }} />
     </Hoja>

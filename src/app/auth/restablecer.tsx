@@ -7,11 +7,14 @@ import { useSesion } from '../../context/SesionProvider';
 import { volverA } from '../../components/Transformacion';
 import { MODO_DEMO } from '../../datos/demo';
 import { cambiarClave, canjearCodigo, confirmarConClave } from '../../lib/auth';
+import { pedidoEnOtroNavegador } from '../../lib/navegador';
+import { WEB_ESTUDIANTES } from '../../lib/version-web';
+import { CodigoParaCopiar } from '../../components/EnlaceDelCorreo';
 import { CLAVE_MINIMA, metodosDeCuenta, avisosClaveEnVivo, problemaClaveNueva, traducirErrorClave } from '../../lib/recuperacion';
 import { colores, espacio, fondos, texto } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 
-type Estado = 'canjeando' | 'formulario' | 'listo' | 'error';
+type Estado = 'canjeando' | 'formulario' | 'listo' | 'error' | 'copiar';
 
 const salirDeAca = () => router.replace('/');
 
@@ -40,7 +43,8 @@ export default function Restablecer() {
   useEffect(() => {
     if (typeof params.code !== 'string') return;
     canjearCodigo(params.code, typeof params.sb_flow_id === 'string' ? params.sb_flow_id : null).then((e) => {
-      if (e) {
+      if (WEB_ESTUDIANTES && pedidoEnOtroNavegador(e)) setEstado('copiar');
+      else if (e) {
         setErrorInicial(traducirErrorClave(e));
         setEstado('error');
       } else {
@@ -91,6 +95,8 @@ export default function Restablecer() {
             <ActivityIndicator color={colores.marino} size="large" accessibilityLabel="Comprobando el enlace" />
             <Text style={s.sub}>Comprobando el enlace…</Text>
           </View>
+        ) : estado === 'copiar' ? (
+          <CodigoParaCopiar code={params.code!} flujo={params.sb_flow_id} para="cambiar tu contraseña" />
         ) : estado === 'listo' ? (
           <>
             <Text style={[texto.subtitulo, { color: colores.marino, textAlign: 'center' }]} accessibilityRole="header">¡Listo!</Text>

@@ -1,10 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { recibirEnlacePin } from '../../lib/auth';
 import { escucharResultadoPin, hayEnlaceComprobando, hayPantallaPin, resultadoPin } from '../../lib/enlace-pin';
 import { colores, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { CodigoParaCopiar } from '../../components/EnlaceDelCorreo';
+import { Pantalla, Titulo } from '../../components/ui';
+import { enlaceDeOtroNavegador } from '../../lib/almacen-web';
 
 // El enlace del correo "¿Olvidaste tu PIN?" vuelve a ceqapp://auth/pin?code=...
 // El canje lo hace recibirEnlacePin (una sola vez por código, aunque también
@@ -15,7 +18,11 @@ export default function EnlacePin() {
   useTema();
   const p = useLocalSearchParams<{ code?: string; sb_flow_id?: string; error?: string; error_description?: string }>();
 
+  // Versión web: se pidió desde la app de la pantalla de inicio, o el correo se abrió en otro navegador.
+  const [copiar] = useState(() => typeof p.code === 'string' && enlaceDeOtroNavegador(p.code, typeof p.sb_flow_id === 'string' ? p.sb_flow_id : null));
+
   useEffect(() => {
+    if (copiar) return;
     const q = new URLSearchParams();
     if (typeof p.code === 'string') q.set('code', p.code);
     if (typeof p.sb_flow_id === 'string') q.set('sb_flow_id', p.sb_flow_id);
@@ -42,7 +49,16 @@ export default function EnlacePin() {
       hecho = true;
       dejar();
     };
-  }, [p.code, p.sb_flow_id, p.error, p.error_description]);
+  }, [copiar, p.code, p.sb_flow_id, p.error, p.error_description]);
+
+  if (copiar) {
+    return (
+      <Pantalla sinFranja>
+        <Titulo>Tu PIN nuevo</Titulo>
+        <CodigoParaCopiar code={p.code!} flujo={p.sb_flow_id} para="elegir otro PIN en tu cuenta" />
+      </Pantalla>
+    );
+  }
 
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: fondos.fondo }}>

@@ -1,0 +1,50 @@
+# Publica Portal FCQ para usarla desde el navegador, pensada para el iPhone
+# (Android tiene la app). Es la misma app armada para la web, con la base real y
+# sin el panel: el panel y su editor siguen en publicar-editor.yml.
+#
+# Solo corre a mano: Actions > Publicar web de estudiantes > Run workflow.
+# Va en una dirección propia de Cloudflare Pages, y no junto al editor, porque
+# lo que un navegador guarda se comparte entre todas las páginas de una dirección.
+#
+# Requiere, una sola vez, dos secretos del repositorio:
+#   CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN (solo con permiso "Cloudflare Pages: Edit").
+name: Publicar web de estudiantes
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-estudiantes
+  cancel-in-progress: false
+
+env:
+  PROYECTO: portal-fcq
+
+jobs:
+  publicar:
+    name: Armar y publicar
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: web-estudiantes
+      url: https://portal-fcq.pages.dev
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Armar (la clave "publishable" es pública)
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: https://yyuaoqwdmuculvqrtpiv.supabase.co
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_haGiYUiSnokxtvNq-4HGUA_n6nxTgdA
+        run: npm run web:estudiantes
+      - name: Publicar
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 pages deploy dist-estudiantes --project-name "$PROYECTO" --branch main

@@ -164,7 +164,8 @@ export function etiquetaDelDia(fecha: string, finales: number, aRendir: number):
 }
 
 /** Qué decir del recordatorio después de agregar: sin permiso del celular o con los recordatorios apagados no se promete el aviso. */
-export function textoDelRecordatorio(sinPermiso: boolean, apagados: boolean, cuando = 'Te avisamos antes de la fecha.'): string {
+export function textoDelRecordatorio(sinPermiso: boolean | 'web', apagados: boolean, cuando = 'Te avisamos antes de la fecha.'): string {
+  if (sinPermiso === 'web') return 'En la versión web no llegan avisos.';
   if (sinPermiso) return 'Este celular tiene las notificaciones de la app apagadas, así que no te va a llegar aviso hasta que las actives en los ajustes del teléfono.';
   return apagados ? 'Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.' : cuando;
 }

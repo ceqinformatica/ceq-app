@@ -10,6 +10,7 @@ import type { VerificacionCarnet } from '../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { volverA } from '../components/Transformacion';
 
 const volver = () => volverA('/');
@@ -109,7 +110,7 @@ function Verificador() {
           <View style={est.marco} pointerEvents="none" />
           <Text style={est.ayudaCamara}>{consultando ? 'Verificando…' : 'Apuntá al QR del carnet'}</Text>
         </View>
-      ) : (
+      ) : WEB_ESTUDIANTES ? null : (
         <Boton texto={resultado ? 'Escanear otro carnet' : 'Escanear QR con la cámara'} icono="scan" onPress={abrirCamara} />
       )}
       {escaneando && <Boton texto="Cerrar la cámara" variante="fantasma" icono="close" onPress={() => setEscaneando(false)} />}
@@ -144,7 +145,7 @@ function Verificador() {
 
       <Mensaje texto={error} />
 
-      <Text style={[s.etiqueta, { marginTop: espacio.xl, marginBottom: espacio.s }]}>O escribilo</Text>
+      <Text style={[s.etiqueta, { marginTop: espacio.xl, marginBottom: espacio.s }]}>{WEB_ESTUDIANTES ? 'Escribí la cédula del socio. Para escanear el QR hace falta la app de Android.' : 'O escribilo'}</Text>
       <Campo
         etiqueta="Cédula"
         value={texto}
