@@ -2,7 +2,7 @@ import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { isValidElement, useCallback, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { isValidElement, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, Animated, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text,
   TextInput, useWindowDimensions, View, type TextInputProps, type TextStyle, type ViewStyle,
@@ -10,13 +10,14 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTema } from '../context/TemaProvider';
 import { useDisposicion } from './disposicion';
-import { useHuecoBarraPestanas } from './BarraPestanas';
+import { EnPestanas, useHuecoBarraPestanas } from './BarraPestanas';
 import { usePathname } from 'expo-router';
 import { funcionActiva } from '../lib/ajustes-app';
 import { IconoCurie } from './IconoCurie';
 import { ObjetivoRecorrido } from './ObjetivoRecorrido';
-import { esPestana, ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
-import { Aparecer, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
+import { ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
+import { DURACION_FUNDIDO, ESPERA_CARGANDO } from '../lib/transiciones';
+import { Aparecer, Entrando, NumeroAnimado, PressableAnimado, useAparecer, useReducido, usePresion, vibrar } from './movimiento';
 import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 
@@ -103,8 +104,10 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   const huecoBarra = useHuecoBarraPestanas();
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
   // El acceso flotante a Curie queda encima del final de la pantalla: se deja su alto para poder llevar lo último por encima.
-  const ruta = usePathname();
-  const conBoton = scroll && !esPestana(ruta) && mostrarBotonCurie(ruta) && funcionActiva('asistente');
+  // Cuenta la ruta con la que se abrió: si no, al abrir otra encima cambiaba el alto de esta, todavía a la vista.
+  const [ruta] = useState(usePathname());
+  const enPestanas = useContext(EnPestanas);
+  const conBoton = scroll && !enPestanas && mostrarBotonCurie(ruta) && funcionActiva('asistente');
   const extraBoton = conBoton ? ALTO_BOTON_CURIE : 0;
   const finalLibre = huecoBarra > 0 ? { paddingBottom: huecoBarra + (scroll ? espacio.xl : espacio.s) + extraBoton } : conBoton ? { paddingBottom: espacio.xxxl + espacio.xl + extraBoton } : null;
   const contenido = <View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre]}>{children}</View>;
@@ -137,6 +140,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
     </>
   );
   return (
+    <Entrando>
     <EvitaTeclado estilo={s.pantalla}>
     <SafeAreaView style={s.pantalla} edges={marca || !sinFranja ? ['left', 'right'] : ['top', 'left', 'right']}>
       {barra}
@@ -155,6 +159,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
       </View>
     </SafeAreaView>
     </EvitaTeclado>
+    </Entrando>
   );
 }
 
@@ -163,8 +168,8 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
  * Pantalla la deja fija arriba cuando la pantalla usa CabeceraMarca.
  */
 export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPerfil?: boolean }) {
-  const ruta = usePathname();
-  const asistente = esPestana(ruta) && funcionActiva('asistente');
+  // Por dónde está la barra y no por la ruta abierta: si no, el ícono de Curie desaparecía de la pestaña al empezar a salir.
+  const asistente = useContext(EnPestanas) && funcionActiva('asistente');
   const insets = useSafeAreaInsets();
   const { anchoMaximo } = useDisposicion();
   const { oscuro } = useTema();
@@ -327,7 +332,9 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
   const { opacity, translateY } = useAparecer(retraso);
   const { escala, onPressIn, onPressOut } = usePresion(0.98);
   const base = [s.tarjeta, variantesTarjeta()[variante], estilo];
-  if (!onPress) return <Animated.View style={[...base, { opacity, transform: [{ translateY }] }]}>{children}</Animated.View>;
+  // Lo de adentro entra con la tarjeta: si cada fila se fundía por su cuenta, se veía en dos tiempos.
+  const contenido = <Entrando durante={retraso + DURACION_FUNDIDO}>{children}</Entrando>;
+  if (!onPress) return <Animated.View style={[...base, { opacity, transform: [{ translateY }] }]}>{contenido}</Animated.View>;
   return (
     <PressableAnimado
       onPress={() => { vibrar(); onPress(); }}
@@ -337,7 +344,7 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
       accessibilityLabel={etiqueta}
       style={[...base, { opacity, transform: [{ translateY }, { scale: escala }] }]}
     >
-      {children}
+      {contenido}
     </PressableAnimado>
   );
 }
@@ -724,12 +731,23 @@ export function EstadoVacio({ icono, titulo, texto: t, accion }: { icono: Nombre
   );
 }
 
+/** Ruedita de carga. Espera un momento antes de mostrarse: si los datos llegan enseguida, no parpadea. */
 export function Cargando({ texto: t }: { texto?: string }) {
+  const [demora, setDemora] = useState(false);
+  useEffect(() => {
+    const espera = setTimeout(() => setDemora(true), ESPERA_CARGANDO);
+    return () => clearTimeout(espera);
+  }, []);
+  // El lugar se reserva desde el principio: nada salta cuando aparece.
   return (
-    <Aparecer estilo={{ paddingVertical: espacio.xxl, alignItems: 'center', gap: espacio.m }} distancia={0}>
-      <ActivityIndicator color={colores.textoTenue} size="large" />
-      {t ? <Text style={s.filaDetalle}>{t}</Text> : null}
-    </Aparecer>
+    <View style={{ paddingVertical: espacio.xxl, minHeight: espacio.xxl * 2 + 36 }}>
+      {demora ? (
+        <Aparecer estilo={{ alignItems: 'center', gap: espacio.m }} distancia={0}>
+          <ActivityIndicator color={colores.textoTenue} size="large" />
+          {t ? <Text style={s.filaDetalle}>{t}</Text> : null}
+        </Aparecer>
+      ) : null}
+    </View>
   );
 }
 
@@ -812,7 +830,7 @@ export function Hoja({ visible, titulo, onCerrar, children, pie, paso }: { visib
           </Animated.View>
           </View>
           <ScrollView key={paso} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={centrada} indicatorStyle={oscuro ? 'white' : 'default'} style={{ flexShrink: 1 }}>
-            {mostrado.children}
+            <Entrando>{mostrado.children}</Entrando>
           </ScrollView>
           {mostrado.pie != null && <View style={{ paddingTop: espacio.m }}>{mostrado.pie}</View>}
         </Animated.View>

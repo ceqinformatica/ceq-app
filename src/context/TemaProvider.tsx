@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SystemUI from 'expo-system-ui';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Appearance, Easing, Platform, StyleSheet, View, useColorScheme } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Animated, Appearance, Easing, Platform, StyleSheet, View, useColorScheme } from 'react-native';
+import { movimientoReducido } from '../components/movimiento';
 import { ES_PREVIA } from '../lib/es-previa';
+import { borrarFoto, sacarFotoDe } from '../components/foto-pantalla';
 import { fijarEsquema, fondos, type Esquema } from '../tema';
 
 /** Lo que elige la persona en Perfil: seguir al celular o forzar un tema. */
@@ -67,59 +69,61 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
   const [soloClaro, setSoloClaro] = useState(false);
   const elegido: Esquema = preferencia === 'sistema' ? (sistema === 'dark' ? 'oscuro' : 'claro') : preferencia;
   const esquema: Esquema = soloClaro ? 'claro' : elegido;
-  // Entrar o salir del acceso cambia el tema sin el fundido (si no, se vería un velo oscuro al abrir la app).
-  const previoSoloClaro = useRef(soloClaro);
-  const cambioAcceso = previoSoloClaro.current !== soloClaro;
-
-  // Transición al cambiar de tema: un velo del color de fondo anterior se
-  // desvanece sobre la app ya dibujada con el tema nuevo (fundido suave).
-  const anterior = useRef<{ esquema: Esquema; fondo: string } | null>(null);
-  const velo = useRef(new Animated.Value(0)).current;
-  const [colorVelo, setColorVelo] = useState<string | null>(null);
-  // En el primer cuadro con el tema nuevo el efecto todavía no corrió: el velo ya tiene que taparlo.
-  const cambiando = !cambioAcceso && anterior.current != null && anterior.current.esquema !== esquema;
-  if (cambiando) velo.setValue(1);
-  const colorMostrado = colorVelo ?? (cambiando ? anterior.current!.fondo : null);
-
   // Se fija durante el render para que los hijos ya se dibujen con el tema nuevo.
   fijarEsquema(esquema);
 
-  useEffect(() => {
-    const previo = anterior.current;
-    anterior.current = { esquema, fondo: fondos.fondo };
-    const porAcceso = previoSoloClaro.current !== soloClaro;
-    previoSoloClaro.current = soloClaro;
-    if (porAcceso) {
-      // Si había un fundido en curso, se corta para que el velo no quede tapando el acceso.
-      velo.setValue(0);
-      setColorVelo(null);
-      return;
-    }
-    if (!previo || previo.esquema === esquema) return;
-    let vivo = true;
-    setColorVelo(previo.fondo);
-    velo.setValue(1);
-    AccessibilityInfo.isReduceMotionEnabled?.()
-      .catch(() => false)
-      .then((reducido) => {
-        if (!vivo) return;
-        if (reducido) { velo.setValue(0); setColorVelo(null); return; }
-        Animated.timing(velo, { toValue: 0, duration: 250, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' })
-          .start(({ finished }) => { if (finished && vivo) setColorVelo(null); });
-      });
-    return () => { vivo = false; };
-  }, [esquema, soloClaro, velo]);
+  // Al elegir otro tema en Perfil, la pantalla de antes queda como una foto encima y se desvanece sobre la nueva.
+  // (Antes se tapaba todo con un color liso: el contenido desaparecía un instante y parpadeaba.)
+  const raiz = useRef<ComponentRef<typeof View>>(null);
+  const [foto, setFoto] = useState<string | null>(null);
+  const velo = useRef(new Animated.Value(0)).current;
+  const pendiente = useRef<PreferenciaTema | null>(null);
+  const quitarFoto = useCallback((uri: string) => {
+    // Si mientras tanto se eligió otro tema, la que está puesta es otra.
+    setFoto((f) => (f === uri ? null : f));
+    borrarFoto(uri);
+  }, []);
 
   useEffect(() => {
     // Color de la ventana detrás de la app (se ve al rotar o abrir el teclado).
     SystemUI.setBackgroundColorAsync(fondos.fondo).catch(() => {});
   }, [esquema]);
 
-  const cambiarPreferencia = useCallback((p: PreferenciaTema) => {
+  const aplicar = useCallback((p: PreferenciaTema) => {
+    pendiente.current = null;
     setPreferencia(p);
     // La vista previa del editor comparte almacenamiento con el editor: su tema no se guarda.
     if (!ES_PREVIA) AsyncStorage.setItem(CLAVE, p).catch(() => {});
   }, []);
+
+  const cambiarPreferencia = useCallback((p: PreferenciaTema) => {
+    const yaHay = pendiente.current !== null;
+    pendiente.current = p;
+    if (yaHay) return;
+    if (p === esquema || movimientoReducido()) { aplicar(p); return; }
+    // Si la foto tarda o falla, se cambia igual, de una.
+    let resuelto = false;
+    const sinFoto = () => { if (!resuelto) { resuelto = true; aplicar(pendiente.current ?? p); } };
+    const limite = setTimeout(sinFoto, 400);
+    sacarFotoDe(raiz).then(
+      (uri) => {
+        clearTimeout(limite);
+        if (resuelto) { borrarFoto(uri); return; }
+        resuelto = true;
+        velo.setValue(1);
+        setFoto(uri);
+      },
+      () => { clearTimeout(limite); sinFoto(); },
+    );
+  }, [aplicar, esquema, velo]);
+
+  /** La foto ya se ve: recién ahí se cambia el tema debajo y se la desvanece. */
+  const fotoLista = (uri: string) => {
+    if (pendiente.current) aplicar(pendiente.current);
+    requestAnimationFrame(() => {
+      Animated.timing(velo, { toValue: 0, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(() => quitarFoto(uri));
+    });
+  };
 
   const fijarSoloClaro = useCallback((activo: boolean) => setSoloClaro(activo), []);
 
@@ -129,10 +133,17 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
   );
   return (
     <TemaContexto.Provider value={valor}>
-      <View style={{ flex: 1 }}>
+      <View ref={raiz} collapsable={false} style={{ flex: 1, backgroundColor: fondos.fondo }}>
         {children}
-        {colorMostrado ? (
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colorMostrado, opacity: velo }]} />
+        {foto ? (
+          <Animated.Image
+            source={{ uri: foto }}
+            fadeDuration={0}
+            onLoad={() => fotoLista(foto)}
+            onError={() => { if (pendiente.current) aplicar(pendiente.current); quitarFoto(foto); }}
+            accessible={false}
+            style={[StyleSheet.absoluteFill, { opacity: velo }]}
+          />
         ) : null}
       </View>
     </TemaContexto.Provider>

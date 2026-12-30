@@ -13,12 +13,14 @@ function resorte(valor: Animated.Value, destino: number, velocidad: number) {
 
 /** El asa y el título permiten arrastrar sin capturar el scroll del formulario. */
 export function useHoja(visible: boolean, centrada: boolean, cerrar: () => void) {
+  // Sube recién cuando se sabe cuánto mide: si arrancaba antes, al medirla cambiaba el recorrido y pegaba un salto.
   const reducido = useReducido();
   const progreso = useRef(new Animated.Value(0)).current;
   const [montado, montar] = useState(visible);
   const [alto, medir] = useState(0);
   const accion = useRef(cerrar);
   accion.current = cerrar;
+  const medida = centrada || alto > 0;
   const gesto = useRef({ activo: false, base: 1, listo: false, dy: 0, impulso: 0, turno: 0 });
   useEffect(() => {
     const g = gesto.current;
@@ -28,15 +30,15 @@ export function useHoja(visible: boolean, centrada: boolean, cerrar: () => void)
     if (reducido || (!visible && !montado)) {
       progreso.setValue(visible ? 1 : 0);
       g.impulso = 0;
-      if (!visible) montar(false);
+      if (!visible) { montar(false); medir(0); }
       return;
     }
-    if (!montado) return;
+    if (!montado || (visible && !medida)) return;
     const anim = resorte(progreso, visible ? 1 : 0, visible ? 0 : g.impulso);
     g.impulso = 0;
-    anim.start(({ finished }) => { if (finished && !visible) montar(false); });
+    anim.start(({ finished }) => { if (finished && !visible) { montar(false); medir(0); } });
     return () => anim.stop();
-  }, [visible, montado, progreso, reducido]);
+  }, [visible, montado, medida, progreso, reducido]);
 
   const handlers = useMemo(() => {
     const g = gesto.current;

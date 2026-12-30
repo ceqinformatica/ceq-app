@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { MaterialTopTabBarProps } from 'expo-router/js-top-tabs';
 import { createContext, useContext, type ComponentProps } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { medidasCapsula, RELLENO_CAPSULA } from '../lib/barra-flotante';
 import { colores, esquemaActual, fondos, fuentes } from '../tema';
+import type { PropsBarra } from './Pestanas';
 import { useReducido, vibrar } from './movimiento';
 
 type Icono = ComponentProps<typeof Ionicons>['name'];
@@ -26,6 +26,9 @@ export const ANCHO_BARRA_LATERAL = 104;
  */
 export const HuecoBarraPestanas = createContext(0);
 export const useHuecoBarraPestanas = () => useContext(HuecoBarraPestanas);
+
+/** true en las cinco pestañas; false en las pantallas que se abren encima. */
+export const EnPestanas = createContext(false);
 
 /** Sombra de la cápsula: suave y difusa, como el vidrio de iOS. */
 function sombraCapsula(): ViewStyle {
@@ -52,7 +55,7 @@ function sombraCapsula(): ViewStyle {
  * En la tablet horizontal va a la izquierda, como la barra lateral del iPad,
  * con la pestaña elegida resaltada.
  */
-export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, insets, lateral }: MaterialTopTabBarProps & { lateral: boolean }) {
+export function BarraPestanas({ state, descriptors, emitter, jumpTo, position, insets, lateral }: PropsBarra & { lateral: boolean }) {
   const { width } = useWindowDimensions();
   const cantidad = state.routes.length;
   const capsula = medidasCapsula(width, insets.bottom, cantidad, insets.left, insets.right);
