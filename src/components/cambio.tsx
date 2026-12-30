@@ -43,7 +43,7 @@ export function Recogible({ recogido, estilo, justo, children }: {
 }) {
   const afuera = useContext(Fuera);
   // Si la pantalla entera también se está yendo o llegando, se suman.
-  const fuera = useMemo(() => (afuera ? Animated.add(afuera, recogido) : recogido), [afuera, recogido]);
+  const fuera = useMemo(() => (afuera ? Animated.add(afuera, recogido) as unknown as Animated.Value : recogido), [afuera, recogido]);
   return (
     <Animated.View
       // Se funde como una sola imagen, para que no se vean las sombras a través de las tarjetas.
