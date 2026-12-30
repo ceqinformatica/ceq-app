@@ -47,7 +47,7 @@ export function CompararPdf({ visible, paginas, total, progreso, error, filas, r
   const [ancho, setAncho] = useState(0);
   const { height } = useWindowDimensions();
   // Sube desde abajo mientras se termina de estirar, como las hojas.
-  const { montado, progreso } = useEntradaFlotante(visible);
+  const { montado, progreso: entrada } = useEntradaFlotante(visible);
   const vertical = useRef<ScrollViewInstance>(null);
   useEffect(() => { if (visible) { setN(0); setZoom(dosColumnas ? 0 : 1); } }, [visible, dosColumnas]);
   const pagina = paginas?.[Math.min(n, paginas.length - 1)];
@@ -59,8 +59,8 @@ export function CompararPdf({ visible, paginas, total, progreso, error, filas, r
   if (!montado) return null;
   return (
     <Modal visible transparent animationType="none" onRequestClose={onCerrar} statusBarTranslucent navigationBarTranslucent>
-      <Animated.View style={[StyleSheet.absoluteFill, s.veloFondo, { opacity: progreso }]} />
-      <Animated.View style={{ transform: [{ translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [height, 0], extrapolate: 'clamp' }) }, { scaleX: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1], extrapolate: 'clamp' }) }], flex: 1, backgroundColor: fondos.fondo, paddingTop: insets.top, paddingBottom: insets.bottom, paddingHorizontal: espacio.l }}>
+      <Animated.View style={[StyleSheet.absoluteFill, s.veloFondo, { opacity: entrada }]} />
+      <Animated.View style={{ transform: [{ translateY: entrada.interpolate({ inputRange: [0, 1], outputRange: [height, 0], extrapolate: 'clamp' }) }, { scaleX: entrada.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1], extrapolate: 'clamp' }) }], flex: 1, backgroundColor: fondos.fondo, paddingTop: insets.top, paddingBottom: insets.bottom, paddingHorizontal: espacio.l }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: espacio.s }}>
           <BotonIcono icono="chevron-back" etiqueta="Volver" onPress={onCerrar} />
           <Text style={s.barraTitulo} numberOfLines={1} accessibilityRole="header">Comparar con el PDF</Text>
