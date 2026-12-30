@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Animated, Easing, Platform, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { DURACION_DESPLEGAR, DURACION_LLEGAR, DURACION_RECOGER } from '../lib/transformacion';
 import { espacio } from '../tema';
@@ -128,4 +128,26 @@ export function Despliega({ abierto, estilo, montado, alMontar, children }: {
       </View>
     </Animated.View>
   );
+}
+
+/**
+ * Filas propias que se agregan, se sacan o pasan de una lista a otra (una clase, un parcial, una
+ * entrega): la nueva se hace lugar y la que se va se cierra. Las que ya estaban al dibujarse por
+ * primera vez salen puestas. Cada fila necesita su `key`.
+ */
+export function Filas({ children }: { children: ReactNode }) {
+  const ahora = Children.toArray(children).filter(isValidElement);
+  const antes = useRef<ReactElement[]>([]);
+  const dibujada = useRef(false);
+  useEffect(() => { dibujada.current = true; }, []);
+  const claves = new Set(ahora.map((x) => x.key));
+  const todas = [...ahora];
+  // La que se va queda detrás de la que tenía arriba, y se cierra ahí.
+  antes.current.forEach((x, i) => {
+    if (claves.has(x.key)) return;
+    const arriba = i > 0 ? todas.findIndex((t) => t.key === antes.current[i - 1].key) : -1;
+    todas.splice(arriba + 1, 0, x);
+  });
+  antes.current = todas;
+  return <>{todas.map((x) => <Despliega key={x.key} abierto={claves.has(x.key)} alMontar={dibujada.current}>{x}</Despliega>)}</>;
 }
