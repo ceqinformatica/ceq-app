@@ -14,14 +14,16 @@ export const GESTO_PESTANAS = {
   razon: 1.2,
   /** Recorrido que alcanza al soltar, por lento que sea. */
   distancia: 48,
-  /** Con esta rapidez al soltar (puntos por ms) alcanza con haber tomado el gesto. */
+  /** Con esta rapidez al soltar (puntos por ms) alcanza con un golpe corto. */
   rapidez: 0.2,
+  /** Recorrido de ese golpe corto: menos que esto es un toque que resbaló. */
+  golpe: 20,
 };
 
-/** Lo que recibe quien sigue el dedo: `dx` y `total` en puntos, `vx` en puntos por ms. */
+/** Lo que recibe quien sigue el dedo: `dx`, `total` y `vertical` en puntos, `vx` en puntos por ms. */
 export type PropsGesto = {
   children: ReactNode; estilo?: StyleProp<ViewStyle>;
-  empieza: () => void; mueve: (dx: number) => void; suelta: (total: number, vx: number) => void; cancela: () => void;
+  empieza: () => void; mueve: (dx: number) => void; suelta: (total: number, vertical: number, vx: number) => void; cancela: () => void;
 };
 
 /** ¿El movimiento ya parece un deslizamiento horizontal (y no un scroll o un toque)? */
@@ -31,11 +33,12 @@ export function esDeslizamientoHorizontal(dx: number, dy: number): boolean {
 
 /**
  * Al soltar: 1 = pasar a la pestaña siguiente (dedo hacia la izquierda), -1 = a la anterior, 0 = quedarse.
- * Que fuera de costado ya se decidió al empezar: si después el dedo hace una curva, cuenta igual.
+ * Todo el recorrido tiene que ser más de costado que para arriba o abajo: desplazar una lista en arco no cambia de pestaña.
  */
-export function pestanaAlSoltar(dx: number, vx: number): -1 | 0 | 1 {
+export function pestanaAlSoltar(dx: number, dy: number, vx: number): -1 | 0 | 1 {
+  if (Math.abs(dx) < GESTO_PESTANAS.golpe || Math.abs(dx) <= Math.abs(dy)) return 0;
   // Un golpe rápido manda, también para arrepentirse: volver rápido hacia el otro lado es quedarse.
-  if (Math.abs(vx) >= GESTO_PESTANAS.rapidez) return Math.sign(vx) !== Math.sign(dx) || !dx ? 0 : dx < 0 ? 1 : -1;
+  if (Math.abs(vx) >= GESTO_PESTANAS.rapidez) return Math.sign(vx) !== Math.sign(dx) ? 0 : dx < 0 ? 1 : -1;
   if (Math.abs(dx) < GESTO_PESTANAS.distancia) return 0;
   return dx < 0 ? 1 : -1;
 }

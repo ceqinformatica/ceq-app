@@ -127,9 +127,9 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
         paginas[i].vista.setValue(vista);
       }
     },
-    suelta: (total: number, vx: number) => {
+    suelta: (total: number, vertical: number, vx: number) => {
       const v = vivo.current;
-      const hasta = pestanaVecina(destino.current, pestanaAlSoltar(total, vx), v.total);
+      const hasta = pestanaVecina(destino.current, pestanaAlSoltar(total, vertical, vx), v.total);
       const velocidad = (-vx * 1000) / v.ancho;
       if (hasta !== destino.current) v.cambiar(hasta, velocidad);
       else v.mover(hasta, 0);

@@ -14,7 +14,7 @@ export function GestoPestanas({ children, estilo, empieza, mueve, suelta, cancel
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => vivo.current.empieza(),
       onPanResponderMove: (_e, g) => vivo.current.mueve(recorrido(g.dx)),
-      onPanResponderRelease: (_e, g) => vivo.current.suelta(g.dx, g.vx),
+      onPanResponderRelease: (_e, g) => vivo.current.suelta(g.dx, g.dy, g.vx),
       onPanResponderTerminate: () => vivo.current.cancela(),
     });
   }, []);

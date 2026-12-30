@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { alArrastrar, conMarca, enLaCaja, estirarLente, animacionDePantalla, apareceEntera, lugarDelTitulo, sirveDeOrigen, TURNO_ULTIMO, turnoDeParte } from '../transformacion.ts';
+import { alArrastrar, conMarca, enLaCaja, estirarLente, animacionDePantalla, abreDosVeces, apareceEntera, DURACION_ENTERA, lugarDelTitulo, sirveDeOrigen, TURNO_ULTIMO, turnoDeParte } from '../transformacion.ts';
 
 test('la capa, del tamaño de la pantalla, queda justo encima de la fila tocada', () => {
   const fila = { x: 16, y: 500, ancho: 368, alto: 70 };
@@ -112,4 +112,15 @@ test('la materia aparece entera: sin crecer desde lo tocado, y la animación del
   assert.match(plugin, /350\.xml': quieto\(ENTRAR\)/);
   assert.match(plugin, /250\.xml': quieto\(VOLVER\)/);
   assert.ok(readFileSync('app.json', 'utf8').includes('./plugins/entrar-materia'));
+  assert.equal(Number(/ENTRAR = (\d+)/.exec(plugin)?.[1]), DURACION_ENTERA);
+});
+
+test('un doble toque abre la materia una sola vez; otra materia se abre enseguida', () => {
+  const quimica = { ruta: '"/materia/1"', cuando: 1000 };
+  assert.ok(!abreDosVeces(null, quimica));
+  assert.ok(abreDosVeces(quimica, { ...quimica, cuando: 1200 }));
+  assert.ok(!abreDosVeces(quimica, { ...quimica, cuando: 1600 }));
+  assert.ok(!abreDosVeces(quimica, { ruta: '"/materia/2"', cuando: 1200 }));
+  // Con la hora del celular, corregirla para atrás dejaba sin abrir las materias.
+  assert.doesNotMatch(readFileSync('src/components/Transformacion.tsx', 'utf8'), /Date\.now/);
 });

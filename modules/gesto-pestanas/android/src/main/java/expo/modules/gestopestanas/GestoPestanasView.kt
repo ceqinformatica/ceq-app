@@ -106,13 +106,14 @@ class GestoPestanasView(context: Context, appContext: AppContext) : ExpoView(con
     ajeno = true
   }
 
-  /** En puntos y puntos por milisegundo. `total` es desde donde se apoyó el dedo. */
+  /** En puntos y puntos por milisegundo. `total` y `vertical` son desde donde se apoyó el dedo. */
   private fun avisar(fase: String, ev: MotionEvent) {
     val i = ev.findPointerIndex(dedo)
     val x = if (i >= 0) ev.getX(i) else x0
+    val y = if (i >= 0) ev.getY(i) else y0
     var vx = 0f
     if (fase == "suelta") velocidad?.let { it.computeCurrentVelocity(1); vx = it.getXVelocity(dedo) }
-    onGesto(mapOf("fase" to fase, "dx" to (x - base) / densidad, "total" to (x - x0) / densidad, "vx" to vx / densidad))
+    onGesto(mapOf("fase" to fase, "dx" to (x - base) / densidad, "total" to (x - x0) / densidad, "vertical" to (y - y0) / densidad, "vx" to vx / densidad))
   }
 
   /** ¿Bajo el dedo hay algo que se desliza de costado (los días, los apuntes, el Diagrama)? Eso va primero. */
