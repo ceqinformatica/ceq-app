@@ -2,7 +2,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../lib/selector-propio';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Chip, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
@@ -172,7 +171,7 @@ export default function ValidarCarnet() {
             Cuando lo aprueben, tu carnet digital con QR aparece solo en la app. Suele ser en el día.
           </Text>
         </Tarjeta>
-        <Boton texto="Volver" variante="secundario" onPress={() => router.replace('/carnet')} />
+        <Boton texto="Volver" variante="secundario" onPress={volver} />
       </Pantalla>
     );
   }

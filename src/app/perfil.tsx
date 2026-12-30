@@ -241,7 +241,7 @@ export default function Perfil() {
           derecha={
             <Switch
               value={conPin ?? false}
-              onValueChange={(v) => abrir(v ? '/pin?modo=crear' : '/pin?modo=quitar')}
+              onValueChange={(v) => abrirPantalla(v ? '/pin?modo=crear' : '/pin?modo=quitar')}
               disabled={conPin == null}
               accessibilityLabel="PIN de la app"
               {...pulgarWeb}

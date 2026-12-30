@@ -4,7 +4,7 @@ import { Animated, Modal, Pressable, Text, View } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import { PASOS_TUTORIAL, type MuestraTutorial } from '../lib/tutorial-diagrama';
 import { colores, coloresEstado, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../tema';
-import { useEntradaFlotante } from './movimiento';
+import { estirarVentana, useEntradaFlotante } from './movimiento';
 import { Boton } from './ui';
 
 /**
@@ -21,13 +21,12 @@ export function TutorialDiagrama({ visible, onCerrar }: { visible: boolean; onCe
   const p = PASOS_TUTORIAL[paso] ?? PASOS_TUTORIAL[0];
   const ultimo = paso === PASOS_TUTORIAL.length - 1;
   const opacidad = progreso.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
-  const escala = progreso.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
 
   return (
     <Modal visible transparent animationType="none" statusBarTranslucent navigationBarTranslucent onRequestClose={onCerrar} supportedOrientations={['portrait', 'landscape']}>
       <View style={est.pantalla} accessibilityViewIsModal>
         <Animated.View style={[est.velo, { opacity: opacidad }]} pointerEvents="none" />
-        <Animated.View style={[est.tarjeta, { opacity: opacidad, transform: [{ scale: escala }] }]}>
+        <Animated.View style={[est.tarjeta, { opacity: opacidad, transform: estirarVentana(progreso) }]}>
           <Pressable onPress={onCerrar} accessibilityRole="button" accessibilityLabel="Cerrar tutorial" hitSlop={10} style={({ pressed }) => [est.cruz, pressed && { opacity: 0.6 }]}>
             <Ionicons name="close" size={18} color={colores.textoSuave} />
           </Pressable>

@@ -1,10 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Modal, Pressable, ScrollView, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Animated, FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colores, espacio, fondos, radio } from '../tema';
 import { useDisposicion } from './disposicion';
 import type { PaginaVista } from './RecorteOcr';
+import { useEntradaFlotante } from './movimiento';
 import { Boton, BotonIcono, s } from './ui';
 
 export interface FilaComparada {
@@ -44,6 +45,9 @@ export function CompararPdf({ visible, paginas, total, progreso, error, filas, r
   const [n, setN] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [ancho, setAncho] = useState(0);
+  const { height } = useWindowDimensions();
+  // Sube desde abajo mientras se termina de estirar, como las hojas.
+  const { montado, progreso } = useEntradaFlotante(visible);
   const vertical = useRef<ScrollViewInstance>(null);
   useEffect(() => { if (visible) { setN(0); setZoom(dosColumnas ? 0 : 1); } }, [visible, dosColumnas]);
   const pagina = paginas?.[Math.min(n, paginas.length - 1)];
@@ -52,9 +56,11 @@ export function CompararPdf({ visible, paginas, total, progreso, error, filas, r
     setN((v) => Math.max(0, Math.min((paginas?.length ?? 1) - 1, v + d)));
     vertical.current?.scrollTo({ y: 0, animated: false });
   };
+  if (!montado) return null;
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onCerrar} statusBarTranslucent navigationBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: fondos.fondo, paddingTop: insets.top, paddingBottom: insets.bottom, paddingHorizontal: espacio.l }}>
+    <Modal visible transparent animationType="none" onRequestClose={onCerrar} statusBarTranslucent navigationBarTranslucent>
+      <Animated.View style={[StyleSheet.absoluteFill, s.veloFondo, { opacity: progreso }]} />
+      <Animated.View style={{ transform: [{ translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [height, 0], extrapolate: 'clamp' }) }, { scaleX: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.88, 1], extrapolate: 'clamp' }) }], flex: 1, backgroundColor: fondos.fondo, paddingTop: insets.top, paddingBottom: insets.bottom, paddingHorizontal: espacio.l }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: espacio.s }}>
           <BotonIcono icono="chevron-back" etiqueta="Volver" onPress={onCerrar} />
           <Text style={s.barraTitulo} numberOfLines={1} accessibilityRole="header">Comparar con el PDF</Text>
@@ -124,7 +130,7 @@ export function CompararPdf({ visible, paginas, total, progreso, error, filas, r
             />
           </View>
         </View>
-      </View>
+      </Animated.View>
     </Modal>
   );
 }

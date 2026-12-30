@@ -2,7 +2,6 @@ import { funcionActiva } from '../lib/ajustes-app';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../lib/selector-propio';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -21,7 +20,7 @@ import { colores, espacio, fondos, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
 import { useCuenta } from '../components/useCuenta';
-import { abrirPantalla, volverA } from '../components/Transformacion';
+import { abrirPantalla, volverA, irA } from '../components/Transformacion';
 
 const volver = () => volverA('/ceq');
 
@@ -239,7 +238,7 @@ export function SinCarnet({ uid }: { uid: string }) {
             <Text style={[s.filaDetalle, { flex: 1 }]}>{t}</Text>
           </View>
         ))}
-        {funcionActiva('sugerencias') && <Boton texto="Preguntar al CEQ" variante="fantasma" compacto icono="chatbubbles-outline" onPress={() => router.navigate({ pathname: '/ceq', params: { sugerir: '1' } })} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />}
+        {funcionActiva('sugerencias') && <Boton texto="Preguntar al CEQ" variante="fantasma" compacto icono="chatbubbles-outline" onPress={() => irA({ pathname: '/ceq', params: { sugerir: '1' } }, 'navigate')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />}
       </Tarjeta>
     </>
   );

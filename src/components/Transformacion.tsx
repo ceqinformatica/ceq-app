@@ -6,6 +6,7 @@ import {
   conMarca, DESDE_TOQUE, DURACION_CRECER, DURACION_ENCOGER, DURACION_LLEGAR, DURACION_RECOGER, enLaCaja, ESPERA_ABRIR, lugarDelTitulo, sirveDeOrigen,
   type Caja, type LugarDelTitulo,
 } from '../lib/transformacion';
+import { DURACION_PANTALLA } from '../lib/transiciones';
 import { colores, espacio, fondos, fuentes, texto as letra } from '../tema';
 import { useDisposicion } from './disposicion';
 import { CURVA_CRECER, Fuera, movimientoReducido, Parte } from './movimiento';
@@ -21,6 +22,7 @@ import { toqueActual, type Medible, type Toque } from './toque';
  * tarde en armarse.
  *
  * - `abrirPantalla(ruta)` reemplaza a `router.push`, y `volverA(ruta)` a "atrás, o a esa ruta si no hay atrás".
+ * - `irA(ruta)` va a una pestaña desde otra pantalla: lo tocado crece, y al irse ya está la pestaña.
  * - `CapaTransformacion` y `PantallaQueLlega` van en src/app/_layout.tsx, una para toda la app y la
  *   otra alrededor de cada pantalla.
  * - `Pantalla`, `BarraSuperior` y `CabeceraMarca` (ui.tsx) ya saben llegar así: una pantalla nueva
@@ -44,7 +46,7 @@ const letraTitulo = (lugar: LugarDelTitulo) => (lugar === 'grande'
 
 /** Lo que se tocó para abrir una pantalla, y cómo quedó escrito su nombre al llegar. */
 type Origen = Toque & { lugar: LugarDelTitulo; anchoNombre: number };
-type Vuelo = { modo: 'abrir' | 'volver'; de: Origen; fila: Caja | null; nombre: Caja | null; tapada?: boolean; cambiar: () => void };
+type Vuelo = { modo: 'abrir' | 'volver' | 'ir'; de: Origen; fila: Caja | null; nombre: Caja | null; tapada?: boolean; cambiar: () => void };
 type Capa = { volar: (v: Vuelo) => void; llego: () => void; volando: () => boolean; alturaTitulo: (l: LugarDelTitulo) => number; abajo: () => Caja };
 
 let capa: Capa | null = null;
@@ -69,27 +71,36 @@ const marcada = (ruta: Href) => (typeof ruta === 'string' ? conMarca(ruta) : { .
  * Abre una pantalla transformando lo que se está tocando. Si no salió de un toque (una notificación,
  * el botón de una ventana), crece desde el borde de abajo. Con "Reducir movimiento", solo se funde.
  */
-export function abrirPantalla(ruta: Href) {
+export function abrirPantalla(ruta: Href, enLugarDeEsta = false) {
   const toque = toqueActual();
-  if (!capa || movimientoReducido()) { router.push(ruta); return; }
+  const ir = enLugarDeEsta ? router.replace : router.push;
+  if (!capa || movimientoReducido()) { ir(ruta); return; }
   // Un segundo toque mientras algo ya se está abriendo no abre dos veces.
-  if (capa.volando() || midiendo) { if (!toque) router.push(ruta); return; }
-  void despegar(toque, ruta);
+  if (capa.volando() || midiendo) { if (!toque) ir(ruta); return; }
+  void despegar(toque, ruta, ir);
 }
 
-async function despegar(toque: Toque | null, ruta: Href) {
+/** Cambia de lugar sin abrir una pantalla encima (a Inicio después de cambiar de carrera, a Sugerencias): lo tocado crece igual. */
+export function irA(ruta: Href, como: 'replace' | 'navigate' = 'replace') {
+  const ir = () => router[como](ruta);
+  if (!capa || movimientoReducido() || capa.volando() || midiendo) { ir(); return; }
+  void despegar(toqueActual(), ruta, ir, true);
+}
+
+async function despegar(toque: Toque | null, ruta: Href, ir: (r: Href) => void, sinTitulo = false) {
   midiendo = true;
   const [fila, nombre] = toque ? await Promise.all([medir(toque.caja.current), medir(toque.nombre.current)]) : [null, null];
   midiendo = false;
-  if (!capa || capa.volando()) { router.push(ruta); return; }
+  if (!capa || capa.volando()) { ir(ruta); return; }
   Keyboard.dismiss();
   const de: Origen = {
     ...(toque ?? { letra: 16, caja: { current: null }, nombre: { current: null } }),
-    texto: fila && nombre ? toque?.texto ?? '' : '',
+    texto: !sinTitulo && fila && nombre ? toque?.texto ?? '' : '',
     lugar: lugarDelTitulo(camino(ruta)),
     anchoNombre: 0,
   };
-  capa.volar({ modo: 'abrir', de, fila: fila ?? capa.abajo(), nombre, cambiar: () => { pendiente = de; router.push(marcada(ruta)); } });
+  if (sinTitulo) { capa.volar({ modo: 'ir', de, fila: fila ?? capa.abajo(), nombre: null, cambiar: () => ir(ruta) }); return; }
+  capa.volar({ modo: 'abrir', de, fila: fila ?? capa.abajo(), nombre, cambiar: () => { pendiente = de; ir(marcada(ruta)); } });
 }
 
 const pantallaAtras = (ruta: Href) => (router.canGoBack() ? router.back() : router.replace(ruta));
@@ -108,7 +119,7 @@ export function volverA(ruta: Href) {
 /** Lo que necesita saber lo de adentro de una pantalla que se abrió creciendo. */
 type Llegada = { de: Origen; titulo: RefObject<Medible | null>; lista: () => void; quieta: { si: boolean } };
 export const Llega = createContext<Llegada | null>(null);
-const Nivel = createContext({ nivel: 0, activa: () => true });
+const Nivel = createContext<Pick<Enfocada, 'nivel' | 'activa'>>({ nivel: 0, activa: () => true });
 
 type Parametros = { desde?: string; params?: Parametros } | undefined;
 /** true si esa pantalla se abrió creciendo: no lleva la animación del sistema. (En el panel, la marca puede venir en la pantalla de adentro.) */
@@ -310,6 +321,14 @@ export function CapaTransformacion() {
       despues(soltar, ESPERA_ABRIR + TOPE_ESPERA);
       return;
     }
+    if (vuelo.modo === 'ir') {
+      visto.setValue(1); crecido.setValue(0);
+      mover(crecido, 1, DURACION_CRECER).start();
+      despues(vuelo.cambiar, ESPERA_ABRIR);
+      // La pantalla de la que se sale puede llevar la animación del sistema: se espera a que termine, tapada.
+      despues(() => mover(visto, 0, DURACION_RECOGER * 1.4).start(soltar), ESPERA_ABRIR + DURACION_PANTALLA + 40);
+      return;
+    }
     crecido.setValue(1);
     const irse = () => {
       vuelo.cambiar();
@@ -371,7 +390,7 @@ export function CapaTransformacion() {
 
   if (!vuelo) return null;
   // El botón del acceso arranca pintado y con la letra blanca; al volver, lo tocado ya no se pinta.
-  const pintado = vuelo.modo === 'abrir' ? crecido.interpolate({ inputRange: [0, 0.3, 0.8], outputRange: [1, 1, 0], extrapolate: 'clamp' }) : null;
+  const pintado = vuelo.modo !== 'volver' ? crecido.interpolate({ inputRange: [0, 0.3, 0.8], outputRange: [1, 1, 0], extrapolate: 'clamp' }) : null;
   const aparece = crecido.interpolate({ inputRange: [0, 0.05], outputRange: [0, 1], extrapolate: 'clamp' });
   const nombre = vuelo.de.texto && (vuelo.modo === 'volver' || vuelo.nombre) ? vuelo.de.texto : '';
   return (

@@ -279,8 +279,8 @@ export function useEntradaFlotante(visible: boolean) {
     if (visible) {
       setMontado(true);
       if (r) { progreso.setValue(1); return; }
-      // Resorte críticamente amortiguado (sin pasarse), con la respuesta de las hojas de iOS.
-      const a = Animated.spring(progreso, { toValue: 1, stiffness: 320, damping: 36, mass: 1, overshootClamping: true, useNativeDriver: nativo });
+      // Se pasa apenas y se acomoda, como el botón del acceso al estirarse.
+      const a = Animated.spring(progreso, { toValue: 1, stiffness: 300, damping: 24, mass: 1, useNativeDriver: nativo });
       a.start();
       return () => a.stop();
     }
@@ -292,6 +292,13 @@ export function useEntradaFlotante(visible: boolean) {
   }, [visible, r, progreso]);
   return { montado, progreso };
 }
+
+/** Cómo aparece una ventana del centro: angosta, se estira a lo ancho (y se pasa un poco) mientras sube. */
+export const estirarVentana = (progreso: Animated.Value) => [
+  { translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [46, 0] }) },
+  { scaleX: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.66, 1] }) },
+  { scaleY: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) },
+];
 
 /**
  * Transición al abrir o cerrar pantallas: en Android la pantalla entra de costado y la de atrás

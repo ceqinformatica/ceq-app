@@ -16,7 +16,7 @@ import { cargarVentanasParaMi, guardarVistas, leerVistas } from '../datos/ventan
 import type { VentanaDb } from '../lib/tipos-db';
 import { cierraTocandoAfuera, coloresVentana, elegirVentana, esColorTema, marcarVista, type Vistas } from '../lib/ventanas';
 import { useTema } from '../context/TemaProvider';
-import { useEntradaFlotante } from './movimiento';
+import { estirarVentana, useEntradaFlotante } from './movimiento';
 import { espacio, fuentes, radio, sombras } from '../tema';
 import type { NombreIcono } from './ui';
 import { abrirPantalla } from './Transformacion';
@@ -201,12 +201,12 @@ export function VentanasDelCeq() {
   const abajo = v.forma === 'abajo';
   const c = coloresVentana(v.color, oscuro);
   const opacidad = progreso.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
-  // Al centro: crece un poco y sube. Desde abajo: sube desde el borde. Pantalla completa: se funde.
+  // Al centro: se estira a lo ancho mientras sube. Desde abajo: sube desde el borde. Pantalla completa: se funde.
   const movimiento = abajo
-    ? [{ translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }]
+    ? [{ translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [height, 0], extrapolate: 'clamp' }) }]
     : pantalla
-      ? [{ scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1] }) }]
-      : [{ translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }, { scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }];
+      ? [{ scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1], extrapolate: 'clamp' }) }]
+      : estirarVentana(progreso);
   return (
     <Modal
       visible

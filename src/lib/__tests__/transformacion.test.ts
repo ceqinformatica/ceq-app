@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { alArrastrar, enLaCaja, estirarLente, sirveDeOrigen, TURNO_ULTIMO, turnoDeParte } from '../transformacion.ts';
+import { alArrastrar, conMarca, enLaCaja, estirarLente, lugarDelTitulo, sirveDeOrigen, TURNO_ULTIMO, turnoDeParte } from '../transformacion.ts';
 
 test('la capa, del tamaño de la pantalla, queda justo encima de la fila tocada', () => {
   const fila = { x: 16, y: 500, ancho: 368, alto: 70 };
@@ -50,11 +50,37 @@ test('la lente se estira a mitad de camino, y una sola vez en un salto largo', (
   assert.ok(estirarLente(1, 0, 0).inputRange.length >= 2);
 });
 
-test('la transformación copia al acceso: su misma curva, y la materia no lleva otra animación encima', () => {
+test('la transformación copia al acceso: su misma curva, y ninguna pantalla lleva otra animación encima', () => {
   const movimiento = readFileSync('src/components/movimiento.tsx', 'utf8');
   assert.match(movimiento, /CURVA_CRECER = Easing\.bezier\(\.\.\.CURVA_ACCESO\)/);
-  assert.match(readFileSync('src/app/_layout.tsx', 'utf8'), /desde === 'fila' \? \{ animation: 'none' \}/);
+  for (const f of ['src/app/_layout.tsx', 'src/app/admin/_layout.tsx']) {
+    const t = readFileSync(f, 'utf8');
+    assert.match(t, /llegaCreciendo\(route\.params\) \? 'none' : animacionDePantallas\(reducido\)/, f);
+    assert.match(t, /screenLayout=\{\(\{ route, children \}\) => <PantallaQueLlega params=\{route\.params\}>/, f);
+  }
   // Con "Reducir movimiento" se abre y se vuelve sin la capa.
   const capa = readFileSync('src/components/Transformacion.tsx', 'utf8');
-  assert.match(capa, /if \(!capa \|\| movimientoReducido\(\)\) \{ abrir\(false\); return; \}/);
+  assert.match(capa, /if \(!capa \|\| movimientoReducido\(\)\) \{ ir\(ruta\); return; \}/);
+  assert.match(capa, /if \(!de \|\| !capa \|\| movimientoReducido\(\)/);
+});
+
+test('ninguna pantalla se queda afuera: todas se abren y se vuelven con la transformación', () => {
+  const archivos = (carpeta: string): string[] => readdirSync(carpeta, { withFileTypes: true }).flatMap((e) => (
+    e.isDirectory() ? archivos(`${carpeta}/${e.name}`) : e.name.endsWith('.tsx') ? [`${carpeta}/${e.name}`] : []));
+  // El acceso tiene su propia entrada, y la capa es la que llama al sistema.
+  const propias = ['src/components/Transformacion.tsx', 'src/app/auth/pin.tsx', 'src/app/login.tsx'];
+  for (const f of [...archivos('src/app'), ...archivos('src/components')]) {
+    if (propias.includes(f)) continue;
+    const t = readFileSync(f, 'utf8');
+    assert.doesNotMatch(t, /router\.(push|back)\(/, `${f}: usar abrirPantalla o volverA`);
+  }
+});
+
+test('adónde sube el nombre de lo tocado, y la marca en la dirección', () => {
+  assert.equal(lugarDelTitulo('/materia/12?vista=apuntes'), 'grande');
+  assert.equal(lugarDelTitulo('/perfil'), 'marca');
+  assert.equal(lugarDelTitulo('/admin'), 'marca');
+  assert.equal(lugarDelTitulo('/admin/carrera?id=3'), 'barra');
+  assert.equal(conMarca('/avisos'), '/avisos?desde=toque');
+  assert.equal(conMarca('/firma/2?x=1'), '/firma/2?x=1&desde=toque');
 });

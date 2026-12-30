@@ -4,7 +4,7 @@
  * y los avisos y recordatorios llegan de todas las carreras de la lista (ver src/lib/mis-carreras.ts).
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSesion } from '../context/SesionProvider';
@@ -14,7 +14,7 @@ import { colores, espacio, fuentes } from '../tema';
 import { Confirmacion } from './Confirmacion';
 import { BotonIcono, Chip, Fila, Hoja, Mensaje, Opcion, s, Seccion, Tarjeta } from './ui';
 import { useCuenta } from './useCuenta';
-import { abrirPantalla } from './Transformacion';
+import { abrirPantalla, irA } from './Transformacion';
 
 /** La lista de carreras de la cuenta, al día con el perfil y cada vez que se vuelve a la pantalla. */
 export function useMisCarreras() {
@@ -59,7 +59,7 @@ export function useCambiarCarrera() {
       if (destino) return destino;
       const e = await actualizarPerfil({ carrera_id: c.carreraId, plan_id: c.planId, anio_ingreso: c.anio });
       // Como al cambiar de plan: se vuelve a Inicio y todo se carga con la carrera nueva.
-      if (!e) router.replace('/');
+      if (!e) irA('/');
       return e;
     },
     [actualizarPerfil, miCuenta, perfil, sesion],

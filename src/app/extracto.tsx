@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../lib/selector-propio';
-import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -20,7 +19,7 @@ import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema'
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
 import { useCuenta } from '../components/useCuenta';
-import { volverA } from '../components/Transformacion';
+import { volverA, irA } from '../components/Transformacion';
 
 const SIN_MATERIAS: MateriaDb[] = [];
 
@@ -678,7 +677,7 @@ function Listo({ finales, aprobadas, repetidas, reemplazados, conservadas, corre
       </Tarjeta>
       {correlativas && <View accessibilityLiveRegion="polite"><Mensaje tipo="info" texto={correlativas} /></View>}
       {children}
-      <Boton texto="Ver mi carrera" icono="school-outline" onPress={() => router.replace('/carrera')} />
+      <Boton texto="Ver mi carrera" icono="school-outline" onPress={() => irA('/carrera')} />
     </>
   );
 }

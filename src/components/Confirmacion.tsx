@@ -7,7 +7,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Animated, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useEntradaFlotante } from './movimiento';
+import { estirarVentana, useEntradaFlotante } from './movimiento';
+import { EnVentana } from './toque';
 import { Boton, s, type NombreIcono } from './ui';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../tema';
 
@@ -33,12 +34,9 @@ export function Confirmacion({ visible, titulo, detalle, textoBoton, icono, tono
   };
   const peligro = tono === 'peligro';
   const opacidad = progreso.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
-  // Igual que las ventanas del CEQ: crece un poco y sube mientras aparece.
-  const movimiento = [
-    { translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
-    { scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) },
-  ];
+  const movimiento = estirarVentana(progreso);
   return (
+    <EnVentana.Provider value>
     <Modal
       visible
       transparent
@@ -78,6 +76,7 @@ export function Confirmacion({ visible, titulo, detalle, textoBoton, icono, tono
         </Animated.View>
       </View>
     </Modal>
+    </EnVentana.Provider>
   );
 }
 
