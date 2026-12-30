@@ -22,7 +22,7 @@ timeout 420 "$A" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" 
 P=com.ceqinformatica.app
 ver(){ "$A" shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; "$A" shell cat /sdcard/u.xml | grep -oE '(text|content-desc)="[^"]+"' | sort -u | head -40; }
 abrir(){ "$A" logcat -c; "$A" shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 30; echo "-- pantalla $1"; ver; echo "-- proceso: $("$A" shell pidof $P)"; "$A" logcat -d | grep -E "FATAL EXCEPTION|ReactNativeJS.*(Error|TypeError)|AndroidRuntime: |Unable to load|Cannot find native module" | head -20; "$A" shell pidof $P >/dev/null && ! "$A" logcat -d | grep -q "FATAL EXCEPTION" && echo "RESULTADO abre $1: sí" || echo "RESULTADO abre $1: NO"; }
-echo "instala 296: $("$A" install "$V" 2>&1 | tail -1)"; abrir vieja; "$A" shell am force-stop $P
+echo "instala la anterior: $("$A" install "$V" 2>&1 | tail -1)"; abrir vieja; "$A" shell am force-stop $P
 "$A" shell dumpsys package $P | grep -E "versionName|versionCode|firstInstallTime|lastUpdateTime"
 r=$("$A" install -r "$N" 2>&1 | tail -1); echo "RESULTADO instala encima: $r"
 "$A" shell dumpsys package $P | grep -E "versionName|versionCode|firstInstallTime|lastUpdateTime"
