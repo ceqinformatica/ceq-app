@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cambiosDeFecha, claveFinal, detalleDelFinal, diaCompleto, esElAgendado, etiquetaDelDia, juntarAulas, mesesConFinales, otrosExamenes, renglonesDelTitulo, sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio, textoFechaVieja, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../elegir-finales.ts';
+import { cambiosDeFecha, claveFinal, cuandoCorto, detalleDelFinal, diaCompleto, esElAgendado, etiquetaDelDia, juntarAulas, mesesConFinales, nivelDe, nivelDeArranque, nivelesParaElegir, otrosExamenes, porMateria, renglonesDelTitulo, sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio, textoFechaVieja, textoNivel, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../elegir-finales.ts';
 
 const f = (materia: string, fecha: string, llamado = 1, hora: string | null = '08:00:00') => ({ materia, llamado, fecha, hora });
 
@@ -137,4 +137,36 @@ test('cada final dice qué llamado es, en la lista y en la agenda', () => {
   // En la agenda va al final del título: con los que se agregan desde acá no se corta. Los demás siguen en dos renglones.
   for (const llamado of [1, 2, 3, 4]) assert.equal(renglonesDelTitulo(tituloEnAgenda({ materia: 'Operaciones Unitarias en Ingeniería de Alimentos III', llamado })), undefined);
   assert.equal(renglonesDelTitulo('Tercer parcial'), 2);
+});
+
+test('cada materia una sola vez, con sus llamados en orden; primero la que se rinde antes', () => {
+  const lista = [f('B', '2027-02-04', 3), f('A', '2026-12-10'), f('B', '2026-12-08', 1), f('A', '2026-12-22', 2), f('B', '2026-12-22', 2, null), f('C', '2026-12-08', 1, '07:30')];
+  const grupos = porMateria(lista);
+  assert.deepEqual(grupos.map((g) => [g.materia, g.finales.map((x) => x.llamado)]), [['C', [1]], ['B', [1, 2, 3]], ['A', [1, 2]]]);
+  // No se pierde ni se repite ninguno.
+  assert.equal(grupos.flatMap((g) => g.finales).length, lista.length);
+  // Escrita de dos formas en el PDF, pero la misma materia de tu plan: va junta.
+  assert.equal(porMateria([{ ...f('Física II', '2026-12-08'), materiaId: 'm' }, { ...f('Fisica 2', '2026-12-22', 2), materiaId: 'm' }]).length, 1);
+});
+
+test('los niveles: todos los del plan aunque no tengan fechas, las optativas y lo de afuera al final', () => {
+  const plan = [{ nivel: 2 }, { nivel: 10 }, { nivel: 1 }, { nivel: 7, optativa: true }, { nivel: 2 }];
+  assert.deepEqual(nivelesParaElegir(plan, [{ nivel: 1 }, { nivel: null }]), [1, 2, 10, 'optativas', 'otras']);
+  assert.deepEqual(nivelesParaElegir(plan, [{ nivel: 1 }]), [1, 2, 10, 'optativas']);
+  assert.deepEqual(['Nivel 5', 'Optativas', 'Otras'], [nivelDe({ nivel: 5 }), nivelDe({ nivel: 5, optativa: true }), nivelDe({})].map(textoNivel));
+  // Lo guardado por una versión anterior no trae niveles: una sola lista.
+  assert.deepEqual(nivelesParaElegir([], [{}, {}]), ['otras']);
+});
+
+test('abre en el nivel donde tenés más materias; sin ninguna, en el primero', () => {
+  const niveles = [1, 2, 5, 6, 'optativas'] as const;
+  assert.equal(nivelDeArranque(niveles, [{ nivel: 2 }, { nivel: 6 }, { nivel: 6 }]), 6);
+  assert.equal(nivelDeArranque(niveles, [{ nivel: 6 }, { nivel: 5 }]), 5);
+  assert.equal(nivelDeArranque(niveles, []), 1);
+  assert.equal(nivelDeArranque([], []), null);
+});
+
+test('el día corto: "Mar 8 dic, 08:00"', () => {
+  assert.equal(cuandoCorto(f('A', '2026-12-08')).replace(/\u00a0/g, ' '), 'Mar 8 dic, 08:00');
+  assert.equal(cuandoCorto(f('A', '2026-12-09', 1, null)).replace(/\u00a0/g, ' '), 'Mié 9 dic, sin hora');
 });
