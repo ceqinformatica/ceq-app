@@ -155,7 +155,9 @@ function armar(salida) {
   for (const f of ['/index.html', ...archivos]) huella.update(f).update(readFileSync(join(salida, f)));
   const rutas = archivos.map((f) => encodeURI(base + f));
   // De entrada se guarda lo que hace falta para abrir: el código, las letras y los íconos que se usan. El resto, la primera vez que se pide.
-  const primero = rutas.filter((f) => /\.(js|css|webmanifest)$/.test(f) || /(Inter_|Ionicons)[^/]*\.ttf$/.test(f) || /\/icono-180\.png$/.test(f));
+  const letras = rutas.filter((f) => /\/(Inter_(400Regular|500Medium|600SemiBold|700Bold)|Ionicons)\.[^/]*ttf$/.test(f));
+  if (letras.length !== 5) throw new Error(`Se esperaban 5 letras para abrir sin internet y hay ${letras.length}.`);
+  const primero = [...letras, ...rutas.filter((f) => /\.(js|css|webmanifest)$/.test(f) || /\/icono-180\.png$/.test(f))];
   writeFileSync(join(salida, 'sw.js'), trabajador({ base, version: huella.digest('hex').slice(0, 12), archivos: rutas, primero }));
   writeFileSync(join(salida, '_headers'), encabezados());
   console.log(`Listo en ${salida}: ${archivos.length} archivos, ${primero.length} para abrir sin internet.`);
