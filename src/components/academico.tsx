@@ -32,9 +32,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
   const c = coloresEstado[estado];
   const modoSeleccion = seleccionada !== undefined;
   const { opacity, translateY } = useAparecer(retraso, 10);
-  const { toque, tocar } = useToque();
-  toque.texto = nombre;
-  toque.letra = est.fichaNombre.fontSize;
+  const { toque, tocar } = useToque(nombre, est.fichaNombre.fontSize);
   return (
     <FilaTocable
       refFila={toque.caja}

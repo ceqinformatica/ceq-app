@@ -353,9 +353,7 @@ export default function Inicio() {
 function Acceso({ icono, texto, onPress, retraso }: { icono: NombreIcono; texto: string; onPress: () => void; retraso: number }) {
   const { opacity, translateY } = useAparecer(retraso);
   const { escala, onPressIn, onPressOut } = usePresion(0.92);
-  const { toque, tocar } = useToque();
-  toque.texto = texto;
-  toque.letra = est.accesoTexto.fontSize;
+  const { toque, tocar } = useToque(texto, est.accesoTexto.fontSize);
   return (
     <PressableAnimado
       ref={toque.caja}

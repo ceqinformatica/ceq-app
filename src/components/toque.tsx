@@ -1,4 +1,4 @@
-import { Children, createContext, createRef, useCallback, useContext, useLayoutEffect, useRef, type ComponentRef, type ReactNode, type RefObject } from 'react';
+import { Children, createContext, createRef, useCallback, useContext, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { Pressable, StyleSheet, Text, type PressableProps, type TextProps, type View } from 'react-native';
 
 /**
@@ -24,16 +24,21 @@ export const EnVentana = createContext(false);
 /** Donde una tarjeta espera que le digan cuál de sus textos es el nombre. */
 const Tocado = createContext<Toque | null>(null);
 
-export function useToque() {
+const ponerNombre = (toque: Toque, texto: string, letra: number, donde: Medible | null) => { anotar(toque, texto, letra); toque.nombre.current = donde; };
+const crearToque = (): Toque => ({ texto: '', letra: 16, caja: createRef<Medible>(), nombre: createRef<Medible>() });
+const anotar = (toque: Toque, texto: string, letra: number) => { toque.texto = texto; toque.letra = letra; };
+/** Corre `f` dejando anotado de dónde salió. */
+function correr(toque: Toque | null, f: () => void) {
+  actual = toque && { ...toque };
+  try { f(); } finally { actual = null; }
+}
+
+/** Para algo que se toca: su nombre y el tamaño de su letra (si es una tarjeta, los pone su `Nombre`). */
+export function useToque(texto?: string, letra = 16) {
   const enVentana = useContext(EnVentana);
-  const ref = useRef<Toque | null>(null);
-  ref.current ??= { texto: '', letra: 16, caja: createRef<Medible>(), nombre: createRef<Medible>() };
-  const toque = ref.current;
-  /** Corre `f` dejando anotado que salió de acá. */
-  const tocar = useCallback((f: () => void) => {
-    actual = enVentana ? null : { ...toque };
-    try { f(); } finally { actual = null; }
-  }, [enVentana, toque]);
+  const [toque] = useState(crearToque);
+  useLayoutEffect(() => { if (texto != null) anotar(toque, texto, letra); }, [toque, texto, letra]);
+  const tocar = useCallback((f: () => void) => correr(enVentana ? null : toque, f), [enVentana, toque]);
   return { toque, tocar };
 }
 
@@ -55,10 +60,7 @@ export function Nombre(props: TextProps) {
   const texto = comoTexto(props.children);
   const letra = StyleSheet.flatten(props.style)?.fontSize ?? 16;
   useLayoutEffect(() => {
-    if (!toque) return;
-    toque.texto = texto;
-    toque.letra = letra;
-    toque.nombre.current = ref.current;
+    if (toque) ponerNombre(toque, texto, letra, ref.current);
   }, [toque, texto, letra]);
   return <Text ref={ref} {...props} />;
 }

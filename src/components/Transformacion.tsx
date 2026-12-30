@@ -46,6 +46,7 @@ const letraTitulo = (lugar: LugarDelTitulo) => (lugar === 'grande'
 
 /** Lo que se tocó para abrir una pantalla, y cómo quedó escrito su nombre al llegar. */
 type Origen = Toque & { lugar: LugarDelTitulo; anchoNombre: number };
+const anotarAncho = (de: Origen, ancho: number) => { de.anchoNombre = ancho; };
 type Vuelo = { modo: 'abrir' | 'volver' | 'ir'; de: Origen; fila: Caja | null; nombre: Caja | null; tapada?: boolean; cambiar: () => void };
 type Capa = { volar: (v: Vuelo) => void; llego: () => void; volando: () => boolean; alturaTitulo: (l: LugarDelTitulo) => number; abajo: () => Caja };
 
@@ -408,7 +409,7 @@ export function CapaTransformacion() {
       </Animated.View>
       {nombre ? (
         <Animated.View
-          onLayout={(ev) => { vuelo.de.anchoNombre = ev.nativeEvent.layout.width; anchoNombre.setValue(ev.nativeEvent.layout.width); }}
+          onLayout={(ev) => { anotarAncho(vuelo.de, ev.nativeEvent.layout.width); anchoNombre.setValue(ev.nativeEvent.layout.width); }}
           // Si ya no está de dónde salió, el nombre se borra en vez de viajar a cualquier lado.
           style={[{ position: 'absolute' }, formas.caja, { transform: formas.viaje, opacity: vuelo.nombre ? aparece : crecido }]}
         >

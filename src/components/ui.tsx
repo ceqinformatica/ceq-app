@@ -344,9 +344,7 @@ export function Titulo({ children, sub }: { children: ReactNode; sub?: ReactNode
 
 /** Título de bloque, con un ícono opcional y una acción ("Ver todo ›") a la derecha. */
 export function Seccion({ children, accion, estilo, icono }: { children: ReactNode; accion?: { texto: string; onPress: () => void }; estilo?: ViewStyle; icono?: NombreIcono }) {
-  const { toque, tocar } = useToque();
-  toque.texto = accion?.texto.replace(/^\+\s*/, '') ?? '';
-  toque.letra = s.seccionBotonTexto.fontSize;
+  const { toque, tocar } = useToque(accion?.texto.replace(/^\+\s*/, '') ?? '', s.seccionBotonTexto.fontSize);
   return (
     <Cascada>
     <Aparecer estilo={[s.seccionFila, estilo]} distancia={8}>
@@ -433,9 +431,7 @@ export function Fila({ icono, colorIcono, fondoIcono, titulo, detalle, derecha, 
   /** Lo que lee el lector de pantalla, si el título solo no alcanza (por ejemplo, con la nota a la derecha). */
   etiqueta?: string;
 }) {
-  const { toque, tocar } = useToque();
-  toque.texto = titulo;
-  toque.letra = s.filaTitulo.fontSize;
+  const { toque, tocar } = useToque(titulo, s.filaTitulo.fontSize);
   const cuerpo = (
     <>
       {icono && <IconoFila icono={icono} color={colorIcono} fondo={fondoIcono} />}
@@ -479,9 +475,7 @@ export function Boton({
   const v = variantesBoton()[variante];
   const { escala, onPressIn, onPressOut } = usePresion(0.97);
   const [presionado, setPresionado] = useState(false);
-  const { toque, tocar } = useToque();
-  toque.texto = etiqueta;
-  toque.letra = compacto ? 15 : s.botonTexto.fontSize;
+  const { toque, tocar } = useToque(etiqueta, compacto ? 15 : s.botonTexto.fontSize);
   return (
     <PressableAnimado
       ref={toque.caja}
@@ -549,9 +543,7 @@ export function BotonIcono({ icono, etiqueta, onPress, claro, plano, tamano = 22
 
 /** Botón flotante para agregar. */
 export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: NombreIcono; etiqueta: string; onPress: () => void }) {
-  const { toque, tocar } = useToque();
-  toque.texto = etiqueta;
-  toque.letra = s.flotanteTexto.fontSize;
+  const { toque, tocar } = useToque(etiqueta, s.flotanteTexto.fontSize);
   return (
     <LugarFlotante>
       <Pressable ref={toque.caja} onPress={() => tocar(onPress)} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}>
