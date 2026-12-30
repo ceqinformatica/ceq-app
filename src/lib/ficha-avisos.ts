@@ -36,7 +36,7 @@ export function muestraDeshacerRecursada(actual: { puedeDeshacerRecursada?: bool
 }
 
 /**
- * "Firma y notas" según el estado guardado: una materia pendiente o cursando se ve
+ * "Parciales y firma" según el estado guardado: una materia pendiente o cursando se ve
  * como tal (así Deshacer y los avisos no cambian al ir y volver de "Final").
  */
 export const vistaDeParciales = (estado: EstadoMateria | null | undefined): 'pendiente' | 'cursando' | 'firmada' =>

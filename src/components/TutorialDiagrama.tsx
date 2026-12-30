@@ -4,6 +4,7 @@ import { Animated, Modal, Pressable, Text, View } from 'react-native';
 import { useTema } from '../context/TemaProvider';
 import { PASOS_TUTORIAL, type MuestraTutorial } from '../lib/tutorial-diagrama';
 import { colores, coloresEstado, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../tema';
+import { Cambia } from './cambio';
 import { estirarVentana, useEntradaFlotante } from './movimiento';
 import { Boton } from './ui';
 
@@ -30,6 +31,7 @@ export function TutorialDiagrama({ visible, onCerrar }: { visible: boolean; onCe
           <Pressable onPress={onCerrar} accessibilityRole="button" accessibilityLabel="Cerrar tutorial" hitSlop={10} style={({ pressed }) => [est.cruz, pressed && { opacity: 0.6 }]}>
             <Ionicons name="close" size={18} color={colores.textoSuave} />
           </Pressable>
+          <Cambia clave={paso} justo estilo={{ alignItems: 'center', alignSelf: 'stretch' }}>
           <View style={est.icono}>
             <Ionicons name={p.icono} size={30} color={colores.marino} />
           </View>
@@ -45,6 +47,7 @@ export function TutorialDiagrama({ visible, onCerrar }: { visible: boolean; onCe
               ))}
             </View>
           )}
+          </Cambia>
           <View style={est.puntos} accessibilityLabel={`Paso ${paso + 1} de ${PASOS_TUTORIAL.length}`}>
             {PASOS_TUTORIAL.map((x, i) => (
               <View key={x.id} style={[est.punto, i === paso && est.puntoActivo]} />

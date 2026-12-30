@@ -10,6 +10,7 @@ import { normalizarCi } from '../lib/carnet';
 import { problemaDatosPersonales, separarNombre, TOPE_CARRERAS, unirNombre } from '../lib/mis-carreras';
 import { colores, espacio, fondos, fuentes } from '../tema';
 import { useCuenta } from '../components/useCuenta';
+import { Cambia } from '../components/cambio';
 
 type Paso = 'datos' | 'estudios' | 'otra' | 'otra-elegir';
 
@@ -105,6 +106,7 @@ function Alta() {
         ))}
       </View>
 
+      <Cambia clave={paso}>
       {paso === 'datos' && (
         <>
           <Seccion>Tus datos</Seccion>
@@ -180,6 +182,7 @@ function Alta() {
         />
       )}
 
+      </Cambia>
       {paso !== 'otra' && paso !== 'otra-elegir' && <Mensaje texto={error} />}
       <Boton texto="Cerrar sesión" variante="fantasma" onPress={async () => setError(await salir(miCuenta))} deshabilitado={guardando} />
       <Text style={{ fontFamily: fuentes.regular, fontSize: 11, color: colores.textoTenue, textAlign: 'center', marginTop: espacio.m }}>CEQ - FCQ</Text>

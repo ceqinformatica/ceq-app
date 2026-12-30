@@ -37,6 +37,7 @@ import { detalleFinSemestre, isoDesdeTexto, semestreTerminado, textoDesdeIso } f
 import { infoTipoClase, nombreConTipo, TIPOS_CLASE, type TipoClase } from '../../lib/tipo-clase';
 import { useCuenta } from '../../components/useCuenta';
 import { abrirPantalla } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
 /** Tonos para distinguir materias en el horario: celestes y grises del CEQ (sin verdes ni naranjas). */
 // Con texto blanco chico encima: todos llegan a 4,5:1 (UX-4: #2A8FCC → #1E7CB6 y #4F7FA0 → #457393).
@@ -241,6 +242,7 @@ export default function Agenda() {
           <Segmentado opciones={[{ valor: 'horario', texto: 'Horario' }, { valor: 'fechas', texto: 'Fechas' }]} valor={vista} onCambio={setVista} />
         </View>
 
+        <Cambia clave={vista}>
         {cargando && !datos ? (
           <Cargando />
         ) : error && !datos ? (
@@ -270,6 +272,7 @@ export default function Agenda() {
                 <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} recordatoriosApagados={perfil?.notif_recordatorios === false} onPermiso={alPedirPermiso} onCargadas={recargar} onPublicado={setHayOficial} />
               </View>
             ) : null}
+            <Cambia clave={`${modoHorario}`}>
             {modoHorario === 'semana' ? (
               datos && datos.horario.length > 0 ? (
                 <>
@@ -309,6 +312,7 @@ export default function Agenda() {
               })}
             </View>
 
+            <Cambia clave={dia}>
             <Text style={[s.seccion, { marginTop: 0 }]}>{DIAS[dia - 1]}</Text>
             {libre ? <View style={{ marginBottom: espacio.m }}><Mensaje tipo="info" texto={`${textoDiaLibre(libre)}. No hay clases este día.`} /></View> : null}
             {clasesDelDia.length === 0 ? (
@@ -331,8 +335,10 @@ export default function Agenda() {
                 ))}
               </Tarjeta>
             )}
+            </Cambia>
             </>
             )}
+            </Cambia>
             {datos && datos.horario.length > 0 ? <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} recordatoriosApagados={perfil?.notif_recordatorios === false} onPermiso={alPedirPermiso} onCargadas={recargar} /> : null}
             <Tarjeta estilo={{ marginTop: espacio.m }}>
               <Fila
@@ -364,6 +370,7 @@ export default function Agenda() {
             </Tarjeta>
           </>
         )}
+        </Cambia>
         <View style={{ height: 64 }} />
       </Pantalla>
 

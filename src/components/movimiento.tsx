@@ -280,13 +280,13 @@ export function useEntradaFlotante(visible: boolean) {
       setMontado(true);
       if (r) { progreso.setValue(1); return; }
       // Se pasa apenas y se acomoda, como el botón del acceso al estirarse.
-      const a = Animated.spring(progreso, { toValue: 1, stiffness: 300, damping: 24, mass: 1, useNativeDriver: nativo });
+      const a = Animated.spring(progreso, { toValue: 1, stiffness: 520, damping: 32, mass: 1, useNativeDriver: nativo });
       a.start();
       return () => a.stop();
     }
     if (r) { progreso.setValue(0); setMontado(false); return; }
     let vivo = true;
-    const a = Animated.timing(progreso, { toValue: 0, duration: 240, easing: CURVA_HOJA, useNativeDriver: nativo });
+    const a = Animated.timing(progreso, { toValue: 0, duration: 150, easing: CURVA_HOJA, useNativeDriver: nativo });
     a.start(({ finished }) => { if (finished && vivo) setMontado(false); });
     return () => { vivo = false; a.stop(); };
   }, [visible, r, progreso]);

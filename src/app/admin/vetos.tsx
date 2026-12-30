@@ -11,6 +11,7 @@ import { diaLargo, esperaRespuesta, MAX_RESPUESTA, nombreVetado, type VetoPanel 
 import { colores, espacio, fondos } from '../../tema';
 import { useCuenta } from '../../components/useCuenta';
 import { volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
 const volver = () => volverA('/admin');
 
@@ -28,6 +29,7 @@ export default function VetosAdmin() {
       <Segmentado opciones={[{ valor: 'activos', texto: 'Suspendidas' }, { valor: 'levantados', texto: 'Levantadas' }]} valor={filtro} onCambio={setFiltro} />
       <View style={{ height: espacio.m }} />
       <Mensaje texto={error && datos ? error : null} />
+      <Cambia clave={filtro}>
       {(cargando || (!error && !datos)) && !datos ? (
         <Cargando />
       ) : !datos?.length ? (
@@ -49,6 +51,7 @@ export default function VetosAdmin() {
           </Tarjeta>
         ))
       )}
+      </Cambia>
       {abierto && <Detalle veto={abierto} onCerrar={() => setAbierto(null)} onListo={() => { setAbierto(null); recargar(); }} />}
     </Pantalla>
   );

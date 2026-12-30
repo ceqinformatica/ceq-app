@@ -19,6 +19,7 @@ import { COLOR_TEMA, colorValido, coloresVentana, esColorPropio, esColorTema, LI
 import { colores, espacio, fondos, radio } from '../../tema';
 import { useCuenta } from '../../components/useCuenta';
 import { volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
 const volver = () => volverA('/admin/ventanas');
 
@@ -342,11 +343,13 @@ export default function EditarVentana() {
       <Seccion>Vista previa</Seccion>
       <Segmentado opciones={[{ valor: 'claro', texto: 'Modo claro' }, { valor: 'oscuro', texto: 'Modo oscuro' }]} valor={verOscuro ? 'oscuro' : 'claro'} onCambio={(x) => setPreviaOscuro(x === 'oscuro')} />
       <View style={{ height: espacio.s }} />
+      <Cambia clave={verOscuro}>
       <View style={{ backgroundColor: verOscuro ? '#101A2E' : '#EEF4FC', borderRadius: radio.xl, overflow: 'hidden' }}>
         <View style={{ backgroundColor: cPrevia.velo, padding: forma === 'centro' ? espacio.l : 0, paddingTop: forma === 'centro' ? espacio.xl : espacio.xxxl * 2, minHeight: 320, justifyContent: forma === 'abajo' ? 'flex-end' : 'center', alignItems: 'center' }}>
           <TarjetaVentana v={{ ...dibujo, forma: forma === 'pantalla' ? 'centro' : forma }} anchoMaximo={forma === 'centro' ? 360 : 2000} oscuro={verOscuro} />
         </View>
       </View>
+      </Cambia>
       <Boton texto="Ver como estudiante" icono="phone-portrait-outline" variante="secundario" compacto onPress={() => setPrevia(true)} estilo={{ marginTop: espacio.m }} />
       <Mensaje texto={error} />
       <Boton texto={editando ? 'Guardar cambios' : 'Publicar ventana'} icono="checkmark" onPress={guardar} cargando={guardando} estilo={{ marginTop: espacio.m }} />

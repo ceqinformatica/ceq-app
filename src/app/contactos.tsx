@@ -10,6 +10,7 @@ import {
 import { espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/ceq');
 
@@ -79,6 +80,7 @@ export default function Contactos() {
               ) : (
                 <Seccion>{TITULO_GRUPO[grupo]}</Seccion>
               )}
+              <Cambia clave={grupo}>
               <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
                 {areas.map((area, n) => {
                   const clave = `${grupo}|${area.titulo}`;
@@ -106,6 +108,7 @@ export default function Contactos() {
                   );
                 })}
               </Tarjeta>
+              </Cambia>
             </>
           )}
         </>

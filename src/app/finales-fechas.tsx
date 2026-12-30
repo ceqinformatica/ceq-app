@@ -17,6 +17,7 @@ import { textoError } from '../lib/errores';
 import { pedirPermisoAlActivar } from '../lib/notificaciones';
 import { colores, espacio, fondos, radio, sombras } from '../tema';
 import { volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/agenda');
 
@@ -173,7 +174,7 @@ export default function FechasDeFinales() {
           onCambio={(v) => cambiarParte(v === 'todas')}
         />
       ) : null}
-      <View style={{ flex: 1, flexDirection: dosColumnas ? 'row' : 'column', columnGap: espacio.xl }}>
+      <Cambia clave={carrera} justo estilo={{ flex: 1, flexDirection: dosColumnas ? 'row' : 'column', columnGap: espacio.xl }}>
       {fijo && calendario ? <View style={dosColumnas ? { flex: 1 } : null}>{calendario}</View> : null}
       <ScrollView
         ref={scroll}
@@ -209,6 +210,7 @@ export default function FechasDeFinales() {
               </Tarjeta>
             ) : (
               <View onLayout={({ nativeEvent }) => { yLista.current = nativeEvent.layout.y; }}>
+                <Cambia clave={dia ?? `nivel ${nivel ?? ''}`}>
                 {dia && delDia ? (
                   <>
                     <View style={{ flexDirection: fontScale > LETRA_PARA_FIJAR ? 'column' : 'row', alignItems: fontScale > LETRA_PARA_FIJAR ? 'flex-start' : 'center', gap: espacio.s, marginBottom: espacio.s }}>
@@ -242,6 +244,7 @@ export default function FechasDeFinales() {
                     ) : null}
                   </>
                 )}
+                </Cambia>
               </View>
             )}
             {horario?.pdf_path ? (
@@ -254,7 +257,7 @@ export default function FechasDeFinales() {
           </>
         )}
       </ScrollView>
-      </View>
+      </Cambia>
     </Pantalla>
     {/* Fijo abajo, al lado de Curie. */}
     {aviso && (

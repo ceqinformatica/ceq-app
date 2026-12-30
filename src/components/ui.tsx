@@ -22,6 +22,7 @@ import { ConNombre, EnVentana, useToque } from './toque';
 import { abrirPantalla, CuerpoQueSube, Llega, TituloQueLlega } from './Transformacion';
 import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
+import { Cambia } from './cambio';
 
 /**
  * Deja lugar al teclado para que no tape lo que se escribe.
@@ -262,7 +263,7 @@ export function CabeceraMarca({ titulo, sub, children, compacta, sinConexion }: 
           {titulo ? llega ? <TituloQueLlega lugar="marca" estilo={s.cabeceraTitulo}>{titulo}</TituloQueLlega> : <TituloParte estilo={s.cabeceraTitulo}>{titulo}</TituloParte> : null}
           <Parte>
           <Aparecer distancia={10}>
-            {sub ? <Text style={s.cabeceraSub}>{sub}</Text> : null}
+            <Cambia clave={sub} justo>{sub ? <Text style={s.cabeceraSub}>{sub}</Text> : null}</Cambia>
             {children}
           </Aparecer>
           </Parte>
@@ -674,18 +675,27 @@ export function Insignia({ texto: t, color = colores.marino, fondo = fondos.tarj
   );
 }
 
+/** Dónde está la lente de un Segmentado. */
+export function useLente() {
+  const [medidas, setMedidas] = useState<Record<string, { x: number; width: number }>>({});
+  const posicion = useRef(new Animated.Value(0)).current;
+  const anterior = useRef<number | undefined>(undefined);
+  return { medidas, setMedidas, posicion, anterior };
+}
+
 /** Control segmentado (pestañas internas). */
-export function Segmentado<T extends string>({ opciones, valor, onCambio, deshabilitadas, estilo }: {
+export function Segmentado<T extends string>({ opciones, valor, onCambio, deshabilitadas, estilo, lente }: {
   opciones: { valor: T; texto: string }[]; valor: T; onCambio: (v: T) => void;
+  /** Si al elegir se rearma la pantalla con el selector adentro: guarda por dónde iba (useLente). */
+  lente?: ReturnType<typeof useLente>;
   /** Opciones que se ven pero no se pueden elegir (por ejemplo, el Recu solo va en el 1.er llamado). */
   deshabilitadas?: T[];
   estilo?: ViewStyle;
 }) {
   // Medimos la opción real para respetar ancho, dirección y rotación del dispositivo.
-  const [medidas, setMedidas] = useState<Record<string, { x: number; width: number }>>({});
+  const propia = useLente();
+  const { medidas, setMedidas, posicion, anterior } = lente ?? propia;
   const destino = medidas[valor];
-  const posicion = useRef(new Animated.Value(0)).current;
-  const anterior = useRef<number | undefined>(undefined);
   const quieto = useReducido();
   useEffect(() => {
     if (!destino) return;
@@ -696,7 +706,7 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, deshab
       toValue: destino.x, stiffness: 440, damping: 42, mass: 1, useNativeDriver: Platform.OS !== 'web',
     });
     movimiento.start();
-  }, [destino, posicion, quieto]);
+  }, [destino, posicion, anterior, quieto]);
   return (
     <View style={[s.segmentado, estilo]} accessibilityRole="tablist">
       {destino && <Animated.View pointerEvents="none" style={[s.segmentoActivo, {

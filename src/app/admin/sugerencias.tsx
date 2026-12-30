@@ -10,6 +10,7 @@ import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { useCuenta } from '../../components/useCuenta';
 import { volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
 const volver = () => volverA('/admin');
 type Filtro = SugerenciaDb['estado'];
@@ -41,6 +42,7 @@ export default function SugerenciasAdmin() {
         onCambio={setFiltro}
       />
       <View style={{ height: espacio.m }} />
+      <Cambia clave={filtro}>
       {cargando && !datos ? (
         <Cargando />
       ) : !lista.length ? (
@@ -57,6 +59,7 @@ export default function SugerenciasAdmin() {
           </Tarjeta>
         ))
       )}
+      </Cambia>
       {abierta && <Detalle sugerencia={abierta} onCerrar={() => setAbierta(null)} onListo={() => { setAbierta(null); recargar(); }} />}
     </Pantalla>
   );

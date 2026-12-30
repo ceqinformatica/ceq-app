@@ -15,6 +15,7 @@ import { detalleSuspender, historialDeReportes, MAX_MOTIVO, problemaMotivo } fro
 import { colores, espacio, fondos } from '../../tema';
 import { useCuenta } from '../../components/useCuenta';
 import { volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
 const volver = () => volverA('/admin');
 
@@ -37,6 +38,7 @@ export default function TutoriasAdmin() {
       />
       <View style={{ height: espacio.m }} />
       <Mensaje texto={error && datos ? error : null} />
+      <Cambia clave={filtro}>
       {(cargando || (!error && !datos)) && !datos ? (
         <Cargando />
       ) : !datos?.length ? (
@@ -54,6 +56,7 @@ export default function TutoriasAdmin() {
           </Tarjeta>
         ))
       )}
+      </Cambia>
       {abierta && <Detalle tutoria={abierta} onCerrar={() => setAbierta(null)} onListo={() => { setAbierta(null); recargar(); }} />}
     </Pantalla>
   );

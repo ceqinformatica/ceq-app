@@ -18,6 +18,7 @@ import { CATEGORIAS_CALENDARIO, esFechaTentativa, filtrar, hoyPy, momento, NOMBR
 import { espacio } from '../tema';
 import { useCuenta } from '../components/useCuenta';
 import { volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/ceq');
 
@@ -105,6 +106,7 @@ export default function Calendario() {
         </ScrollView>
       )}
 
+      <Cambia clave={categoria}>
       {cargando && !datos ? (
         <Cargando />
       ) : !datos?.length ? (
@@ -153,6 +155,7 @@ export default function Calendario() {
           {verPasadas && <Boton texto="Ocultar lo que ya pasó" variante="fantasma" icono="eye-off-outline" onPress={() => setVerPasadas(false)} />}
         </>
       )}
+      </Cambia>
 
       <Mensaje
         tipo="info"

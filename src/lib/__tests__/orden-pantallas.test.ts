@@ -31,9 +31,9 @@ test('"Cambiar carrera o plan" ofrece sumar otra en vez de reemplazar la de ahor
 test('la ficha: apuntes arriba de todo, después el selector de dos partes', () => {
   const f = leer('app/materia/[id].tsx');
   assert.ok(f.indexOf('<ApuntesMateria ') > 0 && f.indexOf('<ApuntesMateria ') < f.indexOf("<Segmentado<'firma' | 'final'>"));
-  assert.match(f, /texto: 'Firma y notas' \}, \{ valor: 'final', texto: 'Final' \}/);
+  assert.match(f, /texto: 'Parciales y firma' \}, \{ valor: 'final', texto: 'Final' \}/);
   assert.equal(f.match(/<ApuntesMateria /g)?.length, 1);
-  // "Firma y notas" se esconde y no se desmonta: lo que estaba a medio cargar sigue ahí.
+  // "Parciales y firma" se esconde y no se desmonta: lo que estaba a medio cargar sigue ahí.
   assert.match(f, /<View style=\{enFinal \? \{ display: 'none' \} : null\}>/);
 });
 

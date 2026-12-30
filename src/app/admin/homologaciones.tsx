@@ -8,6 +8,7 @@ import { agruparHomologaciones, carrerasConDatos, nombreCarrera, soloTipo, titul
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
 const volver = () => volverA('/admin');
 
@@ -44,6 +45,7 @@ export default function HomologacionesAdmin() {
           estilo={{ marginBottom: espacio.m }}
         />
 
+        <Cambia clave={`${tipo}|${carrera ?? ''}`}>
         <Tarjeta variante="celeste" estilo={{ marginBottom: espacio.l }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s }}>
             <Ionicons name={info.icono} size={20} color={colores.marino} />
@@ -93,6 +95,7 @@ export default function HomologacionesAdmin() {
             )}
           </>
         )}
+        </Cambia>
         <View style={{ height: 72 }} />
       </Pantalla>
       <BotonFlotante etiqueta={`Nueva ${info.titulo.toLowerCase()}`} onPress={nueva} />

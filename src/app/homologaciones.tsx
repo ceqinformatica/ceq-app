@@ -8,6 +8,7 @@ import { agruparHomologaciones, carrerasConDatos, etiquetaNivel, nombreCarrera, 
 import { colores, espacio, fondos } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { abrirPantalla, volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/ceq');
 
@@ -40,6 +41,7 @@ export default function Homologaciones() {
         estilo={{ marginBottom: espacio.m }}
       />
 
+      <Cambia clave={`${tipo}|${carrera ?? ''}`}>
       <Tarjeta variante="celeste" estilo={{ marginBottom: espacio.l }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s }}>
           <Ionicons name={info.icono} size={20} color={colores.marino} />
@@ -121,6 +123,7 @@ export default function Homologaciones() {
         />
       )}
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{`Fuente de esta definición: ${info.fuente}.`}</Text>
+      </Cambia>
       <View style={{ height: espacio.xl }} />
     </Pantalla>
   );

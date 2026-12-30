@@ -7,7 +7,7 @@ import { useReducido } from './movimiento';
 const nativo = Platform.OS !== 'web';
 function resorte(valor: Animated.Value, destino: number, velocidad: number) {
   return Animated.spring(valor, {
-    toValue: destino, velocity: velocidad, stiffness: 440, damping: 40, mass: 1,
+    toValue: destino, velocity: velocidad, stiffness: 680, damping: 52, mass: 1,
     overshootClamping: true, useNativeDriver: nativo,
   });
 }

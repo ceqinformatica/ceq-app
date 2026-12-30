@@ -8,6 +8,7 @@ import { agruparPorCategoria, filtrarTramites } from '../lib/tramites';
 import { espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { abrirPantalla, volverA, irA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/ceq');
 
@@ -40,6 +41,7 @@ export default function Tramites() {
         </ScrollView>
       )}
 
+      <Cambia clave={categoria}>
       {cargando && !datos ? (
         <Cargando />
       ) : !datos?.length ? (
@@ -65,6 +67,7 @@ export default function Tramites() {
           </View>
         ))
       )}
+      </Cambia>
 
       <Mensaje
         tipo="info"

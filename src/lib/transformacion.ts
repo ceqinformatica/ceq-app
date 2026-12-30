@@ -7,16 +7,16 @@
 export type Caja = { x: number; y: number; ancho: number; alto: number };
 
 /** Lo que tarda lo tocado en crecer hasta ocupar la pantalla, y en volver a su lugar (ms). */
-export const DURACION_CRECER = 440;
-export const DURACION_ENCOGER = 380;
+export const DURACION_CRECER = 240;
+export const DURACION_ENCOGER = 220;
 /** Cuándo se abre la pantalla de verdad: con lo tocado ya cubriendo casi todo (ms desde el toque). */
-export const ESPERA_ABRIR = 230;
+export const ESPERA_ABRIR = 110;
 /** Lo que tardan en subir las partes de lo que llega, y en recogerse las de lo que se va (ms). */
-export const DURACION_LLEGAR = 430;
-export const DURACION_RECOGER = 190;
+export const DURACION_LLEGAR = 240;
+export const DURACION_RECOGER = 100;
 /** Cambio de pestaña: cuándo empieza a llegar la nueva, y lo que tarda la lente de la barra (ms). */
-export const ESPERA_LLEGAR = 105;
-export const DURACION_PESTANA = 480;
+export const ESPERA_LLEGAR = 60;
+export const DURACION_PESTANA = 300;
 /** La curva de la entrada del acceso: arranca suave y frena largo. */
 export const CURVA_ACCESO = [0.32, 0, 0.15, 1] as const;
 

@@ -20,6 +20,7 @@ import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
 import { useCuenta } from '../components/useCuenta';
 import { volverA, irA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 const SIN_MATERIAS: MateriaDb[] = [];
 
@@ -297,6 +298,7 @@ export default function ImportarExtracto() {
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
       <Pantalla>
         <BarraSuperior titulo="Importar extracto" onVolver={volver} />
+        <Cambia clave={paso.tipo}>
         {paso.tipo === 'inicio' && <Inicio onElegir={elegirPdf} error={error} />}
         {paso.tipo === 'leyendo' && <Tarjeta><Cargando texto="Leyendo tu extracto…" /></Tarjeta>}
         {paso.tipo === 'revision' && (
@@ -345,6 +347,7 @@ export default function ImportarExtracto() {
             <EstadoComparacion comparando={leyendoGuardado && !comparacionFinal} error={errorComparar} onReintentar={() => void releerGuardado()} />
           </Listo>
         )}
+        </Cambia>
         {(paso.tipo === 'revision' || paso.tipo === 'conflictos') && <View style={{ height: 150 + insets.bottom }} />}
       </Pantalla>
 

@@ -9,6 +9,7 @@ import { hoyPy, momento, porMes } from '../../lib/calendario';
 import { fechaCorta } from '../../lib/carnet';
 import { espacio } from '../../tema';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
 const volver = () => volverA('/admin');
 
@@ -30,6 +31,7 @@ export default function AdminCalendario() {
           <Fila icono="document-attach-outline" titulo="Subir el PDF del calendario" detalle="Leemos las fechas, aunque esté escaneado, y las revisás antes de agregarlas." onPress={() => abrirPantalla('/admin/calendario-pdf')} ultima />
         </Tarjeta>
         <Segmentado opciones={[{ valor: 'proximas', texto: 'Por delante' }, { valor: 'todas', texto: 'Todas' }]} valor={vista} onCambio={setVista} />
+        <Cambia clave={vista}>
         {cargando && !datos ? (
           <Cargando />
         ) : error && !datos ? (
@@ -48,6 +50,7 @@ export default function AdminCalendario() {
             </View>
           ))
         )}
+        </Cambia>
         <View style={{ height: 72 }} />
       </Pantalla>
       <BotonFlotante etiqueta="Nueva fecha" onPress={() => abrirPantalla('/admin/fecha')} />

@@ -35,7 +35,7 @@ const ALTO_BARRA = 44 + espacio.l * 2;
 /** Dónde empieza el título grande de CabeceraMarca, debajo de la barra "Portal FCQ". */
 const ALTO_MARCA = 44 + espacio.s * 3;
 /** Si la pantalla nueva no avisa que está lista, la capa se va igual (ms después de abrirla). */
-const TOPE_ESPERA = 1200;
+const TOPE_ESPERA = 500;
 
 /** El título de cada lugar, con la misma letra que en su pantalla (ui.tsx y la ficha de la materia). */
 const letraTitulo = (lugar: LugarDelTitulo) => (lugar === 'grande'
@@ -177,7 +177,7 @@ export function PantallaQueLlega({ params, children }: { params: object | undefi
       if (!capa || !aca.activa()) { cambiar(); yendose.current = false; return; }
       capa.volar({ modo: 'volver', de, fila: de.caja.current ? fila : capa.abajo(), nombre, tapada, cambiar });
       // Si no se llegó a ir (el sistema no la sacó), que se pueda volver a tocar.
-      setTimeout(() => { yendose.current = false; if (enfocada.current) fuera.setValue(0); }, 900);
+      setTimeout(() => { yendose.current = false; if (enfocada.current) fuera.setValue(0); }, 700);
     };
     // Con la pantalla arriba de todo, sus partes se recogen y el nombre queda solo: ahí la capa la reemplaza sin que se note.
     if (real && Math.abs(real.y + (de.lugar === 'barra' ? real.alto / 2 : 0) - capa.alturaTitulo(de.lugar)) < 4) {
@@ -237,6 +237,12 @@ export function TituloQueLlega({ lugar, estilo, caja, renglones, children }: { l
       ) : null}
     </View>
   );
+}
+
+/** El nombre de lo tocado mientras la pantalla todavía carga lo suyo: así llega enseguida y no espera a los datos. */
+export function NombreQueLlega({ estilo }: { estilo?: StyleProp<TextStyle> }) {
+  const llegada = useContext(Llega);
+  return llegada?.de.texto ? <TituloQueLlega lugar={llegada.de.lugar} estilo={estilo}>{llegada.de.texto}</TituloQueLlega> : null;
 }
 
 /** Lo que va debajo de la franja: sube desde abajo con las esquinas redondeadas, como el panel al entrar a la app. */
@@ -317,7 +323,9 @@ export function CapaTransformacion() {
     anchoNombre.setValue(vuelo.de.anchoNombre);
     if (vuelo.modo === 'abrir') {
       visto.setValue(1); crecido.setValue(0);
-      mover(crecido, 1, DURACION_CRECER).start(() => { e.crecio = true; descubrir(); });
+      mover(crecido, 1, DURACION_CRECER).start();
+      // Lo último de la curva casi no se ve: lo de abajo empieza a subir antes de que termine.
+      despues(() => { e.crecio = true; descubrir(); }, DURACION_CRECER * 0.85);
       despues(vuelo.cambiar, ESPERA_ABRIR);
       despues(soltar, ESPERA_ABRIR + TOPE_ESPERA);
       return;
@@ -338,7 +346,7 @@ export function CapaTransformacion() {
         : mover(visto, 0, DURACION_RECOGER)).start(soltar);
       requestAnimationFrame(() => requestAnimationFrame(encoger));
     };
-    if (vuelo.tapada) { visto.setValue(1); irse(); } else { visto.setValue(0); mover(visto, 1, 140, Easing.linear).start(irse); }
+    if (vuelo.tapada) { visto.setValue(1); irse(); } else { visto.setValue(0); mover(visto, 1, 80, Easing.linear).start(irse); }
     // Cada vuelo corre una sola vez, con las medidas del momento en que empezó.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vuelo]);

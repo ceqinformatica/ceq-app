@@ -10,6 +10,7 @@ import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
 import { Nombre } from '../../components/toque';
+import { Cambia } from '../../components/cambio';
 
 const volver = () => volverA('/admin');
 
@@ -97,6 +98,7 @@ export default function SociosAdmin() {
         />
         <View style={{ height: espacio.m }} />
         <Mensaje texto={datos ? error : null} />
+        <Cambia clave={filtro}>
         {cargando && !datos ? (
           <Cargando />
         ) : !datos?.length && (error || !buscando) ? (
@@ -125,6 +127,7 @@ export default function SociosAdmin() {
             );
           })
         )}
+        </Cambia>
         {hayMas && datos?.length ? (
           <Boton texto="Ver más socios" variante="fantasma" onPress={() => cargar(datos.length, 'mas')} cargando={masCargando} estilo={{ marginTop: espacio.s }} />
         ) : null}

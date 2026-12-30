@@ -670,7 +670,7 @@ export async function guardarResultadoFinal(
       }
       const ocupante = datos.llamado == null ? undefined : db.finales.find((f) => f.materia_id === materiaId && !f.cursada_anterior && f.periodo === datos.periodo && f.llamado === datos.llamado && f.id !== fila?.id);
       if (ocupante) {
-        if (ocupante.tipo === 'recuperatorio' || ocupante.tipo === 'regularizacion') throw new Error('Ese llamado lo usaste para el Recu o la Regu. Elegí otro, o cambialo desde "Firma y notas".');
+        if (ocupante.tipo === 'recuperatorio' || ocupante.tipo === 'regularizacion') throw new Error('Ese llamado lo usaste para el Recu o la Regu. Elegí otro, o cambialo desde "Parciales y firma".');
         if (ocupante.id !== reemplaza?.id || (ocupante.version ?? 1) !== (reemplaza.version ?? 1)) throw new Error(ERROR_DESACTUALIZADO);
         db.finales = db.finales.filter((f) => f.id !== ocupante.id);
       }

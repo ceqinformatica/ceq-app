@@ -15,6 +15,7 @@ import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema'
 import { useTema } from '../context/TemaProvider';
 import { useCuenta } from '../components/useCuenta';
 import { abrirPantalla, volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/carrera');
 
@@ -120,6 +121,7 @@ export default function Estadisticas() {
         </Tarjeta>
         <Tarjeta variante="marino" estilo={est.celda}>
           <Text style={[s.etiqueta, { color: colores.blanco }]}>Promedio general</Text>
+          <Cambia clave={verConAplazos} justo>
           <Text style={est.promedio} accessibilityLabel={`Promedio general ${!hayAplazos ? '' : verConAplazos ? 'con aplazos ' : 'sin aplazos '}${prom2(general)}`}>{prom2(general)}</Text>
           <Text style={[s.filaDetalle, { color: colores.blanco }]}>
             {general == null
@@ -129,6 +131,7 @@ export default function Estadisticas() {
                   ponderado != null ? `${prom2(ponderado)} ponderado por ${unidad}` : null,
                 ].filter(Boolean).join('\n')}
           </Text>
+          </Cambia>
           {e.aplazos > 0 && (
             <View style={{ marginTop: espacio.m }}>
               <Segmentado

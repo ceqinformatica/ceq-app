@@ -11,6 +11,7 @@ import { resultadoPin } from '../lib/enlace-pin';
 import { borrarPin, comprobarPin, guardarPin, largoPin, reiniciarIntentosPin } from '../lib/pinGuardado';
 import { colores, espacio, fondos, texto } from '../tema';
 import { volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 type Modo = 'crear' | 'cambiar' | 'quitar';
 type Paso = 'actual' | 'nuevo' | 'confirmar';
@@ -148,6 +149,7 @@ export default function PantallaPin() {
         <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="keypad-outline" size={30} color={colores.marino} />
         </View>
+        <Cambia clave={paso} estilo={{ alignItems: 'center' }}>
         <Text style={[texto.subtitulo, { color: colores.marino, marginTop: espacio.m, textAlign: 'center' }]} accessibilityLiveRegion="polite">
           {instruccion}
         </Text>
@@ -156,6 +158,7 @@ export default function PantallaPin() {
             Lo vas a usar para abrir la app en este dispositivo. Si lo olvidás, podés crear otro confirmando tu cuenta.
           </Text>
         )}
+        </Cambia>
         <View style={{ height: espacio.l }} />
         {!trabado && (paso !== 'actual' || largoActual != null) && (
           <TecladoPin

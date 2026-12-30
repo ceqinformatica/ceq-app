@@ -78,11 +78,11 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
       if (i === hasta) return;
       ir(p.fuera, 1, DURACION_RECOGER, 0, Easing.in(Easing.quad)).start();
       // La que queda atrás de la nueva sigue entera hasta que la nueva la tape; la de adelante se funde.
-      if (i > hasta) ir(p.vista, 0, 110, espera, Easing.linear).start();
+      if (i > hasta) ir(p.vista, 0, 70, espera, Easing.linear).start();
     });
     // La nueva, si va atrás, ya está entera: la descubre la de adelante al fundirse.
     if (desde > hasta) paginas[hasta].vista.setValue(1);
-    else ir(paginas[hasta].vista, 1, 110, espera, Easing.linear).start();
+    else ir(paginas[hasta].vista, 1, 70, espera, Easing.linear).start();
     ir(paginas[hasta].fuera, 0, DURACION_LLEGAR, espera).start(({ finished }) => { if (finished && turno.current === mio) quedar(); });
   }, [paginas, posicion]);
 

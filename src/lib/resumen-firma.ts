@@ -1,5 +1,5 @@
 /**
- * Lo primero que se lee en "Firma y notas": cuánto falta para la firma, dicho con los números que ya
+ * Lo primero que se lee en "Parciales y firma": cuánto falta para la firma, dicho con los números que ya
  * calcula `evaluarFirma`. Sin React ni Supabase, para node --test.
  */
 import type { ResultadoComponente, ResultadoFirma } from './firma.ts';

@@ -31,7 +31,8 @@ import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
 import { colores, coloresEstado, espacio, fondos, fuentes, radio, texto } from '../../tema';
 import { Parte, vibrar } from '../../components/movimiento';
-import { abrirPantalla, TituloQueLlega, volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
+import { abrirPantalla, NombreQueLlega, TituloQueLlega, volverA } from '../../components/Transformacion';
 import { useTema } from '../../context/TemaProvider';
 import { esErrorDeRed, textoError } from '../../lib/errores';
 import { confirmarAccion } from '../../lib/confirmar';
@@ -72,7 +73,7 @@ export default function DetalleMateria() {
   // Cambia cuando se borran finales desde acá: la tarjeta de finales se vuelve a cargar.
   const [versionFinales, setVersionFinales] = useState(0);
   const [msg, setMsg] = useState<{ texto: string; tipo: 'error' | 'exito' } | null>(null);
-  // Qué parte se ve: 'finales' es "Final"; lo demás es "Firma y notas" con el estado de la materia (no se guarda solo).
+  // Qué parte se ve: 'finales' es "Final"; lo demás es "Parciales y firma" con el estado de la materia (no se guarda solo).
   const [vista, setVista] = useState<VistaMateria>('pendiente');
   // En Finales: aprobada sin cargar los finales, solo con la nota.
   const [soloNota, setSoloNota] = useState(false);
@@ -140,7 +141,7 @@ export default function DetalleMateria() {
   const conFirma = actual?.estado === 'firmada' || actual?.estado === 'aprobada' || actual?.estadoGuardado === 'firmada';
   const firmaRespaldo = conFirma ? firmaGuardada ?? actual?.promedioFirmaGuardado ?? null : null;
   const sinRespaldoHoy = firmaRespaldo != null && actual?.estado !== 'firmada' && actual?.estado !== 'aprobada';
-  // Dos partes: "Firma y notas" y "Final". La primera se esconde y no se desmonta: lo que estaba a medio cargar sigue ahí.
+  // Dos partes: "Parciales y firma" y "Final". La primera se esconde y no se desmonta: lo que estaba a medio cargar sigue ahí.
   const enFinal = vista === 'finales' && !seminario;
   // Con requisitos pendientes solo se ve qué falta para cursarla.
   const bloqueada = (info?.faltan ?? 0) > 0 && (actual?.estado ?? 'pendiente') === 'pendiente';
@@ -363,9 +364,9 @@ export default function DetalleMateria() {
         const parcial = r.teoria.noAplica ? r.laboratorio?.actual ?? null : promedioGeneralFcq(r.teoria.actual, r.laboratorio?.actual ?? null, regla.pesoLabPromedio);
         const debajo = [r.teoria, r.laboratorio].filter((c) => c != null && c.actual != null && c.actual < c.minimo) as { minimo: number }[];
         const aviso = paraElRecu != null
-          ? 'Con los parciales solos no llegás a la firma, pero todavía podés ir al Recu. Fijate en "Firma y notas".'
+          ? 'Con los parciales solos no llegás a la firma, pero todavía podés ir al Recu. Fijate en "Parciales y firma".'
           : r.teoria.imposible || r.laboratorio?.imposible
-          ? 'Con lo que llevás ya no llegás a la firma. Fijate en "Firma y notas" si te corresponde el Recu o la Regu.'
+          ? 'Con lo que llevás ya no llegás a la firma. Fijate en "Parciales y firma" si te corresponde el Recu o la Regu.'
           : debajo.length
             ? `Con lo que llevás todavía no llegás a la firma (${[r.teoria.noAplica ? null : `teoría ${r.teoria.minimo} %`, r.laboratorio ? `laboratorio ${r.laboratorio.minimo} %` : null].filter(Boolean).join(', ')}). El cálculo es para cuando firmes.`
             : undefined;
@@ -455,12 +456,12 @@ export default function DetalleMateria() {
   const avisoCambioEstado = [avisoDejarAprobada ?? (pierde && pierde !== 'respaldo' ? TEXTOS_PIERDE[pierde] : null), pierde === 'respaldo' ? TEXTOS_PIERDE.respaldo : null].filter(Boolean).join(' ') || null;
   const cambio = estado !== (actual?.estado ?? 'pendiente') || (estado === 'aprobada' && notaNum !== (actual?.notaFinal ?? null));
 
-  // Guarda la firma (desde el botón de "Firma y notas" o escribiéndola en "Final", que la pide en una ventana).
+  // Guarda la firma (desde el botón de "Parciales y firma" o escribiéndola en "Final", que la pide en una ventana).
   const guardarFirmaAhora = async (f: number, desdeVentana = false) => {
     const yaFirmada = actual?.estado === 'firmada';
     // Con notas cargadas que no alcanzan, no se puede firmar a mano: se dice qué falta.
     // También escribiéndola en "Final": con asistencia sin guardar se espera.
-    if (asistenciaPendiente) throw new Error(esperaDeError ? 'Tenés asistencia sin guardar: revisala en Asistencia, en "Firma y notas", y probá de nuevo.' : 'Esperá a que se guarde tu asistencia y probá de nuevo.');
+    if (asistenciaPendiente) throw new Error(esperaDeError ? 'Tenés asistencia sin guardar: revisala en Asistencia, en "Parciales y firma", y probá de nuevo.' : 'Esperá a que se guarde tu asistencia y probá de nuevo.');
     const motivo = malla ? await motivoNoPuedeFirmar(id!, malla.reglas, materia?.tiene_laboratorio ?? false) : null;
     if (motivo) throw new Error(motivo);
     await guardarFirma(miCuenta, id!, f);
@@ -565,7 +566,7 @@ export default function DetalleMateria() {
     }
   };
 
-  if (cargando && !malla) return <Pantalla><BarraSuperior titulo="Materia" onVolver={volver} /><Cargando /></Pantalla>;
+  if (cargando && !malla) return <Pantalla><BarraSuperior titulo="Materia" onVolver={volver}><NombreQueLlega estilo={[texto.titulo, { color: colores.texto }]} /></BarraSuperior><Cargando /></Pantalla>;
   if (!materia || !info) {
     return (
       <Pantalla>
@@ -606,7 +607,7 @@ export default function DetalleMateria() {
   /** Los parciales primero, después el Recu o la Regu, y al final el laboratorio. */
   const orden = (e: EvaluacionDb) => (e.componente === 'laboratorio' ? 2 : esRegularizacion(e) || esRecuperatorio(e) ? 1 : 0);
 
-  /** Lo primero de "Firma y notas": cómo está la firma y qué falta. */
+  /** Lo primero de "Parciales y firma": cómo está la firma y qué falta. */
   const resumen: ResumenFirma = firmaRespaldo != null
     ? {
         titulo: `Tu firma: ${pct(firmaRespaldo)}`,
@@ -712,7 +713,7 @@ export default function DetalleMateria() {
       ) : (
         <>
           <Segmentado<'firma' | 'final'>
-            opciones={[{ valor: 'firma', texto: 'Firma y notas' }, { valor: 'final', texto: 'Final' }]}
+            opciones={[{ valor: 'firma', texto: 'Parciales y firma' }, { valor: 'final', texto: 'Final' }]}
             valor={enFinal ? 'final' : 'firma'}
             // Deshacer y los avisos no cambian al ir y volver: cada parte respeta el estado guardado.
             onCambio={(v) => { if ((v === 'final') !== enFinal) cambiarVista(v === 'final' ? 'finales' : vistaDeParciales(actual?.estado)); }}
@@ -828,6 +829,7 @@ export default function DetalleMateria() {
       )}
       {estadoDeshacer?.fase === 'hecho' && <Mensaje tipo="exito" texto={estadoDeshacer.texto} />}
 
+      <Cambia clave={!enFinal ? 'parciales' : soloNota ? 'nota' : 'final'}>
       {/* Final: cuánto necesitás, las fechas, tus intentos y registrar. Con un final aprobado la materia queda aprobada sola. */}
       {enFinal && !soloNota && (
         <>
@@ -945,7 +947,7 @@ export default function DetalleMateria() {
           {(firmaGuardada != null || actual?.estado === 'firmada') && faltos > 0 && !hayRegu && (
             <Mensaje tipo="info" texto={`Marcaste que faltaste a ${faltoAUno ? 'un parcial' : `${faltos} parciales`}: tu firma guardada${firmaGuardada != null ? ` (${pct(firmaGuardada)})` : ''} puede no ser la actual.${faltoAUno ? ' Cargá tu Regu para actualizarla.' : ''}`} />
           )}
-          <Seccion>Tus notas</Seccion>
+          <Seccion>{materia.tiene_laboratorio ? 'Parciales y laboratorio' : 'Parciales'}</Seccion>
           {/* La última relectura falló: lo que se ve puede no estar al día, y la firma no se ofrece hasta releer. */}
           {evaluaciones?.id === materia.id && evaluaciones.desactualizada ? (
             <View style={{ marginBottom: espacio.s }}>
@@ -1123,6 +1125,7 @@ export default function DetalleMateria() {
         </>
       )}
       </View>
+      </Cambia>
 
       <PreguntaFinClases
         materiaId={materia.id}

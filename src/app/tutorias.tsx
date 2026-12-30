@@ -16,6 +16,7 @@ import { AVISO_REPORTE } from '../lib/vetos';
 import { espacio } from '../tema';
 import { useCuenta } from '../components/useCuenta';
 import { volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/ceq');
 
@@ -98,6 +99,7 @@ export default function Tutorias() {
       <Mensaje texto={aviso?.texto ?? null} tipo={aviso?.tipo} />
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
 
+      <Cambia clave={vista}>
       {vista === 'busco' ? (
         <>
           <Campo etiqueta="Buscar" value={busqueda} onChangeText={setBusqueda} placeholder="Materia o nombre" returnKeyType="search" autoCorrect={false} limpiable />
@@ -111,6 +113,7 @@ export default function Tutorias() {
               {atajos.map((m) => <Chip key={m} texto={m} icono="book-outline" onPress={() => setBusqueda(m)} />)}
             </View>
           ) : null}
+          <Cambia clave={modalidad}>
           {cargando && !datos ? (
             <Cargando />
           ) : !datos ? (
@@ -127,6 +130,7 @@ export default function Tutorias() {
               accion={lista.length ? undefined : { texto: 'Ofrecer clases', onPress: () => setVista('ofrezco') }}
             />
           )}
+          </Cambia>
           {bloqueados.length ? (
             <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
               <Fila icono="ban-outline" titulo="Personas bloqueadas" detalle={`${bloqueados.length} ${bloqueados.length === 1 ? 'persona' : 'personas'}`} onPress={() => setVerBloqueados(true)} ultima />
@@ -152,6 +156,7 @@ export default function Tutorias() {
           <Boton texto="Ofrecer clases" icono="add" onPress={() => setFormulario(true)} />
         </>
       )}
+      </Cambia>
       <View style={{ height: espacio.xl }} />
 
       <HojaMenu

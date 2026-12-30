@@ -7,7 +7,7 @@
  */
 
 /** Lo que tarda en entrar o irse una pantalla o una pestaña (ms). */
-export const DURACION_PANTALLA = 350;
+export const DURACION_PANTALLA = 240;
 /** Fundido de lo que aparece en una pantalla que ya está quieta (ms). */
 export const DURACION_FUNDIDO = 240;
 /** Un "Cargando" que dura menos que esto no se llega a mostrar: evita el parpadeo (ms). */

@@ -9,7 +9,7 @@
  * el promedio de firma guardado, el final se carga en porcentaje y la nota
  * sale sola (0,4 × firma + 0,6 × final, Art. 57); si no, la nota directa.
  *
- * El Recu y la Regu se cargan en "Firma y notas": acá aparecen en el historial
+ * El Recu y la Regu se cargan en "Parciales y firma": acá aparecen en el historial
  * y no gastan un final. Con tres aplazos en la cursada (Art. 62) o la firma
  * vencida hay que volver a cursar: el botón pasa a "Recursar materia" (se
  * puede deshacer desde la materia). En esos dos casos el Art. 62 pide cursar
@@ -103,13 +103,13 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
   onGuardado: (firma: number | null) => void;
   /** Aprobada sin los finales: cargar solo la nota (fila al final). */
   onSoloNota?: () => void;
-  /** Abre "Firma y notas" de esta misma materia. */
+  /** Abre "Parciales y firma" de esta misma materia. */
   onIrAParciales?: () => void;
 }) {
   // La firma recién guardada acá aparece al toque, sin esperar la recarga.
   const [firmaNueva, setFirmaNueva] = useState<number | null>(null);
   const firma = firmaGuardadaEnMateria ?? firmaNueva ?? firmaEstimada ?? null;
-  // Sin firma y sin estar firmada: se arma en "Firma y notas". Ya firmada (o con laboratorio combinado) se puede escribir el porcentaje acá.
+  // Sin firma y sin estar firmada: se arma en "Parciales y firma". Ya firmada (o con laboratorio combinado) se puede escribir el porcentaje acá.
   const irAParciales = firma == null && !!onIrAParciales && !firmada;
   const esEstimada = firmaGuardadaEnMateria == null && firmaNueva == null && firmaEstimada != null;
   const [todos, setTodos] = useState<ExamenFinalDb[] | null>(null);
@@ -330,7 +330,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
                 ultima={i === g.filas.length - 1}
                 conLinea={i < g.filas.length - 1}
                 aprobada={aprobada}
-                // El Recu y la Regu se cambian desde "Firma y notas".
+                // El Recu y la Regu se cambian desde "Parciales y firma".
                 onPress={() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : abrirPantalla(`/firma/${materiaId}`)) : errorCarga ? undefined : setHoja({ fila: f }))}
                 soloLectura={!!errorCarga && !esParcialEnFinales(f)}
               />
@@ -535,7 +535,7 @@ function CuantoNecesitas({ firma, estado, aviso, irAParciales, onFirma, onEscrib
             <Ionicons name="chevron-forward" size={16} color={colores.textoTenue} />
           </View>
         )}
-        etiqueta={`${estado === 'lleva' ? 'Con lo que llevás' : 'Tu firma'}: ${pct(firma)}. ${irAParciales ? 'Ir a Firma y notas' : estado === 'sin-guardar' ? 'Guardarla' : 'Cambiar'}`}
+        etiqueta={`${estado === 'lleva' ? 'Con lo que llevás' : 'Tu firma'}: ${pct(firma)}. ${irAParciales ? 'Ir a Parciales y firma' : estado === 'sin-guardar' ? 'Guardarla' : 'Cambiar'}`}
         onPress={onFirma}
         ultima
       />
@@ -864,11 +864,11 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
           opciones={([1, 2, 3] as const).map((n) => ({ valor: String(n) as '1' | '2' | '3', texto: nombreLlamado(n) }))}
           valor={String(llamado) as '1' | '2' | '3'}
           onCambio={(t) => setLlamado(Number(t) as 1 | 2 | 3)}
-          // El llamado que ocupa un Recu o una Regu no se ofrece: se cambia desde "Firma y notas".
+          // El llamado que ocupa un Recu o una Regu no se ofrece: se cambia desde "Parciales y firma".
           deshabilitadas={(['1', '2', '3'] as const).filter((n) => finales.some((f) => f.periodo === periodo && f.llamado === Number(n) && f.id !== fila?.id && esParcialEnFinales(f)))}
         />
         {ocupado && esParcialEnFinales(ocupado) && (
-          <Mensaje texto={`Ese llamado lo usaste para ${ocupado.tipo === 'recuperatorio' ? 'el recuperatorio (Recu)' : 'la regularización (Regu)'}. Elegí otro, o cambialo desde "Firma y notas".`} />
+          <Mensaje texto={`Ese llamado lo usaste para ${ocupado.tipo === 'recuperatorio' ? 'el recuperatorio (Recu)' : 'la regularización (Regu)'}. Elegí otro, o cambialo desde "Parciales y firma".`} />
         )}
         {ocupado && !esParcialEnFinales(ocupado) && (
           <Mensaje tipo="info" texto={`En ese llamado ya tenés "${tituloResultado(ocupado)}". Al guardar se reemplaza.`} />

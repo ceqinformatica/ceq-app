@@ -12,6 +12,7 @@ import { colores, crearEstilos, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
 import { volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
 const volver = () => volverA('/admin');
 
@@ -100,6 +101,7 @@ export default function EstudiantesAdmin() {
         />
         <View style={{ height: espacio.m }} />
         <Mensaje texto={datos ? error : null} />
+        <Cambia clave={filtro}>
         {cargando && !datos ? (
           <Cargando />
         ) : !todos.length ? (
@@ -134,6 +136,7 @@ export default function EstudiantesAdmin() {
             )}
           </>
         )}
+        </Cambia>
         <View style={{ height: espacio.xl }} />
       </Pantalla>
       <Detalle e={elegido} puedeQuitarAdmin={!!datos?.soyOriginal} onCerrar={() => setElegido(null)} onRolCambiado={() => { setElegido(null); recargar(); }} />

@@ -11,7 +11,7 @@ import { Diagrama } from '../../components/Diagrama';
 import { TutorialDiagrama } from '../../components/TutorialDiagrama';
 import { marcarTutorialVisto, tutorialVisto } from '../../lib/tutorial-diagrama';
 import { Cascada } from '../../components/movimiento';
-import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
+import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, useLente, Tarjeta } from '../../components/ui';
 import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useSesion } from '../../context/SesionProvider';
 import { cargarMalla, deshacerCursando, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
@@ -23,6 +23,7 @@ import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { useCuenta } from '../../components/useCuenta';
 import { abrirPantalla } from '../../components/Transformacion';
+import { Cambia, Recogible, useCambio } from '../../components/cambio';
 
 type Filtro = 'todas' | 'disponibles' | 'cursando' | 'firmadas' | 'aprobadas' | 'optativas';
 const FILTROS: { valor: Filtro; texto: string }[] = [
@@ -48,6 +49,9 @@ export default function Carrera() {
   const { datos: malla, cargando, error, refrescando, recargar, setDatos, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
   /** 'materias' = la lista de siempre; 'diagrama' = lienzo con las correlativas. */
   const [modo, setModoBase] = useState<'materias' | 'diagrama'>('materias');
+  // El selector responde al toque; la pantalla cambia de lista a diagrama cuando lo de antes ya se fue.
+  const { visto: modoVisto, recogido } = useCambio(modo);
+  const lente = useLente();
   const [gestion, setGestion] = useState(false);
   const [buscar, setBuscar] = useState(false);
   const [tutorial, setTutorial] = useState(false);
@@ -229,7 +233,7 @@ export default function Carrera() {
 
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
-    <Pantalla refScroll={refScroll} scroll={modo !== 'diagrama'} estilo={modo === 'diagrama' ? { flex: 1, paddingBottom: espacio.s } : undefined} cabecera={<CabeceraMarca titulo={textoApp('carrera.titulo')} sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => abrirPantalla('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
+    <Pantalla refScroll={refScroll} scroll={modoVisto !== 'diagrama'} estilo={modoVisto === 'diagrama' ? { flex: 1, paddingBottom: espacio.s } : undefined} cabecera={<CabeceraMarca titulo={textoApp('carrera.titulo')} sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => abrirPantalla('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
       {cargando && !malla ? (
         <Tarjeta estilo={{ marginTop: -espacio.xxl }}><Cargando texto="Cargando tu malla…" /></Tarjeta>
       ) : error && !malla ? (
@@ -240,15 +244,16 @@ export default function Carrera() {
         <Tarjeta estilo={{ marginTop: -espacio.xxl }}>
           <EstadoVacio icono="construct-outline" titulo="Malla en preparación" texto="El CEQ todavía está cargando las materias de tu plan. Volvé a mirar pronto." />
         </Tarjeta>
-      ) : malla && vista && modo === 'diagrama' ? (
+      ) : malla && vista && modoVisto === 'diagrama' ? (
         <>
           <Segmentado
             estilo={{ marginTop: -espacio.xxl, marginBottom: espacio.m }}
             opciones={[{ valor: 'materias', texto: 'Materias' }, { valor: 'diagrama', texto: 'Diagrama' }]}
             valor={modo}
             onCambio={setModo}
+            lente={lente}
           />
-          <Diagrama malla={malla} onAyuda={() => setTutorial(true)} />
+          <Recogible recogido={recogido} estilo={{ flex: 1 }}><Diagrama malla={malla} onAyuda={() => setTutorial(true)} /></Recogible>
         </>
       ) : malla && vista ? (
         <>
@@ -257,7 +262,9 @@ export default function Carrera() {
             opciones={[{ valor: 'materias', texto: 'Materias' }, { valor: 'diagrama', texto: 'Diagrama' }]}
             valor={modo}
             onCambio={setModo}
+            lente={lente}
           />
+          <Recogible recogido={recogido}>
           <Tarjeta onPress={() => abrirPantalla('/estadisticas')} etiqueta={`Ver promedio y estadísticas. ${vista.progreso.porcentaje} por ciento. Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}${vista.progreso.optativas.length ? `. Optativas ${vista.progreso.optativas.reduce((t, o) => t + Math.min(o.aprobadas, o.exigidas), 0)} de ${vista.progreso.optativas.reduce((t, o) => t + o.exigidas, 0)}` : ""}`}>
             <View style={{flexDirection:'row',alignItems:'center',gap:16}}>
               <AnilloProgreso porcentaje={vista.progreso.porcentaje} tamano={86} grosor={8}/>
@@ -354,6 +361,7 @@ export default function Carrera() {
           )}
           {error && !sinConexion && <Mensaje texto={error} />}
 
+          <Cambia clave={filtro}>
           {vista.semestres.length === 0 && (
             <EstadoVacio icono="filter-outline" titulo="Nada por acá" texto={busqueda.trim() ? 'Ninguna materia coincide con la búsqueda.' : 'No hay materias con este filtro.'} />
           )}
@@ -399,7 +407,9 @@ export default function Carrera() {
               </Cascada>
             );
           })}
+          </Cambia>
           {seleccion && <View style={{ height: altoBarraSeleccion + espacio.l * 2 }} />}
+          </Recogible>
         </>
       ) : null}
     </Pantalla>
