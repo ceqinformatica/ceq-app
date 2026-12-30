@@ -33,17 +33,18 @@ jobs:
       - name: Armar
         run: |
           export EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY="$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"
+          npx expo export -p web --output-dir editor > /dev/null 2>&1 && ls editor
           npm run web:estudiantes
           ls -la dist-estudiantes; ls -laR dist-estudiantes/_expo | head -40; cat dist-estudiantes/index.html; head -c 1500 dist-estudiantes/sw.js; du -sh dist-estudiantes
       - name: Probar
         run: |
-          node prueba/servir.mjs dist-estudiantes 8080 & sleep 1
+          node prueba/servir.mjs dist-estudiantes 8080 & node prueba/servir.mjs editor 8082 & sleep 1
           ln -s /tmp/pw/node_modules prueba/node_modules
           eval "$(supabase status -o env)"; export API_URL SERVICE_ROLE_KEY
           DIR=fotos/1-cuentas node prueba/cuentas.mjs
           DIR=fotos/2-pantallas node prueba/pantallas.mjs & P=$!; sleep 12
           DIR=fotos/3-oscuro node prueba/pantallas.mjs oscuro & Q=$!
-          DIR=fotos/4-compu node prueba/compu.mjs; wait $P $Q
+          DIR=fotos/4-compu node prueba/compu.mjs; DIR=fotos/5-editor node prueba/editor.mjs; wait $P $Q
       - name: Guardar las fotos
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
