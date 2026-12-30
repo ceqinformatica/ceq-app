@@ -13,7 +13,7 @@ import { cargarSocio } from '../datos/ceq';
 import { db, MODO_DEMO } from '../datos/demo';
 import { cargarMiSolicitud, renovarCodigo, subirFoto, urlFoto } from '../datos/socios';
 import { usarDatos } from '../datos/usarDatos';
-import { guardarCache, leerCache } from '../datos/cache';
+import { guardarCache, leerCache, sellar } from '../datos/cache';
 import { contenidoQr, estadoCarnet, fechaCorta, porVencer, valeHasta } from '../lib/carnet';
 import { avisoCarnet } from '../lib/textos-app';
 import { supabase } from '../lib/supabase';
@@ -54,10 +54,11 @@ export default function PantallaCarnet() {
       // conexión se usa el nombre guardado la última vez, así el frente no
       // sale sin carrera (N-C7). Se vuelve a pedir cuando se recarga el carnet.
       const clave = `carrera-nombre:${perfil.carrera_id}`;
+      const sello = sellar();
       supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(async ({ data, error: e }) => {
         if (!e && data?.nombre) {
           setCarrera(data.nombre);
-          void guardarCache(clave, data.nombre);
+          void guardarCache(clave, data.nombre, sello);
         } else {
           setCarrera((await leerCache<string>(clave))?.valor ?? null);
         }

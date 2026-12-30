@@ -17,7 +17,7 @@ import { activarBiometria, biometriaActiva, biometriaDisponible, desactivarBiome
 import { pinActivo } from '../lib/pinGuardado';
 import { metodosDeCuenta } from '../lib/recuperacion';
 import { colores, espacio, fondos, fuentes } from '../tema';
-import { useTema } from '../context/TemaProvider';
+import { useInterruptorOscuro, useTema } from '../context/TemaProvider';
 import { useRecorrido } from '../context/RecorridoProvider';
 import { textoVersion } from '../lib/version';
 
@@ -29,7 +29,8 @@ const CORREO_SOPORTE = CORREO_CONTACTO;
 const VERSION_APP = textoVersion(Constants.expoConfig?.version, process.env.EXPO_PUBLIC_COMPILACION);
 
 export default function Perfil() {
-  const { preferencia, cambiarPreferencia: cambiarTema, oscuro } = useTema();
+  const { preferencia, cambiarPreferencia: cambiarTema } = useTema();
+  const oscuro = useInterruptorOscuro();
   const { sesion, perfil, actualizarPerfil } = useSesion();
   const recorrido = useRecorrido();
   const misCarreras = useMisCarreras();

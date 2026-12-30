@@ -11,7 +11,7 @@ import { fijarTextos } from '../lib/textos-app';
 import { lanzar } from '../lib/errores';
 import { supabase } from '../lib/supabase';
 import type { ReglamentoAjustesDb, TextoAppDb } from '../lib/tipos-db';
-import { guardarCache, leerCache } from './cache';
+import { guardarCache, leerCache, sellar } from './cache';
 import { esperar, MODO_DEMO } from './demo';
 
 const CLAVE = 'reglamento-ajustes';
@@ -20,11 +20,12 @@ const CLAVE_TEXTOS = 'textos-app';
 /** Lee de Supabase (y guarda). Si falla, queda lo que ya había (guardado o el del reglamento). */
 export async function actualizarAjustes(): Promise<AjustesReglamento> {
   if (MODO_DEMO) return ajustes();
+  const sello = sellar();
   try {
     const { data, error } = await supabase.from('reglamento_ajustes').select('*').eq('id', true).maybeSingle();
     lanzar(error);
     if (data) {
-      guardarCache(CLAVE, data);
+      guardarCache(CLAVE, data, sello);
       deFila(data as ReglamentoAjustesDb);
     }
   } catch {
@@ -34,7 +35,7 @@ export async function actualizarAjustes(): Promise<AjustesReglamento> {
     const { data, error } = await supabase.from('textos_app').select('clave, valor');
     lanzar(error);
     if (data) {
-      guardarCache(CLAVE_TEXTOS, data);
+      guardarCache(CLAVE_TEXTOS, data, sello);
       fijarTextos(data);
     }
   } catch {

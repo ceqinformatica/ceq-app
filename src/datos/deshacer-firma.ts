@@ -5,7 +5,7 @@
  * Deshacer sigue ahí aunque se salga de la app.
  */
 import { borrarParcial, guardarAsistencia, guardarParcial } from './academico';
-import { guardarCache, leerCache, usuarioCache } from './cache';
+import { esDeEstaCuenta, exigirCuenta, guardarCache, leerCache, selloDeAhora, usuarioCache, type Sello } from './cache';
 import type { CopiaFirma, PlanDeshacer } from '../lib/deshacer-firma';
 
 const clave = (materiaId: string) => `deshacer-firma:${materiaId}`;
@@ -25,26 +25,36 @@ export async function leerCopiaFirma(materiaId: string): Promise<CopiaFirma | nu
   return guardada?.valor ?? null;
 }
 
-export async function guardarCopiaFirma(materiaId: string, copia: CopiaFirma): Promise<void> {
+/** `sello`: tomado al empezar. Si en el medio se cambió de cuenta, la copia no queda en la nueva. */
+export async function guardarCopiaFirma(materiaId: string, copia: CopiaFirma, sello: Sello): Promise<void> {
+  if (!esDeEstaCuenta(sello)) return;
   enMemoria.set(claveMemoria(materiaId), copia);
-  await guardarCache(clave(materiaId), copia);
+  await guardarCache(clave(materiaId), copia, selloDeAhora(sello));
 }
 
-export async function borrarCopiaFirma(materiaId: string): Promise<void> {
+export async function borrarCopiaFirma(materiaId: string, sello: Sello): Promise<void> {
+  if (!esDeEstaCuenta(sello)) return;
   enMemoria.set(claveMemoria(materiaId), null);
-  await guardarCache(clave(materiaId), null);
+  await guardarCache(clave(materiaId), null, selloDeAhora(sello));
 }
 
 /** Vuelve a poner las notas y la asistencia de la copia. */
-export async function aplicarDeshacer(materiaId: string, plan: PlanDeshacer): Promise<void> {
+export async function aplicarDeshacer(materiaId: string, plan: PlanDeshacer, sello: Sello): Promise<void> {
   if (!plan.deshacible) throw new Error('Este cambio incluye tu Recu o tu Regu: para deshacerlo, editá esa evaluación.');
   // Primero se borran las nuevas, así no se pasa del tope de evaluaciones al restaurar.
-  for (const id of plan.borrar) await borrarParcial(materiaId, id, false);
+  for (const id of plan.borrar) {
+    exigirCuenta(sello);
+    await borrarParcial(materiaId, id, false);
+  }
   for (const e of plan.restaurar) {
+    exigirCuenta(sello);
     await guardarParcial(materiaId, e.id, {
       nombre: e.nombre, componente: e.componente, ponderacion: e.ponderacion, porcentaje: e.porcentaje,
       puntaje_obtenido: e.puntaje_obtenido, puntaje_total: e.puntaje_total, rendida: e.rendida, falto: !!e.falto, fecha: e.fecha,
     }, null, false);
   }
-  for (const a of plan.asistencias) await guardarAsistencia(materiaId, a.componente, a.valor);
+  for (const a of plan.asistencias) {
+    exigirCuenta(sello);
+    await guardarAsistencia(materiaId, a.componente, a.valor);
+  }
 }

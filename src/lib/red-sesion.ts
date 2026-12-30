@@ -26,3 +26,6 @@ export function saleSinSesion(url: string, autorizacion: string | null | undefin
   if (!haySesion || !/\/(?:rest|storage|functions)\/v1\//.test(url)) return false;
   return !autorizacion || autorizacion === `Bearer ${clavePublica}`;
 }
+
+/** ¿Es un pedido a la base? (Con `esEscritura` en falso, uno que solo lee.) */
+export const esLecturaDeDatos = (url: string) => /\/rest\/v1\//.test(url);

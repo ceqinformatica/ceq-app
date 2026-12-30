@@ -36,7 +36,7 @@ import { vibrar } from './movimiento';
 import { CampoFechaHora, leerTextoFecha, textoFecha } from './fecha';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { avisoSinConexion } from '../lib/cache';
-import { guardarCache, leerCache } from '../datos/cache';
+import { esDeEstaCuenta, guardarCache, leerCache, sellar } from '../datos/cache';
 
 /** Porcentaje con dos decimales: junto al límite de aprobación, uno solo engaña (65,84 se vería 65,8). */
 const pct2 = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',').replace(/0$/, '')} %`;
@@ -127,24 +127,29 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
   const [reintentando, setReintentando] = useState(false);
   const [errorDeRed, setErrorDeRed] = useState(false);
   const recargar = useCallback(
-    () =>
-      cargarFinales(materiaId).then(
+    () => {
+      const sello = sellar();
+      return cargarFinales(materiaId).then(
         (f) => {
+          // Llegó tarde, con otra cuenta abierta: no se muestra ni se guarda.
+          if (!esDeEstaCuenta(sello)) return;
           setTodos(f);
           setErrorCarga(null);
           setErrorDeRed(false);
-          void guardarCache(`finales:${materiaId}`, f);
+          void guardarCache(`finales:${materiaId}`, f, sello);
         },
         async (e) => {
           const red = esErrorDeRed(e);
           const guardado = red ? await leerCache<ExamenFinalDb[]>(`finales:${materiaId}`) : null;
+          if (!esDeEstaCuenta(sello)) return;
           setErrorDeRed(red);
           if (guardado) {
             setTodos((t) => t ?? guardado.valor);
             setErrorCarga(avisoSinConexion(guardado.guardado));
           } else setErrorCarga(textoError(e, 'No se pudieron cargar los finales.'));
         },
-      ),
+      );
+    },
     [materiaId],
   );
   const reintentar = async () => {

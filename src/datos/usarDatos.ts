@@ -6,7 +6,7 @@ import { conLimite, esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento'
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { ultimaEscritura } from '../lib/escrituras';
 import { alRenovarSesion } from './al-renovar';
-import { guardarCache, leerCache, leerCacheYa } from './cache';
+import { esDeEstaCuenta, guardarCache, leerCache, leerCacheYa, sellar, selloDeAhora, type Sello } from './cache';
 
 /**
  * Carga datos al enfocar la pantalla (y al volver a ella), con estado de
@@ -48,12 +48,17 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   const guardadoEl = useRef<number | null>(inicial?.guardado ?? null);
   /** Para no volver a guardar lo que se acaba de leer de lo guardado. */
   const desdeCache = useRef(inicial != null);
+  /** De qué cuenta y de cuándo son los datos en pantalla: con eso se guardan. */
+  const sello = useRef<Sello | null>(null);
   /** De qué clave son los datos en pantalla: nunca se guardan bajo otra. */
   const claveDeDatos = useRef<string | null>(inicial ? clave : null);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ejecutar = useCallback(async (manual = false) => {
     const id = ++ultimo.current;
+    const pedido = sellar();
+    // Llegó tarde: se pidió otra cosa después, o la cuenta que lo pidió ya no es la abierta.
+    const tarde = () => id !== ultimo.current || !esDeEstaCuenta(pedido);
     enCursoDesde.current = Date.now();
     const k = claveRef.current;
     if (manual) setRefrescando(true);
@@ -71,7 +76,8 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     // tenga datos: si dos cargas empiezan juntas, la segunda no se queda sin lo guardado (B-15).
     if (k && claveDeDatos.current !== k) {
       const g = leerCacheYa<T>(k) ?? (await leerCache<T>(k)) ?? (await opciones?.respaldo?.().catch(() => null));
-      if (g && id === ultimo.current) {
+      if (tarde()) return;
+      if (g) {
         desdeCache.current = true;
         claveDeDatos.current = k;
         guardadoEl.current = g.guardado;
@@ -82,7 +88,7 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     // Lo que está en pantalla es de antes de un cambio que guardaste (por
     // ejemplo, un final desde otra pantalla): se muestra que se está
     // actualizando, para que no parezcan los números de ahora.
-    if (guardadoEl.current != null && guardadoEl.current < ultimaEscritura() && id === ultimo.current) {
+    if (guardadoEl.current != null && guardadoEl.current < ultimaEscritura()) {
       if (!manual) setRefrescando(true);
       setDesactualizado(true);
     }
@@ -92,8 +98,9 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     try {
       // Una carga colgada (red que no responde) se corta a los 30 s y cuenta como sin conexión.
       const d = await conLimite(cargar(), CARGA_VENCIDA_MS);
-      if (id !== ultimo.current) return;
+      if (tarde()) return;
       desdeCache.current = false;
+      sello.current = { ...pedido, t: inicio };
       claveDeDatos.current = k;
       guardadoEl.current = inicio;
       setDatos(d);
@@ -101,7 +108,7 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
       setSinConexion(false);
       setDesactualizado(false);
     } catch (e) {
-      if (id !== ultimo.current) return;
+      if (tarde()) return;
       // Sin red sigue siendo lo de antes del cambio: queda bloqueado hasta que llegue algo nuevo.
       setDesactualizado(guardadoEl.current != null && guardadoEl.current < ultimaEscritura());
       const red = esErrorDeRed(e);
@@ -127,12 +134,13 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
       desdeCache.current = false;
       return;
     }
-    if (clave && datos != null && claveDeDatos.current === clave) guardarCache(clave, datos);
+    if (clave && datos != null && claveDeDatos.current === clave) guardarCache(clave, datos, sello.current ?? sellar());
   }, [datos, clave]);
 
   /** Para que la pantalla cambie lo que muestra (y quede guardado). */
   const cambiarDatos = useCallback((v: T | null | ((actual: T | null) => T | null)) => {
     claveDeDatos.current = claveRef.current;
+    sello.current = selloDeAhora(sello.current ?? sellar());
     setDatos(v);
   }, []);
 

@@ -3,6 +3,7 @@ import * as SystemUI from 'expo-system-ui';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Animated, Appearance, Easing, Platform, StyleSheet, View, useColorScheme } from 'react-native';
 import { movimientoReducido } from '../components/movimiento';
+import { crearCambioDeTema } from '../lib/cambio-tema';
 import { ES_PREVIA } from '../lib/es-previa';
 import { borrarFoto, sacarFotoDe } from '../components/foto-pantalla';
 import { fijarEsquema, fondos, type Esquema } from '../tema';
@@ -28,6 +29,9 @@ const TemaContexto = createContext<ValorTema>({
   cambiarPreferencia: () => {},
   fijarSoloClaro: () => {},
 });
+
+/** Aparte del tema: al tocar el interruptor se vuelve a dibujar solo él, no todas las pantallas. */
+const InterruptorContexto = createContext(false);
 
 function esPreferencia(v: unknown): v is PreferenciaTema {
   return v === 'sistema' || v === 'claro' || v === 'oscuro';
@@ -77,51 +81,38 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
   const raiz = useRef<ComponentRef<typeof View>>(null);
   const [foto, setFoto] = useState<string | null>(null);
   const velo = useRef(new Animated.Value(0)).current;
-  const pendiente = useRef<PreferenciaTema | null>(null);
-  const quitarFoto = useCallback((uri: string) => {
-    // Si mientras tanto se eligió otro tema, la que está puesta es otra.
-    setFoto((f) => (f === uri ? null : f));
-    borrarFoto(uri);
-  }, []);
+  /** Lo que se acaba de tocar, mientras el tema todavía no cambió: el interruptor lo muestra desde el toque. */
+  const [tocado, setTocado] = useState<PreferenciaTema | null>(null);
+  const [cambio] = useState(() => crearCambioDeTema<PreferenciaTema>({
+    sacar: () => sacarFotoDe(raiz),
+    borrar: borrarFoto,
+    mostrar: (uri) => {
+      if (uri) velo.setValue(1);
+      setFoto(uri);
+    },
+    aplicar: (p) => {
+      setTocado(null);
+      setPreferencia(p);
+      // La vista previa del editor comparte almacenamiento con el editor: su tema no se guarda.
+      if (!ES_PREVIA) AsyncStorage.setItem(CLAVE, p).catch(() => {});
+    },
+  }));
 
   useEffect(() => {
     // Color de la ventana detrás de la app (se ve al rotar o abrir el teclado).
     SystemUI.setBackgroundColorAsync(fondos.fondo).catch(() => {});
   }, [esquema]);
 
-  const aplicar = useCallback((p: PreferenciaTema) => {
-    pendiente.current = null;
-    setPreferencia(p);
-    // La vista previa del editor comparte almacenamiento con el editor: su tema no se guarda.
-    if (!ES_PREVIA) AsyncStorage.setItem(CLAVE, p).catch(() => {});
-  }, []);
-
   const cambiarPreferencia = useCallback((p: PreferenciaTema) => {
-    const yaHay = pendiente.current !== null;
-    pendiente.current = p;
-    if (yaHay) return;
-    if (p === esquema || movimientoReducido()) { aplicar(p); return; }
-    // Si la foto tarda o falla, se cambia igual, de una.
-    let resuelto = false;
-    const sinFoto = () => { if (!resuelto) { resuelto = true; aplicar(pendiente.current ?? p); } };
-    const limite = setTimeout(sinFoto, 400);
-    sacarFotoDe(raiz).then(
-      (uri) => {
-        clearTimeout(limite);
-        if (resuelto) { borrarFoto(uri); return; }
-        resuelto = true;
-        velo.setValue(1);
-        setFoto(uri);
-      },
-      () => { clearTimeout(limite); sinFoto(); },
-    );
-  }, [aplicar, esquema, velo]);
+    setTocado(p);
+    cambio.pedir(p, p === esquema || movimientoReducido());
+  }, [cambio, esquema]);
 
   /** La foto ya se ve: recién ahí se cambia el tema debajo y se la desvanece. */
   const fotoLista = (uri: string) => {
-    if (pendiente.current) aplicar(pendiente.current);
+    if (!cambio.lista(uri)) return;
     requestAnimationFrame(() => {
-      Animated.timing(velo, { toValue: 0, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(() => quitarFoto(uri));
+      Animated.timing(velo, { toValue: 0, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(() => cambio.quitar(uri));
     });
   };
 
@@ -131,21 +122,25 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
     () => ({ esquema, oscuro: esquema === 'oscuro', preferencia, cambiarPreferencia, fijarSoloClaro }),
     [esquema, preferencia, cambiarPreferencia, fijarSoloClaro],
   );
+  // "El del celular" no se sabe cuál es hasta que se aplica: mientras tanto queda el que estaba.
+  const interruptor = tocado === null || tocado === 'sistema' ? valor.oscuro : tocado === 'oscuro';
   return (
     <TemaContexto.Provider value={valor}>
-      <View ref={raiz} collapsable={false} style={{ flex: 1, backgroundColor: fondos.fondo }}>
-        {children}
-        {foto ? (
-          <Animated.Image
-            source={{ uri: foto }}
-            fadeDuration={0}
-            onLoad={() => fotoLista(foto)}
-            onError={() => { if (pendiente.current) aplicar(pendiente.current); quitarFoto(foto); }}
-            accessible={false}
-            style={[StyleSheet.absoluteFill, { opacity: velo }]}
-          />
-        ) : null}
-      </View>
+      <InterruptorContexto.Provider value={interruptor}>
+        <View ref={raiz} collapsable={false} style={{ flex: 1, backgroundColor: fondos.fondo }}>
+          {children}
+          {foto ? (
+            <Animated.Image
+              source={{ uri: foto }}
+              fadeDuration={0}
+              onLoad={() => fotoLista(foto)}
+              onError={() => cambio.fallo(foto)}
+              accessible={false}
+              style={[StyleSheet.absoluteFill, { opacity: velo }]}
+            />
+          ) : null}
+        </View>
+      </InterruptorContexto.Provider>
     </TemaContexto.Provider>
   );
 }
@@ -157,3 +152,6 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
 export function useTema() {
   return useContext(TemaContexto);
 }
+
+/** Cómo va el interruptor de Modo oscuro: lo elegido desde el toque, aunque el tema cambie un instante después. */
+export const useInterruptorOscuro = () => useContext(InterruptorContexto);

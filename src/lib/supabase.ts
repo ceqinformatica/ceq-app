@@ -2,8 +2,9 @@ import 'react-native-url-polyfill/auto';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 import { almacenSeguro } from './almacenSeguro';
+import { turnoDeCuenta } from './cuenta-abierta';
 import { esEscritura, marcarEscritura } from './escrituras';
-import { esRenovacionDeSesion, LIMITE_RENOVACION_MS, saleSinSesion } from './red-sesion';
+import { esLecturaDeDatos, esRenovacionDeSesion, LIMITE_RENOVACION_MS, saleSinSesion } from './red-sesion';
 import type { Database } from './tipos-db';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -22,9 +23,14 @@ const fetchQueAnota: typeof fetch = async (entrada, init) => {
     // Se trata como falta de conexión: se ve lo guardado y se vuelve a probar solo.
     throw new TypeError('Network request failed');
   }
+  const turno = turnoDeCuenta();
   const respuesta = await (esRenovacionDeSesion(direccion) ? pedirConLimite(entrada, init, LIMITE_RENOVACION_MS) : fetch(entrada, init));
   const metodo = init?.method ?? (typeof entrada === 'object' && 'method' in entrada ? entrada.method : undefined);
-  if (respuesta.ok && esEscritura(direccion, metodo)) marcarEscritura();
+  const escribe = esEscritura(direccion, metodo);
+  if (respuesta.ok && escribe) marcarEscritura();
+  // Lo que se leyó con una cuenta y llega con otra abierta (o ninguna) no se entrega a nadie. Lo que se guardó
+  // sí contesta: decir que falló haría que se intente de nuevo, en la cuenta que no es.
+  if (turno !== turnoDeCuenta() && !escribe && esLecturaDeDatos(direccion)) throw new TypeError('Network request failed');
   return respuesta;
 };
 

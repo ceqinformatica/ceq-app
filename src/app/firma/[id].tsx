@@ -11,6 +11,7 @@ import { useSesion } from '../../context/SesionProvider';
 import {
   aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
   tieneLab, usaLaboratorio, tipoEvaluacion, leerFirma } from '../../datos/academico';
+import { exigirCuenta, sellar } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
 import { asistenciaPosible, evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
@@ -127,20 +128,24 @@ export default function Parciales() {
   const antesDeCambiar = async () => {
     const firma = datos.firmaRespaldo;
     if (firma == null) return;
+    const sello = sellar();
     const hay = await leerCopiaFirma(materia.id).catch(() => null);
     if (hay && Math.abs(hay.firma - firma) < 0.5) return;
-    await guardarCopiaFirma(materia.id, { firma, evaluaciones: datos.evaluacionesDb, asistencia: datos.asistencia ?? null, asistenciaLab: datos.asistenciaLab ?? null });
+    await guardarCopiaFirma(materia.id, { firma, evaluaciones: datos.evaluacionesDb, asistencia: datos.asistencia ?? null, asistenciaLab: datos.asistenciaLab ?? null }, sello);
   };
 
   const guardarMiFirma = async () => {
     if (promedio == null) return;
+    const sello = sellar();
     setGuardandoFirma(true);
     setMsgFirma(null);
     try {
       if (sinMarcarTeoria) await guardarAsistencia(materia.id, 'teoria', { ...ASISTENCIA_SUPUESTA });
+      exigirCuenta(sello);
       if (sinMarcarLab) await guardarAsistencia(materia.id, 'laboratorio', { ...ASISTENCIA_SUPUESTA });
+      exigirCuenta(sello);
       await guardarFirma(materia.id, promedio);
-      await borrarCopiaFirma(materia.id).catch(() => {});
+      await borrarCopiaFirma(materia.id, sello).catch(() => {});
       setDatos({
         ...datos,
         firmaGuardada: promedio,

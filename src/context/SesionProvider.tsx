@@ -3,9 +3,10 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { AppState } from 'react-native';
 import { vaciarWidget } from '../datos/widget';
 import { borrarTodosLosHistorialesCurie, charlaCurie, guardarCharlaYa } from '../datos/historial-curie';
-import { borrarCache, fijarUsuarioCache, guardarCache, leerCache } from '../datos/cache';
+import { borrarCache, fijarUsuarioCache, guardarCache, leerCache, sellar, selloDeAhora } from '../datos/cache';
 import { olvidarCopiasEnMemoria } from '../datos/deshacer-firma';
 import { db as demo, MODO_DEMO, UID_DEMO } from '../datos/demo';
+import { fijarCuentaAbierta } from '../lib/cuenta-abierta';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
 import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
@@ -86,12 +87,18 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   /** La cuenta con sesión cambió: de quién son el PIN, la huella y los pedidos de datos. */
   const fijarCuenta = useCallback((uid: string | null) => {
+    // Desde acá, lo que llegue tarde de la cuenta anterior se descarta. Si había otra abierta, el caché queda
+    // sin dueño hasta que se lea el perfil de la nueva: sus pantallas todavía pueden estar a la vista.
+    fijarUsuarioCache(uidSesion.current === null || uidSesion.current === uid ? uid : null);
+    fijarCuentaAbierta(uid);
     uidSesion.current = uid;
     fijarCuentaPin(uid);
     fijarSesionAbierta(uid != null);
   }, []);
 
   const cargarPerfil = useCallback(async (uid: string | undefined) => {
+    // Pedido por una pantalla de la cuenta anterior: no puede volver a ponerla como la abierta.
+    if ((uid ?? null) !== uidSesion.current) return;
     fijarUsuarioCache(uid ?? null);
     usuarioActual.current = uid ?? null;
     if (!uid) {
@@ -102,6 +109,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     }
     // Si mientras se lee se guarda un cambio (por ejemplo otro plan), esta lectura ya es vieja.
     const generacion = generacionPerfil.current;
+    const sello = sellar();
     // Cambió la cuenta: el perfil de la anterior no se muestra mientras llega el nuevo.
     setPerfil((p) => (p && p.id === uid ? p : null));
     // Con una red que no responde (Android cree que hay red pero no llega nada) no se espera para siempre.
@@ -130,7 +138,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     setErrorPerfil(null);
     setPerfilSinActualizar(false);
     setPerfil(data ?? null);
-    if (data) guardarCache('perfil', data);
+    if (data) guardarCache('perfil', data, sello);
     // El servidor ya no tiene esta cuenta: lo guardado de ella tampoco sirve para abrir la app.
     else void borrarCache();
   }, []);
@@ -370,6 +378,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         setPerfil(demo.perfil);
         return null;
       }
+      const sello = sellar();
       const { data, error } = await supabase.from('perfiles').update(cambios).eq('id', sesion.user.id).select('*').single();
       if (error) return textoError(error, 'No se pudo guardar.');
       // Si mientras tanto se cambió de cuenta, esto ya no es de la cuenta abierta.
@@ -378,7 +387,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       generacionPerfil.current++;
       setPerfil(data);
       setPerfilSinActualizar(false);
-      guardarCache('perfil', data);
+      guardarCache('perfil', data, selloDeAhora(sello));
       return null;
     },
     [sesion],
