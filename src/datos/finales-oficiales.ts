@@ -4,12 +4,14 @@
  */
 import { Platform } from 'react-native';
 import { supabase } from '../lib/supabase';
-import { esDeTuPlan, mismaMateria, textoLlamado, type FichaMateria, type FilaFinal } from '../lib/horario-finales';
+import { esDeTuPlan, mismaMateria, type FichaMateria, type FilaFinal } from '../lib/horario-finales';
 import type { EstadoMateriaDb, FechaFinalDb, HorarioFinalesDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
-import { sinRepetir } from '../lib/elegir-finales';
+import { isoDeFecha } from '../lib/calendario';
+import { cambiosDeFecha, sinRepetir, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../lib/elegir-finales';
+import { sinHora } from './agenda';
 
 const BUCKET = 'horarios-finales';
 
@@ -216,6 +218,8 @@ export interface FinalOficial extends FechaFinalDb {
   estado: EstadoMateriaDb | null;
   /** Ya no le quedan llamados en esta cursada (3 aplazos o los 3 llamados usados): tiene que recursar. */
   sinLlamados?: boolean;
+  /** Este llamado está en tu agenda con una fecha u hora que el CEQ ya no publica: lo que dice la agenda. */
+  cambio?: ExamenAgendado | null;
 }
 
 export interface MisFinales {
@@ -223,29 +227,36 @@ export interface MisFinales {
   fechas: FinalOficial[];
   /** Fechas que ya están en tu agenda (titulo|fecha). */
   enAgenda: Set<string>;
+  /** Los exámenes de tu agenda, sean de la carrera que sean o cargados a mano (sin los de materias aprobadas). */
+  examenes: ExamenAgendado[];
 }
 
 const PENDIENTES: EstadoMateriaDb[] = ['cursando', 'firmada'];
+/** Se mira un poco para atrás: el CEQ puede publicar la fecha nueva cuando la vieja ya pasó (un final suspendido). */
+const DIAS_ATRAS = 30;
 
 export async function cargarMisFinales(carreraId: string | null | undefined, planId: string | null | undefined): Promise<MisFinales> {
-  if (!carreraId) return { horarios: [], fechas: [], enAgenda: new Set() };
+  if (!carreraId) return { horarios: [], fechas: [], enAgenda: new Set(), examenes: [] };
+  const ayer = new Date();
+  ayer.setDate(ayer.getDate() - 1);
+  const hoy = ayer.toISOString().slice(0, 10);
   const desde = new Date();
-  desde.setDate(desde.getDate() - 1);
-  const hoy = desde.toISOString().slice(0, 10);
+  desde.setDate(desde.getDate() - DIAS_ATRAS);
+  const desdeDia = desde.toISOString().slice(0, 10);
   let horarios: HorarioFinalesDb[];
   let fechas: FechaFinalDb[];
   let materias: { id: string; nombre: string }[];
   let estados: { materia_id: string; estado: EstadoMateriaDb }[];
-  let eventos: { titulo: string; fecha: string }[];
+  let eventos: { id: string; titulo: string; fecha: string; tipo: string; materia_id: string | null }[];
   let misFinales: { materia_id: string; nota: number | null; tipo: string | null; llamado: number | null; cursada_anterior: boolean | null }[];
   let anioPlan: number | null = null;
   if (MODO_DEMO) {
     await esperar();
     horarios = db.horariosFinales.filter((h) => h.publicado && h.carrera_id === carreraId);
-    fechas = db.fechasFinales.filter((f) => horarios.some((h) => h.id === f.horario_id) && f.fecha >= hoy);
+    fechas = db.fechasFinales.filter((f) => horarios.some((h) => h.id === f.horario_id) && f.fecha >= desdeDia);
     materias = db.materias;
     estados = db.estados;
-    eventos = db.eventos.filter((e) => e.usuario_id === UID_DEMO);
+    eventos = db.eventos.filter((e) => e.usuario_id === UID_DEMO && e.fecha >= desde.toISOString());
     misFinales = db.finales.map((f) => ({ materia_id: f.materia_id, nota: f.nota == null ? null : Number(f.nota), tipo: f.tipo ?? null, llamado: f.llamado, cursada_anterior: f.cursada_anterior ?? null }));
     anioPlan = db.planes.find((p) => p.id === planId)?.anio ?? null;
   } else {
@@ -255,11 +266,11 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
     const ids = horarios.map((h) => h.id);
     const [rF, rM, rS, rE, rP, rX] = await Promise.all([
       ids.length
-        ? supabase.from('fechas_finales').select('*').in('horario_id', ids).gte('fecha', hoy).order('fecha').order('hora').limit(2000)
+        ? supabase.from('fechas_finales').select('*').in('horario_id', ids).gte('fecha', desdeDia).order('fecha').order('hora').limit(2000)
         : Promise.resolve({ data: [], error: null }),
       planId ? supabase.from('materias').select('id, nombre').eq('plan_id', planId) : Promise.resolve({ data: [], error: null }),
       supabase.from('materias_estudiante').select('materia_id, estado'),
-      supabase.from('eventos').select('titulo, fecha').not('usuario_id', 'is', null).gte('fecha', desde.toISOString()).limit(300),
+      supabase.from('eventos').select('id, titulo, fecha, tipo, materia_id').not('usuario_id', 'is', null).gte('fecha', desde.toISOString()).order('fecha').limit(1000),
       planId ? supabase.from('planes').select('anio').eq('id', planId).maybeSingle() : Promise.resolve({ data: null, error: null }),
       supabase.from('examenes_finales').select('materia_id, nota, tipo, llamado, cursada_anterior'),
     ]);
@@ -274,19 +285,27 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
   // Solo las mesas de tu plan (las que no dicen plan valen para todos).
   fechas = fechas.filter((f) => esDeTuPlan(f, anioPlan));
   const estadoDe = new Map(estados.map((e) => [e.materia_id, e.estado]));
-  const lista: FinalOficial[] = fechas.map((f) => {
+  const examenes = eventos
+    .filter((e) => e.tipo === 'examen' && !(e.materia_id && estadoDe.get(e.materia_id) === 'aprobada'))
+    .map((e): ExamenAgendado => {
+      const d = new Date(e.fecha);
+      return { id: e.id, titulo: e.titulo, materiaId: e.materia_id, materia: materias.find((m) => m.id === e.materia_id)?.nombre ?? null, fecha: isoDeFecha(d), hora: sinHora(e.fecha) ? null : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` };
+    });
+  const cambios = cambiosDeFecha(fechas, examenes);
+  const lista: FinalOficial[] = fechas.filter((f) => f.fecha >= hoy).map((f) => {
     const m = materias.find((x) => mismaMateria(x.nombre, f.materia));
     const estado = m ? estadoDe.get(m.id) ?? null : null;
     const finalesDe = m ? misFinales.filter((x) => x.materia_id === m.id) : [];
     // Con 3 aplazos o los 3 llamados usados ya no puede rendir: tiene que recursar (Art. 62).
     const sinLlamados = finalesDe.length > 0 && (aplazosDeLaCursada(finalesDe).debeRecursar || llamadosRestantes(finalesDe) === 0);
-    return { ...f, materiaId: m?.id ?? null, estado, tuya: Boolean(estado && PENDIENTES.includes(estado)), sinLlamados };
+    // Si ya cargó cómo le fue en ese llamado, la fecha de la agenda es la que rindió: no cambió nada.
+    const rendido = finalesDe.some((x) => x.llamado === f.llamado && !x.cursada_anterior);
+    const cambio = rendido || yaPaso(f) ? null : cambios.get(tituloEnAgenda(f)) ?? null;
+    return { ...f, materiaId: m?.id ?? null, estado, tuya: Boolean(estado && PENDIENTES.includes(estado)), sinLlamados, cambio };
   });
   lista.sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? '').localeCompare(b.hora ?? '') || a.materia.localeCompare(b.materia, 'es'));
-  return { horarios, fechas: lista, enAgenda: new Set(eventos.map((e) => claveAgenda(e.titulo, e.fecha))) };
+  return { horarios, fechas: lista, enAgenda: new Set(eventos.map((e) => claveAgenda(e.titulo, e.fecha))), examenes };
 }
-
-export const tituloEnAgenda = (f: Pick<FechaFinalDb, 'materia' | 'llamado'>) => `Final de ${f.materia} (${textoLlamado(f.llamado)})`;
 
 /** Fecha y hora del final (hora de Asunción; si no tiene hora, 07:00). */
 export function fechaHoraFinal(f: Pick<FechaFinalDb, 'fecha' | 'hora'>): Date {
@@ -299,22 +318,61 @@ const claveAgenda = (titulo: string, fecha: string) => `${titulo}|${new Date(fec
 const claveDe = (f: FinalOficial) => claveAgenda(tituloEnAgenda(f), fechaHoraFinal(f).toISOString());
 export const estaEnAgenda = (f: FinalOficial, enAgenda: Set<string>) => enAgenda.has(claveDe(f));
 
-/** Los datos con esos finales ya anotados en la agenda, para mostrarlo sin esperar la recarga. */
-export const anotarEnAgenda = (d: MisFinales, lista: FinalOficial[]): MisFinales => ({ ...d, enAgenda: new Set([...d.enAgenda, ...lista.map(claveDe)]) });
+/** Los datos con esos finales ya guardados en la agenda, para mostrarlo sin esperar la recarga. */
+export function anotarEnAgenda(d: MisFinales, lista: FinalOficial[]): MisFinales {
+  const { nuevos, cambiados } = repartir(lista, d.enAgenda);
+  const viejos = new Set(cambiados.map((c) => c.id));
+  const titulos = new Set(cambiados.map((c) => tituloEnAgenda(c.f)));
+  const agendado = (f: FinalOficial, id: string): ExamenAgendado => ({ id, titulo: tituloEnAgenda(f), materiaId: f.materiaId, materia: f.materia, fecha: f.fecha, hora: (f.hora ?? '07:00').slice(0, 5) });
+  return {
+    ...d,
+    fechas: d.fechas.map((f) => (f.cambio && titulos.has(tituloEnAgenda(f)) ? { ...f, cambio: null } : f)),
+    enAgenda: new Set([...d.enAgenda, ...lista.map(claveDe)]),
+    examenes: [...(d.examenes ?? []).filter((e) => !viejos.has(e.id)), ...cambiados.map((c) => agendado(c.f, c.id)), ...nuevos.map((f) => agendado(f, `nuevo:${claveDe(f)}`))],
+  };
+}
 
-/** Copia los finales elegidos a la agenda (con recordatorio un día antes). Devuelve cuántos agregó. */
-export async function agregarFinalesAAgenda(lista: FinalOficial[], enAgenda: Set<string>): Promise<number> {
+/** Qué se agrega y qué ya estaba con otra fecha. Una fecha de la agenda se cambia una sola vez: si eligió dos mesas del llamado, la otra se agrega. */
+export function repartir(lista: FinalOficial[], enAgenda: Set<string>): { nuevos: FinalOficial[]; cambiados: { f: FinalOficial; id: string }[] } {
+  const nuevos: FinalOficial[] = [];
+  const cambiados: { f: FinalOficial; id: string }[] = [];
   // La misma mesa en dos aulas (o en dos horarios publicados) es una sola fecha en la agenda.
-  const nuevos = sinRepetir(lista)
-    .filter((f) => !estaEnAgenda(f, enAgenda))
-    .map((f) => ({ materia_id: f.materiaId, tipo: 'examen' as const, titulo: tituloEnAgenda(f), fecha: fechaHoraFinal(f).toISOString(), aviso_minutos: 1440 }));
-  if (!nuevos.length) return 0;
+  for (const f of sinRepetir(lista)) {
+    if (estaEnAgenda(f, enAgenda)) continue;
+    const id = f.cambio?.id;
+    if (id && !cambiados.some((c) => c.id === id)) cambiados.push({ f, id });
+    else nuevos.push(f);
+  }
+  return { nuevos, cambiados };
+}
+
+/**
+ * Pone en la agenda los finales elegidos. Los nuevos entran con recordatorio un
+ * día antes; a los que el CEQ les cambió la fecha se les corrige la que ya
+ * tenían, sin tocar su recordatorio ni las otras fechas.
+ */
+export async function agregarFinalesAAgenda(lista: FinalOficial[], enAgenda: Set<string>): Promise<{ nuevos: number; cambiados: number }> {
+  const { nuevos, cambiados } = repartir(lista, enAgenda);
+  const total = { nuevos: nuevos.length, cambiados: cambiados.length };
+  const filas = nuevos.map(filaDeAgenda);
   if (MODO_DEMO) {
     await esperar(300);
-    db.eventos.push(...nuevos.map((e) => ({ ...e, id: idDemo(), usuario_id: UID_DEMO, plan_id: null, notificado: false, created_at: new Date().toISOString() })));
-    return nuevos.length;
+    for (const { f, id } of cambiados) db.eventos = db.eventos.map((e) => (e.id === id ? { ...e, fecha: fechaHoraFinal(f).toISOString(), notificado: false } : e));
+    db.eventos.push(...filas.map((e) => ({ ...e, id: idDemo(), usuario_id: UID_DEMO, plan_id: null, notificado: false, created_at: new Date().toISOString() })));
+    return total;
   }
-  const { error } = await supabase.from('eventos').insert(nuevos);
-  lanzar(error);
-  return nuevos.length;
+  // Primero los cambios: si algo falla, repetirlos deja la misma fecha.
+  for (const { f, id } of cambiados) {
+    const { data, error } = await supabase.from('eventos').update({ fecha: fechaHoraFinal(f).toISOString() }).eq('id', id).select('id');
+    lanzar(error);
+    // La borró desde otro celular: se agrega.
+    if (!data?.length) filas.push(filaDeAgenda(f));
+  }
+  if (filas.length) {
+    const { error } = await supabase.from('eventos').insert(filas);
+    lanzar(error);
+  }
+  return total;
 }
+
+const filaDeAgenda = (f: FinalOficial) => ({ materia_id: f.materiaId, tipo: 'examen' as const, titulo: tituloEnAgenda(f), fecha: fechaHoraFinal(f).toISOString(), aviso_minutos: 1440 });

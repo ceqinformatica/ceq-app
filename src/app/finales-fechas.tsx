@@ -3,14 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNotificacionesBloqueadas } from '../components/aviso-permiso';
-import { CalendarioFinales, ListaFinales, PlanDeFinales, type ManejoDeFinales } from '../components/elegir-finales';
+import { CalendarioFinales, ListaFinales, PlanDeFinales, type ExamenDelPlan, type ManejoDeFinales } from '../components/elegir-finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
-import { agregarFinalesAAgenda, anotarEnAgenda, cargarMisFinales, estaEnAgenda, urlPdfHorario, type FinalOficial } from '../datos/finales-oficiales';
+import { agregarFinalesAAgenda, anotarEnAgenda, cargarMisFinales, estaEnAgenda, repartir, urlPdfHorario, type FinalOficial } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
 import { abrirArchivoPdf } from '../lib/abrir-pdf';
-import { armarPlan, claveFinal, sinRepetir, textoDelRecordatorio, yaPaso } from '../lib/elegir-finales';
+import { armarPlan, claveFinal, otrosExamenes, sinRepetir, textoAgregados, textoBotonAgregar, textoDelRecordatorio, yaPaso } from '../lib/elegir-finales';
 import { textoError } from '../lib/errores';
 import { textoLlamado } from '../lib/horario-finales';
 import { pedirPermisoAlActivar } from '../lib/notificaciones';
@@ -48,7 +48,7 @@ export default function FechasDeFinales() {
   const horario = datos?.horarios[0];
 
   const enAgenda = useCallback((f: FinalOficial) => Boolean(datos && estaEnAgenda(f, datos.enAgenda)), [datos]);
-  const elegible = useCallback((f: FinalOficial) => f.tuya && !yaPaso(f) && !enAgenda(f), [enAgenda]);
+  const elegible = useCallback((f: FinalOficial) => f.tuya && !f.sinLlamados && !yaPaso(f) && !enAgenda(f), [enAgenda]);
   const alternar = useCallback((f: FinalOficial) => {
     setAviso(null);
     setElegidos((antes) => {
@@ -65,7 +65,21 @@ export default function FechasDeFinales() {
   }), [elegible, alternar, enAgenda, elegidos]);
   const porElegir = tuyas.filter(elegible);
   const porAgregar = sinRepetir(porElegir.filter((f) => elegidos.has(claveFinal(f))));
-  const plan = armarPlan(tuyas.filter((f) => !yaPaso(f) && manejo.estado(f) !== 'libre'));
+  const { nuevos, cambiados } = repartir(porAgregar, datos?.enAgenda ?? new Set());
+  const textoBoton = textoBotonAgregar(nuevos.length, cambiados.length);
+  // El plan suma todo lo que ya está en la agenda, también de otra carrera o cargado a mano. Lo guardado por una versión vieja no trae `examenes`.
+  // La fecha vieja que se va a corregir no cuenta: en su lugar va la nueva.
+  const seCorrigen = new Set(cambiados.map((c) => c.id));
+  const examenes = (datos?.examenes ?? []).filter((e) => !seCorrigen.has(e.id));
+  const cambiaron = new Set(tuyas.map((f) => f.cambio?.id));
+  const plan = armarPlan<ExamenDelPlan>([
+    ...tuyas.filter((f) => !yaPaso(f) && manejo.estado(f) !== 'libre').map((f) => ({ materia: f.materia, llamado: f.llamado, fecha: f.fecha, hora: f.hora, agendado: enAgenda(f) })),
+    ...otrosExamenes(examenes, tuyas).map((e) => ({
+      materia: e.titulo, llamado: 0, fecha: e.fecha, hora: e.hora, agendado: true, nota: cambiaron.has(e.id) ? 'Cambió la fecha' : e.titulo.includes(e.materia ?? e.titulo) ? null : e.materia,
+    })),
+  ]);
+  const otros = otrosExamenes(examenes, lista);
+  const porRendir = tuyas.filter((f) => !yaPaso(f) && !f.sinLlamados);
 
   // Sin el permiso del celular no se promete el aviso, como en Inicio.
   const celularBloquea = useNotificacionesBloqueadas();
@@ -77,14 +91,14 @@ export default function FechasDeFinales() {
     setAgregando(true);
     setAviso(null);
     try {
-      const n = await agregarFinalesAAgenda(porAgregar, datos.enAgenda);
+      const guardado = await agregarFinalesAAgenda(porAgregar, datos.enAgenda);
       // Se marcan ya: si la recarga falla, no se pueden agregar dos veces.
       setDatos((d) => (d ? anotarEnAgenda(d, porAgregar) : d));
       setElegidos(new Set());
       const apagados = perfil?.notif_recordatorios === false;
       const permiso = apagados ? null : await pedirPermisoAlActivar().catch(() => 'error' as const);
-      const recordatorio = textoDelRecordatorio(celularBloquea || permiso === 'sin_permiso', apagados, n === 1 ? 'Te avisamos un día antes.' : 'Te avisamos un día antes de cada uno.');
-      setAviso({ tipo: 'exito', texto: `Listo: agregamos ${n === 1 ? '1 final' : `${n} finales`} a tu agenda. ${recordatorio}` });
+      const recordatorio = textoDelRecordatorio(celularBloquea || permiso === 'sin_permiso', apagados, guardado.nuevos + guardado.cambiados === 1 ? 'Te avisamos un día antes.' : 'Te avisamos un día antes de cada uno.');
+      setAviso({ tipo: 'exito', texto: `${textoAgregados(guardado.nuevos, guardado.cambiados)} ${recordatorio}` });
       void recargar();
     } catch (e) {
       setAviso({ tipo: 'error', texto: textoError(e, 'No se pudieron agregar.') });
@@ -155,11 +169,11 @@ export default function FechasDeFinales() {
             />
           )}
 
-          {ver === 'mias' && tuyas.length > 0 && !porElegir.length && tuyas.some(enAgenda) ? (
+          {ver === 'mias' && porRendir.length > 0 && porRendir.every(enAgenda) ? (
             <Mensaje tipo="exito" texto="Todos tus finales ya están en tu agenda." />
           ) : lista.length > 0 && (vista === 'calendario' || porElegir.length > 0) ? (
             <Text style={s.filaDetalle}>
-              {vista === 'lista' ? (ver === 'mias' ? 'Tocá los finales que vas a rendir.' : 'Tocá los finales de tus materias que vas a rendir.') : porElegir.length ? 'Tocá un día marcado para ver sus finales y elegir cuáles rendir.' : 'Tocá un día marcado para ver sus finales.'}
+              {vista === 'lista' ? (ver === 'mias' ? 'Tocá los finales que vas a rendir.' : 'Tocá los finales de tus materias que vas a rendir.') : porElegir.length ? 'Tocá una fecha para elegir. Las que vas a rendir se ven más fuertes.' : 'Tocá una fecha para ver sus finales. Las que vas a rendir se ven más fuertes.'}
             </Text>
           ) : null}
 
@@ -173,7 +187,7 @@ export default function FechasDeFinales() {
               />
             </Tarjeta>
           ) : vista === 'calendario' ? (
-            <CalendarioFinales finales={lista} manejo={manejo} abierto={diaAbierto} onAbrir={setDiaAbierto} />
+            <CalendarioFinales finales={lista} otros={otros} manejo={manejo} abierto={diaAbierto} onAbrir={setDiaAbierto} />
           ) : (
             porLlamado.map(([llamado, filas]) => (
               <View key={llamado}>
@@ -182,7 +196,7 @@ export default function FechasDeFinales() {
               </View>
             ))
           )}
-          <PlanDeFinales plan={plan} enAgenda={enAgenda} />
+          <PlanDeFinales plan={plan} />
           {porAgregar.length > 0 && <View style={{ height: 64 }} />}
         </>
       )}
@@ -193,7 +207,7 @@ export default function FechasDeFinales() {
         <View style={{ width: '100%', maxWidth: 420 }}>
           {aviso && <View style={{ borderRadius: radio.l, borderWidth: 1, borderColor: colores.lineaSuave, backgroundColor: fondos.superficieBlanca, marginBottom: porAgregar.length ? espacio.s : 0, ...sombras.fuerte }}><Mensaje tipo={aviso.tipo} texto={aviso.texto} /></View>}
           {porAgregar.length > 0 && (
-            <Boton texto={`Agregar ${porAgregar.length === 1 ? '1 final' : `${porAgregar.length} finales`}`} etiquetaLector={`Agregar ${porAgregar.length === 1 ? '1 final' : `${porAgregar.length} finales`} a mi agenda`} icono="calendar" onPress={agregar} cargando={agregando} estilo={{ marginTop: 0, minHeight: 54, ...sombras.fuerte }} />
+            <Boton texto={textoBoton} etiquetaLector={`${textoBoton} ${cambiados.length ? 'en' : 'a'} mi agenda`} icono="calendar" onPress={agregar} cargando={agregando} estilo={{ marginTop: 0, minHeight: 54, ...sombras.fuerte }} />
           )}
         </View>
       </View>
