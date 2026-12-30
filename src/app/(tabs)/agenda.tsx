@@ -23,7 +23,7 @@ import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { useHoy } from '../../datos/useHoy';
 import { fechasVigentes } from '../../lib/dia-actual';
-import { entregadasVisibles, estaEntregada, sePuedeDeshacer, sePuedeEntregar, textoEntregado } from '../../lib/entregas';
+import { entregadasVisibles, estaEntregada, sePuedeDeshacer, sePuedeEntregar, sigueComoEntrega, textoEntregado } from '../../lib/entregas';
 import { abreviar, AVISO_FECHA_POR_DEFECTO, bloquesDelDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
@@ -1098,11 +1098,12 @@ function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onPerm
     return f.toISOString();
   })();
   const valido = titulo.trim() && fechaIso;
+  const soloEntrega = evento != null && sigueComoEntrega(evento, fechaIso);
 
   const guardar = async () => {
     setGuardando(true);
     try {
-      const datosEvento = { titulo: titulo.trim(), tipo, fecha: fechaIso!, materia_id: materia, aviso_minutos: aviso };
+      const datosEvento = { titulo: titulo.trim(), tipo: soloEntrega ? 'entrega' as const : tipo, fecha: fechaIso!, materia_id: materia, aviso_minutos: aviso };
       if (evento) await actualizarEvento(evento.id, datosEvento);
       else await crearEvento(uid, datosEvento);
       onListo();
@@ -1137,8 +1138,9 @@ function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onPerm
       ) : (
       <>
       <View style={{ flexDirection: 'row', gap: espacio.s, marginBottom: espacio.m, flexWrap: 'wrap' }}>
-        {TIPOS.map((t) => <Chip key={t.valor} texto={t.texto} icono={t.icono} elegido={tipo === t.valor} onPress={() => setTipo(t.valor)} />)}
+        {TIPOS.filter((t) => !soloEntrega || t.valor === 'entrega').map((t) => <Chip key={t.valor} texto={t.texto} icono={t.icono} elegido={soloEntrega || tipo === t.valor} onPress={() => setTipo(t.valor)} />)}
       </View>
+      {soloEntrega && <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Ya la entregaste y su fecha pasó. Para cambiar el tipo, elegí primero una fecha de hoy en adelante.</Text>}
       <Campo etiqueta="Qué es" value={titulo} onChangeText={setTitulo} placeholder="Ej. Segundo parcial" maxLength={300} />
       {(datos?.materias.length ?? 0) > 0 && <SelectorMateria materias={mias} valor={materia} onCambio={setMateria} onOtra={eleccion.abrir} />}
       <View style={{ flexDirection: 'row', gap: espacio.m }}>

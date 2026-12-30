@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { entregadasVisibles, estaEntregada, separarEntregas, sePuedeDeshacer, sePuedeEntregar, textoEntregado } from '../entregas.ts';
+import { DIAS_ENTREGADAS, entregadasVisibles, estaEntregada, separarEntregas, sePuedeDeshacer, sePuedeEntregar, sigueComoEntrega, textoEntregado } from '../entregas.ts';
 import type { TipoEvento } from '../tipos-db.ts';
 
 const AHORA = new Date(2027, 3, 8, 10, 0, 0);
@@ -52,6 +52,25 @@ test('todo lo que se puede deshacer vuelve a verse como pendiente', () => {
     const e = ev(`${n}`, 'entrega', dia(n, 7), dia(-1));
     if (sePuedeDeshacer(e, AHORA)) assert.equal(separarEntregas([{ ...e, entregado_el: null }], AHORA).pendientes.length, 1, `a ${n} días`);
     else if (n >= 0) assert.fail(`a ${n} días tendría que poder deshacerse`);
+  }
+});
+
+test('al editar, una entregada con la fecha pasada sigue siendo entrega; con otra fecha se puede cambiar', () => {
+  const vencida = ev('a', 'entrega', dia(-1), dia(-2));
+  assert.equal(sigueComoEntrega(vencida, dia(-1), AHORA), true);
+  assert.equal(sigueComoEntrega(vencida, null, AHORA), true, 'fecha a medio escribir');
+  assert.equal(sigueComoEntrega(vencida, dia(0, 7), AHORA), false, 'la pasó a hoy');
+  assert.equal(sigueComoEntrega(ev('a', 'entrega', dia(2), dia(0)), dia(2), AHORA), false, 'todavía no venció');
+  assert.equal(sigueComoEntrega(ev('a', 'examen', dia(-1), null), dia(-1), AHORA), false);
+});
+
+test('editar el tipo de una entregada nunca la saca de todas las listas', () => {
+  for (let n = -DIAS_ENTREGADAS; n <= 3; n++) {
+    const e = ev(`${n}`, 'entrega', dia(n, 7), dia(-1));
+    // La base borra la marca al cambiar el tipo.
+    const cambiada = sigueComoEntrega(e, e.fecha, AHORA) ? e : ev(e.id, 'examen', e.fecha, null);
+    const { pendientes, entregadas } = separarEntregas([cambiada], AHORA);
+    assert.equal(pendientes.length + entregadas.length, 1, `a ${n} días`);
   }
 });
 

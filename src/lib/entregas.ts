@@ -22,6 +22,13 @@ export const sePuedeEntregar = (e: Fecha): boolean => e.tipo === 'entrega' && e.
  */
 export const sePuedeDeshacer = (e: Fecha, ahora = new Date()): boolean => estaEntregada(e) && diasHasta(e.fecha, ahora) >= 0;
 
+/**
+ * true si al editarla tiene que seguir siendo una entrega: ya la entregó y, con la fecha del formulario, está vencida.
+ * Con otro tipo perdería la marca y no aparecería en ninguna lista.
+ */
+export const sigueComoEntrega = (e: Fecha, fechaNueva: string | null, ahora = new Date()): boolean =>
+  estaEntregada(e) && diasHasta(fechaNueva ?? e.fecha, ahora) < 0;
+
 /** Las entregas hechas que se muestran: primero la última que marcó. */
 export const entregadasVisibles = <T extends Fecha>(eventos: readonly T[], ahora = new Date()): T[] =>
   eventos.filter((e) => estaEntregada(e) && diasHasta(e.fecha, ahora) >= -DIAS_ENTREGADAS)
