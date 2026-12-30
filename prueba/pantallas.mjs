@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs';
+import { admin, anotar, enlace, foto, guardado, hojear, nuevo, paso, terminar, tocar, URL_APP, navegador, correos } from './andar.mjs';
+const leer = (ruta) => admin(ruta, undefined, 'GET');
+const sembrar = async (que, f) => { try { await f(); } catch (e) { anotar('SIN SEMBRAR', que, String(e).slice(0, 300)); } };
+const [a] = await leer('/rest/v1/perfiles?nombre=like.Luc*&select=id,plan_id,carrera_id');
+const usuarios = (await leer('/auth/v1/admin/users')).users; const b = usuarios.find((u) => u.email === 'marcos@ejemplo.com').id;
+const materias = await leer(`/rest/v1/materias?plan_id=eq.${a.plan_id}&select=id,nombre,semestre,tiene_laboratorio&order=semestre,orden`);
+const del = (n) => materias.filter((m) => m.semestre === n);
+const dia = (n, h = 12) => { const f = new Date(Date.now() + n * 864e5); f.setUTCHours(h, 0, 0, 0); return f.toISOString(); };
+await sembrar('materias', () => admin('/rest/v1/materias_estudiante', [
+  ...del(1).map((m, i) => ({ usuario_id: a.id, materia_id: m.id, estado: 'aprobada', nota_final: 2 + (i % 4) })),
+  ...del(2).slice(0, 5).map((m, i) => ({ usuario_id: a.id, materia_id: m.id, estado: i < 3 ? 'aprobada' : 'firmada', nota_final: i < 3 ? 3 + i % 3 : null })),
+  ...del(3).slice(0, 5).map((m) => ({ usuario_id: a.id, materia_id: m.id, estado: 'cursando', nota_final: null })),
+], 'POST', { Prefer: 'resolution=merge-duplicates' }));
+const cursa = del(3).slice(0, 5);
+const hoy = new Date().getDay() || 7;
+await sembrar('horario', () => admin('/rest/v1/horario', cursa.flatMap((m, i) => [0, 2].map((k) => ({ usuario_id: a.id, materia_id: m.id, dia_semana: ((hoy - 1 + i + k) % 6) + 1, hora_inicio: `${String(8 + i * 2).padStart(2, '0')}:00`, hora_fin: `${String(9 + i * 2).padStart(2, '0')}:30`, aula: `Aula ${10 + i}`, tipo_clase: null })))));
+await sembrar('eventos', () => admin('/rest/v1/eventos', [
+  { usuario_id: a.id, materia_id: cursa[0].id, tipo: 'parcial', titulo: `Parcial de ${cursa[0].nombre}`, fecha: dia(5), aviso_minutos: 1440 },
+  { usuario_id: a.id, materia_id: cursa[1].id, tipo: 'entrega', titulo: 'Informe de laboratorio', fecha: dia(9), aviso_minutos: 1440 },
+]));
+await sembrar('parciales', () => admin('/rest/v1/evaluaciones', cursa.slice(0, 3).flatMap((m, i) => [1, 2].map((n) => ({ usuario_id: a.id, materia_id: m.id, nombre: `${n}.er parcial`, componente: 'teoria', ponderacion: 50, porcentaje: n === 1 ? 62 + i * 9 : null, rendida: n === 1, orden: n })))));
+await sembrar('socio', () => admin('/rest/v1/socios', { usuario_id: a.id, numero_socio: '0123', ci: '1234567', nombre: 'Lucía Benítez', vigente_hasta: '2027-02-28', activo: true }));
+await sembrar('avisos', () => admin('/rest/v1/avisos', [{ titulo: 'Semana del estudiante', cuerpo: 'Actividades en el patio central, desde las 14.', publicado: true, notificar: false }, { titulo: 'Horario del CEQ en enero', cuerpo: 'Atendemos de 8 a 12.', publicado: true, notificar: false }]));
+await sembrar('perfil B', () => admin(`/rest/v1/perfiles?id=eq.${b}`, { carrera_id: a.carrera_id, plan_id: a.plan_id }, 'PATCH'));
+await sembrar('tutoría', () => admin('/rest/v1/tutorias', { usuario_id: b, nombre: 'Marcos Ayala', materias: [del(1)[0].id], modalidad: 'ambas', whatsapp: '595981000000', descripcion: 'Doy clases de primer año, con ejercicios de parciales anteriores.' }));
+// El sembrado puede haber sumado el recorrido: se da por visto.
+const estado = JSON.parse(readFileSync('sesion-a.json', 'utf8'));
+const oscuro = process.argv[2] === 'oscuro';
+const { c, p } = await nuevo('A', { storageState: estado, colorScheme: oscuro ? 'dark' : 'light' });
+await p.route('**/functions/v1/preguntar-reglamento', (r) => r.fulfill({ json: { respuesta: 'Para firmar necesitás el 60 % de los puntos y la asistencia mínima.', fuentes: [{ titulo: 'Reglamento académico', referencia: 'Art. 43' }] } }));
+const ruta = async (r, nombre, espera = 1800) => paso(r, async () => { await p.goto(URL_APP + r); await p.waitForTimeout(espera); await foto(p, nombre + (oscuro ? '-oscuro' : '')); const t = await hojear(p); anotar(r, '=>', t.slice(0, 700)); if (/No pudimos|Algo salió mal/.test(t)) throw new Error('la pantalla dice que falló'); });
+await paso('inicio', async () => { await p.goto(URL_APP); await p.waitForTimeout(3500); await foto(p, 'recorrido'); anotar(await hojear(p)); for (const t of ['Saltar', 'Omitir', 'Ahora no']) { const x = p.getByText(t, { exact: true }); if (await x.count()) { await tocar(p, t); break; } } await p.waitForTimeout(1200); await foto(p, 'inicio'); anotar(await hojear(p)); });
+for (const [r, n] of [['/carrera', 'carrera'], ['/firma', 'firma'], ['/agenda', 'agenda'], ['/ceq', 'mas'], [`/materia/${cursa[0].id}`, 'materia'], [`/firma/${cursa[0].id}`, 'firma-materia'], ['/finales-fechas', 'finales'], ['/tutorias', 'tutorias'], ['/asistente', 'curie'], ['/contactos', 'contactos'], ['/tramites', 'tramites'], ['/calendario', 'calendario'], ['/carnet', 'carnet'], ['/perfil', 'perfil'], ['/estadisticas', 'estadisticas'], ['/extracto', 'extracto'], ['/pin', 'pin'], ['/avisos', 'avisos'], ['/calculadora-firma', 'calculadora'], ['/carnet-validar', 'renovar-carnet'], ['/verificar', 'verificar'], ['/admin', 'panel-no-esta']]) await ruta(r, n);
+await paso('tocar las pestañas y volver atrás', async () => { await p.goto(URL_APP); await p.waitForTimeout(2500); for (const t of ['Mi carrera', 'Firma', 'Agenda', 'Más', 'Inicio']) { await tocar(p, t, false); await p.waitForTimeout(900); } await tocar(p, 'Más', false); await p.waitForTimeout(800); await tocar(p, 'Contactos', false); await p.waitForTimeout(1500); anotar(p.url()); await p.goBack(); await p.waitForTimeout(1200); anotar(p.url()); await foto(p, 'volver'); });
+await paso('pregunta a Curie', async () => { await p.goto(`${URL_APP}/asistente`); await p.waitForTimeout(1500); await p.getByRole('textbox').first().fill('¿Cuánto necesito para firmar?'); await p.keyboard.press('Enter'); await p.waitForTimeout(3500); await foto(p, 'curie-respuesta'); });
+if (!oscuro) {
+  await paso('sin internet', async () => { await p.goto(URL_APP); await p.waitForTimeout(3000); anotar('controla el encargado:', await p.evaluate(() => Boolean(navigator.serviceWorker?.controller))); await c.setOffline(true); await p.goto(`${URL_APP}/agenda`).catch((e) => anotar('sin red: ' + String(e).slice(0, 120))); await p.waitForTimeout(2500); await foto(p, 'sin-internet'); anotar(await hojear(p)); });
+  await c.setOffline(false);
+  await paso('cerrar sesión no deja nada', async () => { await p.goto(`${URL_APP}/perfil`); await p.waitForTimeout(2000); await tocar(p, 'Cerrar sesión'); await p.waitForTimeout(1200); await foto(p, 'cerrar-sesion'); const si = p.getByRole('button', { name: 'Cerrar sesión', exact: true }); if (await si.count()) await si.last().tap().catch(() => {}); await p.waitForTimeout(3000); await foto(p, 'cerrada'); anotar('quedó', JSON.stringify(await guardado(p)), await p.evaluate(async () => JSON.stringify(await caches.keys()))); });
+  await paso('entra otra cuenta y no ve nada de la anterior', async () => { await p.goto(URL_APP); await p.waitForTimeout(2500); await tocar(p, 'Iniciar sesión'); await p.waitForTimeout(1500); await p.getByLabel('Correo').fill('marcos@ejemplo.com'); await p.getByLabel('Contraseña', { exact: true }).fill('clave-inventada-2'); await tocar(p, 'Entrar'); await p.waitForTimeout(5000); await foto(p, 'otra-cuenta'); const t = await hojear(p); anotar(t); if (/Lucía|Informe de laboratorio/.test(t + await p.content())) throw new Error('se ve algo de la cuenta anterior'); });
+  await paso('recuperar la contraseña con el código copiado', async () => {
+    const x = await nuevo('recuperar'); await x.p.goto(URL_APP); await x.p.waitForTimeout(2500); await tocar(x.p, 'Iniciar sesión'); await x.p.waitForTimeout(1500); await x.p.getByLabel('Correo').fill('lucia@ejemplo.com'); await tocar(x.p, '¿Olvidaste tu contraseña?'); await x.p.waitForTimeout(1200); await foto(x.p, 'recuperar');
+    const antes = (await correos('lucia@ejemplo.com')).length; await tocar(x.p, /Enviar|Mandar|enlace/i, false); const e = await enlace('lucia@ejemplo.com', antes); await x.p.waitForTimeout(1500); await foto(x.p, 'recuperar-pedido');
+    const g = await nuevo('Gmail'); await g.p.goto(e); await g.p.waitForTimeout(3000); await foto(g.p, 'recuperar-codigo'); const codigo = /[0-9a-f]{8}-[0-9a-f-]{27}(\.[\w-]+)?/.exec(await g.p.locator('body').innerText())?.[0]; if (!codigo) throw new Error('no muestra el código: ' + await hojear(g.p));
+    await x.p.getByLabel(/pegalo acá/).fill(codigo); await tocar(x.p, 'Seguir'); await x.p.waitForTimeout(3000); await foto(x.p, 'recuperar-nueva'); anotar(await hojear(x.p));
+  });
+}
+await terminar();

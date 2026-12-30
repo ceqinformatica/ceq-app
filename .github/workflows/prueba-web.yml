@@ -15,13 +15,13 @@ jobs:
         with: { node-version: 22, cache: npm }
       - uses: supabase/setup-cli@v1
         with: { version: latest }
-      - name: Base local en paralelo con lo demás
+      - name: Base local
         run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54330
           (supabase start -x studio,imgproxy,vector,logflare,edge-runtime,postgres-meta > base.txt 2>&1; echo "salida $?" >> base.txt) &
           npm ci
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1 && npx playwright install --with-deps webkit
-          cd -; wait; tail -40 base.txt; grep -q 'salida 0' base.txt
-          supabase status -o env | tee -a "$GITHUB_ENV" | cut -d= -f1
+          cd -; wait; grep -vE 'Pull|Extract|Download|Waiting|Verifying|Applying' base.txt | tail -20; grep -q 'salida 0' base.txt
       - name: Armar
         run: |
           export EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY="$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"
@@ -32,7 +32,8 @@ jobs:
           node prueba/servir.mjs dist-estudiantes 8080 & sleep 1
           ln -s /tmp/pw/node_modules prueba/node_modules
           eval "$(supabase status -o env)"; export API_URL SERVICE_ROLE_KEY
-          node prueba/cuentas.mjs
+          node prueba/cuentas.mjs; cp fotos/notas.txt cuentas.txt
+          node prueba/pantallas.mjs; cp fotos/notas.txt pantallas.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -40,3 +41,32 @@ jobs:
           path: |
             fotos
             base.txt
+            cuentas.txt
+            pantallas.txt
+  ejemplo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: EXPO_PUBLIC_DEMO=1 npm run web:estudiantes
+      - uses: actions/upload-artifact@v4
+        with: { name: ejemplo, path: dist-estudiantes, include-hidden-files: true }
+  simulador:
+    needs: ejemplo
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: ejemplo, path: ejemplo }
+      - run: |
+          sudo safaridriver --enable
+          node prueba/servir.mjs ejemplo 8081 & sleep 1
+          node prueba/simulador.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos-sim, path: fotos-sim }
