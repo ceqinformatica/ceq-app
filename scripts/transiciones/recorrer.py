@@ -64,17 +64,51 @@ if PARCHE == 'acceso':
     if ir('01-acceso-entrar', r'^Iniciar sesi.n$', ultimo=True): foto('formulario'); ir('02-acceso-volver', r'^Volver$', ultimo=True)
     if ir('03-acceso-crear', r'^Crear cuenta$', ultimo=True): foto('crear'); volver('04-acceso-volver-gesto')
 else:
-    tab('01-tab-inicio-carrera', r'^Mi carrera$'); foto('carrera')
-    if ir('02-abrir-materia', r'^Qu.mica Anal.tica I,'):
-        foto('materia'); ir('03-volver-boton', r'^Volver$', ultimo=True); foto('de-vuelta')
-        if ir('04-abrir-materia-otra-vez', r'^Qu.mica Anal.tica I,'):
-            sh('input swipe 270 900 270 400 300'); time.sleep(1.5); volver('05-volver-desplazada'); foto('de-vuelta-2')
-    tab('06-tab-carrera-mas', r'^M.s$'); foto('mas')
-    tab('07-tab-mas-inicio', r'^Inicio$')
-    tab('08-tab-inicio-firma', r'^Firma$')
-    tab('09-tab-firma-agenda', r'^Agenda$')
-    grabar('10-deslizar', lambda: sh('input swipe 90 600 460 600 %d' % (450 * RITMO))); time.sleep(2); foto('tras-deslizar')
-    grabar('11-deslizar-y-soltar', lambda: sh('input swipe 300 600 260 600 600')); time.sleep(1); foto('final')
+    def casa():
+        """Vuelve hasta ver las pestañas."""
+        for _ in range(5):
+            if buscar(r'^M.s$'): return
+            atras(); time.sleep(2.5)
+        print('NO VOLVIÓ A LAS PESTAÑAS', flush=True); foto('perdida-%d' % len(datos))
+    def ida_y_vuelta(nombre, patron, *hijos, boton=False, ultimo=False):
+        """Abre, saca una foto, hace lo mismo con los de adentro y vuelve."""
+        if not ir(nombre, patron, ultimo=ultimo): return
+        foto(nombre)
+        for h in hijos: h()
+        if boton and ir(nombre + '-vuelta', r'^Volver$', ultimo=True): pass
+        else: volver(nombre + '-vuelta')
+        foto(nombre + '-vuelta')
+    def adentro(*a, **k): return lambda: ida_y_vuelta(*a, **k)
+    pid = lambda: sh('pidof ' + P).strip()
+    primero = pid()
+    ida_y_vuelta('01-perfil', r'^Abrir mi perfil$',
+        adentro('02-perfil-cambiar-plan', r'^Cambiar (carrera|de|plan)', boton=True),
+        adentro('03-perfil-terminos', r'^T.rminos', boton=True),
+        adentro('04-perfil-cerrar-sesion', r'^Cerrar sesi.n'))
+    casa()
+    ida_y_vuelta('05-curie', r'^Preguntale a Curie$', ultimo=True); casa()
+    tab('06-tab-carrera', r'^Mi carrera$')
+    ida_y_vuelta('07-estadisticas', r'^Ver promedio y estad', boton=True); casa()
+    ida_y_vuelta('08-materia', r'^Qu.mica Anal.tica I,', boton=True); casa()
+    tab('09-tab-mas', r'^M.s$'); foto('mas')
+    ida_y_vuelta('10-carnet', r'^Mostrar mi c.digo QR', boton=True); casa()
+    ida_y_vuelta('11-avisos', r'^Avisos$', adentro('12-aviso', r'(?i)^(aviso|abrir|leer|importante|charla|inscrip|nuevo)', boton=True), boton=True); casa()
+    ida_y_vuelta('13-tramites', r'^Tr.mites$', adentro('14-tramite', r'(?i)^(constancia|certificado|inscripci|homolog|solicitud|reincorp)', boton=True), boton=True); casa()
+    ida_y_vuelta('15-tutorias', r'^Tutor.as$', boton=True); casa()
+    ida_y_vuelta('16-hoja-sugerencias', r'^Sugerencias$'); casa()
+    ida_y_vuelta('17-calendario', r'^Calendario'); casa()
+    ida_y_vuelta('18-contactos', r'^Contactos'); casa()
+    tab('19-tab-firma', r'^Firma$'); foto('firma')
+    ida_y_vuelta('20-firma-materia', r'^(Fisicoqu|Qu.mica|Termo|F.sica|C.lculo|Fen.meno|Operac|Balance|Bio|Estad)', boton=True); casa()
+    tab('21-tab-agenda', r'^Agenda$'); foto('agenda')
+    ida_y_vuelta('22-hoja-agenda', r'^(Agregar|Agregar clase|Nueva|Clase|Agregar fecha)', ultimo=True); casa()
+    # Modo oscuro: la misma ida y vuelta.
+    tab('23-tab-inicio', r'^Inicio$')
+    ida_y_vuelta('24-perfil-oscuro', r'^Abrir mi perfil$', lambda: (ir('25-modo-oscuro', r'^Modo oscuro'), time.sleep(2)), boton=True); casa()
+    tab('26-tab-carrera-oscuro', r'^Mi carrera$')
+    ida_y_vuelta('27-materia-oscuro', r'^Qu.mica Anal.tica I,', boton=True); casa()
+    foto('final')
+    print('¿SE COLGÓ?', 'no' if pid() == primero else 'SÍ', primero, pid(), flush=True)
 json.dump(datos, open('salida/datos.json', 'w'), indent=1, ensure_ascii=False)
 open('salida/log.txt', 'w').write(sh('logcat -d -s ReactNativeJS AndroidRuntime'))
 print(open('salida/log.txt').read()[-1500:])
