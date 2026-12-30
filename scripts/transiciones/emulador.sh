@@ -15,4 +15,5 @@ timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" !
 adb shell settings put system show_touches 1
 adb shell settings put global heads_up_notifications_enabled 0
 adb install apk/demo.apk
+if [ "${PARTE:-}" = g ]; then python3 -I scripts/transiciones/gesto.py; exit 0; fi
 wait %1 2>/dev/null; python3 -I scripts/transiciones/recorrer.py; python3 -I scripts/transiciones/medir.py
