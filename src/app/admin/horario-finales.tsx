@@ -22,7 +22,7 @@ import { estadoAviso, TEXTO_AVISO } from '../../lib/aviso-publicacion';
 import { compararFinales, finalesDelPdf } from '../../lib/comparar-pdf';
 import { textoError } from '../../lib/errores';
 import {
-  carreraDelFormato, carreraEscrita, leerFormatoFinales, paraMirarFinales, pedidoParaIA, plantilla, renumerar, revisarFinales, tituloDelFormato,
+  avisoAntesDe, carreraDelFormato, carreraEscrita, leerFormatoFinales, paraMirarFinales, pedidoParaIA, plantilla, renumerar, revisarFinales, tituloDelFormato,
   type DatosFinal, type LecturaFormato, type NombreDesconocido, type Periodo, type RenglonLeido, type RenglonPendiente,
 } from '../../lib/formato-horarios';
 import { clave as claveMateria, detectarCarrera, detectarPlan, isoATexto, leerHorarioFinales, planesDelTexto, textoAIso, textoLlamado, tituloSugerido, type FichaMateria } from '../../lib/horario-finales';
@@ -121,7 +121,8 @@ export default function HorarioFinalesAdmin() {
   const [hojas, setHojas] = useState<{ paginas: PaginaVista[]; total: number } | null>(null);
   const [errorHojas, setErrorHojas] = useState<string | null>(null);
   const [adjuntando, setAdjuntando] = useState(false);
-  const [confirmar, setConfirmar] = useState(false);
+  // Qué se avisó antes del segundo toque.
+  const [confirmar, setConfirmar] = useState<string | null>(null);
 
   useEffect(() => {
     cargarCarreras().then(setCarreras).catch(() => {});
@@ -278,7 +279,7 @@ export default function HorarioFinalesAdmin() {
     setPegado(null);
     setCambios(true);
     setAviso(null);
-    setConfirmar(false);
+    setConfirmar(null);
   };
   const quitarNombre = (n: NombreDesconocido<DatosFinal>) => setFormato((v) => (v ? { ...v, nombres: v.nombres.filter((x) => x !== n) } : v));
   const quitarPendiente = (p: RenglonPendiente<DatosFinal>) => setFormato((v) => (v ? { ...v, pendientes: v.pendientes.filter((x) => x !== p) } : v));
@@ -318,7 +319,7 @@ export default function HorarioFinalesAdmin() {
       setPdf({ bytes, nombre: a.name ?? 'horario.pdf' });
       setHojas(null);
       setTextoPdf(textoDePdfGeneral(bytes));
-      setConfirmar(false);
+      setConfirmar(null);
       setCambios(true);
     } catch (e) {
       setError(textoError(e, 'No se pudo adjuntar el PDF.'));
@@ -425,7 +426,7 @@ export default function HorarioFinalesAdmin() {
   ];
   const sinCompletar = (formato?.pendientes.length ?? 0) + (formato?.nombres.reduce((t, n) => t + n.filas.length, 0) ?? 0);
   // Lo que se confirmó era con lo que faltaba en ese momento.
-  useEffect(() => { setConfirmar(false); }, [sinCompletar, hayPdf]);
+  useEffect(() => { setConfirmar(null); }, [sinCompletar, hayPdf]);
   const distintasDelPdf = faltanDelPdf.length + rarezas.filter((r) => r.id.startsWith('pdf|')).length;
   const totalRevisar = dudosas.length + itemsFormato.length;
   // Nivel de cada materia (del plan elegido; si no, el primero en que aparece), para ordenar por nivel y no alfabéticamente.
@@ -490,8 +491,9 @@ export default function HorarioFinalesAdmin() {
     setError(null);
     setAviso(null);
     if (tipo === 'publicar' && !filas.some((f) => f.materia && !f.deducida)) return setError('No hay fechas con materia confirmada para publicar.');
-    if (tipo === 'publicar' && (!hayPdf || sinCompletar > 0) && !confirmar) return setConfirmar(true);
-    setConfirmar(false);
+    const antes = avisoAntesDe(tipo, { que: 'fechas', publicado: Boolean(horario?.publicado), sinCompletar, hayPdf });
+    if (antes && confirmar !== antes) return setConfirmar(antes);
+    setConfirmar(null);
     setGuardando(tipo);
     try {
       if (tipo === 'ocultar') {
@@ -672,20 +674,12 @@ export default function HorarioFinalesAdmin() {
           ultima
         />
       </Tarjeta>
-      {confirmar ? (
-        <Mensaje
-          texto={[
-            sinCompletar ? `Falta resolver ${sinCompletar}: no se publican. Los llamados pueden quedar mal numerados.` : '',
-            hayPdf ? '' : 'Falta el PDF original: los estudiantes no lo van a poder ver.',
-            'Tocá de nuevo para publicar igual.',
-          ].filter(Boolean).join(' ')}
-        />
-      ) : null}
+      {confirmar ? <Mensaje texto={confirmar} /> : null}
       {!horario?.publicado && (
         <Boton texto={confirmar ? 'Publicar igual' : 'Publicar'} icono="send" onPress={() => accion('publicar')} cargando={guardando === 'publicar'} deshabilitado={Boolean(guardando)} estilo={{ marginBottom: espacio.m }} />
       )}
       <Boton
-        texto={horario?.publicado ? 'Guardar cambios' : 'Guardar borrador'}
+        texto={!horario?.publicado ? 'Guardar borrador' : confirmar ? 'Guardar igual' : 'Guardar cambios'}
         icono="save-outline"
         variante={horario?.publicado ? 'primario' : 'secundario'}
         onPress={() => accion('guardar')}

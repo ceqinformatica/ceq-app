@@ -79,7 +79,29 @@ export interface RenglonPendiente<D> extends RenglonLeido<D> {
 export interface NombreDesconocido<D> {
   escrito: string;
   sugerida: string | null;
+  /** Es parte del nombre de una materia de la malla ("Física" por "Física I"): se pregunta aparte. */
+  incompleto?: boolean;
   filas: RenglonLeido<D>[];
+}
+
+/**
+ * Publicar, o guardar lo que ya está publicado, con algo sin resolver le saca
+ * fechas de la vista a los estudiantes: pide un segundo toque. Devuelve qué
+ * decir antes de ese toque, o null si puede seguir.
+ */
+export function avisoAntesDe(tipo: 'guardar' | 'publicar' | 'ocultar', h: { que: 'fechas' | 'clases'; publicado: boolean; sinCompletar: number; hayPdf: boolean }): string | null {
+  const numeros = h.que === 'fechas' ? ' Los llamados pueden quedar mal numerados.' : '';
+  if (tipo === 'publicar' && (h.sinCompletar > 0 || !h.hayPdf)) {
+    return [
+      h.sinCompletar ? `Falta resolver ${h.sinCompletar}: no se publican.${numeros}` : '',
+      h.hayPdf ? '' : 'Falta el PDF original: los estudiantes no lo van a poder ver.',
+      'Tocá de nuevo para publicar igual.',
+    ].filter(Boolean).join(' ');
+  }
+  if (tipo === 'guardar' && h.publicado && h.sinCompletar > 0) {
+    return `Falta resolver ${h.sinCompletar}: los estudiantes no van a ver esas ${h.que}, aunque hoy las vean.${numeros} Tocá de nuevo para guardar igual.`;
+  }
+  return null;
 }
 
 export interface LecturaFormato<D> {
@@ -252,7 +274,7 @@ function variasFechas(celda: string, periodo: Periodo | null, hoy: Date): string
 }
 
 function leerFecha(celda: string, periodo: Periodo | null, hoy: Date): { fecha: string | null; sinAnio?: boolean; motivo?: string } {
-  const n = normalizar(celda.replace(/\b(\d{1,2})\s*(?:º|°|ro\b)/g, '$1'));
+  const n = normalizar(celda.replace(/\b(\d{1,2})\s*(?:º|°|ro\b)/g, '$1').replace(/[\s.,;]+$/, ''));
   let d: number, m: number, a: number | null;
   let x = /(?:^|\s)(20\d\d)\s?[-/.]\s?(\d{1,2})\s?[-/.]\s?(\d{1,2})(?:$|\s)/.exec(n);
   if (x) [a, m, d] = [Number(x[1]), Number(x[2]), Number(x[3])];
@@ -373,6 +395,13 @@ function esOtraMas(escrito: string, sugerida: string): boolean {
 export function sugerirMateria(escrito: string, lista: Patron[]): string | null {
   const s = parecidaA(escrito, lista);
   return s && !esOtraMas(escrito, s) ? s : null;
+}
+
+/** "Física" cuando la malla tiene "Física I" y "Física II": todas sus palabras están en una materia, pero le falta algo. */
+function esIncompleto(escrito: string, lista: Patron[]): boolean {
+  const w = clave(romanosOcr(escrito)).split(' ').filter(Boolean);
+  if (!w.some((x) => x.length >= 4)) return false;
+  return lista.some((p) => { const suyas = p.clave.split(' '); return suyas.length > w.length && w.every((x) => suyas.includes(x)); });
 }
 
 function parecidaA(escrito: string, lista: Patron[]): string | null {
@@ -551,7 +580,7 @@ function agruparNombres<D>(lista: { escrito: string; fila: RenglonLeido<D> }[], 
   const m = new Map<string, NombreDesconocido<D>>();
   for (const { escrito, fila } of lista) {
     const k = clave(escrito);
-    const g = m.get(k) ?? { escrito, sugerida: sugerirMateria(escrito, materias), filas: [] };
+    const g = m.get(k) ?? { escrito, sugerida: sugerirMateria(escrito, materias), incompleto: esIncompleto(escrito, materias), filas: [] };
     g.filas.push(fila);
     m.set(k, g);
   }

@@ -255,7 +255,7 @@ export function ItemsARevisar({ items, cierra, suave }: { items: ItemARevisar[];
 export function itemsDeNombres<D>(nombres: NombreDesconocido<D>[], op: { onEs: (n: NombreDesconocido<D>, materia: string) => void; onElegir: (n: NombreDesconocido<D>) => void }): ItemARevisar[] {
   const con = nombres.filter((n) => n.sugerida);
   // Lo normal acá son optativas, que no están en la malla: se preguntan juntas.
-  const sin = nombres.filter((n) => !n.sugerida);
+  const sin = nombres.filter((n) => !n.sugerida && !n.incompleto);
   return [
     ...con.map((n): ItemARevisar => ({
       clave: `n-${n.escrito}`,
@@ -264,6 +264,12 @@ export function itemsDeNombres<D>(nombres: NombreDesconocido<D>[], op: { onEs: (
         { texto: 'Sí', lector: `Sí, es ${n.sugerida}`, icono: 'checkmark', onPress: () => op.onEs(n, n.sugerida!) },
         { texto: 'No', lector: `No, "${n.escrito}" es otra`, onPress: () => op.onElegir(n) },
       ],
+    })),
+    // "Física" no es una optativa: es una de la malla a la que le falta el número.
+    ...nombres.filter((n) => !n.sugerida && n.incompleto).map((n): ItemARevisar => ({
+      clave: `n-${n.escrito}`,
+      motivo: `"${n.escrito}" está incompleto. ¿Cuál es?`,
+      acciones: [{ texto: 'Elegir', lector: `Elegir qué materia es "${n.escrito}"`, icono: 'search', onPress: () => op.onElegir(n) }],
     })),
     ...(sin.length ? [{
       clave: 'n-sin-malla',
@@ -321,7 +327,8 @@ export function Avisos({ items, textos, delPdf, numerados }: { items: ItemARevis
 /** Elegir la materia de un nombre que no está en la malla. */
 export function HojaMateria({ escrito, materias, onElegir, onNoVa, onCerrar }: { escrito: string | null; materias: string[]; onElegir: (m: string) => void; /** Sacar los renglones con ese nombre. */ onNoVa: () => void; onCerrar: () => void }) {
   const [busca, setBusca] = useState('');
-  useEffect(() => { if (escrito) setBusca(''); }, [escrito]);
+  // Si lo escrito es el comienzo de alguna ("Física"), arranca con esas a la vista.
+  useEffect(() => { if (escrito) setBusca(materias.some((m) => normalizar(m).includes(normalizar(escrito))) ? escrito : ''); }, [escrito, materias]);
   const opciones = useMemo(() => {
     const q = normalizar(busca);
     return q ? materias.filter((m) => normalizar(m).includes(q)) : materias;

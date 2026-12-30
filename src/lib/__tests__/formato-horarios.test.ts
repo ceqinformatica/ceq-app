@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   carreraDelFormato, carreraEscrita, leerFormatoClases, leerFormatoFinales, leerPeriodo, paraMirarClases, paraMirarFinales, pedidoParaIA, plantilla, renumerar, resumenLectura,
-  revisarClases, revisarFinales, sugerirMateria, tituloDelFormato, type ContextoFormato, type DatosFinal, type RenglonLeido,
+  revisarClases, revisarFinales, sugerirMateria, tituloDelFormato, avisoAntesDe, type ContextoFormato, type DatosFinal, type RenglonLeido,
 } from '../formato-horarios.ts';
 import { clasesDelPdf, compararClases, compararFinales, finalesDelPdf } from '../comparar-pdf.ts';
 import { patrones, type FichaMateria } from '../horario-finales.ts';
@@ -426,4 +426,38 @@ test('un llamado escrito no se renumera aunque otro de la materia sea automátic
   const f = (fecha: string, llamado: number, auto: boolean) => ({ materia: 'Física I', fecha, llamado, auto });
   assert.deepEqual(renumerar([f('2027-02-04', 2, false), f('2027-02-18', 1, true)]).map((x) => x.llamado), [2, 2]);
   assert.deepEqual(renumerar([f('2027-02-04', 3, false), f('2027-02-18', 1, true)])[0].llamado, 3);
+});
+
+test('guardar un horario publicado con renglones sin resolver pide el segundo toque; un borrador no', () => {
+  const h = { que: 'fechas' as const, publicado: true, sinCompletar: 2, hayPdf: true };
+  assert.equal(avisoAntesDe('guardar', h), 'Falta resolver 2: los estudiantes no van a ver esas fechas, aunque hoy las vean. Los llamados pueden quedar mal numerados. Tocá de nuevo para guardar igual.');
+  assert.equal(avisoAntesDe('guardar', { ...h, que: 'clases' }), 'Falta resolver 2: los estudiantes no van a ver esas clases, aunque hoy las vean. Tocá de nuevo para guardar igual.');
+  assert.equal(avisoAntesDe('guardar', { ...h, publicado: false }), null, 'borrador');
+  assert.equal(avisoAntesDe('guardar', { ...h, sinCompletar: 0, hayPdf: false }), null, 'nada sin resolver');
+  assert.equal(avisoAntesDe('ocultar', h), null);
+  assert.match(avisoAntesDe('publicar', { ...h, publicado: false })!, /Falta resolver 2: no se publican.*publicar igual/);
+  assert.match(avisoAntesDe('publicar', { ...h, publicado: false, sinCompletar: 0, hayPdf: false })!, /^Falta el PDF original/);
+  assert.equal(avisoAntesDe('publicar', { ...h, publicado: false, sinCompletar: 0 }), null);
+});
+
+test('un nombre a medias de la malla se pregunta aparte de las optativas', () => {
+  const L = leerFormatoFinales(`PORTAL FCQ - FINALES - V1
+Carrera: Ingeniería Química
+Período: Segundo semestre 2026
+materia | llamado | fecha | hora | aula | planes | opuesto
+Física | 1 | 25/11/2026 | 08:00 | - | 2018 | no
+Termodinámica | 1 | 26/11/2026 | 08:00 | - | 2018 | no
+Fotografía Aérea | 1 | 27/11/2026 | 08:00 | - | 2018 | no
+FIN`, CTX);
+  assert.deepEqual(L.nombres.map((n) => [n.escrito, n.sugerida, n.incompleto]), [['Física', null, true], ['Termodinámica', null, true], ['Fotografía Aérea', null, false]]);
+});
+
+test('una fecha con punto al final se lee igual', () => {
+  const fechaDe = (f: string) => leerFormatoFinales(`PORTAL FCQ - FINALES - V1
+Carrera: Ingeniería Química
+Período: Segundo semestre 2026
+materia | llamado | fecha | hora | aula | planes | opuesto
+Química General | 1 | ${f} | 08:00 | - | 2018 | no
+FIN`, CTX).filas[0]?.datos.fecha;
+  for (const f of ['25/11/2026.', '25/11/2026 .', '25/11/2026,', '25/11.', '25 de nov.']) assert.equal(fechaDe(f), '2026-11-25', f);
 });
