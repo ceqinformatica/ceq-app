@@ -1,0 +1,42 @@
+name: Prueba de la web
+on:
+  push:
+    branches: [claude/prueba-web]
+permissions:
+  contents: read
+concurrency: { group: prueba-web, cancel-in-progress: true }
+jobs:
+  webkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Base local en paralelo con lo demás
+        run: |
+          (supabase start -x studio,imgproxy,vector,logflare,edge-runtime,postgres-meta > base.txt 2>&1; echo "salida $?" >> base.txt) &
+          npm ci
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1 && npx playwright install --with-deps webkit
+          cd -; wait; tail -40 base.txt; grep -q 'salida 0' base.txt
+          supabase status -o env | tee -a "$GITHUB_ENV" | cut -d= -f1
+      - name: Armar
+        run: |
+          export EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY="$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"
+          npm run web:estudiantes
+          ls -la dist-estudiantes; ls -laR dist-estudiantes/_expo | head -40; cat dist-estudiantes/index.html; head -c 1500 dist-estudiantes/sw.js; du -sh dist-estudiantes
+      - name: Probar
+        run: |
+          node prueba/servir.mjs dist-estudiantes 8080 & sleep 1
+          ln -s /tmp/pw/node_modules prueba/node_modules
+          eval "$(supabase status -o env)"; export API_URL SERVICE_ROLE_KEY
+          node prueba/cuentas.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos
+          path: |
+            fotos
+            base.txt

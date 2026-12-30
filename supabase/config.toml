@@ -1,3 +1,16 @@
+project_id = "ceq"
+[auth]
+site_url = "http://localhost:8080"
+additional_redirect_urls = ["http://localhost:8080/**"]
+[auth.email]
+enable_confirmations = true
+max_frequency = "1s"
+[auth.rate_limit]
+email_sent = 100
+[db.seed]
+sql_paths = ["./seed_fcq.sql"]
+[analytics]
+enabled = false
 # Solo para la consola de Supabase (supabase functions deploy).
 # La función del correo de invitación la llama la base sin sesión, así que no
 # verifica JWT; se protege con el secreto compartido x-ceq-secreto.
