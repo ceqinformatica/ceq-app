@@ -309,9 +309,9 @@ test('cada forma de los verbos que son señal suma su tema', () => {
     ['X tres veces', ['aplazo', 'aplaces', 'aplazaron', 'bocharon', 'me bochan', 'bochazos', 'reprobas', 'repruebo', 'desaprobe', 'desaprueban'], /reprobado tres veces/],
     ['X mi nota', ['reclamo', 'reclamarle', 'reclamos de', 'apelar', 'apelo', 'apelacion de', 'impugnar', 'impugno'], /revisión de exámenes/],
     ['puedo X un parcial', ['recuperar', 'recuperame', 'recuperarlo', 'reponer'], /examen de regularización/],
-    ['X mi promedio', ['renuncio a', 'renunciaste a', 'mejoro', 'mejorame', 'mejorar'], /renunciar por escrito/],
+    ['X mi promedio', ['renuncio a', 'renunciar a', 'mejoro', 'mejorame', 'mejorar'], /renunciar por escrito/],
     ['cuando X las notas del parcial', ['entregaran', 'entreguen', 'entregan'], /plazo máximo de entrega/],
-    ['X en una materia', ['me matricule', 'matriculado', 'matriculandome', 'matricularon', 'anotandome', 'inscribite'], /matriculación/],
+    ['X en una materia', ['me matricule', 'matriculandome', 'quiero matricularme', 'anotandome', 'inscribite'], /matriculación/],
     ['X una materia', ['homologaron', 'homologue', 'homologame'], /homologación/],
     ['X la falta a clase', ['justifique', 'justificativo de', 'justificaste'], /formulario de justificación/],
   ];
@@ -324,4 +324,43 @@ test('un reclamo que no dice por qué es por un examen, y ninguna forma de lo de
     assert.deepEqual(temasDe(`${f} por un profe y falte al parcial`), [], f);
   // Cambiar de quién se habla sería peor que dejarlo mal escrito.
   assert.equal(corregirPregunta('me reproba siempre el profe').cambio, false);
+});
+
+test('lo que hace otro no es lo que pregunta la persona', () => {
+  for (const p of ['anotaron mal mi asistencia', 'me anotaron ausente en el lab', 'no me anotaron en la lista del laboratorio', 'la profe anota mal la asistencia', 'el profe me anoto ausente', 'no anotaron mi nota en la planilla', 'el profe no anoto mi nota', 'mi hermana es alumna matriculada', 'agregaron otra materia al plan'])
+    assert.doesNotMatch(temasDe(p).join(), /matriculación|agregar materias/, p);
+  for (const p of ['recuperaron la clase antes del parcial', 'recuperamos clases el sabado hay parcial', 'entregue en blanco el parcial que nota me ponen', 'si alguien entrega en blanco el parcial que nota lleva']) assert.deepEqual(temasDe(p), [], p);
+});
+
+test('reclamar es por un examen aunque diga cómo, y no si dice que reclama otra cosa', () => {
+  for (const p of ['como reclamo un aplazo', 'quiero hacer un reclamo urgente', 'se puede reclamar por mail', 'reclamo por escrito', 'che como reclamo', 'necesito reclamar algo', 'puedo reclamar por algo mal sumado', 'vale la pena reclamar un 2']) assert.match(temasDe(p).join(), /revisión de exámenes/, p);
+  for (const p of ['reclamo por la heladera rota', 'quiero reclamar que no hay agua', 'la comida es fea donde reclamo', 'apelo a su comprension']) assert.deepEqual(temasDe(p), [], p);
+});
+
+test('preguntas de estudiantes por tema: casi todas dan el suyo, y las ajenas no', () => {
+  const temas: Record<string, RegExp> = {
+    revis: /revisión de exámenes/, insc: /inscripción a exámenes/, matri: /matriculación, inscripción/, regul: /examen de regularización/, entre: /plazo máximo de entrega/,
+    prom: /aumentar el promedio/, repro: /reprobado tres veces/, escala: /rendimiento mínimo/, homo: /homologación/, agre: /agregar materias/, just: /justificar una ausencia|asistir como/, falta: /inasistencia/,
+  };
+  const lineas = readFileSync(new URL('curie-temas.txt', import.meta.url), 'utf8').split('\n').filter((l) => l && !l.startsWith('#'));
+  const mal = lineas.filter((l) => {
+    const [clave, p] = l.split('|'), no = clave.startsWith('-'), cual = clave.replace('-', ''), t = temasDe(corregirPregunta(p).texto);
+    return cual === 'deli' ? (t.length > 0) !== no : temas[cual].test(t.join('|')) === no;
+  });
+  assert.equal(lineas.length, 236);
+  assert.ok(mal.length <= 11, mal.join('\n'));
+  // Lo delicado no tiene margen.
+  assert.deepEqual(mal.filter((l) => l.startsWith('deli')), []);
+});
+
+test('una palabra repetida muchas veces no traba la pantalla', () => {
+  const t = performance.now();
+  for (const w of ['apela', 'reclama', 'reclame', 'anotame', 'recuperar']) temasDe(`${w} `.repeat(80).slice(0, 500));
+  assert.ok(performance.now() - t < 500);
+});
+
+test('"mañana" mal escrita y lo que se dice en jopara', () => {
+  assert.equal(bien('mañna rindo y estoy enfermo'), 'mañana rindo y estoy enfermo');
+  assert.equal(bien('hay clases mñana'), 'hay clases mañana');
+  assert.equal(bien('jaha a rendir'), 'jaha a rendir');
 });
