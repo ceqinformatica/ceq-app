@@ -1,16 +1,16 @@
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { BackHandler, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNotificacionesBloqueadas } from '../components/aviso-permiso';
-import { CalendarioFinales, ListaFinales, PlanDeFinales, type ExamenDelPlan, type ManejoDeFinales } from '../components/elegir-finales';
+import { CalendarioFinales, ListaFinales, type ManejoDeFinales } from '../components/elegir-finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
-import { agregarFinalesAAgenda, anotarEnAgenda, cargarMisFinales, estaEnAgenda, repartir, urlPdfHorario, type FinalOficial } from '../datos/finales-oficiales';
+import { agregarFinalesAAgenda, anotarEnAgenda, cargarMisFinales, estaEnAgenda, urlPdfHorario, type FinalOficial } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
 import { abrirArchivoPdf } from '../lib/abrir-pdf';
-import { armarPlan, claveFinal, otrosExamenes, sinRepetir, textoAgregados, textoBotonAgregar, textoCuandoAvisa, textoDelRecordatorio, yaPaso } from '../lib/elegir-finales';
+import { claveFinal, juntarAulas, otrosExamenes, textoCuandoAvisa, textoDelRecordatorio, yaPaso } from '../lib/elegir-finales';
 import { textoError } from '../lib/errores';
 import { textoLlamado } from '../lib/horario-finales';
 import { pedirPermisoAlActivar } from '../lib/notificaciones';
@@ -19,9 +19,9 @@ import { colores, espacio, fondos, radio, sombras } from '../tema';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/agenda'));
 
 /**
- * Fechas de finales que publicó el CEQ, con las materias que te faltan primero.
- * Se eligen de a uno los que vas a rendir, en la lista o en el calendario, y se
- * ve cuántos días hay entre uno y otro antes de agregarlos a la agenda.
+ * Fechas de finales que publicó el CEQ. Entra directo al calendario con tus
+ * materias: tocás un día, marcás lo que vas a rendir y lo guardás en tu agenda.
+ * La lista (tus materias o toda la carrera) está un paso más adentro.
  */
 export default function FechasDeFinales() {
   useTema();
@@ -32,14 +32,16 @@ export default function FechasDeFinales() {
     { cache: perfil?.carrera_id ? `finales-oficiales:${perfil.carrera_id}` : null },
   );
   const [ver, setVer] = useState<'mias' | 'todas'>('mias');
-  const [vista, setVista] = useState<'lista' | 'calendario'>('lista');
+  const [enLista, setEnLista] = useState(false);
   const [diaAbierto, setDiaAbierto] = useState<string | null>(null);
   const [elegidos, setElegidos] = useState<ReadonlySet<string>>(new Set());
   const [agregando, setAgregando] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
 
-  const tuyas = useMemo(() => (datos?.fechas ?? []).filter((f) => f.tuya), [datos]);
-  const lista = useMemo(() => (ver === 'mias' ? tuyas : datos?.fechas ?? []), [ver, tuyas, datos]);
+  // Lo que ya pasó no se puede elegir: no se muestra.
+  const fechas = useMemo(() => juntarAulas((datos?.fechas ?? []).filter((f) => !yaPaso(f))), [datos]);
+  const tuyas = useMemo(() => fechas.filter((f) => f.tuya), [fechas]);
+  const lista = ver === 'mias' ? tuyas : fechas;
   const porLlamado = useMemo(() => {
     const grupos = new Map<number, FinalOficial[]>();
     for (const f of lista) grupos.set(f.llamado, [...(grupos.get(f.llamado) ?? []), f]);
@@ -48,7 +50,7 @@ export default function FechasDeFinales() {
   const horario = datos?.horarios[0];
 
   const enAgenda = useCallback((f: FinalOficial) => Boolean(datos && estaEnAgenda(f, datos.enAgenda)), [datos]);
-  const elegible = useCallback((f: FinalOficial) => f.tuya && !f.sinLlamados && !yaPaso(f) && !enAgenda(f), [enAgenda]);
+  const elegible = useCallback((f: FinalOficial) => f.tuya && !f.sinLlamados && !enAgenda(f), [enAgenda]);
   const alternar = useCallback((f: FinalOficial) => {
     setAviso(null);
     setElegidos((antes) => {
@@ -60,26 +62,14 @@ export default function FechasDeFinales() {
   const manejo = useMemo<ManejoDeFinales>(() => ({
     elegible,
     alternar,
-    paso: (f) => yaPaso(f),
     estado: (f) => (enAgenda(f) ? 'en_agenda' : elegible(f) && elegidos.has(claveFinal(f)) ? 'elegido' : 'libre'),
   }), [elegible, alternar, enAgenda, elegidos]);
-  const porElegir = tuyas.filter(elegible);
-  const porAgregar = sinRepetir(porElegir.filter((f) => elegidos.has(claveFinal(f))));
-  const { nuevos, cambiados } = repartir(porAgregar, datos?.enAgenda ?? new Set());
-  const textoBoton = textoBotonAgregar(nuevos.length, cambiados.length);
-  // El plan suma todo lo que ya está en la agenda, también de otra carrera o cargado a mano. Lo guardado por una versión vieja no trae `examenes`.
-  // La fecha vieja que se va a corregir no cuenta: en su lugar va la nueva.
-  const seCorrigen = new Set(cambiados.map((c) => c.id));
-  const examenes = (datos?.examenes ?? []).filter((e) => !seCorrigen.has(e.id));
+  const porAgregar = tuyas.filter((f) => manejo.estado(f) === 'elegido');
+  const textoBoton = `Guardar ${porAgregar.length === 1 ? '1 final' : `${porAgregar.length} finales`}`;
+  // También son días en que rendís los exámenes de la otra carrera y los cargados a mano. Una fecha que el CEQ ya cambió
+  // no se marca: ese día no hay final. Lo guardado por una versión vieja no trae `examenes`.
   const cambiaron = new Set(tuyas.map((f) => f.cambio?.id));
-  const plan = armarPlan<ExamenDelPlan>([
-    ...tuyas.filter((f) => !yaPaso(f) && manejo.estado(f) !== 'libre').map((f) => ({ materia: f.materia, llamado: f.llamado, fecha: f.fecha, hora: f.hora, agendado: enAgenda(f) })),
-    ...otrosExamenes(examenes, tuyas).map((e) => ({
-      materia: e.titulo, llamado: 0, fecha: e.fecha, hora: e.hora, agendado: true, nota: cambiaron.has(e.id) ? 'Cambió la fecha' : e.titulo.includes(e.materia ?? e.titulo) ? null : e.materia,
-    })),
-  ]);
-  const otros = otrosExamenes(examenes, lista);
-  const porRendir = tuyas.filter((f) => !yaPaso(f) && !f.sinLlamados);
+  const otros = otrosExamenes((datos?.examenes ?? []).filter((e) => !cambiaron.has(e.id)), tuyas);
 
   // Sin el permiso del celular no se promete el aviso, como en Inicio.
   const celularBloquea = useNotificacionesBloqueadas();
@@ -98,10 +88,10 @@ export default function FechasDeFinales() {
       const apagados = perfil?.notif_recordatorios === false;
       const permiso = apagados ? null : await pedirPermisoAlActivar().catch(() => 'error' as const);
       const recordatorio = textoDelRecordatorio(celularBloquea || permiso === 'sin_permiso', apagados, textoCuandoAvisa(guardado.nuevos, guardado.cambiados));
-      setAviso({ tipo: 'exito', texto: `${textoAgregados(guardado.nuevos, guardado.cambiados)} ${recordatorio}` });
+      setAviso({ tipo: 'exito', texto: `Listo: ${porAgregar.length === 1 ? 'tu final quedó' : 'tus finales quedaron'} en tu agenda. ${recordatorio}` });
       void recargar();
     } catch (e) {
-      setAviso({ tipo: 'error', texto: textoError(e, 'No se pudieron agregar.') });
+      setAviso({ tipo: 'error', texto: textoError(e, 'No se pudieron guardar.') });
     } finally {
       ocupado.current = false;
       setAgregando(false);
@@ -114,6 +104,13 @@ export default function FechasDeFinales() {
     return () => clearTimeout(t);
   }, [aviso]);
   const { bottom } = useSafeAreaInsets();
+
+  // Desde la lista, atrás vuelve al calendario (también el botón del celular).
+  useFocusEffect(useCallback(() => {
+    if (!enLista) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setEnLista(false); return true; });
+    return () => sub.remove();
+  }, [enLista]));
 
   const [abriendoPdf, setAbriendoPdf] = useState(false);
   const abrirPdf = async () => {
@@ -133,11 +130,11 @@ export default function FechasDeFinales() {
   return (
     <View style={{ flex: 1 }}>
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
-      <BarraSuperior titulo="Fechas de finales" onVolver={volver} />
+      <BarraSuperior titulo={enLista ? 'Lista de finales' : 'Fechas de finales'} onVolver={enLista ? () => setEnLista(false) : volver} />
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
       {cargando && !datos ? (
         <Cargando />
-      ) : !datos?.fechas.length ? (
+      ) : !fechas.length ? (
         <EstadoVacio
           icono="school-outline"
           titulo={error ? 'No pudimos cargar las fechas' : 'Todavía no hay fechas por materia'}
@@ -146,57 +143,35 @@ export default function FechasDeFinales() {
         />
       ) : (
         <>
-          {horario && (
-            <Tarjeta variante="celeste">
-              <Text style={s.filaTitulo}>{horario.titulo}</Text>
-              <Text style={[s.filaDetalle, { marginTop: 2 }]}>
-                Publicado por el CEQ. Las fechas pueden cambiar: ante cualquier duda, mirá el PDF oficial.
-              </Text>
-              {horario.pdf_path ? <Boton texto="Ver PDF oficial" icono="document-text-outline" variante="secundario" compacto cargando={abriendoPdf} onPress={abrirPdf} estilo={{ marginTop: espacio.m, alignSelf: 'flex-start' }} /> : null}
-            </Tarjeta>
-          )}
-
-          <Segmentado
-            opciones={[{ valor: 'mias', texto: `Mis materias (${new Set(tuyas.map((f) => f.materia)).size})` }, { valor: 'todas', texto: 'Toda la carrera' }]}
-            valor={ver}
-            onCambio={setVer}
-          />
-          {lista.length > 0 && (
-            <Segmentado
-              opciones={[{ valor: 'lista', texto: 'Lista' }, { valor: 'calendario', texto: 'Calendario' }]}
-              valor={vista}
-              onCambio={setVista}
-            />
-          )}
-
-          {ver === 'mias' && porRendir.length > 0 && porRendir.every(enAgenda) ? (
-            <Mensaje tipo="exito" texto="Todos tus finales ya están en tu agenda." />
-          ) : lista.length > 0 && (vista === 'calendario' || porElegir.length > 0) ? (
-            <Text style={s.filaDetalle}>
-              {vista === 'lista' ? (ver === 'mias' ? 'Tocá los finales que vas a rendir.' : 'Tocá los finales de tus materias que vas a rendir.') : porElegir.length ? 'Tocá una fecha para elegir. Las que vas a rendir se ven más fuertes.' : 'Tocá una fecha para ver sus finales. Las que vas a rendir se ven más fuertes.'}
-            </Text>
-          ) : null}
-
-          {ver === 'mias' && !tuyas.length ? (
+          {enLista ? (
+            <>
+              <Segmentado opciones={[{ valor: 'mias', texto: 'Mis materias' }, { valor: 'todas', texto: 'Toda la carrera' }]} valor={ver} onCambio={setVer} />
+              {!lista.length && <Text style={s.filaDetalle}>No hay finales de tus materias.</Text>}
+              {porLlamado.map(([llamado, filas]) => (
+                <View key={llamado}>
+                  <Seccion>{textoLlamado(llamado)}</Seccion>
+                  <ListaFinales finales={filas} manejo={manejo} />
+                </View>
+              ))}
+            </>
+          ) : tuyas.length ? (
+            <>
+              <Text style={s.filaDetalle}>Tocá un día para elegir. En azul, los que vas a rendir.</Text>
+              <CalendarioFinales finales={tuyas} otros={otros} manejo={manejo} abierto={diaAbierto} onAbrir={setDiaAbierto} />
+              <Boton texto="Ver en lista" variante="suave" onPress={() => setEnLista(true)} />
+            </>
+          ) : (
             <Tarjeta>
               <EstadoVacio
                 icono="checkmark-done-outline"
                 titulo="No hay finales de tus materias"
                 texto="Mostramos las materias que estás cursando o que firmaste y te falta aprobar. Marcalas en Mi carrera, o mirá toda la carrera."
-                accion={{ texto: 'Ver toda la carrera', onPress: () => setVer('todas') }}
+                accion={{ texto: 'Ver toda la carrera', onPress: () => { setVer('todas'); setEnLista(true); } }}
               />
             </Tarjeta>
-          ) : vista === 'calendario' ? (
-            <CalendarioFinales finales={lista} otros={otros} manejo={manejo} abierto={diaAbierto} onAbrir={setDiaAbierto} />
-          ) : (
-            porLlamado.map(([llamado, filas]) => (
-              <View key={llamado}>
-                <Seccion>{textoLlamado(llamado)}</Seccion>
-                <ListaFinales finales={filas} manejo={manejo} />
-              </View>
-            ))
           )}
-          <PlanDeFinales plan={plan} />
+          {horario?.pdf_path ? <Boton texto="Ver PDF oficial" variante="fantasma" cargando={abriendoPdf} onPress={abrirPdf} /> : null}
+          <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.m }]}>Las fechas pueden cambiar.</Text>
           {porAgregar.length > 0 && <View style={{ height: 64 }} />}
         </>
       )}
@@ -207,7 +182,7 @@ export default function FechasDeFinales() {
         <View style={{ width: '100%', maxWidth: 420 }}>
           {aviso && <View style={{ borderRadius: radio.l, borderWidth: 1, borderColor: colores.lineaSuave, backgroundColor: fondos.superficieBlanca, marginBottom: porAgregar.length ? espacio.s : 0, ...sombras.fuerte }}><Mensaje tipo={aviso.tipo} texto={aviso.texto} /></View>}
           {porAgregar.length > 0 && (
-            <Boton texto={textoBoton} etiquetaLector={`${textoBoton} ${cambiados.length ? 'en' : 'a'} mi agenda`} icono="calendar" onPress={agregar} cargando={agregando} estilo={{ marginTop: 0, minHeight: 54, ...sombras.fuerte }} />
+            <Boton texto={textoBoton} etiquetaLector={`${textoBoton} en mi agenda`} onPress={agregar} cargando={agregando} estilo={{ marginTop: 0, minHeight: 54, ...sombras.fuerte }} />
           )}
         </View>
       </View>

@@ -12,7 +12,7 @@ import { sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio } fr
 import { textoError } from '../lib/errores';
 import { avisosDeFinales, clavesDeAviso, cuantosLlamados } from '../lib/finales-publicados';
 import { espacio } from '../tema';
-import { Boton, Mensaje, s, Seccion, Tarjeta } from './ui';
+import { Boton, BotonIcono, Mensaje, s, Seccion, Tarjeta } from './ui';
 
 /** Avisos que dijiste "Ahora no", guardados en el celular por cuenta (sin crecer para siempre). */
 function useAvisosOcultos(uid: string | undefined) {
@@ -120,11 +120,19 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
             const llamados = cuantosLlamados(a);
             return (
               <View key={a.materiaId} style={[{ paddingVertical: espacio.m }, i < avisos.length - 1 && s.filaLinea]}>
-                <Text style={s.filaTitulo}>{a.cambio ? 'Cambió la fecha de tu final' : 'Salieron las fechas de final'} de {a.materia}</Text>
-                <Text style={s.filaDetalle}>
-                  {a.cambio ? sinRepetir(a.fechas).map((f) => (f.cambio ? textoDelCambio(f, f.cambio) : null)).filter(Boolean).join('\n')
-                    : llamados === 1 ? `Un llamado: el ${rango(a.primera, a.primera)}.` : `${llamados} llamados. El primero es el ${rango(a.primera, a.primera)}.`}
-                </Text>
+                {a.cambio ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: espacio.s }}>
+                    <Text style={[s.filaTitulo, { flex: 1 }]}>{textoDelCambio(a.materia, sinRepetir(a.fechas))}</Text>
+                    <BotonIcono icono="close" plano tamano={20} etiqueta={`Cerrar el aviso de ${a.materia}`} deshabilitado={agregando != null} onPress={() => ocultar(clavesDeAviso(a))} />
+                  </View>
+                ) : (
+                  <>
+                    <Text style={s.filaTitulo} numberOfLines={2}>Salieron las fechas de final de {a.materia}</Text>
+                    <Text style={s.filaDetalle}>
+                      {llamados === 1 ? `Un llamado: el ${rango(a.primera, a.primera)}.` : `${llamados} llamados. El primero es el ${rango(a.primera, a.primera)}.`}
+                    </Text>
+                  </>
+                )}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.s }}>
                   {/* Un cambio se corrige con un toque si cada fecha vieja tiene una sola nueva. */}
                   {sinRepetir(a.fechas).length === (a.cambio ? new Set(a.fechas.map((f) => f.cambio?.id)).size : 1) ? (
@@ -140,7 +148,7 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
                     // Con varias fechas se elige cuál rendir, viendo cómo queda con los otros finales.
                     <Boton texto="Elegir cuál rendir" icono="calendar" compacto deshabilitado={agregando != null} onPress={() => router.push('/finales-fechas')} />
                   )}
-                  <Boton texto="Ahora no" variante="secundario" compacto deshabilitado={agregando != null} onPress={() => ocultar(clavesDeAviso(a))} />
+                  {!a.cambio && <Boton texto="Ahora no" variante="secundario" compacto deshabilitado={agregando != null} onPress={() => ocultar(clavesDeAviso(a))} />}
                 </View>
               </View>
             );

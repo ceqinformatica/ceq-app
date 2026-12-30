@@ -332,7 +332,7 @@ export function anotarEnAgenda(d: MisFinales, lista: FinalOficial[]): MisFinales
 }
 
 /** Qué se agrega y qué ya estaba con otra fecha. Una fecha de la agenda se cambia una sola vez: si eligió dos mesas del llamado, la otra se agrega. */
-export function repartir(lista: FinalOficial[], enAgenda: Set<string>): { nuevos: FinalOficial[]; cambiados: { f: FinalOficial; id: string }[] } {
+function repartir(lista: FinalOficial[], enAgenda: Set<string>): { nuevos: FinalOficial[]; cambiados: { f: FinalOficial; id: string }[] } {
   const nuevos: FinalOficial[] = [];
   const cambiados: { f: FinalOficial; id: string }[] = [];
   // La misma mesa en dos aulas (o en dos horarios publicados) es una sola fecha en la agenda.

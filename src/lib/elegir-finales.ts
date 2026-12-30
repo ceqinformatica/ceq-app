@@ -1,6 +1,5 @@
 /**
- * Fechas de finales: elegir cuáles rendir y ver cómo quedan repartidos en el
- * calendario. Sin dependencias de React ni de Supabase, para probarlo con
+ * Fechas de finales: elegir cuáles rendir y verlos en el calendario. Sin dependencias de React ni de Supabase, para probarlo con
  * node --test. Las fechas son días (AAAA-MM-DD) en hora de Paraguay.
  */
 import { diasEntre, rango, tituloMes } from './calendario.ts';
@@ -70,35 +69,32 @@ export function cambiosDeFecha(publicadas: readonly FechaElegible[], agenda: rea
 }
 
 const cuandoEs = (f: Pick<FechaElegible, 'fecha' | 'hora'>) => `${rango(f.fecha, f.fecha)}${f.hora ? ` a las ${f.hora.slice(0, 5)}` : ''}`;
-/** "En tu agenda está el 14 dic a las 08:00." */
-export const textoFechaVieja = (vieja: Pick<FechaElegible, 'fecha' | 'hora'>): string => `En tu agenda está el ${cuandoEs(vieja)}.`;
-/** "1.er llamado: en tu agenda está el 14 dic a las 08:00 y ahora es el 12 dic a las 08:00." */
-export const textoDelCambio = (f: FechaElegible, vieja: Pick<FechaElegible, 'fecha' | 'hora'>): string =>
-  `${textoLlamado(f.llamado)}: en tu agenda está el ${cuandoEs(vieja)} y ahora es el ${cuandoEs(f)}${f.hora ? '' : ', con la hora a confirmar'}.`;
+/** "Cambió la fecha: antes era el 14 dic a las 08:00." */
+export const textoFechaVieja = (vieja: Pick<FechaElegible, 'fecha' | 'hora'>): string => `Cambió la fecha: antes era el ${cuandoEs(vieja)}.`;
+/** "Cambió la fecha de tu final de Física II: ahora es el 12 dic a las 08:00." Con varios llamados, todas las fechas nuevas. */
+export function textoDelCambio(materia: string, nuevas: readonly Pick<FechaElegible, 'fecha' | 'hora'>[]): string {
+  const cuales = nuevas.map((f) => `el ${cuandoEs(f)}`);
+  if (cuales.length === 1) return `Cambió la fecha de tu final de ${materia}: ahora es ${cuales[0]}.`;
+  return `Cambiaron las fechas de tus finales de ${materia}: ahora son ${cuales.slice(0, -1).join(', ')} y ${cuales.at(-1)}.`;
+}
 
 /** Los exámenes de la agenda que no son ninguno de esos finales y todavía no pasaron. */
 export function otrosExamenes(agenda: readonly ExamenAgendado[], finales: readonly FechaElegible[], ahora: Date = new Date()): ExamenAgendado[] {
   return agenda.filter((e) => !yaPaso(e, ahora) && !finales.some((f) => tituloEnAgenda(f) === e.titulo && mismoMomento(e, f)));
 }
 
-/** "Agregar 2 finales", "Cambiar 1 fecha" o "Agregar 2 y cambiar 1". */
-export function textoBotonAgregar(nuevos: number, cambios: number): string {
-  if (!cambios) return `Agregar ${nuevos === 1 ? '1 final' : `${nuevos} finales`}`;
-  return nuevos ? `Agregar ${nuevos} y cambiar ${cambios}` : `Cambiar ${cambios === 1 ? '1 fecha' : `${cambios} fechas`}`;
-}
-
-/** Lo que se dice después de guardar. */
-export function textoAgregados(nuevos: number, cambios: number): string {
-  const n = `agregamos ${nuevos === 1 ? '1 final' : `${nuevos} finales`} a tu agenda`;
-  const c = `cambiamos ${cambios === 1 ? '1 fecha' : `${cambios} fechas`}`;
-  return `Listo: ${!cambios ? n : nuevos ? `${n} y ${c}` : `${c} en tu agenda`}.`;
-}
-
 /** Cuándo llega el aviso: los nuevos, un día antes; a los que solo se les cambió la fecha no se les toca el recordatorio. */
 export function textoCuandoAvisa(nuevos: number, cambios: number): string {
   if (!nuevos) return 'El recordatorio queda como lo tenías.';
-  if (cambios) return `Te avisamos un día antes ${nuevos === 1 ? 'del nuevo' : 'de los nuevos'}; en ${cambios === 1 ? 'el otro' : 'los otros'}, el recordatorio queda como lo tenías.`;
-  return nuevos === 1 ? 'Te avisamos un día antes.' : 'Te avisamos un día antes de cada uno.';
+  return cambios ? 'Te avisamos un día antes de los que agregaste.' : `Te avisamos un día antes${nuevos === 1 ? '' : ' de cada uno'}.`;
+}
+
+/** Una fila por final: la misma mesa en dos aulas va en una sola, con las dos. */
+export function juntarAulas<T extends FechaElegible & { aula: string | null }>(lista: readonly T[]): T[] {
+  return sinRepetir(lista).map((f) => {
+    const aulas = [...new Set(lista.filter((x) => x.aula && claveFinal(x) === claveFinal(f)).map((x) => x.aula))];
+    return { ...f, aula: aulas.length ? aulas.join(' y ') : null };
+  });
 }
 
 /** Ya pasó (hora de Paraguay). Sin hora publicada, vale hasta que termina el día. */
@@ -106,27 +102,6 @@ export function yaPaso(f: Pick<FechaElegible, 'fecha' | 'hora'>, ahora: Date = n
   const [a, m, d] = f.fecha.split('-').map(Number);
   const [h, min] = (f.hora ?? '24:00').split(':').map(Number);
   return Date.UTC(a, m - 1, d, h + 3, min) <= ahora.getTime();
-}
-
-export interface PasoDelPlan<T> {
-  clave: string;
-  final: T;
-  /** Días desde el final anterior del plan; null en el primero. */
-  dias: number | null;
-}
-
-/** Los exámenes del plan (finales elegidos y todo lo que ya está en la agenda), por fecha y con los días entre uno y el siguiente. */
-export function armarPlan<T extends FechaElegible>(finales: readonly T[]): PasoDelPlan<T>[] {
-  const orden = sinRepetir(finales).sort((a, b) => a.fecha.localeCompare(b.fecha) || horaDe(a).localeCompare(horaDe(b)) || a.materia.localeCompare(b.materia, 'es') || a.llamado - b.llamado);
-  return orden.map((f, i) => ({ clave: claveFinal(f), final: f, dias: i ? diasEntre(orden[i - 1].fecha, f.fecha) : null }));
-}
-
-/** "El mismo día", "Al día siguiente", "5 días después". */
-export const textoSeparacion = (dias: number): string => (dias === 0 ? 'El mismo día' : dias === 1 ? 'Al día siguiente' : `${dias} días después`);
-
-/** Los días en que el plan tiene dos finales o más. */
-export function diasRepetidos<T extends FechaElegible>(plan: readonly PasoDelPlan<T>[]): string[] {
-  return [...new Set(plan.filter((p) => p.dias === 0).map((p) => p.final.fecha))];
 }
 
 export type EstadoDelFinal = 'elegido' | 'en_agenda' | 'libre';
@@ -151,11 +126,6 @@ export function mesesConFinales(fechas: readonly Pick<FechaElegible, 'fecha'>[])
   });
 }
 
-const PRIMERO: EstadoDelFinal[] = ['elegido', 'en_agenda', 'libre'];
-
-/** Los estados de los finales de un día, primero los tuyos: es lo que dibuja la celda. */
-export const marcasDelDia = (estados: readonly EstadoDelFinal[]): EstadoDelFinal[] => [...estados].sort((a, b) => PRIMERO.indexOf(a) - PRIMERO.indexOf(b));
-
 const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -165,16 +135,12 @@ export function diaCompleto(fecha: string): string {
   return `${DIAS_SEMANA[new Date(`${fecha}T00:00:00Z`).getUTCDay()]} ${d} de ${MESES[m - 1]}`;
 }
 
-/** Lo que lee el lector de pantalla en un día del calendario: "martes 8 de diciembre, 2 finales, 1 elegido, 1 en tu agenda". `otros`: exámenes de la agenda que no son de esta lista. */
-export function etiquetaDelDia(fecha: string, estados: readonly EstadoDelFinal[], otros = 0): string {
-  const de = (e: EstadoDelFinal) => estados.filter((x) => x === e).length;
-  const elegidos = de('elegido');
+/** Lo que lee el lector de pantalla en un día del calendario: "martes 8 de diciembre, hay 2 finales, vas a rendir 1". */
+export function etiquetaDelDia(fecha: string, finales: number, aRendir: number): string {
   return [
     diaCompleto(fecha),
-    estados.length ? (estados.length === 1 ? '1 final' : `${estados.length} finales`) : null,
-    elegidos ? `${elegidos} ${elegidos === 1 ? 'elegido' : 'elegidos'}` : null,
-    de('en_agenda') ? `${de('en_agenda')} en tu agenda` : null,
-    otros ? `${otros === 1 ? 'otro examen' : `otros ${otros} exámenes`} de tu agenda` : null,
+    finales ? `hay ${finales === 1 ? '1 final' : `${finales} finales`}` : null,
+    aRendir ? `vas a rendir ${aRendir}` : null,
   ].filter(Boolean).join(', ');
 }
 
