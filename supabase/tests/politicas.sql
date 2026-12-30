@@ -2497,6 +2497,15 @@ insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, programada_
 insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id) values ('recordatorio', 'El de otra', 'x', '00000000-0000-0000-0002-000000000009');
 select pg_temp.debe_ser('hasta 500 por pasada', public.procesar_notificaciones(), 500);
 select pg_temp.debe_ser('y el de la otra cuenta entre ellos', (select count(*) from net.pedidos where body::text like '%El de otra%'), 1);
+-- 40 personas con 3 celulares: 99 y 21, nunca 102.
+delete from public.notificaciones; delete from public.envios_push; delete from net.pedidos; delete from public.dispositivos where token like '%[lote%';
+insert into public.dispositivos (token, usuario_id)
+  select 'ExponentPushToken[lote' || lpad(g::text, 6, '0') || 'k' || k || ']', ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 40) g, generate_series(1, 3) k;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id)
+  select 'recordatorio', 'Parcial', 'x', ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 40) g;
+select pg_temp.debe_ser('salen las 40', public.procesar_notificaciones(), 40);
+select pg_temp.debe_ser('el pedido más grande lleva 99', (select max(jsonb_array_length(body)) from net.pedidos), 99);
+select pg_temp.debe_ser('y entre todos, los 120 celulares', (select sum(jsonb_array_length(body)) from net.pedidos), 120);
 select pg_temp.como('00000000-0000-0000-0002-000000000009');
 select pg_temp.debe_fallar('nadie manda lotes desde la app', $$select public.mandar_lote_personal('{}', '{}', '[]')$$);
 select pg_temp.debe_fallar('ni devuelve avisos a la cola', $$select public.devolver_a_la_cola('{}', false)$$);
