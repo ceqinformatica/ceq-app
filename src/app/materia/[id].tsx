@@ -31,7 +31,7 @@ import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
 import { colores, coloresEstado, espacio, fondos, fuentes, radio, texto } from '../../tema';
 import { Parte, vibrar } from '../../components/movimiento';
-import { Cambia, Despliega } from '../../components/cambio';
+import { Cambia, Despliega, Filas } from '../../components/cambio';
 import { abrirPantalla, NombreQueLlega, TituloQueLlega, volverA } from '../../components/Transformacion';
 import { useTema } from '../../context/TemaProvider';
 import { esErrorDeRed, textoError } from '../../lib/errores';
@@ -108,7 +108,10 @@ export default function DetalleMateria() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actual?.estado, actual?.notaFinal, seminario, hayMalla]);
 
+  // Hasta que la persona elige, la parte que corresponde se pone sin animar (una aprobada abre en "Final").
+  const [eligioVista, setEligioVista] = useState(false);
   const cambiarVista = (v: VistaMateria) => {
+    setEligioVista(true);
     vistaPedidaUsada.current = true;
     setVista(v);
     setMsg(null);
@@ -119,6 +122,7 @@ export default function DetalleMateria() {
     } else setEstado(v);
   };
   const elegirSoloNota = (si: boolean) => {
+    setEligioVista(true);
     setSoloNota(si);
     setEstado(si ? 'aprobada' : actual?.estado ?? 'pendiente');
   };
@@ -829,7 +833,7 @@ export default function DetalleMateria() {
       )}
       {estadoDeshacer?.fase === 'hecho' && <Mensaje tipo="exito" texto={estadoDeshacer.texto} />}
 
-      <Cambia clave={!enFinal ? 'parciales' : soloNota ? 'nota' : 'final'}>
+      <Cambia alInstante={!eligioVista} clave={!enFinal ? 'parciales' : soloNota ? 'nota' : 'final'}>
       {/* Final: cuánto necesitás, las fechas, tus intentos y registrar. Con un final aprobado la materia queda aprobada sola. */}
       {enFinal && !soloNota && (
         <>
@@ -971,7 +975,7 @@ export default function DetalleMateria() {
                     : 'Todavía no cargaste parciales.'}</Text>
                 )}
                 {/* Los parciales, el Recu o la Regu, y el laboratorio al final. */}
-                {[...listas].sort((x, y) => orden(x) - orden(y)).map((e) => {
+                <Filas>{[...listas].sort((x, y) => orden(x) - orden(y)).map((e) => {
                   const p = porcentajeEvaluacion(aEvaluacion(e));
                   const conValor = e.rendida && p != null;
                   const valor = conValor ? pct(Math.round(p * 10) / 10) : 'Cargar';
@@ -990,7 +994,7 @@ export default function DetalleMateria() {
                       onPress={() => setEditando(e)}
                     />
                   );
-                })}
+                })}</Filas>
                 {/* Solo cuando toca: ya vienen con el tipo elegido. */}
                 {recuRegu === 'regu' && <Fila icono="swap-horizontal-outline" titulo="Regu (regularización)" detalle="Faltar no es un cero. Va en el 1.º o 2.º llamado" derecha={valorALaDerecha('Cargar')} etiqueta="Agregar mi Regu. Faltar a un parcial no es un cero: la Regu va en el primer o segundo llamado" onPress={() => agregar('regularizacion')} />}
                 {recuRegu === 'recu' && <Fila icono="refresh-outline" titulo="Recu (recuperatorio)" detalle="Para llegar a la firma, en el 1.er llamado" derecha={valorALaDerecha('Cargar')} etiqueta="Agregar mi Recu. Con tus parciales no llegás a la firma, pero lo podés rendir en el primer llamado" onPress={() => agregar('recuperatorio')} />}

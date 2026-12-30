@@ -1,5 +1,6 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Animated, Easing, Platform, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { alMedirDespliegue, alTerminarDespliegue, alTocarDespliegue, despliegueInicial, type PasoDespliegue } from '../lib/despliegue';
 import { DURACION_DESPLEGAR, DURACION_LLEGAR, DURACION_RECOGER } from '../lib/transformacion';
 import { espacio } from '../tema';
 import { Fuera, movimientoReducido, useVieneConLaPantalla } from './movimiento';
@@ -14,8 +15,10 @@ import { Fuera, movimientoReducido, useVieneConLaPantalla } from './movimiento';
 const nativo = Platform.OS !== 'web';
 
 /** `visto` sigue a `valor` recién cuando lo anterior ya se fue. `recogido`: 0 puesto, 1 recogido. */
-export function useCambio<T>(valor: T) {
+export function useCambio<T>(valor: T, alInstante = false) {
   const [visto, setVisto] = useState(valor);
+  // Todavía no lo eligió nadie (se está terminando de cargar): se pone y listo.
+  if (alInstante && !Object.is(valor, visto)) setVisto(() => valor);
   const recogido = useRef(new Animated.Value(0)).current;
   const quieto = useRef(true);
   useEffect(() => {
@@ -61,8 +64,23 @@ export function Recogible({ recogido, estilo, justo, children }: {
 const AIRE: ViewStyle = { marginHorizontal: -espacio.l, paddingHorizontal: espacio.l, marginVertical: -espacio.m, paddingVertical: espacio.m };
 
 /** Envuelve lo que cambia con `clave`: lo elegido en el selector de arriba. */
-export function Cambia({ clave, estilo, justo, children }: { clave: string | number | boolean | null | undefined; estilo?: StyleProp<ViewStyle>; justo?: boolean; children: ReactNode }) {
-  const { visto, recogido } = useCambio(clave);
+export function Cambia({ clave, estilo, justo, alInstante, alPoner, children }: {
+  clave: string | number | boolean | null | undefined; estilo?: StyleProp<ViewStyle>; justo?: boolean;
+  /** Mientras sea true, cambia sin movimiento: todavía no lo eligió la persona. */
+  alInstante?: boolean;
+  /** Lo nuevo ya está dibujado (todavía sin verse). */
+  alPoner?: () => void;
+  children: ReactNode;
+}) {
+  const { visto, recogido } = useCambio(clave, alInstante);
+  const avisar = useRef(alPoner);
+  useLayoutEffect(() => { avisar.current = alPoner; });
+  const puesto = useRef(visto);
+  useLayoutEffect(() => {
+    if (Object.is(puesto.current, visto)) return;
+    puesto.current = visto;
+    avisar.current?.();
+  }, [visto]);
   // Mientras lo de antes se va, se sigue viendo como estaba.
   const antes = useRef(children);
   if (clave === visto) antes.current = children;
@@ -83,40 +101,36 @@ export function Despliega({ abierto, estilo, montado, alMontar, children }: {
   children: ReactNode;
 }) {
   const viene = useVieneConLaPantalla();
-  const [fase, setFase] = useState<'cerrado' | 'moviendo' | 'abierto'>(!abierto || (alMontar && !viene && !movimientoReducido()) ? 'cerrado' : 'abierto');
+  const [animado] = useState(() => !!alMontar && !viene && !movimientoReducido());
+  const estado = useRef(despliegueInicial(abierto, animado));
+  const [fase, setFase] = useState(() => despliegueInicial(abierto, animado).fase);
   const paso = useRef(new Animated.Value(fase === 'abierto' ? 1 : 0)).current;
   const alto = useRef(new Animated.Value(0)).current;
-  const estado = useRef({ abierto: false, listo: false, espera: false }).current;
-  const correr = useCallback((hasta: 0 | 1) => {
+  const aplicar = useCallback((r: PasoDespliegue) => {
+    estado.current = r.e;
+    setFase(r.e.fase);
+    if (r.alto) alto.setValue(r.alto);
+    if (r.correr === undefined) { if (r.e.fase !== 'moviendo') paso.setValue(r.e.fase === 'abierto' ? 1 : 0); return; }
     // El alto no puede ir por el hilo nativo: por eso es corto y se mide una sola vez.
-    Animated.timing(paso, { toValue: hasta, duration: DURACION_DESPLEGAR, easing: Easing.out(Easing.cubic), useNativeDriver: false })
-      .start(({ finished }) => { if (finished) setFase(hasta ? 'abierto' : 'cerrado'); });
-  }, [paso]);
+    Animated.timing(paso, { toValue: r.correr, duration: DURACION_DESPLEGAR, easing: Easing.out(Easing.cubic), useNativeDriver: false })
+      .start(({ finished }) => {
+        if (!finished) return;
+        estado.current = alTerminarDespliegue(estado.current);
+        setFase(estado.current.fase);
+      });
+  }, [paso, alto]);
   useLayoutEffect(() => {
-    if (abierto === estado.abierto && estado.listo) return;
-    const primera = !estado.listo;
-    estado.abierto = abierto;
-    estado.listo = true;
-    if (primera && (!abierto || fase === 'abierto')) return;
-    if (movimientoReducido()) { paso.setValue(abierto ? 1 : 0); setFase(abierto ? 'abierto' : 'cerrado'); return; }
-    // Al abrirse arranca cuando se sabe cuánto mide (onLayout).
-    estado.espera = fase === 'cerrado';
-    if (fase === 'cerrado') { setFase('moviendo'); return; }
-    if (fase === 'abierto') setFase('moviendo');
-    correr(abierto ? 1 : 0);
-  }, [abierto, fase, estado, paso, correr]);
-  const medir = useCallback((ev: LayoutChangeEvent) => {
-    const h = ev.nativeEvent.layout.height;
-    if (h <= 0) return;
-    alto.setValue(h);
-    if (estado.espera) { estado.espera = false; correr(1); }
-  }, [alto, estado, correr]);
+    if (abierto !== estado.current.abierto) aplicar(alTocarDespliegue(estado.current, abierto, !!montado, movimientoReducido()));
+  }, [abierto, montado, aplicar]);
+  const medir = useCallback((ev: LayoutChangeEvent) => aplicar(alMedirDespliegue(estado.current, ev.nativeEvent.layout.height)), [aplicar]);
   const antes = useRef(children);
   if (abierto) antes.current = children;
   if (fase === 'cerrado' && !montado) return null;
   const moviendo = fase === 'moviendo';
   return (
     <Animated.View
+      // Mientras se funde va como una sola imagen: si no, las sombras se ven grises a través de las tarjetas.
+      needsOffscreenAlphaCompositing={moviendo}
       pointerEvents={abierto ? 'box-none' : 'none'}
       style={fase === 'cerrado' ? { display: 'none' } : moviendo ? { height: Animated.multiply(paso, alto), opacity: paso, overflow: 'hidden' } : null}
     >
@@ -128,4 +142,26 @@ export function Despliega({ abierto, estilo, montado, alMontar, children }: {
       </View>
     </Animated.View>
   );
+}
+
+/**
+ * Filas propias que se agregan, se sacan o pasan de una lista a otra (una clase, un parcial, una
+ * entrega): la nueva se hace lugar y la que se va se cierra. Las que ya estaban al dibujarse por
+ * primera vez salen puestas. Cada fila necesita su `key`.
+ */
+export function Filas({ children }: { children: ReactNode }) {
+  const ahora = Children.toArray(children).filter(isValidElement);
+  const antes = useRef<ReactElement[]>([]);
+  const dibujada = useRef(false);
+  useEffect(() => { dibujada.current = true; }, []);
+  const claves = new Set(ahora.map((x) => x.key));
+  const todas = [...ahora];
+  // La que se va queda detrás de la que tenía arriba, y se cierra ahí.
+  antes.current.forEach((x, i) => {
+    if (claves.has(x.key)) return;
+    const arriba = i > 0 ? todas.findIndex((t) => t.key === antes.current[i - 1].key) : -1;
+    todas.splice(arriba + 1, 0, x);
+  });
+  antes.current = todas;
+  return <>{todas.map((x) => <Despliega key={x.key} abierto={claves.has(x.key)} alMontar={dibujada.current}>{x}</Despliega>)}</>;
 }

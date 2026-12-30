@@ -11,6 +11,7 @@ import { borrarCharlaCurie, borrarCharlasDe, cargarCharlasCurie, charlaCurie } f
 import { cuandoCharla, type CharlaGuardada } from '../lib/historial-curie';
 import { useTema } from '../context/TemaProvider';
 import { colores, crearEstilos, espacio, fuentes } from '../tema';
+import { Filas } from './cambio';
 
 /** Botón de la cabecera del chat: el ícono y, abajo, qué hace. */
 export function BotonCabeceraCurie({ icono, texto, etiqueta, onPress, deshabilitado }: { icono: NombreIcono; texto: string; etiqueta: string; onPress: () => void; deshabilitado?: boolean }) {
@@ -89,7 +90,7 @@ export function HojaHistorialCurie({ visible, uid, onCerrar }: { visible: boolea
       ) : (
         <>
           <Tarjeta estilo={{ paddingVertical: espacio.xs, paddingRight: espacio.xs }}>
-            {charlas.map((c, i) => {
+            <Filas>{charlas.map((c, i) => {
               const esta = c.id === abierta;
               const cuando = esta ? 'Abierta ahora' : cuandoCharla(c.ultimo, ahora);
               return (
@@ -105,7 +106,7 @@ export function HojaHistorialCurie({ visible, uid, onCerrar }: { visible: boolea
                   {i < charlas.length - 1 ? <View style={e.linea} /> : null}
                 </View>
               );
-            })}
+            })}</Filas>
           </Tarjeta>
           <Boton texto="Borrar todas" icono="trash-outline" variante="suave" compacto estilo={{ alignSelf: 'center' }} onPress={() => setABorrar('todas')} />
         </>

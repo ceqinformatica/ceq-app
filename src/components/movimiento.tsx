@@ -193,7 +193,7 @@ export function Aparecer({ animar = true, ...props }: PropsAparecer & {
 function ApareceSolo({ children, retraso = 0, estilo, distancia, onLayout }: PropsAparecer) {
   const { opacity, translateY } = useAparecer(retraso, distancia);
   return (
-    <Animated.View onLayout={onLayout} style={[estilo, { opacity, transform: [{ translateY }] }]}>
+    <Animated.View needsOffscreenAlphaCompositing onLayout={onLayout} style={[estilo, { opacity, transform: [{ translateY }] }]}>
       <Entrando durante={retraso + DURACION_FUNDIDO}>{children}</Entrando>
     </Animated.View>
   );
