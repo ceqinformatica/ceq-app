@@ -160,6 +160,7 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
               accessibilityElementsHidden={!elegida}
               importantForAccessibility={elegida ? 'auto' : 'no-hide-descendants'}
               pointerEvents={elegida ? 'auto' : 'none'}
+              needsOffscreenAlphaCompositing
               style={[StyleSheet.absoluteFill, { backgroundColor: fondos.fondo, opacity: paginas[i].vista }]}
             >
               <Fuera.Provider value={paginas[i].fuera}>{contenido}</Fuera.Provider>

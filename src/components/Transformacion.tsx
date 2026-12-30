@@ -138,7 +138,6 @@ export function CapaTransformacion() {
   const { anchoMaximo } = useDisposicion();
   const [vuelo, setVuelo] = useState<Vuelo | null>(null);
   const crecido = useRef(new Animated.Value(0)).current;
-  const subido = useRef(new Animated.Value(0)).current;
   const visto = useRef(new Animated.Value(1)).current;
   const e = useRef({ volando: false, crecio: false, llego: false, relojes: [] as ReturnType<typeof setTimeout>[] }).current;
 
@@ -176,17 +175,17 @@ export function CapaTransformacion() {
     if (!vuelo) return;
     const mover = (v: Animated.Value, toValue: number, duration: number, easing = CURVA_CRECER) => Animated.timing(v, { toValue, duration, easing, useNativeDriver: nativo });
     if (vuelo.modo === 'abrir') {
-      visto.setValue(1); crecido.setValue(0); subido.setValue(0);
-      Animated.parallel([mover(crecido, 1, DURACION_CRECER), mover(subido, 1, DURACION_CRECER)]).start(() => { e.crecio = true; descubrir(); });
+      visto.setValue(1); crecido.setValue(0);
+      mover(crecido, 1, DURACION_CRECER).start(() => { e.crecio = true; descubrir(); });
       despues(vuelo.cambiar, ESPERA_ABRIR);
       despues(soltar, ESPERA_ABRIR + TOPE_ESPERA);
       return;
     }
-    crecido.setValue(1); subido.setValue(1);
+    crecido.setValue(1);
     const irse = () => {
       vuelo.cambiar();
       const encoger = () => (vuelo.fila && vuelo.nombre && sirveDeOrigen(vuelo.fila, height)
-        ? Animated.parallel([mover(crecido, 0, DURACION_ENCOGER), mover(subido, 0, DURACION_ENCOGER)])
+        ? mover(crecido, 0, DURACION_ENCOGER)
         : mover(visto, 0, DURACION_RECOGER)).start(soltar);
       requestAnimationFrame(() => requestAnimationFrame(encoger));
     };
@@ -213,12 +212,13 @@ export function CapaTransformacion() {
       ],
       titulo: { left: x, top: y, width: width - 2 * x },
       viaje: [
-        { translateX: subido.interpolate({ inputRange: [0, 1], outputRange: [n.x - x, 0] }) },
-        { translateY: subido.interpolate({ inputRange: [0, 0.86, 1], outputRange: [n.y - y, -4, 0] }) },
-        { scale: subido.interpolate({ inputRange: [0, 0.86, 1], outputRange: [chico, 1.05, 1] }) },
+        // Sube al mismo tiempo que el borde de la fila que crece: el nombre nunca se sale de ella.
+        { translateX: crecido.interpolate({ inputRange: estirada, outputRange: [n.x - x, n.x - x, 0] }) },
+        { translateY: crecido.interpolate({ inputRange: estirada, outputRange: [n.y - y, n.y - y, 0] }) },
+        { scale: crecido.interpolate({ inputRange: [0, 0.26, 0.86, 1], outputRange: [chico, chico * 1.03, 1.06, 1] }) },
       ],
     };
-  }, [vuelo, width, height, top, anchoMaximo, crecido, subido]);
+  }, [vuelo, width, height, top, anchoMaximo, crecido]);
 
   if (!vuelo) return null;
   // El botón del acceso arranca pintado y con la letra blanca; al volver, la fila ya no se pinta.

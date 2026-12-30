@@ -17,7 +17,7 @@ import { IconoCurie } from './IconoCurie';
 import { ObjetivoRecorrido } from './ObjetivoRecorrido';
 import { ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
 import { DURACION_FUNDIDO, ESPERA_CARGANDO } from '../lib/transiciones';
-import { Aparecer, Cascada, Entrando, Fuera, NumeroAnimado, Parte, PressableAnimado, TituloParte, useAparecer, useParte, useReducido, usePresion, vibrar } from './movimiento';
+import { Aparecer, Cascada, Entrando, Fuera, NumeroAnimado, Parte, PressableAnimado, Suelo, TituloParte, useAparecer, useParte, useReducido, usePresion, vibrar } from './movimiento';
 import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 
@@ -114,9 +114,15 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   const recogido = useContext(Fuera);
   const seRecoge = enPestanas && recogido ? {
     opacity: recogido.interpolate({ inputRange: [0, 0.85, 1], outputRange: [1, 0, 0] }),
-    transform: [{ translateY: recogido.interpolate({ inputRange: [0, 1], outputRange: [0, 46] }) }],
+    transform: [{ translateY: recogido.interpolate({ inputRange: [0, 1], outputRange: [0, 72] }) }],
   } : null;
-  const contenido = <Animated.View style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre, seRecoge]}>{children}</Animated.View>;
+  const suelo = useRef<View>(null);
+  // Se funde como una sola imagen: si no, a través de cada tarjeta semitransparente se le ve la sombra.
+  const contenido = (
+    <Animated.View ref={suelo} needsOffscreenAlphaCompositing={!!seRecoge} style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre, seRecoge]}>
+      <Suelo.Provider value={suelo}>{children}</Suelo.Provider>
+    </Animated.View>
+  );
   // Con CabeceraMarca, la barra "Portal FCQ" queda fija arriba y el resto se desplaza.
   const marca = isValidElement<ComponentProps<typeof CabeceraMarca>>(cabecera) && cabecera.type === CabeceraMarca ? cabecera.props : null;
   const barra = marca ? <BarraPortal derecha={marca.derecha} sinPerfil={marca.sinPerfil} /> : null;
@@ -498,11 +504,21 @@ export function BotonIcono({ icono, etiqueta, onPress, claro, plano, tamano = 22
 /** Botón flotante para agregar. */
 export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: NombreIcono; etiqueta: string; onPress: () => void }) {
   const huecoBarra = useHuecoBarraPestanas();
+  const fuera = useContext(Fuera);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => [s.flotante, huecoBarra > 0 && { bottom: huecoBarra }, pressed && { backgroundColor: fondos.marinoProfundo }]}>
-      <Ionicons name={icono} size={22} color={colores.blanco} />
-      <Text style={s.flotanteTexto}>{etiqueta}</Text>
-    </Pressable>
+    // Al cambiar de pestaña se achica y vuelve con un rebote chico, como el ícono del acceso.
+    <Animated.View
+      needsOffscreenAlphaCompositing={!!fuera}
+      style={[s.flotanteLugar, huecoBarra > 0 && { bottom: huecoBarra }, fuera && {
+        opacity: fuera.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 0, 0] }),
+        transform: [{ scale: fuera.interpolate({ inputRange: [0, 0.2, 1], outputRange: [1, 1.06, 0.6] }) }],
+      }]}
+    >
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}>
+        <Ionicons name={icono} size={22} color={colores.blanco} />
+        <Text style={s.flotanteTexto}>{etiqueta}</Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -914,8 +930,9 @@ export const s = crearEstilos(() => ({
   botonCompacto: { minHeight: 44, paddingHorizontal: espacio.l, marginTop: 0 },
   botonTexto: { fontFamily: fuentes.semibold, fontSize: 17, letterSpacing: -0.35 },
   botonIcono: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  flotanteLugar: { position: 'absolute', right: espacio.l, bottom: espacio.l },
   flotante: {
-    position: 'absolute', right: espacio.l, bottom: espacio.l, flexDirection: 'row', alignItems: 'center', gap: espacio.s,
+    flexDirection: 'row', alignItems: 'center', gap: espacio.s,
     backgroundColor: fondos.marino, paddingHorizontal: espacio.l, height: 52, borderRadius: radio.pill, ...sombras.fuerte,
   },
   pildoraSinConexion: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: espacio.s, paddingHorizontal: espacio.m, paddingVertical: 6, borderRadius: 999, backgroundColor: fondos.relleno },

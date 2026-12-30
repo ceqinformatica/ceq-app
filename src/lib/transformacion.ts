@@ -15,7 +15,7 @@ export const ESPERA_ABRIR = 230;
 export const DURACION_LLEGAR = 430;
 export const DURACION_RECOGER = 190;
 /** Cambio de pestaña: cuándo empieza a llegar la nueva, y lo que tarda la lente de la barra (ms). */
-export const ESPERA_LLEGAR = 130;
+export const ESPERA_LLEGAR = 105;
 export const DURACION_PESTANA = 480;
 /** La curva de la entrada del acceso: arranca suave y frena largo. */
 export const CURVA_ACCESO = [0.32, 0, 0.15, 1] as const;
