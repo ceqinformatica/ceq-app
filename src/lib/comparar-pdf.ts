@@ -14,7 +14,7 @@ import type { TipoClase } from './tipo-clase.ts';
 interface FinalCargado { clave: string; materia: string | null; fecha: string; hora: string | null; planes?: number[] }
 interface ClaseCargada { clave: string; materia: string | null; dia_semana: number; hora_inicio: string; hora_fin: string }
 
-export interface FinalDelPdf { materia: string; fecha: string; hora: string | null; llamado: number; planes: number[]; opuesto: boolean; origen: string }
+export interface FinalDelPdf { materia: string; fecha: string; hora: string | null; llamado: number; llamadoEscrito: boolean; planes: number[]; opuesto: boolean; origen: string }
 export interface ClaseDelPdf { materia: string; dia: number; inicio: string; fin: string; nivel: number | null; seccion: string | null; tipo: TipoClase | null; aula: string | null; origen: string }
 
 export interface Comparacion<F> {
@@ -62,8 +62,13 @@ export function compararFinales(filas: FinalCargado[], pdf: FilaFinal[]): Compar
   }
   const faltan = pdf
     .filter((p) => !con.some((f) => clave(f.materia!) === clave(p.materia!) && f.fecha === p.fecha && seCruzan(p.planes, f.planes)))
-    .map((p) => ({ materia: p.materia!, fecha: p.fecha, hora: p.hora, llamado: p.llamado, planes: p.planes ?? [], opuesto: Boolean(p.opuesto), origen: p.origen }));
+    .map((p) => ({ materia: p.materia!, fecha: p.fecha, hora: p.hora, llamado: p.llamado, llamadoEscrito: Boolean(p.llamadoEscrito), planes: p.planes ?? [], opuesto: Boolean(p.opuesto), origen: p.origen }));
   return concluir(con.length, pdf.length, { estado: 'ok', distintas, faltan, iguales });
+}
+
+/** Una fecha que falta, lista para agregarla. Si el PDF dice el llamado, se queda con ese; si no, lo numera la app con las demás. */
+export function filaQueFalta(f: FinalDelPdf) {
+  return { materia: f.materia, llamado: f.llamado, auto: !f.llamadoEscrito, fecha: f.fecha, hora: f.hora, aula: null, planes: f.planes, opuesto: f.opuesto, origen: f.origen };
 }
 
 export function clasesDelPdf(doc: FilaDoc[], ctx: { fichas: FichaMateria[]; plan: number | null }): ClaseLeida[] {

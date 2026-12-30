@@ -19,7 +19,7 @@ import {
   urlPdfHorario, type FechaEditable,
 } from '../../datos/finales-oficiales';
 import { estadoAviso, TEXTO_AVISO } from '../../lib/aviso-publicacion';
-import { compararFinales, finalesDelPdf } from '../../lib/comparar-pdf';
+import { compararFinales, filaQueFalta, finalesDelPdf } from '../../lib/comparar-pdf';
 import { textoError } from '../../lib/errores';
 import {
   avisoAntesDe, carreraDelFormato, carreraEscrita, leerFormatoFinales, paraMirarFinales, pedidoParaIA, plantilla, renumerar, revisarFinales, tituloDelFormato,
@@ -403,7 +403,7 @@ export default function HorarioFinalesAdmin() {
       clave: `x-${f.materia}-${f.fecha}`,
       motivo: `Está en el PDF y falta acá: ${f.materia}, ${isoATexto(f.fecha)}${f.hora ? `, ${f.hora}` : ''}.`,
       acciones: [
-        { texto: 'Agregar', icono: 'add', onPress: () => setEditando({ clave: nuevaClave(), materia: f.materia, llamado: f.llamado, auto: true, fecha: f.fecha, hora: f.hora, aula: null, planes: f.planes, opuesto: f.opuesto, origen: f.origen }) },
+        { texto: 'Agregar', icono: 'add', onPress: () => setEditando({ clave: nuevaClave(), ...filaQueFalta(f) }) },
         { texto: 'No va', icono: 'close', variante: 'fantasma', onPress: () => aceptar(`falta|${f.materia}|${f.fecha}`) },
       ],
     })),
