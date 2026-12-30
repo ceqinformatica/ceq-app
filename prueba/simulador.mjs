@@ -14,7 +14,6 @@ const foto = (n) => sim('io', d.udid, 'screenshot', `fotos-sim/${n}.png`);
 const abrir = async (ruta, n, espera = 5000) => { for (let i = 0; ; i++) { try { sim('openurl', d.udid, `http://localhost:8081${ruta}`); break; } catch (e) { if (i > 3) throw e; await dormir(5000); } } await dormir(espera); foto(n); anotar('foto', n); };
 sim('status_bar', d.udid, 'override', '--time', '9:41', '--batteryState', 'charged', '--batteryLevel', '100');
 await abrir('/', '01-inicio', 25000); foto('01-inicio-b');
-for (const [r, n] of [['/carrera', 'carrera'], ['/firma', 'firma'], ['/agenda', 'agenda'], ['/ceq', 'mas'], ['/asistente', 'curie'], ['/carnet', 'carnet'], ['/perfil', 'perfil']]) await abrir(r, `02-${n}`);
 sim('ui', d.udid, 'appearance', 'dark'); await dormir(1500); await abrir('/', '03-oscuro'); sim('ui', d.udid, 'appearance', 'light');
 // Con WebDriver: teclado, errores y fluidez.
 spawn('safaridriver', ['-p', '4445'], { stdio: 'inherit' });
@@ -27,6 +26,7 @@ try {
   const buscar = async (x) => { const e = await w('POST', `${S}/element`, { using: 'xpath', value: x }); return Object.values(e)[0]; };
   const medidas = () => js('const v=visualViewport;const c=document.activeElement?.getBoundingClientRect();return {alto:innerHeight,visible:v.height,corrido:scrollY,campo:c&&[Math.round(c.top),Math.round(c.bottom)],activo:document.activeElement?.tagName,rutas:location.pathname,agente:navigator.userAgent}');
   await ir('/'); anotar(JSON.stringify(await medidas()));
+  { const e = await buscar("//*[@role='button' and contains(.,'Saltar')]"); await w('POST', `${S}/element/${e}/click`, {}); await dormir(1500); }
   // Fluidez: cuánto tarda cada cuadro mientras se cambia de pestaña.
   for (const t of ['Mi carrera', 'Firma', 'Agenda', 'Más', 'Inicio']) {
     const e = await buscar(`//*[@role='tab' or @role='button' or @role='link'][contains(@aria-label,'${t}') or contains(.,'${t}')]`);

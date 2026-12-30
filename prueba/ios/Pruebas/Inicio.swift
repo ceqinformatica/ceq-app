@@ -22,8 +22,11 @@ final class Inicio: XCTestCase {
     continueAfterFailure = true
     XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!)
     _ = safari.wait(for: .runningForeground, timeout: 30)
-    if !safari.webViews.staticTexts["Mi carrera"].waitForExistence(timeout: 90) { XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!); _ = safari.webViews.staticTexts["Mi carrera"].waitForExistence(timeout: 60) }
-    sleep(3); foto("safari")
+    if !safari.webViews.buttons["Saltar"].waitForExistence(timeout: 90) { XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!); _ = safari.webViews.buttons["Saltar"].waitForExistence(timeout: 60) }
+    sleep(2); primero(safari, ["Saltar"], 5)?.tap(); sleep(2); foto("safari")
+    primero(safari, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("safari-curie")
+    if safari.webViews.textViews.firstMatch.waitForExistence(timeout: 4) { safari.webViews.textViews.firstMatch.tap(); sleep(3); foto("safari-teclado"); safari.webViews.textViews.firstMatch.typeText("Hola"); sleep(1); foto("safari-escribiendo") }
+    primero(safari, ["Volver", "Atrás"], 4)?.tap(); sleep(2); foto("safari-volver")
     if let c = primero(safari, ["Continue", "Close", "Not Now"], 2) { c.tap() }
     if primero(safari, ["Share", "ShareButton"], 3) == nil { primero(safari, ["More", "MoreMenuButton", "PageFormatMenuButton", "Page Menu"], 5)?.tap(); sleep(2); foto("menu") }
     primero(safari, ["Share", "ShareButton"], 5)?.tap(); sleep(3); foto("compartir")
@@ -34,9 +37,10 @@ final class Inicio: XCTestCase {
     let icono = inicio.icons["Portal FCQ"]
     if !icono.exists { inicio.swipeLeft(); sleep(1); foto("pantalla-de-inicio-2") }
     if !icono.exists { try safari.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol.txt", atomically: true, encoding: .utf8); XCTFail("no quedó el ícono"); return }
-    icono.tap(); usleep(700_000); foto("abriendo"); sleep(10); foto("app-inicio")
+    icono.tap(); usleep(700_000); foto("abriendo"); sleep(12)
     let web = XCUIApplication(bundleIdentifier: "com.apple.webapp")
     let app = web.exists ? web : inicio
+    primero(app, ["Saltar"], 40)?.tap(); sleep(2); foto("app-inicio")
     for t in ["Mi carrera", "Firma", "Agenda", "Más"] { primero(app, [t], 4)?.tap(); sleep(2); foto("app-" + t.replacingOccurrences(of: " ", with: "-")) }
     primero(app, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("app-curie")
     let campo = app.textViews.firstMatch
