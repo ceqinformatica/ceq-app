@@ -5,12 +5,15 @@ import { Pressable, Text, View } from 'react-native';
 import { crearClases, DIAS, hora, type Agenda } from '../datos/agenda';
 import { horarioOficialDe, PERIODO_HORARIOS_FCQ } from '../datos/horario-oficial';
 import { cargarHorarioClasesPublicado, urlPdfHorarioClases } from '../datos/horarios-clases';
-import { clasesDeMisMaterias, seccionSugerida } from '../lib/clases-oficiales';
+import { avisoDeMateria, clasesDeMisMaterias, clasesParaAgregar, conAvisoDeMateria, conAvisoGeneral, seccionSugerida, SIN_AVISOS, type AvisosElegidos } from '../lib/clases-oficiales';
 import { abrirArchivoPdf } from '../lib/abrir-pdf';
 import { textoError } from '../lib/errores';
+import { OPCIONES_AVISO, textoAviso } from '../lib/horario';
+import { pedirPermisoAlActivar, type EstadoRegistro } from '../lib/notificaciones';
 import { infoTipoClase } from '../lib/tipo-clase';
 import type { ClaseOficialDb, HorarioClasesDb } from '../lib/tipos-db';
-import { colores, espacio } from '../tema';
+import { colores, espacio, fuentes } from '../tema';
+import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from './aviso-permiso';
 import { Boton, Chip, Fila, Hoja, Mensaje, s, Tarjeta } from './ui';
 
 /**
@@ -32,8 +35,12 @@ function horarioPublicado(carreraId: string | null | undefined, planId: string |
   return promesa;
 }
 
-export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublicado }: {
+export function HorarioOficial({ carreraId, planId, datos, recordatoriosApagados, onPermiso, onCargadas, onPublicado }: {
   carreraId: string | null | undefined; planId: string | null | undefined; datos: Agenda | null | undefined; onCargadas: () => void;
+  /** Recordatorios apagados en Mi perfil: el aviso se guarda igual, pero no llega. */
+  recordatoriosApagados: boolean;
+  /** Cómo quedó el permiso de notificaciones al agregar clases con aviso. */
+  onPermiso: (r: EstadoRegistro) => void;
   /** Avisa si el CEQ publicó el horario de clases (para el texto de la Agenda vacía). */
   onPublicado?: (hay: boolean) => void;
 }) {
@@ -91,7 +98,7 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
           <Fila
             icono="download-outline"
             titulo="Cargar mis clases del horario oficial"
-            detalle={`${oficial.horario.titulo}${oficial.general ? ' (horario general de la carrera, no de tu plan)' : ''}. Elegí tus materias y se agregan a la agenda.`}
+            detalle={`${oficial.horario.titulo}${oficial.general ? ' (horario general de la carrera, no de tu plan)' : ''}. Elegí tus materias y cuándo avisarte, y se agregan a la agenda.`}
             onPress={() => setAbierta(true)}
           />
         ) : null}
@@ -109,6 +116,8 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
           visible={abierta}
           clases={oficial.clases}
           datos={datos}
+          recordatoriosApagados={recordatoriosApagados}
+          onPermiso={onPermiso}
           onCerrar={() => setAbierta(false)}
           onListo={() => {
             setAbierta(false);
@@ -120,13 +129,28 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
   );
 }
 
-function HojaCargarClases({ visible, clases, datos, onCerrar, onListo }: {
-  visible: boolean; clases: ClaseOficialDb[]; datos: Agenda | null | undefined; onCerrar: () => void; onListo: () => void;
+/** Los mismos avisos que ofrece el formulario de una clase. */
+function OpcionesAviso({ valor, onCambio, de }: { valor: number | null; onCambio: (m: number | null) => void; /** De qué clases es, para el lector de pantalla. */ de: string }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
+      {OPCIONES_AVISO.map((m) => (
+        <Chip key={m ?? 'no'} texto={m == null ? 'No' : textoAviso(m).replace(' antes', '')} etiqueta={`${de}: ${textoAviso(m)}`} icono={m == null ? undefined : 'notifications-outline'} elegido={valor === m} onPress={() => onCambio(m)} />
+      ))}
+    </View>
+  );
+}
+
+function HojaCargarClases({ visible, clases, datos, recordatoriosApagados, onPermiso, onCerrar, onListo }: {
+  visible: boolean; clases: ClaseOficialDb[]; datos: Agenda | null | undefined; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void; onCerrar: () => void; onListo: () => void;
 }) {
   const mias = useMemo(() => datos?.materias.filter((m) => datos.estados.get(m.id) === 'cursando') ?? [], [datos]);
   const { materias, faltan } = useMemo(() => clasesDeMisMaterias(clases, mias, datos?.horario ?? []), [clases, mias, datos]);
   // Por materia: la sección elegida ('' = sin sección) o null si no se agrega.
   const [eleccion, setEleccion] = useState<Map<string, string | null>>(new Map());
+  const [avisos, setAvisos] = useState<AvisosElegidos>(SIN_AVISOS);
+  // La materia con las opciones de aviso a la vista (una por vez).
+  const [avisoAbierto, setAvisoAbierto] = useState<string | null>(null);
+  const celularBloquea = useNotificacionesBloqueadas();
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -141,18 +165,21 @@ function HojaCargarClases({ visible, clases, datos, onCerrar, onListo }: {
     })));
   }, [visible, materias]);
 
-  const aAgregar = materias.flatMap((m) => {
-    const e = eleccion.get(m.materiaId);
-    if (e == null) return [];
-    const sec = m.secciones.find((x) => (x.seccion ?? '') === e);
-    return (sec?.clases ?? []).filter((c) => !c.yaEsta).map((c) => ({ materiaId: m.materiaId, c }));
-  });
+  // Aparte de la elección: si la agenda se actualiza con la hoja abierta, los avisos elegidos quedan.
+  useEffect(() => {
+    if (!visible) return;
+    setAvisos(SIN_AVISOS);
+    setAvisoAbierto(null);
+  }, [visible]);
+
+  const aAgregar = clasesParaAgregar(materias, eleccion, avisos);
+  const conAviso = aAgregar.some((x) => x.aviso != null);
 
   const agregar = async () => {
     setGuardando(true);
     setError(null);
     try {
-      await crearClases(aAgregar.map(({ materiaId, c }) => ({
+      await crearClases(aAgregar.map(({ materiaId, clase: c, aviso }) => ({
         materia_id: materiaId,
         titulo: null,
         dia_semana: c.dia_semana,
@@ -160,9 +187,11 @@ function HojaCargarClases({ visible, clases, datos, onCerrar, onListo }: {
         hora_fin: hora(c.hora_fin) + ':00',
         aula: c.aula,
         tipo_clase: c.tipo_clase,
-        aviso_minutos: null,
+        aviso_minutos: aviso,
       })));
       onListo();
+      // Igual que en el formulario: el permiso se pide recién al guardar un aviso (B5).
+      if (conAviso && !recordatoriosApagados) pedirPermisoAlActivar().then(onPermiso, () => onPermiso('error'));
     } catch (e) {
       setError(textoError(e, 'No se pudieron agregar las clases.'));
     } finally {
@@ -179,10 +208,19 @@ function HojaCargarClases({ visible, clases, datos, onCerrar, onListo }: {
       ) : (
         <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Estas son las clases de las materias que cursás. Si hay secciones, elegí la tuya.</Text>
       )}
+      {aAgregar.length > 0 && (
+        <View style={{ marginBottom: espacio.l }}>
+          <Text style={[s.etiqueta, { marginBottom: espacio.xs }]}>Avisarme antes de cada clase</Text>
+          <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Vale para todas las que agregues ahora. Abajo podés cambiarlo en cada materia.</Text>
+          <OpcionesAviso de="Todas las clases" valor={avisos.general} onCambio={(v) => setAvisos((a) => conAvisoGeneral(a, v))} />
+        </View>
+      )}
       {materias.map((m) => {
         const e = eleccion.get(m.materiaId);
         const incluida = e != null;
         const sec = m.secciones.find((x) => (x.seccion ?? '') === (e ?? seccionSugerida(m) ?? ''));
+        const aviso = avisoDeMateria(avisos, m.materiaId);
+        const eligiendoAviso = avisoAbierto === m.materiaId;
         return (
           <Tarjeta key={m.materiaId} estilo={{ marginBottom: espacio.m }}>
             <Pressable
@@ -209,12 +247,33 @@ function HojaCargarClases({ visible, clases, datos, onCerrar, onListo }: {
                 {c.yaEsta ? ' · ya está en tu agenda' : ''}
               </Text>
             ))}
+            {incluida && sec?.clases.some((c) => !c.yaEsta) ? (
+              <>
+                <Pressable
+                  onPress={() => setAvisoAbierto(eligiendoAviso ? null : m.materiaId)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: eligiendoAviso }}
+                  accessibilityLabel={`Aviso de ${m.nombre}: ${textoAviso(aviso)}. ${eligiendoAviso ? 'Listo' : 'Cambiar'}`}
+                  style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 44, marginTop: espacio.xs }, pressed && { opacity: 0.5 }]}
+                >
+                  <Ionicons name={aviso == null ? 'notifications-off-outline' : 'notifications-outline'} size={16} color={aviso == null ? colores.textoSuave : colores.marino} />
+                  <Text style={[s.filaDetalle, { flex: 1 }]}>{aviso == null ? 'Sin aviso' : `Te avisamos ${textoAviso(aviso)}`}</Text>
+                  <Text style={[s.filaDetalle, { color: colores.marino, fontFamily: fuentes.semibold }]}>{eligiendoAviso ? 'Listo' : 'Cambiar'}</Text>
+                </Pressable>
+                {eligiendoAviso && <OpcionesAviso de={m.nombre} valor={aviso} onCambio={(v) => setAvisos((a) => conAvisoDeMateria(a, m.materiaId, v))} />}
+              </>
+            ) : null}
           </Tarjeta>
         );
       })}
       {faltan.length > 0 && materias.length > 0 && (
         <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>No están en el horario oficial: {faltan.join(', ')}. Esas cargalas a mano.</Text>
       )}
+      {conAviso && celularBloquea ? (
+        <AvisoNotificacionesBloqueadas />
+      ) : conAviso && recordatoriosApagados ? (
+        <Mensaje tipo="info" texto="Tenés apagados los recordatorios en Mi perfil. Prendelos para que te lleguen estos avisos." />
+      ) : null}
       <Mensaje texto={error} />
       {materias.length > 0 && (
         <Boton

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clasesDeMisMaterias, elegirHorarioPublicado, seccionSugerida, type ClaseOficial } from '../clases-oficiales.ts';
+import { avisoDeMateria, clasesDeMisMaterias, clasesParaAgregar, conAvisoDeMateria, conAvisoGeneral, elegirHorarioPublicado, seccionSugerida, SIN_AVISOS, type ClaseOficial } from '../clases-oficiales.ts';
 
 const c = (materia: string, dia: number, inicio: string, seccion: string | null = null): ClaseOficial => ({
   materia, nivel: 3, seccion, dia_semana: dia, hora_inicio: inicio, hora_fin: '23:00', aula: null, tipo_clase: null,
@@ -46,4 +46,39 @@ test('horario publicado: uno general más nuevo reemplaza al viejo del plan', ()
   const marzo2018 = { id: 'a', plan_anio: 2018, publicado_en: '2026-03-01' };
   const agostoGeneral = { id: 'c', plan_anio: null, publicado_en: '2026-08-01' };
   assert.deepEqual(elegirHorarioPublicado([marzo2018, agostoGeneral], 2018), { horario: agostoGeneral, general: true });
+});
+
+const paraAvisos = () => clasesDeMisMaterias(
+  [c('Física II', 1, '07:00', 'A'), c('Física II', 3, '07:00', 'A'), c('Física II', 2, '09:00', 'B'), c('Bioquímica', 4, '08:00'), c('Cálculo II', 5, '10:00')],
+  [{ id: 'f2', nombre: 'Física II' }, { id: 'bq', nombre: 'Bioquímica' }, { id: 'c2', nombre: 'Cálculo II' }],
+  [{ materia_id: 'f2', dia_semana: 1, hora_inicio: '07:00:00' }],
+).materias;
+const resumen = (r: ReturnType<typeof clasesParaAgregar>) => r.map((x) => [x.materiaId, x.clase.dia_semana, x.aviso]);
+
+test('sin elegir aviso, las clases se agregan sin aviso, como antes', () => {
+  const eleccion = new Map<string, string | null>([['f2', 'A'], ['bq', ''], ['c2', null]]);
+  // La del lunes de Física ya está en la agenda y Cálculo está destildada: no van.
+  assert.deepEqual(resumen(clasesParaAgregar(paraAvisos(), eleccion, SIN_AVISOS)), [['f2', 3, null], ['bq', 4, null]]);
+});
+
+test('el aviso de todas llega a cada clase nueva y el de una materia lo cambia solo ahí', () => {
+  const eleccion = new Map<string, string | null>([['f2', 'A'], ['bq', ''], ['c2', '']]);
+  let avisos = conAvisoGeneral(SIN_AVISOS, 15);
+  assert.deepEqual(resumen(clasesParaAgregar(paraAvisos(), eleccion, avisos)), [['f2', 3, 15], ['bq', 4, 15], ['c2', 5, 15]]);
+  avisos = conAvisoDeMateria(avisos, 'bq', 60);
+  avisos = conAvisoDeMateria(avisos, 'c2', null); // "No" en una materia también es una elección
+  assert.deepEqual(resumen(clasesParaAgregar(paraAvisos(), eleccion, avisos)), [['f2', 3, 15], ['bq', 4, 60], ['c2', 5, null]]);
+  // El aviso propio sigue a la materia aunque cambie la sección.
+  avisos = conAvisoDeMateria(avisos, 'f2', 10);
+  assert.deepEqual(resumen(clasesParaAgregar(paraAvisos(), new Map([['f2', 'B']]), avisos)), [['f2', 2, 10]]);
+});
+
+test('cambiar el aviso de todas no pisa el propio; igualarlo al de todas lo vuelve a seguir', () => {
+  let avisos = conAvisoDeMateria(conAvisoGeneral(SIN_AVISOS, 15), 'bq', null);
+  avisos = conAvisoGeneral(avisos, 30);
+  assert.equal(avisoDeMateria(avisos, 'bq'), null);
+  assert.equal(avisoDeMateria(avisos, 'f2'), 30);
+  avisos = conAvisoGeneral(conAvisoDeMateria(avisos, 'bq', 30), 60);
+  assert.equal(avisoDeMateria(avisos, 'bq'), 60);
+  assert.equal(SIN_AVISOS.propios.size, 0); // no se modifica el de partida
 });
