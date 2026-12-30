@@ -7,6 +7,7 @@ import { Pestanas } from '../../components/Pestanas';
 import { VentanasDelCeq } from '../../components/Ventana';
 import { useSesion } from '../../context/SesionProvider';
 import { useTema } from '../../context/TemaProvider';
+import { adelantarFinales } from '../../datos/academico';
 import { adelantarApuntes } from '../../datos/apuntes';
 import { textoApp } from '../../lib/ajustes-app';
 import { medidasCapsula } from '../../lib/barra-flotante';
@@ -30,7 +31,7 @@ export default function TabsLayout() {
   useEffect(() => {
     if (!quien) return;
     // Después de lo primero que pide Inicio.
-    const t = setTimeout(() => { void adelantarApuntes(); }, 1500);
+    const t = setTimeout(() => { void adelantarApuntes(); void adelantarFinales().catch(() => {}); }, 1500);
     return () => clearTimeout(t);
   }, [quien]);
   // Abajo, la barra es una cápsula flotante: cada pantalla deja este hueco al final
