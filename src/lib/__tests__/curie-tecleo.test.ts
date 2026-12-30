@@ -204,15 +204,16 @@ como consigo el correo de la facu
 `.trim().split('\n');
 
 test('palabras cortas que existen, latines y siglas quedan como se escribieron', () => {
-  for (const p of ['soy gay y un profe me discrimina', 'la nota no es mía', 'la nota no es mia', 'mi tesis in vitro', 'un ensayo in situ', 'una prueba in vivo', 'la ña Ramona', 'soy de PA', 'sala PIR', 'la profa mirna', 'uso cofia en el laboratorio', 'la preceptora', 'que es un electrolito', 'la extrusion del ánodo', 'una amida y la serina'])
+  for (const p of ['soy gay y un profe me discrimina', 'la nota no es mía', 'la nota no es mia', 'mi tesis in vitro', 'un ensayo in situ', 'una prueba in vivo', 'la ña Ramona', 'soy de PA', 'sala PIR', 'la profa mirna', 'uso cofia en el laboratorio', 'la preceptora', 'que es un electrolito', 'la extrusion del ánodo', 'una amida y la serina', 'fecundación in-vitro', 'un ensayo "in vitro"', 'in utero', 'in absentia', 'in natura', 'hago el check in', 'el proveido del decano',
+    'la visacion del titulo', 'uso toga', 'otrosi digo', 'una solucion de edta', 'uso ai para el tp', 'puedo usar ai', 'soy recursada', 'por que recursas', 'te inscribís mañana', 'inscribite ya', 'se matriculan', 'no aproben a nadie', 'firmala vos'])
     assert.deepEqual(corregirPregunta(p), { texto: p, cambio: false }, p);
   assert.equal(bien('voy a in final'), 'voy a un final');
   assert.equal(bien('KE PASA SI FALTO A IN FINAL'), 'QUE PASA SI FALTO A UN FINAL');
 });
 
 test('copiar un papel no es copiarse en un examen', () => {
-  for (const p of ['la copia de mi cedula', 'se puede copiar el apunte', 'la fotocopia es gratis', 'donde saco copia', 'copia del analitico']) assert.doesNotMatch(temasDe(p).join(), /fraude|exoneraci/, p);
-  for (const p of ['que pasa si me copio', 'que pasa si copio', 'que hacen si te agarran copiando', 'puedo copiar en el parcial', 'se copiaron en el final', 'me agarraron con machete']) assert.match(temasDe(p).join(), /fraude/, p);
+  for (const p of ['la copia de mi cedula', 'se puede copiar el apunte', 'la fotocopia es gratis', 'donde saco copia', 'copia del analitico', 'quiero una copia del examen corregido', 'copia del examen corregido', 'la fotocopia es gratis para la carrera']) assert.doesNotMatch(temasDe(p).join(), /fraude|exoneraci/, p);
+  for (const p of ['que pasa si me copio', 'que pasa si copio', 'que hacen si te agarran copiando', 'puedo copiar en el parcial', 'se copiaron en el final', 'me agarraron con machete', 'copie del apunte en el examen', 'la copia en un examen se sanciona']) assert.match(temasDe(p).join(), /fraude/, p);
 });
 
 test('si arranca con "no encontré", se queda lo que sirve aunque use otras palabras, y se va lo que es de otra cosa', () => {
@@ -231,11 +232,20 @@ test('si arranca con "no encontré", se queda lo que sirve aunque use otras pala
     ['como dejo una materia', 'No encontré información sobre dejar materias en los textos cargados. La desmatriculación se pide en Secretaría hasta la semana 4 [1].'],
     ['puedo estudiar farmacia tambien', 'No encontré información sobre dos carreras en los textos cargados. La matriculación simultánea se autoriza con promedio 3 [1].'],
     ['me fui de viaje y perdi el parcial', 'No encontré información sobre viajes en los reglamentos cargados. Podés regularizar la evaluación teórica en el primer período [1].'],
+    ['cuanto tiempo tengo para reclamar', 'No encontré un plazo para reclamar en los reglamentos cargados [1]. La solicitud de revisión se presenta dentro de tres días hábiles [2].'],
+    ['cuanto tiempo tengo para reclamar', 'No encontré un plazo en los reglamentos cargados [1]. La solicitud de revisión se presenta dentro de tres días hábiles [2].'],
+    ['como reclamo', 'No se encontró información en los textos cargados. La solicitud de revisión se presenta en Mesa de Entradas [2].'],
+    ['cuando son los finales', 'No encontré las fechas en los textos cargados. Hay tres convocatorias de examen por semestre [1].'],
+    ['cuantas materias por semestre', 'El reglamento no menciona un máximo. Las asignaturas se cursan según las correlatividades [1].'],
+    ['como pido el diploma', 'No se menciona en los textos cargados. El título de grado se tramita al egresar [1].'],
   ];
   const ajena: [string, string][] = [
     ['Que pasa si fañto a in ginal?', 'No encontré información sobre exámenes finales en los reglamentos cargados. El reglamento solo menciona que hay una tolerancia de 15 minutos para el inicio de las clases [4]. Eso no figura en los textos cargados, confirmalo en Secretaría Académica.'],
     ['quien es el decano', 'En los reglamentos cargados no encontré información sobre el decano. La biblioteca abre a las 8 [2].'],
     ['hay wifi', 'No encontré información sobre wifi. La biblioteca abre a las 8 [2].'],
+    ['quien es el rector', 'No se encontró información sobre el rector. La biblioteca abre a las 8 [2].'],
+    ['donde estaciono', 'El reglamento no menciona estacionamiento. La biblioteca abre a las 8 [2].'],
+    ['Que pasa si falto a un final?', 'No se encontró información sobre ese caso en los textos cargados. Hay una tolerancia de 15 minutos para el inicio de las clases [4].'],
     ['cuanto cuesta el carnet', 'Los textos cargados no mencionan ese costo [2]. La biblioteca abre a las 8 [2].'],
   ];
   for (const [p, r] of util) assert.equal(limpiarRespuesta(r, prepararConsulta(p, p).consulta), r, p);
@@ -253,4 +263,13 @@ test('la pantalla le pasa la consulta al que limpia la respuesta, y muestra "Ent
   assert.match(salidas, /const texto = entendi \+/);
   assert.match(salidas, /texto: `\$\{entendi\}\$\{sinRespuesta/);
   assert.match(salidas, /texto: entendi \+ 'Por ahora no pude/);
+});
+
+test('leerRespuesta usa la consulta: conserva lo que contesta y tira lo ajeno con sus fuentes', () => {
+  const cruda = (respuesta: string) => ({ estado: 'ok', modo: 'ia', respuesta, fuentes: [{ n: 2, titulo: 'Reglamento', url: null, texto: 'x' }] });
+  const { consulta } = prepararConsulta('cuanto tiempo tengo para reclamar', 'cuanto tiempo tengo para reclamar');
+  const sirve = 'No encontré un plazo en los reglamentos cargados. La solicitud de revisión se presenta dentro de tres días hábiles [2].';
+  const con = leerRespuesta(cruda(sirve), consulta), sin = leerRespuesta(cruda(sirve));
+  assert.ok(con?.estado === 'ok' && con.respuesta === sirve && con.fuentes.length === 1);
+  assert.ok(sin?.estado === 'ok' && sin.respuesta !== sirve && sin.fuentes.length === 0, 'sin la consulta no hay con qué comparar');
 });

@@ -48,3 +48,10 @@ test('las respuestas con datos del celular no viajan, ni siquiera después de gu
   assert.ok(dos && dos.de === 'bot' && dos.conDatos === true, 'la marca sobrevive al guardado');
   assert.deepEqual(mensajesParaIa(leidos).map((m) => m.id), [1, 5]);
 });
+
+test('"Entendí" no viaja en el historial, y lo que escribió la persona queda igual', () => {
+  const t = historialParaIa([
+    { de: 'yo', texto: 'Entendí: "hola"\n\nque pasa si fañto' }, { de: 'bot', texto: 'Entendí: "que pasa si "falto""\n\nPodés faltar a un parcial [1].' },
+  ]);
+  assert.deepEqual(t.map((x) => x.texto), ['Entendí: "hola" que pasa si fañto', 'Podés faltar a un parcial .']);
+});
