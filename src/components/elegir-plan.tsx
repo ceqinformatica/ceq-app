@@ -127,13 +127,6 @@ export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, 
 
   return (
     <>
-      {!cambio && (
-        <>
-          <Seccion>Tu año de ingreso</Seccion>
-          <Campo etiqueta="Año de ingreso (opcional)" value={anio} onChangeText={setAnio} keyboardType="number-pad" maxLength={4} placeholder={String(new Date().getFullYear())} />
-          {!anioValido && <Mensaje texto="Revisá el año de ingreso." />}
-        </>
-      )}
       {cambio && (
         <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>
           Esto reemplaza la carrera o el plan que tenés a la vista ahora. Si querés tener más de una carrera, usá "Agregar otra carrera" en tu perfil. Hasta que toques Guardar seguís con tu plan de ahora. Lo que ya cargaste (materias, notas y finales) queda guardado con cada plan: si volvés a uno, lo vas a ver de nuevo.
@@ -186,6 +179,13 @@ export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, 
         </>
       )}
 
+      {!cambio && (
+        <>
+          <Seccion>Año de ingreso</Seccion>
+          <Campo etiqueta="Año de ingreso (opcional)" value={anio} onChangeText={setAnio} keyboardType="number-pad" maxLength={4} placeholder={String(new Date().getFullYear())} />
+          {!anioValido && <Mensaje texto="Revisá el año de ingreso." />}
+        </>
+      )}
       {yaLaTiene && <Mensaje texto="Ya tenés cargado ese plan. Cambiá de carrera desde Mis carreras, en tu perfil." />}
       <Mensaje texto={error} />
       <Boton texto={textoBoton ?? (cambio ? 'Guardar' : 'Seguir')} icono={cambio ? 'checkmark' : 'arrow-forward'} onPress={guardar} cargando={guardando} deshabilitado={!puedeGuardar} estilo={{ marginTop: espacio.l }} />

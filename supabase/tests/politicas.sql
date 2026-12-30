@@ -2291,7 +2291,36 @@ select pg_temp.debe_ser('Beto no borra las de Ana', pg_temp.filas($q$delete from
 select pg_temp.como(null);
 select pg_temp.debe_fallar('anon no lee las carreras de nadie', 'select * from public.carreras_estudiante');
 reset role;
-delete from public.carreras where id = '10000000-0000-0000-0000-0000000c0001';
+
+-- Las migraciones de arriba repusieron versiones viejas: se vuelve a dejar la vigente.
+\ir ../migrations/20261231060000_avisos_de_todas_las_carreras.sql
+-- Avisos de todas las carreras de la lista: Dani tiene a la vista Química y en su lista la carrera de varias.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000c0d01', 'dani@ejemplo.com', '{"full_name":"Dani"}'),
+  ('00000000-0000-0000-0000-0000000c0e01', 'eli@ejemplo.com', '{"full_name":"Eli"}');
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-000000000001', plan_id = '20000000-0000-0000-0000-000000000001' where id = '00000000-0000-0000-0000-0000000c0d01';
+insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values
+  ('00000000-0000-0000-0000-0000000c0d01', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001'),
+  ('00000000-0000-0000-0000-0000000c0d01', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001');
+insert into public.carreras (id, nombre, semestres) values ('10000000-0000-0000-0000-0000000c0009', 'Carrera ajena', 8);
+insert into public.avisos (id, titulo, cuerpo, publicado, carrera_id) values
+  ('60000000-0000-0000-0000-0000000c0001', 'Solo carrera de varias', 'x', true, '10000000-0000-0000-0000-0000000c0001'),
+  ('60000000-0000-0000-0000-0000000c0002', 'Solo Química', 'x', true, '10000000-0000-0000-0000-000000000001'),
+  ('60000000-0000-0000-0000-0000000c0003', 'Solo otra carrera', 'x', true, '10000000-0000-0000-0000-0000000c0009');
+select pg_temp.como('00000000-0000-0000-0000-0000000c0d01');
+select pg_temp.debe_ser('Dani ve el aviso de la carrera de su lista', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0001'), 1);
+select pg_temp.debe_ser('Dani ve el aviso de la carrera que tiene a la vista', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0002'), 1);
+select pg_temp.debe_ser('Dani no ve el aviso de una carrera que no tiene', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0003'), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000c0e01');
+select pg_temp.debe_ser('Eli no ve avisos de carreras que no tiene', (select count(*) from public.avisos where id in ('60000000-0000-0000-0000-0000000c0001', '60000000-0000-0000-0000-0000000c0002', '60000000-0000-0000-0000-0000000c0003')), 0);
+reset role;
+select pg_temp.debe_ser('las notificaciones también miran la lista de carreras',
+  (select (position('carreras_estudiante' in pg_get_functiondef('public.procesar_notificaciones()'::regprocedure)) > 0)::int), 1);
+select pg_temp.debe_ser('los recordatorios de clases también miran la lista de carreras',
+  (select (position('carreras_estudiante' in pg_get_functiondef('public.encolar_recordatorios_clases(timestamptz)'::regprocedure)) > 0)::int), 1);
+delete from public.avisos where id in ('60000000-0000-0000-0000-0000000c0001', '60000000-0000-0000-0000-0000000c0002', '60000000-0000-0000-0000-0000000c0003');
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000c0d01', '00000000-0000-0000-0000-0000000c0e01');
+delete from public.carreras where id in ('10000000-0000-0000-0000-0000000c0001', '10000000-0000-0000-0000-0000000c0009');
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
