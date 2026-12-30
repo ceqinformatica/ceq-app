@@ -28,7 +28,7 @@ export function prepararAppWeb(): () => void {
 export function pintarBordes(color: string) {
   if (!WEB_ESTUDIANTES) return;
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
-  document.documentElement.style.backgroundColor = color;
+  document.documentElement.style.setProperty('--borde', color);
 }
 
 const escribiendo = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '');
