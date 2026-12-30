@@ -88,7 +88,7 @@ export function Cambia({ clave, estilo, justo, alInstante, alPoner, children }: 
 }
 
 /**
- * Lo que está armado pero no se ve. Con `display: 'none'` solo, Android lo dibuja igual mientras la
+ * Lo que está armado pero no se ve. Solo sin `display`, Android lo dibuja igual mientras la
  * pantalla se está yendo, encima de lo que sí se ve: por eso va además transparente.
  */
 export const ESCONDIDO: ViewStyle = { display: 'none', opacity: 0 };
