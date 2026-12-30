@@ -45,7 +45,7 @@ export async function preguntarAlAsistente(pregunta: string, charla?: { perfil?:
     }
     lanzar(error);
   }
-  const r = leerRespuesta(data);
+  const r = leerRespuesta(data, pregunta);
   if (!r) throw new Error('No pudimos leer la respuesta. Actualizá la app y probá de nuevo.');
   return r;
 }

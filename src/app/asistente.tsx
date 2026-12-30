@@ -20,6 +20,7 @@ import { funcionActiva } from '../lib/ajustes-app';
 import { conLimite } from '../lib/reintento';
 import { aCurie, BIENVENIDA, destinoDe, NOMBRE_ASISTENTE, pideVer, preguntaConContexto, respuestaBasica, type Destino } from '../lib/curie';
 import { entenderEnCharla, rondaLaCarrera } from '../lib/curie-entender';
+import { prepararConsulta, sinRespuesta } from '../lib/curie-tecleo';
 import { OFRECER_CARRERA } from '../lib/curie-respuestas';
 import { nombresDeCarrera, responderConMisDatos } from '../datos/curie-datos';
 import { historialParaIa, mensajesParaIa, perfilParaIa } from '../lib/curie-charla';
@@ -195,20 +196,25 @@ export default function Asistente() {
       if (gen !== generacion.current) return; // se borró la charla (o cambió la cuenta) mientras se preparaba la consulta
       // Al historial solo van las respuestas de la IA que NO usaron sus datos académicos y las preguntas que ella contestó así: lo que Curie arma en el celular (materias, clases, exámenes) y la pregunta que lo pidió no salen de él.
       const previos = mensajesParaIa(mensajes.slice(1));
-      const r = await preguntarAlAsistente(contextual, { perfil: perfilTxt, historial: historialParaIa(previos) });
+      // Se manda con el tecleo corregido y las palabras del reglamento. En el chat queda lo que escribió.
+      const { consulta, entendi } = prepararConsulta(limpia, contextual);
+      const r = await preguntarAlAsistente(consulta, { perfil: perfilTxt, historial: historialParaIa(previos) });
       // El tema de fondo es la última pregunta completa: una repregunta no lo reemplaza.
       if (contextual === limpia && gen === generacion.current) ultimaPregunta.current = limpia;
       if (r.estado !== 'ok') {
         const m = mensajeSinRespuesta(r.estado, ajustes?.aviso);
         // Si parecía de su carrera, se le dice cómo preguntarlo en vez de dejarla con un "no encontré".
         const suya = r.estado === 'sin_resultados' && rondaLaCarrera(limpia);
-        await resp({ texto: suya ? `${m.titulo}. ${OFRECER_CARRERA}` : `${m.titulo}. ${m.texto}`, aviso: true, ...(suya ? { ir: { ruta: '/carrera', nombre: 'Mi carrera' } } : {}) });
+        // Si el tema está cargado, no se dice que no hay nada.
+        const nada = (general: string) => (r.estado === 'sin_resultados' ? entendi + sinRespuesta(contextual, general) : general);
+        await resp({ texto: suya ? `${nada(`${m.titulo}.`)} ${OFRECER_CARRERA}` : nada(`${m.titulo}. ${m.texto}`), aviso: true, ...(suya ? { ir: { ruta: '/carrera', nombre: 'Mi carrera' } } : {}) });
       } else if (esNoEncontrado(r.respuesta) && rondaLaCarrera(limpia)) {
-        await resp({ texto: `${r.respuesta}\n\n${OFRECER_CARRERA}`, automatica: true, ir: { ruta: '/carrera', nombre: 'Mi carrera' } });
+        await resp({ texto: `${entendi}${sinRespuesta(contextual, r.respuesta!)}\n\n${OFRECER_CARRERA}`, automatica: true, ir: { ruta: '/carrera', nombre: 'Mi carrera' } });
       } else if (r.respuesta) {
-        await resp({ texto: r.respuesta, fuentes: r.fuentes, automatica: true });
+        const texto = entendi + (esNoEncontrado(r.respuesta) ? sinRespuesta(contextual, r.respuesta) : r.respuesta);
+        await resp({ texto, fuentes: r.fuentes, automatica: true });
       } else {
-        await resp({ texto: 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
+        await resp({ texto: entendi + 'Por ahora no pude redactarte una explicación. Tocá un documento para ver qué dice y confirmalo con Secretaría Académica.', fuentes: r.fuentes, soloTextos: true });
       }
     } catch (err) {
       if (gen === generacion.current) setTexto((t) => t || limpia);

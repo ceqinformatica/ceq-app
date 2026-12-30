@@ -293,3 +293,9 @@ test('lo que antes viajaba a la IA con un resumen de las notas se contesta en el
   for (const [p, que] of casos) assert.deepEqual(entenderEnCharla(null, p), que, p);
   for (const p of ['cuándo puedo rendir finales', 'debo rendir libre', 'debo firmar la tesis', 'puedo firmar la pasantía', 'puedo firmar Cálculo II con 60% de asistencia', 'puedo firmar sin asistencia', 'debo rendir para cursar la siguiente', 'para qué sirve mi promedio académico', 'mi promedio académico alcanza para la beca']) assert.equal(entenderEnCharla(null, p), null, p);
 });
+
+test('"mis finales son en julio" y "los finales de este semestre me faltan" siguen siendo de la persona', () => {
+  assert.deepEqual(entender('que finales de este semestre me faltan'), { tipo: 'finales_pendientes' });
+  assert.deepEqual(entender('mis finales son en julio'), { tipo: 'proximo_examen' });
+  assert.deepEqual(entender('puedo ver mis parciales de esta semana'), { tipo: 'proximo_examen' });
+});

@@ -106,7 +106,7 @@ const LEXICO: [string, ...Idea[]][] = [
 const DE_MATERIAS = 'calculo fisica fisico quimica quimico termo termodinamica organica inorganica analitica analisis biologia bioquimica farmacia industrial industriales diseno tecnico tecnica gestion calidad practica proyecto trabajo grado ingles guarani portugues genetica anatomia histologia etica clinica clinico humana salud datos masa masas basica basico aplicada pasantia pasantias laboratorio laboratorial evaluacion recursos colectiva carnes habilidades procesos simulacion resistencia educacion publica metodo metodos'.split(' ');
 
 /** Palabras comunes que se parecen a una idea pero son otra cosa: no se corrigen ("forma" no es "firma"). */
-const COMUNES = 'forma formas centro padre madre salvo cuento cuentas anotaciones vista base media medio valor inferior recibo pago paga pagos llega llegan luego foco raro rara cara caro rueda queja quejas duda dudas serie aire rosa cien mando gasta voto vota puse paso pasos poco poca libro libros clima clave claves modo modos carta cartas corto corta fuera cerca cuerpo cuadro jurado fama falso falsa fallo falla fallas dejo deje rinde rinden rinda cuenta santa feriado parte sede practica practico oyente amigo grupo empresa internet noche fecha fechas inicial cartel carrito calle caja mirar martir materno material materiales nadar nata bota rota tomo toma cursos cursillo curioso firmante formar parte partido partidos marcial pascual finalizar finalmente finalidad promesa promedia proximidad noto rendimiento rendidor remedio privada probada pista plaza'.split(' ');
+const COMUNES = 'recuso reprobaron forma formas centro padre madre salvo cuento cuentas anotaciones vista base media medio valor inferior recibo pago paga pagos llega llegan luego foco raro rara cara caro rueda queja quejas duda dudas serie aire rosa cien mando gasta voto vota puse paso pasos poco poca libro libros clima clave claves modo modos carta cartas corto corta fuera cerca cuerpo cuadro jurado fama falso falsa fallo falla fallas dejo deje rinde rinden rinda cuenta santa feriado parte sede practica practico oyente amigo grupo empresa internet noche fecha fechas inicial cartel carrito calle caja mirar martir materno material materiales nadar nata bota rota tomo toma cursos cursillo curioso firmante formar parte partido partidos marcial pascual finalizar finalmente finalidad promesa promedia proximidad noto rendimiento rendidor remedio privada probada pista plaza'.split(' ');
 
 export const IDEAS = new Map<string, Set<Idea>>();
 for (const [palabras, ...ideas] of LEXICO) {
@@ -142,7 +142,7 @@ export function errores(a: string, b: string, tope: number): number {
   return fila[b.length];
 }
 /** Cuántos errores se perdonan según el largo: en palabras de 1 a 3 letras, ninguno. */
-const perdon = (largo: number) => (largo <= 3 ? 0 : largo === 4 ? 0.6 : largo === 5 ? 1 : largo <= 7 ? 1.2 : 1.6);
+export const perdon = (largo: number) => (largo <= 3 ? 0 : largo === 4 ? 0.6 : largo === 5 ? 1 : largo <= 7 ? 1.2 : 1.6);
 /** Lo que se perdona al reconocer el nombre de una materia: menos, porque los nombres se parecen a palabras comunes. */
 const perdonNombre = (largo: number) => Math.min(perdon(largo), largo > 10 ? 1.6 : 1.2);
 /** "rinde" no es "rindo" mal escrito ni "debe", "debo": cambiar la última vocal cambia de quién se habla. */
@@ -181,6 +181,9 @@ function separar(p: string): [string, string] | null {
   return null;
 }
 
+/** Existe y no hay que corregirla. */
+export const esPalabraReal = (p: string) => PROTEGIDAS.has(p) || PALABRAS_REALES.has(p) || p in DIAS || p in ORDINALES;
+
 export const sinTildes = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const ORDINALES: Record<string, number> = { primer: 1, primero: 1, primera: 1, segundo: 2, segunda: 2, tercer: 3, tercero: 3, tercera: 3, cuarto: 4, quinto: 5, sexto: 6, septimo: 7, octavo: 8, noveno: 9, decimo: 10, undecimo: 11 };
@@ -200,6 +203,8 @@ const EXPRESIONES: [RegExp, string][] = [
   [new RegExp(` (?:me )?(?:podes|podrias|puedes|podras|podrian) ${PEDIDO} `, 'g'), ' '],
   // "quiero ver mis notas", "saber qué me falta": lo que se pide es lo que sigue. "Ver el examen", "saber para rendir" y "qué tengo que saber", no.
   [new RegExp(` (?:necesito|quiero|kiero|quisiera|queria|me gustaria|ya quiero) (?:saber|ver|conocer|que me digas) ${NO_VER}`, 'g'), ' '],
+  // "¿puedo ver mi examen?", "puedo ver mis exámenes": la hoja corregida, un trámite. "Puedo ver mis finales", los suyos.
+  [/ (?:puedo|podria|se puede) ver (?:el|la|mi|mis|un|los|las) (?:examen|examenes|parcial|parciales|prueba|pruebas|final) (?!de )/g, ' requisito '],
   [new RegExp(`(?:^| puedo| podria| para) (?:saber|ver|conocer) (?=(?:que|cual|cuales|cuantos|cuantas|cuanto|cuando|como|en que|a que|mis?|las?|los|el|lo) )${NO_VER}`, 'g'), ' '],
   [/ (saber|ver|decime|dime|fijate|sabes) si /g, ' '],
   [/ (?:por|x|a) (?:favor|fa) /g, ' '], [/ a ver /g, ' '],
@@ -219,8 +224,13 @@ const EXPRESIONES: [RegExp, string][] = [
   [/ (?:hay|ay|habra) clases? (?=(?:para )?(?:hoy|manana|pasado manana|el (?:lunes|martes|miercoles|jueves|viernes|sabado)) $)/g, ' clase '],
   [/ (?:hay|habra|dan) clases? /g, ' requisito '], [/ clases? (?:hay|habra|dan) /g, ' requisito '],
   [/ cuando (?:es|son) las? proximas? mesas? /g, ' requisito '],
+  // "¿hay finales en julio?", "los finales son en julio" preguntan por el calendario de la Facultad, no por los suyos.
+  [/ (?:hay|ay|habra|va a haber) (?:algun |alguna |algunos |algunas )?(?:finales|final|examenes|examen|mesas?|parciales) (?=(?:en |este |el |proximo |durante )|$)/g, ' requisito '],
+  [/(?<! mis| tus) (?:los )?(?:finales|examenes|parciales) (?:son|seran|empiezan|arrancan|terminan) /g, ' requisito '],
   // En singular es el suyo; "los próximos finales" es el periodo de la Facultad.
   [/ (?:prox|proximo|siguiente) final /g, ' proximo examen '],
+  // El final de las clases o del semestre no es un examen.
+  [/ (?:el|al) final (?:de |del )(?:las |los |este |esta |el |la )?(?:clases?|semestre|ano|periodo|cuatrimestre|curso|cursada|vacaciones) /g, ' requisito '],
   // "cuántos días faltan para mi examen", "cuánto falta para el final": pide la fecha.
   [/ cuant[oa]s? (?:(?:dias|semanas|meses|tiempo) )?(?:me )?(?:falta|faltan|queda|quedan) para (?:el|mi) (?:proximo )?(?:examen|final|parcial) /g, ' cuando mi examen '],
   [/ que (?:dias?|fechas?) /g, ' cuando '], [/ en (?:que momento|cuantos dias|cuanto tiempo) /g, ' cuando '], [/ a que hora /g, ' que hora '],
