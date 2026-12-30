@@ -680,7 +680,13 @@ export function useLente() {
   const [medidas, setMedidas] = useState<Record<string, { x: number; width: number }>>({});
   const posicion = useRef(new Animated.Value(0)).current;
   const anterior = useRef<number | undefined>(undefined);
-  return { medidas, setMedidas, posicion, anterior };
+  const mover = useCallback((destino: { x: number; width: number }, quieto: boolean) => {
+    const salto = quieto || anterior.current !== destino.width;
+    anterior.current = destino.width;
+    if (salto) { posicion.setValue(destino.x); return; }
+    Animated.spring(posicion, { toValue: destino.x, stiffness: 520, damping: 44, mass: 1, useNativeDriver: Platform.OS !== 'web' }).start();
+  }, [posicion]);
+  return { medidas, setMedidas, posicion, mover };
 }
 
 /** Control segmentado (pestañas internas). */
@@ -694,19 +700,12 @@ export function Segmentado<T extends string>({ opciones, valor, onCambio, deshab
 }) {
   // Medimos la opción real para respetar ancho, dirección y rotación del dispositivo.
   const propia = useLente();
-  const { medidas, setMedidas, posicion, anterior } = lente ?? propia;
+  const { medidas, setMedidas, posicion, mover } = lente ?? propia;
   const destino = medidas[valor];
   const quieto = useReducido();
   useEffect(() => {
-    if (!destino) return;
-    const salto = quieto || anterior.current !== destino.width;
-    anterior.current = destino.width;
-    if (salto) { posicion.setValue(destino.x); return; }
-    const movimiento = Animated.spring(posicion, {
-      toValue: destino.x, stiffness: 440, damping: 42, mass: 1, useNativeDriver: Platform.OS !== 'web',
-    });
-    movimiento.start();
-  }, [destino, posicion, anterior, quieto]);
+    if (destino) mover(destino, quieto);
+  }, [destino, mover, quieto]);
   return (
     <View style={[s.segmentado, estilo]} accessibilityRole="tablist">
       {destino && <Animated.View pointerEvents="none" style={[s.segmentoActivo, {
