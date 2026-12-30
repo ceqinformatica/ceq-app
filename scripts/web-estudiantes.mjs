@@ -64,8 +64,8 @@ export function pagina(html, { base, supabase }) {
     '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
     `<meta name="apple-mobile-web-app-title" content="${NOMBRE}">`,
     // Es una app, no una página: sin el estirón de Safari, sin el recuadro gris al tocar y sin seleccionar el texto de un
-    // botón al dejar el dedo. El fondo pinta la barra de estado (ver `pintarBordes`).
-    `<style>html,body{background:var(--borde,${CELESTE})!important;overscroll-behavior:none;-webkit-text-size-adjust:100%}body{-webkit-tap-highlight-color:transparent}[role=button],[role=tab],[role=link],[role=checkbox],[role=radio]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}</style>`,
+    // botón al dejar el dedo. `#root` va suelto para poder seguir a lo que se ve (ver `prepararAppWeb`). El fondo pinta la barra de estado (ver `pintarBordes`).
+    `<style>html,body{background:var(--borde,${CELESTE})!important;overscroll-behavior:none;-webkit-text-size-adjust:100%}body{-webkit-tap-highlight-color:transparent}#root{position:absolute;top:0;left:0;right:0}[role=button],[role=tab],[role=link],[role=checkbox],[role=radio]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}</style>`,
   ].join('');
   const sacar = (t, patron) => t.replace(patron, '');
   let r = sacar(sacar(html, /<title[^>]*>[^<]*<\/title>/i), /<meta name="viewport"[^>]*>/i);

@@ -28,19 +28,20 @@ export function prepararAppWeb(): () => void {
   if (!ver || !app) return () => {};
   const seguir = () => {
     // Con la página agrandada con dos dedos también se ve menos, y no es el teclado.
-    const { alto, arriba } = ver.scale > 1.05 ? { alto: '', arriba: '' } : { alto: `${ver.height}px`, arriba: `${Math.max(0, ver.offsetTop)}px` };
-    app.style.height = alto;
-    app.style.top = arriba;
-    app.style.bottom = alto ? 'auto' : '';
+    if (ver.scale > 1.05) return;
+    app.style.height = `${ver.height}px`;
+    app.style.top = `${Math.max(0, ver.pageTop)}px`;
   };
   // Al cerrar el teclado, si la página quedó corrida, se la devuelve.
-  const acomodar = () => setTimeout(() => { if (!escribiendo()) window.scrollTo(0, 0); seguir(); }, 80);
+  const acomodar = () => { for (const espera of [80, 500]) setTimeout(() => { if (!escribiendo()) window.scrollTo(0, 0); seguir(); }, espera); };
   ver.addEventListener('resize', seguir);
   ver.addEventListener('scroll', seguir);
+  window.addEventListener('scroll', seguir);
   document.addEventListener('focusout', acomodar);
   return () => {
     ver.removeEventListener('resize', seguir);
     ver.removeEventListener('scroll', seguir);
+    window.removeEventListener('scroll', seguir);
     document.removeEventListener('focusout', acomodar);
   };
 }
