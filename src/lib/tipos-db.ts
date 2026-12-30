@@ -59,6 +59,7 @@ export type Perfil = {
   /** Último día de clases del semestre (AAAA-MM-DD); después se vacía el horario. */
   fin_clases?: string | null;
 }
+export type CarreraEstudianteDb = { id: string; usuario_id: string; carrera_id: string; plan_id: string; anio_ingreso: number | null; created_at: string }
 export type MateriaEstudianteDb = {
   usuario_id: string; materia_id: string; estado: EstadoMateriaDb; nota_final: number | null; fecha: string | null;
   periodo: string | null; updated_at: string; nota_desde_final?: boolean; promedio_firma?: number | null; semestre_opuesto?: boolean;
@@ -236,6 +237,7 @@ export type Database = {
       asistente_documentos: Tabla<AsistenteDocumentoDb, 'id' | 'clave' | 'categoria' | 'fuente_url' | 'publicado' | 'orden' | 'updated_at'>;
       asistente_ajustes: Tabla<AsistenteAjustesDb, 'actualizado_en'>;
       reglas_firma: Tabla<ReglaFirmaDb, 'id' | 'materia_id' | 'minimo_teoria' | 'minimo_laboratorio' | 'minimo_asistencia' | 'minimo_asistencia_lab' | 'modo_laboratorio' | 'peso_laboratorio' | 'notas'>;
+      carreras_estudiante: Tabla<CarreraEstudianteDb, 'id' | 'anio_ingreso' | 'created_at'>;
       perfiles: Tabla<Perfil, 'nombre' | 'ci' | 'carrera_id' | 'plan_id' | 'anio_ingreso' | 'rol' | 'avatar_url' | 'created_at' | 'updated_at'>;
       materias_estudiante: Tabla<MateriaEstudianteDb, 'usuario_id' | 'estado' | 'nota_final' | 'fecha' | 'periodo' | 'updated_at' | 'nota_desde_final' | 'promedio_firma' | 'respaldo_recursada' | 'semestre_opuesto'>;
       evaluaciones: Tabla<EvaluacionDb, 'id' | 'usuario_id' | 'componente' | 'porcentaje' | 'puntaje_obtenido' | 'puntaje_total' | 'rendida' | 'falto' | 'fecha' | 'orden' | 'created_at'>;

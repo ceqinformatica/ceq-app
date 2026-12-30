@@ -219,6 +219,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
         <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
         <Stack.Screen name="perfil" />
         <Stack.Screen name="cambiar-plan" />
+        <Stack.Screen name="agregar-carrera" />
         <Stack.Screen name="pin" />
         <Stack.Screen name="materia/[id]" />
         <Stack.Screen name="firma/[id]" />

@@ -1,0 +1,84 @@
+/**
+ * Lista de carreras del estudiante (tabla carreras_estudiante, migración 20261231050000).
+ * Mientras esa migración no esté aplicada, la lista queda en una sola carrera (la del perfil) y
+ * `disponibleVariasCarreras` dice que no: la app no ofrece agregar otra que después no se podría guardar.
+ */
+import { supabase } from '../lib/supabase';
+import { armarLista, conNombres, type CarreraCargada } from '../lib/mis-carreras';
+import type { Perfil } from '../lib/tipos-db';
+import { db, idDemo, MODO_DEMO } from './demo';
+
+const demoFilas: { id: string; carrera_id: string; plan_id: string; anio_ingreso: number | null }[] = [];
+
+/** La tabla todavía no existe en la base (migración sin aplicar). */
+const sinTabla = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === '42P01' || e.code === 'PGRST205' || /carreras_estudiante/i.test(e.message ?? '') && /does not exist|schema cache|Could not find/i.test(e.message ?? ''));
+
+export interface MisCarreras { lista: CarreraCargada[]; disponible: boolean }
+
+export async function cargarMisCarreras(perfil: Pick<Perfil, 'carrera_id' | 'plan_id' | 'anio_ingreso'> | null): Promise<MisCarreras> {
+  if (MODO_DEMO) {
+    return { lista: conNombres(armarLista(perfil, demoFilas), db.carreras, db.planes), disponible: true };
+  }
+  const { data, error } = await supabase.from('carreras_estudiante').select('*').order('created_at');
+  if (error && !sinTabla(error)) throw error;
+  const filas = error ? null : data;
+  const lista = armarLista(perfil, filas);
+  if (lista.length === 0) return { lista, disponible: !error };
+  const carreras = await supabase.from('carreras').select('id, nombre').in('id', [...new Set(lista.map((c) => c.carreraId))]);
+  const planes = await supabase.from('planes').select('id, nombre').in('id', lista.map((c) => c.planId));
+  if (carreras.error) throw carreras.error;
+  if (planes.error) throw planes.error;
+  return { lista: conNombres(lista, carreras.data ?? [], planes.data ?? []), disponible: !error };
+}
+
+/** ¿Se puede guardar más de una carrera? (migración aplicada) */
+export async function hayVariasCarreras(): Promise<boolean> {
+  if (MODO_DEMO) return true;
+  const { error } = await supabase.from('carreras_estudiante').select('id').limit(1);
+  return !error;
+}
+
+interface Nueva { carrera_id: string; plan_id: string; anio_ingreso: number | null }
+
+/** Agrega carreras a la lista (o actualiza el año si ese plan ya estaba). Devuelve el texto del error, o null. */
+export async function guardarEnLista(uid: string, nuevas: Nueva[]): Promise<string | null> {
+  if (nuevas.length === 0) return null;
+  if (MODO_DEMO) {
+    for (const n of nuevas) if (!demoFilas.some((f) => f.plan_id === n.plan_id)) demoFilas.push({ id: idDemo(), ...n });
+    return null;
+  }
+  const { error } = await supabase.from('carreras_estudiante').upsert(nuevas.map((n) => ({ usuario_id: uid, ...n })), { onConflict: 'usuario_id,plan_id' });
+  if (!error) return null;
+  if (sinTabla(error)) return 'Todavía no se puede guardar más de una carrera. Probá más tarde.';
+  return /máximo/i.test(error.message) ? error.message : 'No se pudo guardar la carrera. Probá de nuevo.';
+}
+
+/** Saca una carrera de la lista (la activa no se puede sacar). Lo cargado en sus materias se conserva. */
+export async function quitarDeLista(id: string): Promise<string | null> {
+  if (MODO_DEMO) {
+    const i = demoFilas.findIndex((f) => f.id === id);
+    if (i >= 0) demoFilas.splice(i, 1);
+    return null;
+  }
+  const { error } = await supabase.from('carreras_estudiante').delete().eq('id', id);
+  return error ? 'No se pudo quitar. Probá de nuevo.' : null;
+}
+
+/** Cuando "Cambiar carrera o plan" reemplaza la carrera de ahora, la lista la sigue. Es de mejor esfuerzo. */
+export async function reemplazarEnLista(uid: string, planViejo: string | null, nueva: Nueva): Promise<void> {
+  if (MODO_DEMO) {
+    const i = demoFilas.findIndex((f) => f.plan_id === planViejo);
+    if (i >= 0) demoFilas[i] = { ...demoFilas[i], ...nueva };
+    else await guardarEnLista(uid, [nueva]);
+    return;
+  }
+  if (planViejo) {
+    const { data } = await supabase.from('carreras_estudiante').select('id, anio_ingreso').eq('usuario_id', uid).eq('plan_id', planViejo).maybeSingle();
+    if (data) {
+      await supabase.from('carreras_estudiante').update({ carrera_id: nueva.carrera_id, plan_id: nueva.plan_id }).eq('id', data.id);
+      return;
+    }
+  }
+  await guardarEnLista(uid, [nueva]);
+}

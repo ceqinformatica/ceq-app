@@ -9,6 +9,7 @@ import { db, MODO_DEMO } from '../datos/demo';
 import { eliminarCuenta, salir } from '../lib/auth';
 import { CORREO_CONTACTO } from '../lib/legal';
 import { Confirmacion } from '../components/Confirmacion';
+import { MisCarreras } from '../components/MisCarreras';
 import { HojaGlosario } from '../components/Glosario';
 import { estadoPermiso, pedirPermisoAlActivar, registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
 import type { EstadoPermiso } from '../lib/permiso-notificaciones';
@@ -251,6 +252,7 @@ export default function Perfil() {
         // Abre la elección aparte: el plan de ahora sigue hasta que se guarde otro.
         onPress={() => router.push('/cambiar-plan')}
       />
+      <MisCarreras />
 
       {perfil?.rol === 'validador' && (
         <>

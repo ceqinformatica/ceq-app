@@ -1,0 +1,158 @@
+/**
+ * Varias carreras: lista para cambiar de una a otra (perfil) y selector chico de Inicio.
+ * Cambiar de carrera solo cambia cuál está a la vista: cada plan guarda sus materias, notas y finales,
+ * y los avisos siguen la carrera que está a la vista (ver src/lib/mis-carreras.ts).
+ */
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { useSesion } from '../context/SesionProvider';
+import { cargarMisCarreras, quitarDeLista } from '../datos/mis-carreras';
+import { puedeAgregar, type CarreraCargada } from '../lib/mis-carreras';
+import { colores, espacio, fuentes } from '../tema';
+import { Confirmacion } from './Confirmacion';
+import { Boton, Chip, Hoja, Mensaje, Opcion, s, Seccion } from './ui';
+
+/** La lista de carreras de la cuenta, al día con el perfil. `null` mientras carga o si no se pudo leer. */
+export function useMisCarreras() {
+  const { perfil } = useSesion();
+  const [lista, setLista] = useState<CarreraCargada[] | null>(null);
+  const [disponible, setDisponible] = useState(false);
+  const [intento, setIntento] = useState(0);
+  useEffect(() => {
+    if (!perfil?.plan_id) return;
+    let vigente = true;
+    cargarMisCarreras(perfil).then(
+      (r) => {
+        if (!vigente) return;
+        setLista(r.lista);
+        setDisponible(r.disponible);
+      },
+      () => undefined,
+    );
+    return () => {
+      vigente = false;
+    };
+  }, [perfil?.plan_id, perfil?.carrera_id, perfil?.anio_ingreso, intento]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { lista, disponible, recargar: useCallback(() => setIntento((n) => n + 1), []) };
+}
+
+/** Pone otra carrera de la lista a la vista. Devuelve el error, o null si salió bien. */
+export function useCambiarCarrera() {
+  const { actualizarPerfil } = useSesion();
+  return useCallback(
+    async (c: CarreraCargada) => {
+      const e = await actualizarPerfil({ carrera_id: c.carreraId, plan_id: c.planId, anio_ingreso: c.anio });
+      // Como al cambiar de plan: se vuelve a Inicio y todo se carga con la carrera nueva.
+      if (!e) router.replace('/');
+      return e;
+    },
+    [actualizarPerfil],
+  );
+}
+
+const detalleDe = (c: CarreraCargada) => [c.planNombre, c.anio ? `ingreso ${c.anio}` : null, c.activa ? 'la que ves ahora' : null].filter(Boolean).join(' - ');
+
+/** Perfil: "Mis carreras". Solo aparece si hay más de una, o si se puede agregar otra. */
+export function MisCarreras() {
+  const { lista, disponible, recargar } = useMisCarreras();
+  const cambiar = useCambiarCarrera();
+  const [destino, setDestino] = useState<CarreraCargada | null>(null);
+  const [aQuitar, setAQuitar] = useState<CarreraCargada | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!lista || (lista.length < 2 && !disponible)) return null;
+
+  const pasar = async () => {
+    if (!destino) return;
+    setOcupado(true);
+    const e = await cambiar(destino);
+    setOcupado(false);
+    setError(e);
+    setDestino(null);
+  };
+  const quitar = async () => {
+    if (!aQuitar?.id) return;
+    setOcupado(true);
+    const e = await quitarDeLista(aQuitar.id);
+    setOcupado(false);
+    setError(e);
+    setAQuitar(null);
+    recargar();
+  };
+
+  return (
+    <>
+      <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Mis carreras</Seccion>
+      {lista.map((c) => (
+        <View key={c.planId}>
+          <Opcion icono="school-outline" texto={c.carreraNombre} detalle={detalleDe(c)} elegida={c.activa} onPress={() => (c.activa ? undefined : setDestino(c))} />
+          {!c.activa && c.id && (
+            <Boton texto="Quitar de mi lista" variante="suave" compacto icono="close" onPress={() => setAQuitar(c)} estilo={{ alignSelf: 'flex-end', marginBottom: espacio.s }} />
+          )}
+        </View>
+      ))}
+      <Text style={s.filaDetalle}>Tocá una carrera para verla. Cada una guarda sus propias materias y notas.</Text>
+      <Mensaje texto={error} />
+      {disponible && puedeAgregar(lista) && (
+        <Boton texto="Agregar otra carrera" variante="secundario" icono="add" onPress={() => router.push('/agregar-carrera')} estilo={{ marginTop: espacio.s }} />
+      )}
+      <Confirmacion
+        visible={!!destino}
+        icono="swap-horizontal"
+        titulo={`¿Ver ${destino?.carreraNombre ?? 'esta carrera'}?`}
+        detalle="Vas a ver sus materias, notas y avisos. Lo de tu otra carrera queda guardado."
+        textoBoton="Ver esta carrera"
+        cargando={ocupado}
+        onCancelar={() => setDestino(null)}
+        onConfirmar={pasar}
+      />
+      <Confirmacion
+        visible={!!aQuitar}
+        icono="close-circle-outline"
+        tono="peligro"
+        titulo={`¿Quitar ${aQuitar?.carreraNombre ?? 'esta carrera'} de tu lista?`}
+        detalle="Lo que cargaste en ella no se borra: si la volvés a agregar, lo vas a ver de nuevo."
+        textoBoton="Quitar"
+        cargando={ocupado}
+        onCancelar={() => setAQuitar(null)}
+        onConfirmar={quitar}
+      />
+    </>
+  );
+}
+
+/** Inicio: botón con la carrera de ahora que abre la lista para cambiar. No aparece con una sola carrera. */
+export function SelectorCarrera() {
+  const { lista } = useMisCarreras();
+  const cambiar = useCambiarCarrera();
+  const [abierto, setAbierto] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [cambiando, setCambiando] = useState<string | null>(null);
+  if (!lista || lista.length < 2) return null;
+  const activa = lista.find((c) => c.activa);
+
+  const elegir = async (c: CarreraCargada) => {
+    if (c.activa) return setAbierto(false);
+    setCambiando(c.planId);
+    const e = await cambiar(c);
+    setCambiando(null);
+    setError(e);
+    if (!e) setAbierto(false);
+  };
+
+  return (
+    <>
+      <View style={{ flexDirection: 'row', marginTop: espacio.s }}>
+        <Chip texto={activa?.carreraNombre ?? 'Mis carreras'} icono="swap-horizontal" etiqueta={`Carrera que ves: ${activa?.carreraNombre ?? ''}. Tocá para cambiar de carrera`} onPress={() => { setError(null); setAbierto(true); }} />
+      </View>
+      <Hoja visible={abierto} titulo="Mis carreras" onCerrar={() => (cambiando ? undefined : setAbierto(false))}>
+        {lista.map((c) => (
+          <Opcion key={c.planId} icono="school-outline" texto={c.carreraNombre} detalle={cambiando === c.planId ? 'Cambiando…' : detalleDe(c)} elegida={c.activa} onPress={() => (cambiando ? undefined : elegir(c))} />
+        ))}
+        <Mensaje texto={error} />
+        <Text style={{ fontFamily: fuentes.regular, fontSize: 12, color: colores.textoSuave, marginTop: espacio.s }}>Cada carrera guarda sus propias materias y notas.</Text>
+      </Hoja>
+    </>
+  );
+}
