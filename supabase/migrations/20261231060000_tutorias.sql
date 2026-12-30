@@ -130,7 +130,7 @@ begin
       new.motivo_quitada := null;
       new.moderacion := case
         when public.tutorias_aprobacion_previa() then 'pendiente'
-        when (select count(*) from public.tutorias_reportes r where r.tutor_id = new.usuario_id and not r.resuelto) >= 3 then 'pendiente'
+        when (select count(*) from public.tutorias_reportes r where r.tutor_id = new.usuario_id and not r.resuelto and r.usuario_id is not null) >= 3 then 'pendiente'
         else 'aprobada' end;
       new.consentimiento_en := now();
     end if;
@@ -174,7 +174,7 @@ where t.moderacion = 'aprobada' and not t.pausada
 revoke all on public.tutorias_publicas from anon, public, authenticated;
 grant select on public.tutorias_publicas to authenticated;
 
--- Reportar una publicación (una vez por persona y publicación, hasta 10 por día).
+-- Reportar una publicación (un reporte abierto por persona reportada, hasta 10 por día).
 create or replace function public.reportar_tutoria(p_tutoria uuid, p_motivo text, p_detalle text default null)
 returns void language plpgsql security definer set search_path = public as $$
 declare yo uuid := auth.uid(); n int; tutor uuid;
@@ -186,11 +186,11 @@ begin
   if (select count(*) from public.tutorias_reportes where usuario_id = yo and created_at > now() - interval '1 day') >= 10 then
     raise exception 'Ya mandaste muchos reportes hoy. Probá de nuevo mañana.';
   end if;
-  select usuario_id into tutor from public.tutorias where id = p_tutoria;
+  select usuario_id into tutor from public.tutorias where id = p_tutoria for update;
   insert into public.tutorias_reportes (tutoria_id, tutor_id, usuario_id, motivo, detalle)
   values (p_tutoria, tutor, yo, p_motivo, nullif(btrim(coalesce(p_detalle, '')), ''))
   on conflict (tutor_id, usuario_id) where not resuelto do nothing;
-  select count(*) into n from public.tutorias_reportes where tutor_id = tutor and not resuelto;
+  select count(*) into n from public.tutorias_reportes where tutor_id = tutor and not resuelto and usuario_id is not null;
   if n >= 3 then
     -- Lo hace la base y no la persona que reportó: se avisa al disparador para que no lo deshaga.
     perform set_config('ceq.moderacion_sistema', 'si', true);
@@ -263,6 +263,7 @@ begin
   else
     raise exception 'Decisión desconocida.';
   end if;
+  if not found then raise exception 'Esa publicación ya no existe. Actualizá la lista.'; end if;
   update public.tutorias_reportes set resuelto = true where not resuelto and (tutoria_id = p_tutoria or tutor_id = (select usuario_id from public.tutorias where id = p_tutoria));
 end $$;
 revoke all on function public.moderar_tutoria(uuid, text, text) from public, anon;

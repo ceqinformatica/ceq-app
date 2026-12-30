@@ -126,7 +126,7 @@ export default function Tutorias() {
           <View style={{ height: espacio.m }} />
           {mia.moderacion !== 'quitada' ? <Boton texto="Editar mi publicación" icono="create-outline" variante="suave" onPress={editar} /> : null}
           {mia.moderacion !== 'quitada' ? <Boton texto={mia.pausada ? 'Mostrar de nuevo' : 'Pausar mi publicación'} icono={mia.pausada ? 'eye-outline' : 'pause-outline'} variante="secundario" onPress={pausar} /> : null}
-          {mia.moderacion === 'aprobada' ? <Boton texto="Borrar mi publicación" icono="trash-outline" variante="peligro" onPress={borrar} /> : null}
+          {mia.moderacion !== 'quitada' ? <Boton texto="Borrar mi publicación" icono="trash-outline" variante="peligro" onPress={borrar} /> : null}
         </>
       ) : (
         <>
@@ -184,7 +184,7 @@ function HojaMenu({ tutoria, onCerrar, onReportar, onBloquear, onEditar, onPausa
         <>
           {moderacion !== 'quitada' ? <Boton texto="Editar mi publicación" icono="create-outline" variante="suave" onPress={onEditar} /> : null}
           {moderacion !== 'quitada' ? <Boton texto={pausada ? 'Mostrar de nuevo' : 'Pausar mi publicación'} icono={pausada ? 'eye-outline' : 'pause-outline'} variante="secundario" onPress={onPausar} /> : null}
-          {moderacion === 'aprobada' ? <Boton texto="Borrar mi publicación" icono="trash-outline" variante="peligro" onPress={onBorrar} /> : null}
+          {moderacion !== 'quitada' ? <Boton texto="Borrar mi publicación" icono="trash-outline" variante="peligro" onPress={onBorrar} /> : null}
         </>
       ) : tutoria ? (
         <>
