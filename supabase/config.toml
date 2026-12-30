@@ -8,7 +8,7 @@ max_frequency = "1s"
 [auth.rate_limit]
 email_sent = 100
 [db.seed]
-sql_paths = ["./seed_fcq.sql"]
+enabled = false
 [analytics]
 enabled = false
 # Solo para la consola de Supabase (supabase functions deploy).

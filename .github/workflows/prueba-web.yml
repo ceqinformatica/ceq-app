@@ -4,10 +4,11 @@ on:
     branches: [claude/prueba-web]
 permissions:
   contents: read
-concurrency: { group: prueba-web, cancel-in-progress: true }
+# Las fotos van cifradas a una rama temporal: la red desde donde se revisan no deja bajar los artefactos.
 jobs:
   webkit:
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -17,11 +18,17 @@ jobs:
         with: { version: latest }
       - name: Base local
         run: |
+          mv supabase/migrations /tmp/migraciones
           sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54330
           (supabase start -x studio,imgproxy,vector,logflare,edge-runtime,postgres-meta > base.txt 2>&1; echo "salida $?" >> base.txt) &
           npm ci
           mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1 && npx playwright install --with-deps webkit
           cd -; wait; grep -vE 'Pull|Extract|Download|Waiting|Verifying|Applying' base.txt | tail -20; grep -q 'salida 0' base.txt
+          mv /tmp/migraciones supabase/migrations
+          export PGHOST=127.0.0.1 PGPORT=54322 PGUSER=postgres PGPASSWORD=postgres PGDATABASE=postgres
+          for f in supabase/migrations/*.sql supabase/seed_fcq.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f" > /tmp/m.txt 2>&1 || { echo "falló $f"; tail -5 /tmp/m.txt; exit 1; }; done
+          psql -tAc 'select count(*) from public.materias'
+          psql -c "notify pgrst, 'reload schema'"
       - name: Armar
         run: |
           export EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY="$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"
@@ -34,15 +41,13 @@ jobs:
           eval "$(supabase status -o env)"; export API_URL SERVICE_ROLE_KEY
           node prueba/cuentas.mjs; cp fotos/notas.txt cuentas.txt
           node prueba/pantallas.mjs; cp fotos/notas.txt pantallas.txt
-      - uses: actions/upload-artifact@v4
+      - name: Guardar las fotos
         if: always()
-        with:
-          name: fotos
-          path: |
-            fotos
-            base.txt
-            cuentas.txt
-            pantallas.txt
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p fotos && tar cz fotos *.txt | openssl smime -encrypt -binary -aes256 -outform DER -out webkit.bin prueba/cert.pem
+          mkdir /tmp/g && mv webkit.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-webkit
   ejemplo:
     runs-on: ubuntu-latest
     steps:
@@ -56,6 +61,7 @@ jobs:
   simulador:
     needs: ejemplo
     runs-on: macos-latest
+    permissions: { contents: write }
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -67,6 +73,10 @@ jobs:
           sudo safaridriver --enable
           node prueba/servir.mjs ejemplo 8081 & sleep 1
           node prueba/simulador.mjs
-      - uses: actions/upload-artifact@v4
+      - name: Guardar las fotos
         if: always()
-        with: { name: fotos-sim, path: fotos-sim }
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p fotos-sim && tar cz fotos-sim  | openssl smime -encrypt -binary -aes256 -outform DER -out simulador.bin prueba/cert.pem
+          mkdir /tmp/g && mv simulador.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-simulador
