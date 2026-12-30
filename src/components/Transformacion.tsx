@@ -95,8 +95,9 @@ async function despegar(toque: Toque | null, ruta: Href, ir: (r: Href) => void, 
   if (!capa || capa.volando()) { ir(ruta); return; }
   Keyboard.dismiss();
   const de: Origen = {
-    ...(toque ?? { letra: 16, caja: { current: null }, nombre: { current: null } }),
-    texto: !sinTitulo && fila && nombre ? toque?.texto ?? '' : '',
+    ...(toque ?? { letra: 16, accion: false, caja: { current: null }, nombre: { current: null } }),
+    // Un botón ("Cargar puntaje") no es el nombre de la materia: ahí se llega sin prestarle el título.
+    texto: !sinTitulo && fila && nombre && !(toque?.accion && lugarDelTitulo(camino(ruta)) === 'grande') ? toque?.texto ?? '' : '',
     lugar: lugarDelTitulo(camino(ruta)),
     anchoNombre: 0,
   };
@@ -242,7 +243,10 @@ export function TituloQueLlega({ lugar, estilo, caja, renglones, children }: { l
 /** El nombre de lo tocado mientras la pantalla todavía carga lo suyo: así llega enseguida y no espera a los datos. */
 export function NombreQueLlega({ estilo }: { estilo?: StyleProp<TextStyle> }) {
   const llegada = useContext(Llega);
-  return llegada?.de.texto ? <TituloQueLlega lugar={llegada.de.lugar} estilo={estilo}>{llegada.de.texto}</TituloQueLlega> : null;
+  const nombre = llegada?.de.texto;
+  // Sin nombre que mostrar no hay nada que esperar: se llega igual, con la carga a la vista.
+  useLayoutEffect(() => { if (llegada && !nombre) llegada.lista(); }, [llegada, nombre]);
+  return llegada && nombre ? <TituloQueLlega lugar={llegada.de.lugar} estilo={estilo}>{nombre}</TituloQueLlega> : null;
 }
 
 /** Lo que va debajo de la franja: sube desde abajo con las esquinas redondeadas, como el panel al entrar a la app. */

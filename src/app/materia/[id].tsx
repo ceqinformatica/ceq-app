@@ -108,7 +108,10 @@ export default function DetalleMateria() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actual?.estado, actual?.notaFinal, seminario, hayMalla]);
 
+  // Hasta que la persona elige, la parte que corresponde se pone sin animar (una aprobada abre en "Final").
+  const [eligioVista, setEligioVista] = useState(false);
   const cambiarVista = (v: VistaMateria) => {
+    setEligioVista(true);
     vistaPedidaUsada.current = true;
     setVista(v);
     setMsg(null);
@@ -119,6 +122,7 @@ export default function DetalleMateria() {
     } else setEstado(v);
   };
   const elegirSoloNota = (si: boolean) => {
+    setEligioVista(true);
     setSoloNota(si);
     setEstado(si ? 'aprobada' : actual?.estado ?? 'pendiente');
   };
@@ -829,7 +833,7 @@ export default function DetalleMateria() {
       )}
       {estadoDeshacer?.fase === 'hecho' && <Mensaje tipo="exito" texto={estadoDeshacer.texto} />}
 
-      <Cambia clave={!enFinal ? 'parciales' : soloNota ? 'nota' : 'final'}>
+      <Cambia alInstante={!eligioVista} clave={!enFinal ? 'parciales' : soloNota ? 'nota' : 'final'}>
       {/* Final: cuánto necesitás, las fechas, tus intentos y registrar. Con un final aprobado la materia queda aprobada sola. */}
       {enFinal && !soloNota && (
         <>
