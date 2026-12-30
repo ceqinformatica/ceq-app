@@ -147,6 +147,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
 
   /** Entra con el perfil guardado de esta cuenta mientras el servidor no contesta. false si no hay. */
   const abrirConGuardado = useCallback(async (uid: string): Promise<boolean> => {
+    // Se salió durante la espera al abrir: el caché no vuelve a quedar a nombre de esa cuenta.
+    if (uidSesion.current !== uid) return false;
     if (perfilActual.current?.id === uid) return true;
     fijarUsuarioCache(uid);
     usuarioActual.current = uid;

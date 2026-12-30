@@ -61,7 +61,7 @@ export function useCambiarCarrera() {
       if (!e) router.replace('/');
       return e;
     },
-    [actualizarPerfil, perfil, sesion],
+    [actualizarPerfil, miCuenta, perfil, sesion],
   );
 }
 

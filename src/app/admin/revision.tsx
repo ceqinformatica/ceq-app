@@ -77,7 +77,7 @@ export default function RevisionMaterias() {
     }).catch(() => {
       // Si no se pudo subir, queda guardado y se reintenta la próxima vez que se abra.
     });
-  }, [datos, yo, setDatos]);
+  }, [datos, yo, setDatos, miCuenta]);
 
   const alternar = useCallback(async (id: string) => {
     if (!datos || datos.errorRevisiones || enCaminoRef.current.has(id)) return;
@@ -98,7 +98,7 @@ export default function RevisionMaterias() {
       enCaminoRef.current.delete(id);
       setEnCamino(new Set(enCaminoRef.current));
     }
-  }, [datos, yo, ponerMarca]);
+  }, [datos, yo, ponerMarca, miCuenta]);
 
   // "Confirmada con la Secretaría" va aparte de "Revisada": la marca solo dice que un admin ya la miró.
   const cambiarValidada = useCallback(async (id: string) => {
@@ -117,7 +117,7 @@ export default function RevisionMaterias() {
       enCaminoRef.current.delete(id);
       setEnCamino(new Set(enCaminoRef.current));
     }
-  }, [datos, yo, ponerMarca]);
+  }, [datos, yo, ponerMarca, miCuenta]);
   // Poner o quitar la confirmación la ven todos los admins: se pregunta antes.
   const alternarValidada = (i: Item) => {
     const ya = Boolean(datos?.revisiones.get(i.materiaId)?.validada);
