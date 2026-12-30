@@ -299,13 +299,3 @@ export const estirarVentana = (progreso: Animated.Value) => [
   { scaleX: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.66, 1] }) },
   { scaleY: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) },
 ];
-
-/**
- * Transición al abrir o cerrar pantallas: en Android la pantalla entra de costado y la de atrás
- * acompaña (con la duración y la curva de plugins/transiciones.js); al volver, lo mismo al revés.
- * En iOS queda la del sistema, que es ese mismo movimiento. Con "Reducir movimiento", solo un fundido corto.
- */
-export function animacionDePantallas(reducido: boolean): 'fade' | 'ios_from_right' | 'default' {
-  if (reducido) return 'fade';
-  return Platform.OS === 'android' ? 'ios_from_right' : 'default';
-}

@@ -55,7 +55,7 @@ test('la transformación copia al acceso: su misma curva, y ninguna pantalla lle
   assert.match(movimiento, /CURVA_CRECER = Easing\.bezier\(\.\.\.CURVA_ACCESO\)/);
   for (const f of ['src/app/_layout.tsx', 'src/app/admin/_layout.tsx']) {
     const t = readFileSync(f, 'utf8');
-    assert.match(t, /llegaCreciendo\(route\.params\) \? 'none' : animacionDePantallas\(reducido\)/, f);
+    assert.match(t, /llegaCreciendo\(route\.params\) \? 'none' : 'fade'/, f);
     assert.match(t, /screenLayout=\{\(\{ route, children \}\) => <PantallaQueLlega params=\{route\.params\}>/, f);
   }
   // Con "Reducir movimiento" se abre y se vuelve sin la capa.

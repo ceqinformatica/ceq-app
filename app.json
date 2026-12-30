@@ -34,7 +34,6 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "./plugins/transiciones",
       "expo-router",
       "expo-secure-store",
       "expo-web-browser",

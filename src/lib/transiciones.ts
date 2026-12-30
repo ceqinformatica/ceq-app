@@ -1,15 +1,13 @@
 /**
  * El movimiento de la app, en números. Hay un solo lenguaje:
- * - Avanzar y volver: la pantalla entra de costado y se va por donde vino (plugins/transiciones.js).
- * - Lo que se toca y se transforma en su pantalla, y las pestañas: como el acceso (lib/transformacion).
- * - Hojas y ventanas: suben y bajan.
+ * - Abrir, volver y cambiar de pestaña: como el acceso, lo que se toca se transforma (lib/transformacion).
+ * - Hojas y ventanas: se estiran mientras suben, y lo de adentro llega por partes.
+ * - Una pantalla que no salió de un toque (un enlace, cerrar sesión): se funde.
  * - Lo que cambia dentro de una pantalla que ya está: un fundido corto.
  */
 
 /** Lo que tarda en entrar o irse una pantalla o una pestaña (ms). */
 export const DURACION_PANTALLA = 350;
-/** Curva de las pantallas: arranca sin tirón y frena largo, de la misma familia que las del acceso. */
-export const CURVA_PANTALLA = [0.2, 0, 0, 1] as const;
 /** Fundido de lo que aparece en una pantalla que ya está quieta (ms). */
 export const DURACION_FUNDIDO = 240;
 /** Un "Cargando" que dura menos que esto no se llega a mostrar: evita el parpadeo (ms). */

@@ -12,7 +12,6 @@ import { EntradaPortal, InicioVisible } from '../components/EntradaPortal';
 import { Bloqueo } from '../components/Bloqueo';
 import { SalidaBloqueo } from '../components/SalidaBloqueo';
 import { Recorrido } from '../components/Recorrido';
-import { animacionDePantallas, useReducido } from '../components/movimiento';
 import { CapaTransformacion, llegaCreciendo, PantallaQueLlega } from '../components/Transformacion';
 import { BotonCurie } from '../components/BotonCurie';
 import { Arranque, ArranqueActivo } from '../components/Arranque';
@@ -100,7 +99,6 @@ function useNotificaciones(uid: string | null, lista: boolean, abrirRuta: (ruta:
 
 function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   const { fijarSoloClaro } = useTema();
-  const reducido = useReducido();
   const versionPrevia = useVersionPrevia();
   const { cargando, sesion, perfil, perfilPendiente, errorPerfil, bloqueado, recargarPerfil } = useSesion();
   // Acceso (sin sesión) y bloqueo van siempre en claro, como la maqueta. Antes de dibujar, para que no parpadee.
@@ -160,6 +158,17 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     }
   }, [cargando, recursosListos, sesion, bloqueado, errorPerfil, perfilPendiente]);
 
+  // Al terminar de elegir la carrera por primera vez, a Inicio se entra igual que desde el acceso.
+  const eligiendo = Boolean(sesion && !bloqueado && perfil && !perfilPendiente && !perfil.plan_id);
+  const eligio = useRef(false);
+  useLayoutEffect(() => {
+    if (eligio.current && !eligiendo && sesion && !bloqueado && perfil?.plan_id) {
+      setInicioVisible(false);
+      setRevelando(true);
+    }
+    eligio.current = eligiendo;
+  }, [eligiendo, sesion, bloqueado, perfil?.plan_id]);
+
   // Una notificación o enlace puede abrir otra ruta sin montar Inicio.
   useEffect(() => {
     if (!revelando || perfilPendiente || inicioVisible || !perfil?.plan_id) return;
@@ -218,7 +227,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     <ArranqueActivo.Provider value={!arranqueVisto}>
     <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
     {dialogoNotificacion}
-    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: llegaCreciendo(route.params) ? 'none' : animacionDePantallas(reducido) })} screenLayout={({ route, children }) => <PantallaQueLlega params={route.params}>{children}</PantallaQueLlega>}>
+    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: llegaCreciendo(route.params) ? 'none' : 'fade' })} screenLayout={({ route, children }) => <PantallaQueLlega params={route.params}>{children}</PantallaQueLlega>}>
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />
       </Stack.Protected>
