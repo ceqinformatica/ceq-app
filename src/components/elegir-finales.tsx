@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Fragment, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { claveFinal, diaCompleto, etiquetaDelDia, textoFechaVieja, type ExamenAgendado, type MesDeFinales } from '../lib/elegir-finales';
+import { claveFinal, detalleDelFinal, diaCompleto, etiquetaDelDia, textoFechaVieja, type ExamenAgendado, type MesDeFinales } from '../lib/elegir-finales';
 import { textoLlamado } from '../lib/horario-finales';
 import type { FinalOficial } from '../datos/finales-oficiales';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
@@ -75,11 +75,10 @@ function Contenido({ fecha, titulo, detalle, nota, rinde, casilla }: { fecha: st
 function FilaFinal({ f, manejo, resaltada }: { f: FinalOficial; manejo: ManejoDeFinales; resaltada: boolean }) {
   const rinde = manejo.rinde(f);
   const sePuede = manejo.sePuede(f);
-  const hora = f.hora ? f.hora.slice(0, 5) : 'Sin hora';
   // Solo lo que cambia lo que harías.
   const nota = f.tuya && f.sinLlamados ? 'Ya usaste tus llamados: tenés que volver a cursarla.' : f.cambio ? textoFechaVieja(f.cambio) : f.semestre_opuesto ? 'Semestre opuesto' : null;
-  const contenido = <Contenido fecha={f.fecha} titulo={f.materia} detalle={[hora, f.aula, rinde && 'Lo\u00a0rindo'].filter(Boolean).join(' - ')} nota={nota} rinde={rinde} casilla={sePuede} />;
-  const etiqueta = [f.materia, textoLlamado(f.llamado), diaCompleto(f.fecha), f.hora ? hora : 'sin hora confirmada', f.aula, nota].filter(Boolean).join(', ');
+  const contenido = <Contenido fecha={f.fecha} titulo={f.materia} detalle={detalleDelFinal(f, rinde && !sePuede)} nota={nota} rinde={rinde} casilla={sePuede} />;
+  const etiqueta = [f.materia, textoLlamado(f.llamado), diaCompleto(f.fecha), f.hora ? f.hora.slice(0, 5) : 'sin hora confirmada', f.aula, nota].filter(Boolean).join(', ');
   if (!sePuede) return <View accessible accessibilityLabel={rinde ? `${etiqueta}, lo vas a rendir` : etiqueta} style={[est.fila, resaltada && est.resaltada]}>{contenido}</View>;
   return (
     <FilaTocable

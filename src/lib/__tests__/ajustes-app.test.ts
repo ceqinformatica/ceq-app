@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ajustesApp, funcionesOrdenadas, fijarAjustesApp, funcionActiva, hayAjustesPropios, textoApp, validarRed, validarTextoApp, valorGuardable } from '../ajustes-app.ts';
 import { fijarTextos } from '../textos-app.ts';
@@ -17,6 +18,20 @@ test('se apagan funciones y se cambian textos; lo desconocido se ignora', () => 
   assert.deepEqual(ajustesApp().apagadas, ['asistente']);
   assert.equal(textoApp('ceq.servicios'), 'Trámites y más');
   assert.equal(textoApp('ceq.titulo'), 'Más');
+});
+
+test('el carnet va solo grande en Más, sin accesos repetidos; Tutorías ocupa ese lugar en Inicio y en Más, si está prendida', () => {
+  const leer = (nombre: string) => readFileSync(new URL(`../../app/(tabs)/${nombre}.tsx`, import.meta.url), 'utf8');
+  const pantalla = leer('ceq');
+  for (const p of [pantalla, leer('index')]) assert.doesNotMatch(p, /<Acceso [^>]*texto="Carnet"/);
+  assert.match(pantalla, /<Carnet socio=/);
+  for (const p of [pantalla, leer('index')]) {
+    assert.equal(p.match(/'\/tutorias'/g)?.length, 1);
+    assert.match(p, /funcionActiva\('tutorias'\) && <Acceso [^>]*texto="Tutorías"/);
+  }
+  fijarAjustesApp({ apagadas: ['tutorias'] });
+  assert.equal(funcionActiva('tutorias'), false);
+  fijarAjustesApp(null);
 });
 
 test('solo redes con https válido', () => {
@@ -84,6 +99,11 @@ test('moverFuncion: bordes, no ordenables intercalados y ida y vuelta', async ()
   assert.equal(moverFuncion([], 'asistente', -1), null);
   assert.equal(moverFuncion([], 'calendario', 1), null);
   assert.equal(moverFuncion([], 'tramites', 1), null);
+  // Tutorías es un acceso de arriba: se puede ocultar, pero no tiene orden, y las filas de al lado la saltean.
+  assert.equal(moverFuncion([], 'tutorias', -1), null);
+  assert.deepEqual(moverFuncion([], 'calendario', -1)!.filter((x) => x !== 'tutorias').slice(0, 4), ['asistente', 'finales_fechas', 'calendario', 'homologaciones']);
+  // Un orden guardado con Tutorías en el medio sigue sirviendo.
+  assert.deepEqual(moverFuncion(['tutorias', 'calendario', 'asistente'], 'asistente', -1)!.slice(0, 3), ['tutorias', 'asistente', 'calendario']);
   const o = moverFuncion([], 'asistente', 1)!;
   assert.deepEqual(o.slice(0, 2), ['finales_fechas', 'asistente']);
   const mezclado = moverFuncion(['calendario', 'tramites', 'asistente', 'finales_fechas', 'homologaciones', 'sugerencias'], 'asistente', -1)!;

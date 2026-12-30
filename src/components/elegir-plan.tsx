@@ -26,11 +26,13 @@ const planes$ = (id: string) => (MODO_DEMO ? Promise.resolve(db.planes.filter((p
 
 export interface EstudiosElegidos { carreraId: string; planId: string; anio: number | null; carreraNombre: string; planNombre: string }
 
-export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, excluirPlanes, inicial, pasoSiguiente }: {
+export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, excluirPlanes, inicial, pasoSiguiente, onAgregarOtra }: {
   /** `paso`: elige carrera, plan y año y los devuelve con `onListo`. `cambio`: desde el perfil, reemplaza la carrera de ahora. */
   modo: 'paso' | 'cambio';
   /** Después de guardar sin error (`cambio`). */
   onGuardado?: () => void;
+  /** `cambio`: ir a sumar otra carrera en vez de reemplazar la de ahora. Sin esto no se ofrece. */
+  onAgregarOtra?: () => void;
   /** Volver sin cambiar nada. */
   onCancelar?: () => void;
   /** `paso`: lo elegido. */
@@ -129,8 +131,15 @@ export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, 
     <>
       {cambio && (
         <Text style={[s.filaDetalle, { marginTop: espacio.m }]}>
-          Esto reemplaza la carrera o el plan que tenés a la vista ahora. Si querés tener más de una carrera, usá "Agregar otra carrera" en tu perfil. Hasta que toques Guardar seguís con tu plan de ahora. Lo que ya cargaste (materias, notas y finales) queda guardado con cada plan: si volvés a uno, lo vas a ver de nuevo.
+          Esto reemplaza la carrera o el plan que tenés a la vista ahora. Hasta que toques Guardar seguís con tu plan de ahora. Lo que ya cargaste (materias, notas y finales) queda guardado con cada plan: si volvés a uno, lo vas a ver de nuevo.
         </Text>
+      )}
+      {cambio && onAgregarOtra && (
+        <Tarjeta variante="celeste" estilo={{ marginTop: espacio.m }}>
+          <Text style={s.filaTitulo}>¿Querés tener más de una carrera?</Text>
+          <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>No cambies la de ahora: sumá la otra y pasás de una a otra cuando quieras.</Text>
+          <Boton texto="Agregar otra carrera" variante="secundario" icono="add" onPress={onAgregarOtra} />
+        </Tarjeta>
       )}
 
       <Seccion>Carrera</Seccion>

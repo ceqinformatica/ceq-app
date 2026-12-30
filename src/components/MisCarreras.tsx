@@ -3,6 +3,7 @@
  * Cambiar de carrera solo cambia cuál está a la vista: cada plan guarda sus materias, notas y finales,
  * y los avisos y recordatorios llegan de todas las carreras de la lista (ver src/lib/mis-carreras.ts).
  */
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -11,7 +12,7 @@ import { asegurarActivaEnLista, cargarMisCarreras, guardarEnLista, quitarDeLista
 import { puedeAgregar, type CarreraCargada } from '../lib/mis-carreras';
 import { colores, espacio, fuentes } from '../tema';
 import { Confirmacion } from './Confirmacion';
-import { Boton, Chip, Hoja, Mensaje, Opcion, s, Seccion } from './ui';
+import { BotonIcono, Chip, Fila, Hoja, Mensaje, Opcion, s, Seccion, Tarjeta } from './ui';
 
 /** La lista de carreras de la cuenta, al día con el perfil y cada vez que se vuelve a la pantalla. */
 export function useMisCarreras() {
@@ -62,17 +63,17 @@ export function useCambiarCarrera() {
   );
 }
 
+const datosDe = (c: CarreraCargada) => `${c.planNombre} - ${c.anio ? `ingreso ${c.anio}` : 'sin año de ingreso'}`;
 const detalleDe = (c: CarreraCargada) => [c.planNombre, c.anio ? `ingreso ${c.anio}` : null, c.activa ? 'la que ves ahora' : null].filter(Boolean).join(' - ');
 
-/** Perfil: "Mis carreras". Solo aparece si hay más de una, o si se puede agregar otra. */
-export function MisCarreras() {
-  const { lista, disponible, recargar } = useMisCarreras();
+/** Perfil: "Mis carreras", con todo lo de la carrera junto. Los datos vienen de `useMisCarreras`, que el perfil ya usa para su cabecera. */
+export function MisCarreras({ lista, disponible, fallo, recargar }: ReturnType<typeof useMisCarreras>) {
   const cambiar = useCambiarCarrera();
   const [destino, setDestino] = useState<CarreraCargada | null>(null);
   const [aQuitar, setAQuitar] = useState<CarreraCargada | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (!lista || (lista.length < 2 && !disponible)) return null;
+  const hayVarias = (lista?.length ?? 0) > 1;
 
   const pasar = async () => {
     if (!destino) return;
@@ -94,20 +95,31 @@ export function MisCarreras() {
 
   return (
     <>
-      <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Mis carreras</Seccion>
-      {lista.map((c) => (
-        <View key={c.planId}>
-          <Opcion icono="school-outline" texto={c.carreraNombre} detalle={detalleDe(c)} elegida={c.activa} onPress={() => (c.activa ? undefined : setDestino(c))} />
-          {!c.activa && c.id && (
-            <Boton texto="Quitar de mi lista" variante="suave" compacto icono="close" onPress={() => setAQuitar(c)} estilo={{ alignSelf: 'flex-end', marginBottom: espacio.s }} />
-          )}
-        </View>
-      ))}
-      <Text style={s.filaDetalle}>Tocá una carrera para verla. Cada una guarda sus propias materias y notas.</Text>
+      <Seccion>Mis carreras</Seccion>
+      <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+        {lista?.map((c) => (c.activa ? (
+          <Fila key={c.planId} icono="school-outline" titulo={c.carreraNombre} detalle={datosDe(c)} derecha={hayVarias ? <View accessible accessibilityLabel="Es la que ves ahora"><Ionicons name="checkmark-circle" size={22} color={colores.marino} /></View> : undefined} />
+        ) : (
+          // Quitar va fuera de la fila que cambia de carrera: adentro, el lector de pantalla no lo encuentra.
+          <View key={c.planId} style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Fila icono="school-outline" titulo={c.carreraNombre} detalle={datosDe(c)} derecha={<View />} onPress={() => setDestino(c)} />
+            </View>
+            {c.id && <BotonIcono plano tamano={18} icono="close" etiqueta={`Quitar ${c.carreraNombre} de mi lista`} onPress={() => setAQuitar(c)} />}
+          </View>
+        )))}
+        {!lista && (fallo
+          ? <Fila icono="refresh-outline" titulo="No pudimos cargar tus carreras" detalle="Revisá tu conexión y tocá para reintentar" onPress={recargar} />
+          : <Fila icono="school-outline" titulo="…" detalle="Carrera y plan de estudios" />)}
+        {disponible && lista && puedeAgregar(lista) && (
+          <Fila icono="add-circle-outline" titulo="Agregar otra carrera" onPress={() => router.push('/agregar-carrera')} />
+        )}
+        {/* Abre la elección aparte: el plan de ahora sigue hasta que se guarde otro. */}
+        <Fila icono="swap-horizontal" titulo="Cambiar carrera o plan" onPress={() => router.push('/cambiar-plan')} />
+        <Fila icono="stats-chart-outline" titulo="Mi progreso académico" onPress={() => router.push('/estadisticas')} ultima />
+      </Tarjeta>
+      {hayVarias && <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>La de la tilde es la que ves ahora. Tocá otra para cambiar: cada una guarda sus propias materias y notas.</Text>}
       <Mensaje texto={error} />
-      {disponible && puedeAgregar(lista) && (
-        <Boton texto="Agregar otra carrera" variante="secundario" icono="add" onPress={() => router.push('/agregar-carrera')} estilo={{ marginTop: espacio.s }} />
-      )}
       <Confirmacion
         visible={!!destino}
         icono="swap-horizontal"

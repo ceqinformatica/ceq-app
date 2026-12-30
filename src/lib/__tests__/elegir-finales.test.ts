@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cambiosDeFecha, claveFinal, diaCompleto, esElAgendado, etiquetaDelDia, juntarAulas, mesesConFinales, otrosExamenes, sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio, textoFechaVieja, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../elegir-finales.ts';
+import { cambiosDeFecha, claveFinal, detalleDelFinal, diaCompleto, esElAgendado, etiquetaDelDia, juntarAulas, mesesConFinales, otrosExamenes, renglonesDelTitulo, sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio, textoFechaVieja, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../elegir-finales.ts';
 
 const f = (materia: string, fecha: string, llamado = 1, hora: string | null = '08:00:00') => ({ materia, llamado, fecha, hora });
 
@@ -125,4 +125,16 @@ test('se saca de la agenda solo ese final: ni el de la otra carrera, ni otra fec
   assert.ok(esElAgendado(e, f));
   assert.ok(esElAgendado({ ...e, hora: '07:00' }, { ...f, hora: null }));
   for (const otro of [{ ...e, materiaId: 'otra', materia: null }, { ...e, materiaId: null }, { ...e, fecha: '2026-12-09' }, { ...e, hora: '10:00' }, { ...e, titulo: 'Final de Física II (2.º llamado)' }]) assert.ok(!esElAgendado(otro, f));
+});
+
+test('cada final dice qué llamado es, en la lista y en la agenda', () => {
+  const fila = (llamado: number, hora: string | null, aula: string | null, rinde = false) => detalleDelFinal({ llamado, hora, aula }, rinde).replaceAll('\u00a0', ' ');
+  assert.equal(fila(2, '08:00:00', 'Aula 3'), '2.º llamado - 08:00 - Aula 3');
+  assert.equal(fila(1, '08:00:00', null, true), '1.er llamado - 08:00 - Lo rindo');
+  assert.equal(fila(3, null, ''), '3.er llamado - Sin hora');
+  // El llamado no se parte entre dos renglones; un aula larga, sí.
+  assert.match(detalleDelFinal({ llamado: 2, hora: null, aula: 'Salón de actos' }, false), /^2\.º\u00a0llamado - Sin hora - Salón de actos$/);
+  // En la agenda va al final del título: con los que se agregan desde acá no se corta. Los demás siguen en dos renglones.
+  for (const llamado of [1, 2, 3, 4]) assert.equal(renglonesDelTitulo(tituloEnAgenda({ materia: 'Operaciones Unitarias en Ingeniería de Alimentos III', llamado })), undefined);
+  assert.equal(renglonesDelTitulo('Tercer parcial'), 2);
 });

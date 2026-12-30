@@ -30,6 +30,16 @@ export function sinRepetir<T extends FechaElegible>(lista: readonly T[]): T[] {
 /** El título con el que un final queda en la agenda. Por el título se sabe qué fecha de la agenda es de qué llamado. */
 export const tituloEnAgenda = (f: Pick<FechaElegible, 'materia' | 'llamado'>): string => `Final de ${f.materia} (${textoLlamado(f.llamado)})`;
 
+/**
+ * Lo que se lee debajo de la materia: "2.º llamado - 08:00 - Aula 3". "2.º llamado" y "Lo rindo" no se parten entre dos renglones.
+ * `loRindo` es para las filas sin casilla: con la tilde ya se ve, y repetirlo hacía crecer la fila al tocarla.
+ */
+export const detalleDelFinal = (f: Pick<FechaElegible, 'llamado' | 'hora'> & { aula: string | null }, loRindo: boolean): string =>
+  [textoLlamado(f.llamado).replace(' ', '\u00a0'), f.hora?.slice(0, 5) ?? 'Sin hora', f.aula, loRindo && 'Lo\u00a0rindo'].filter(Boolean).join(' - ');
+
+/** Renglones para un título de la agenda. El llamado va al final: con una materia de nombre largo, a los dos renglones no se vería. */
+export const renglonesDelTitulo = (titulo: string): number | undefined => (/\d\.(?:er|º) llamado\)$/.test(titulo) ? undefined : 2);
+
 /** Un examen que ya está en la agenda: agregado desde acá, cargado a mano o de otra carrera. */
 export interface ExamenAgendado {
   id: string;

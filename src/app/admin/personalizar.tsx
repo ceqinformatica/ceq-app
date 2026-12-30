@@ -120,7 +120,7 @@ export default function PersonalizarAdmin() {
       <Mensaje texto={error && !edicion ? error : null} />
 
       <Seccion>Qué se muestra</Seccion>
-      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Apagar algo solo lo esconde en la pestaña "Más"; no borra nada y se vuelve a prender cuando quieras. Con las flechas elegís el orden de las cuatro filas de servicios.</Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Apagar algo solo lo esconde en la app; no borra nada y se vuelve a prender cuando quieras. Con las flechas elegís el orden de las cuatro filas de servicios.</Text>
       <Tarjeta>
         {funcionesOrdenadas().map((id) => {
           const f = FUNCIONES.find((x) => x.id === id)!;
