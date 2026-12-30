@@ -202,7 +202,7 @@ Otras piezas: recorrido de bienvenida (una vez por cuenta, o a pedido desde Perf
 
 ## Modelo de datos, RLS y migraciones
 
-La base tiene 53 tablas (las de Tutorías: `tutorias`, `tutorias_reportes`, `tutorias_bloqueos`; `tutorias_sacadas` y `tutorias_numeros_pedidos`; las publicaciones salen directo y las reportadas las revisa el CEQ en el panel; y las del veto: `vetos` y `clave_huellas`), todas con RLS, y la seguridad real está en el servidor: el panel solo se oculta en la interfaz, pero lo protegen RLS, `es_admin()` y `proteger_rol`.
+La base tiene 55 tablas (entre ellas `apuntes_materia` y `carreras_estudiante`; las de Tutorías: `tutorias`, `tutorias_reportes`, `tutorias_bloqueos`; `tutorias_sacadas` y `tutorias_numeros_pedidos`; las publicaciones salen directo y las reportadas las revisa el CEQ en el panel; y las del veto: `vetos` y `clave_huellas`), todas con RLS, y la seguridad real está en el servidor: el panel solo se oculta en la interfaz, pero lo protegen RLS, `es_admin()` y `proteger_rol`.
 
 | Grupo | Tablas | Quién accede |
 | --- | --- | --- |
