@@ -1,0 +1,52 @@
+/// <reference types="node" />
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { entregadasVisibles, estaEntregada, separarEntregas, sePuedeEntregar, textoEntregado } from '../entregas.ts';
+import type { TipoEvento } from '../tipos-db.ts';
+
+const AHORA = new Date(2027, 3, 8, 10, 0, 0);
+const dia = (n: number, h = 12) => new Date(2027, 3, 8 + n, h).toISOString();
+const ev = (id: string, tipo: TipoEvento, fecha: string, entregado_el?: string | null, usuario_id: string | null = 'yo') => ({ id, tipo, fecha, entregado_el, usuario_id });
+
+test('se ofrece marcar solo una entrega propia y pendiente', () => {
+  assert.equal(sePuedeEntregar(ev('a', 'entrega', dia(2), null)), true);
+  assert.equal(sePuedeEntregar(ev('a', 'entrega', dia(2), dia(0))), false, 'ya entregada');
+  assert.equal(sePuedeEntregar(ev('a', 'examen', dia(2), null)), false);
+  assert.equal(sePuedeEntregar(ev('a', 'recordatorio', dia(2), null)), false);
+  assert.equal(sePuedeEntregar(ev('a', 'entrega', dia(2), null, null)), false, 'una fecha del CEQ');
+});
+
+test('sin la migración (la columna no llega) no se ofrece marcar y la entrega sigue pendiente', () => {
+  const e = ev('a', 'entrega', dia(2), undefined);
+  assert.equal(sePuedeEntregar(e), false);
+  assert.deepEqual(separarEntregas([e], AHORA), { pendientes: [e], entregadas: [] });
+});
+
+test('la entregada sale de las pendientes, que es lo que ven Inicio, el widget y Curie', () => {
+  const lista = [ev('hecha', 'entrega', dia(1), dia(-1)), ev('falta', 'entrega', dia(2), null), ev('parcial', 'examen', dia(6), null)];
+  const { pendientes, entregadas } = separarEntregas(lista, AHORA);
+  assert.deepEqual(pendientes.map((e) => e.id), ['falta', 'parcial']);
+  assert.deepEqual(entregadas.map((e) => e.id), ['hecha']);
+});
+
+test('una entrega vencida sin marcar no aparece en ninguna lista; la de hoy sigue todo el día', () => {
+  const { pendientes, entregadas } = separarEntregas([ev('vencida', 'entrega', dia(-1), null), ev('hoy', 'entrega', dia(0, 7), null)], AHORA);
+  assert.deepEqual(pendientes.map((e) => e.id), ['hoy']);
+  assert.deepEqual(entregadas, []);
+});
+
+test('las entregadas se ven hasta 30 días después de su fecha, primero la última marcada', () => {
+  const v = entregadasVisibles([ev('30', 'entrega', dia(-30), dia(-31)), ev('31', 'entrega', dia(-31), dia(-32)), ev('nueva', 'entrega', dia(3), dia(0, 9))], AHORA);
+  assert.deepEqual(v.map((e) => e.id), ['nueva', '30']);
+});
+
+test('un examen con marca (no debería pasar) sigue siendo una fecha pendiente', () => {
+  assert.equal(estaEntregada(ev('x', 'examen', dia(1), dia(0))), false);
+});
+
+test('cuándo la entregó', () => {
+  assert.equal(textoEntregado(dia(0, 9), AHORA), 'Entregado hoy');
+  assert.equal(textoEntregado(dia(1, 1), AHORA), 'Entregado hoy', 'reloj del celular atrasado');
+  assert.equal(textoEntregado(dia(-1, 23), AHORA), 'Entregado ayer');
+  assert.equal(textoEntregado(dia(-3), AHORA), 'Entregado el 5 de abril');
+});

@@ -93,6 +93,14 @@ export type HorarioDb = {
 export type EventoDb = {
   id: string; usuario_id: string | null; materia_id: string | null; plan_id: string | null; tipo: TipoEvento;
   titulo: string; fecha: string; aviso_minutos: number; notificado: boolean; created_at: string;
+  /** Cuándo la marcó como entregada (solo tipo "entrega"). undefined: la base todavía no tiene la columna. */
+  entregado_el?: string | null;
+}
+export type TipoApunte = 'enlace' | 'nota';
+/** Un enlace o una nota de un estudiante en una materia. Privado: no lo lee nadie más ni va a Curie. */
+export type ApunteDb = {
+  id: string; usuario_id: string; materia_id: string; tipo: TipoApunte; titulo: string;
+  url: string | null; texto: string | null; created_at: string; updated_at: string;
 }
 export type SocioDb = {
   id: string; usuario_id: string | null; numero_socio: string | null; ci: string; nombre: string;
@@ -243,7 +251,8 @@ export type Database = {
       evaluaciones: Tabla<EvaluacionDb, 'id' | 'usuario_id' | 'componente' | 'porcentaje' | 'puntaje_obtenido' | 'puntaje_total' | 'rendida' | 'falto' | 'fecha' | 'orden' | 'created_at'>;
       asistencias: Tabla<AsistenciaDb, 'usuario_id' | 'componente' | 'clases_dictadas' | 'clases_asistidas' | 'clases_totales' | 'origen'>;
       horario: Tabla<HorarioDb, 'id' | 'usuario_id' | 'materia_id' | 'titulo' | 'aula' | 'aviso_minutos' | 'avisado_el' | 'cambiada_el'>;
-      eventos: Tabla<EventoDb, 'id' | 'usuario_id' | 'materia_id' | 'plan_id' | 'tipo' | 'aviso_minutos' | 'notificado' | 'created_at'>;
+      eventos: Tabla<EventoDb, 'id' | 'usuario_id' | 'materia_id' | 'plan_id' | 'tipo' | 'aviso_minutos' | 'notificado' | 'created_at' | 'entregado_el'>;
+      apuntes_materia: Tabla<ApunteDb, 'id' | 'usuario_id' | 'url' | 'texto' | 'created_at' | 'updated_at'>;
       socios: Tabla<SocioDb, 'id' | 'usuario_id' | 'numero_socio' | 'vigente_hasta' | 'foto_path' | 'updated_at' | 'codigo_qr' | 'activo' | 'pagado_en' | 'observacion' | 'created_at'>;
       avisos: Tabla<AvisoDb, 'id' | 'imagen_url' | 'notificar' | 'publicado' | 'autor_id' | 'created_at' | 'publicar_en' | 'carrera_id' | 'contenido'>;
       notificaciones: Tabla<NotificacionDb, 'id' | 'tipo' | 'ruta' | 'aviso_id' | 'evento_id' | 'usuario_id' | 'carrera_id' | 'plan_id' | 'programada_para' | 'estado' | 'enviada_en' | 'destinatarios' | 'creada_por' | 'created_at'>;

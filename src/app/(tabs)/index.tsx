@@ -17,6 +17,7 @@ import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
 import { destacados, diaLibre, hoyPy, textoDiaLibre, type EventoCalendario } from '../../lib/calendario';
 import { FilaCalendario } from '../../components/calendario';
+import { TarjetaAvanceSemestre } from '../../components/avance-semestre';
 import { PreguntaFinSemestre } from '../../components/pregunta-fin-semestre';
 import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
@@ -24,6 +25,7 @@ import { leerCache } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
 import { useHoy } from '../../datos/useHoy';
 import { clasesDeHoy, fechasVigentes } from '../../lib/dia-actual';
+import { avanceSemestre } from '../../lib/avance-semestre';
 import { clasesTerminadas } from '../../lib/fin-semestre';
 import { evaluarFirma, semaforoVisible, soloFaltaLaboratorio } from '../../lib/firma';
 import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
@@ -112,6 +114,7 @@ export default function Inicio() {
   const clasesHoy = clasesDeHoy(datos?.horario ?? [], perfil?.fin_clases);
   const eventos = fechasVigentes(datos?.eventos ?? []).slice(0, 3);
   const facultad = destacados(datos?.calendario ?? [], hoyPy(), 3);
+  const avance = avanceSemestre(datos?.calendario ?? [], hoyPy(), perfil?.fin_clases);
   const primerNombre = perfil?.nombre?.split(' ')[0];
   const f = new Date();
   const fecha = `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`;
@@ -161,6 +164,9 @@ export default function Inicio() {
         hoy={hoy}
         onCambio={recargar}
       />
+
+      {/* En qué semana de clases va el semestre. En vacaciones, o sin las fechas del calendario, no aparece. */}
+      {avance && <TarjetaAvanceSemestre avance={avance} />}
 
       {/* Primeros pasos: todavía no cargó ninguna materia */}
       {datos?.progreso?.sinHistorial && (

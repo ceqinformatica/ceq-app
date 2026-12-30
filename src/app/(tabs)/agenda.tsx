@@ -12,21 +12,24 @@ import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
 import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useDisposicion } from '../../components/disposicion';
-import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
+import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
+import { vibrar } from '../../components/movimiento';
 import { useSesion } from '../../context/SesionProvider';
 import {
-  actualizarClase, actualizarEvento, borrarClase, borrarEvento, cargarAgenda, crearClases, crearEvento, cuentaRegresiva, DIAS, DIAS_CORTOS, diaSemanaHoy, diasHasta, hora, HORA_SIN_ESPECIFICAR, horaDe, sinHora,
+  actualizarClase, actualizarEvento, borrarClase, borrarEvento, cargarAgenda, crearClases, crearEvento, cuentaRegresiva, DIAS, DIAS_CORTOS, diaSemanaHoy, diasHasta, hora, HORA_SIN_ESPECIFICAR, horaDe, marcarEntregada, sinHora,
   partesFecha, type Agenda as DatosAgenda, type MateriaAgenda,
 } from '../../datos/agenda';
 import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { useHoy } from '../../datos/useHoy';
 import { fechasVigentes } from '../../lib/dia-actual';
+import { entregadasVisibles, estaEntregada, sePuedeEntregar, textoEntregado } from '../../lib/entregas';
 import { abreviar, AVISO_FECHA_POR_DEFECTO, bloquesDelDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { conLimite } from '../../lib/reintento';
 import { cargarCalendario } from '../../datos/calendario';
 import { diaLibre, hoyPy, isoDeFecha, textoDiaLibre, textoSemanaLibre } from '../../lib/calendario';
 import { detalleFinSemestre, isoDesdeTexto, semestreTerminado, textoDesdeIso } from '../../lib/fin-semestre';
@@ -101,7 +104,7 @@ export default function Agenda() {
   const pedidoRecargado = useRef<string | null>(null);
   useEffect(() => {
     if (!datos || (!eventoPedido && !clasePedida)) return;
-    const e = eventoPedido ? datos.eventos.find((x) => x.id === eventoPedido) : undefined;
+    const e = eventoPedido ? [...datos.eventos, ...(datos.entregadas ?? [])].find((x) => x.id === eventoPedido) : undefined;
     const h = clasePedida ? datos.horario.find((x) => x.id === clasePedida) : undefined;
     if (eventoPedido) {
       setVista('fechas');
@@ -152,6 +155,34 @@ export default function Agenda() {
       : null,
   );
   const nombreClase = (h: HorarioDb) => h.titulo || (h.materia_id && datos?.nombres.get(h.materia_id)) || 'Clase';
+
+  // "Ya lo entregué" y Deshacer: pasa de una lista a la otra recién cuando la base lo guardó.
+  const [marcando, setMarcando] = useState<string | null>(null);
+  const [errorEntrega, setErrorEntrega] = useState<string | null>(null);
+  const ocupadoEntrega = useRef(false);
+  const entregar = async (e: EventoDb, hecha: boolean) => {
+    if (ocupadoEntrega.current) return;
+    ocupadoEntrega.current = true;
+    setMarcando(e.id);
+    setErrorEntrega(null);
+    try {
+      await conLimite(marcarEntregada(e.id, hecha), 20000);
+      if (hecha) vibrar('exito');
+      const cambiada: EventoDb = { ...e, entregado_el: hecha ? new Date().toISOString() : null };
+      setDatos((d) => (d ? {
+        ...d,
+        eventos: hecha ? d.eventos.filter((x) => x.id !== e.id) : [...d.eventos.filter((x) => x.id !== e.id), cambiada].sort((a, b) => a.fecha.localeCompare(b.fecha)),
+        entregadas: hecha ? [cambiada, ...(d.entregadas ?? []).filter((x) => x.id !== e.id)] : (d.entregadas ?? []).filter((x) => x.id !== e.id),
+      } : d));
+      recargar(); // deja al día también el widget
+    } finally {
+      ocupadoEntrega.current = false;
+      setMarcando(null);
+    }
+  };
+  const entregarDesdeLista = (e: EventoDb, hecha: boolean) => {
+    entregar(e, hecha).catch((err) => setErrorEntrega(textoError(err, 'No se pudo guardar.')));
+  };
 
   // En Semana, al bajar hasta las clases de la noche, los días quedan fijos arriba de la grilla.
   const conGrilla = vista === 'horario' && modoHorario === 'semana' && (datos?.horario.length ?? 0) > 0;
@@ -328,7 +359,8 @@ export default function Agenda() {
           </>
         ) : (
           <>
-            <ListaEventos datos={datos!} onElegir={setEventoElegido} />
+            <Mensaje texto={errorEntrega} />
+            <ListaEventos datos={datos!} onElegir={setEventoElegido} onEntregar={entregarDesdeLista} marcando={marcando} />
             <Tarjeta estilo={{ marginTop: espacio.m, paddingVertical: espacio.xs }}>
               <Fila
                 icono="school-outline"
@@ -423,9 +455,12 @@ export default function Agenda() {
             filas={[
               ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()}${horaDe(eventoElegido.fecha) ? ` · ${horaDe(eventoElegido.fecha)}` : ''}`],
               ...(eventoElegido.materia_id && datos?.nombres.get(eventoElegido.materia_id) ? [['book-outline', datos.nombres.get(eventoElegido.materia_id)!] as [string, string]] : []),
-              ['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)],
-              ['notifications-outline', textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, perfil?.notif_recordatorios ?? true)],
+              ...(estaEntregada(eventoElegido) ? [] : [['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)] as [string, string]]),
+              estaEntregada(eventoElegido)
+                ? ['checkmark-circle-outline', textoEntregado(eventoElegido.entregado_el!)]
+                : ['notifications-outline', textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, perfil?.notif_recordatorios ?? true)],
             ]}
+            otraAccion={sePuedeEntregar(eventoElegido) ? { texto: 'Ya lo entregué', onPress: async () => { await entregar(eventoElegido, true); setEventoElegido(null); } } : undefined}
             accion={{ texto: 'Editar fecha', icono: 'create-outline', onPress: () => {
               const ev = eventoElegido;
               setEventoElegido(null);
@@ -441,42 +476,79 @@ export default function Agenda() {
   );
 }
 
-function ListaEventos({ datos, onElegir }: { datos: DatosAgenda; onElegir: (e: EventoDb) => void }) {
+function ListaEventos({ datos, onElegir, onEntregar, marcando }: {
+  datos: DatosAgenda; onElegir: (e: EventoDb) => void;
+  /** Marca una entrega como hecha o la deja pendiente de nuevo. */
+  onEntregar: (e: EventoDb, hecha: boolean) => void;
+  /** Id de la que se está guardando. */
+  marcando: string | null;
+}) {
   // Con lo guardado de otro día, lo que ya pasó no se muestra.
   const eventos = fechasVigentes(datos.eventos);
-  if (eventos.length === 0) {
-    return (
-      <Tarjeta>
-        <EstadoVacio icono="calendar-clear-outline" titulo="Sin fechas próximas" texto="Agregá tus parciales y entregas para tenerlos a mano y recibir recordatorios." />
-      </Tarjeta>
-    );
-  }
+  const entregadas = entregadasVisibles(datos.entregadas ?? []);
   return (
     <>
-      {eventos.map((e) => {
+      {eventos.length === 0 ? (
+        <Tarjeta>
+          <EstadoVacio icono="calendar-clear-outline" titulo="Sin fechas próximas" texto="Agregá tus parciales y entregas para tenerlos a mano y recibir recordatorios." />
+        </Tarjeta>
+      ) : eventos.map((e) => {
         const { dia, mes } = partesFecha(e.fecha);
         const tipo = TIPOS.find((t) => t.valor === e.tipo)!;
         const dias = diasHasta(e.fecha);
         const urgente = dias <= 3;
         return (
-          <Pressable key={e.id} onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}, ${cuentaRegresiva(e.fecha)}`} style={({ pressed }) => [est.evento, pressed && { opacity: 0.85 }]}>
-            <View style={[est.fecha, urgente && { backgroundColor: fondos.marino }]}>
-              <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
-              <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
-              <Text style={s.filaDetalle} numberOfLines={1}>
-                {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(' · ')}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
-                <Insignia texto={tipo.texto} icono={tipo.icono} />
-                <Insignia texto={cuentaRegresiva(e.fecha)} color={urgente ? colores.amarillo : colores.textoSuave} fondo={urgente ? fondos.amarilloFondo : fondos.grisFondo} />
+          // El botón va fuera de la parte que abre el detalle: adentro, el lector de pantalla no lo encuentra.
+          <View key={e.id} style={est.evento}>
+            <Pressable onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}, ${cuentaRegresiva(e.fecha)}`} style={({ pressed }) => [est.eventoFila, pressed && { opacity: 0.85 }]}>
+              <View style={[est.fecha, urgente && { backgroundColor: fondos.marino }]}>
+                <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
+                <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
               </View>
-            </View>
-          </Pressable>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
+                <Text style={s.filaDetalle} numberOfLines={1}>
+                  {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(' · ')}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                  <Insignia texto={tipo.texto} icono={tipo.icono} />
+                  <Insignia texto={cuentaRegresiva(e.fecha)} color={urgente ? colores.amarillo : colores.textoSuave} fondo={urgente ? fondos.amarilloFondo : fondos.grisFondo} />
+                </View>
+              </View>
+            </Pressable>
+            {sePuedeEntregar(e) ? (
+              <Boton
+                texto="Ya lo entregué"
+                etiquetaLector={`Ya lo entregué: ${e.titulo}`}
+                icono="checkmark-circle-outline"
+                variante="secundario"
+                compacto
+                cargando={marcando === e.id}
+                deshabilitado={marcando != null}
+                onPress={() => onEntregar(e, true)}
+                estilo={{ marginTop: espacio.m }}
+              />
+            ) : null}
+          </View>
         );
       })}
+      {entregadas.length > 0 ? (
+        <>
+          <Seccion icono="checkmark-done-outline">Entregadas</Seccion>
+          {entregadas.map((e) => (
+            <View key={e.id} style={[est.evento, est.entregada]}>
+              <Pressable onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}. ${textoEntregado(e.entregado_el!)}`} style={({ pressed }) => [est.eventoFila, { flex: 1 }, pressed && { opacity: 0.85 }]}>
+                <Ionicons name="checkmark-circle" size={30} color={colores.marino} />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={[s.filaTitulo, { color: colores.textoSuave }]} numberOfLines={2}>{e.titulo}</Text>
+                  <Text style={s.filaDetalle}>{textoEntregado(e.entregado_el!)}</Text>
+                </View>
+              </Pressable>
+              <Boton texto="Deshacer" etiquetaLector={`Deshacer: ${e.titulo} queda pendiente`} variante="fantasma" compacto cargando={marcando === e.id} deshabilitado={marcando != null} onPress={() => onEntregar(e, false)} estilo={{ paddingHorizontal: espacio.s }} />
+            </View>
+          ))}
+        </>
+      ) : null}
     </>
   );
 }
@@ -1087,7 +1159,9 @@ const est = crearEstilos(() => ({
   horaFin: { fontFamily: fuentes.regular, fontSize: 12, color: colores.textoSuave, marginTop: 2 },
   claseCuerpo: { flex: 1, backgroundColor: fondos.superficieBlanca, borderRadius: 19, padding: espacio.l, borderLeftWidth: 4, ...sombras.suave },
   claseNombre: { fontFamily: fuentes.semibold, fontSize: 15, color: colores.texto },
-  evento: { flexDirection: 'row', gap: espacio.m, alignItems: 'center', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.m, marginBottom: espacio.s, ...sombras.suave },
+  evento: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.m, marginBottom: espacio.s, ...sombras.suave },
+  eventoFila: { flexDirection: 'row', gap: espacio.m, alignItems: 'center' },
+  entregada: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs },
   fecha: { width: 54, height: 58, borderRadius: radio.m, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },
   fechaDia: { fontFamily: fuentes.bold, fontSize: 21, color: colores.marino, lineHeight: 24 },
   grilla: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, paddingVertical: espacio.s, paddingRight: espacio.s, ...sombras.suave },

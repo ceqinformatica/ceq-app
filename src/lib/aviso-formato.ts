@@ -43,7 +43,7 @@ export const PALETA_AVISO: Record<ColorAviso, { nombre: string; claro: { texto: 
 };
 
 /** https sin usuario ni clave en la dirección (https://banco.com@otro.com engaña sobre el destino). */
-const esHttps = (u: unknown): u is string =>
+export const esHttps = (u: unknown): u is string =>
   typeof u === 'string' && /^https:\/\/[^\s<>"\\]+$/i.test(u) && u.length <= 2048 && !u.slice('https://'.length).split(/[/?#]/)[0].includes('@');
 /**
  * Las fotos de un aviso se suben al almacenamiento de la propia app: con la dirección de la base conocida,

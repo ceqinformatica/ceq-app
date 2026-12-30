@@ -9,6 +9,7 @@ import { VolverACursar } from '../../components/volver-a-cursar';
 import { BotonGlosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
 import { AsistenciaConteo, type EstadoPendiente } from '../../components/asistencia-conteo';
+import { ApuntesMateria } from '../../components/apuntes-materia';
 import { Confirmacion } from '../../components/Confirmacion';
 import { aplicarDeshacer, borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { pasoAntesDeCambiar, planDeshacer, type CopiaFirma } from '../../lib/deshacer-firma';
@@ -1110,6 +1111,9 @@ export default function DetalleMateria() {
           )}
         </>
       )}
+
+      {/* Enlaces y notas de la persona en esta materia, en cualquier pestaña y estado. */}
+      <ApuntesMateria materiaId={materia.id} />
 
       {(vista === 'pendiente' || vista === 'cursando' || seminario) && (
         <>
