@@ -247,7 +247,7 @@ Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya rev
 | El horario no se vacía solo al terminar las clases: Inicio lo pregunta una vez por semestre, según el calendario de la facultad. "Todavía no" abre "Fin del semestre" | Pedido de Josie (26/12); la respuesta queda en cada celular |
 | Entregas con tilde: el botón "Ya lo entregué" está a la vista en Agenda > Fechas. Las hechas quedan en "Entregadas" hasta 30 días después de su fecha, con "Deshacer" hasta el día de la entrega (después no volvería a ninguna lista), y no salen en Inicio, el widget ni los recordatorios | Pedido de Josie (30/12); el día lo pone la base (`eventos.entregado_el`) |
 | "Semana 6 de 15" en Inicio cuenta las semanas del calendario de la facultad. El fin de clases que eligió el estudiante no cambia la cuenta: dice cuándo terminan las suyas y después la tarjeta no se ve. En vacaciones o sin esas fechas no aparece | Pedido de Josie (30/12); `avance-semestre.ts` |
-| Apuntes y enlaces por materia: tocar un enlace lo abre afuera de la app y el lápiz lo edita. Solo https. Son privados: ni el panel ni Curie los leen. Una materia con apuntes no se puede borrar del catálogo | Pedido de Josie (30/12); tabla `apuntes_materia` |
+| Apuntes y enlaces por materia: tocar un enlace lo abre afuera de la app y el lápiz lo edita. Solo https. Hasta 25 por materia y 300 por cuenta. Son privados: ni el panel ni Curie los leen. Una materia con apuntes no se puede borrar del catálogo | Pedido de Josie (30/12); tabla `apuntes_materia` |
 | Imagen del horario cuadrada (1080 × 1080), no una captura | Para historias y WhatsApp (`imagen-horario.ts`) |
 
 ### Lógica académica

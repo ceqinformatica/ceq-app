@@ -25,6 +25,18 @@ exception
   when others then null;
 end $$;
 
+-- Igual, pero el error tiene que decir eso y no otra cosa.
+create or replace function pg_temp.debe_fallar_con(nombre text, consulta text, parte text) returns void language plpgsql as $$
+declare m text;
+begin
+  begin
+    execute consulta;
+  exception when others then m := sqlerrm;
+  end;
+  if m is null then raise exception 'FALLÓ: % (se esperaba un error y no lo hubo)', nombre; end if;
+  if position(parte in m) = 0 then raise exception 'FALLÓ: % (se esperaba "%" y dio: %)', nombre, parte, m; end if;
+end $$;
+
 create or replace function pg_temp.debe_ser(nombre text, obtenido bigint, esperado bigint) returns void language plpgsql as $$
 begin
   if obtenido is distinct from esperado then
@@ -2422,20 +2434,21 @@ select pg_temp.debe_fallar('una nota no va vacía', $$insert into public.apuntes
 select pg_temp.debe_fallar('un enlace no va sin dirección', $$insert into public.apuntes_materia (materia_id, tipo, titulo) values ('30000000-0000-0000-0000-000000000001', 'enlace', 'x')$$);
 select pg_temp.debe_fallar('un apunte no va sin título', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', ' ', 'x')$$);
 select pg_temp.debe_fallar('nota gigante', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'x', repeat('x', 1001))$$);
-select pg_temp.debe_fallar('más de 50 en una materia', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 50)$$);
-insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 48);
-insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000050', '30000000-0000-0000-0000-000000000001', 'nota', 'El 50', 'x');
+select pg_temp.debe_fallar_con('más de 25 en una materia', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 25)$$, 'máximo de 25');
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 23);
+insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000025', '30000000-0000-0000-0000-000000000001', 'nota', 'El 25', 'x');
 do $reintento$
 declare m text := 'entró';
 begin
   begin
-    insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000050', '30000000-0000-0000-0000-000000000001', 'nota', 'El 50', 'x');
+    insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000025', '30000000-0000-0000-0000-000000000001', 'nota', 'El 25', 'x');
   exception when unique_violation then m := 'repetido'; when others then m := sqlerrm;
   end;
-  if m <> 'repetido' then raise exception 'FALLÓ: reintentar el apunte 50 tiene que dar repetido, dio: %', m; end if;
+  if m <> 'repetido' then raise exception 'FALLÓ: reintentar el apunte 25 tiene que dar repetido, dio: %', m; end if;
 end $reintento$;
-select pg_temp.debe_ser('y sigue habiendo 50', (select count(*) from public.apuntes_materia where materia_id = '30000000-0000-0000-0000-000000000001'), 50);
-select pg_temp.debe_fallar('el 51 no entra', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x')$$);
+select pg_temp.debe_ser('y sigue habiendo 25', (select count(*) from public.apuntes_materia where materia_id = '30000000-0000-0000-0000-000000000001'), 25);
+select pg_temp.debe_fallar_con('el 26 no entra', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x')$$, 'máximo de 25');
+select pg_temp.debe_fallar_con('ni con el id de un apunte de otra materia', $$insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x')$$, 'máximo de 25');
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.debe_ser('la administración no lee apuntes', (select count(*) from public.apuntes_materia), 0);
 select pg_temp.debe_ser('el panel cuenta a quien solo tiene apuntes', public.materia_en_uso('30000000-0000-0000-0000-0000000000a1'), 1);

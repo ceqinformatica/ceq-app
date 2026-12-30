@@ -17,7 +17,7 @@ end $control$;
 --  * Solo enlaces https, sin usuario ni contraseña en la dirección ("https://google.com@otro.com").
 --  * "Eliminar mi cuenta" los borra (por auth.users). Borrar una materia no los pierde: la base no deja
 --    borrar una materia con apuntes, igual que con las notas, y el panel lo explica (materia_en_uso).
---  * Topes: 300 por cuenta y 50 por materia.
+--  * Topes: 300 por cuenta y 25 por materia (lo eligió Josie, 30/12).
 --  * La app instalada (0.1.296) no usa esta tabla. La app nueva, mientras no exista, no muestra la sección.
 -- ORDEN: después de 20261231030000.
 -- Se puede volver a ejecutar.
@@ -74,14 +74,14 @@ begin
   if current_user in ('authenticated', 'anon') then
     -- De a uno por cuenta: dos celulares a la vez no se pasan del tope.
     perform pg_advisory_xact_lock(hashtextextended('apuntes:' || new.usuario_id::text, 0));
-    -- Un reintento del que ya entró no suma: sigue y da "repetido", que la app toma como guardado (como tope_evaluaciones).
-    if exists (select 1 from public.apuntes_materia where id = new.id) then
+    -- Un reintento del que ya entró en esta materia no suma: sigue y da "repetido", que la app toma como guardado.
+    if exists (select 1 from public.apuntes_materia where id = new.id and materia_id = new.materia_id) then
       return new;
     end if;
     if (select count(*) from public.apuntes_materia where usuario_id = new.usuario_id) >= 300 then
       raise exception 'Llegaste al máximo de 300 apuntes. Borrá alguno para agregar otro.';
-    elsif (select count(*) from public.apuntes_materia where usuario_id = new.usuario_id and materia_id = new.materia_id) >= 50 then
-      raise exception 'Llegaste al máximo de 50 apuntes en esta materia. Borrá alguno para agregar otro.';
+    elsif (select count(*) from public.apuntes_materia where usuario_id = new.usuario_id and materia_id = new.materia_id) >= 25 then
+      raise exception 'Llegaste al máximo de 25 apuntes en esta materia. Borrá alguno para agregar otro.';
     end if;
   end if;
   return new;
