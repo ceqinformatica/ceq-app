@@ -1,11 +1,11 @@
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { AccessibilityInfo, BackHandler, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNotificacionesBloqueadas } from '../components/aviso-permiso';
 import { useDisposicion } from '../components/disposicion';
 import { CalendarioFinales, ListaFinales } from '../components/elegir-finales';
-import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Mensaje, Pantalla, s, Tarjeta } from '../components/ui';
+import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../components/ui';
 import { useRendir } from '../components/useRendir';
 import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
@@ -21,13 +21,13 @@ import { colores, espacio, fondos, radio, sombras } from '../tema';
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/agenda'));
 
 /** Con menos alto que esto, o con la letra muy grande, el calendario fijo no dejaría lugar para la lista: se desplaza con ella. */
-const ALTO_PARA_FIJAR = 700;
+const ALTO_PARA_FIJAR = 750;
 const LETRA_PARA_FIJAR = 1.3;
 
 /**
  * Fechas de finales que publicó el CEQ: un solo calendario y, abajo, todos los
  * finales de tus materias ya a la vista. Tocás los que vas a rendir y quedan en
- * tu agenda. Toda la carrera está en un enlace al final.
+ * tu agenda. Arriba se pasa de "Mis materias" a "Toda la carrera", en la misma pantalla.
  */
 export default function FechasDeFinales() {
   useTema();
@@ -45,15 +45,16 @@ export default function FechasDeFinales() {
   // Lo que ya pasó no se puede elegir: no se muestra.
   const fechas = useMemo(() => juntarAulas((datos?.fechas ?? []).filter((f) => !yaPaso(f))), [datos]);
   const tuyas = useMemo(() => fechas.filter((f) => f.tuya), [fechas]);
-  const meses = useMemo(() => mesesConFinales(carrera ? fechas : tuyas), [carrera, fechas, tuyas]);
+  const aLaVista = carrera ? fechas : tuyas;
+  const meses = useMemo(() => mesesConFinales(aLaVista), [aLaVista]);
   // Abre en el mes del próximo final.
   const mes = meses.find((m) => m.clave === mesElegido) ?? meses[0];
   // También son días en que rendís los exámenes de la otra carrera y los cargados a mano. Una fecha que el CEQ ya cambió
   // no se marca: ese día no hay final. Lo guardado por una versión vieja no trae `examenes`.
   const otros = useMemo(() => {
     const cambiaron = new Set(tuyas.map((f) => f.cambio?.id));
-    return otrosExamenes((datos?.examenes ?? []).filter((e) => !cambiaron.has(e.id)), tuyas);
-  }, [datos, tuyas]);
+    return otrosExamenes((datos?.examenes ?? []).filter((e) => !cambiaron.has(e.id)), aLaVista);
+  }, [datos, tuyas, aLaVista]);
   const horario = datos?.horarios[0];
 
   // Sin el permiso del celular no se promete el aviso, como en Inicio.
@@ -120,13 +121,24 @@ export default function FechasDeFinales() {
     manejo.alternar(f);
   };
 
-  const verCarrera = (si: boolean) => { setCarrera(si); setDia(null); scroll.current?.scrollTo({ y: 0, animated: false }); };
-  // Desde toda la carrera, atrás vuelve a tus materias (también el botón del celular).
-  useFocusEffect(useCallback(() => {
-    if (!carrera) return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { setCarrera(false); return true; });
-    return () => sub.remove();
-  }, [carrera]));
+  // Cambia lo que se ve, no la pantalla: queda en el mismo mes y los que marcaste siguen marcados.
+  const cambiarParte = (toda: boolean) => {
+    if (toda === carrera) return;
+    if (mes && !mesElegido) setMesElegido(mes.clave);
+    setDia(null);
+    setCarrera(toda);
+  };
+  // La lista acompaña al mes del calendario (la otra parte tiene otras filas, en otro lugar).
+  const primeraVez = useRef(true);
+  useEffect(() => {
+    if (primeraVez.current) { primeraVez.current = false; return; }
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    if (!fijo || !mes || mes === meses[0]) return;
+    const t = setTimeout(() => irA(mes.clave), 60);
+    return () => clearTimeout(t);
+    // Solo al cambiar de parte.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carrera]);
 
   // Solo gira cuando tiraste vos: después de cada toque también se recarga, y no hace falta verlo.
   const [tirando, setTirando] = useState(false);
@@ -149,14 +161,21 @@ export default function FechasDeFinales() {
     }
   };
 
-  const calendario = !carrera && mes ? (
-    <CalendarioFinales meses={meses} mes={mes} onMes={cambiarMes} finales={tuyas} otros={otros} manejo={manejo} onDia={abrirDia} />
+  const calendario = mes ? (
+    <CalendarioFinales meses={meses} mes={mes} onMes={cambiarMes} finales={aLaVista} otros={otros} manejo={manejo} onDia={abrirDia} />
   ) : null;
 
   return (
     <View style={{ flex: 1 }}>
     <Pantalla scroll={false} estilo={{ flex: 1, paddingBottom: 0 }}>
-      <BarraSuperior titulo={carrera ? 'Toda la carrera' : 'Fechas de finales'} onVolver={carrera ? () => verCarrera(false) : volver} />
+      <BarraSuperior titulo="Fechas de finales" onVolver={volver} />
+      {fechas.length ? (
+        <Segmentado
+          opciones={[{ valor: 'mias', texto: 'Mis materias' }, { valor: 'todas', texto: 'Toda la carrera' }]}
+          valor={carrera ? 'todas' : 'mias'}
+          onCambio={(v) => cambiarParte(v === 'todas')}
+        />
+      ) : null}
       <View style={{ flex: 1, flexDirection: dosColumnas ? 'row' : 'column', columnGap: espacio.xl }}>
       {fijo && calendario ? <View style={dosColumnas ? { flex: 1 } : null}>{calendario}</View> : null}
       <ScrollView
@@ -187,15 +206,14 @@ export default function FechasDeFinales() {
                 <EstadoVacio
                   icono="checkmark-done-outline"
                   titulo="No hay finales de tus materias"
-                  texto="Mostramos las materias que estás cursando o que firmaste y te falta aprobar. Marcalas en Mi carrera, o mirá toda la carrera."
-                  accion={{ texto: 'Ver toda la carrera', onPress: () => verCarrera(true) }}
+                  texto="Mostramos las materias que estás cursando o que firmaste y te falta aprobar. Marcalas en Mi carrera, o mirá todos los finales en Toda la carrera."
+                  accion={{ texto: 'Ver toda la carrera', onPress: () => cambiarParte(true) }}
                 />
               </Tarjeta>
             ) : (
               <>
-                {!carrera && <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Tocá los que vas a rendir y quedan en tu agenda.</Text>}
-                <ListaFinales meses={meses} finales={carrera ? fechas : tuyas} otros={carrera ? undefined : otros} manejo={{ ...manejo, alternar }} dia={dia} onLugar={anotarLugar} />
-                {!carrera && <Boton texto="Ver toda la carrera" variante="fantasma" onPress={() => verCarrera(true)} />}
+                <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{carrera ? 'Podés marcar los de tus materias.' : 'Tocá los que vas a rendir y quedan en tu agenda.'}</Text>
+                <ListaFinales meses={meses} finales={aLaVista} otros={otros} manejo={{ ...manejo, alternar }} dia={dia} onLugar={anotarLugar} />
               </>
             )}
             {horario?.pdf_path ? (
