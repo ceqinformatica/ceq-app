@@ -75,7 +75,7 @@ function useVieneConLaPantalla() {
  * cambia de pestaña o abre la pantalla; null donde nada se recoge. El valor es siempre el mismo
  * objeto: moverlo no vuelve a dibujar nada.
  */
-export const Fuera = createContext<Animated.Value | null>(null);
+export const Fuera = createContext<Animated.Value | ReturnType<typeof Animated.add> | null>(null);
 
 /** Desde dónde se cuenta la altura de cada parte: el contenido de la pantalla donde está. */
 export const Suelo = createContext<RefObject<ComponentRef<typeof View> | null> | null>(null);
