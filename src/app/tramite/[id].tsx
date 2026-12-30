@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { StyleSheet, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Fila, Insignia, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -9,8 +9,9 @@ import { hoyPy } from '../../lib/calendario';
 import { esHttps, mencionaPeriodoSinDia, plazoVencido, TEXTO_MODALIDAD, TEXTO_OTRO_PERIODO, TEXTO_PLAZO_VENCIDO } from '../../lib/tramites';
 import { colores, crearEstilos, espacio, fondos, fuentes, texto } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/tramites'));
+const volver = () => volverA('/tramites');
 
 export default function Tramite() {
   useTema();

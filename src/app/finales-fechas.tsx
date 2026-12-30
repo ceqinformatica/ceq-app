@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { AccessibilityInfo, Platform, Pressable, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,8 +16,9 @@ import { diaCompleto, juntarAulas, mesesConFinales, nivelDe, nivelDeArranque, ni
 import { textoError } from '../lib/errores';
 import { pedirPermisoAlActivar } from '../lib/notificaciones';
 import { colores, espacio, fondos, radio, sombras } from '../tema';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/agenda'));
+const volver = () => volverA('/agenda');
 
 /** Con menos alto que esto, o con la letra muy grande, el calendario fijo no dejaría lugar para la lista: se desplaza con ella. */
 const ALTO_PARA_FIJAR = 750;

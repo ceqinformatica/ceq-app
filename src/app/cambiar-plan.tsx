@@ -4,8 +4,9 @@ import { ElegirPlan } from '../components/elegir-plan';
 import { useMisCarreras } from '../components/MisCarreras';
 import { useTema } from '../context/TemaProvider';
 import { puedeAgregar } from '../lib/mis-carreras';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/perfil'));
+const volver = () => volverA('/perfil');
 
 /**
  * "Cambiar carrera o plan" desde el perfil. El plan de ahora sigue hasta

@@ -20,6 +20,8 @@ import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from 
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla } from '../../components/Transformacion';
+import { Nombre, Tocable } from '../../components/toque';
 
 /** Los más consultados: se muestran primero en la pestaña "Más". */
 const TRAMITES_DESTACADOS = ['inscripcion-finales', 'certificado-estudios', 'constancia-general', 'matriculacion'];
@@ -80,7 +82,7 @@ export default function Ceq() {
 
   return (
     <Pantalla
-      cabecera={<CabeceraMarca titulo={textoApp('ceq.titulo')} sub={textoApp('ceq.subtitulo')} derecha={<BotonIcono icono="megaphone-outline" etiqueta="Ver avisos" plano onPress={() => router.push('/avisos')} />} sinConexion={sinConexion && datos ? error : null} />}
+      cabecera={<CabeceraMarca titulo={textoApp('ceq.titulo')} sub={textoApp('ceq.subtitulo')} derecha={<BotonIcono icono="megaphone-outline" etiqueta="Ver avisos" plano onPress={() => abrirPantalla('/avisos')} />} sinConexion={sinConexion && datos ? error : null} />}
       refrescando={refrescando}
       onRefrescar={recargar}
     >
@@ -88,9 +90,9 @@ export default function Ceq() {
         {carnet.cargando && !carnet.datos ? (
           <Tarjeta><Esqueleto alto={200} /></Tarjeta>
         ) : carnet.datos?.socio ? (
-          <Pressable onPress={() => router.push('/carnet')} accessibilityRole="button" accessibilityHint="Abre el carnet con el código QR">
+          <Tocable onPress={() => abrirPantalla('/carnet')} accessibilityRole="button" accessibilityHint="Abre el carnet con el código QR">
             <Carnet socio={carnet.datos.socio} />
-          </Pressable>
+          </Tocable>
         ) : !carnet.datos ? (
           <Tarjeta>
             <Text style={s.filaTitulo}>No pudimos consultar tu carnet</Text>
@@ -98,11 +100,11 @@ export default function Ceq() {
             <Boton texto="Reintentar" variante="fantasma" compacto icono="refresh" onPress={() => carnet.recargar()} estilo={{ marginTop: espacio.s }} />
           </Tarjeta>
         ) : (
-          <Tarjeta onPress={() => router.push('/carnet')} etiqueta="Cómo obtener el carnet de socio">
+          <Tarjeta onPress={() => abrirPantalla('/carnet')} etiqueta="Cómo obtener el carnet de socio">
             <View style={{ flexDirection: 'row', gap: espacio.m, alignItems: 'center' }}>
               <IconoFila icono="card-outline" />
               <View style={{ flex: 1 }}>
-                <Text style={s.filaTitulo}>Todavía no tenés carnet</Text>
+                <Nombre style={s.filaTitulo}>Todavía no tenés carnet</Nombre>
                 <Text style={s.filaDetalle}>{avisoCarnet()}</Text>
               </View>
             </View>
@@ -111,15 +113,15 @@ export default function Ceq() {
       </View>
 
       {/* También mientras carga o si no se pudo consultar: el carnet puede estar guardado en el celular. */}
-      {(!carnet.datos || carnet.datos.socio) && <Boton variante="suave" texto="Mostrar mi código QR" icono="qr-code-outline" onPress={()=>router.push('/carnet')} />}
+      {(!carnet.datos || carnet.datos.socio) && <Boton variante="suave" texto="Mostrar mi código QR" icono="qr-code-outline" onPress={()=>abrirPantalla('/carnet')} />}
       {error && !datos && <Mensaje texto={error} />}
 
       {perfil?.rol === 'admin' && (
-        <Tarjeta variante="marino" onPress={() => router.push('/admin')} etiqueta="Abrir el panel del CEQ" estilo={{ marginTop: espacio.m }}>
+        <Tarjeta variante="marino" onPress={() => abrirPantalla('/admin')} etiqueta="Abrir el panel del CEQ" estilo={{ marginTop: espacio.m }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
             <Ionicons name="construct" size={22} color={colores.blanco} />
             <View style={{ flex: 1 }}>
-              <Text style={[s.filaTitulo, { color: colores.blanco }]}>Panel del CEQ</Text>
+              <Nombre style={[s.filaTitulo, { color: colores.blanco }]}>Panel del CEQ</Nombre>
               <Text style={[s.filaDetalle, { color: colores.blanco }]}>Publicar avisos y enviar notificaciones</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colores.blanco} />
@@ -129,28 +131,28 @@ export default function Ceq() {
 
       <Seccion>{textoApp('ceq.servicios')}</Seccion>
       <View style={est.accesos}>
-        <Acceso icono="megaphone" texto="Avisos" onPress={() => router.push('/avisos')} />
-        {funcionActiva('tramites') && <Acceso icono="document-text" texto="Trámites" onPress={() => router.push('/tramites')} />}
+        <Acceso icono="megaphone" texto="Avisos" onPress={() => abrirPantalla('/avisos')} />
+        {funcionActiva('tramites') && <Acceso icono="document-text" texto="Trámites" onPress={() => abrirPantalla('/tramites')} />}
         {funcionActiva('sugerencias') && <Acceso icono="chatbubble-ellipses" texto="Sugerencias" onPress={() => setSugerir(true)} />}
         {/* El carnet ya está grande arriba: acá no se repite. */}
-        {funcionActiva('tutorias') && <Acceso icono="school" texto="Tutorías" onPress={() => router.push('/tutorias')} />}
+        {funcionActiva('tutorias') && <Acceso icono="school" texto="Tutorías" onPress={() => abrirPantalla('/tutorias')} />}
       </View>
       {servicios.length > 0 && (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {servicios.map((f, i) => (
-            <Fila key={f.id} icono={f.icono} titulo={f.titulo} detalle={f.detalle} onPress={() => router.push(f.ruta)} ultima={i === servicios.length - 1} />
+            <Fila key={f.id} icono={f.icono} titulo={f.titulo} detalle={f.detalle} onPress={() => abrirPantalla(f.ruta)} ultima={i === servicios.length - 1} />
           ))}
         </Tarjeta>
       )}
 
-      <Seccion icono="newspaper-outline" accion={{ texto: 'Ver todos', onPress: () => router.push('/avisos') }}>{textoApp('ceq.avisos')}</Seccion>
+      <Seccion icono="newspaper-outline" accion={{ texto: 'Ver todos', onPress: () => abrirPantalla('/avisos') }}>{textoApp('ceq.avisos')}</Seccion>
       {cargando && !datos ? (
         <Tarjeta><Esqueleto alto={14} ancho="70%" /><Esqueleto alto={12} estilo={{ marginTop: 10 }} /></Tarjeta>
       ) : datos?.avisos.length ? (
         datos.avisos.map((a) => (
-          <Tarjeta key={a.id} onPress={() => router.push(`/aviso/${a.id}`)} etiqueta={a.titulo}>
+          <Tarjeta key={a.id} onPress={() => abrirPantalla(`/aviso/${a.id}`)} etiqueta={a.titulo}>
             <Text style={est.avisoFecha}>{haceCuanto(a.publicar_en ?? a.created_at)}</Text>
-            <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Text>
+            <Nombre style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Nombre>
             <Text style={[s.filaDetalle, { marginTop: 4 }]} numberOfLines={2}>{a.cuerpo}</Text>
           </Tarjeta>
         ))
@@ -164,10 +166,10 @@ export default function Ceq() {
 
       {funcionActiva('tramites') && !!datos?.tramites.length && (
         <>
-          <Seccion icono="document-text-outline" accion={{ texto: `Ver los ${datos.totalTramites}`, onPress: () => router.push('/tramites') }}>{textoApp('ceq.tramites')}</Seccion>
+          <Seccion icono="document-text-outline" accion={{ texto: `Ver los ${datos.totalTramites}`, onPress: () => abrirPantalla('/tramites') }}>{textoApp('ceq.tramites')}</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {datos.tramites.map((t, i) => (
-              <Fila key={t.id} icono="document-text-outline" titulo={t.nombre} detalle={t.descripcion ?? undefined} onPress={() => router.push(`/tramite/${t.id}`)} ultima={i === datos.tramites.length - 1} />
+              <Fila key={t.id} icono="document-text-outline" titulo={t.nombre} detalle={t.descripcion ?? undefined} onPress={() => abrirPantalla(`/tramite/${t.id}`)} ultima={i === datos.tramites.length - 1} />
             ))}
           </Tarjeta>
         </>
@@ -207,10 +209,10 @@ export default function Ceq() {
 
 function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' | 'document-text' | 'chatbubble-ellipses' | 'school'; texto: string; onPress: () => void; deshabilitado?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={deshabilitado} accessibilityRole="button" accessibilityLabel={texto} style={({ pressed }) => [est.acceso, pressed && { opacity: 0.8 }, deshabilitado && { opacity: 0.45 }]}>
+    <Tocable onPress={onPress} disabled={deshabilitado} accessibilityRole="button" accessibilityLabel={texto} style={({ pressed }) => [est.acceso, pressed && { opacity: 0.8 }, deshabilitado && { opacity: 0.45 }]}>
       <View style={est.accesoIcono}><Ionicons name={icono} size={22} color={colores.marino} /></View>
-      <Text style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
-    </Pressable>
+      <Nombre style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Nombre>
+    </Tocable>
   );
 }
 

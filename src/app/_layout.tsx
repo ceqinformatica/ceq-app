@@ -13,7 +13,7 @@ import { Bloqueo } from '../components/Bloqueo';
 import { SalidaBloqueo } from '../components/SalidaBloqueo';
 import { Recorrido } from '../components/Recorrido';
 import { animacionDePantallas, useReducido } from '../components/movimiento';
-import { CapaTransformacion } from '../components/Transformacion';
+import { CapaTransformacion, llegaCreciendo, PantallaQueLlega } from '../components/Transformacion';
 import { BotonCurie } from '../components/BotonCurie';
 import { Arranque, ArranqueActivo } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
@@ -218,7 +218,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     <ArranqueActivo.Provider value={!arranqueVisto}>
     <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
     {dialogoNotificacion}
-    <Stack key={versionPrevia} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantallas(reducido) }}>
+    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: llegaCreciendo(route.params) ? 'none' : animacionDePantallas(reducido) })} screenLayout={({ route, children }) => <PantallaQueLlega params={route.params}>{children}</PantallaQueLlega>}>
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />
       </Stack.Protected>
@@ -234,8 +234,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
         <Stack.Screen name="cambiar-plan" />
         <Stack.Screen name="agregar-carrera" />
         <Stack.Screen name="pin" />
-        {/* Desde la lista, la fila se transforma en la pantalla (components/Transformacion): no lleva otra animación. */}
-        <Stack.Screen name="materia/[id]" options={({ route }) => ((route.params as { desde?: string } | undefined)?.desde === 'fila' ? { animation: 'none' } : {})} />
+        <Stack.Screen name="materia/[id]" />
         <Stack.Screen name="apuntes/[id]" />
         <Stack.Screen name="firma/[id]" />
         <Stack.Screen name="extracto" />

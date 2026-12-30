@@ -10,11 +10,12 @@ import { problemaPin } from '../lib/pin';
 import { resultadoPin } from '../lib/enlace-pin';
 import { borrarPin, comprobarPin, guardarPin, largoPin, reiniciarIntentosPin } from '../lib/pinGuardado';
 import { colores, espacio, fondos, texto } from '../tema';
+import { volverA } from '../components/Transformacion';
 
 type Modo = 'crear' | 'cambiar' | 'quitar';
 type Paso = 'actual' | 'nuevo' | 'confirmar';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/perfil'));
+const volver = () => volverA('/perfil');
 
 const TITULOS: Record<Modo, string> = { crear: 'Crear PIN', cambiar: 'Cambiar PIN', quitar: 'Quitar PIN' };
 
@@ -126,8 +127,7 @@ export default function PantallaPin() {
   const cancelarRecuperar = () => {
     if (ilegible) return volver();
     if (params.recuperar !== '1') return setRecuperando(false);
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
+    volverA('/');
   };
 
   if (recuperando) {

@@ -8,8 +8,9 @@ import { usarDatos } from '../datos/usarDatos';
 import { agruparPorCategoria, filtrarTramites } from '../lib/tramites';
 import { espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { abrirPantalla, volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 export default function Tramites() {
   useTema();
@@ -57,7 +58,7 @@ export default function Tramites() {
                   icono="document-text-outline"
                   titulo={t.nombre}
                   detalle={t.descripcion ?? undefined}
-                  onPress={() => router.push(`/tramite/${t.id}`)}
+                  onPress={() => abrirPantalla(`/tramite/${t.id}`)}
                   ultima={i === g.tramites.length - 1}
                 />
               ))}

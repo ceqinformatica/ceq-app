@@ -12,8 +12,9 @@ import { textoError } from '../lib/errores';
 import { textoVencimiento } from '../lib/invitaciones-admin';
 import { colores, espacio, fondos } from '../tema';
 import { useCuenta } from '../components/useCuenta';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const volver = () => volverA('/');
 
 async function cargar(yaAdmin: boolean) {
   return { inv: yaAdmin ? null : await buscarMiInvitacionAdmin(), ahora: Date.now() };

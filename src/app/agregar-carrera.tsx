@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { BarraSuperior, Boton, Cargando, Mensaje, Pantalla } from '../components/ui';
 import { ElegirPlan } from '../components/elegir-plan';
@@ -8,8 +7,9 @@ import { useTema } from '../context/TemaProvider';
 import { asegurarActivaEnLista, guardarEnLista } from '../datos/mis-carreras';
 import { puedeAgregar } from '../lib/mis-carreras';
 import { useCuenta } from '../components/useCuenta';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/perfil'));
+const volver = () => volverA('/perfil');
 
 /** "Agregar otra carrera" desde el perfil: se suma a la lista y la que estás viendo no cambia. */
 export default function AgregarCarrera() {

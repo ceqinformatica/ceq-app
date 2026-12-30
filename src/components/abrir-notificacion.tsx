@@ -3,7 +3,6 @@
  * de finales de Farmacia" viendo Química), antes ofrece pasar a esa: las fechas de finales y el horario
  * oficial muestran la carrera que está a la vista.
  */
-import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useSesion } from '../context/SesionProvider';
 import { cargarMisCarreras } from '../datos/mis-carreras';
@@ -11,8 +10,9 @@ import { carreraParaAbrir, rutaSigueLaCarrera, type CarreraCargada } from '../li
 import { conLimite } from '../lib/reintento';
 import { Confirmacion } from './Confirmacion';
 import { useCambiarCarrera } from './MisCarreras';
+import { abrirPantalla } from './Transformacion';
 
-const ir = (ruta: string) => router.push(ruta as never);
+const ir = (ruta: string) => abrirPantalla(ruta as never);
 /** Buscar la lista no puede demorar la notificación más que esto. */
 const LIMITE_LISTA_MS = 8000;
 

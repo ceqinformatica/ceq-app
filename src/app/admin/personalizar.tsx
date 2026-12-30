@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Interruptor } from '../../components/admin-catalogo';
@@ -11,8 +10,9 @@ import { fijarTextos } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 type Edicion = { tipo: 'texto'; id: IdTexto; valor: string } | { tipo: 'red'; indice: number | null; r: Red };
 
 /** Todo lo que el CEQ puede acomodar sin pedir una versión nueva: funciones visibles, títulos y redes. */

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { FormRegla, Interruptor } from '../../components/admin-catalogo';
@@ -13,11 +13,12 @@ import { textoError } from '../../lib/errores';
 import { colores, espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
 export default function EditarMateria() {
   useTema();
   const { id, plan: planId } = useLocalSearchParams<{ id?: string; plan?: string }>();
-  const volver = () => (router.canGoBack() ? router.back() : router.replace(planId ? `/admin/plan?id=${planId}` : '/admin/carreras'));
+  const volver = () => volverA(planId ? `/admin/plan?id=${planId}` : '/admin/carreras');
   const { datos, cargando, error } = usarDatos<PlanAdmin | null>(() => (planId ? cargarPlanAdmin(planId) : Promise.resolve(null)), [planId]);
   if (cargando && !datos) return <Pantalla><BarraSuperior titulo="Materia" onVolver={volver} /><Cargando /></Pantalla>;
   if (!datos) return <Pantalla><BarraSuperior titulo="Materia" onVolver={volver} /><Mensaje texto={error ?? 'No encontramos el plan de esta materia.'} /></Pantalla>;

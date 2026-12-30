@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Confirmacion } from '../../components/Confirmacion';
 import { Switch, Text, View } from 'react-native';
@@ -13,8 +13,9 @@ import { textoError } from '../../lib/errores';
 import { aTextoPlano, desdeTextoPlano, leerContenido, portadaDe, validarContenido, type BloqueAviso, type ContenidoAviso } from '../../lib/aviso-formato';
 import { EditorAviso } from '../../components/editor-aviso';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/avisos'));
+const volver = () => volverA('/admin/avisos');
 
 /** Texto simple del aviso (notificación, lista y celulares viejos). Un afiche sin texto usa su título. */
 const cuerpoDe = (c: ContenidoAviso, titulo: string) => aTextoPlano(c).trim() || titulo.trim();

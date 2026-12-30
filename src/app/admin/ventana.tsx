@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../../lib/selector-propio';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { cuandoAhora, cuandoDesde, resolverCuando, SelectorCarrera, SelectorCuando, type Cuando } from '../../components/admin';
@@ -18,8 +18,9 @@ import type { Carrera, FormaVentana, FrecuenciaVentana, VentanaDb } from '../../
 import { COLOR_TEMA, colorValido, coloresVentana, esColorPropio, esColorTema, LIMITE_BOTON_VENTANA, LIMITE_CUERPO_VENTANA, CUERPO_VENTANA_LARGO, LIMITE_TITULO_VENTANA, PALETA_VENTANA, validarVentana } from '../../lib/ventanas';
 import { colores, espacio, fondos, radio } from '../../tema';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/ventanas'));
+const volver = () => volverA('/admin/ventanas');
 
 const ICONOS: NombreIcono[] = ['megaphone', 'school', 'calendar', 'notifications', 'information-circle', 'alert-circle', 'gift', 'star', 'heart', 'people', 'card', 'ticket', 'flask', 'trophy'];
 const DESTINOS = [

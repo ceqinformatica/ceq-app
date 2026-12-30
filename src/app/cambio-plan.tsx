@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Chip, EstadoVacio, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
@@ -9,8 +8,9 @@ import { buscarEnTabla, calcularCambioPlan, paresDisponibles } from '../lib/camb
 import { carrerasConDatos, nombreCarrera, soloHomologaciones } from '../lib/homologaciones';
 import { colores, espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/homologaciones'));
+const volver = () => volverA('/homologaciones');
 
 export default function CambioDePlan() {
   useTema();

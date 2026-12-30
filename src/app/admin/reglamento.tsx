@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Mensaje, Pantalla, s, Seccion } from '../../components/ui';
@@ -8,8 +7,9 @@ import { textoError } from '../../lib/errores';
 import { espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 export default function ReglamentoAdmin() {
   const miCuenta = useCuenta();

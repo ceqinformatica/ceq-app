@@ -17,8 +17,9 @@ import { colores, crearEstilos, espacio, fondos, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
 import { useCuenta } from '../components/useCuenta';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/carnet'));
+const volver = () => volverA('/carnet');
 
 type Foto = { uri: string; tipo?: string };
 

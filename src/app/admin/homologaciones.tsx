@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { BarraSuperior, BotonFlotante, Campo, Cargando, Chip, EstadoVacio, Fila, Insignia, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../../components/ui';
@@ -8,8 +7,9 @@ import { usarDatos } from '../../datos/usarDatos';
 import { agruparHomologaciones, carrerasConDatos, nombreCarrera, soloTipo, tituloGrupo, TIPOS_HOMOLOGACION, type TipoHomologacion } from '../../lib/homologaciones';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 export default function HomologacionesAdmin() {
   useTema();
@@ -23,7 +23,7 @@ export default function HomologacionesAdmin() {
   const carreras = useMemo(() => carrerasConDatos(delTipo), [delTipo]);
   const carrera = elegida && carreras.includes(elegida) ? elegida : carreras[0] ?? null;
   const grupos = useMemo(() => (carrera ? agruparHomologaciones(delTipo, carrera, busqueda, tipo) : []), [delTipo, carrera, busqueda, tipo]);
-  const nueva = () => router.push(`/admin/homologacion?tipo=${tipo}${carrera ? `&carrera=${encodeURIComponent(carrera)}` : ''}`);
+  const nueva = () => abrirPantalla(`/admin/homologacion?tipo=${tipo}${carrera ? `&carrera=${encodeURIComponent(carrera)}` : ''}`);
   const cuenta = (t: TipoHomologacion) => soloTipo(datos ?? [], t).length;
 
   return (
@@ -83,7 +83,7 @@ export default function HomologacionesAdmin() {
                         titulo={f.materia_origen}
                         detalle={`se reconoce como ${f.materia_destino}`}
                         derecha={f.publicado ? undefined : <Insignia texto="Oculta" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />}
-                        onPress={() => router.push(`/admin/homologacion?id=${f.id}`)}
+                        onPress={() => abrirPantalla(`/admin/homologacion?id=${f.id}`)}
                         ultima={i === g.filas.length - 1}
                       />
                     ))}

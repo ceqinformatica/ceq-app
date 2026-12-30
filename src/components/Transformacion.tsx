@@ -1,130 +1,258 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react';
-import { Animated, BackHandler, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { router, useFocusEffect, type Href } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Animated, BackHandler, Easing, Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DURACION_CRECER, DURACION_ENCOGER, DURACION_LLEGAR, DURACION_RECOGER, enLaCaja, ESPERA_ABRIR, sirveDeOrigen, type Caja } from '../lib/transformacion';
-import { colores, espacio, fondos, texto as letra } from '../tema';
+import {
+  conMarca, DESDE_TOQUE, DURACION_CRECER, DURACION_ENCOGER, DURACION_LLEGAR, DURACION_RECOGER, enLaCaja, ESPERA_ABRIR, lugarDelTitulo, sirveDeOrigen,
+  type Caja, type LugarDelTitulo,
+} from '../lib/transformacion';
+import { colores, espacio, fondos, fuentes, texto as letra } from '../tema';
 import { useDisposicion } from './disposicion';
-import { CURVA_CRECER, Fuera, movimientoReducido } from './movimiento';
+import { CURVA_CRECER, Fuera, movimientoReducido, Parte } from './movimiento';
+import { toqueActual, type Medible, type Toque } from './toque';
 
 /**
- * Lo que se toca se transforma en su pantalla, como el botón del acceso: la fila se pinta, se estira
- * a lo ancho y crece hasta ser la franja de la pantalla nueva, mientras su nombre sube y se agranda
- * hasta ser el título. Después el resto llega por partes. Al volver, todo se deshace hacia la fila.
+ * Lo que se toca se transforma en su pantalla, como el botón del acceso: se pinta, se estira a lo
+ * ancho y crece hasta ser la franja de la pantalla nueva, mientras su nombre sube y pasa a ser el
+ * título. Después el resto llega por partes. Al volver, todo se deshace hacia lo que se tocó.
  *
  * La capa va por encima de las pantallas y las dos quedan quietas debajo: se cambia de una a otra
  * cuando la capa las tapa. Por eso el movimiento arranca con el toque aunque la pantalla nueva
  * tarde en armarse.
+ *
+ * - `abrirPantalla(ruta)` reemplaza a `router.push`, y `volverA(ruta)` a "atrás, o a esa ruta si no hay atrás".
+ * - `CapaTransformacion` y `PantallaQueLlega` van en src/app/_layout.tsx, una para toda la app y la
+ *   otra alrededor de cada pantalla.
+ * - `Pantalla`, `BarraSuperior` y `CabeceraMarca` (ui.tsx) ya saben llegar así: una pantalla nueva
+ *   no tiene que hacer nada.
  */
 
 const nativo = Platform.OS !== 'web';
-/** Alto de la barra de una pantalla interna (BarraSuperior): el título de la materia va justo debajo. */
+/** Alto de la barra de una pantalla interna (BarraSuperior). */
 const ALTO_BARRA = 44 + espacio.l * 2;
+/** Dónde empieza el título grande de CabeceraMarca, debajo de la barra "Portal FCQ". */
+const ALTO_MARCA = 44 + espacio.s * 3;
 /** Si la pantalla nueva no avisa que está lista, la capa se va igual (ms después de abrirla). */
-const TOPE_ESPERA = 1500;
+const TOPE_ESPERA = 1200;
 
-/** Una vista o un texto ya dibujados: se les puede preguntar dónde están. */
-export type Medible = ComponentRef<typeof View>;
-type Origen = { clave: string; texto: string; fila: RefObject<Medible | null>; nombre: RefObject<Medible | null> };
-type Vuelo = { modo: 'abrir' | 'volver'; texto: string; fila: Caja | null; nombre: Caja | null; tapada?: boolean; cambiar: () => void };
-type Capa = { volar: (v: Vuelo) => void; llego: () => void; volando: () => boolean; yTitulo: number };
+/** El título de cada lugar, con la misma letra que en su pantalla (ui.tsx y la ficha de la materia). */
+const letraTitulo = (lugar: LugarDelTitulo) => (lugar === 'grande'
+  ? { ...letra.titulo, color: colores.texto }
+  : lugar === 'marca'
+    ? { ...letra.display, color: colores.texto }
+    : { fontFamily: fuentes.bold, fontSize: 18, letterSpacing: -0.45, color: colores.marinoOscuro });
+
+/** Lo que se tocó para abrir una pantalla, y cómo quedó escrito su nombre al llegar. */
+type Origen = Toque & { lugar: LugarDelTitulo; anchoNombre: number };
+type Vuelo = { modo: 'abrir' | 'volver'; de: Origen; fila: Caja | null; nombre: Caja | null; tapada?: boolean; cambiar: () => void };
+type Capa = { volar: (v: Vuelo) => void; llego: () => void; volando: () => boolean; alturaTitulo: (l: LugarDelTitulo) => number; abajo: () => Caja };
 
 let capa: Capa | null = null;
-let origen: Origen | null = null;
+/** De qué salió la pantalla que se está por montar. */
+let pendiente: Origen | null = null;
 /** Lo que hay que hacer en la pantalla nueva cuando la capa se va. */
 let alDescubrir: (() => void) | null = null;
+let midiendo = false;
 
 const medir = (v: Medible | null) => new Promise<Caja | null>((listo) => {
   if (!v) { listo(null); return; }
   // Si el sistema no contesta, se sigue sin la medida: tocar algo siempre tiene que abrirlo.
   const t = setTimeout(() => listo(null), 120);
-  v.measureInWindow((x, y, ancho, alto) => { clearTimeout(t); listo({ x, y, ancho, alto }); });
+  v.measureInWindow((x, y, ancho, alto) => { clearTimeout(t); listo(alto > 0 ? { x, y, ancho, alto } : null); });
 });
 
+/** El camino de una ruta, para saber dónde tiene el título. */
+const camino = (ruta: Href) => (typeof ruta === 'string' ? ruta : ruta.pathname);
+const marcada = (ruta: Href) => (typeof ruta === 'string' ? conMarca(ruta) : { ...ruta, params: { ...ruta.params, desde: DESDE_TOQUE } }) as Href;
+
 /**
- * Abre una pantalla transformando lo tocado. `abrir` recibe true si hay transformación (la pantalla
- * no lleva entonces su propia animación); con "Reducir movimiento" o sin medidas, false.
+ * Abre una pantalla transformando lo que se está tocando. Si no salió de un toque (una notificación,
+ * el botón de una ventana), crece desde el borde de abajo. Con "Reducir movimiento", solo se funde.
  */
-export async function abrirTransformando(de: Origen, abrir: (transforma: boolean) => void) {
-  if (capa?.volando()) return;
-  if (!capa || movimientoReducido()) { abrir(false); return; }
-  const [fila, nombre] = await Promise.all([medir(de.fila.current), medir(de.nombre.current)]);
-  if (!capa || !fila || !nombre || !fila.alto || !nombre.alto) { abrir(false); return; }
-  if (capa.volando()) return;
-  origen = de;
-  capa.volar({ modo: 'abrir', texto: de.texto, fila, nombre, cambiar: () => abrir(true) });
+export function abrirPantalla(ruta: Href) {
+  const toque = toqueActual();
+  if (!capa || movimientoReducido()) { router.push(ruta); return; }
+  // Un segundo toque mientras algo ya se está abriendo no abre dos veces.
+  if (capa.volando() || midiendo) { if (!toque) router.push(ruta); return; }
+  void despegar(toque, ruta);
 }
 
-const pantallaAtras = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
+async function despegar(toque: Toque | null, ruta: Href) {
+  midiendo = true;
+  const [fila, nombre] = toque ? await Promise.all([medir(toque.caja.current), medir(toque.nombre.current)]) : [null, null];
+  midiendo = false;
+  if (!capa || capa.volando()) { router.push(ruta); return; }
+  Keyboard.dismiss();
+  const de: Origen = {
+    ...(toque ?? { letra: 16, caja: { current: null }, nombre: { current: null } }),
+    texto: fila && nombre ? toque?.texto ?? '' : '',
+    lugar: lugarDelTitulo(camino(ruta)),
+    anchoNombre: 0,
+  };
+  capa.volar({ modo: 'abrir', de, fila: fila ?? capa.abajo(), nombre, cambiar: () => { pendiente = de; router.push(marcada(ruta)); } });
+}
 
-/**
- * Para la pantalla que se abrió así. `lista` pasa a true cuando ya se dibujó lo que va debajo de la
- * capa. Devuelve el valor que recoge sus partes (null si se abrió de otra manera) y cómo volver.
- */
-export function useTransformada(clave: string | null, lista: boolean) {
-  const [conCapa] = useState(() => clave != null && origen?.clave === clave && !!capa && !movimientoReducido());
+const pantallaAtras = (ruta: Href) => (router.canGoBack() ? router.back() : router.replace(ruta));
+
+/** Las pantallas que tienen el foco. El panel tiene pantallas adentro de otra: la que vuelve es la de más adentro. */
+type Enfocada = { nivel: number; crecio: boolean; activa: () => boolean; volver: (ruta: Href) => void };
+const conFoco = new Set<Enfocada>();
+const laDeAdentro = () => [...conFoco].filter((p) => p.activa()).sort((a, b) => b.nivel - a.nivel)[0];
+
+/** Vuelve a la pantalla de antes por el mismo camino por el que se abrió; si no hay ninguna, va a `ruta`. */
+export function volverA(ruta: Href) {
+  const p = laDeAdentro();
+  if (p) p.volver(ruta); else pantallaAtras(ruta);
+}
+
+/** Lo que necesita saber lo de adentro de una pantalla que se abrió creciendo. */
+type Llegada = { de: Origen; titulo: RefObject<Medible | null>; lista: () => void; quieta: { si: boolean } };
+export const Llega = createContext<Llegada | null>(null);
+const Nivel = createContext({ nivel: 0, activa: () => true });
+
+type Parametros = { desde?: string; params?: Parametros } | undefined;
+/** true si esa pantalla se abrió creciendo: no lleva la animación del sistema. (En el panel, la marca puede venir en la pantalla de adentro.) */
+export const llegaCreciendo = (params: object | undefined): boolean => {
+  const p = params as Parametros;
+  return p?.desde === DESDE_TOQUE || (p?.params != null && llegaCreciendo(p.params));
+};
+
+/** Envuelve cada pantalla (screenLayout del Stack), con los parámetros de su dirección. */
+export function PantallaQueLlega({ params, children }: { params: object | undefined; children: ReactNode }) {
+  const afuera = useContext(Nivel);
+  const heredada = useContext(Llega);
+  const fueraHeredado = useContext(Fuera);
+  const [de] = useState(() => {
+    if (!llegaCreciendo(params)) return null;
+    const p = pendiente;
+    pendiente = null;
+    return p;
+  });
   const fuera = useRef(new Animated.Value(1)).current;
   const titulo = useRef<Medible>(null);
   const yendose = useRef(false);
+  const enfocada = useRef(false);
+  const quieta = useRef({ si: false }).current;
+  // El foco de una pantalla de adentro no se entera si a la de afuera le abren otra encima.
+  const aca = useMemo(() => ({ nivel: afuera.nivel + 1, activa: () => enfocada.current && afuera.activa() }), [afuera]);
 
+  const llegar = useCallback(() => {
+    quieta.si = true;
+    Animated.timing(fuera, { toValue: 0, duration: DURACION_LLEGAR, easing: Easing.out(Easing.cubic), useNativeDriver: nativo }).start();
+  }, [fuera, quieta]);
+  const lista = useCallback(() => {
+    if (quieta.si) return;
+    if (capa?.volando()) { alDescubrir = llegar; capa.llego(); } else llegar();
+  }, [llegar, quieta]);
   useLayoutEffect(() => {
-    if (!conCapa || !lista) return;
-    const llegar = () => Animated.timing(fuera, { toValue: 0, duration: DURACION_LLEGAR, easing: Easing.out(Easing.cubic), useNativeDriver: nativo }).start();
-    if (!capa?.volando()) { llegar(); return; }
+    if (!de) return;
+    // La ficha de la materia avisa ella misma, cuando ya tiene el nombre (TituloQueLlega).
+    if (de.lugar !== 'grande') { lista(); return; }
     alDescubrir = llegar;
-    capa.llego();
-    return () => { if (alDescubrir === llegar) alDescubrir = null; };
-  }, [conCapa, lista, fuera]);
+    if (!capa?.volando()) llegar();
+  }, [de, lista, llegar]);
+  useEffect(() => () => { if (alDescubrir === llegar) alDescubrir = null; }, [llegar]);
 
-  const volver = useCallback(async () => {
-    const de = origen;
-    if (yendose.current || capa?.volando()) return;
-    if (!conCapa || !capa || !de || de.clave !== clave || movimientoReducido()) { pantallaAtras(); return; }
+  const volver = useCallback(async (ruta: Href) => {
+    if (!de || !capa || movimientoReducido() || !router.canGoBack()) { pantallaAtras(ruta); return; }
+    if (yendose.current || capa.volando()) return;
     yendose.current = true;
-    const [real, fila, nombre] = await Promise.all([medir(titulo.current), medir(de.fila.current), medir(de.nombre.current)]);
+    Keyboard.dismiss();
+    const [real, fila, nombre] = await Promise.all([medir(titulo.current), medir(de.caja.current), medir(de.nombre.current)]);
+    // Si mientras tanto se fue por otro lado (cambió la cuenta, se abrió otra encima), no se vuelve dos veces.
+    const cambiar = () => { if (aca.activa()) pantallaAtras(ruta); };
     const seguir = (tapada: boolean) => {
-      if (!capa) { pantallaAtras(); return; }
-      origen = null;
-      capa.volar({ modo: 'volver', texto: de.texto, fila, nombre, tapada, cambiar: pantallaAtras });
+      if (!capa || !aca.activa()) { cambiar(); yendose.current = false; return; }
+      capa.volar({ modo: 'volver', de, fila: de.caja.current ? fila : capa.abajo(), nombre, tapada, cambiar });
+      // Si no se llegó a ir (el sistema no la sacó), que se pueda volver a tocar.
+      setTimeout(() => { yendose.current = false; if (enfocada.current) fuera.setValue(0); }, 900);
     };
-    // Con la pantalla arriba de todo, sus partes se recogen y el título queda solo: ahí la capa la reemplaza sin que se note.
-    if (real && Math.abs(real.y - capa.yTitulo) < 3) Animated.timing(fuera, { toValue: 1, duration: DURACION_RECOGER, easing: Easing.in(Easing.quad), useNativeDriver: nativo }).start(() => seguir(true));
-    else seguir(false);
-  }, [clave, conCapa, fuera]);
+    // Con la pantalla arriba de todo, sus partes se recogen y el nombre queda solo: ahí la capa la reemplaza sin que se note.
+    if (real && Math.abs(real.y + (de.lugar === 'barra' ? real.alto / 2 : 0) - capa.alturaTitulo(de.lugar)) < 4) {
+      Animated.timing(fuera, { toValue: 1, duration: DURACION_RECOGER, easing: Easing.in(Easing.quad), useNativeDriver: nativo }).start(() => seguir(true));
+    } else seguir(false);
+  }, [aca, de, fuera]);
 
-  // El botón o el gesto Atrás del teléfono hacen el mismo camino.
   useFocusEffect(useCallback(() => {
-    if (!conCapa) return;
-    const s = BackHandler.addEventListener('hardwareBackPress', () => { void volver(); return true; });
-    return () => s.remove();
-  }, [conCapa, volver]));
+    enfocada.current = true;
+    const yo: Enfocada = { ...aca, crecio: de != null, volver };
+    conFoco.add(yo);
+    // El botón o el gesto Atrás del teléfono hacen el mismo camino.
+    const s = de ? BackHandler.addEventListener('hardwareBackPress', () => {
+      const p = laDeAdentro();
+      if (!p?.crecio) return false;
+      p.volver('/');
+      return true;
+    }) : null;
+    return () => {
+      enfocada.current = false;
+      conFoco.delete(yo);
+      s?.remove();
+    };
+  }, [aca, de, volver]));
 
-  return { fuera: conCapa ? fuera : null, titulo, volver };
+  const llegada = useMemo(() => (de ? { de, titulo, lista, quieta } : null), [de, lista, quieta]);
+  return (
+    <Nivel.Provider value={aca}>
+      <Llega.Provider value={llegada ?? heredada}>
+        <Fuera.Provider value={de ? fuera : fueraHeredado}>{children}</Fuera.Provider>
+      </Llega.Provider>
+    </Nivel.Provider>
+  );
 }
 
-/** Envuelve la pantalla transformada: sus partes se recogen y llegan con este valor. */
-export function PartesDe({ fuera, children }: { fuera: Animated.Value | null; children: ReactNode }) {
-  return <Fuera.Provider value={fuera}>{children}</Fuera.Provider>;
+/**
+ * El título de una pantalla que se abrió creciendo. Arranca siendo el nombre de lo tocado, que la
+ * capa dejó en ese lugar; si no dicen lo mismo ("Trámites" y "Trámites de la FCQ"), uno se funde en el otro.
+ */
+export function TituloQueLlega({ lugar, estilo, caja, renglones, children }: { lugar: LugarDelTitulo; estilo?: StyleProp<TextStyle>; caja?: StyleProp<ViewStyle>; renglones?: number; children: string }) {
+  const llegada = useContext(Llega);
+  const fuera = useContext(Fuera);
+  const mio = llegada?.de.lugar === lugar;
+  useLayoutEffect(() => { if (mio && lugar === 'grande') llegada.lista(); }, [mio, lugar, llegada]);
+  const texto = <Text style={estilo} numberOfLines={renglones} accessibilityRole="header">{children}</Text>;
+  if (!llegada || !fuera) return caja ? <View style={caja}>{texto}</View> : texto;
+  if (!mio) return <Parte baja={-12} estilo={caja}>{texto}</Parte>;
+  const { texto: nombre } = llegada.de;
+  const igual = nombre === children;
+  return (
+    <View ref={llegada.titulo} style={caja}>
+      <Animated.View style={{ opacity: igual ? 1 : fuera.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 0, 0] }) }}>{texto}</Animated.View>
+      {nombre && !igual ? (
+        <Animated.View aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: lugar === 'barra' ? 'center' : 'flex-start', opacity: fuera.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 0, 1] }) }]}>
+          <Text style={estilo} numberOfLines={renglones}>{nombre}</Text>
+        </Animated.View>
+      ) : null}
+    </View>
+  );
 }
 
 /** Lo que va debajo de la franja: sube desde abajo con las esquinas redondeadas, como el panel al entrar a la app. */
-export function CuerpoQueSube({ fuera, children }: { fuera: Animated.Value | null; children: ReactNode }) {
+export function CuerpoQueSube({ solape = 20, llena, children }: {
+  /** Cuánto se mete en la franja el borde redondeado de esa pantalla. */
+  solape?: number;
+  /** En las pantallas que no se desplazan enteras: ocupa todo el alto que queda. */
+  llena?: boolean; children: ReactNode;
+}) {
+  const fuera = useContext(Fuera);
+  const llegada = useContext(Llega);
   const { width, height } = useWindowDimensions();
   const { anchoMaximo } = useDisposicion();
-  const [moviendo, setMoviendo] = useState(fuera != null);
+  const [moviendo, setMoviendo] = useState(() => fuera != null && !llegada?.quieta.si);
   useEffect(() => {
-    if (!fuera) return;
+    if (!(fuera instanceof Animated.Value)) return;
     // Solo mientras se mueve hacen falta los fondos de atrás: quietos, la pantalla es la de siempre.
     const id = fuera.addListener(({ value }) => setMoviendo(value > 0.001));
     return () => fuera.removeListener(id);
   }, [fuera]);
   if (!fuera) return <>{children}</>;
   const lateral = -(espacio.l + (anchoMaximo ? Math.max(0, (width - anchoMaximo) / 2) : 0));
+  const alto = llena ? { flex: 1 } : null;
   return (
-    <View>
-      <View pointerEvents="none" style={{ position: 'absolute', top: -20, left: lateral, right: lateral, height: height * 1.5, backgroundColor: fondos.franja, opacity: moviendo ? 1 : 0 }} />
-      <Animated.View style={{ transform: [{ translateY: fuera.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.8] }) }] }}>
-        <View pointerEvents="none" style={{ position: 'absolute', top: -20, left: lateral, right: lateral, bottom: -height, backgroundColor: fondos.fondo, borderTopLeftRadius: 34, borderTopRightRadius: 34, opacity: moviendo ? 1 : 0 }} />
+    <View style={alto}>
+      <View pointerEvents="none" style={{ position: 'absolute', top: -solape, left: lateral, right: lateral, height: height * 1.5, backgroundColor: fondos.franja, opacity: moviendo ? 1 : 0 }} />
+      <Animated.View style={[alto, { transform: [{ translateY: fuera.interpolate({ inputRange: [0, 1], outputRange: [0, height * 0.8] }) }] }]}>
+        <View pointerEvents="none" style={{ position: 'absolute', top: -solape, left: lateral, right: lateral, bottom: -height, backgroundColor: fondos.fondo, borderTopLeftRadius: 34, borderTopRightRadius: 34, opacity: moviendo ? 1 : 0 }} />
         {children}
       </Animated.View>
     </View>
@@ -139,6 +267,8 @@ export function CapaTransformacion() {
   const [vuelo, setVuelo] = useState<Vuelo | null>(null);
   const crecido = useRef(new Animated.Value(0)).current;
   const visto = useRef(new Animated.Value(1)).current;
+  /** Lo que mide el nombre con la letra del título: hace falta para dejarlo en el medio de la barra. */
+  const anchoNombre = useRef(new Animated.Value(0)).current;
   const e = useRef({ volando: false, crecio: false, llego: false, relojes: [] as ReturnType<typeof setTimeout>[] }).current;
 
   const despues = useCallback((f: () => void, ms: number) => { e.relojes.push(setTimeout(f, ms)); }, [e]);
@@ -161,19 +291,18 @@ export function CapaTransformacion() {
       volar: (v) => { e.volando = true; e.crecio = false; e.llego = false; setVuelo(v); },
       llego: () => { e.llego = true; descubrir(); },
       volando: () => e.volando,
-      yTitulo: top + ALTO_BARRA,
+      alturaTitulo: (l) => top + (l === 'grande' ? ALTO_BARRA : l === 'marca' ? ALTO_MARCA : ALTO_BARRA / 2),
+      abajo: () => ({ x: width * 0.1, y: height - 10, ancho: width * 0.8, alto: 10 }),
     };
     capa = mia;
-    return () => {
-      if (capa === mia) capa = null;
-      e.relojes.forEach(clearTimeout);
-      e.volando = false;
-    };
-  }, [e, descubrir, top]);
+    return () => { if (capa === mia) capa = null; };
+  }, [e, descubrir, top, width, height]);
+  useEffect(() => () => { e.relojes.forEach(clearTimeout); e.volando = false; }, [e]);
 
   useLayoutEffect(() => {
     if (!vuelo) return;
     const mover = (v: Animated.Value, toValue: number, duration: number, easing = CURVA_CRECER) => Animated.timing(v, { toValue, duration, easing, useNativeDriver: nativo });
+    anchoNombre.setValue(vuelo.de.anchoNombre);
     if (vuelo.modo === 'abrir') {
       visto.setValue(1); crecido.setValue(0);
       mover(crecido, 1, DURACION_CRECER).start(() => { e.crecio = true; descubrir(); });
@@ -184,7 +313,7 @@ export function CapaTransformacion() {
     crecido.setValue(1);
     const irse = () => {
       vuelo.cambiar();
-      const encoger = () => (vuelo.fila && vuelo.nombre && sirveDeOrigen(vuelo.fila, height)
+      const encoger = () => (vuelo.fila && sirveDeOrigen(vuelo.fila, height)
         ? mover(crecido, 0, DURACION_ENCOGER)
         : mover(visto, 0, DURACION_RECOGER)).start(soltar);
       requestAnimationFrame(() => requestAnimationFrame(encoger));
@@ -196,35 +325,55 @@ export function CapaTransformacion() {
 
   const formas = useMemo(() => {
     const lateral = anchoMaximo ? Math.max(0, (width - anchoMaximo) / 2) : 0;
-    const x = espacio.l + lateral + 4;
-    const y = top + ALTO_BARRA;
     const c = enLaCaja(vuelo?.fila ?? { x: 0, y: 0, ancho: width, alto: height }, width, height);
-    const n = vuelo?.nombre ?? { x, y, ancho: 0, alto: 0 };
-    const chico = 16 / letra.titulo.fontSize;
     // Primero se estira a lo ancho (y se pasa un poco), recién después crece a lo alto.
     const estirada = [0, 0.26, 1];
+    const panel = [
+      { translateX: crecido.interpolate({ inputRange: estirada, outputRange: [c.x, 0, 0] }) },
+      { translateY: crecido.interpolate({ inputRange: estirada, outputRange: [c.y, c.y, 0] }) },
+      { scaleX: crecido.interpolate({ inputRange: estirada, outputRange: [c.escalaX, 1.035, 1.035] }) },
+      { scaleY: crecido.interpolate({ inputRange: estirada, outputRange: [c.escalaY, c.escalaY * 1.15, 1.02] }) },
+    ];
+    const lugar = vuelo?.de.lugar ?? 'barra';
+    const estilo = letraTitulo(lugar);
+    const chico = (vuelo?.de.letra ?? 16) / estilo.fontSize;
+    const n = vuelo?.nombre ?? { x: 0, y: 0, ancho: 0, alto: 0 };
+    // Sube al mismo tiempo que el borde de lo que crece: el nombre nunca se sale de ahí.
+    const escala = { scale: crecido.interpolate({ inputRange: [0, 0.26, 0.86, 1], outputRange: [chico, chico * 1.03, lugar === 'barra' ? 1.04 : 1.06, 1] }) };
+    if (lugar === 'barra') {
+      // En el medio de la barra: se lo ubica por su centro, que a lo ancho depende de cuánto mide.
+      return {
+        panel,
+        caja: { left: 0, top: top + espacio.l, height: 44, justifyContent: 'center' as const, maxWidth: width - 2 * (espacio.l + lateral) - 88 - espacio.s * 2, transformOrigin: 'left center' },
+        texto: estilo,
+        renglones: 1,
+        viaje: [
+          { translateX: Animated.add(crecido.interpolate({ inputRange: estirada, outputRange: [n.x, n.x, width / 2] }), Animated.multiply(anchoNombre, crecido.interpolate({ inputRange: estirada, outputRange: [0, 0, -0.5] }))) },
+          { translateY: crecido.interpolate({ inputRange: estirada, outputRange: [n.y + n.alto / 2 - top - ALTO_BARRA / 2, n.y + n.alto / 2 - top - ALTO_BARRA / 2, 0] }) },
+          escala,
+        ],
+      };
+    }
+    const x = lugar === 'grande' ? espacio.l + lateral + 4 : Math.max(21, lateral);
+    const y = top + (lugar === 'grande' ? ALTO_BARRA : ALTO_MARCA);
     return {
-      panel: [
-        { translateX: crecido.interpolate({ inputRange: estirada, outputRange: [c.x, 0, 0] }) },
-        { translateY: crecido.interpolate({ inputRange: estirada, outputRange: [c.y, c.y, 0] }) },
-        { scaleX: crecido.interpolate({ inputRange: estirada, outputRange: [c.escalaX, 1.035, 1.035] }) },
-        { scaleY: crecido.interpolate({ inputRange: estirada, outputRange: [c.escalaY, c.escalaY * 1.15, 1.02] }) },
-      ],
-      titulo: { left: x, top: y, width: width - 2 * x },
+      panel,
+      caja: { left: x, top: y, width: width - 2 * x, transformOrigin: 'top left' },
+      texto: estilo,
+      renglones: undefined,
       viaje: [
-        // Sube al mismo tiempo que el borde de la fila que crece: el nombre nunca se sale de ella.
         { translateX: crecido.interpolate({ inputRange: estirada, outputRange: [n.x - x, n.x - x, 0] }) },
         { translateY: crecido.interpolate({ inputRange: estirada, outputRange: [n.y - y, n.y - y, 0] }) },
-        { scale: crecido.interpolate({ inputRange: [0, 0.26, 0.86, 1], outputRange: [chico, chico * 1.03, 1.06, 1] }) },
+        escala,
       ],
     };
-  }, [vuelo, width, height, top, anchoMaximo, crecido]);
+  }, [vuelo, width, height, top, anchoMaximo, crecido, anchoNombre]);
 
   if (!vuelo) return null;
-  // El botón del acceso arranca pintado y con la letra blanca; al volver, la fila ya no se pinta.
-  const pintado = vuelo.modo === 'abrir' ? crecido.interpolate({ inputRange: [0, 0.3, 0.8], outputRange: [1, 1, 0], extrapolate: 'clamp' }) : 0;
+  // El botón del acceso arranca pintado y con la letra blanca; al volver, lo tocado ya no se pinta.
+  const pintado = vuelo.modo === 'abrir' ? crecido.interpolate({ inputRange: [0, 0.3, 0.8], outputRange: [1, 1, 0], extrapolate: 'clamp' }) : null;
   const aparece = crecido.interpolate({ inputRange: [0, 0.05], outputRange: [0, 1], extrapolate: 'clamp' });
-  const estiloTitulo = [letra.titulo, { position: 'absolute' as const, transformOrigin: 'top left', ...formas.titulo, transform: formas.viaje }];
+  const nombre = vuelo.de.texto && (vuelo.modo === 'volver' || vuelo.nombre) ? vuelo.de.texto : '';
   return (
     // Mientras vuela no se toca nada más, y para el lector de pantalla no existe.
     <Animated.View
@@ -236,10 +385,22 @@ export function CapaTransformacion() {
       {/* Lo que no se tocó se va borrando. */}
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fondos.fondo, opacity: crecido.interpolate({ inputRange: [0, 0.4], outputRange: [0, 0.9], extrapolate: 'clamp' }) }]} />
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fondos.franja, opacity: aparece, transform: formas.panel }]}>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fondos.marino, opacity: pintado }]} />
+        {pintado ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fondos.marino, opacity: pintado }]} /> : null}
       </Animated.View>
-      <Animated.Text style={[estiloTitulo, { color: colores.texto, opacity: aparece }]}>{vuelo.texto}</Animated.Text>
-      {vuelo.modo === 'abrir' ? <Animated.Text style={[estiloTitulo, { color: colores.blanco, opacity: Animated.multiply(aparece, pintado as Animated.AnimatedInterpolation<number>) }]}>{vuelo.texto}</Animated.Text> : null}
+      {nombre ? (
+        <Animated.View
+          onLayout={(ev) => { vuelo.de.anchoNombre = ev.nativeEvent.layout.width; anchoNombre.setValue(ev.nativeEvent.layout.width); }}
+          // Si ya no está de dónde salió, el nombre se borra en vez de viajar a cualquier lado.
+          style={[{ position: 'absolute' }, formas.caja, { transform: formas.viaje, opacity: vuelo.nombre ? aparece : crecido }]}
+        >
+          <Text style={formas.texto} numberOfLines={formas.renglones}>{nombre}</Text>
+          {pintado ? (
+            <Animated.View style={[StyleSheet.absoluteFill, { justifyContent: vuelo.de.lugar === 'barra' ? 'center' : 'flex-start', opacity: pintado }]}>
+              <Text style={[formas.texto, { color: colores.blanco }]} numberOfLines={formas.renglones}>{nombre}</Text>
+            </Animated.View>
+          ) : null}
+        </Animated.View>
+      ) : null}
     </Animated.View>
   );
 }

@@ -21,8 +21,9 @@ import { useInterruptorOscuro, useTema } from '../context/TemaProvider';
 import { useRecorrido } from '../context/RecorridoProvider';
 import { textoVersion } from '../lib/version';
 import { useCuenta } from '../components/useCuenta';
+import { abrirPantalla, volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const volver = () => volverA('/');
 
 /** El mismo correo que ya aparece en los mensajes de error de la app. */
 /** Mismo correo que la política y los términos. */
@@ -165,7 +166,7 @@ export default function Perfil() {
         <>
           <Seccion>CEQ</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            <Fila icono="qr-code-outline" titulo="Consultar vigencia de un carnet" detalle="Escanear el QR de un socio para ver si está al día" onPress={() => router.push('/verificar')} ultima />
+            <Fila icono="qr-code-outline" titulo="Consultar vigencia de un carnet" detalle="Escanear el QR de un socio para ver si está al día" onPress={() => abrirPantalla('/verificar')} ultima />
           </Tarjeta>
         </>
       )}
@@ -174,7 +175,7 @@ export default function Perfil() {
         <>
           <Seccion>Administración</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            <Fila icono="construct-outline" titulo="Panel del CEQ" detalle="Socios, avisos, notificaciones, encuestas y sugerencias" onPress={() => router.push('/admin')} ultima />
+            <Fila icono="construct-outline" titulo="Panel del CEQ" detalle="Socios, avisos, notificaciones, encuestas y sugerencias" onPress={() => abrirPantalla('/admin')} ultima />
           </Tarjeta>
         </>
       )}
@@ -240,7 +241,7 @@ export default function Perfil() {
           derecha={
             <Switch
               value={conPin ?? false}
-              onValueChange={(v) => router.push(v ? '/pin?modo=crear' : '/pin?modo=quitar')}
+              onValueChange={(v) => abrir(v ? '/pin?modo=crear' : '/pin?modo=quitar')}
               disabled={conPin == null}
               accessibilityLabel="PIN de la app"
               {...pulgarWeb}
@@ -250,9 +251,9 @@ export default function Perfil() {
           }
           ultima={!conPin && !conClave}
         />
-        {conPin && <Fila icono="create-outline" titulo="Cambiar PIN" onPress={() => router.push('/pin?modo=cambiar')} ultima={!conClave} />}
+        {conPin && <Fila icono="create-outline" titulo="Cambiar PIN" onPress={() => abrirPantalla('/pin?modo=cambiar')} ultima={!conClave} />}
         {conClave && (
-          <Fila icono="key-outline" titulo="Cambiar contraseña" detalle="La de tu cuenta con correo." onPress={() => router.push('/auth/restablecer?modo=cambiar')} ultima />
+          <Fila icono="key-outline" titulo="Cambiar contraseña" detalle="La de tu cuenta con correo." onPress={() => abrirPantalla('/auth/restablecer?modo=cambiar')} ultima />
         )}
       </Tarjeta>
       <Mensaje texto={error} />
@@ -279,10 +280,9 @@ export default function Perfil() {
           detalle="Ver de nuevo cómo se usa la app"
           onPress={() => {
             // Se vuelve a las pestañas y ahí se abre el recorrido.
-            if (router.canGoBack()) router.back();
-            else router.replace('/');
+            volverA('/');
             // Un momento después, cuando el perfil ya se cerró: así la ventana no se pierde en la transición.
-            setTimeout(() => recorrido.iniciar(), 350);
+            setTimeout(() => recorrido.iniciar(), 900);
           }}
         />
         <Fila icono="book-outline" titulo="Glosario de términos" detalle="Qué significan firma, Regu, Recu y otros" onPress={() => setGlosario(true)} />
@@ -297,8 +297,8 @@ export default function Perfil() {
 
       <Seccion>Privacidad y cuenta</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-        <Fila icono="shield-checkmark-outline" titulo="Política de privacidad" detalle="Qué datos usa la app y quién los ve" onPress={() => router.push('/privacidad')} />
-        <Fila icono="document-text-outline" titulo="Términos y condiciones" detalle="Las reglas para usar Portal FCQ" onPress={() => router.push('/terminos')} />
+        <Fila icono="shield-checkmark-outline" titulo="Política de privacidad" detalle="Qué datos usa la app y quién los ve" onPress={() => abrirPantalla('/privacidad')} />
+        <Fila icono="document-text-outline" titulo="Términos y condiciones" detalle="Las reglas para usar Portal FCQ" onPress={() => abrirPantalla('/terminos')} />
         <Fila
           icono="log-out-outline"
           titulo="Cerrar sesión"

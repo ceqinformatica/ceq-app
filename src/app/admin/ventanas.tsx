@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { BarraSuperior, BotonFlotante, Cargando, EstadoVacio, Insignia, Mensaje, Pantalla, s, Tarjeta } from '../../components/ui';
 import { useTema } from '../../context/TemaProvider';
@@ -8,8 +7,10 @@ import { describirCuando } from '../../lib/programacion';
 import type { VentanaDb } from '../../lib/tipos-db';
 import { coloresVentana, esColorTema, vigente } from '../../lib/ventanas';
 import { colores, espacio, fondos, radio } from '../../tema';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
+import { Nombre } from '../../components/toque';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 const FRECUENCIA: Record<string, string> = { una_vez: 'Una vez', diaria: 'Una vez por día', siempre: 'Cada vez que abre la app' };
 
@@ -37,14 +38,14 @@ export default function VentanasAdmin() {
             icono="albums-outline"
             titulo={error ? 'No pudimos cargar las ventanas' : 'Todavía no hay ventanas'}
             texto={error ?? 'Creá la primera: la ven al abrir la app.'}
-            accion={{ texto: 'Nueva ventana', onPress: () => router.push('/admin/ventana') }}
+            accion={{ texto: 'Nueva ventana', onPress: () => abrirPantalla('/admin/ventana') }}
           />
         ) : (
           datos.map((v) => {
             const e = estado(v);
             const c = coloresVentana(v.color);
             return (
-              <Tarjeta key={v.id} onPress={() => router.push(`/admin/ventana?id=${v.id}`)} etiqueta={`Editar ${v.titulo}`}>
+              <Tarjeta key={v.id} onPress={() => abrirPantalla(`/admin/ventana?id=${v.id}`)} etiqueta={`Editar ${v.titulo}`}>
                 <View style={{ flexDirection: 'row', gap: espacio.m, alignItems: 'flex-start' }}>
                   {esColorTema(v.color) ? (
                     <View style={{ width: 36, height: 36, borderRadius: radio.m, overflow: 'hidden', flexDirection: 'row', borderWidth: 1, borderColor: colores.linea }} accessibilityLabel="Según el tema del usuario">
@@ -59,7 +60,7 @@ export default function VentanasAdmin() {
                       <Insignia texto={e.texto} color={e.color} fondo={e.fondo} />
                       <Insignia texto={FRECUENCIA[v.frecuencia] ?? v.frecuencia} icono="repeat" color={colores.gris} fondo={fondos.grisFondo} />
                     </View>
-                    <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{v.titulo}</Text>
+                    <Nombre style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{v.titulo}</Nombre>
                     {v.cuerpo ? <Text style={[s.filaDetalle, { marginTop: 2 }]} numberOfLines={2}>{v.cuerpo}</Text> : null}
                   </View>
                 </View>
@@ -69,7 +70,7 @@ export default function VentanasAdmin() {
         )}
         <View style={{ height: 72 }} />
       </Pantalla>
-      <BotonFlotante icono="add" etiqueta="Nueva ventana" onPress={() => router.push('/admin/ventana')} />
+      <BotonFlotante icono="add" etiqueta="Nueva ventana" onPress={() => abrirPantalla('/admin/ventana')} />
     </View>
   );
 }

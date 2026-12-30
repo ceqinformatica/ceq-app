@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { BarraSuperior, Boton, Cargando, EstadoVacio, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -9,8 +8,9 @@ import { esUltimoDeSuClave, nombreDelCambio, resumenDelCambio, sePuedeDeshacer, 
 import { espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 const cuando = (iso: string) => new Date(iso).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Asuncion' });
 
 /** Quién cambió qué en los textos y el reglamento, y la vuelta atrás con un toque. */

@@ -14,6 +14,7 @@ import { colores, espacio, fuentes } from '../tema';
 import { Confirmacion } from './Confirmacion';
 import { BotonIcono, Chip, Fila, Hoja, Mensaje, Opcion, s, Seccion, Tarjeta } from './ui';
 import { useCuenta } from './useCuenta';
+import { abrirPantalla } from './Transformacion';
 
 /** La lista de carreras de la cuenta, al día con el perfil y cada vez que se vuelve a la pantalla. */
 export function useMisCarreras() {
@@ -115,11 +116,11 @@ export function MisCarreras({ lista, disponible, fallo, recargar }: ReturnType<t
           ? <Fila icono="refresh-outline" titulo="No pudimos cargar tus carreras" detalle="Revisá tu conexión y tocá para reintentar" onPress={recargar} />
           : <Fila icono="school-outline" titulo="…" detalle="Carrera y plan de estudios" />)}
         {disponible && lista && puedeAgregar(lista) && (
-          <Fila icono="add-circle-outline" titulo="Agregar otra carrera" onPress={() => router.push('/agregar-carrera')} />
+          <Fila icono="add-circle-outline" titulo="Agregar otra carrera" onPress={() => abrirPantalla('/agregar-carrera')} />
         )}
         {/* Abre la elección aparte: el plan de ahora sigue hasta que se guarde otro. */}
-        <Fila icono="swap-horizontal" titulo="Cambiar carrera o plan" onPress={() => router.push('/cambiar-plan')} />
-        <Fila icono="stats-chart-outline" titulo="Mi progreso académico" onPress={() => router.push('/estadisticas')} ultima />
+        <Fila icono="swap-horizontal" titulo="Cambiar carrera o plan" onPress={() => abrirPantalla('/cambiar-plan')} />
+        <Fila icono="stats-chart-outline" titulo="Mi progreso académico" onPress={() => abrirPantalla('/estadisticas')} ultima />
       </Tarjeta>
       {hayVarias && <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>La de la tilde es la que ves ahora. Tocá otra para cambiar: cada una guarda sus propias materias y notas.</Text>}
       <Mensaje texto={error} />

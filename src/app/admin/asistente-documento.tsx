@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -8,8 +8,9 @@ import { textoError } from '../../lib/errores';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/asistente'));
+const volver = () => volverA('/admin/asistente');
 const VACIO: FormularioDocumento = { titulo: '', categoria: 'Reglamento', fuente_url: '', texto: '' };
 
 export default function EditarDocumentoAsistente() {

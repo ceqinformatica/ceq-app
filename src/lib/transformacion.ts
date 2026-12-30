@@ -69,3 +69,20 @@ export function estirarLente(cantidad: number, desde: number, hasta: number): { 
   const pasos = Array.from({ length: Math.max(2, cantidad * 2 - 1) }, (_, i) => i / 2);
   return { inputRange: pasos, outputRange: pasos.map((v) => (Number.isInteger(v) ? 0 : 1)) };
 }
+
+/**
+ * Dónde está el título en cada pantalla, que es adonde sube el nombre de lo tocado:
+ * - 'barra': en el medio de la barra de arriba (casi todas).
+ * - 'grande': el nombre de la materia, abajo de la barra.
+ * - 'marca': el título grande de Perfil y del Panel del CEQ.
+ */
+export type LugarDelTitulo = 'barra' | 'grande' | 'marca';
+export function lugarDelTitulo(ruta: string): LugarDelTitulo {
+  const camino = ruta.split('?')[0];
+  if (camino.startsWith('/materia/')) return 'grande';
+  return camino === '/perfil' || camino === '/admin' ? 'marca' : 'barra';
+}
+
+/** La marca que lleva en la dirección una pantalla que se abrió creciendo: esa no lleva otra animación. */
+export const DESDE_TOQUE = 'toque';
+export const conMarca = (ruta: string) => `${ruta}${ruta.includes('?') ? '&' : '?'}desde=${DESDE_TOQUE}`;

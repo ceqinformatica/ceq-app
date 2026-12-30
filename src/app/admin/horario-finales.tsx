@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { abrirArchivoPdf } from '../../lib/abrir-pdf';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../../lib/selector-propio';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { HojaFormato, HojaMateria, itemsDeNombres, itemsDePendientes, ItemsARevisar, Avisos, TarjetaFormato, type ItemARevisar } from '../../components/cargar-formato';
@@ -33,8 +33,9 @@ import { textoDePdfGeneral } from '../../lib/pdf-texto';
 import type { Carrera, HorarioFinalesDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/horarios-finales'));
+const volver = () => volverA('/admin/horarios-finales');
 
 /** Fila en edición: la materia puede faltar hasta que el admin la elija. */
 type Fila = Omit<FechaEditable, 'materia'> & { clave: string; materia: string | null; origen?: string; zona?: Zona | null; planes?: number[]; opuesto?: boolean; deducida?: boolean;

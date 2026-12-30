@@ -73,7 +73,7 @@ export default function Restablecer() {
   };
 
   const titulo = cambiar ? 'Cambiar contraseña' : 'Contraseña nueva';
-  const volver = cambiar && router.canGoBack() ? () => router.back() : salirDeAca;
+  const volver = cambiar && router.canGoBack() ? () => volverA('/') : salirDeAca;
 
   return (
     <EvitaTeclado>

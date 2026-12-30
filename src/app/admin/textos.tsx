@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -9,8 +8,9 @@ import { avisoCarnet, glosario, hayAvisoCarnetPropio, hayGlosarioPropio, termino
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 type Edicion = { tipo: 'carnet'; texto: string } | { tipo: 'termino'; indice: number | null; t: TerminoGlosario } | { tipo: 'paso'; id: string; t: TextoPaso };
 

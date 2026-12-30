@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { nombreNivel } from '../components/academico';
@@ -15,8 +14,9 @@ import { calcularEstadisticas, optativasDeMas, textoFaltanOptativas } from '../l
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { useCuenta } from '../components/useCuenta';
+import { abrirPantalla, volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
+const volver = () => volverA('/carrera');
 
 const UNIDAD: Record<string, string> = { creditos: 'créditos', horas: 'horas' };
 /** Promedio siempre con dos decimales: "4,00". */
@@ -218,7 +218,7 @@ export default function Estadisticas() {
         <View style={{ height: espacio.l }} />
       </Hoja>
 
-      <Boton texto="Ver cuántos finales me quedan por materia" variante="secundario" icono="school-outline" onPress={() => router.push('/finales-restantes')} estilo={{ marginTop: espacio.m }} />
+      <Boton texto="Ver cuántos finales me quedan por materia" variante="secundario" icono="school-outline" onPress={() => abrirPantalla('/finales-restantes')} estilo={{ marginTop: espacio.m }} />
 
       <Seccion>Cuánto te falta</Seccion>
       <Tarjeta variante="celeste">

@@ -17,6 +17,8 @@ import { periodoDe } from '../../lib/finales';
 import { useTema } from '../../context/TemaProvider';
 import { Grilla, useDisposicion } from '../../components/disposicion';
 import { EnlaceGlosario } from '../../components/Glosario';
+import { abrirPantalla } from '../../components/Transformacion';
+import { Nombre } from '../../components/toque';
 
 async function cargar(planId: string, carreraId?: string | null) {
   if (!planId) return { actuales: [], anteriores: [] };
@@ -82,7 +84,7 @@ export default function Parciales() {
     >
       <View style={{ marginTop: -espacio.xl }}>
         <View style={{flexDirection:'row',gap:10,marginBottom:10}}>
-          <Boton compacto icono="calculator-outline" variante="suave" texto="Calcular" estilo={{flex:1}} onPress={()=>router.push('/calculadora-firma')}/>
+          <Boton compacto icono="calculator-outline" variante="suave" texto="Calcular" estilo={{flex:1}} onPress={()=>abrirPantalla('/calculadora-firma')}/>
           <Boton compacto icono={verReglas?'chevron-up':'book-outline'} variante="suave" texto="Requisitos" estilo={{flex:1}} onPress={()=>setVerReglas(v=>!v)}/>
         </View>
         {verReglas && <Requisitos/>}
@@ -110,9 +112,9 @@ export default function Parciales() {
             const necesario = firmada && promedioFirma != null ? finalNecesario(promedioFirma) : null;
             const estado = estadoFicha({ firmada, firmaOk: llega ?? resultado.firma, semaforo, faltaLab, cargadas, promedioFirma, necesario, resumen: texto ?? '' });
             return (
-              <Tarjeta key={materia.id} onPress={() => router.push(`/materia/${materia.id}`)} etiqueta={`${materia.nombre}: ${firmada ? 'con firma' : faltaLab ? 'falta el laboratorio' : c.nombre}`}>
+              <Tarjeta key={materia.id} onPress={() => abrirPantalla(`/materia/${materia.id}`)} etiqueta={`${materia.nombre}: ${firmada ? 'con firma' : faltaLab ? 'falta el laboratorio' : c.nombre}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
-                  <Text style={[s.filaTitulo, { flex: 1, fontSize: 18, color: colores.texto }]}>{materia.nombre}</Text>
+                  <Nombre style={[s.filaTitulo, { flex: 1, fontSize: 18, color: colores.texto }]}>{materia.nombre}</Nombre>
                   <Ionicons name="chevron-forward" size={18} color={colores.textoTenue} />
                 </View>
                 <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:8}}>
@@ -159,7 +161,7 @@ export default function Parciales() {
                     nombrePeriodo(periodo),
                     promedioFirma == null ? 'Falta el final' : `Firma ${pct(promedioFirma)}${necesario != null ? ` - necesitás ${pct(necesario)} en el final` : ''}`,
                   ].filter(Boolean).join(' - ')}
-                  onPress={() => router.push(`/materia/${materia.id}`)}
+                  onPress={() => abrirPantalla(`/materia/${materia.id}`)}
                   ultima={i === datos.anteriores.length - 1}
                 />
               );

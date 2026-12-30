@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Text, View } from 'react-native';
@@ -14,8 +13,9 @@ import { aRevisar, marcasLocalesParaSubir, MATERIAS_A_REVISAR, ordenarParaRevisa
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 /** Donde quedaban las marcas cuando eran solo de este celular: se suben una vez y se borra. */
 const CLAVE = 'ceq.revision2018.v1';
 
@@ -177,7 +177,7 @@ export default function RevisionMaterias() {
                       <Ionicons name={hechas.has(i.materiaId) ? 'checkbox' : 'square-outline'} size={26} color={hechas.has(i.materiaId) ? colores.verde : colores.textoSuave} />
                     </Pressable>
                   }
-                  onPress={() => router.push(`/admin/materia?id=${i.materiaId}&plan=${i.planId}`)}
+                  onPress={() => abrirPantalla(`/admin/materia?id=${i.materiaId}&plan=${i.planId}`)}
                   ultima={k === arr.length - 1 && !(datos?.conValidacion && hechas.has(i.materiaId))}
                 />
                 {datos?.conValidacion && hechas.has(i.materiaId) ? (

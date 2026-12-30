@@ -1,5 +1,5 @@
-import { router, usePathname } from 'expo-router';
-import { Animated, Pressable } from 'react-native';
+import { usePathname } from 'expo-router';
+import { Animated } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { funcionActiva } from '../lib/ajustes-app';
 import { esPestana, mostrarBotonCurie, NOMBRE_ASISTENTE } from '../lib/curie';
@@ -7,6 +7,8 @@ import { useTema } from '../context/TemaProvider';
 import { colores, espacio, fondos, sombras } from '../tema';
 import { IconoCurie } from './IconoCurie';
 import { useEntradaFlotante } from './movimiento';
+import { abrirPantalla } from './Transformacion';
+import { Tocable } from './toque';
 
 /**
  * Acceso flotante a Curie en las pantallas secundarias (con sesión iniciada y carrera elegida).
@@ -27,8 +29,8 @@ export function BotonCurie() {
       accessibilityElementsHidden={!visible}
       style={{ position: 'absolute', right: espacio.l + insets.right, bottom: insets.bottom + espacio.m, opacity: progreso, transform: [{ scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }}
     >
-      <Pressable
-        onPress={() => router.push('/asistente')}
+      <Tocable
+        onPress={() => abrirPantalla('/asistente')}
         accessibilityRole="button"
         accessibilityLabel={`Preguntale a ${NOMBRE_ASISTENTE}`}
         style={({ pressed }) => ({
@@ -37,7 +39,7 @@ export function BotonCurie() {
         })}
       >
         <IconoCurie tamano={36} />
-      </Pressable>
+      </Tocable>
     </Animated.View>
   );
 }

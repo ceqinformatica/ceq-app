@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
@@ -12,8 +11,9 @@ import type { EstudianteRegistrado } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 type Filtro = 'todos' | 'nuevos' | 'sin_carrera' | 'socios' | 'equipo';
 

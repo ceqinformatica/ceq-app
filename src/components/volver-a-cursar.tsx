@@ -12,7 +12,6 @@
  *   opuesto (Art. 62). El Recu y la Regu son parciales: no gastan un final.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { cargarFinales, cursarSemestreOpuesto, recursarMateria } from '../datos/academico';
@@ -23,6 +22,7 @@ import { colores, espacio, fondos, fuentes, radio } from '../tema';
 import { Boton, Mensaje, s } from './ui';
 import { vibrar } from './movimiento';
 import { useCuenta } from './useCuenta';
+import { abrirPantalla } from './Transformacion';
 
 /**
  * El Art. 23 dejaba fuera del semestre opuesto a las materias del plan 2018,
@@ -119,7 +119,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
       {modo === 'opuesto' && (
         <>
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Necesitás tener las prácticas aprobadas y la asistencia cumplida (Art. 7 c). Se abre si alguien se inscribe: la inscripción se hace con un formulario en Mesa de Entrada.</Text>
-          <Boton texto="Ver el trámite de semestre opuesto" icono="document-text-outline" variante="suave" compacto onPress={() => router.push('/tramite/clave:semestre-opuesto')} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.s }} />
+          <Boton texto="Ver el trámite de semestre opuesto" icono="document-text-outline" variante="suave" compacto onPress={() => abrirPantalla('/tramite/clave:semestre-opuesto')} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.s }} />
         </>
       )}
       {confirmar && (

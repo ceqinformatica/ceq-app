@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -10,8 +10,9 @@ import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { confirmarAccion } from '../../lib/confirmar';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/socios'));
+const volver = () => volverA('/admin/socios');
 
 const vacio = (): FormularioSocio => ({
   nombre: '', ci: '', numero_socio: '', vigente_hasta: opcionesVigencia()[0].valor, usuario_id: null, pagado_en: hoyPy(), observacion: '', activo: true,

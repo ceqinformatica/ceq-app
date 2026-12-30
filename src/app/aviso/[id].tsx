@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { partirEnlaces } from '../../lib/enlaces';
 import { leerContenido } from '../../lib/aviso-formato';
@@ -9,8 +9,9 @@ import { cargarAviso, haceCuanto } from '../../datos/ceq';
 import { usarDatos } from '../../datos/usarDatos';
 import { colores, espacio, fondos, fuentes, radio, texto } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/avisos'));
+const volver = () => volverA('/avisos');
 
 export default function Aviso() {
   useTema();

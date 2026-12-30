@@ -115,9 +115,12 @@ export function Cascada({ children, estilo }: { children: ReactNode; estilo?: St
 /** Algo que se funde y se corre al recogerse. Donde nada se recoge es una vista común. */
 export function Parte({ children, estilo, baja = 14 }: { children: ReactNode; estilo?: StyleProp<ViewStyle>; /** Lo que se corre hacia abajo (negativo: hacia arriba). */ baja?: number }) {
   const fuera = useContext(Fuera);
-  if (!fuera) return <View style={estilo}>{children}</View>;
+  if (!fuera) return <View pointerEvents="box-none" style={estilo}>{children}</View>;
   return (
     <Animated.View
+      // Una sola imagen al fundirse: si no, a las tarjetas y los botones de adentro se les ve la sombra.
+      needsOffscreenAlphaCompositing
+      pointerEvents="box-none"
       style={[estilo, {
         opacity: fuera.interpolate({ inputRange: [0, 0.8, 1], outputRange: [1, 0, 0] }),
         transform: [{ translateY: fuera.interpolate({ inputRange: [0, 1], outputRange: [0, baja] }) }],
@@ -211,8 +214,8 @@ export function usePresion(hasta = 0.96) {
     },
     onPressOut: () => {
       if (reducido) return;
-      // Vuelve con un resorte casi sin rebote, como los botones de iOS.
-      Animated.spring(escala, { toValue: 1, stiffness: 420, damping: 30, mass: 1, useNativeDriver: nativo }).start();
+      // Vuelve pasándose un poquito, como el botón del acceso cuando se estira.
+      Animated.spring(escala, { toValue: 1, stiffness: 380, damping: 15, mass: 1, useNativeDriver: nativo }).start();
     },
   };
 }

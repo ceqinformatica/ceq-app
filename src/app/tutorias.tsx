@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Share, Text, View } from 'react-native';
 import { TarjetaTutoria } from '../components/TarjetaTutoria';
@@ -16,8 +15,9 @@ import {
 import { AVISO_REPORTE } from '../lib/vetos';
 import { espacio } from '../tema';
 import { useCuenta } from '../components/useCuenta';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 async function cargar(uid: string) {
   const [lista, mia, bloqueados] = await Promise.all([cargarTutorias(), cargarMiTutoria(uid), cargarBloqueados()]);

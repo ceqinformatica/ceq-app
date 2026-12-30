@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useRef } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Semaforo } from '../lib/firma';
 import type { EstadoMateria } from '../lib/progreso';
@@ -7,7 +6,7 @@ import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos,
 import { Segmentado, Insignia, type NombreIcono } from './ui';
 import { FilaTocable } from './FilaTocable';
 import { useAparecer } from './movimiento';
-import { abrirTransformando, type Medible } from './Transformacion';
+import { useToque } from './toque';
 
 export type EstadoVisual = EstadoMateria | 'bloqueada';
 
@@ -21,10 +20,8 @@ export const pct = (n: number | null | undefined) => (n == null ? '—' : `${Num
 export const nota = (n: number | null | undefined) => (n == null ? '—' : Number.isInteger(n) ? String(n) : n.toFixed(2).replace('.', ','));
 
 /** Ficha de una materia en la malla. */
-export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPress, abrir, seleccionada, retraso = 0, separador }: {
+export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPress, seleccionada, retraso = 0, separador }: {
   nombre: string; codigo?: string | null; estado: EstadoVisual; notaFinal?: number | null; faltan?: number; onPress: () => void;
-  /** Al tocarla se transforma en su pantalla: qué materia es y cómo se abre (en vez de `onPress`). */
-  abrir?: { clave: string; ir: (transforma: boolean) => void };
   /** En modo "Marcar las que curso": undefined = modo normal; true/false = casilla marcada o no. */
   seleccionada?: boolean;
   /** ms antes de aparecer (las fichas entran escalonadas). */
@@ -35,12 +32,13 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
   const c = coloresEstado[estado];
   const modoSeleccion = seleccionada !== undefined;
   const { opacity, translateY } = useAparecer(retraso, 10);
-  const fila = useRef<Medible>(null);
-  const refNombre = useRef<Medible>(null);
+  const { toque, tocar } = useToque();
+  toque.texto = nombre;
+  toque.letra = est.fichaNombre.fontSize;
   return (
     <FilaTocable
-      refFila={fila}
-      onPress={abrir ? () => { void abrirTransformando({ clave: abrir.clave, texto: nombre, fila, nombre: refNombre }, abrir.ir); } : onPress}
+      refFila={toque.caja}
+      onPress={() => tocar(onPress)}
       marcada={seleccionada}
       accessibilityRole={modoSeleccion ? 'checkbox' : 'button'}
       accessibilityState={modoSeleccion ? { checked: seleccionada } : undefined}
@@ -57,7 +55,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
         <Ionicons name={modoSeleccion ? seleccionada?'checkmark':'square-outline':c.icono as NombreIcono} size={20} color={seleccionada?colores.blanco:colores.marino}/>
       </View>
       <View style={{flex:1,gap:3,alignSelf:'center'}}>
-        <Text ref={refNombre} style={est.fichaNombre}>{nombre}</Text>
+        <Text ref={toque.nombre} style={est.fichaNombre}>{nombre}</Text>
         <Text style={[est.fichaEstado,{color:colores.textoSuave}]}>{[codigo,estado==='bloqueada' && faltan?'Faltan '+faltan:c.nombre].filter(Boolean).join(' - ')}</Text>
       </View>
       {notaFinal!=null && <Text style={{fontFamily:fuentes.bold,fontSize:19,color:colores.marino}}>{nota(notaFinal)}</Text>}

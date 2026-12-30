@@ -17,7 +17,6 @@
  * el laboratorio, lo puede elegir.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { borrarResultadoFinal, cargarFinales, guardarResultadoFinal, recursarMateria, type DatosResultado } from '../datos/academico';
@@ -38,6 +37,7 @@ import { esErrorDeRed, textoError } from '../lib/errores';
 import { avisoSinConexion } from '../lib/cache';
 import { esDeEstaCuenta, guardarCache, leerCache, sellar } from '../datos/cache';
 import { useCuenta } from './useCuenta';
+import { abrirPantalla } from './Transformacion';
 
 /** Porcentaje con dos decimales: junto al límite de aprobación, uno solo engaña (65,84 se vería 65,8). */
 const pct2 = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',').replace(/0$/, '')} %`;
@@ -331,7 +331,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
                 conLinea={i < g.filas.length - 1}
                 aprobada={aprobada}
                 // El Recu y la Regu se cambian desde "Firma y notas".
-                onPress={() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : router.push(`/firma/${materiaId}`)) : errorCarga ? undefined : setHoja({ fila: f }))}
+                onPress={() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : abrirPantalla(`/firma/${materiaId}`)) : errorCarga ? undefined : setHoja({ fila: f }))}
                 soloLectura={!!errorCarga && !esParcialEnFinales(f)}
               />
             ))}
@@ -371,7 +371,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
               onPress={() => {
                 setHojaLlena(false);
                 // Abrir lo siguiente cuando esta ventana ya se cerró (en iOS dos Modal juntos fallan).
-                setTimeout(() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : router.push(`/firma/${materiaId}`)) : setHoja({ fila: f })), 350);
+                setTimeout(() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : abrirPantalla(`/firma/${materiaId}`)) : setHoja({ fila: f })), 350);
               }}
             />
           ))}

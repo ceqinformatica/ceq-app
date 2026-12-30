@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { CampoFechaHora } from '../../components/fecha';
@@ -10,8 +10,9 @@ import { isoDeTexto } from '../../lib/carnet';
 import { textoError } from '../../lib/errores';
 import { espacio } from '../../tema';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/calendario'));
+const volver = () => volverA('/admin/calendario');
 
 /** "2026-11-23" → "23/11/2026" (lo que usa el selector de fecha). */
 const aTexto = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');

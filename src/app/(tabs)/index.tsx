@@ -36,6 +36,8 @@ import type { AvisoDb } from '../../lib/tipos-db';
 import { useTema } from '../../context/TemaProvider';
 import { AvisoFinalesPublicados } from '../../components/aviso-finales';
 import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type NotasMateria } from '../../lib/como-te-fue';
+import { abrirPantalla } from '../../components/Transformacion';
+import { Nombre, Tocable, useToque } from '../../components/toque';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -153,7 +155,7 @@ export default function Inicio() {
         <Acceso icono="layers-outline" texto="Malla" retraso={0} onPress={() => router.navigate({ pathname: '/carrera', params: { ver: 'materias' } })} />
         <Acceso icono="calculator-outline" texto="Firma" retraso={45} onPress={() => router.navigate('/firma')} />
         <Acceso icono="calendar-outline" texto="Agenda" retraso={90} onPress={() => router.navigate('/agenda')} />
-        {funcionActiva('tutorias') && <Acceso icono="school-outline" texto="Tutorías" retraso={135} onPress={() => router.push('/tutorias')} />}
+        {funcionActiva('tutorias') && <Acceso icono="school-outline" texto="Tutorías" retraso={135} onPress={() => abrirPantalla('/tutorias')} />}
       </View>
       {/* Invitación para ser admin (si la cuenta tiene una vigente) */}
       <AvisoInvitacionAdmin />
@@ -175,7 +177,7 @@ export default function Inicio() {
         <Tarjeta estilo={{ marginTop: espacio.m, paddingVertical: espacio.xs }}>
           <Text style={[s.filaTitulo, { paddingTop: espacio.m }]} accessibilityRole="header">Empezá cargando tu historial</Text>
           <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Así calculamos tu avance, tu promedio y qué materias podés cursar.</Text>
-          <Fila icono="document-text-outline" titulo="Importar extracto del EALU" detalle="Cargá de una vez lo que ya aprobaste" onPress={() => router.push('/extracto')} />
+          <Fila icono="document-text-outline" titulo="Importar extracto del EALU" detalle="Cargá de una vez lo que ya aprobaste" onPress={() => abrirPantalla('/extracto')} />
           <Fila icono="book-outline" titulo="Marcar las que curso" onPress={() => router.navigate({ pathname: '/carrera', params: { marcar: 'cursando' } })} ultima />
         </Tarjeta>
       )}
@@ -228,7 +230,7 @@ export default function Inicio() {
                     texto="Cargar nota"
                     icono="create-outline"
                     compacto
-                    onPress={() => router.push({ pathname: '/materia/[id]', params: { id: p.materiaId, nota: p.titulo } })}
+                    onPress={() => abrirPantalla({ pathname: '/materia/[id]', params: { id: p.materiaId, nota: p.titulo } })}
                   />
                   <Boton texto="Ya la cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
                 </View>
@@ -290,12 +292,12 @@ export default function Inicio() {
             {datos.firmas.map((m, i) => {
               const c = coloresSemaforo[m.firma ? 'verde' : m.semaforo];
               return (
-                <Pressable key={m.id} onPress={() => router.push(`/materia/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : m.faltaLab ? 'falta el laboratorio' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
+                <Tocable key={m.id} onPress={() => abrirPantalla(`/materia/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : m.faltaLab ? 'falta el laboratorio' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
                   <View style={[est.semaforo, { backgroundColor: c.texto }]} />
-                  <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{m.nombre}</Text>
+                  <Nombre style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{m.nombre}</Nombre>
                   <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color: c.texto }]}>{m.firma ? 'Llegás a la firma' : m.faltaLab ? 'Falta el laboratorio' : m.teoria != null ? pct(m.teoria) : c.nombre}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colores.textoTenue} />
-                </Pressable>
+                </Tocable>
               );
             })}
           </Tarjeta>
@@ -308,30 +310,30 @@ export default function Inicio() {
       {/* Calendario de la facultad */}
       {facultad.length > 0 && (
         <>
-          <Seccion icono="school-outline" accion={{ texto: 'Calendario', onPress: () => router.push('/calendario') }}>{textoApp('inicio.facultad')}</Seccion>
+          <Seccion icono="school-outline" accion={{ texto: 'Calendario', onPress: () => abrirPantalla('/calendario') }}>{textoApp('inicio.facultad')}</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {facultad.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoyPy()} ultima={i === facultad.length - 1} />)}
           </Tarjeta>
           {facultad.some((e) => /ex[aá]menes finales|per[ií]odo de finales/i.test(e.titulo)) && (
             <>
               <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Esto es el período general de la facultad. La fecha de tu materia está en Fechas de finales.</Text>
-              <Boton texto="Ver la fecha de mi materia" icono="calendar-outline" variante="suave" compacto onPress={() => router.push('/finales-fechas')} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.s }} />
+              <Boton texto="Ver la fecha de mi materia" icono="calendar-outline" variante="suave" compacto onPress={() => abrirPantalla('/finales-fechas')} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.s }} />
             </>
           )}
         </>
       )}
 
       {/* Avisos */}
-      <Seccion icono="megaphone-outline" accion={{ texto: 'Ver todos', onPress: () => router.push('/avisos') }}>{textoApp('inicio.avisos')}</Seccion>
+      <Seccion icono="megaphone-outline" accion={{ texto: 'Ver todos', onPress: () => abrirPantalla('/avisos') }}>{textoApp('inicio.avisos')}</Seccion>
       {cargando && !datos ? (
         <Tarjeta><Esqueleto alto={14} ancho="60%" /><Esqueleto alto={12} estilo={{ marginTop: 10 }} /></Tarjeta>
       ) : datos?.avisos.length ? (
         datos.avisos.map((a) => (
-          <Tarjeta key={a.id} onPress={() => router.push(`/aviso/${a.id}`)} etiqueta={a.titulo}>
+          <Tarjeta key={a.id} onPress={() => abrirPantalla(`/aviso/${a.id}`)} etiqueta={a.titulo}>
             <View style={{ flexDirection: 'row', gap: espacio.m }}>
               <View style={est.avisoIcono}><Ionicons name="megaphone" size={18} color={colores.marino} /></View>
               <View style={{ flex: 1 }}>
-                <Text style={s.filaTitulo} numberOfLines={2}>{a.titulo}</Text>
+                <Nombre style={s.filaTitulo} numberOfLines={2}>{a.titulo}</Nombre>
                 <Text style={[s.filaDetalle, { marginTop: 2 }]} numberOfLines={2}>{a.cuerpo}</Text>
                 <Text style={[s.filaDetalle, { marginTop: 6, color: colores.azul, fontFamily: fuentes.medium }]}>{haceCuanto(a.publicar_en ?? a.created_at)}</Text>
               </View>
@@ -351,9 +353,13 @@ export default function Inicio() {
 function Acceso({ icono, texto, onPress, retraso }: { icono: NombreIcono; texto: string; onPress: () => void; retraso: number }) {
   const { opacity, translateY } = useAparecer(retraso);
   const { escala, onPressIn, onPressOut } = usePresion(0.92);
+  const { toque, tocar } = useToque();
+  toque.texto = texto;
+  toque.letra = est.accesoTexto.fontSize;
   return (
     <PressableAnimado
-      onPress={() => { vibrar(); onPress(); }}
+      ref={toque.caja}
+      onPress={() => { vibrar(); tocar(onPress); }}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       accessibilityRole="button"
@@ -361,7 +367,7 @@ function Acceso({ icono, texto, onPress, retraso }: { icono: NombreIcono; texto:
       style={[est.acceso, { opacity, transform: [{ translateY }, { scale: escala }] }]}
     >
       <View style={{width:51,height:49,borderRadius:17,alignItems:"center",justifyContent:"center",backgroundColor:fondos.superficieBlanca,...sombras.suave}}><Ionicons name={icono} size={24} color={colores.marino} /></View>
-      <Text style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
+      <Text ref={toque.nombre} style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
     </PressableAnimado>
   );
 }

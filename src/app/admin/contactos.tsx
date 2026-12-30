@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Text } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -9,8 +8,9 @@ import { textoError } from '../../lib/errores';
 import { espacio, fuentes } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 const VACIO: Contacto = { grupo: 'repres', seccion: '', nombre: '', cargo: '', correo: '', telefono: '', enlace: '' };
 
 type Edicion = { tipo: 'buzon'; url: string } | { tipo: 'contacto'; indice: number | null; c: Contacto };

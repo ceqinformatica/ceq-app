@@ -36,6 +36,7 @@ import { diaLibre, hoyPy, isoDeFecha, textoDiaLibre, textoSemanaLibre } from '..
 import { detalleFinSemestre, isoDesdeTexto, semestreTerminado, textoDesdeIso } from '../../lib/fin-semestre';
 import { infoTipoClase, nombreConTipo, TIPOS_CLASE, type TipoClase } from '../../lib/tipo-clase';
 import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla } from '../../components/Transformacion';
 
 /** Tonos para distinguir materias en el horario: celestes y grises del CEQ (sin verdes ni naranjas). */
 // Con texto blanco chico encima: todos llegan a 4,5:1 (UX-4: #2A8FCC → #1E7CB6 y #4F7FA0 → #457393).
@@ -226,7 +227,7 @@ export default function Agenda() {
             ) : null}
           </View>
         ) : undefined}
-        cabecera={<CabeceraMarca titulo={textoApp('agenda.titulo')} sub={vista === 'horario' ? 'Tu semana de clases' : 'Tus exámenes, entregas y recordatorios'} compacta derecha={<BotonIcono icono="calendar-outline" etiqueta="Calendario de la facultad" plano onPress={() => router.push('/calendario')} />} sinConexion={sinConexion && datos ? error : null} />}
+        cabecera={<CabeceraMarca titulo={textoApp('agenda.titulo')} sub={vista === 'horario' ? 'Tu semana de clases' : 'Tus exámenes, entregas y recordatorios'} compacta derecha={<BotonIcono icono="calendar-outline" etiqueta="Calendario de la facultad" plano onPress={() => abrirPantalla('/calendario')} />} sinConexion={sinConexion && datos ? error : null} />}
         refrescando={refrescando}
         onRefrescar={recargar}
       >
@@ -351,13 +352,13 @@ export default function Agenda() {
                 icono="school-outline"
                 titulo="Fechas de finales"
                 detalle="El horario de finales de tu carrera que publica el CEQ. Agregalos a tu agenda con un toque."
-                onPress={() => router.push('/finales-fechas')}
+                onPress={() => abrirPantalla('/finales-fechas')}
               />
               <Fila
                 icono="calendar-outline"
                 titulo="Calendario académico de la FCQ"
                 detalle="Inscripciones, finales, vencimientos de aranceles y feriados."
-                onPress={() => router.push('/calendario')}
+                onPress={() => abrirPantalla('/calendario')}
                 ultima
               />
             </Tarjeta>

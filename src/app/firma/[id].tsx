@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { pct } from '../../components/academico';
@@ -27,6 +27,7 @@ import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -37,7 +38,7 @@ const MOTIVO_REGULARIZACION = {
   'sin-nota': 'Cargá cuánto sacaste',
 } as const;
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/firma'));
+const volver = () => volverA('/firma');
 
 async function cargar(planId: string, materiaId: string) {
   const malla = await cargarMalla(planId);
@@ -196,7 +197,7 @@ export default function Parciales() {
           texto="Ver finales de esta materia"
           variante="secundario"
           icono="ribbon-outline"
-          onPress={() => router.push(`/materia/${materia.id}?vista=finales`)}
+          onPress={() => abrirPantalla(`/materia/${materia.id}?vista=finales`)}
           estilo={{ marginBottom: espacio.m }}
         />
       )}
@@ -292,7 +293,7 @@ export default function Parciales() {
       )}
       {msgFirma && <Mensaje texto={msgFirma.texto} tipo={msgFirma.tipo} />}
       {msgFirma?.tipo === 'exito' && (
-        <Boton texto="Ver finales de esta materia" variante="secundario" icono="ribbon-outline" onPress={() => router.push(`/materia/${materia.id}?vista=finales`)} estilo={{ marginTop: espacio.s }} />
+        <Boton texto="Ver finales de esta materia" variante="secundario" icono="ribbon-outline" onPress={() => abrirPantalla(`/materia/${materia.id}?vista=finales`)} estilo={{ marginTop: espacio.s }} />
       )}
 
       {/* Art. 46 a): para optar al recuperatorio hay que haber cumplido la asistencia. */}

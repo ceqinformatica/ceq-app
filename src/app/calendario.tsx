@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import type { ComponentRef } from 'react';
@@ -18,8 +17,9 @@ import { usarDatos } from '../datos/usarDatos';
 import { CATEGORIAS_CALENDARIO, esFechaTentativa, filtrar, hoyPy, momento, NOMBRE_CATEGORIA, porMes, rango, type CategoriaCalendario, type EventoCalendario } from '../lib/calendario';
 import { espacio } from '../tema';
 import { useCuenta } from '../components/useCuenta';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 /** Calendario académico oficial de la FCQ: inscripciones, finales, aranceles, feriados. */
 export default function Calendario() {
@@ -32,8 +32,11 @@ export default function Calendario() {
   const refScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const irAHoy = useRef(false);
   // Dónde empieza el mes de hoy en la lista, para el botón "Volver a hoy".
-  const yHoy = useRef<number | null>(null);
-  const volverAHoy = () => { if (yHoy.current != null) refScroll.current?.scrollTo({ y: Math.max(0, yHoy.current - espacio.m), animated: true }); };
+  const mesDeHoy = useRef<ComponentRef<typeof View>>(null);
+  const volverAHoy = () => {
+    const interno = refScroll.current?.getInnerViewRef();
+    if (interno) mesDeHoy.current?.measureLayout(interno as never, (_x, y) => refScroll.current?.scrollTo({ y: Math.max(0, y - espacio.m), animated: true }), () => {});
+  };
   const hoy = hoyPy();
 
   const categorias = useMemo(() => CATEGORIAS_CALENDARIO.filter((c) => datos?.some((e) => e.categoria === c)), [datos]);
@@ -133,8 +136,8 @@ export default function Calendario() {
             meses.map((m) => (
               <View
                 key={`${categoria ?? 'todo'}|${m.clave}`}
-                onLayout={m.clave === mesDestino ? (ev) => {
-                  yHoy.current = ev.nativeEvent.layout.y;
+                ref={m.clave === mesDestino ? mesDeHoy : undefined}
+                onLayout={m.clave === mesDestino ? () => {
                   if (!irAHoy.current) return;
                   irAHoy.current = false;
                   volverAHoy();

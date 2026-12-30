@@ -11,8 +11,9 @@ import type { GrupoOptativasDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = (carreraId?: string) => () => (router.canGoBack() ? router.back() : router.replace(carreraId ? `/admin/carrera?id=${carreraId}` : '/admin/carreras'));
+const volver = (carreraId?: string) => () => volverA(carreraId ? `/admin/carrera?id=${carreraId}` : '/admin/carreras');
 
 export default function EditarPlan() {
   useTema();
@@ -191,7 +192,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
                       titulo={m.nombre}
                       detalle={`${resumenHoras(m)}${m.tiene_laboratorio ? ', con laboratorio' : ''}${m.grupo_optativa_id ? `, optativa (${nombreGrupo(m.grupo_optativa_id) ?? ''})` : ''}`}
                       derecha={datos.reglas.some((r) => r.materia_id === m.id) ? <Insignia texto="Regla propia" color={colores.azul} fondo={fondos.tarjeta} /> : undefined}
-                      onPress={() => router.push(`/admin/materia?id=${m.id}&plan=${plan.id}`)}
+                      onPress={() => abrirPantalla(`/admin/materia?id=${m.id}&plan=${plan.id}`)}
                       ultima={i === ms.length - 1}
                     />
                   ))}
@@ -205,7 +206,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
         )}
         <View style={{ height: 88 }} />
       </Pantalla>
-      {plan && <BotonFlotante etiqueta="Nueva materia" onPress={() => router.push(`/admin/materia?plan=${plan.id}`)} />}
+      {plan && <BotonFlotante etiqueta="Nueva materia" onPress={() => abrirPantalla(`/admin/materia?plan=${plan.id}`)} />}
 
       <Hoja visible={hojaRegla} titulo="Regla de firma del plan" onCerrar={() => setHojaRegla(false)} pie={<Boton texto="Guardar regla" icono="checkmark" onPress={guardarRegla} cargando={guardando} />}>
         <FormRegla f={fr} onCambio={setFr} conLab={conLabRegla} />

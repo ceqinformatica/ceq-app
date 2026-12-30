@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
@@ -15,8 +14,9 @@ import type { ReporteTutoria, TutoriaParaModerar } from '../../lib/tipos-db';
 import { detalleSuspender, historialDeReportes, MAX_MOTIVO, problemaMotivo } from '../../lib/vetos';
 import { colores, espacio, fondos } from '../../tema';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 /** Panel del CEQ: revisar lo reportado, sacar publicaciones y volver a publicar las que se sacaron por error. */
 export default function TutoriasAdmin() {

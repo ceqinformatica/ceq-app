@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, BotonFlotante, Campo, Cargando, EstadoVacio, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
@@ -9,8 +8,10 @@ import { usarDatos } from '../../datos/usarDatos';
 import { estadoCarnet, formatearCi, textoVencimiento } from '../../lib/carnet';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
+import { Nombre } from '../../components/toque';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 type Filtro = FiltroSocios;
 
@@ -83,7 +84,7 @@ export default function SociosAdmin() {
         <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
           El carnet tiene costo: da de alta solo a quien ya pagó. También se habilita cuando aprobás la foto que manda el estudiante en Revisar solicitudes de carnet. Cada carnet vale hasta el día anterior al inicio de clases del semestre siguiente, según el Calendario académico.
         </Text>
-        <Boton texto="Consultar vigencia de un carnet" icono="qr-code" variante="secundario" onPress={() => router.push('/verificar')} compacto estilo={{ marginBottom: espacio.m }} />
+        <Boton texto="Consultar vigencia de un carnet" icono="qr-code" variante="secundario" onPress={() => abrirPantalla('/verificar')} compacto estilo={{ marginBottom: espacio.m }} />
         <Campo etiqueta="Buscar" value={busqueda} onChangeText={setBusqueda} placeholder="Nombre o C.I." autoCorrect={false} limpiable />
         <Segmentado<Filtro>
           opciones={[
@@ -103,7 +104,7 @@ export default function SociosAdmin() {
             icono="card-outline"
             titulo={error ? 'No pudimos cargar los socios' : 'Todavía no hay socios'}
             texto={error ?? 'Cuando alguien pague la cuota, dalo de alta con el botón +.'}
-            accion={{ texto: error ? 'Reintentar' : 'Dar de alta', onPress: error ? recargar : () => router.push('/admin/socio') }}
+            accion={{ texto: error ? 'Reintentar' : 'Dar de alta', onPress: error ? recargar : () => abrirPantalla('/admin/socio') }}
           />
         ) : !datos?.length ? (
           <EstadoVacio icono="search-outline" titulo="No encontramos a nadie" texto="Probá con otro nombre o cédula." />
@@ -111,9 +112,9 @@ export default function SociosAdmin() {
           datos.map((x) => {
             const i = insignias()[estadoCarnet(x)];
             return (
-              <Tarjeta key={x.id} onPress={() => router.push(`/admin/socio?id=${x.id}`)} etiqueta={`Editar a ${x.nombre}`}>
+              <Tarjeta key={x.id} onPress={() => abrirPantalla(`/admin/socio?id=${x.id}`)} etiqueta={`Editar a ${x.nombre}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
-                  <Text style={[s.filaTitulo, { flex: 1, color: colores.marino }]} numberOfLines={1}>{x.nombre}</Text>
+                  <Nombre style={[s.filaTitulo, { flex: 1, color: colores.marino }]} numberOfLines={1}>{x.nombre}</Nombre>
                   <Insignia texto={i.texto} color={i.color} fondo={i.fondo} />
                 </View>
                 <Text style={[s.filaDetalle, { marginTop: 4 }]}>
@@ -129,7 +130,7 @@ export default function SociosAdmin() {
         ) : null}
         <View style={{ height: 72 }} />
       </Pantalla>
-      <BotonFlotante etiqueta="Dar de alta un socio" onPress={() => router.push('/admin/socio')} />
+      <BotonFlotante etiqueta="Dar de alta un socio" onPress={() => abrirPantalla('/admin/socio')} />
     </View>
   );
 }

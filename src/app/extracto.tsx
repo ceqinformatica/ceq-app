@@ -20,12 +20,13 @@ import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema'
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
 import { useCuenta } from '../components/useCuenta';
+import { volverA } from '../components/Transformacion';
 
 const SIN_MATERIAS: MateriaDb[] = [];
 
 const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') : null);
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
+const volver = () => volverA('/carrera');
 
 /** Una fila del extracto con la materia que se le asignó y si se importa. */
 interface Renglon {

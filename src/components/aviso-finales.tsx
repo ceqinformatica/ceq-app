@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSesion } from '../context/SesionProvider';
@@ -14,6 +13,7 @@ import { avisosDeFinales, clavesDeAviso, cuantosLlamados } from '../lib/finales-
 import { espacio } from '../tema';
 import { Boton, BotonIcono, Mensaje, s, Seccion, Tarjeta } from './ui';
 import { useCuenta } from './useCuenta';
+import { abrirPantalla } from './Transformacion';
 
 /** Avisos que dijiste "Ahora no", guardados en el celular por cuenta (sin crecer para siempre). */
 function useAvisosOcultos(uid: string | undefined) {
@@ -115,7 +115,7 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
 
   return (
     <>
-      <Seccion icono="document-text-outline" accion={{ texto: 'Ver fechas', onPress: () => router.push('/finales-fechas') }}>Fechas de finales</Seccion>
+      <Seccion icono="document-text-outline" accion={{ texto: 'Ver fechas', onPress: () => abrirPantalla('/finales-fechas') }}>Fechas de finales</Seccion>
       {avisos.length > 0 && (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {avisos.map((a, i) => {
@@ -148,7 +148,7 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
                     />
                   ) : (
                     // Con varias fechas se elige cuál rendir, viendo cómo queda con los otros finales.
-                    <Boton texto="Elegir cuál rendir" icono="calendar" compacto deshabilitado={agregando != null} onPress={() => router.push('/finales-fechas')} />
+                    <Boton texto="Elegir cuál rendir" icono="calendar" compacto deshabilitado={agregando != null} onPress={() => abrirPantalla('/finales-fechas')} />
                   )}
                   {!a.cambio && <Boton texto="Ahora no" variante="secundario" compacto deshabilitado={agregando != null} onPress={() => ocultar(clavesDeAviso(a))} />}
                 </View>

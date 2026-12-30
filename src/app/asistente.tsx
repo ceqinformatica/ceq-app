@@ -3,7 +3,6 @@ import { BotonCabeceraCurie, HojaHistorialCurie } from '../components/HistorialC
 import { HojaReporteCurie } from '../components/HojaReporteCurie';
 import { fechasDeCharla } from '../lib/historial-curie';
 import { charlaCurie } from '../datos/historial-curie';
-import { router } from 'expo-router';
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Keyboard, Platform, Pressable, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,8 +26,10 @@ import { historialParaIa, mensajesParaIa, perfilParaIa } from '../lib/curie-char
 import { paraReportar, sePuedeReportar } from '../lib/reporte-curie';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { abrirPantalla, volverA } from '../components/Transformacion';
+import { Nombre, Tocable } from '../components/toque';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 type Burbuja =
   | { id: number; de: 'yo'; texto: string; en?: number }
@@ -232,7 +233,7 @@ export default function Asistente() {
   const soloBienvenida = mensajes.length === 1;
   const fechas = fechasDeCharla(dichos);
   return (
-    <Pantalla scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
+    <Pantalla primeroFijo scroll={false} estilo={{ flex: 1, padding: 0, paddingBottom: 0 }}>
       <View style={{ paddingHorizontal: espacio.l, paddingTop: espacio.l }}><BarraSuperior titulo={NOMBRE_ASISTENTE} onVolver={volver} emblema={soloBienvenida || width / fontScale < 300 ? undefined : <EmblemaCurie tamano={26} estado={fase} onTermino={() => setFase('reposo')} />} derecha={
         // Mientras Curie busca no se cambia de conversación: la respuesta tiene que caer donde se preguntó.
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.xs + 2 }}>
@@ -388,10 +389,10 @@ function RespuestaCurie({ m, nueva, nota, onListo, onReportar }: { m: Extract<Bu
       )}
       {listo && m.ir && (!m.ir.funcion || funcionActiva(m.ir.funcion as never)) && (
         <Aparecer distancia={6}>
-          <Pressable onPress={() => router.push(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
+          <Tocable onPress={() => abrirPantalla(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
             <Ionicons name="arrow-forward-circle" size={18} color={colores.blanco} />
-            <Text style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Text>
-          </Pressable>
+            <Nombre style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Nombre>
+          </Tocable>
         </Aparecer>
       )}
       {listo && m.fuentes && m.fuentes.length > 0 && m.fuentes.map((f, i) => (

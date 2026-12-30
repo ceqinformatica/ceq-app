@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, BotonFlotante, Campo, Cargando, EstadoVacio, Insignia, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -7,8 +6,10 @@ import { usarDatos } from '../../datos/usarDatos';
 import { agruparPorCategoria, filtrarTramites } from '../../lib/tramites';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
+import { Nombre } from '../../components/toque';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 export default function TramitesAdmin() {
   useTema();
@@ -31,7 +32,7 @@ export default function TramitesAdmin() {
             icono="document-text-outline"
             titulo={error ? 'No pudimos cargar los trámites' : 'Todavía no hay trámites'}
             texto={error ?? 'Cargá el primero con el botón +.'}
-            accion={{ texto: 'Nuevo trámite', onPress: () => router.push('/admin/tramite') }}
+            accion={{ texto: 'Nuevo trámite', onPress: () => abrirPantalla('/admin/tramite') }}
           />
         ) : !grupos.length ? (
           <EstadoVacio icono="search-outline" titulo="No encontramos ese trámite" texto="Probá con otra palabra." />
@@ -40,13 +41,13 @@ export default function TramitesAdmin() {
             <View key={g.categoria}>
               <Seccion>{`${g.categoria} (${g.tramites.length})`}</Seccion>
               {g.tramites.map((t) => (
-                <Tarjeta key={t.id} onPress={() => router.push(`/admin/tramite?id=${t.id}`)} etiqueta={`Editar ${t.nombre}`}>
+                <Tarjeta key={t.id} onPress={() => abrirPantalla(`/admin/tramite?id=${t.id}`)} etiqueta={`Editar ${t.nombre}`}>
                   {!t.publicado && (
                     <View style={{ flexDirection: 'row', marginBottom: espacio.s }}>
                       <Insignia texto="Oculto" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />
                     </View>
                   )}
-                  <Text style={[s.filaTitulo, { color: colores.marino }]}>{t.nombre}</Text>
+                  <Nombre style={[s.filaTitulo, { color: colores.marino }]}>{t.nombre}</Nombre>
                   {t.plazo ? <Text style={[s.filaDetalle, { marginTop: 4 }]} numberOfLines={1}>{t.plazo}</Text> : null}
                 </Tarjeta>
               ))}
@@ -55,7 +56,7 @@ export default function TramitesAdmin() {
         )}
         <View style={{ height: 72 }} />
       </Pantalla>
-      <BotonFlotante etiqueta="Nuevo trámite" onPress={() => router.push('/admin/tramite')} />
+      <BotonFlotante etiqueta="Nuevo trámite" onPress={() => abrirPantalla('/admin/tramite')} />
     </View>
   );
 }

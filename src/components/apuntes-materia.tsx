@@ -3,7 +3,6 @@
  * Tocar un enlace lo abre afuera de la app; el lápiz lo edita. Tocar una nota la abre para leerla o cambiarla.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { vibrar } from './movimiento';
@@ -17,6 +16,7 @@ import { conLimite } from '../lib/reintento';
 import type { ApunteDb, TipoApunte } from '../lib/tipos-db';
 import { colores, espacio, fondos, radio } from '../tema';
 import { useCuenta } from './useCuenta';
+import { abrirPantalla } from './Transformacion';
 
 const ESPERA_MS = 20000;
 
@@ -93,7 +93,7 @@ export function ApuntesMateria({ materiaId }: { materiaId: string }) {
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: espacio.s, marginTop: enColumna ? espacio.s : espacio.xs }}>
             {enColumna && <Boton texto="Agregar" icono="add" variante="suave" compacto onPress={a.agregar} />}
-            {a.lista.length > A_LA_VISTA && <Boton texto="Ver todos" etiquetaLector={`Ver todos los apuntes: ${a.lista.length}`} variante="fantasma" compacto onPress={() => router.push(`/apuntes/${materiaId}`)} />}
+            {a.lista.length > A_LA_VISTA && <Boton texto="Ver todos" etiquetaLector={`Ver todos los apuntes: ${a.lista.length}`} variante="fantasma" compacto onPress={() => abrirPantalla(`/apuntes/${materiaId}`)} />}
           </View>
           {a.errorAbrir}
         </>

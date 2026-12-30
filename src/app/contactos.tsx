@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { ICONO_GRUPO } from '../components/ContactosCeq';
@@ -9,8 +9,9 @@ import {
 } from '../lib/contactos';
 import { espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 /** Contactos de los representantes y del CEQ: se elige el área y ahí aparecen las personas, o se busca. */
 export default function Contactos() {

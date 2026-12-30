@@ -21,8 +21,9 @@ import { colores, espacio, fondos, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
 import { useCuenta } from '../components/useCuenta';
+import { abrirPantalla, volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 /** Hora que corre en vivo: referencia visual (la validez la da el QR). */
 function useHora() {
@@ -196,7 +197,7 @@ function Renovacion({ uid, hasta }: { uid: string; hasta?: string }) {
   return (
     <>
       <Mensaje tipo={hasta ? 'info' : undefined} texto={sol?.estado === 'rechazada' ? `${situacion} y el CEQ no pudo validar el renovado${sol.motivo ? `: ${sol.motivo}` : '.'}` : `${situacion}. Si ya lo renovaste en la sede, validá el carnet nuevo con una foto.`} />
-      <Boton texto="Validar mi carnet renovado" icono="camera" variante="secundario" onPress={() => router.push('/carnet-validar')} />
+      <Boton texto="Validar mi carnet renovado" icono="camera" variante="secundario" onPress={() => abrirPantalla('/carnet-validar')} />
     </>
   );
 }
@@ -215,7 +216,7 @@ export function SinCarnet({ uid }: { uid: string }) {
     return (
       <>
         <EstadoVacio icono="hourglass-outline" titulo="Tu carnet está en revisión" texto="El CEQ está revisando la foto de tu carnet. Cuando lo aprueben, el carnet digital aparece acá solo." />
-        <Boton texto="Volver a enviar la foto" variante="fantasma" icono="camera-outline" onPress={() => router.push('/carnet-validar')} />
+        <Boton texto="Volver a enviar la foto" variante="fantasma" icono="camera-outline" onPress={() => abrirPantalla('/carnet-validar')} />
       </>
     );
   }
@@ -226,7 +227,7 @@ export function SinCarnet({ uid }: { uid: string }) {
       {sol?.estado === 'rechazada' && (
         <Mensaje texto={`El CEQ no pudo validar tu carnet${sol.motivo ? `: ${sol.motivo}` : '.'} Podés enviarlo de nuevo.`} />
       )}
-      <Boton texto="Ya tengo el carnet físico: validarlo" icono="camera" onPress={() => router.push('/carnet-validar')} />
+      <Boton texto="Ya tengo el carnet físico: validarlo" icono="camera" onPress={() => abrirPantalla('/carnet-validar')} />
       <Tarjeta estilo={{ marginTop: espacio.l }}>
         <Text style={s.filaTitulo}>¿Todavía no lo tenés?</Text>
         {[

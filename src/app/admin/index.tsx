@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Boton, CabeceraMarca, Campo, Dato, Fila, Mensaje, Pantalla, Seccion, Tarjeta } from '../../components/ui';
@@ -10,6 +9,7 @@ import { usarDatos } from '../../datos/usarDatos';
 import { coincide } from '../../lib/buscar-panel';
 import { colores, espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
 type Icono = ComponentProps<typeof Fila>['icono'];
 type Datos = { usuarios?: number; sugerencias_nuevas?: number; tutorias_por_revisar?: number; apelaciones?: number; pendientes?: { carnets_pendientes?: number; ventanas_activas?: number; horarios_borrador?: number; clases_borrador?: number } | null } | null;
@@ -84,7 +84,7 @@ export default function PanelAdmin() {
   const n = (v: number | undefined) => (v == null ? '…' : String(v));
   return (
     <Pantalla cabecera={<CabeceraMarca titulo="Panel del CEQ" sub="Solo lo ven las cuentas de administración" compacta />} refrescando={refrescando} onRefrescar={recargar}>
-      <Tarjeta estilo={{ marginTop: -espacio.l }} onPress={() => router.push('/admin/estudiantes')} etiqueta="Ver los estudiantes registrados">
+      <Tarjeta estilo={{ marginTop: -espacio.l }} onPress={() => abrirPantalla('/admin/estudiantes')} etiqueta="Ver los estudiantes registrados">
         <View style={{ flexDirection: 'row', gap: espacio.m }}>
           <Dato valor={n(datos?.usuarios)} etiqueta="Estudiantes" />
           <Dato valor={n(datos?.celulares)} etiqueta="Celulares con avisos" />
@@ -93,8 +93,8 @@ export default function PanelAdmin() {
       </Tarjeta>
       <Mensaje texto={error} />
       <View style={{ flexDirection: 'row', gap: espacio.m, marginBottom: espacio.l }}>
-        <Boton texto="Nuevo aviso" icono="megaphone" onPress={() => router.push('/admin/aviso')} estilo={{ flex: 1 }} compacto />
-        <Boton texto="Notificar" icono="notifications" variante="secundario" onPress={() => router.push('/admin/notificaciones?nueva=1')} estilo={{ flex: 1 }} compacto />
+        <Boton texto="Nuevo aviso" icono="megaphone" onPress={() => abrirPantalla('/admin/aviso')} estilo={{ flex: 1 }} compacto />
+        <Boton texto="Notificar" icono="notifications" variante="secundario" onPress={() => abrirPantalla('/admin/notificaciones?nueva=1')} estilo={{ flex: 1 }} compacto />
       </View>
 
       <Campo etiqueta="Buscar en el panel" value={q} onChangeText={setQ} limpiable placeholder="Por ejemplo: reglas, avisos, carnet" autoCorrect={false} />
@@ -104,7 +104,7 @@ export default function PanelAdmin() {
           <Seccion>Para atender</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {pendientesLista.map((x, i) => (
-              <Fila key={x.titulo} icono={x.icono} titulo={x.titulo} detalle={x.detalle} onPress={() => router.push(x.ruta)} ultima={i === pendientesLista.length - 1} />
+              <Fila key={x.titulo} icono={x.icono} titulo={x.titulo} detalle={x.detalle} onPress={() => abrirPantalla(x.ruta)} ultima={i === pendientesLista.length - 1} />
             ))}
           </Tarjeta>
         </>
@@ -118,7 +118,7 @@ export default function PanelAdmin() {
             <Seccion>{g.titulo}</Seccion>
             <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
               {filas.map((f, i) => (
-                <Fila key={f.ruta} icono={f.icono} titulo={f.titulo} detalle={f.detalle(datos)} onPress={() => router.push(f.ruta)} ultima={i === filas.length - 1} />
+                <Fila key={f.ruta} icono={f.icono} titulo={f.titulo} detalle={f.detalle(datos)} onPress={() => abrirPantalla(f.ruta)} ultima={i === filas.length - 1} />
               ))}
             </Tarjeta>
           </View>
@@ -132,7 +132,7 @@ export default function PanelAdmin() {
         tipo="info"
         texto="Los recordatorios de parciales, finales y entregas salen solos: a cada estudiante le llega un aviso antes de cada fecha que carga en su agenda."
       />
-      <Boton texto="Volver a la app" variante="fantasma" icono="arrow-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <Boton texto="Volver a la app" variante="fantasma" icono="arrow-back" onPress={() => volverA('/')} />
     </Pantalla>
   );
 }

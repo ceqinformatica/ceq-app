@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { pct } from '../components/academico';
@@ -11,8 +10,9 @@ import { pareceNota1a5 } from '../lib/firma-carga';
 import { evaluarFirma, promedioFirma, requisitosIncumplidos, type Evaluacion, type RequisitoFirma } from '../lib/firma';
 import { TarjetaNotaNecesaria } from '../components/finales';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/firma'));
+const volver = () => volverA('/firma');
 
 /** "78,5" o "78.5" → 78.5; vacío o fuera de 0 a 100 → null. */
 function leer(t: string): number | null {

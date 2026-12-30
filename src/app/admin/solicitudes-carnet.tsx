@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Cargando, Chip, EstadoVacio, Mensaje, Pantalla, s, Tarjeta } from '../../components/ui';
@@ -10,8 +9,9 @@ import { colores, espacio, fondos, radio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 const MOTIVOS = ['La foto no se lee', 'Los datos no coinciden con la foto', 'No figura como socio pago', 'Carnet vencido'];
 

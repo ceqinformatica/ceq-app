@@ -22,6 +22,7 @@ import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from 
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla } from '../../components/Transformacion';
 
 type Filtro = 'todas' | 'disponibles' | 'cursando' | 'firmadas' | 'aprobadas' | 'optativas';
 const FILTROS: { valor: Filtro; texto: string }[] = [
@@ -228,7 +229,7 @@ export default function Carrera() {
 
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
-    <Pantalla refScroll={refScroll} scroll={modo !== 'diagrama'} estilo={modo === 'diagrama' ? { flex: 1, paddingBottom: espacio.s } : undefined} cabecera={<CabeceraMarca titulo={textoApp('carrera.titulo')} sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => router.push('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
+    <Pantalla refScroll={refScroll} scroll={modo !== 'diagrama'} estilo={modo === 'diagrama' ? { flex: 1, paddingBottom: espacio.s } : undefined} cabecera={<CabeceraMarca titulo={textoApp('carrera.titulo')} sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => abrirPantalla('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
       {cargando && !malla ? (
         <Tarjeta estilo={{ marginTop: -espacio.xxl }}><Cargando texto="Cargando tu malla…" /></Tarjeta>
       ) : error && !malla ? (
@@ -257,7 +258,7 @@ export default function Carrera() {
             valor={modo}
             onCambio={setModo}
           />
-          <Tarjeta onPress={() => router.push('/estadisticas')} etiqueta={`Ver promedio y estadísticas. ${vista.progreso.porcentaje} por ciento. Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}${vista.progreso.optativas.length ? `. Optativas ${vista.progreso.optativas.reduce((t, o) => t + Math.min(o.aprobadas, o.exigidas), 0)} de ${vista.progreso.optativas.reduce((t, o) => t + o.exigidas, 0)}` : ""}`}>
+          <Tarjeta onPress={() => abrirPantalla('/estadisticas')} etiqueta={`Ver promedio y estadísticas. ${vista.progreso.porcentaje} por ciento. Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}${vista.progreso.optativas.length ? `. Optativas ${vista.progreso.optativas.reduce((t, o) => t + Math.min(o.aprobadas, o.exigidas), 0)} de ${vista.progreso.optativas.reduce((t, o) => t + o.exigidas, 0)}` : ""}`}>
             <View style={{flexDirection:'row',alignItems:'center',gap:16}}>
               <AnilloProgreso porcentaje={vista.progreso.porcentaje} tamano={86} grosor={8}/>
               <View style={{flex:1,gap:6}}>
@@ -324,7 +325,7 @@ export default function Carrera() {
           ) : (
             <>
               <View style={{flexDirection:'row',gap:10,marginBottom:6}}>
-                <Boton texto="Importar EALU" compacto variante="suave" icono="download-outline" estilo={{flex:1}} onPress={()=>router.push('/extracto')}/>
+                <Boton texto="Importar EALU" compacto variante="suave" icono="download-outline" estilo={{flex:1}} onPress={()=>abrirPantalla('/extracto')}/>
                 <Boton texto={gestion?'Listo':'Gestionar'} compacto variante="suave" icono="options-outline" estilo={{flex:1}} onPress={()=>setGestion(v=>!v)}/>
               </View>
               {gestion && <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop:8 }}>
@@ -386,8 +387,7 @@ export default function Carrera() {
                           faltan={faltan}
                           notaFinal={malla.estados.get(m.id)?.notaFinal}
                           seleccionada={seleccion && paraCursar.has(m.id) ? seleccion.has(m.id) : undefined}
-                          onPress={() => { if (paraCursar.has(m.id)) alternar(m.id); }}
-                          abrir={seleccion ? undefined : { clave: m.id, ir: (transforma) => router.push({ pathname: '/materia/[id]', params: transforma ? { id: m.id, desde: 'fila' } : { id: m.id } }) }}
+                          onPress={() => (seleccion ? paraCursar.has(m.id) && alternar(m.id) : abrirPantalla(`/materia/${m.id}`))}
                         />
                         </View>
                       );

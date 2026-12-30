@@ -10,8 +10,9 @@ import type { Plan } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/carreras'));
+const volver = () => volverA('/admin/carreras');
 
 export default function EditarCarrera() {
   const miCuenta = useCuenta();
@@ -92,7 +93,7 @@ export default function EditarCarrera() {
 
       {editando && (
         <>
-          <Seccion accion={{ texto: '+ Nuevo plan', onPress: () => router.push(`/admin/plan?carrera=${id}`) }}>Planes</Seccion>
+          <Seccion accion={{ texto: '+ Nuevo plan', onPress: () => abrirPantalla(`/admin/plan?carrera=${id}`) }}>Planes</Seccion>
           {planes.length === 0 ? (
             <Text style={s.filaDetalle}>Todavía no tiene planes.</Text>
           ) : (
@@ -104,7 +105,7 @@ export default function EditarCarrera() {
                   titulo={p.nombre}
                   detalle={`${p.anio ?? 'sin año'}${p.vigente ? '' : ' - oculto'}`}
                   derecha={p.vigente ? undefined : <Insignia texto="Oculto" color={colores.gris} fondo={fondos.grisFondo} />}
-                  onPress={() => router.push(`/admin/plan?id=${p.id}`)}
+                  onPress={() => abrirPantalla(`/admin/plan?id=${p.id}`)}
                   ultima={i === planes.length - 1}
                 />
               ))}

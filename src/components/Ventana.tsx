@@ -4,7 +4,7 @@
  * `VentanasDelCeq` decide cuál mostrar y cuándo.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, usePathname } from 'expo-router';
+import { usePathname } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -19,6 +19,7 @@ import { useTema } from '../context/TemaProvider';
 import { useEntradaFlotante } from './movimiento';
 import { espacio, fuentes, radio, sombras } from '../tema';
 import type { NombreIcono } from './ui';
+import { abrirPantalla } from './Transformacion';
 
 type Dibujo = Pick<VentanaDb, 'titulo' | 'cuerpo' | 'imagen_url' | 'icono' | 'boton_texto' | 'boton_destino' | 'color' | 'forma' | 'alineacion' | 'cerrable'>;
 
@@ -87,7 +88,7 @@ export function TarjetaVentana({ v, onBoton, onCerrar, anchoMaximo = 420, oscuro
 export function abrirDestino(destino: string | null) {
   if (!destino) return;
   if (destino.startsWith('https://')) WebBrowser.openBrowserAsync(destino).catch(() => {});
-  else router.push(destino as never);
+  else abrirPantalla(destino as never);
 }
 
 /** Muestra (sobre todas las pestañas) la ventana que toque, una a la vez. */

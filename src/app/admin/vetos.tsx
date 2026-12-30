@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
@@ -11,8 +10,9 @@ import { haceCuanto } from '../../lib/hace-cuanto';
 import { diaLargo, esperaRespuesta, MAX_RESPUESTA, nombreVetado, type VetoPanel } from '../../lib/vetos';
 import { colores, espacio, fondos } from '../../tema';
 import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 /** Panel del CEQ: cuentas vetadas, sus apelaciones y los vetos que ya se levantaron. */
 export default function VetosAdmin() {
