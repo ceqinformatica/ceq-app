@@ -37,6 +37,21 @@ const rutas = [['/carrera', 'carrera'], ['/firma', 'firma'], ['/agenda', 'agenda
 for (const [r, n] of oscuro ? rutas.filter(([, n]) => ['carrera', 'agenda', 'materia', 'curie', 'carnet', 'perfil'].includes(n)) : rutas) await ruta(r, n);
 const pestana = async (n) => { for (const x of await p.getByRole('tab', { name: n, exact: true }).all()) if (await x.isVisible()) return x.tap(); throw new Error('no está la pestaña ' + n); };
 await paso('tocar las pestañas y volver atrás', async () => { await p.goto(URL_APP); await p.waitForTimeout(2500); for (const t of ['Mi carrera', 'Firma', 'Agenda', 'Más', 'Inicio']) { await pestana(t); await p.waitForTimeout(900); } await pestana('Más'); await p.waitForTimeout(900); { const e = p.getByRole('button', { name: /^Avisos/ }); for (const x of await e.all()) if (await x.isVisible()) { await x.tap(); break; } } await p.waitForTimeout(1500); anotar(p.url()); await p.goBack(); await p.waitForTimeout(1200); anotar(p.url()); await foto(p, 'volver'); });
+await paso('entrar a una materia y volver', async () => {
+  await p.goto(`${URL_APP}/carrera`); await p.waitForTimeout(3000);
+  const fila = async () => { for (const x of await p.getByRole('button', { name: new RegExp(cursa[0].nombre) }).all()) if (await x.isVisible()) return x; throw new Error('no está la fila de la materia'); };
+  // Se anota lo que se ve en cada cuadro mientras entra.
+  await p.evaluate(() => { window.__c = []; const mirar = () => { for (const a of document.getAnimations()) { const e = a.effect?.target; if (e && a.animationName) { const s = getComputedStyle(e); window.__c.push([Math.round(performance.now()), s.opacity, s.transform]); } } window.__q = requestAnimationFrame(mirar); }; mirar(); });
+  const x = await fila(); await x.scrollIntoViewIfNeeded(); const largo = await p.evaluate(() => history.length);
+  await x.tap(); await x.tap({ timeout: 300, force: true }).catch(() => {}); await p.waitForTimeout(1500);
+  const c1 = await p.evaluate(() => { cancelAnimationFrame(window.__q); return { cuadros: window.__c, historia: history.length, quedan: document.getAnimations().length, alto: document.documentElement.scrollHeight, ventana: innerHeight }; });
+  anotar(p.url(), 'historia', largo, '=>', c1.historia, 'cuadros', c1.cuadros.length, JSON.stringify(c1.cuadros.filter((_, i) => i % 3 === 0).slice(0, 10)), 'quedan', c1.quedan, 'alto', c1.alto, c1.ventana);
+  await foto(p, 'materia-tocada' + (oscuro ? '-oscuro' : '')); const t1 = await hojear(p); anotar(t1.slice(0, 500));
+  if (!p.url().includes('/materia/')) throw new Error('no entró'); if (c1.historia !== largo + 1) throw new Error('se abrió dos veces'); if (!c1.cuadros.length) throw new Error('no hubo efecto'); if (!/Parciales y firma/.test(t1)) throw new Error('no dice Parciales y firma');
+  await tocar(p, 'Final'); await p.waitForTimeout(900); await foto(p, 'materia-final' + (oscuro ? '-oscuro' : '')); anotar((await hojear(p)).slice(0, 400));
+  await tocar(p, 'Parciales y firma'); await p.waitForTimeout(900);
+  await p.goBack(); await p.waitForTimeout(1200); anotar(p.url()); await foto(p, 'materia-volver' + (oscuro ? '-oscuro' : '')); if (!p.url().includes('/carrera')) throw new Error('no volvió a Mi carrera');
+});
 await paso('pregunta a Curie', async () => {
   const q = await nuevo('Curie', { storageState: estado, colorScheme: oscuro ? 'dark' : 'light', serviceWorkers: 'block' });
   await q.p.route('**/functions/v1/preguntar-reglamento', (r) => (r.request().method() === 'OPTIONS' ? r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }) : r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { estado: 'ok', modo: 'ia', respuesta: 'Para tener derecho a examen final necesitás el promedio mínimo en los parciales y la asistencia exigida [1].', fuentes: [{ n: 1, titulo: 'Régimen Académico FCQ', url: 'https://www.qui.una.py/', texto: 'Habilitación a examen final, Art. 43.' }] } })));

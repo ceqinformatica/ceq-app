@@ -71,6 +71,17 @@ final class Inicio: XCTestCase {
     let app = web.exists ? web : inicio
     _ = app.webViews.buttons["Saltar el recorrido"].waitForExistence(timeout: 40); saltar(app); foto("app-inicio")
     for t in ["Mi carrera", "Firma", "Agenda", "Más"] { primero(app, [t], 4)?.tap(); sleep(2); foto("app-" + t.replacingOccurrences(of: " ", with: "-")) }
+    // Cambiar de pestaña con el dedo: un golpe corto, y desplazar para abajo no cambia.
+    primero(app, ["Inicio"], 4)?.tap(); sleep(2)
+    let medio = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3))
+    medio.press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.31)), withVelocity: .fast, thenHoldForDuration: 0); sleep(2); foto("dedo-a-carrera")
+    app.swipeUp(); sleep(2); foto("dedo-abajo")
+    let materia = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Aprobada' OR label CONTAINS 'aprobada' OR label CONTAINS 'Cursando'")).allElementsBoundByIndex.first { $0.isHittable }
+    anotar("materia: \(materia?.label ?? "no está")")
+    materia?.tap(); usleep(120_000); foto("materia-entrando"); sleep(3); foto("materia")
+    primero(app, ["Final"], 4)?.tap(); sleep(2); foto("materia-final")
+    primero(app, ["Volver", "Atrás"], 4)?.tap(); sleep(2); foto("materia-volver")
+    primero(app, ["Más"], 4)?.tap(); sleep(2)
     primero(app, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("app-curie")
     let campo = app.textViews.firstMatch
     if campo.waitForExistence(timeout: 4) { campo.tap(); sleep(2); foto("app-teclado"); campo.typeText("Hola"); sleep(1); foto("app-escribiendo"); primero(app, ["Done", "Listo"], 6)?.tap(); sleep(3); foto("app-cerrado") }
