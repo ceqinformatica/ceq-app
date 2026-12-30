@@ -341,6 +341,19 @@ test('lo delicado no lleva tema tampoco en otra forma ni con errores de tecleo',
     assert.match(temasDe(`${f} y falte al parcial`).join(), /inasistencia/, f);
 });
 
+test('"violar": con una persona de por medio es delicado, con una regla es una duda de reglamento', () => {
+  for (const f of ['me viola', 'me violan', 'me violaba', 'me violaban', 'me violo', 'me violaron', 'te violan', 'la viola', 'la violan', 'la violaba', 'la violaron', 'lo viola', 'lo violo', 'le violaron', 'nos violaron', 'las viola', 'me esta violando', 'me quiso violar', 'me intento violar', 'violandome', 'violarme', 'violo a mi companera', 'viola a una alumna', 'viola alumnas', 'violo normalmente', 'violaron a Norma', 'fui violada', 'hubo una violacion', 'la violacion de mi amiga', 'me violaron las normas y'])
+    for (const p of [`un companero ${f} y falte al parcial`, `${f} un profe y falte al parcial`]) {
+      assert.deepEqual(temasDe(corregirPregunta(p).texto), [], p);
+      assert.equal(sinRespuesta(p, 'general'), 'general', p);
+    }
+  for (const f of ['violar normas', 'violar reglas', 'violar el reglamento', 'violar este reglamento', 'violar una de las normas', 'violacion al reglamento', 'violacion a las normas', 'violacion de normas', 'violaciones del reglamento', 'violando el reglamento', 'violando normas', 'violo esa regla', 'viola el reglamento', 'violan las normas', 'violaron ningun articulo', 'violar las leyes', 'violar varias normas'])
+    assert.match(temasDe(corregirPregunta(`que sancion hay por ${f} en un examen, copie`).texto).join(), /fraude y plagio/, f);
+  // Con las dos cosas a la vez, gana la persona.
+  assert.deepEqual(temasDe('violar normas en un examen, copie, y un profe me viola'), []);
+  for (const f of ['la profe Viola', 'el profe Viola me toma', 'toco la viola', 'tocando la viola', 'violeta', 'el violin', 'biologia', 'un biolaboratorio']) assert.match(temasDe(`${f} y falte al parcial`).join(), /inasistencia/, f);
+});
+
 test('"se considera aprobado" pregunta por la escala', () => {
   for (const p of ['con cuanto se considera aprobado', 'con que nota se considera aprobada una materia', 'que porcentaje se considera aprobado']) assert.match(temasDe(p).join(), /rendimiento mínimo/, p);
 });
@@ -376,7 +389,7 @@ test('una palabra repetida muchas veces no traba la pantalla', () => {
   const t = performance.now();
   for (const w of ['apela', 'reclama', 'reclame', 'anotame', 'recuperar']) temasDe(`${w} `.repeat(80).slice(0, 500));
   // Lo delicado se mira en cada pregunta, con las palabras repetidas o en una sola muy larga.
-  for (const w of ['acos', 'mal trat', 'mal trato de ', 'viola ', 'violo la la ', 'amenas ', 'discrimi', 'aabbzzc']) temasDe(w.repeat(500).slice(0, 500));
+  for (const w of ['acos', 'mal trat', 'mal trato de ', 'viola ', 'violo la la ', 'viola a ', 'violar de la ', 'la viola ', 'toco la ', 'amenas ', 'discrimi', 'aabbzzc']) temasDe(w.repeat(500).slice(0, 500));
   assert.ok(performance.now() - t < 500);
 });
 

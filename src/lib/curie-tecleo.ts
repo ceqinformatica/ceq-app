@@ -161,14 +161,18 @@ const APLAZO = senal(verbo('aplaz', 'os'), 'aplace[sn]?', 'boch(?:o|an|ar|aron|e
 /** "Anoto mal la asistencia" es del profe. */
 const ANOTAR = `${propio('anot')}(?! mal )(?! (?:\\w+ )*(?:ausente|asistencia|planilla|acta) )(?! (?:mis?|las?) notas? )|inscrib(?:o|i|is|as|imos|amos|ire|iria|(?:ir|iendo|i)${CON_PRONOMBRE}|ir)|inscripcion(?:es)?`;
 const MATRICULAR = `(?!matriculas )${propio('matricul')}|matriculacion`, HOMOLOGAR = verbo('homolog');
+/** Lo que sigue no es una regla: "violar normas", "violación al reglamento", "violo esta norma". "A Norma" es una persona. */
+const NO_ES_REGLA = '(?! (?!a norma )(?:(?:el|las?|los|un|una|unos|unas|del?|al?|est[aeo]s?|es[aeo]s?|algun[ao]?s?|ningun[ao]?|otr[ao]s?|bari[ao]s|tod[ao]s|cualquier|mis?|sus?|contra) )*(?:reglament\\w*|normas?|normativas?|reglas?|articulos?|estatutos?|ley(?:es)?) )';
 /**
  * Lo que le hicieron a la persona no es un trámite: no se le suma ningún tema ni se le dice que "está en los reglamentos".
  * Acá un error de tecleo no tiene perdón, así que van las raíces enteras y se comparan como suenan (`comoSuena`): "acosso",
  * "discriminasion", "avuso". Quedan afuera "Acosta", "acostumbro", "acosejan" (aconsejan) y "clases amenas".
  */
 const DELICADO = senal('acos(?!t|ej)\\w*', 'abus\\w*', 'h?ostig\\w*', 'maltrat\\w*', 'mal(?:os)? trat\\w*(?! de \\w+r )', 'd[ei]s?crimi\\w*', 'amena?s\\w+', 'manos[ei]\\w*', 'biolen[st]\\w*',
-  // "Violar el reglamento" sí es una pregunta de reglamento.
-  'biol(?:o|ar(?:on|me|l[ao]s?)?|ad[ao]s?|ador(?:es)?|asion(?:es)?)(?! (?:(?:el|la|los|las|un|una|del?|algun|alguna) )+(?:reglament|norma|regla|articulo))');
+  // "Violar normas" es una duda de reglamento; con una persona de por medio ("me viola", "la violaron") gana lo delicado, siempre.
+  '(?:me|te|nos|les?|los?|las) biol(?:a|e[ns]?)', '(?:me|te|nos|l[aeo]s?) biol(?:o|an|aste|aron|aba[sn]?|ar(?:an?|ia[sn]?))', '(?!toc)\\w+ la biola', 'la biola un',
+  'biola a (?:un|una|unas|unos|otr[ao]s?|mis?|sus?|alguien|alumn[ao]s?|companer[ao]s?)', 'biola (?:alumn|companer)[ao]s',
+  `biol(?:o|e[ns]?|an|amos|aste|aba(?:s|n|mos)?|ar\\w*|and\\w*|ad\\w*|asion(?:es)?)${NO_ES_REGLA}`);
 const comoSuena = (p: string) => p.replace(/z|c(?=[ei])/g, 's').replace(/v/g, 'b').replace(/([a-z])\1+/g, '$1');
 /** "¿Cómo reclamo?" es por un examen, salvo que diga que reclama otra cosa: "por la limpieza", "la beca", "que la cantina…". */
 const RECLAMAR = verbo('reclam|impugn|apel', 'os');
