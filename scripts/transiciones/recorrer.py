@@ -90,6 +90,14 @@ else:
         """Toca algo que cambia dentro de la misma pantalla."""
         if ir(nombre, patron, ultimo=ultimo): foto(nombre)
     def y(f, *a, **k): return lambda: f(*a, **k)
+    def preguntar(palabra):
+        p = buscar(r'^Mensaje para Curie|^Preguntale a Curie')
+        if not p: print('SIN CAMPO DE CURIE', flush=True); return
+        toque(p)(); time.sleep(2); sh('input text ' + palabra); time.sleep(1)
+        b = buscar(r'^Enviar$')
+        if b: toque(b)(); time.sleep(6)
+        if 'mInputShown=true' in sh('dumpsys input_method'): atras(); time.sleep(2)
+        foto('curie-' + palabra)
     INI, CAR, FIR, AGE, MAS = r'^Inicio$', r'^Mi carrera$', r'^Firma$', r'^Agenda$', r'^M.s$'
     en(CAR)
     solo('01-diagrama', r'^Diagrama$'); solo('02-materias', r'^Materias$')
@@ -98,8 +106,9 @@ else:
     solo('06-buscar', r'^Buscar$'); solo('07-buscar-cerrar', r'^Limpiar$')
     en(CAR); ver('08-estadisticas', r'^Ver promedio y estad', boton=True)
     en(CAR); ver('09-estadisticas-icono', r'^Promedio y estad.sticas$', boton=True)
-    en(CAR); ver('10-materia', r'^Qu.mica Anal.tica I,', y(solo, '11-materia-final', r'^Final$'), y(solo, '12-materia-parciales', r'^Parciales y firma$'), y(solo, '13-asistencia', r'^Asistencia\.'), y(solo, '14-requisitos-materia', r'^Prerrequisitos y qu'), boton=False)
+    en(CAR); ver('10-materia', r'^Qu.mica Anal.tica I,', y(solo, '11-materia-final', r'^Final$'), y(solo, '12-materia-parciales', r'^Parciales y firma$'), y(solo, '13-asistencia', r'^Asistencia\.'), y(solo, '13b-asistencia-cierra', r'^Asistencia\.'), y(solo, '13c-asistencia-reabre', r'^Asistencia\.'), y(solo, '13d-asistencia-cierra', r'^Asistencia\.'), y(solo, '13e-asistencia-reabre', r'^Asistencia\.'), y(solo, '14-requisitos-materia', r'^Prerrequisitos y qu'), boton=False)
     en(CAR); ver('15-materia-general', r'^Qu.mica General I,', boton=True)
+    en(CAR); ver('15b-materia-aprobada', r'^Biolog', boton=True)
     en(FIR); solo('16-firma-requisitos', r'^Requisitos$'); solo('17-firma-requisitos-cerrar', r'^Requisitos$')
     ver('18-calculadora', r'^Calculadora$', boton=True)
     en(FIR); ver('19-firma-materia', r'^Fisicoqu.mica I:', boton=True)
@@ -113,10 +122,11 @@ else:
     en(MAS); ver('34-tramites', r'^Tr.mites$', y(ver, '35-tramite', r'^(Constancia|Certificado|Inscripci|Homologaci|Solicitud|Revisi)', boton=True), boton=True)
     en(MAS); ver('36-tutorias', r'^Tutor.as$', y(solo, '37-ofrezco', r'^Ofrezco clases$'), boton=True)
     en(MAS); ver('38-hoja-sugerencias', r'^Sugerencias$', boton=True)
-    en(MAS); ver('39-curie-fila', r'^Preguntale a Curie$', y(solo, '40-curie-pregunta', r'^.Qu. clases tengo hoy'), y(solo, '41-curie-nuevo', r'^Empezar un chat nuevo$'), y(ver, '42-curie-historial', r'^Historial', boton=True), boton=True)
+    en(MAS); ver('39-curie-fila', r'^Preguntale a Curie$', y(solo, '40-curie-pregunta', r'^.Qu. clases tengo hoy'), y(preguntar, 'finales'), y(preguntar, 'parciales'), y(solo, '41-curie-nuevo', r'^Empezar un chat nuevo$'), y(solo, '42-curie-historial', r'^Historial'), y(solo, '42b-curie-elegido', r'clases tengo hoy.*\. ', ), boton=True)
     en(INI); ver('43-curie-icono', r'^Preguntale a Curie$')
     en(INI); ver('44-tutorias-inicio', r'^Tutor.as$', boton=True)
     en(INI); ver('45-aviso-inicio', r'^Inscripciones a ex', boton=True)
+    en(INI); ver('45b-cargar-puntaje', r'^Cargar puntaje$', boton=True)
     en(INI); ver('46-perfil', r'^Abrir mi perfil$', y(ver, '47-agregar-carrera', r'^Agregar otra carrera', boton=True), y(ver, '48-cambiar-plan', r'^Cambiar carrera o plan', boton=True), y(ver, '49-progreso', r'^Mi progreso acad', boton=True), y(ver, '50-pin', r'^PIN de la app$', boton=True), y(ver, '51-glosario', r'^Glosario', boton=True), y(ver, '52-terminos', r'^T.rminos', boton=True), y(ver, '53-privacidad', r'^Pol.tica|^Privacidad', boton=True), y(ver, '54-cerrar-sesion', r'^Cerrar sesi.n'))
     en(INI); ver('55-panel', r'(?i)^(panel del ceq|administrar)')
     en(INI)
