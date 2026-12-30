@@ -7,7 +7,6 @@ import { avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCo
 import { PASOS_RECORRIDO } from '../recorrido.ts';
 import { textoDelRecordatorio } from '../elegir-finales.ts';
 import { textoGuardado } from '../recordatorio-calendario.ts';
-// @ts-expect-error es un script de Node, sin tipos
 import { encabezados, manifiesto, pagina, politica, trabajador } from '../../../scripts/web-estudiantes.mjs';
 
 const SRC = join(import.meta.dirname, '..', '..');
