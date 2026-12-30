@@ -68,7 +68,7 @@ const DE_CUALQUIERA = /^(?:sobre|para|como|cuando|cuant|donde|desde|hasta|tiene|
 /** Lo mismo dicho de otra forma: se pregunta por una "materia" y el reglamento dice "asignatura". */
 const SINONIMOS: [string, RegExp][] = [
   ['mater', /^(?:asign)/], ['exame', /^(?:final|evalu|prueb)/], ['titul', /^(?:diplo)/], ['nota', /^(?:notas|calif)/], ['docen', /^(?:profe|catedr)/],
-  ['revis', /^(?:recla|apela|impug)/], ['inasi', /^(?:falt|ausen)/], ['repro', /^(?:aplaz|bocha|desap)/], ['aranc', /^(?:cuota|pago|pagar|tasas)/],
+  ['revis', /^(?:recla|apela|impug)/], ['inasi', /^(?:falt|ausen|asist)/], ['repro', /^(?:aplaz|bocha|desap)/], ['aranc', /^(?:cuota|pago|pagar|tasas)/],
   ['matri', /^(?:inscr|anota|anoto)/], ['homol', /^(?:conva|equiv)/], ['labor', /^(?:pract)/], ['fraud', /^(?:copia|copio|machet|plagi)/], ['dispo', /^(?:celul|telef)/],
 ];
 const raiz = (p: string) => SINONIMOS.find(([, r]) => r.test(p))?.[0] ?? p.slice(0, 5);

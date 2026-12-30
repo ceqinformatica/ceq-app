@@ -140,7 +140,11 @@ const FALTAR = / (falto|falte|faltar|falta a|faltaste|ausente|ausencias?|inasist
 const CLASE = / (clases?|teoricas?|asistencia) /, PRACTICA = / (laboratorios?|practicas?|lab) /, FIRMA = / (firma|firmar|firmas|firmo|firme|habilitacion|habilitan) /;
 /** Firmar un papel no es firmar una materia. */
 const SIN_PAPELES = /^(?!.* (?:convenio|contrato|pasantias?|lista|planilla|acta|nota) )/;
-const APLAZO = / (aplazos?|aplazan|aplace|aplazo|aplazaron|bocharon|bochan|reprobe|reprobar|repruebo|reprobaron|desaprobe) /;
+const APLAZO = / (?:aplaz\w+|aplac\w+|boch\w+|reprob\w+|reprueb\w+|desaprob\w+|desaprueb\w+) /;
+/** Lo que le hicieron a la persona no es un trámite: no se le suma ningún tema ni se le dice que "está en los reglamentos". */
+const DELICADO = / (?:acos\w*|hostig\w*|abus(?:o|os|ar|a|an|aron|ador|adora|ivo|iva)|manose\w*|maltrat\w*|discrimin\w*|violencia|violent\w+|amenaz\w*) /;
+/** "¿Cómo reclamo?" a secas es por un examen. Si dice por qué reclama, puede ser la limpieza o un cobro: ahí tiene que nombrar el examen. */
+const RECLAMO_SOLO = /^ (?:(?:reclam\w+|apel\w+|impugn\w+|hola|curie|como|cuando|cuantos?|donde|quien|que|hasta|desde|tiempo|plazo|dias?|tengo|tenes|tiene|hay|para|puedo|puede|podria|se|hago|hace|hacer|un|una|el|la|mi|lo|los|de|a|ante|en|si|no|estoy|acuerdo|quiero|quisiera|necesito|debo|me|y|presentar|presento|presenta|formulario|facultad|facu|tarde|despues) )+$/;
 
 /**
  * Lo que dice la gente y cómo lo dice el texto que lo contesta. Se midió con preguntas de estudiantes contra la búsqueda real.
@@ -169,29 +173,29 @@ const TEMAS: Tema[] = [
   { si: [APLAZO, / (cuantos|cuantas|limite|maximo|tres|3|tercera|tercer|veces|varias|muchas|todos|recursar) /], dice: 'reprobado tres veces la misma asignatura' },
   { si: [/ (cuantas veces|cuantas oportunidades|cuantas chances|cuantos intentos) /, FINAL], no: PARCIAL, dice: 'reprobado, misma asignatura, convocatorias de exámenes finales' },
   { si: [/ (llamados?|convocatorias?|fechas|oportunidades|turnos|mesas) /, / (cuantos|cuantas|hay) /], no: PARCIAL, dice: 'convocatorias de exámenes finales, tribunales examinadores' },
-  { si: [/ (apruebo|aprueba|aprobar|escala|equivale|porcentaje|minimo|minima) /, / (nota|cuanto|porcentaje|escala|[1-5]) /], no: / (firma|firmo|firmar|recu\w*|asistencia|clases) /, dice: 'rendimiento mínimo ponderado, escala de calificaciones finales' },
+  { si: [/ (aprueb\w+|aprob\w+|escala|equivale|porcentaje|minimo|minima) /, / (nota|cuanto|porcentaje|escala|[1-5]) /], no: / (firma|firmo|firmar|recu\w*|asistencia|clases) /, dice: 'rendimiento mínimo ponderado, escala de calificaciones finales' },
   { si: [/ que (nota|calificacion) (es|seria|corresponde|saco) | (nota|calificacion) (es|seria) /, / \d{2} /], dice: 'escala de calificaciones finales, rendimiento mínimo ponderado' },
   { si: [/ (recupero|recuperar|reponer) /, PARCIAL], no: RECU, dice: 'examen de regularización, inasistencia a evaluación parcial teórica' },
   { si: [/ (calcula|calculo|calculan|saca|vale|valen|pesa|pesan|promedia|influyen?) /, / (nota|notas|calificacion) /], dice: 'calificación final, ponderación, promedio general y examen final' },
-  { si: [/ (reclamar|reclamo|reclamos|apelar|apelo|apelacion|impugnar|impugno) /], no: / (profe|profesora?|docente|beca|becas|carnet|titulo|certificado|cuotas?|arancel|pago|plata|libros?|wifi|cantina|comida|banos?|horario) /, dice: 'solicitudes de revisión de exámenes, días hábiles' },
-  { si: [/ (revision|revisar|corregido|corrigieron|reclamar|reclamo|apelar|apelo|acuerdo|injusta|ver mi examen|ver el examen|recorregir) /, / (examen|examenes|nota|notas|final|correccion) /], dice: 'solicitudes de revisión de exámenes, días hábiles' },
-  { si: [/ (tardan|tarda|demoran|demora|plazo|publican|salen|sale|entrega|entregan|entregar|entregaron|dan) /, / (notas|nota|resultados?) /, PARCIAL], dice: 'plazo máximo de entrega de los resultados de exámenes parciales' },
+  { si: [RECLAMO_SOLO, / (?:reclam\w+|apel\w+|impugn\w+) /], dice: 'solicitudes de revisión de exámenes, días hábiles' },
+  { si: [/ (revision|revisar|corregido|corrigieron|reclam\w+|apel\w+|impugn\w+|acuerdo|injusta|ver mi examen|ver el examen|recorregir) /, / (examen|examenes|nota|notas|final|parcial|parciales|correccion) /], dice: 'solicitudes de revisión de exámenes, días hábiles' },
+  { si: [/ (tardan|tarda|demoran|demora|plazo|publican|salen|sale|entreg\w+|dan) /, / (notas|nota|resultados?) /, PARCIAL], dice: 'plazo máximo de entrega de los resultados de exámenes parciales' },
   { si: [/ (cuando|tardan|tarda|demoran|demora|publican|salen|sale|entregan) /, / (notas|nota|resultados?) /, / (final|finales) /], dice: 'planillas de exámenes finales, plazo máximo, días hábiles' },
   { si: [/ (celular|telefono|calculadora|calculadoras|reloj|tablet|notebook|auriculares) /, / (examen|examenes|final|parcial|rendir|usar|llevar) /], dice: 'utilizar dispositivos electrónicos durante los exámenes, fraude' },
   // "Copiar" y "copia" a secas pueden ser de un papel: cuentan si nombra un examen o un trabajo, o si es copiarse.
   { si: [/ (copiarme|copiarse|copiarte|copiando|machete|machetes|trampa|trencito|chatgpt) | (?:me|te|se|si) copi\w+ |(?= .*(?:copio|copiar|copie|copia|copian|copiaron) ) .*(?:examen|examenes|parcial|parciales|final|prueba|companer[oa]s?|trabajo|tp|informe) /], no: / (documentos?|fotocopias?|programas?|certificados?|cedula|titulo|analitico|apuntes?|libros?|autentica\w*) | (?:una|la|las|unas|mi|sacar|pedir|pido|dan|tener) copias? (?!en )| copias? (?:de|del) /, dice: 'fraude y plagio, reglamento disciplinario, preservación de las pruebas' },
   { si: [/ copi\w+ (?:\w+ ){0,5}en (?:el |un |mi |los |pleno |medio del |plena )?(?:examen|examenes|parcial|parciales|final|finales|prueba) /], no: / (cedula|titulo|certificados?|fotocopias?) /, dice: 'fraude y plagio, reglamento disciplinario, preservación de las pruebas' },
   { si: [/ (tarde|tardia|demora|demoran|esperar|esperan|tolerancia) /, / (clases?|profe|profesor|docente|laboratorio|practica|lluvia|llueve) /], no: / (nota|notas|resultados) /, dice: 'tolerancia, minutos, inicio de las clases, llegada tardía' },
-  { si: [/ (mejorar|subir|aumentar|levantar|renunciar|renuncia|borrar) /, / (promedio|promedios) /], dice: 'aumentar el promedio, renunciar por escrito a su promedio de pruebas parciales' },
+  { si: [/ (mejor(?:a\w*|o|e)|subir|aumentar|levantar|renunci\w+|borrar) /, / (promedio|promedios) /], dice: 'aumentar el promedio, renunciar por escrito a su promedio de pruebas parciales' },
   { si: [/ (otro|otra|cambiar|cambien|sacar|bronca|rechazar|recusar|recuso|odia|pariente|no quiero que) /, / (profe|profesor|profesora|docente|tribunal) /], dice: 'recusar a los profesores, recusación, tribunales examinadores' },
   { si: [/ (cuantos|cuantas) /, PARCIAL], no: / (falt\w*|veces|recu\w*|nota) /, dice: 'mínimo de evaluaciones parciales teóricas obligatorias en cada asignatura' },
-  { si: [/ (anoto|anotar|anotarme|inscribo|inscribir|inscribirme|inscripcion) /, / (final|finales|examen|examenes|rendir) /], no: REGU, dice: 'inscripción a exámenes finales' },
-  { si: [/ (anoto|anotar|anotarme|inscribo|inscribir|inscribirme|matriculo|matricular|matricularme|matricularse|matriculacion|inscripcion|inscribirse) /], no: / (final|finales|examen|examenes|rendir|regu\w*|desmatricul\w*|dos carreras) /, dice: 'matriculación, inscripción a materias, matricularse' },
+  { si: [/ (anot(?!aci)\w+|inscri[bp]\w+) /, / (final|finales|examen|examenes|rendir) /], no: REGU, dice: 'inscripción a exámenes finales' },
+  { si: [/ (anot(?!aci)\w+|inscri[bp]\w+|matricul(?!a )\w+) /], no: / (final|finales|examen|examenes|rendir|regu\w*|desmatricul\w*|dos carreras) /, dice: 'matriculación, inscripción a materias, matricularse' },
   { si: [/ (?:dejar|dejo|baja|borrarme|salirme|salir|abandonar|abandono|sacarme) (?:(?:de|a|en|una|la|las|esta|mi|alguna|unas) )*materias? /], dice: 'desmatricularte de una materia, desmatriculación' },
-  { si: [/ (sumar|agregar|anotarme en|meter) /, / (materia|materias) /, / (mas|otra|agregar|sumar) /], dice: 'agregar materias, inscripción por agregado' },
+  { si: [/ (sumar|agreg\w+|anotarme en|meter) /, / (materia|materias) /, / (mas|otra|agreg\w+|sumar) /], dice: 'agregar materias, inscripción por agregado' },
   { si: [/ (arrepentirme|arrepiento|desistir|irme|retirarme|salir|salirme|entregar en blanco) /, / (examen|final|mesa) /], no: / parcial /, dice: 'una vez iniciado el examen, desistir del mismo' },
   { si: [/ oral(es)? /], dice: 'exámenes escritos u orales, lista de cotejo' },
-  { si: [/ (homologo|homologan|homologar|homologacion|reconocen|equivalen) /], no: / (otra facultad|otra universidad) /, dice: 'homologación de materias' },
+  { si: [/ (homolog\w+|reconocen|equivalen) /], no: / (otra facultad|otra universidad) /, dice: 'homologación de materias' },
   { si: [/ (conducta|antecedentes|sancionado|sancionada) /], dice: 'antecedentes disciplinarios' },
   { si: [/ (otra|otro) (carrera|plan) /, / (sirve|reconocen|vale|valen|cuenta|cuentan|pasar|homolog\w+) /], dice: 'homologación de materias' },
   { si: [/ (otra|otro) (facultad|universidad|facu|uni) /], dice: 'convalidación de materias, traslado desde otra universidad' },
@@ -205,7 +209,7 @@ const TEMAS: Tema[] = [
   { si: [/ (cambio|cambiar|cambiarme|paso|pasar|pasarme) /, / plan /], dice: 'cambio de plan académico, tabla de equivalencias' },
   { si: [/ (dos carreras|otra carrera a la vez|doble carrera|carreras a la vez) |(?:quiero|puedo) (hacer|estudiar) (?:tambien )?(\w+ ){1,3}tambien /], dice: 'matriculación simultánea, dos carreras' },
   { si: [/ (ayudante|auxiliar|ayudantia) /], dice: 'ayudante de cátedra, auxiliar de la enseñanza' },
-  { si: [/ (justificar|justifico|justificativo) /, CLASE], dice: 'justificar una ausencia, formulario de justificación' },
+  { si: [/ justific\w+ /, CLASE], dice: 'justificar una ausencia, formulario de justificación' },
   { si: [/ (chocan|choca|coinciden|coincide|mismo dia|misma hora|superponen) /, FINAL], dice: 'cambio de horario de examen final, anteproyecto de horario' },
   { si: [/ (correo|mail|office|word|microsoft) /, / (facu|facultad|una|institucional|consigo|saco|office|word|microsoft) /], dice: 'correo institucional, cuenta una.py' },
 ];
@@ -213,6 +217,7 @@ const TEMAS: Tema[] = [
 /** Qué temas toca una pregunta, para las pruebas. */
 export const temasDe = (pregunta: string): string[] => {
   const p = ` ${sinTildes(pregunta).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  if (DELICADO.test(p)) return [];
   return [...new Set(TEMAS.filter((t) => t.si.every((r) => r.test(p)) && !t.no?.test(p)).map((t) => t.dice))];
 };
 
