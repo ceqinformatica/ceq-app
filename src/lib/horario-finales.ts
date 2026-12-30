@@ -539,7 +539,10 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
   // Una fila sin plan propio (por ejemplo una deducida) se filtra por los planes de su mesa.
   let elegidas = quiero == null ? todas : todas.filter((f) => (f.plan != null ? quiero.includes(f.plan) : !f.planes?.length || f.planes.some((p) => quiero.includes(p))));
   // Sin "1er llamado" en el documento (una fila por mesa): el llamado es el de la columna "Per." y, si no se lee, sale del orden de las fechas de cada materia.
-  if (!vioLlamados && !columnas) elegidas = conLlamadosLeidos(numerarLlamados(elegidas), leidos, primerPeriodo(texto));
+  // Con esa columna leída, manda ella aunque una nota o el título nombren un llamado ("Segundo y tercer llamado").
+  const primero = primerPeriodo(texto);
+  const mandaPer = leidos.size > 0 || (hayPer && primero != null);
+  if (mandaPer || (!vioLlamados && !columnas)) elegidas = conLlamadosLeidos(numerarLlamados(elegidas), leidos, primero);
   else elegidas = elegidas.map((f) => ({ ...f, llamadoEscrito: true }));
   // Sin duplicados (misma materia, llamado y fecha): si viene de dos planes, queda una fila con los dos.
   const vistas = new Map<string, FilaFinal>();
