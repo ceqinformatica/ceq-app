@@ -45,19 +45,26 @@ export interface ExamenAgendado {
 
 const mismoMomento = (e: ExamenAgendado, f: FechaElegible) => e.fecha === f.fecha && (e.hora == null || e.hora === horaDe(f));
 
+/** De una materia de otro plan (la otra carrera): el título puede ser el mismo, pero no es este final. */
+const deOtroPlan = (e: ExamenAgendado) => e.materiaId != null && e.materia == null;
+
 /**
- * Los llamados que están en la agenda con una fecha u hora que el CEQ ya no
- * publica, por título: { título: lo que dice la agenda }. Si alguna mesa de ese
- * llamado coincide con lo agendado no es un cambio (hay llamados con dos mesas).
+ * Los finales de la agenda con una fecha u hora que el CEQ ya no publica: por
+ * cada mesa nueva (`claveFinal`), lo que dice la agenda. Se cruzan por el título
+ * lo agendado que no coincide con ninguna mesa y las mesas que no están en la
+ * agenda. Si no sobra de los dos lados no hay cambio: ni quien agendó una de dos
+ * mesas, ni quien ya tiene la fecha nueva y le quedó también la vieja.
  */
 export function cambiosDeFecha(publicadas: readonly FechaElegible[], agenda: readonly ExamenAgendado[]): Map<string, ExamenAgendado> {
   const mesas = new Map<string, FechaElegible[]>();
-  for (const f of publicadas) mesas.set(tituloEnAgenda(f), [...(mesas.get(tituloEnAgenda(f)) ?? []), f]);
+  for (const f of sinRepetir(publicadas)) mesas.set(tituloEnAgenda(f), [...(mesas.get(tituloEnAgenda(f)) ?? []), f]);
   const cambios = new Map<string, ExamenAgendado>();
   for (const [titulo, lista] of mesas) {
-    const propios = agenda.filter((e) => e.titulo === titulo);
-    if (!propios.length || propios.some((e) => lista.some((f) => mismoMomento(e, f)))) continue;
-    cambios.set(titulo, propios.reduce((a, b) => (b.fecha > a.fecha ? b : a)));
+    const propios = agenda.filter((e) => e.titulo === titulo && !deOtroPlan(e));
+    const viejas = propios.filter((e) => !lista.some((f) => mismoMomento(e, f))).sort((x, y) => x.fecha.localeCompare(y.fecha));
+    const nuevas = lista.filter((f) => !propios.some((e) => mismoMomento(e, f))).sort((x, y) => x.fecha.localeCompare(y.fecha));
+    // En orden de fecha: la primera vieja con la primera nueva. Si hay más nuevas que viejas, comparten la última y se elige.
+    if (viejas.length) nuevas.forEach((f, i) => cambios.set(claveFinal(f), viejas[Math.min(i, viejas.length - 1)]));
   }
   return cambios;
 }
@@ -85,6 +92,13 @@ export function textoAgregados(nuevos: number, cambios: number): string {
   const n = `agregamos ${nuevos === 1 ? '1 final' : `${nuevos} finales`} a tu agenda`;
   const c = `cambiamos ${cambios === 1 ? '1 fecha' : `${cambios} fechas`}`;
   return `Listo: ${!cambios ? n : nuevos ? `${n} y ${c}` : `${c} en tu agenda`}.`;
+}
+
+/** Cuándo llega el aviso: los nuevos, un día antes; a los que solo se les cambió la fecha no se les toca el recordatorio. */
+export function textoCuandoAvisa(nuevos: number, cambios: number): string {
+  if (!nuevos) return 'El recordatorio queda como lo tenías.';
+  if (cambios) return `Te avisamos un día antes ${nuevos === 1 ? 'del nuevo' : 'de los nuevos'}; en ${cambios === 1 ? 'el otro' : 'los otros'}, el recordatorio queda como lo tenías.`;
+  return nuevos === 1 ? 'Te avisamos un día antes.' : 'Te avisamos un día antes de cada uno.';
 }
 
 /** Ya pasó (hora de Paraguay). Sin hora publicada, vale hasta que termina el día. */

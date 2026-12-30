@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { armarPlan, cambiosDeFecha, claveFinal, diaCompleto, diasRepetidos, etiquetaDelDia, marcasDelDia, mesesConFinales, otrosExamenes, sinRepetir, textoAgregados, textoBotonAgregar, textoDelCambio, textoDelRecordatorio, textoSeparacion, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../elegir-finales.ts';
+import { armarPlan, cambiosDeFecha, claveFinal, diaCompleto, diasRepetidos, etiquetaDelDia, marcasDelDia, mesesConFinales, otrosExamenes, sinRepetir, textoAgregados, textoBotonAgregar, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio, textoSeparacion, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../elegir-finales.ts';
 
 const f = (materia: string, fecha: string, llamado = 1, hora: string | null = '08:00:00') => ({ materia, llamado, fecha, hora });
 
@@ -74,7 +74,7 @@ test('un llamado de la agenda que el CEQ movió de día o de hora es un cambio',
   assert.equal(uno, 'Final de Física II (1.er llamado)');
   const publicadas = [f('Física II', '2027-07-12'), f('Física II', '2027-07-20', 2)];
   const agenda = [e(uno, '2027-07-14'), e(tituloEnAgenda({ materia: 'Física II', llamado: 2 }), '2027-07-20')];
-  assert.deepEqual([...cambiosDeFecha(publicadas, agenda)].map(([t, x]) => [t, x.fecha]), [[uno, '2027-07-14']]);
+  assert.deepEqual([...cambiosDeFecha(publicadas, agenda)].map(([t, x]) => [t, x.fecha]), [[claveFinal(publicadas[0]), '2027-07-14']]);
   assert.equal(cambiosDeFecha([f('Física II', '2027-07-14', 1, '10:00:00')], agenda).size, 1);
   assert.equal(textoDelCambio(publicadas[0], agenda[0]), '1.er llamado: en tu agenda está el 14 jul a las 08:00 y ahora es el 12 jul a las 08:00.');
 });
@@ -106,4 +106,36 @@ test('el botón y el mensaje dicen qué se agrega y qué se cambia', () => {
   assert.equal(textoAgregados(2, 0), 'Listo: agregamos 2 finales a tu agenda.');
   assert.equal(textoAgregados(0, 1), 'Listo: cambiamos 1 fecha en tu agenda.');
   assert.equal(textoAgregados(1, 2), 'Listo: agregamos 1 final a tu agenda y cambiamos 2 fechas.');
+});
+
+test('la misma materia en la otra carrera no es un cambio, y no tapa uno de verdad', () => {
+  const uno = tituloEnAgenda({ materia: 'Física I', llamado: 1 });
+  const ajeno: ExamenAgendado = { ...e(uno, '2027-07-14'), id: 'farmacia', materiaId: 'fisica-de-farmacia', materia: null };
+  const quimica = [f('Física I', '2027-07-15')];
+  assert.equal(cambiosDeFecha(quimica, [ajeno]).size, 0);
+  // Es otro examen: entra al plan.
+  assert.equal(otrosExamenes([ajeno], quimica, new Date(Date.UTC(2027, 6, 1))).length, 1);
+  // El propio, movido del 13 al 14, justo el día del de la otra carrera.
+  const propio: ExamenAgendado = { ...e(uno, '2027-07-13'), id: 'propio', materiaId: 'fisica-de-quimica', materia: 'Física I' };
+  assert.deepEqual([...cambiosDeFecha([f('Física I', '2027-07-14')], [ajeno, propio]).values()].map((x) => x.id), ['propio']);
+});
+
+test('dos mesas del mismo llamado: avisa la que se movió y no molesta a quien ya tiene la fecha nueva', () => {
+  const uno = tituloEnAgenda({ materia: 'A', llamado: 1 });
+  const dos = [e(uno, '2027-07-14'), e(uno, '2027-07-15')];
+  // Movieron solo la del 15 al 17: la del 14 sigue bien.
+  assert.deepEqual([...cambiosDeFecha([f('A', '2027-07-14'), f('A', '2027-07-17')], dos)].map(([k, x]) => [k, x.fecha]), [[claveFinal(f('A', '2027-07-17')), '2027-07-15']]);
+  // Movieron las dos: cada vieja con su nueva.
+  assert.deepEqual([...cambiosDeFecha([f('A', '2027-07-20'), f('A', '2027-07-21')], dos).values()].map((x) => x.fecha), ['2027-07-14', '2027-07-15']);
+  // Tiene la vieja y la nueva: no hay nada que cambiar.
+  assert.equal(cambiosDeFecha([f('A', '2027-07-15')], dos).size, 0);
+  // Una vieja y dos mesas nuevas: las dos la señalan y se elige.
+  assert.deepEqual([...cambiosDeFecha([f('A', '2027-07-20'), f('A', '2027-07-20', 1, '13:30:00')], dos.slice(0, 1)).values()].map((x) => x.fecha), ['2027-07-14', '2027-07-14']);
+});
+
+test('el mensaje no promete un día antes a lo que solo cambió de fecha', () => {
+  assert.equal(textoCuandoAvisa(1, 0), 'Te avisamos un día antes.');
+  assert.equal(textoCuandoAvisa(2, 0), 'Te avisamos un día antes de cada uno.');
+  assert.equal(textoCuandoAvisa(0, 2), 'El recordatorio queda como lo tenías.');
+  assert.equal(textoCuandoAvisa(2, 1), 'Te avisamos un día antes de los nuevos; en el otro, el recordatorio queda como lo tenías.');
 });

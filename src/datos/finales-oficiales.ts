@@ -10,7 +10,7 @@ import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
 import { isoDeFecha } from '../lib/calendario';
-import { cambiosDeFecha, sinRepetir, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../lib/elegir-finales';
+import { cambiosDeFecha, claveFinal, sinRepetir, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../lib/elegir-finales';
 import { sinHora } from './agenda';
 
 const BUCKET = 'horarios-finales';
@@ -300,7 +300,7 @@ export async function cargarMisFinales(carreraId: string | null | undefined, pla
     const sinLlamados = finalesDe.length > 0 && (aplazosDeLaCursada(finalesDe).debeRecursar || llamadosRestantes(finalesDe) === 0);
     // Si ya cargó cómo le fue en ese llamado, la fecha de la agenda es la que rindió: no cambió nada.
     const rendido = finalesDe.some((x) => x.llamado === f.llamado && !x.cursada_anterior);
-    const cambio = rendido || yaPaso(f) ? null : cambios.get(tituloEnAgenda(f)) ?? null;
+    const cambio = rendido || yaPaso(f) ? null : cambios.get(claveFinal(f)) ?? null;
     return { ...f, materiaId: m?.id ?? null, estado, tuya: Boolean(estado && PENDIENTES.includes(estado)), sinLlamados, cambio };
   });
   lista.sort((a, b) => a.fecha.localeCompare(b.fecha) || (a.hora ?? '').localeCompare(b.hora ?? '') || a.materia.localeCompare(b.materia, 'es'));
@@ -322,11 +322,10 @@ export const estaEnAgenda = (f: FinalOficial, enAgenda: Set<string>) => enAgenda
 export function anotarEnAgenda(d: MisFinales, lista: FinalOficial[]): MisFinales {
   const { nuevos, cambiados } = repartir(lista, d.enAgenda);
   const viejos = new Set(cambiados.map((c) => c.id));
-  const titulos = new Set(cambiados.map((c) => tituloEnAgenda(c.f)));
   const agendado = (f: FinalOficial, id: string): ExamenAgendado => ({ id, titulo: tituloEnAgenda(f), materiaId: f.materiaId, materia: f.materia, fecha: f.fecha, hora: (f.hora ?? '07:00').slice(0, 5) });
   return {
     ...d,
-    fechas: d.fechas.map((f) => (f.cambio && titulos.has(tituloEnAgenda(f)) ? { ...f, cambio: null } : f)),
+    fechas: d.fechas.map((f) => (f.cambio && viejos.has(f.cambio.id) ? { ...f, cambio: null } : f)),
     enAgenda: new Set([...d.enAgenda, ...lista.map(claveDe)]),
     examenes: [...(d.examenes ?? []).filter((e) => !viejos.has(e.id)), ...cambiados.map((c) => agendado(c.f, c.id)), ...nuevos.map((f) => agendado(f, `nuevo:${claveDe(f)}`))],
   };
@@ -338,10 +337,10 @@ export function repartir(lista: FinalOficial[], enAgenda: Set<string>): { nuevos
   const cambiados: { f: FinalOficial; id: string }[] = [];
   // La misma mesa en dos aulas (o en dos horarios publicados) es una sola fecha en la agenda.
   for (const f of sinRepetir(lista)) {
-    if (estaEnAgenda(f, enAgenda)) continue;
     const id = f.cambio?.id;
+    // El cambio va primero: el final de la otra carrera puede tener el mismo título y justo esa fecha.
     if (id && !cambiados.some((c) => c.id === id)) cambiados.push({ f, id });
-    else nuevos.push(f);
+    else if (!estaEnAgenda(f, enAgenda)) nuevos.push(f);
   }
   return { nuevos, cambiados };
 }

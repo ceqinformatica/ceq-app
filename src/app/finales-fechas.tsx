@@ -10,7 +10,7 @@ import { useTema } from '../context/TemaProvider';
 import { agregarFinalesAAgenda, anotarEnAgenda, cargarMisFinales, estaEnAgenda, repartir, urlPdfHorario, type FinalOficial } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
 import { abrirArchivoPdf } from '../lib/abrir-pdf';
-import { armarPlan, claveFinal, otrosExamenes, sinRepetir, textoAgregados, textoBotonAgregar, textoDelRecordatorio, yaPaso } from '../lib/elegir-finales';
+import { armarPlan, claveFinal, otrosExamenes, sinRepetir, textoAgregados, textoBotonAgregar, textoCuandoAvisa, textoDelRecordatorio, yaPaso } from '../lib/elegir-finales';
 import { textoError } from '../lib/errores';
 import { textoLlamado } from '../lib/horario-finales';
 import { pedirPermisoAlActivar } from '../lib/notificaciones';
@@ -97,7 +97,7 @@ export default function FechasDeFinales() {
       setElegidos(new Set());
       const apagados = perfil?.notif_recordatorios === false;
       const permiso = apagados ? null : await pedirPermisoAlActivar().catch(() => 'error' as const);
-      const recordatorio = textoDelRecordatorio(celularBloquea || permiso === 'sin_permiso', apagados, guardado.nuevos + guardado.cambiados === 1 ? 'Te avisamos un día antes.' : 'Te avisamos un día antes de cada uno.');
+      const recordatorio = textoDelRecordatorio(celularBloquea || permiso === 'sin_permiso', apagados, textoCuandoAvisa(guardado.nuevos, guardado.cambiados));
       setAviso({ tipo: 'exito', texto: `${textoAgregados(guardado.nuevos, guardado.cambiados)} ${recordatorio}` });
       void recargar();
     } catch (e) {

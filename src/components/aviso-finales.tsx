@@ -8,7 +8,7 @@ import { pedirPermisoAlActivar } from '../lib/notificaciones';
 import { agregarFinalesAAgenda, cargarMisFinales, estaEnAgenda } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
 import { rango } from '../lib/calendario';
-import { sinRepetir, textoDelCambio, textoDelRecordatorio } from '../lib/elegir-finales';
+import { sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio } from '../lib/elegir-finales';
 import { textoError } from '../lib/errores';
 import { avisosDeFinales, clavesDeAviso, cuantosLlamados } from '../lib/finales-publicados';
 import { espacio } from '../tema';
@@ -98,7 +98,7 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
         tipo: 'exito',
         texto: nuevos + cambiados === 0
           ? `El final de ${a.materia} ya estaba en tu agenda.`
-          : `Listo: ${cambiados ? `${cambiados === 1 ? 'el final' : 'los finales'} de ${a.materia} ya ${cambiados === 1 ? 'tiene' : 'tienen'} la fecha nueva` : `el final de ${a.materia} quedó`} en tu agenda. ${textoDelRecordatorio(sinPermiso, perfil?.notif_recordatorios === false)}`,
+          : `Listo: ${cambiados ? `${cambiados === 1 ? 'el final' : 'los finales'} de ${a.materia} ya ${cambiados === 1 ? 'tiene' : 'tienen'} la fecha nueva` : `el final de ${a.materia} quedó`} en tu agenda. ${textoDelRecordatorio(sinPermiso, perfil?.notif_recordatorios === false, cambiados ? textoCuandoAvisa(nuevos, cambiados) : undefined)}`,
       });
       // Inicio vuelve a cargar: "Próximas fechas" y el widget se enteran del alta.
       onAgregado?.();
@@ -126,8 +126,8 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
                     : llamados === 1 ? `Un llamado: el ${rango(a.primera, a.primera)}.` : `${llamados} llamados. El primero es el ${rango(a.primera, a.primera)}.`}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.s }}>
-                  {/* Un cambio se corrige con un toque si cada llamado tiene una sola fecha nueva. */}
-                  {sinRepetir(a.fechas).length === (a.cambio ? llamados : 1) ? (
+                  {/* Un cambio se corrige con un toque si cada fecha vieja tiene una sola nueva. */}
+                  {sinRepetir(a.fechas).length === (a.cambio ? new Set(a.fechas.map((f) => f.cambio?.id)).size : 1) ? (
                     <Boton
                       texto={a.cambio ? 'Cambiar en mi agenda' : 'Agregar a mi agenda'}
                       icono="calendar"
