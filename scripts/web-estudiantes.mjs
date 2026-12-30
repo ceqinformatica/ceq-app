@@ -111,7 +111,9 @@ async function archivo(pedido, ruta) {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(INICIO)) return;
-  if (ARCHIVOS.has(url.pathname)) e.respondWith(archivo(e.request, url.pathname));
+  // Los corchetes de "[id]" llegan escritos o como código, según el navegador.
+  const ruta = url.pathname.replace(/%5B/gi, '[').replace(/%5D/gi, ']');
+  if (ARCHIVOS.has(ruta)) e.respondWith(archivo(e.request, ruta));
   else if (e.request.mode === 'navigate') e.respondWith(pagina());
 });
 `;
@@ -153,7 +155,7 @@ function armar(salida) {
   const archivos = listar(salida).filter((f) => !['/index.html', '/metadata.json', '/_headers', '/sw.js'].includes(f)).sort();
   const huella = createHash('sha256');
   for (const f of ['/index.html', ...archivos]) huella.update(f).update(readFileSync(join(salida, f)));
-  const rutas = archivos.map((f) => encodeURI(base + f));
+  const rutas = archivos.map((f) => encodeURI(base + f).replaceAll('%5B', '[').replaceAll('%5D', ']'));
   // De entrada se guarda lo que hace falta para abrir: el código, las letras y los íconos que se usan. El resto, la primera vez que se pide.
   const letras = rutas.filter((f) => /\/(Inter_(400Regular|500Medium|600SemiBold|700Bold)|Ionicons)\.[^/]*ttf$/.test(f));
   if (letras.length !== 5) throw new Error(`Se esperaban 5 letras para abrir sin internet y hay ${letras.length}.`);
