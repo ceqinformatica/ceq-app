@@ -17,19 +17,8 @@ const EXCEPCIONES: { archivo: string; renglon: RegExp; motivo: string }[] = [
   { archivo: 'src/lib/recuperacion.ts', renglon: /'•'\.repeat\(/, motivo: 'tapan las letras del correo, no separan' },
   { archivo: 'src/lib/tramites.ts', renglon: /\(\?:\[-•\*\]\|/, motivo: 'reconoce la viñeta de una lista pegada y la saca' },
   { archivo: 'supabase/functions/preguntar-reglamento/validar.ts', renglon: /\[-•\*\]|\[\\s\\-•\*/, motivo: 'reconoce la viñeta en lo que escribe la IA' },
+  { archivo: 'src/lib/formato-horarios.ts', renglon: /\[-•\]\|/, motivo: 'reconoce la viñeta de lo que se pega y la saca' },
   { archivo: 'src/lib/separadores.ts', renglon: /\[·•\]|"Horario de clases · /, motivo: 'saca el punto de lo guardado de antes' },
-];
-
-/**
- * PENDIENTES DE OTRA RAMA: los cambian claude/avisos-horario-oficial, claude/elegir-finales y
- * claude/formato-horarios, que ya sacan ahí el punto. Al unir todo, dejar esta lista vacía.
- */
-const PENDIENTES_DE_OTRA_RAMA = [
-  'src/components/clases-oficiales.tsx',
-  'src/app/finales-fechas.tsx',
-  'src/components/aviso-finales.tsx',
-  'src/app/admin/horario-finales.tsx',
-  'src/app/admin/horario-clases.tsx',
 ];
 
 const archivos = CARPETAS.flatMap((c) =>
@@ -42,7 +31,6 @@ const renglones = (f: string) => readFileSync(join(RAIZ, f), 'utf8').split('\n')
 test('ningún texto de la app ni de los correos usa el punto centrado o la viñeta', () => {
   assert.ok(archivos.length > 200, `se revisaron solo ${archivos.length} archivos`);
   const malos = archivos
-    .filter((f) => !PENDIENTES_DE_OTRA_RAMA.includes(f))
     .flatMap((f) => renglones(f)
       .map((texto, i) => ({ texto, donde: `${f}:${i + 1}` }))
       .filter(({ texto }) => PUNTO.test(texto) && !EXCEPCIONES.some((e) => e.archivo === f && e.renglon.test(texto)))

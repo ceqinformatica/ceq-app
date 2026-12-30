@@ -1,7 +1,7 @@
 import type { PaginaOcr } from '../../lib/ocr/documento';
 
 export interface ProgresoOcr {
-  fase: 'preparando' | 'leyendo';
+  fase: 'preparando' | 'leyendo' | 'dibujando';
   pagina: number;
   paginas: number;
 }
@@ -9,6 +9,7 @@ export interface ProgresoOcr {
 /** Texto para mostrar mientras lee ("Leyendo la página 2 de 5…"). */
 export function textoProgreso(p: ProgresoOcr | null): string {
   if (!p || p.fase === 'preparando' || !p.paginas) return 'Preparando el lector de texto…';
+  if (p.fase === 'dibujando') return `Abriendo la hoja ${p.pagina} de ${p.paginas}…`;
   return p.paginas > 1 ? `Leyendo la página ${p.pagina} de ${p.paginas}…` : 'Leyendo la página…';
 }
 
@@ -20,7 +21,10 @@ export type MensajeOcr =
 
 export interface Pedido {
   bytes: Uint8Array;
-  ok: (p: PaginaOcr[]) => void;
+  /** Solo la imagen de cada hoja, sin OCR. */
+  dibujar?: boolean;
+  /** `total`: hojas que tiene el PDF (puede haber más de las que se leyeron). */
+  ok: (p: PaginaOcr[], total: number) => void;
   mal: (e: Error) => void;
   progreso?: (p: ProgresoOcr) => void;
   reloj?: ReturnType<typeof setTimeout>;
@@ -41,7 +45,7 @@ export function atender(m: MensajeOcr, pedido: Pedido, rearmar: () => void): boo
       return false;
     case 'resultado':
       // La imagen solo puede ser un JPEG embebido (nunca una dirección de afuera ni un archivo).
-      pedido.ok(m.paginas.map((p) => (p.imagen && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.imagen) ? { ...p, imagen: undefined } : p)));
+      pedido.ok(m.paginas.map((p) => (p.imagen && !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.imagen) ? { ...p, imagen: undefined } : p)), m.total);
       return true;
     case 'error':
       pedido.mal(new Error(traducirError(m.mensaje)));

@@ -11,7 +11,7 @@ import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
 import { cargarMisFinales, urlPdfHorario } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
-import { abrirArchivoPdf } from '../lib/abrir-pdf';
+import { abrirArchivoPdf, guardarArchivoPdf } from '../lib/abrir-pdf';
 import { ALTO_BOTON_CURIE } from '../lib/curie';
 import { juntarAulas, mesesConFinales, otrosExamenes, textoCuandoAvisa, textoDelRecordatorio, yaPaso } from '../lib/elegir-finales';
 import { textoError } from '../lib/errores';
@@ -133,13 +133,15 @@ export default function FechasDeFinales() {
   const refrescar = async () => { setTirando(true); await recargar(); setTirando(false); };
 
   const [abriendoPdf, setAbriendoPdf] = useState(false);
-  const abrirPdf = async () => {
+  const abrirPdf = async (guardar = false) => {
     if (abriendoPdf) return;
     setAbriendoPdf(true);
     try {
       const url = await urlPdfHorario(horario?.pdf_path ?? null);
       if (!url) throw new Error('No se pudo abrir el PDF. Probá de nuevo con internet.');
-      await abrirArchivoPdf(url, horario?.titulo ?? 'Horario de finales');
+      const nombre = horario?.titulo ?? 'Horario de finales';
+      if (!guardar) await abrirArchivoPdf(url, nombre);
+      else if (await guardarArchivoPdf(url, nombre)) setAviso({ tipo: 'exito', texto: 'Listo: el PDF quedó en tu celular.' });
     } catch (e) {
       setAviso({ tipo: 'error', texto: textoError(e, 'No se pudo abrir el PDF. Probá de nuevo con internet.') });
     } finally {
@@ -194,7 +196,12 @@ export default function FechasDeFinales() {
                 {!carrera && <Boton texto="Ver toda la carrera" variante="fantasma" onPress={() => verCarrera(true)} />}
               </>
             )}
-            {horario?.pdf_path ? <Boton texto="Ver PDF oficial" variante="fantasma" cargando={abriendoPdf} onPress={abrirPdf} /> : null}
+            {horario?.pdf_path ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: espacio.s }}>
+                <Boton texto="Ver PDF oficial" variante="fantasma" cargando={abriendoPdf} onPress={() => abrirPdf()} />
+                <Boton texto="Descargar" etiquetaLector="Descargar el PDF oficial" variante="fantasma" deshabilitado={abriendoPdf} onPress={() => abrirPdf(true)} />
+              </View>
+            ) : null}
             <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.m }]}>Las fechas pueden cambiar.</Text>
           </>
         )}

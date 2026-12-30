@@ -3,8 +3,9 @@
  * las clases que leyó la app y lo publica; los estudiantes cargan las de
  * sus materias a la agenda.
  */
+import { reemplazarPdf } from '../lib/reemplazar-pdf';
 import { supabase } from '../lib/supabase';
-import { lanzar } from '../lib/errores';
+import { lanzar, textoError } from '../lib/errores';
 import type { TipoClase } from '../lib/tipo-clase';
 import type { ClaseOficialDb, HorarioClasesDb } from '../lib/tipos-db';
 import { elegirHorarioPublicado } from '../lib/clases-oficiales';
@@ -108,6 +109,32 @@ export async function guardarClasesOficiales(horarioId: string, clases: ClaseEdi
   }
   const { error } = await supabase.rpc('guardar_clases_oficiales', { p_horario: horarioId, p_clases: clases.map(paraGuardar) });
   lanzar(error);
+}
+
+/** Pone (o cambia) el PDF original de un horario ya guardado. Devuelve dónde quedó. */
+export async function cambiarPdfHorarioClases(h: Pick<HorarioClasesDb, 'id' | 'pdf_path'>, carreraId: string, pdf: Uint8Array): Promise<string | null> {
+  if (MODO_DEMO) {
+    await esperar(300);
+    return null;
+  }
+  const path = `${carreraId}/${Date.now()}.pdf`;
+  const cuerpo = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
+  return reemplazarPdf({
+    nuevo: path,
+    anterior: h.pdf_path,
+    subir: async () => lanzar((await supabase.storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false })).error),
+    guardar: async () => {
+      const { error } = await supabase.from('horarios_clases').update({ pdf_path: path }).eq('id', h.id);
+      // El código dice que contestó la base (si se corta la red no hay).
+      if (error) throw Object.assign(new Error(textoError(error)), { code: error.code });
+    },
+    leer: async () => {
+      const { data, error } = await supabase.from('horarios_clases').select('pdf_path').eq('id', h.id).single();
+      lanzar(error);
+      return data!.pdf_path;
+    },
+    borrar: (ruta) => supabase.storage.from(BUCKET).remove([ruta]),
+  });
 }
 
 export async function actualizarHorarioClases(id: string, cambios: { titulo: string; plan_anio: number | null }) {

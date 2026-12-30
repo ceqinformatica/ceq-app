@@ -1,0 +1,173 @@
+PORTAL FCQ - FINALES - V1
+Carrera: Ingeniería Química
+Período: Segundo semestre 2026
+materia | llamado | fecha | hora | aula | planes | opuesto
+Química General | 2 | 02/02 | 13:00 | - | 2018 | sí
+Cálculo I | 2 | 29/01 | 14:00 | - | 2026 | sí
+Geometría Analítica | 2 | 04/02 | 08:00 | - | 2018 | sí
+Computación y Algoritmia para Ingeniería | 2 | 01/02 | 14:00 | - | 2026 | sí
+Cálculo I | 2 | 29/01 | 14:00 | - | 2018 | sí
+Geometría Analítica | 2 | 04/02 | 08:00 | - | 2026 | sí
+Química General | 2 | 02/02 | 13:00 | - | 2026 | sí
+Computación y Algoritmia para Ingeniería | 2 | 01/02 | 14:00 | - | 2018 | sí
+Química General | 3 | 16/02 | 09:00 | - | 2018 | sí
+Cálculo I | 3 | 12/02 | 14:00 | - | 2026 | sí
+Geometría Analítica | 3 | 18/02 | 08:00 | - | 2018 | sí
+Computación y Algoritmia para Ingeniería | 3 | 15/02 | 14:00 | - | 2026 | sí
+Cálculo I | 3 | 12/02 | 14:00 | - | 2018 | sí
+Geometría Analítica | 3 | 18/02 | 08:00 | - | 2026 | sí
+Química General | 3 | 16/02 | 09:00 | - | 2026 | sí
+Computación y Algoritmia para Ingeniería | 3 | 15/02 | 14:00 | - | 2018 | sí
+Álgebra Lineal | 2 | 01/02 | 08:00 | - | 2026 | no
+Física I | 2 | 04/02 | 09:00 | - | 2018 | no
+Cálculo II | 2 | 29/01 | 14:00 | - | 2026 | no
+Álgebra Lineal | 2 | 01/02 | 08:00 | - | 2018 | no
+Física I | 2 | 04/02 | 09:00 | - | 2026 | no
+Química Inorgánica | 2 | 08/02 | 08:00 | - | 2018 | no
+Química Inorgánica | 2 | 08/02 | 08:00 | - | 2026 | no
+Cálculo II | 2 | 29/01 | 14:00 | - | 2018 | no
+Seminario II | 2 | 03/02 | 08:00 | - | 2018 | no
+Álgebra Lineal | 3 | 15/02 | 08:00 | - | 2026 | no
+Física I | 3 | 18/02 | 09:00 | - | 2018 | no
+Cálculo II | 3 | 12/02 | 14:00 | - | 2026 | no
+Álgebra Lineal | 3 | 15/02 | 08:00 | - | 2018 | no
+Física I | 3 | 18/02 | 09:00 | - | 2026 | no
+Química Inorgánica | 3 | 22/02 | 08:00 | - | 2018 | no
+Química Inorgánica | 3 | 22/02 | 08:00 | - | 2026 | no
+Cálculo II | 3 | 12/02 | 14:00 | - | 2018 | no
+Seminario II | 3 | 17/02 | 08:00 | - | 2018 | no
+Física II | 2 | 08/02 | 08:00 | - | 2018 | sí
+Química Orgánica | 2 | 28/01 | 14:00 | - | 2018 | sí
+Ecuaciones Diferenciales | 2 | 29/01 | 14:00 | - | 2018 | sí
+Química Analítica I | 2 | 04/02 | 14:00 | - | 2018 | sí
+Estadística | 2 | 01/02 | 08:00 | - | 2018 | sí
+Física II | 3 | 22/02 | 08:00 | - | 2018 | sí
+Química Orgánica | 3 | 11/02 | 14:00 | - | 2018 | sí
+Ecuaciones Diferenciales | 3 | 12/02 | 14:00 | - | 2018 | sí
+Química Analítica I | 3 | 18/02 | 14:00 | - | 2018 | sí
+Estadística | 3 | 15/02 | 08:00 | - | 2018 | sí
+Termodinámica I | 2 | 03/02 | 14:00 | - | 2018 | no
+Física III | 2 | 08/02 | 08:00 | - | 2018 | no
+Química Analítica II | 2 | 04/02 | 14:00 | - | 2018 | no
+Cálculo Numérico | 2 | 28/01 | 08:00 | - | 2018 | no
+Ciencia y Resistencia de los Materiales | 2 | 01/02 | 14:00 | - | 2018 | no
+Bioquímica | 2 | 01/02 | 13:00 | - | 2008 | sí
+Geometría Descriptiva y Diseño Técnico | 2 | 28/01 | 14:00 | - | 2008 | no
+Termodinámica I | 3 | 17/02 | 14:00 | - | 2018 | no
+Física III | 3 | 22/02 | 08:00 | - | 2018 | no
+Química Analítica II | 3 | 18/02 | 14:00 | - | 2018 | no
+Cálculo Numérico | 3 | 11/02 | 08:00 | - | 2018 | no
+Ciencia y Resistencia de los Materiales | 3 | 15/02 | 14:00 | - | 2018 | no
+Bioquímica | 3 | 15/02 | 13:00 | - | 2008 | sí
+Geometría Descriptiva y Diseño Técnico | 3 | 11/02 | 14:00 | - | 2008 | no
+Balances de Masa y Energía | 2 | 04/02 | 08:00 | - | 2018 | sí
+Fisicoquímica | 2 | 08/02 | 08:00 | - | 2018 | sí
+Metodología de la Investigación Científica | 2 | 03/02 | 08:00 | - | 2018 | sí
+Bioquímica | 2 | 01/02 | 13:00 | - | 2018 | sí
+Tecnología de los Materiales | 2 | 01/02 | 14:00 | - | 2018 | sí
+Microbiología Industrial | 2 | 01/02 | 14:00 | - | 2008 | no
+Análisis Industrial | 2 | 27/01 | 08:00 | - | 2008 | no
+Balances de Masa y Energía | 3 | 18/02 | 08:00 | - | 2018 | sí
+Fisicoquímica | 3 | 22/02 | 08:00 | - | 2018 | sí
+Metodología de la Investigación Científica | 3 | 17/02 | 08:00 | - | 2018 | sí
+Bioquímica | 3 | 15/02 | 13:00 | - | 2018 | sí
+Tecnología de los Materiales | 3 | 15/02 | 14:00 | - | 2018 | sí
+Microbiología Industrial | 3 | 15/02 | 14:00 | - | 2008 | no
+Análisis Industrial | 3 | 10/02 | 08:00 | - | 2008 | no
+Termodinámica II | 2 | 08/02 | 08:00 | - | 2018 | no
+Fenómenos de Transporte I | 2 | 04/02 | 13:00 | - | 2018 | no
+Microbiología Industrial | 2 | 01/02 | 14:00 | - | 2018 | no
+Diseño Técnico | 2 | 28/01 | 14:00 | - | 2018 | no
+Análisis Industrial | 2 | 27/01 | 08:00 | - | 2018 | no
+Electrotecnia | 2 | 06/02 | 08:00 | - | 2008 | sí
+Termodinámica II | 3 | 22/02 | 08:00 | - | 2018 | no
+Fenómenos de Transporte I | 3 | 18/02 | 13:00 | - | 2018 | no
+Microbiología Industrial | 3 | 15/02 | 14:00 | - | 2018 | no
+Diseño Técnico | 3 | 11/02 | 14:00 | - | 2018 | no
+Análisis Industrial | 3 | 10/02 | 08:00 | - | 2018 | no
+Electrotecnia | 3 | 20/02 | 08:00 | - | 2008 | sí
+Electrotecnia | 2 | 06/02 | 08:00 | - | 2018 | sí
+Fenómenos de Transporte III | 2 | 08/02 | 14:00 | - | 2008 | no
+Operaciones Unitarias II | 2 | 01/02 | 09:00 | - | 2008 | no
+Diseño de Reactores | 2 | 05/02 | 14:00 | - | 2008 | no
+Legislación Industrial y del Trabajo | 2 | 03/02 | 08:00 | - | 2008 | no
+Laboratorio de Ingeniería Química II | 2 | 27/01 | 10:00 | - | 2008 | no
+Electrotecnia | 3 | 20/02 | 08:00 | - | 2018 | sí
+Fenómenos de Transporte III | 3 | 22/02 | 14:00 | - | 2008 | no
+Operaciones Unitarias II | 3 | 15/02 | 09:00 | - | 2008 | no
+Diseño de Reactores | 3 | 19/02 | 14:00 | - | 2008 | no
+Legislación Industrial y del Trabajo | 3 | 17/02 | 08:00 | - | 2008 | no
+Laboratorio de Ingeniería Química II | 3 | 10/02 | 10:00 | - | 2008 | no
+Fenómenos de Transporte III | 2 | 08/02 | 14:00 | - | 2018 | no
+Operaciones Unitarias II | 2 | 01/02 | 09:00 | - | 2018 | no
+Diseño de Reactores | 2 | 05/02 | 14:00 | - | 2018 | no
+Laboratorio de Ingeniería Química II | 2 | 27/01 | 10:00 | - | 2018 | no
+Legislación Industrial y del Trabajo | 2 | 03/02 | 08:00 | - | 2018 | no
+Operaciones Unitarias III | 2 | 29/01 | 08:00 | - | 2008 | sí
+Ingeniería Bioquímica | 2 | 01/02 | 14:00 | - | 2008 | sí
+Ingeniería Económica | 2 | 05/02 | 09:00 | - | 2008 | no
+Fenómenos de Transporte III | 3 | 22/02 | 14:00 | - | 2018 | no
+Operaciones Unitarias II | 3 | 15/02 | 09:00 | - | 2018 | no
+Diseño de Reactores | 3 | 19/02 | 14:00 | - | 2018 | no
+Laboratorio de Ingeniería Química II | 3 | 10/02 | 10:00 | - | 2018 | no
+Legislación Industrial y del Trabajo | 3 | 17/02 | 08:00 | - | 2018 | no
+Operaciones Unitarias III | 3 | 12/02 | 08:00 | - | 2008 | sí
+Ingeniería Bioquímica | 3 | 15/02 | 14:00 | - | 2008 | sí
+Ingeniería Económica | 3 | 19/02 | 09:00 | - | 2008 | no
+Operaciones Unitarias III | 2 | 29/01 | 08:00 | - | 2018 | sí
+Ingeniería Bioquímica | 2 | 01/02 | 14:00 | - | 2018 | sí
+Administración | 2 | 04/02 | 14:00 | - | 2018 | sí
+Procesos Industriales | 2 | 08/02 | 09:00 | - | 2008 | no
+Simulación de Procesos | 2 | 29/01 | 08:00 | - | 2008 | no
+Ingeniería Ambiental | 2 | 02/02 | 14:00 | - | 2008 | no
+Administración | 2 | 04/02 | 14:00 | - | 2008 | sí
+Laboratorio de Ingeniería Química IV | 2 | 27/01 | 10:00 | - | 2008 | no
+Seminario III-Selección de tema de Trabajo de Grado | 2 | 04/02 | 08:00 | - | 2008 | no
+Operaciones Unitarias III | 3 | 12/02 | 08:00 | - | 2018 | sí
+Ingeniería Bioquímica | 3 | 15/02 | 14:00 | - | 2018 | sí
+Administración | 3 | 18/02 | 14:00 | - | 2018 | sí
+Procesos Industriales | 3 | 22/02 | 09:00 | - | 2008 | no
+Simulación de Procesos | 3 | 12/02 | 08:00 | - | 2008 | no
+Ingeniería Ambiental | 3 | 16/02 | 14:00 | - | 2008 | no
+Administración | 3 | 18/02 | 14:00 | - | 2008 | sí
+Laboratorio de Ingeniería Química IV | 3 | 10/02 | 10:00 | - | 2008 | no
+Seminario III-Selección de tema de Trabajo de Grado | 3 | 18/02 | 08:00 | - | 2008 | no
+Simulación y Optimización de Procesos | 2 | 29/01 | 08:00 | - | 2018 | no
+Ingeniería Ambiental | 2 | 02/02 | 14:00 | - | 2018 | no
+Ingeniería Económica | 2 | 05/02 | 09:00 | - | 2018 | no
+Seminario III | 2 | 04/02 | 08:00 | - | 2018 | no
+Laboratorio de Ingeniería Química IV | 2 | 27/01 | 10:00 | - | 2018 | no
+Procesos Industriales | 2 | 08/02 | 09:00 | - | 2018 | no
+Pasantía | 2 | 02/02 | 14:00 | - | 2008 | no
+Simulación y Optimización de Procesos | 3 | 12/02 | 08:00 | - | 2018 | no
+Ingeniería Ambiental | 3 | 16/02 | 14:00 | - | 2018 | no
+Ingeniería Económica | 3 | 19/02 | 09:00 | - | 2018 | no
+Seminario III | 3 | 18/02 | 08:00 | - | 2018 | no
+Laboratorio de Ingeniería Química IV | 3 | 10/02 | 10:00 | - | 2018 | no
+Procesos Industriales | 3 | 22/02 | 09:00 | - | 2018 | no
+Pasantía | 3 | 16/02 | 14:00 | - | 2008 | no
+Pasantía | 2 | 02/02 | 14:00 | - | 2018 | no
+Pasantía | 3 | 16/02 | 14:00 | - | 2018 | no
+Recursos Naturales del Paraguay | 2 | 02/02 | 13:00 | - | 2018 | no
+Inglés Técnico I | 2 | 02/02 | 14:00 | - | 2018 | no
+Optativa 1: Inglés Técnico I | 2 | 02/02 | 14:00 | - | 2008 | no
+Portugués | 2 | 29/01 | 14:00 | - | 2018 | no
+Optativa 1: Portugués | 2 | 29/01 | 14:00 | - | 2008 | no
+Técnicas Nucleares | 2 | 03/02 | 10:00 | - | 2018 | no
+Optativa 3: Técnicas Nucleares | 2 | 03/02 | 10:00 | - | 2008 | no
+Biomasa, Bioproductos y Biocombustibles | 2 | 29/01 | 16:00 | - | 2018 | no
+Optativa 4: Biomasa, Bioproductos y Biocombustibles | 2 | 29/01 | 16:00 | - | 2008 | no
+Química Inorgánica Avanzada | 2 | 29/01 | 14:00 | - | 2018 | sí
+Química Inorgánica Avanzada - OPTATIVA | 2 | 29/01 | 14:00 | - | 2008 | sí
+Recursos Naturales del Paraguay | 3 | 16/02 | 09:00 | - | 2018 | no
+Inglés Técnico I | 3 | 16/02 | 14:00 | - | 2018 | no
+Optativa 1: Inglés Técnico I | 3 | 16/02 | 14:00 | - | 2008 | no
+Portugués | 3 | 12/02 | 14:00 | - | 2018 | no
+Optativa 1: Portugués | 3 | 12/02 | 14:00 | - | 2008 | no
+Técnicas Nucleares | 3 | 17/02 | 10:00 | - | 2018 | no
+Optativa 3: Técnicas Nucleares | 3 | 17/02 | 10:00 | - | 2008 | no
+Biomasa, Bioproductos y Biocombustibles | 3 | 12/02 | 16:00 | - | 2018 | no
+Optativa 4: Biomasa, Bioproductos y Biocombustibles | 3 | 12/02 | 16:00 | - | 2008 | no
+Química Inorgánica Avanzada | 3 | 12/02 | 14:00 | - | 2018 | sí
+Química Inorgánica Avanzada - OPTATIVA | 3 | 12/02 | 14:00 | - | 2008 | sí
+FIN

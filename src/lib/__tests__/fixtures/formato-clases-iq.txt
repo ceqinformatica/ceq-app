@@ -1,0 +1,18 @@
+PORTAL FCQ - CLASES - V1
+Carrera: Ingeniería Química
+Plan: 2018
+Período: 2do. Semestre - Año 2026
+materia | nivel | sección | día | desde | hasta | tipo | aula
+Física I | 2 | - | martes | 10:00 | 12:00 | RP | -
+Física I | 2 | - | miércoles | 14:00 | 16:00 | laboratorio | -
+Física I | 2 | - | viernes | 08:00 | 11:00 | teoría | -
+Álgebra Lineal | 2 | - | lunes | 16:00 | 19:00 | teoría | -
+Álgebra Lineal | 2 | - | miércoles | 16:00 | 18:00 | - | -
+Química Inorgánica | 2 | - | lunes | 13:00 | 14:00 | RP | -
+Química Inorgánica | 2 | - | lunes | 14:00 | 16:00 | teoría | -
+Química Inorgánica | 2 | - | martes | 13:00 | 16:00 | - | -
+Cálculo II | 2 | - | viernes | ? | 15:00 | teoría | -
+Cálculo II | 2 | - | sábado | 08:00 | 10:00 | teoría | -
+Cálculo II | 2 | - | sábado | 10:00 | 12:00 | - | -
+Seminario II | 2 | - | lunes | 11:00 | 12:00 | teoría | -
+FIN

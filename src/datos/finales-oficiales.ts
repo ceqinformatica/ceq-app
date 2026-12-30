@@ -3,11 +3,12 @@
  * Dirección Académica (uno por carrera).
  */
 import { Platform } from 'react-native';
+import { reemplazarPdf } from '../lib/reemplazar-pdf';
 import { supabase } from '../lib/supabase';
 import { esDeTuPlan, mismaMateria, type FichaMateria, type FilaFinal } from '../lib/horario-finales';
 import type { EstadoMateriaDb, FechaFinalDb, HorarioFinalesDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
-import { lanzar } from '../lib/errores';
+import { lanzar, textoError } from '../lib/errores';
 import { conTituloSinPunto } from '../lib/separadores';
 import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
 import { isoDeFecha } from '../lib/calendario';
@@ -152,6 +153,32 @@ export async function guardarFechas(horarioId: string, fechas: FechaEditable[]) 
     p_fechas: fechas.map((f) => ({ materia: f.materia.trim(), llamado: f.llamado, fecha: f.fecha, hora: f.hora, aula: f.aula, planes: f.planes ?? [], semestre_opuesto: Boolean(f.semestre_opuesto) })),
   });
   lanzar(error);
+}
+
+/** Pone (o cambia) el PDF original de un horario ya guardado. Devuelve dónde quedó. */
+export async function cambiarPdfHorario(h: Pick<HorarioFinalesDb, 'id' | 'pdf_path'>, carreraId: string, pdf: Uint8Array): Promise<string | null> {
+  if (MODO_DEMO) {
+    await esperar(300);
+    return null;
+  }
+  const path = `${carreraId}/${Date.now()}.pdf`;
+  const cuerpo = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
+  return reemplazarPdf({
+    nuevo: path,
+    anterior: h.pdf_path,
+    subir: async () => lanzar((await supabase.storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false })).error),
+    guardar: async () => {
+      const { error } = await supabase.from('horarios_finales').update({ pdf_path: path }).eq('id', h.id);
+      // El código dice que contestó la base (si se corta la red no hay).
+      if (error) throw Object.assign(new Error(textoError(error)), { code: error.code });
+    },
+    leer: async () => {
+      const { data, error } = await supabase.from('horarios_finales').select('pdf_path').eq('id', h.id).single();
+      lanzar(error);
+      return data!.pdf_path;
+    },
+    borrar: (ruta) => supabase.storage.from(BUCKET).remove([ruta]),
+  });
 }
 
 export async function renombrarHorario(id: string, titulo: string) {
