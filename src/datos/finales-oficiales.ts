@@ -13,6 +13,7 @@ import { conTituloSinPunto } from '../lib/separadores';
 import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
 import { isoDeFecha } from '../lib/calendario';
 import { cambiosDeFecha, claveFinal, esElAgendado, sinRepetir, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../lib/elegir-finales';
+import { agregarExamenes, AVISO_DEL_FINAL, sacarExamen, type FilaDeExamen, type Guardado } from '../lib/rendir';
 import { sinHora } from './agenda';
 
 const BUCKET = 'horarios-finales';
@@ -366,18 +367,15 @@ export function sacarDeLosDatos(d: MisFinales, f: FinalOficial): MisFinales {
   return { ...d, enAgenda, examenes: (d.examenes ?? []).filter((e) => !esElAgendado(e, f)) };
 }
 
-/** Saca de la agenda un final que ya no va a rendir. Solo el suyo: ni el de la otra carrera ni otra fecha del mismo llamado. */
-export async function sacarFinalDeAgenda(f: FinalOficial): Promise<void> {
-  if (!f.materiaId) return;
-  const titulo = tituloEnAgenda(f);
-  const fecha = fechaHoraFinal(f).toISOString();
-  if (MODO_DEMO) {
-    await esperar(300);
-    db.eventos = db.eventos.filter((e) => !(e.usuario_id === UID_DEMO && e.tipo === 'examen' && e.materia_id === f.materiaId && e.titulo === titulo && e.fecha === fecha));
-    return;
-  }
-  const { error } = await supabase.from('eventos').delete().not('usuario_id', 'is', null).eq('tipo', 'examen').eq('materia_id', f.materiaId).eq('titulo', titulo).eq('fecha', fecha);
-  lanzar(error);
+/** Saca de la agenda un final que ya no va a rendir y devuelve el recordatorio que tenía (null si ya no estaba). */
+export async function sacarFinalDeAgenda(f: FinalOficial): Promise<number | null> {
+  if (!f.materiaId) return null;
+  const examen = { titulo: tituloEnAgenda(f), fecha: fechaHoraFinal(f).toISOString(), materia_id: f.materiaId };
+  if (!MODO_DEMO) return sacarExamen(supabase, examen);
+  await esperar(300);
+  const suyos = db.eventos.filter((e) => e.usuario_id === UID_DEMO && e.tipo === 'examen' && e.materia_id === examen.materia_id && e.titulo === examen.titulo && e.fecha === examen.fecha);
+  db.eventos = db.eventos.filter((e) => !suyos.includes(e));
+  return suyos[0]?.aviso_minutos ?? null;
 }
 
 /** Qué se agrega y qué ya estaba con otra fecha. Una fecha de la agenda se cambia una sola vez: si eligió dos mesas del llamado, la otra se agrega. */
@@ -397,12 +395,13 @@ function repartir(lista: FinalOficial[], enAgenda: Set<string>): { nuevos: Final
 /**
  * Pone en la agenda los finales elegidos. Los nuevos entran con recordatorio un
  * día antes; a los que el CEQ les cambió la fecha se les corrige la que ya
- * tenían, sin tocar su recordatorio ni las otras fechas.
+ * tenían, sin tocar su recordatorio ni las otras fechas. `aviso`: el recordatorio
+ * que tenía antes de sacarlo, para dejarlo igual.
  */
-export async function agregarFinalesAAgenda(lista: FinalOficial[], enAgenda: Set<string>): Promise<{ nuevos: number; cambiados: number }> {
+export async function agregarFinalesAAgenda(lista: FinalOficial[], enAgenda: Set<string>, aviso = AVISO_DEL_FINAL): Promise<Guardado> {
   const { nuevos, cambiados } = repartir(lista, enAgenda);
   const total = { nuevos: nuevos.length, cambiados: cambiados.length };
-  const filas = nuevos.map(filaDeAgenda);
+  const filas = nuevos.map((f) => filaDeAgenda(f, aviso));
   if (MODO_DEMO) {
     await esperar(300);
     for (const { f, id } of cambiados) db.eventos = db.eventos.map((e) => (e.id === id ? { ...e, fecha: fechaHoraFinal(f).toISOString(), notificado: false } : e));
@@ -414,13 +413,10 @@ export async function agregarFinalesAAgenda(lista: FinalOficial[], enAgenda: Set
     const { data, error } = await supabase.from('eventos').update({ fecha: fechaHoraFinal(f).toISOString() }).eq('id', id).select('id');
     lanzar(error);
     // La borró desde otro celular: se agrega.
-    if (!data?.length) filas.push(filaDeAgenda(f));
+    if (!data?.length) filas.push(filaDeAgenda(f, aviso));
   }
-  if (filas.length) {
-    const { error } = await supabase.from('eventos').insert(filas);
-    lanzar(error);
-  }
+  await agregarExamenes(supabase, filas);
   return total;
 }
 
-const filaDeAgenda = (f: FinalOficial) => ({ materia_id: f.materiaId, tipo: 'examen' as const, titulo: tituloEnAgenda(f), fecha: fechaHoraFinal(f).toISOString(), aviso_minutos: 1440 });
+const filaDeAgenda = (f: FinalOficial, aviso: number): FilaDeExamen => ({ materia_id: f.materiaId, tipo: 'examen', titulo: tituloEnAgenda(f), fecha: fechaHoraFinal(f).toISOString(), aviso_minutos: aviso });
