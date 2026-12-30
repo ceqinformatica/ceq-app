@@ -51,3 +51,12 @@ test('la animación nativa entre pantallas usa la misma duración y la misma cur
   for (const n of ['foreground_open', 'background_open', 'foreground_close', 'background_close']) assert.ok(plugin.includes(`rns_ios_from_right_${n}.xml`), n);
   assert.ok(JSON.parse(readFileSync('app.json', 'utf8')).expo.plugins.includes('./plugins/transiciones'));
 });
+
+test('lo guardado en memoria es de cada cuenta y se borra con todo lo demás', () => {
+  const cache = readFileSync('src/datos/cache.ts', 'utf8');
+  assert.match(cache, /memoria\.get\(claveCache\(uid, clave\)\)/);
+  assert.match(cache, /memoria\.set\(k, texto\)/);
+  assert.match(cache, /export async function borrarCache[^]*?generacion\+\+;\s*memoria\.clear\(\);/);
+  // Se entrega una copia nueva cada vez (se vuelve a leer el texto), nunca el mismo objeto a dos pantallas.
+  assert.match(cache, /new Map<string, string>\(\)/);
+});

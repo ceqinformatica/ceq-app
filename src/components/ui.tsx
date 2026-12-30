@@ -798,8 +798,9 @@ export function Hoja({ visible, titulo, onCerrar, children, pie, paso }: { visib
     ? { opacity: opacidad, transform: [{ scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }
     : { transform: [
         { translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [alto || height, 0] }) },
-        { scaleX: progreso.interpolate({ inputRange: [0, 0.65, 1], outputRange: [0.96, 0.99, 1] }) },
-      ] };
+      ],
+      // Hasta que arranca no se ve: mientras se mide, podía asomar un borde abajo.
+      opacity: progreso.interpolate({ inputRange: [0, 0.01], outputRange: [0, 1], extrapolate: 'clamp' }) };
   if (!montado) return null;
   return (
     <Modal
@@ -821,16 +822,14 @@ export function Hoja({ visible, titulo, onCerrar, children, pie, paso }: { visib
         <Animated.View onLayout={e => medir(e.nativeEvent.layout.height)} style={[s.hoja, estiloHoja, movimiento]} pointerEvents={visible ? 'auto' : 'none'}>
           <View {...handlers} style={Platform.OS === 'web' && !centrada ? { touchAction: 'none', userSelect: 'none' } as ViewStyle : undefined}>
           {!centrada && <Animated.View style={[s.hojaAsa, { transform: [{scaleX: progreso.interpolate({inputRange: [0, 1], outputRange: [1.65, 1]})}] }]} />}
-          <Animated.View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: espacio.l, paddingTop: centrada ? espacio.m : 0,
-            opacity: progreso.interpolate({ inputRange: [0.46, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
-            transform: [{translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [22, 0] })}],
-          }}>
+          {/* El título sube con la hoja, en una sola pieza: antes llegaba después que lo de abajo. */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: espacio.l, paddingTop: centrada ? espacio.m : 0 }}>
             <View style={{ width: 30 }} />
             <Text style={s.barraTitulo} numberOfLines={2} accessibilityRole="header">{mostrado.titulo}</Text>
             <Pressable onPress={onCerrar} accessibilityRole="button" accessibilityLabel="Cerrar" hitSlop={10} style={({ pressed }) => [s.hojaCerrar, pressed && { opacity: 0.5 }]}>
               <Ionicons name="close" size={18} color={colores.textoSuave} />
             </Pressable>
-          </Animated.View>
+          </View>
           </View>
           <ScrollView key={paso} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={centrada} indicatorStyle={oscuro ? 'white' : 'default'} style={{ flexShrink: 1 }}>
             <Entrando>{mostrado.children}</Entrando>

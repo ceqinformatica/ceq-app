@@ -6,7 +6,7 @@ import { conLimite, esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento'
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { ultimaEscritura } from '../lib/escrituras';
 import { alRenovarSesion } from './al-renovar';
-import { guardarCache, leerCache } from './cache';
+import { guardarCache, leerCache, leerCacheYa } from './cache';
 
 /**
  * Carga datos al enfocar la pantalla (y al volver a ella), con estado de
@@ -28,14 +28,16 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   /** Si no hay nada guardado con esa clave: armar la pantalla con lo que guardaron otras, y de cuándo es. */
   respaldo?: () => Promise<{ valor: T; guardado: number } | null>;
 }) {
-  const [datos, setDatos] = useState<T | null>(null);
-  const [cargando, setCargando] = useState(true);
+  // Si otra pantalla ya lo cargó (o lo leyó), se arranca con eso: la pantalla entra con su contenido puesto.
+  const [inicial] = useState(() => (opciones?.cache ? leerCacheYa<T>(opciones.cache) : null));
+  const [datos, setDatos] = useState<T | null>(inicial?.valor ?? null);
+  const [cargando, setCargando] = useState(!inicial);
   const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** true mientras lo que se ve viene de lo guardado y no se pudo actualizar. */
   const [sinConexion, setSinConexion] = useState(false);
   /** true mientras lo que se ve es de antes de algo que guardaste y llega lo nuevo: las pantallas no dejan registrar encima (auditoría externa). */
-  const [desactualizado, setDesactualizado] = useState(false);
+  const [desactualizado, setDesactualizado] = useState(() => inicial != null && inicial.guardado < ultimaEscritura());
   const ultimo = useRef(0);
   /** Desde cuándo hay una carga sin terminar (la última pedida), o null. */
   const enCursoDesde = useRef<number | null>(null);
@@ -43,11 +45,11 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   const claveRef = useRef(clave);
   claveRef.current = clave;
   /** Cuándo se cargó o guardó lo que se está mostrando. */
-  const guardadoEl = useRef<number | null>(null);
+  const guardadoEl = useRef<number | null>(inicial?.guardado ?? null);
   /** Para no volver a guardar lo que se acaba de leer de lo guardado. */
-  const desdeCache = useRef(false);
+  const desdeCache = useRef(inicial != null);
   /** De qué clave son los datos en pantalla: nunca se guardan bajo otra. */
-  const claveDeDatos = useRef<string | null>(null);
+  const claveDeDatos = useRef<string | null>(inicial ? clave : null);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const ejecutar = useCallback(async (manual = false) => {

@@ -60,6 +60,8 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
   }, [posicion]);
 
   const [viaje, setViaje] = useState<Viaje>({ desde: state.index, hasta: state.index, quieto: true });
+  // Mientras se mueven, las páginas a la vista se dibujan una vez y se trasladan como una imagen (como hacen las pantallas).
+  const [capa, setCapa] = useState(false);
   const destino = useRef(state.index);
   const saltando = useRef(false);
   const irDespues = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -69,17 +71,18 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
     // Si se corta un salto largo por la mitad, se lo da por llegado: a mitad de camino no hay una página entera.
     if (saltando.current) { posicion.setValue(desde); saltando.current = false; }
     destino.current = hasta;
+    setCapa(true);
     setViaje({ desde, hasta, velocidad });
   }, [posicion]);
 
   useLayoutEffect(() => {
     if (viaje.quieto) return;
-    if (reducido) { posicion.setValue(viaje.hasta); return; }
+    if (reducido) { posicion.setValue(viaje.hasta); setCapa(false); return; }
     saltando.current = Math.abs(viaje.hasta - viaje.desde) > 1;
     const anim = viaje.velocidad === undefined
       ? Animated.timing(posicion, { toValue: viaje.hasta, duration: DURACION_PANTALLA, easing: CURVA_LATERAL, useNativeDriver: nativo })
       : Animated.spring(posicion, { toValue: viaje.hasta, velocity: viaje.velocidad, stiffness: 260, damping: 32, mass: 1, overshootClamping: true, useNativeDriver: nativo });
-    anim.start(({ finished }) => { if (finished) saltando.current = false; });
+    anim.start(({ finished }) => { if (finished) { saltando.current = false; setCapa(false); } });
     // Sin limpieza: el movimiento siguiente reemplaza a este desde donde está.
   }, [viaje, posicion, reducido]);
 
@@ -110,6 +113,7 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
       const base = lejos ? destino.current : valor.current;
       dedo.current = { base, inicio: g.dx };
       posicion.setValue(base);
+      setCapa(true);
       setViaje({ desde: destino.current, hasta: destino.current, quieto: true });
     },
     onPanResponderMove: (_e, g) => {
@@ -152,6 +156,7 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
               accessibilityElementsHidden={!elegida}
               importantForAccessibility={elegida ? 'auto' : 'no-hide-descendants'}
               pointerEvents={elegida ? 'auto' : 'none'}
+              renderToHardwareTextureAndroid={capa && (i === desde || i === hasta || (desde === hasta && Math.abs(i - hasta) === 1))}
               style={[StyleSheet.absoluteFill, { backgroundColor: fondos.fondo }, lugares[i]]}
             >
               {contenido}
