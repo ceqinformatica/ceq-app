@@ -124,7 +124,7 @@ function HojaCargarClases({ visible, clases, datos, onCerrar, onListo }: {
   visible: boolean; clases: ClaseOficialDb[]; datos: Agenda | null | undefined; onCerrar: () => void; onListo: () => void;
 }) {
   const mias = useMemo(() => datos?.materias.filter((m) => datos.estados.get(m.id) === 'cursando') ?? [], [datos]);
-  const { materias, faltan } = useMemo(() => clasesDeMisMaterias(clases, mias, datos?.horario ?? []), [clases, mias, datos]);
+  const { materias, faltan } = useMemo(() => clasesDeMisMaterias(clases, mias, datos?.horario ?? [], datos?.deOtrasCarreras), [clases, mias, datos]);
   // Por materia: la sección elegida ('' = sin sección) o null si no se agrega.
   const [eleccion, setEleccion] = useState<Map<string, string | null>>(new Map());
   const [guardando, setGuardando] = useState(false);

@@ -2464,6 +2464,283 @@ select pg_temp.debe_ser('eliminar la cuenta borra sus apuntes', (select count(*)
 delete from public.apuntes_materia;
 delete from public.materias where id = '30000000-0000-0000-0000-0000000000a1';
 
+-- Varias carreras por estudiante ---------------------------------------
+insert into public.carreras (id, nombre, semestres) values ('10000000-0000-0000-0000-0000000c0001', 'Carrera de varias', 8);
+insert into public.planes (id, carrera_id, nombre) values
+  ('20000000-0000-0000-0000-0000000c0001', '10000000-0000-0000-0000-0000000c0001', 'V1'),
+  ('20000000-0000-0000-0000-0000000c0002', '10000000-0000-0000-0000-0000000c0001', 'V2'),
+  ('20000000-0000-0000-0000-0000000c0003', '10000000-0000-0000-0000-0000000c0001', 'V3'),
+  ('20000000-0000-0000-0000-0000000c0004', '10000000-0000-0000-0000-0000000c0001', 'V4'),
+  ('20000000-0000-0000-0000-0000000c0005', '10000000-0000-0000-0000-0000000c0001', 'V5'),
+  ('20000000-0000-0000-0000-0000000c0006', '10000000-0000-0000-0000-0000000c0001', 'V6');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana carga una carrera', pg_temp.filas($q$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 2021)$q$), 1);
+select pg_temp.debe_fallar('Ana no carga carreras a nombre de Beto', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values ('00000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0002')$$);
+select pg_temp.debe_fallar('el plan tiene que ser de la carrera', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values (auth.uid(), '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-0000000c0002')$$);
+select pg_temp.debe_fallar('año de ingreso fuera de rango', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0002', 1850)$$);
+select pg_temp.debe_fallar('el mismo plan no se carga dos veces', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001')$$);
+select pg_temp.debe_ser('Ana llega a 5 carreras', pg_temp.filas($q$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) select auth.uid(), '10000000-0000-0000-0000-0000000c0001', id from public.planes where id between '20000000-0000-0000-0000-0000000c0002' and '20000000-0000-0000-0000-0000000c0005'$q$), 4);
+select pg_temp.debe_fallar('la 6.ª carrera no entra', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0006')$$);
+select pg_temp.debe_ser('repetir el guardado con 5 carreras no falla', pg_temp.filas($q$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 2022) on conflict (usuario_id, plan_id) do update set anio_ingreso = excluded.anio_ingreso$q$), 1);
+select pg_temp.debe_ser('Ana ve sus 5 carreras', (select count(*) from public.carreras_estudiante), 5);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('Beto no ve las de Ana', (select count(*) from public.carreras_estudiante), 0);
+select pg_temp.debe_ser('Beto no edita las de Ana', pg_temp.filas($q$update public.carreras_estudiante set anio_ingreso = 2000$q$), 0);
+select pg_temp.debe_ser('Beto no borra las de Ana', pg_temp.filas($q$delete from public.carreras_estudiante$q$), 0);
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee las carreras de nadie', 'select * from public.carreras_estudiante');
+reset role;
+
+-- Las migraciones de arriba repusieron versiones viejas: se vuelve a dejar la vigente.
+\ir ../migrations/20261231060000_avisos_de_todas_las_carreras.sql
+\ir ../migrations/20261231090000_lista_sigue_al_cambio_de_plan.sql
+\ir ../migrations/20261231100000_recordatorios_en_lote.sql
+-- Avisos de todas las carreras de la lista: Dani tiene a la vista Química y en su lista la carrera de varias.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000c0d01', 'dani@ejemplo.com', '{"full_name":"Dani"}'),
+  ('00000000-0000-0000-0000-0000000c0e01', 'eli@ejemplo.com', '{"full_name":"Eli"}');
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-000000000001', plan_id = '20000000-0000-0000-0000-000000000001' where id = '00000000-0000-0000-0000-0000000c0d01';
+insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values
+  ('00000000-0000-0000-0000-0000000c0d01', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001'),
+  ('00000000-0000-0000-0000-0000000c0d01', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001');
+insert into public.carreras (id, nombre, semestres) values ('10000000-0000-0000-0000-0000000c0009', 'Carrera ajena', 8);
+insert into public.avisos (id, titulo, cuerpo, publicado, carrera_id) values
+  ('60000000-0000-0000-0000-0000000c0001', 'Solo carrera de varias', 'x', true, '10000000-0000-0000-0000-0000000c0001'),
+  ('60000000-0000-0000-0000-0000000c0002', 'Solo Química', 'x', true, '10000000-0000-0000-0000-000000000001'),
+  ('60000000-0000-0000-0000-0000000c0003', 'Solo otra carrera', 'x', true, '10000000-0000-0000-0000-0000000c0009');
+select pg_temp.como('00000000-0000-0000-0000-0000000c0d01');
+select pg_temp.debe_ser('Dani ve el aviso de la carrera de su lista', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0001'), 1);
+select pg_temp.debe_ser('Dani ve el aviso de la carrera que tiene a la vista', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0002'), 1);
+select pg_temp.debe_ser('Dani no ve el aviso de una carrera que no tiene', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0003'), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000c0e01');
+select pg_temp.debe_ser('Eli no ve avisos de carreras que no tiene', (select count(*) from public.avisos where id in ('60000000-0000-0000-0000-0000000c0001', '60000000-0000-0000-0000-0000000c0002', '60000000-0000-0000-0000-0000000c0003')), 0);
+reset role;
+insert into public.ventanas (id, titulo, carrera_id) values ('80000000-0000-0000-0000-0000000c0001', 'Ventana carrera de varias', '10000000-0000-0000-0000-0000000c0001');
+insert into public.dispositivos (token, usuario_id, plataforma) values ('ExponentPushToken[c0d01abcdefgh]', '00000000-0000-0000-0000-0000000c0d01', 'android');
+select pg_temp.como('00000000-0000-0000-0000-0000000c0d01');
+select pg_temp.debe_ser('Dani ve la ventana de la carrera de su lista', (select count(*) from public.ventanas where id = '80000000-0000-0000-0000-0000000c0001'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000c0e01');
+select pg_temp.debe_ser('Eli no ve la ventana de una carrera que no tiene', (select count(*) from public.ventanas where id = '80000000-0000-0000-0000-0000000c0001'), 0);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('el panel cuenta los celulares de quien la tiene en su lista', public.alcance_notificacion('10000000-0000-0000-0000-0000000c0001'), 1);
+reset role;
+delete from public.ventanas where id = '80000000-0000-0000-0000-0000000c0001';
+-- Se manda de verdad: que lo dirigido a la carrera de su lista llegue al celular de Dani, y a nadie que no la tenga.
+insert into public.dispositivos (token, usuario_id, plataforma) values ('ExponentPushToken[c0e01abcdefgh]', '00000000-0000-0000-0000-0000000c0e01', 'android');
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into public.horarios_finales (id, carrera_id, titulo) values
+  ('90000000-0000-0000-0000-0000000c0001', '10000000-0000-0000-0000-0000000c0001', 'Finales de varias'),
+  ('90000000-0000-0000-0000-0000000c0009', '10000000-0000-0000-0000-0000000c0009', 'Finales ajenos');
+insert into public.fechas_finales (horario_id, materia, llamado, fecha) values
+  ('90000000-0000-0000-0000-0000000c0001', 'Materia de varias', 1, '2027-02-01'),
+  ('90000000-0000-0000-0000-0000000c0009', 'Materia ajena', 1, '2027-02-01');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select public.publicar_horario_finales('90000000-0000-0000-0000-0000000c0001');
+select public.publicar_horario_finales('90000000-0000-0000-0000-0000000c0009');
+reset role;
+insert into public.notificaciones (tipo, titulo, cuerpo, ruta, plan_id, programada_para) values
+  ('mensaje', 'Para el plan V1', 'x', '/avisos', '20000000-0000-0000-0000-0000000c0001', now()),
+  ('mensaje', 'Para el plan V2', 'x', '/avisos', '20000000-0000-0000-0000-0000000c0002', now());
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('los finales de la carrera de su lista le llegan a Dani, con la carrera para abrirla',
+  (select count(*) from net.pedidos where body::text like '%c0d01abcdefgh%' and body -> 0 ->> 'body' like '%Finales de varias%'
+     and body -> 0 -> 'data' = '{"ruta": "/finales-fechas", "carrera": "10000000-0000-0000-0000-0000000c0001"}'), 1);
+select pg_temp.debe_ser('los de una carrera que no tiene, no', (select count(*) from net.pedidos where body::text like '%Finales ajenos%'), 0);
+select pg_temp.debe_ser('lo dirigido al plan de su lista también le llega', (select count(*) from net.pedidos where body::text like '%c0d01abcdefgh%' and body -> 0 ->> 'title' = 'Para el plan V1'), 1);
+select pg_temp.debe_ser('lo de otro plan de esa carrera, no', (select count(*) from net.pedidos where body -> 0 ->> 'title' = 'Para el plan V2'), 0);
+select pg_temp.debe_ser('a Eli no le llega nada de esas carreras', (select count(*) from net.pedidos where body::text like '%c0e01abcdefgh%'), 0);
+-- El reenvío de un lote rechazado también dice la carrera.
+insert into net._http_response (id, status_code, content)
+  select id, 400, '{"errors":[{"code":"PUSH_TOO_MANY_EXPERIENCE_IDS","details":{"@ceq-una/ceq-app":["ExponentPushToken[c0d01abcdefgh]"]}}]}' from net.pedidos where body::text like '%Finales de varias%';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el reenvío de un lote rechazado también dice la carrera',
+  (select count(*) from net.pedidos where body -> 0 -> 'data' ->> 'carrera' = '10000000-0000-0000-0000-0000000c0001'), 2);
+
+-- Recordatorio de una clase de la otra carrera (un lunes lejano: el de una clase que ya pasó no sale): llega con la carrera en la lista y no llega sin ella.
+insert into public.materias (id, plan_id, nombre, semestre) values ('30000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 'Materia de varias', 1);
+insert into public.horario (usuario_id, materia_id, dia_semana, hora_inicio, hora_fin, aviso_minutos) values
+  ('00000000-0000-0000-0000-0000000c0d01', '30000000-0000-0000-0000-0000000c0001', 1, '08:00', '10:00', 30);
+select pg_temp.debe_ser('la clase de la otra carrera se avisa', public.encolar_recordatorios_clases(pg_temp.py('2060-03-08 07:40')), 1);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('y el recordatorio le llega a Dani', (select count(*) from net.pedidos where body::text like '%c0d01abcdefgh%' and body -> 0 ->> 'title' = 'Materia de varias'), 1);
+delete from public.carreras_estudiante where usuario_id = '00000000-0000-0000-0000-0000000c0d01' and plan_id = '20000000-0000-0000-0000-0000000c0001';
+select pg_temp.debe_ser('sin la carrera en la lista esa clase no se avisa', public.encolar_recordatorios_clases(pg_temp.py('2060-03-15 07:40')), 0);
+insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values ('00000000-0000-0000-0000-0000000c0d01', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001');
+
+-- La lista sigue al perfil, aunque el cambio venga de la app 0.1.296, que solo toca perfiles.
+create or replace function pg_temp.lista_de(u uuid) returns text language sql as $$
+  select coalesce(string_agg(pl.nombre, ',' order by pl.nombre), '') from public.carreras_estudiante ce join public.planes pl on pl.id = ce.plan_id where ce.usuario_id = u
+$$;
+grant execute on all functions in schema pg_temp to anon, authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000c0d01');
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-0000000c0001', plan_id = '20000000-0000-0000-0000-0000000c0001' where id = auth.uid();
+select pg_temp.debe_ser('pasar a otra carrera de la lista no saca ninguna', (select count(*) from public.carreras_estudiante), 2);
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-0000000c0001', plan_id = '20000000-0000-0000-0000-0000000c0002' where id = auth.uid();
+select pg_temp.debe_ser('cambiar a un plan que no estaba reemplaza al de antes', (pg_temp.lista_de(auth.uid()) like '%V2%' and pg_temp.lista_de(auth.uid()) not like '%V1%')::int, 1);
+select pg_temp.debe_ser('y la otra carrera sigue en la lista', (select count(*) from public.carreras_estudiante where plan_id = '20000000-0000-0000-0000-000000000001'), 1);
+select pg_temp.debe_ser('siguen siendo dos', (select count(*) from public.carreras_estudiante), 2);
+-- El arreglo de la app nueva (guardar la lista después del perfil) no la duplica.
+insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0002', 2020)
+  on conflict (usuario_id, plan_id) do update set anio_ingreso = excluded.anio_ingreso;
+select pg_temp.debe_ser('la app nueva guarda la lista después y no la repite', (select count(*) from public.carreras_estudiante), 2);
+update public.perfiles set nombre = 'Dani D' where id = auth.uid();
+select pg_temp.debe_ser('guardar otra cosa del perfil no toca la lista', (select count(*) from public.carreras_estudiante), 2);
+select pg_temp.debe_ser('después de cambiar de plan no se ve el aviso del CEQ de una carrera que no tiene', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0003'), 0);
+select pg_temp.debe_fallar('la función de la lista no se llama a mano', 'select public.lista_sigue_al_perfil()');
+select pg_temp.como('00000000-0000-0000-0000-0000000c0e01');
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-0000000c0001', plan_id = '20000000-0000-0000-0000-0000000c0001' where id = auth.uid();
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-0000000c0001', plan_id = '20000000-0000-0000-0000-0000000c0003' where id = auth.uid();
+select pg_temp.debe_ser('quien no tiene lista sigue sin lista', (select count(*) from public.carreras_estudiante), 0);
+reset role;
+select pg_temp.debe_ser('el cambio de Eli no toca la lista de Dani', (select count(*) from public.carreras_estudiante where usuario_id = '00000000-0000-0000-0000-0000000c0d01'), 2);
+delete from public.horarios_finales where id in ('90000000-0000-0000-0000-0000000c0001', '90000000-0000-0000-0000-0000000c0009');
+delete from public.dispositivos where token in ('ExponentPushToken[c0d01abcdefgh]', 'ExponentPushToken[c0e01abcdefgh]');
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+delete from public.avisos where id in ('60000000-0000-0000-0000-0000000c0001', '60000000-0000-0000-0000-0000000c0002', '60000000-0000-0000-0000-0000000c0003');
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000c0d01', '00000000-0000-0000-0000-0000000c0e01');
+delete from public.carreras where id in ('10000000-0000-0000-0000-0000000c0001', '10000000-0000-0000-0000-0000000c0009');
+
+-- Recordatorios en lote (A2, 30/12/2026) -----------------------------
+select pg_temp.como(null); reset role;
+-- 230 personas con clase a la misma hora: salen en una pasada, en pedidos de hasta 100, cada una con lo suyo.
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into auth.users (id, email)
+  select ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid, 'lote' || g || '@ejemplo.com' from generate_series(1, 230) g;
+insert into public.dispositivos (token, usuario_id)
+  select 'ExponentPushToken[lote' || lpad(g::text, 6, '0') || 'x]', ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 230) g;
+-- La persona 100 tiene 3 celulares: no se parten entre dos pedidos.
+insert into public.dispositivos (token, usuario_id)
+  select 'ExponentPushToken[lote000100' || k || ']', '00000000-0000-0000-0002-000000000100' from generate_series(1, 2) k;
+insert into public.horario (usuario_id, titulo, dia_semana, hora_inicio, hora_fin, aula, aviso_minutos)
+  select ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid, 'Clase de ' || g, 1, '07:30', '09:30', 'Aula ' || g, 10 from generate_series(1, 230) g;
+select pg_temp.debe_ser('se encolan las 230 clases', public.encolar_recordatorios_clases(pg_temp.py('2060-03-08 07:20')), 230);
+select pg_temp.debe_ser('con la hora en que empieza', (select count(*) from public.notificaciones where vence_en = pg_temp.py('2060-03-08 07:30')), 230);
+select pg_temp.debe_ser('los 230 salen en una sola pasada', public.procesar_notificaciones(), 230);
+select pg_temp.debe_ser('en 3 pedidos', (select count(*) from net.pedidos), 3);
+select pg_temp.debe_ser('ninguno pasa de 100 mensajes', ((select max(jsonb_array_length(body)) from net.pedidos) <= 100)::int, 1);
+select pg_temp.debe_ser('cada celular recibe uno solo', (select count(*) from (select m ->> 'to' from net.pedidos, jsonb_array_elements(body) m group by 1 having count(*) > 1) x), 0);
+select pg_temp.debe_ser('y son los 232 celulares', (select count(*) from net.pedidos, jsonb_array_elements(body) m), 232);
+select pg_temp.debe_ser('a nadie le llega la clase de otro',
+  (select count(*) from net.pedidos, jsonb_array_elements(body) m join public.dispositivos d on d.token = m ->> 'to'
+    where m ->> 'title' <> 'Clase de ' || ltrim(right(d.usuario_id::text, 12), '0') or m ->> 'body' not like '%Aula ' || ltrim(right(d.usuario_id::text, 12), '0') || '.'), 0);
+select pg_temp.debe_ser('los 3 celulares de una persona van en el mismo pedido', (select count(*) from net.pedidos where body::text like '%lote000100%'), 1);
+select pg_temp.debe_ser('después de empezar la clase no se entrega', (select count(*) from net.pedidos, jsonb_array_elements(body) m where (m ->> 'ttl')::int > 0), 232);
+select pg_temp.debe_ser('otra pasada no repite ninguno', public.procesar_notificaciones(), 0);
+
+-- Un pedido con respuesta buena, uno que Expo rechaza por exceso y uno cortado por tiempo.
+create temp table lotes as select id, row_number() over (order by id) as nro, body from net.pedidos;
+insert into net._http_response (id, status_code, content)
+  select id, 200, (select jsonb_build_object('data', jsonb_agg(case when o = 2 then '{"status":"error","details":{"error":"DeviceNotRegistered"}}'::jsonb else '{"status":"ok"}' end order by o))
+                   from generate_series(1, jsonb_array_length(body)) o)::text from lotes where nro = 1;
+insert into net._http_response (id, status_code, content) select id, 429, '{"errors":[{"code":"TOO_MANY_REQUESTS"}]}' from lotes where nro = 2;
+-- Como lo guarda pg_net 0.14: al cortarse por tiempo solo llena el mensaje y deja timed_out vacío.
+alter table net._http_response add column timed_out boolean, add column error_msg text;
+insert into net._http_response (id, error_msg) select id, 'Timeout of 10000 ms reached. Total time: 10001.2 ms (DNS time: 1.2 ms, TCP/SSL handshake time: 30.1 ms, HTTP Request/Response time: 9969.9 ms)' from lotes where nro = 3;
+create temp table baja as select body -> 1 ->> 'to' as token from lotes where nro = 1;
+select pg_temp.debe_ser('la pasada siguiente revisa las respuestas', public.procesar_notificaciones(), 0);
+select pg_temp.debe_ser('se da de baja solo el celular que Expo dijo, el del mismo lugar',
+  (select count(*) from baja where exists (select 1 from public.dispositivos d where d.token = baja.token)) + (select 232 - 1 - count(*) from public.dispositivos where token like '%[lote%'), 0);
+select pg_temp.debe_ser('los del pedido rechazado vuelven a la cola', (select count(*) from public.notificaciones where estado = 'pendiente' and intentos = 1),
+  (select count(distinct m ->> 'title') from lotes, jsonb_array_elements(body) m where nro = 2));
+select pg_temp.debe_ser('los del cortado por tiempo no se repiten', (select count(*) from public.notificaciones where estado = 'error'),
+  (select count(distinct m ->> 'title') from lotes, jsonb_array_elements(body) m where nro = 3));
+delete from net.pedidos;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('salen otra vez los rechazados y nadie más', (select count(*) from net.pedidos p, jsonb_array_elements(p.body) m
+  where not exists (select 1 from lotes, jsonb_array_elements(body) v where nro = 2 and v ->> 'to' = m ->> 'to')), 0);
+select pg_temp.debe_ser('todos los rechazados', (select sum(jsonb_array_length(body)) from net.pedidos), (select jsonb_array_length(body) from lotes where nro = 2));
+
+-- Rechazo por el contenido: van de a uno y solo el malo queda en error. Nunca más de 3 intentos.
+insert into net._http_response (id, status_code, content) select id, 400, '{"errors":[{"code":"VALIDATION_ERROR"}]}' from net.pedidos;
+delete from net.pedidos;
+select public.procesar_notificaciones(); select public.procesar_notificaciones();
+select pg_temp.debe_ser('después de un rechazo por el contenido van de a uno', (select count(*) from net.pedidos where jsonb_array_length(body) > 3), 0);
+insert into net._http_response (id, status_code, content)
+  select id, case when id = (select min(id) from net.pedidos) then 400 else 200 end, '{"data":[{"status":"ok"}]}' from net.pedidos;
+create temp table antes as select count(*) as n from public.notificaciones where estado = 'error';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('queda en error solo el malo', (select count(*) from public.notificaciones where estado = 'error') - (select n from antes), 1);
+select pg_temp.debe_ser('y no queda ninguno esperando', (select count(*) from public.notificaciones where estado = 'pendiente'), 0);
+-- Expo caído: 3 intentos y se termina.
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id) values ('recordatorio', 'Parcial', 'x', '00000000-0000-0000-0002-000000000005');
+do $$ begin for i in 1 .. 6 loop
+  perform public.procesar_notificaciones();
+  insert into net._http_response (id, status_code, content) select id, 503, '<html>no es json</html>' from net.pedidos p where not exists (select 1 from net._http_response h where h.id = p.id);
+  -- Revisa la respuesta de esta vuelta sin mandar: lo que vuelve a la cola sale en la próxima.
+  perform public.revisar_envios_personales();
+end loop; end $$;
+select pg_temp.debe_ser('con Expo caído prueba 3 veces y no más', (select count(*) from net.pedidos), 3);
+select pg_temp.debe_ser('y queda en error', (select count(*) from public.notificaciones where estado = 'error'), 1);
+
+-- Sin respuesta: se repite solo si el mensaje dice que no llegó a conectar.
+create temp table sin_respuesta (nro int, timed_out boolean, error_msg text, pedidos int);
+insert into sin_respuesta values
+  (11, null, 'Timeout of 10000 ms reached. Total time: 10001.2 ms', 1), (12, true, 'Timeout was reached', 1),
+  (13, null, 'Failure when receiving data from the peer', 1), (14, null, 'Server returned nothing (no headers, no data)', 1), (15, null, null, 1),
+  (16, null, 'Couldn''t connect to server', 3), (17, false, 'Could not connect to server', 3),
+  (18, null, 'Couldn''t resolve host name', 3), (19, false, 'Could not resolve hostname', 3);
+do $$ declare c record; n int; e text; begin
+  for c in select * from sin_respuesta loop
+    delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+    insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id) values ('recordatorio', 'Parcial', 'x', '00000000-0000-0000-0002-000000000005');
+    for i in 1 .. 5 loop
+      perform public.procesar_notificaciones();
+      insert into net._http_response (id, timed_out, error_msg) select id, c.timed_out, c.error_msg from net.pedidos p where not exists (select 1 from net._http_response h where h.id = p.id);
+      perform public.revisar_envios_personales();
+    end loop;
+    select count(*) into n from net.pedidos;
+    select estado into e from public.notificaciones;
+    perform pg_temp.debe_ser('sin respuesta, "' || coalesce(c.error_msg, 'sin mensaje') || '"', n, c.pedidos);
+    perform pg_temp.debe_ser('y termina en error', (e = 'error')::int, 1);
+  end loop;
+end $$;
+drop table sin_respuesta;
+
+-- Una clase que ya empezó no se avisa; una fecha sin vencimiento sale igual.
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, vence_en, programada_para) values
+  ('recordatorio', 'Clase empezada', 'x', '00000000-0000-0000-0002-000000000005', now() - interval '1 second', now() - interval '10 minutes'),
+  ('recordatorio', 'Clase por empezar', 'x', '00000000-0000-0000-0002-000000000006', now() + interval '5 minutes', now() - interval '10 minutes'),
+  ('recordatorio', 'Parcial', 'x', '00000000-0000-0000-0002-000000000007', null, now() - interval '10 minutes');
+select pg_temp.debe_ser('salen la que falta empezar y el parcial', public.procesar_notificaciones(), 2);
+select pg_temp.debe_ser('la empezada no sale', (select count(*) from net.pedidos where body::text like '%Clase empezada%'), 0);
+select pg_temp.debe_ser('el tiempo de entrega es hasta que empieza', (select count(*) from net.pedidos, jsonb_array_elements(body) m where m ->> 'title' = 'Clase por empezar' and (m ->> 'ttl')::int between 200 and 300), 1);
+select pg_temp.debe_ser('un parcial no lleva tiempo de entrega', (select count(*) from net.pedidos, jsonb_array_elements(body) m where m ->> 'title' = 'Parcial' and not m ? 'ttl'), 1);
+-- Un lote con celulares de otra app: se borran esos y el resto sale.
+insert into net._http_response (id, status_code, content)
+  select id, 400, '{"errors":[{"code":"PUSH_TOO_MANY_EXPERIENCE_IDS","details":{"@ceq-una/ceq-app":["ExponentPushToken[lote000006x]"],"@otro/app":["ExponentPushToken[lote000007x]"]}}]}' from net.pedidos;
+delete from net.pedidos;
+select public.procesar_notificaciones(); select public.procesar_notificaciones();
+select pg_temp.debe_ser('el del CEQ sale de nuevo', (select count(*) from net.pedidos where body::text like '%lote000006x%'), 1);
+select pg_temp.debe_ser('el de otra app se borra', (select count(*) from public.dispositivos where token = 'ExponentPushToken[lote000007x]'), 0);
+-- El orden de los turnos no cambia: 700 de una cuenta no atrasan a otra.
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, programada_para)
+  select 'recordatorio', 'Viejo ' || g, 'x', '00000000-0000-0000-0002-000000000008', now() - interval '1 hour' from generate_series(1, 700) g;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id) values ('recordatorio', 'El de otra', 'x', '00000000-0000-0000-0002-000000000009');
+select pg_temp.debe_ser('hasta 500 por pasada', public.procesar_notificaciones(), 500);
+select pg_temp.debe_ser('y el de la otra cuenta entre ellos', (select count(*) from net.pedidos where body::text like '%El de otra%'), 1);
+-- 40 personas con 3 celulares: 99 y 21, nunca 102.
+delete from public.notificaciones; delete from public.envios_push; delete from net.pedidos; delete from public.dispositivos where token like '%[lote%';
+insert into public.dispositivos (token, usuario_id)
+  select 'ExponentPushToken[lote' || lpad(g::text, 6, '0') || 'k' || k || ']', ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 40) g, generate_series(1, 3) k;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id)
+  select 'recordatorio', 'Parcial', 'x', ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 40) g;
+select pg_temp.debe_ser('salen las 40', public.procesar_notificaciones(), 40);
+select pg_temp.debe_ser('el pedido más grande lleva 99', (select max(jsonb_array_length(body)) from net.pedidos), 99);
+select pg_temp.debe_ser('y entre todos, los 120 celulares', (select sum(jsonb_array_length(body)) from net.pedidos), 120);
+select pg_temp.como('00000000-0000-0000-0002-000000000009');
+select pg_temp.debe_fallar('nadie manda lotes desde la app', $$select public.mandar_lote_personal('{}', '{}', '[]')$$);
+select pg_temp.debe_fallar('ni devuelve avisos a la cola', $$select public.devolver_a_la_cola('{}', false)$$);
+select pg_temp.debe_fallar('ni manda los personales', 'select public.enviar_notificaciones_personales()');
+select pg_temp.debe_fallar('ni revisa los envíos', 'select public.revisar_envios_personales()');
+reset role;
+alter table net._http_response drop column timed_out, drop column error_msg;
+drop table lotes; drop table baja; drop table antes;
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+delete from auth.users where email like 'lote%@ejemplo.com';
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

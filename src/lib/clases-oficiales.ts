@@ -37,15 +37,24 @@ export interface MateriaConClases<C extends ClaseOficial = ClaseOficial> {
 
 const hhmm = (t: string) => t.slice(0, 5);
 
+const esLaMateria = (id: string | null, m: { id: string; nombre: string }, deOtraCarrera?: ReadonlyMap<string, string>) => {
+  if (id === m.id) return true;
+  const nombre = id ? deOtraCarrera?.get(id) : undefined;
+  return nombre != null && mismaMateria(nombre, m.nombre);
+};
+
 /**
  * Agrupa las clases oficiales por cada materia tuya (las que cursás), y en
  * cada una por sección. Las materias que no figuran en el horario van en
- * `faltan`.
+ * `faltan`. `deOtraCarrera` (id -> nombre) son las materias de tus otras carreras:
+ * una clase de la misma materia, el mismo día y a la misma hora, ya cargada desde
+ * la otra carrera, es la misma clase y no se agrega de nuevo.
  */
 export function clasesDeMisMaterias<C extends ClaseOficial>(
   oficiales: C[],
   mias: { id: string; nombre: string }[],
   agenda: ClaseMia[],
+  deOtraCarrera?: ReadonlyMap<string, string>,
 ): { materias: MateriaConClases<C>[]; faltan: string[] } {
   const materias: MateriaConClases<C>[] = [];
   const faltan: string[] = [];
@@ -57,7 +66,7 @@ export function clasesDeMisMaterias<C extends ClaseOficial>(
     }
     const porSeccion = new Map<string, (C & { yaEsta: boolean })[]>();
     for (const c of suyas) {
-      const yaEsta = agenda.some((a) => a.materia_id === m.id && a.dia_semana === c.dia_semana && hhmm(a.hora_inicio) === hhmm(c.hora_inicio));
+      const yaEsta = agenda.some((a) => esLaMateria(a.materia_id, m, deOtraCarrera) && a.dia_semana === c.dia_semana && hhmm(a.hora_inicio) === hhmm(c.hora_inicio));
       const k = c.seccion ?? '';
       porSeccion.set(k, [...(porSeccion.get(k) ?? []), { ...c, yaEsta }]);
     }

@@ -21,6 +21,7 @@ import { TarjetaAvanceSemestre } from '../../components/avance-semestre';
 import { PreguntaFinSemestre } from '../../components/pregunta-fin-semestre';
 import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
+import { SelectorCarrera } from '../../components/MisCarreras';
 import { leerCache } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
 import { useHoy } from '../../datos/useHoy';
@@ -128,6 +129,7 @@ export default function Inicio() {
           sub={fecha.charAt(0).toUpperCase() + fecha.slice(1)}
           sinConexion={sinConexion && datos ? error : null}
         >
+          <SelectorCarrera />
           <Pressable onLayout={mostrarInicio} accessibilityRole="button" onPress={()=>router.navigate('/carrera')} style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,marginTop:14,opacity:pressed ? .72 : 1})}>
             <View style={{flex:1}}>
               <Text style={{fontFamily:fuentes.semibold,color:colores.marinoOscuro,fontSize:13,letterSpacing:.35}}>Avance de carrera</Text>

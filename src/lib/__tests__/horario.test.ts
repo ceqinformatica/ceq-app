@@ -129,6 +129,17 @@ test('A3: las clases de otro plan no cuentan para Inicio, widget ni choques', as
   assert.deepEqual(clasesDelPlan(cl, new Set()).map((c) => c.id), ['3']);
 });
 
+test('con dos carreras cuentan las clases de las dos, y no las de una que dejaste', async () => {
+  const { clasesDelPlan, materiasQueCuentan } = await import('../horario.ts');
+  const cl = [{ id: '1', materia_id: 'fis' }, { id: '2', materia_id: 'farm' }, { id: '3', materia_id: 'vieja' }, { id: '4', materia_id: null }];
+  const ajenas = [{ id: 'farm', plan_id: 'farmacia' }, { id: 'vieja', plan_id: 'bioquimica' }];
+  const cuentan = (planes: Set<string> | null) => clasesDelPlan(cl, materiasQueCuentan(new Set(['fis']), ajenas, planes)).map((c) => c.id);
+  assert.deepEqual(cuentan(new Set(['quimica', 'farmacia'])), ['1', '2', '4']);
+  assert.deepEqual(cuentan(new Set(['quimica'])), ['1', '4']);
+  // Sin poder leer la lista no se esconde ninguna.
+  assert.deepEqual(cuentan(null), ['1', '2', '3', '4']);
+});
+
 test('las clases de materias aprobadas no figuran', () => {
   const cl = [{ materia_id: 'a' }, { materia_id: 'b' }, { materia_id: null }];
   assert.deepEqual(sinMateriasAprobadas(cl, new Set(['a'])), [{ materia_id: 'b' }, { materia_id: null }]);

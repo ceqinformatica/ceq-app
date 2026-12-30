@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { BarraSuperior, Pantalla } from '../components/ui';
 import { ElegirPlan } from '../components/elegir-plan';
+import { useMisCarreras } from '../components/MisCarreras';
 import { useTema } from '../context/TemaProvider';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/perfil'));
@@ -11,10 +12,11 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/perf
  */
 export default function CambiarPlan() {
   useTema();
+  const { lista } = useMisCarreras();
   return (
     <Pantalla>
       <BarraSuperior titulo="Cambiar carrera o plan" onVolver={volver} />
-      <ElegirPlan modo="cambio" onGuardado={() => router.replace('/')} onCancelar={volver} />
+      <ElegirPlan modo="cambio" excluirPlanes={lista?.filter((c) => !c.activa).map((c) => c.planId)} onGuardado={() => router.replace('/')} onCancelar={volver} />
     </Pantalla>
   );
 }

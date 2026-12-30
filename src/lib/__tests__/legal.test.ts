@@ -178,3 +178,7 @@ test('Curie y las notas: la política dice que no se envían, y la app no las ma
   const envio = readFileSync(new URL('../../datos/asistente.ts', import.meta.url), 'utf8').match(/invoke\('preguntar-reglamento', \{ body: (.*?) \}\), 45000/)?.[1] ?? '';
   assert.equal(envio, '{ pregunta, ...(charla?.perfil ? { perfil: charla.perfil } : {}), ...(charla?.historial?.length ? { historial: charla.historial } : {}) }');
 });
+
+test('la política dice que se guardan los datos de cada carrera, si lleva más de una', () => {
+  assert.ok(textosDe(PRIVACIDAD).join(' ').includes('los de cada carrera, si lleva más de una'));
+});
