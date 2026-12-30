@@ -34,7 +34,7 @@ export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, 
   /** Volver sin cambiar nada. */
   onCancelar?: () => void;
   /** `paso`: lo elegido. */
-  onListo?: (e: EstudiosElegidos) => void;
+  onListo?: (e: EstudiosElegidos) => void | Promise<void>;
   textoBoton?: string;
   /** Planes que la persona ya tiene cargados: no se pueden elegir de nuevo. */
   excluirPlanes?: string[];
@@ -50,7 +50,7 @@ export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, 
   // Al cambiar, arranca con la carrera y el plan de ahora marcados.
   const [carreraId, setCarreraId] = useState<string | null>(cambio ? perfil?.carrera_id ?? null : inicial?.carreraId ?? null);
   const [planId, setPlanId] = useState<string | null>(null);
-  const [anio, setAnio] = useState(inicial?.anio != null ? String(inicial.anio) : '');
+  const [anio, setAnio] = useState(inicial?.anio != null ? String(inicial.anio) : !inicial && !excluirPlanes && perfil?.anio_ingreso != null ? String(perfil.anio_ingreso) : '');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Errores de carga, aparte del de guardar: cada lista ofrece Reintentar.
@@ -103,11 +103,16 @@ export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, 
     if (!puedeGuardar) return;
     if (!cambio) {
       if (carreraId && planId) {
-        onListo?.({
-          carreraId, planId, anio: anio ? anioNum : null,
-          carreraNombre: carreras?.find((c) => c.id === carreraId)?.nombre ?? 'Carrera',
-          planNombre: planes?.find((p) => p.id === planId)?.nombre ?? 'Plan',
-        });
+        setGuardando(true);
+        try {
+          await onListo?.({
+            carreraId, planId, anio: anio ? anioNum : null,
+            carreraNombre: carreras?.find((c) => c.id === carreraId)?.nombre ?? 'Carrera',
+            planNombre: planes?.find((p) => p.id === planId)?.nombre ?? 'Plan',
+          });
+        } finally {
+          setGuardando(false);
+        }
       }
       return;
     }
