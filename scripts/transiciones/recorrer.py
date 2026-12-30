@@ -143,6 +143,12 @@ else:
         en(MAS); ver('36-tutorias', r'^Tutor.as$', y(solo, '37-ofrezco', r'^Ofrezco clases$'), boton=True)
         en(MAS); ver('38-hoja-sugerencias', r'^Sugerencias$', boton=True)
         en(MAS); ver('38b-contactos', r'(?i)contactos', boton=True)
+    elif parte == 'p':
+        en(MAS); ver('38b-contactos', r'^(Representantes|Representaci.n|Comisi.n|Facultad)', y(solo, '38c-contactos-abre', r'(?i)^(consejo|directiv|cr|labor)'), boton=True)
+        en(FIR); ver('80-firmada', r'^F.sica II: con firma', y(solo, '81-final', r'^Final$'), y(ver, '82-registrar', r'^Registrar un final', boton=True), boton=True)
+        en(MAS); ver('83-tutorias', r'^Tutor.as$', y(ver, '84-tutor', r'(?i)^(m.s opciones|opciones|reportar)', boton=True), boton=True)
+        filas = ['Avisos', 'Notificaciones', 'Ventanas flotantes', 'Tutor.as', 'Encuestas', 'Sugerencias', 'Estudiantes registrados', 'Admins', 'Cuentas suspendidas', 'Socios y carnets', 'Revisar solicitudes', 'Consultar vigencia', 'Carreras y planes', 'Reglamento', 'Homologaciones', 'Materias por revisar', 'Horarios de clases', 'Horarios de finales', 'Calendario acad', 'Personalizar la app', 'Textos de la app', 'Contactos y buz', 'Gu.a de tr', 'Historial de cambios', 'Asistente de reg']
+        en(INI); ver('90-perfil', r'^Abrir mi perfil$', y(ver, '91-panel', r'^Panel del CEQ', *[y(ver, '92-%02d' % i, '^' + f, boton=True) for i, f in enumerate(filas)], boton=True), boton=True)
     elif parte == 'd':
         en(FIR); ver('18-calculadora', r'^Calcular$', boton=True)
         en(MAS); ver('38b-contactos', r'(?i)representa|contacto', boton=True)

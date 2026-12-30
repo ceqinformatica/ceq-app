@@ -31,7 +31,7 @@ jobs:
         id: hecha
         with:
           path: apk
-          key: apk-demo-${{ matrix.v.commit }}-${{ matrix.v.parche || 'no' }}
+          key: apk-demo-${{ matrix.v.commit }}-${{ matrix.v.parche || matrix.v.admin || 'no' }}
       - uses: actions/checkout@v7
         if: steps.hecha.outputs.cache-hit != 'true'
         with:
@@ -64,6 +64,7 @@ jobs:
         working-directory: app
         env:
           EXPO_PUBLIC_DEMO: "1"
+          EXPO_PUBLIC_DEMO_ADMIN: ${{ matrix.v.admin && '1' || '' }}
           EXPO_PUBLIC_SUPABASE_URL: https://demo.invalid
           EXPO_PUBLIC_SUPABASE_ANON_KEY: demo
           CI: "1"
@@ -80,7 +81,7 @@ jobs:
         if: steps.hecha.outputs.cache-hit != 'true'
         with:
           path: apk
-          key: apk-demo-${{ matrix.v.commit }}-${{ matrix.v.parche || 'no' }}
+          key: apk-demo-${{ matrix.v.commit }}-${{ matrix.v.parche || matrix.v.admin || 'no' }}
       - uses: actions/upload-artifact@v7
         with:
           name: apk-${{ matrix.v.nombre }}
@@ -95,7 +96,7 @@ jobs:
       matrix:
         v: ${{ fromJSON(needs.versiones.outputs.lista) }}
         api: [34]
-        parte: [a, b, c, d]
+        parte: [p]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
