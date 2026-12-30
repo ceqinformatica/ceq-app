@@ -87,9 +87,13 @@ function arreglarPalabra(cruda: string): string | null {
   return null;
 }
 
+/** "Mañana" sin una vocal: el vocabulario no la tiene, y se iba a "malla". */
+const MANIANA = /^(?:mañna|mañan|mñana|maañna|mañanna|mañaan)$/;
+
 /** Lo ya mirado: la misma pregunta se corrige para buscar, para "Entendí" y para el mensaje final. */
 const vistas = new Map<string, string | null>();
 function arreglar(cruda: string): string | null {
+  if (MANIANA.test(cruda)) return 'mañana';
   let r = vistas.get(cruda);
   if (r === undefined) {
     r = despegar(sinTildes(cruda)) ?? arreglarPalabra(cruda);
@@ -140,24 +144,31 @@ const FALTAR = / (falto|falte|faltar|falta a|faltaste|ausente|ausencias?|inasist
 const CLASE = / (clases?|teoricas?|asistencia) /, PRACTICA = / (laboratorios?|practicas?|lab) /, FIRMA = / (firma|firmar|firmas|firmo|firme|habilitacion|habilitan) /;
 /** Firmar un papel no es firmar una materia. */
 const SIN_PAPELES = /^(?!.* (?:convenio|contrato|pasantias?|lista|planilla|acta|nota) )/;
-/**
- * Las formas de un verbo en -ar, con sus pronombres: "reclamo", "reclamarle", "anotame", "homologación". Una raíz suelta (`apel\w+`)
- * atrapa palabras ajenas: "apellido", "Acosta", "bochinche". Con `mas` se suman terminaciones propias.
- */
 const CON_PRONOMBRE = '(?:me|te|se|nos|l[eoa]s?)';
-const AR = `o|[ae](?:s|n|mos)?|aste|aron|ad[oa]s?|aba(?:s|n|mos)?|are(?:mos)?|ara[sn]?|aria(?:s|n|mos)?|(?:ar|ando|a|e|en)${CON_PRONOMBRE}?|acion(?:es)?`;
+/**
+ * Las formas de un verbo en -ar, con sus pronombres: "reclamo", "reclamarle", "homologación". Una raíz suelta (`apel\w+`) atrapa
+ * palabras ajenas: "apellido", "Acosta", "bochinche". Con `mas` se suman terminaciones propias.
+ */
+const AR = `o|[ae](?:s|n|mos)?|aste|aron|ad[oa]s?|aba(?:s|n|mos)?|are(?:mos)?|ara[sn]?|aria(?:s|n|mos)?|(?:ar|ando)${CON_PRONOMBRE}?|(?:a|e|en)${CON_PRONOMBRE}|acion(?:es)?`;
 const verbo = (raices: string, mas = '') => `(?:${raices})(?:${AR}${mas && `|${mas}`})`;
+/** Solo las formas de quien pregunta por lo suyo: "anotarme", "anoté", "anotame". Con "me anotaron ausente" o "recuperaron la clase" lo hace otro. */
+const propio = (raices: string) => `(?:${raices})(?:o|e|as|amos|are|aria|(?:ar|ando)${CON_PRONOMBRE}?|[ae]${CON_PRONOMBRE})`;
 const senal = (...partes: string[]) => new RegExp(` (?:${partes.join('|')}) `);
 
 /** Al aprobar no van los pasados: "mi novio aprobo fisica 1" cuenta algo, no pregunta por la escala. */
-const APROBAR = 'aprueb[aeo][sn]?|aprob(?:ar(?:l[ao]s?|me|se)?|a|as|an|amos|acion)';
+const APROBAR = 'aprueb[aeo][sn]?|aprob(?:ar(?:l[ao]s?|me|se)?|as?|an|acion)';
 const APLAZO = senal(verbo('aplaz', 'os'), 'aplace[sn]?', 'boch(?:o|an|ar|aron|e|en|ado|ada|ados|adas|azos?|arme|arte)', 'bocha(?! de)', verbo('reprob|reprueb|desaprob|desaprueb'));
-const RECLAMAR = verbo('reclam|impugn|apel', 'os');
-const ANOTAR = `(?!anotacion)${verbo('anot')}|inscri[bp]\\w+`, MATRICULAR = `(?!matriculas? )${verbo('matricul')}`, HOMOLOGAR = verbo('homolog');
+/** "Anoto mal la asistencia" es del profe. */
+const ANOTAR = `${propio('anot')}(?! mal )(?! (?:\\w+ )*(?:ausente|asistencia|planilla|acta) )(?! (?:mis?|las?) notas? )|inscrib(?:o|i|is|as|imos|amos|ire|iria|(?:ir|iendo|i)${CON_PRONOMBRE}|ir)|inscripcion(?:es)?`;
+const MATRICULAR = `(?!matriculas )${propio('matricul')}|matriculacion`, HOMOLOGAR = verbo('homolog');
 /** Lo que le hicieron a la persona no es un trámite: no se le suma ningún tema ni se le dice que "está en los reglamentos". */
 const DELICADO = senal(verbo('acos|hostig|abus|manose|maltrat|discrimin|amenaz', 'os|ador(?:a|es|as)?|amientos?|iv[oa]s?|atori[oa]s?'), 'amenace[sn]?', 'violencias?', verbo('violent', 'os|amente'));
-/** "¿Cómo reclamo?" a secas es por un examen. Si dice por qué reclama, puede ser la limpieza o un cobro: ahí tiene que nombrar el examen. */
-const RECLAMO_SOLO = new RegExp(`^ (?:(?:${RECLAMAR}|hola|curie|como|cuando|cuantos?|cual|cuales|donde|adonde|quien|quienes|que|hasta|desde|por|con|tiempo|plazos?|fecha|limite|dias?|tengo|tenes|tiene|tenemos|hay|es|son|para|puedo|puede|pueden|podemos|podria|se|hago|hace|hacer|hacerlo|un|una|el|la|mi|lo|los|le|les|de|del|al|a|ante|en|si|no|ya|estoy|acuerdo|quiero|quisiera|necesito|debo|debe|deberia|me|y|derecho|inicio|iniciar|empezar|empiezo|pasos|tramite|forma|manera|presentar|presento|presenta|formulario|facultad|facu|tarde|despues|todavia|corrigieron|corregido|corregida|mal) )+$`);
+/** "¿Cómo reclamo?" es por un examen, salvo que diga que reclama otra cosa: "por la limpieza", "la beca", "que la cantina…". */
+const RECLAMAR = verbo('reclam|impugn|apel', 'os');
+const ANTES_DEL_OBJETO = 'por|de|del|contra|sobre|al|a|el|la|los|las|lo|mis?|un|una|unos|unas|su|este|esta|ese|esa';
+const DE_UN_EXAMEN = 'escrito|mail|email|correo|whatsapp|internet|favor|examen|examenes|parcial|parciales|final|finales|nota|notas|puntaje|puntajes|puntos|correccion|calificacion|resultados?|aplazos?|recu|recuperatorio|regu|prueba|error|eso|esto|algo|tiempo|secretaria|facultad|facu|decanato|consejo|ceq|direccion|mesa|tribunal|decision|distancia|que|quien|donde|\\d+';
+const OTRO_RECLAMO = new RegExp(` ${RECLAMAR} (?:(?:urgente|formal|algo|formalmente) )?(?:que |(?:(?:${ANTES_DEL_OBJETO}) )+(?!(?:${ANTES_DEL_OBJETO}|${DE_UN_EXAMEN}) )\\w)`
+  + '| (?:becas?|carnet|titulo|certificados?|constancia|cuotas?|arancel|aranceles|pagos?|pague|plata|cobr\\w+|libros?|buzon|wifi|cantina|comida|banos?|horarios?|limpieza|luz|aulas?|app|pagina|matricula|asistencia|profe|profesora?|docente|companer[oa]s?|nombre|apellido) ');
 
 /**
  * Lo que dice la gente y cómo lo dice el texto que lo contesta. Se midió con preguntas de estudiantes contra la búsqueda real.
@@ -188,24 +199,24 @@ const TEMAS: Tema[] = [
   { si: [/ (llamados?|convocatorias?|fechas|oportunidades|turnos|mesas) /, / (cuantos|cuantas|hay) /], no: PARCIAL, dice: 'convocatorias de exámenes finales, tribunales examinadores' },
   { si: [senal(APROBAR, 'escala|equivale|porcentaje|minimo|minima'), / (nota|cuanto|porcentaje|escala|[1-5]) /], no: / (firma|firmo|firmar|recu\w*|asistencia|clases) /, dice: 'rendimiento mínimo ponderado, escala de calificaciones finales' },
   { si: [/ que (nota|calificacion) (es|seria|corresponde|saco) | (nota|calificacion) (es|seria) /, / \d{2} /], dice: 'escala de calificaciones finales, rendimiento mínimo ponderado' },
-  { si: [senal(verbo('recuper'), 'reponer'), PARCIAL], no: RECU, dice: 'examen de regularización, inasistencia a evaluación parcial teórica' },
+  { si: [/ (?:recupero|recuperar|reponer|recuper\w+ (?:(?:un|el|mi|los|mis|ese|este|solo|primer|segundo|tercer|ultimo|\d) )*parcial(?:es)?) /, / parcial(?:es)? /], no: / (?:recu|recuperatorios?|recuperacion) | (?:recuper\w+|reponer) (?:(?:la|las|una|unas|mi|mis|de|dos|tres|\d+) )*(?:clases?|horas?) /, dice: 'examen de regularización, inasistencia a evaluación parcial teórica' },
   { si: [/ (calcula|calculo|calculan|saca|vale|valen|pesa|pesan|promedia|influyen?) /, / (nota|notas|calificacion) /], dice: 'calificación final, ponderación, promedio general y examen final' },
-  { si: [RECLAMO_SOLO, senal(RECLAMAR)], dice: 'solicitudes de revisión de exámenes, días hábiles' },
+  { si: [senal(RECLAMAR)], no: OTRO_RECLAMO, dice: 'solicitudes de revisión de exámenes, días hábiles' },
   { si: [senal(RECLAMAR, 'revision|revisar|corregido|corrigieron|acuerdo|injusta|ver mi examen|ver el examen|recorregir'), / (examen|examenes|nota|notas|final|parcial|parciales|correccion) /], dice: 'solicitudes de revisión de exámenes, días hábiles' },
-  { si: [senal(verbo('entreg'), 'entregue[sn]?|tardan|tarda|demoran|demora|plazo|publican|salen|sale|dan'), / (notas|nota|resultados?) /, PARCIAL], dice: 'plazo máximo de entrega de los resultados de exámenes parciales' },
+  { si: [senal('entreg(?:a|an|ar|aron|aran|arian|ando|uen)|tardan|tarda|demoran|demora|plazo|publican|salen|sale|dan'), / (notas|nota|resultados?) /, PARCIAL], no: / en blanco /, dice: 'plazo máximo de entrega de los resultados de exámenes parciales' },
   { si: [/ (cuando|tardan|tarda|demoran|demora|publican|salen|sale|entregan) /, / (notas|nota|resultados?) /, / (final|finales) /], dice: 'planillas de exámenes finales, plazo máximo, días hábiles' },
   { si: [/ (celular|telefono|calculadora|calculadoras|reloj|tablet|notebook|auriculares) /, / (examen|examenes|final|parcial|rendir|usar|llevar) /], dice: 'utilizar dispositivos electrónicos durante los exámenes, fraude' },
   // "Copiar" y "copia" a secas pueden ser de un papel: cuentan si nombra un examen o un trabajo, o si es copiarse.
   { si: [/ (copiarme|copiarse|copiarte|copiando|machete|machetes|trampa|trencito|chatgpt) | (?:me|te|se|si) copi\w+ |(?= .*(?:copio|copiar|copie|copia|copian|copiaron) ) .*(?:examen|examenes|parcial|parciales|final|prueba|companer[oa]s?|trabajo|tp|informe) /], no: / (documentos?|fotocopias?|programas?|certificados?|cedula|titulo|analitico|apuntes?|libros?|autentica\w*) | (?:una|la|las|unas|mi|sacar|pedir|pido|dan|tener) copias? (?!en )| copias? (?:de|del) /, dice: 'fraude y plagio, reglamento disciplinario, preservación de las pruebas' },
   { si: [/ copi\w+ (?:\w+ ){0,5}en (?:el |un |mi |los |pleno |medio del |plena )?(?:examen|examenes|parcial|parciales|final|finales|prueba) /], no: / (cedula|titulo|certificados?|fotocopias?) /, dice: 'fraude y plagio, reglamento disciplinario, preservación de las pruebas' },
   { si: [/ (tarde|tardia|demora|demoran|esperar|esperan|tolerancia) /, / (clases?|profe|profesor|docente|laboratorio|practica|lluvia|llueve) /], no: / (nota|notas|resultados) /, dice: 'tolerancia, minutos, inicio de las clases, llegada tardía' },
-  { si: [senal(`(?!mejores )${verbo('mejor|renunci')}`, 'subir|aumentar|levantar|borrar'), / (promedio|promedios) /], dice: 'aumentar el promedio, renunciar por escrito a su promedio de pruebas parciales' },
+  { si: [senal(propio('mejor|renunci'), 'renuncia|subir|aumentar|levantar|borrar'), / (promedio|promedios) /], dice: 'aumentar el promedio, renunciar por escrito a su promedio de pruebas parciales' },
   { si: [/ (otro|otra|cambiar|cambien|sacar|bronca|rechazar|recusar|recuso|odia|pariente|no quiero que) /, / (profe|profesor|profesora|docente|tribunal) /], dice: 'recusar a los profesores, recusación, tribunales examinadores' },
   { si: [/ (cuantos|cuantas) /, PARCIAL], no: / (falt\w*|veces|recu\w*|nota) /, dice: 'mínimo de evaluaciones parciales teóricas obligatorias en cada asignatura' },
   { si: [senal(ANOTAR), / (final|finales|examen|examenes|rendir) /], no: REGU, dice: 'inscripción a exámenes finales' },
   { si: [senal(ANOTAR, MATRICULAR)], no: / (final|finales|examen|examenes|rendir|regu\w*|desmatricul\w*|dos carreras) /, dice: 'matriculación, inscripción a materias, matricularse' },
   { si: [/ (?:dejar|dejo|baja|borrarme|salirme|salir|abandonar|abandono|sacarme) (?:(?:de|a|en|una|la|las|esta|mi|alguna|unas) )*materias? /], dice: 'desmatricularte de una materia, desmatriculación' },
-  { si: [senal(verbo('agreg'), 'sumar|anotarme en|meter'), / (materia|materias) /, senal(verbo('agreg'), 'mas|otra|sumar')], dice: 'agregar materias, inscripción por agregado' },
+  { si: [senal(propio('agreg'), 'sumar|anotarme en|meter'), / (materia|materias) /, senal(propio('agreg'), 'mas|otra|sumar')], dice: 'agregar materias, inscripción por agregado' },
   { si: [/ (arrepentirme|arrepiento|desistir|irme|retirarme|salir|salirme|entregar en blanco) /, / (examen|final|mesa) /], no: / parcial /, dice: 'una vez iniciado el examen, desistir del mismo' },
   { si: [/ oral(es)? /], dice: 'exámenes escritos u orales, lista de cotejo' },
   { si: [senal(HOMOLOGAR, 'homologue[sn]?|reconocen|equivalen')], no: / (otra facultad|otra universidad) /, dice: 'homologación de materias' },
