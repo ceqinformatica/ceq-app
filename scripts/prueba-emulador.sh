@@ -15,7 +15,23 @@ mkdir -p dex && unzip -qo "$N" 'classes*.dex' 'assets/index.android.bundle' -d d
 for p in expo/modules/clipboard expo/modules/intentlauncher expo/modules/gestopestanas/GestoPestanasModule expo/modules/gestopestanas/GestoPestanasView; do grep -aql "$p" dex/classes*.dex && echo "RESULTADO $p: está" || echo "RESULTADO $p: FALTA"; done
 # La parte nativa del gesto (modules/gesto-pestanas) y la entrada a las materias (plugins/entrar-materia.js).
 mkdir -p dexv && unzip -qo "$V" 'classes*.dex' -d dexv; grep -aql expo/modules/gestopestanas dexv/classes*.dex && echo "vieja: también trae el gesto" || echo "vieja: sin el gesto nativo"
-DD=$(ls "${BT}dexdump" 2>/dev/null); [ -n "$DD" ] && for d in dex/classes*.dex; do "$DD" -d "$d" 2>/dev/null | grep -E "const-class .*GestoPestanasModule|new-instance .*GestoPestanasModule" | head -2; done
+# R8 puede cambiarle el nombre a la clase: se busca la que lleva el nombre "GestoPestanas" y si la lista de módulos de Expo la crea. ExpoClipboard es el control.
+for d in dex/classes*.dex; do "${BT}dexdump" -d "$d" 2>/dev/null; done > dex.txt; wc -l dex.txt
+python3 - <<'PY'
+import re
+cls=None; meth=None; tiene={}; refs={}
+for l in open('dex.txt',errors='replace'):
+    m=re.match(r"\s+Class descriptor\s+: '(L[^']+;)'",l)
+    if m: cls=m[1]; continue
+    m=re.search(r'const-string(?:/jumbo)? v\d+, "(GestoPestanas|ExpoClipboard|onGesto)"',l)
+    if m: tiene.setdefault(m[1],set()).add(cls)
+    m=re.search(r'(?:const-class v\d+, |new-instance v\d+, )(L[^; ]+;)',l)
+    if m: refs.setdefault(m[1],set()).add(cls)
+for n in ('ExpoClipboard','GestoPestanas','onGesto'):
+    for c in sorted(tiene.get(n,[])): print('RESULTADO clase con "%s": %s, la usan %s'%(n,c,sorted(refs.get(c,set())-{c})[:6]))
+    if n not in tiene: print('RESULTADO clase con "%s": NINGUNA'%n)
+l=[c for c in set(sum((list(v) for v in refs.values()),[])) if c and 'ExpoModulesPackageList' in c]; print('RESULTADO lista de módulos:',l)
+PY
 grep -aq GestoPestanas dex/assets/index.android.bundle && echo "RESULTADO la app llama al gesto nativo: sí" || echo "RESULTADO la app llama al gesto nativo: NO"
 "${BT}aapt2" dump resources "$N" > recursos.txt 2>/dev/null
 for r in ceq_curva_entrar ceq_curva_volver rns_fade_from_bottom rns_fade_to_bottom rns_no_animation_350 rns_no_animation_250; do
