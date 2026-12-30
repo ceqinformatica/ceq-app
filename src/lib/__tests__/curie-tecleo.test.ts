@@ -329,6 +329,22 @@ test('un reclamo que no dice por qué es por un examen, y ninguna forma de lo de
   assert.equal(corregirPregunta('me reproba siempre el profe').cambio, false);
 });
 
+test('lo delicado no lleva tema tampoco en otra forma ni con errores de tecleo', () => {
+  for (const f of ['amenazante', 'amenazantes', 'hostigue', 'hostiguen', 'hostigen', 'ostigan', 'hostigamineto', 'discriminasion', 'descrimina', 'acosso', 'acoson', 'acozo', 'abuzo', 'avuso', 'amenasa', 'amenasan', 'manoceo', 'manosio', 'mal trato', 'malos tratos', 'biolencia', 'violensia', 'me violaron', 'fui violada', 'una violacion']) {
+    const p = `${f} un profe me toma el final, falte al parcial`;
+    assert.deepEqual(temasDe(p), [], p);
+    assert.deepEqual(temasDe(corregirPregunta(p).texto), [], p);
+    assert.equal(sinRespuesta(p, 'general'), 'general', p);
+  }
+  // Lo que se parece y no lo es sigue teniendo su tema.
+  for (const f of ['la profe Acosta', 'me acoste tarde', 'acostumbro ir', 'me acosejan', 'clases amenas', 'me fue mal trato de recuperar', 'biologia', 'viole el reglamento', 'violo una norma'])
+    assert.match(temasDe(`${f} y falte al parcial`).join(), /inasistencia/, f);
+});
+
+test('"se considera aprobado" pregunta por la escala', () => {
+  for (const p of ['con cuanto se considera aprobado', 'con que nota se considera aprobada una materia', 'que porcentaje se considera aprobado']) assert.match(temasDe(p).join(), /rendimiento mínimo/, p);
+});
+
 test('lo que hace otro no es lo que pregunta la persona', () => {
   for (const p of ['anotaron mal mi asistencia', 'me anotaron ausente en el lab', 'no me anotaron en la lista del laboratorio', 'la profe anota mal la asistencia', 'el profe me anoto ausente', 'no anotaron mi nota en la planilla', 'el profe no anoto mi nota', 'mi hermana es alumna matriculada', 'agregaron otra materia al plan'])
     assert.doesNotMatch(temasDe(p).join(), /matriculación|agregar materias/, p);
@@ -359,6 +375,8 @@ test('preguntas de estudiantes por tema: casi todas dan el suyo, y las ajenas no
 test('una palabra repetida muchas veces no traba la pantalla', () => {
   const t = performance.now();
   for (const w of ['apela', 'reclama', 'reclame', 'anotame', 'recuperar']) temasDe(`${w} `.repeat(80).slice(0, 500));
+  // Lo delicado se mira en cada pregunta, con las palabras repetidas o en una sola muy larga.
+  for (const w of ['acos', 'mal trat', 'mal trato de ', 'viola ', 'violo la la ', 'amenas ', 'discrimi', 'aabbzzc']) temasDe(w.repeat(500).slice(0, 500));
   assert.ok(performance.now() - t < 500);
 });
 

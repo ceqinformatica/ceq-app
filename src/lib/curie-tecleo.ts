@@ -161,8 +161,15 @@ const APLAZO = senal(verbo('aplaz', 'os'), 'aplace[sn]?', 'boch(?:o|an|ar|aron|e
 /** "Anoto mal la asistencia" es del profe. */
 const ANOTAR = `${propio('anot')}(?! mal )(?! (?:\\w+ )*(?:ausente|asistencia|planilla|acta) )(?! (?:mis?|las?) notas? )|inscrib(?:o|i|is|as|imos|amos|ire|iria|(?:ir|iendo|i)${CON_PRONOMBRE}|ir)|inscripcion(?:es)?`;
 const MATRICULAR = `(?!matriculas )${propio('matricul')}|matriculacion`, HOMOLOGAR = verbo('homolog');
-/** Lo que le hicieron a la persona no es un trámite: no se le suma ningún tema ni se le dice que "está en los reglamentos". */
-const DELICADO = senal(verbo('acos|hostig|abus|manose|maltrat|discrimin|amenaz', 'os|ador(?:a|es|as)?|amientos?|iv[oa]s?|atori[oa]s?'), 'amenace[sn]?', 'violencias?', verbo('violent', 'os|amente'));
+/**
+ * Lo que le hicieron a la persona no es un trámite: no se le suma ningún tema ni se le dice que "está en los reglamentos".
+ * Acá un error de tecleo no tiene perdón, así que van las raíces enteras y se comparan como suenan (`comoSuena`): "acosso",
+ * "discriminasion", "avuso". Quedan afuera "Acosta", "acostumbro", "acosejan" (aconsejan) y "clases amenas".
+ */
+const DELICADO = senal('acos(?!t|ej)\\w*', 'abus\\w*', 'h?ostig\\w*', 'maltrat\\w*', 'mal(?:os)? trat\\w*(?! de \\w+r )', 'd[ei]s?crimi\\w*', 'amena?s\\w+', 'manos[ei]\\w*', 'biolen[st]\\w*',
+  // "Violar el reglamento" sí es una pregunta de reglamento.
+  'biol(?:o|ar(?:on|me|l[ao]s?)?|ad[ao]s?|ador(?:es)?|asion(?:es)?)(?! (?:(?:el|la|los|las|un|una|del?|algun|alguna) )+(?:reglament|norma|regla|articulo))');
+const comoSuena = (p: string) => p.replace(/z|c(?=[ei])/g, 's').replace(/v/g, 'b').replace(/([a-z])\1+/g, '$1');
 /** "¿Cómo reclamo?" es por un examen, salvo que diga que reclama otra cosa: "por la limpieza", "la beca", "que la cantina…". */
 const RECLAMAR = verbo('reclam|impugn|apel', 'os');
 const ANTES_DEL_OBJETO = 'por|de|del|contra|sobre|al|a|el|la|los|las|lo|mis?|un|una|unos|unas|su|este|esta|ese|esa';
@@ -197,7 +204,7 @@ const TEMAS: Tema[] = [
   { si: [APLAZO, / (cuantos|cuantas|limite|maximo|tres|3|tercera|tercer|veces|varias|muchas|todos|recursar) /], dice: 'reprobado tres veces la misma asignatura' },
   { si: [/ (cuantas veces|cuantas oportunidades|cuantas chances|cuantos intentos) /, FINAL], no: PARCIAL, dice: 'reprobado, misma asignatura, convocatorias de exámenes finales' },
   { si: [/ (llamados?|convocatorias?|fechas|oportunidades|turnos|mesas) /, / (cuantos|cuantas|hay) /], no: PARCIAL, dice: 'convocatorias de exámenes finales, tribunales examinadores' },
-  { si: [senal(APROBAR, 'escala|equivale|porcentaje|minimo|minima'), / (nota|cuanto|porcentaje|escala|[1-5]) /], no: / (firma|firmo|firmar|recu\w*|asistencia|clases) /, dice: 'rendimiento mínimo ponderado, escala de calificaciones finales' },
+  { si: [senal(APROBAR, 'considera[ns]? aprobad[oa]s?', 'escala|equivale|porcentaje|minimo|minima'), / (nota|cuanto|porcentaje|escala|[1-5]) /], no: / (firma|firmo|firmar|recu\w*|asistencia|clases) /, dice: 'rendimiento mínimo ponderado, escala de calificaciones finales' },
   { si: [/ que (nota|calificacion) (es|seria|corresponde|saco) | (nota|calificacion) (es|seria) /, / \d{2} /], dice: 'escala de calificaciones finales, rendimiento mínimo ponderado' },
   { si: [/ (?:recupero|recuperar|reponer|recuper\w+ (?:(?:un|el|mi|los|mis|ese|este|solo|primer|segundo|tercer|ultimo|\d) )*parcial(?:es)?) /, / parcial(?:es)? /], no: / (?:recu|recuperatorios?|recuperacion) | (?:recuper\w+|reponer) (?:(?:la|las|una|unas|mi|mis|de|dos|tres|\d+) )*(?:clases?|horas?) /, dice: 'examen de regularización, inasistencia a evaluación parcial teórica' },
   { si: [/ (calcula|calculo|calculan|saca|vale|valen|pesa|pesan|promedia|influyen?) /, / (nota|notas|calificacion) /], dice: 'calificación final, ponderación, promedio general y examen final' },
@@ -241,7 +248,7 @@ const TEMAS: Tema[] = [
 /** Qué temas toca una pregunta, para las pruebas. */
 export const temasDe = (pregunta: string): string[] => {
   const p = ` ${sinTildes(pregunta).replace(/[^a-z0-9]+/g, ' ').trim()} `;
-  if (DELICADO.test(p)) return [];
+  if (DELICADO.test(comoSuena(p))) return [];
   return [...new Set(TEMAS.filter((t) => t.si.every((r) => r.test(p)) && !t.no?.test(p)).map((t) => t.dice))];
 };
 
