@@ -237,6 +237,7 @@ test('si arranca con "no encontré", se queda lo que sirve aunque use otras pala
     ['como reclamo', 'No se encontró información en los textos cargados. La solicitud de revisión se presenta en Mesa de Entradas [2].'],
     ['cuando son los finales', 'No encontré las fechas en los textos cargados. Hay tres convocatorias de examen por semestre [1].'],
     ['cuantas materias por semestre', 'El reglamento no menciona un máximo. Las asignaturas se cursan según las correlatividades [1].'],
+    ['cuantas faltas puedo tener', 'El reglamento no menciona un número fijo de ausencias [1]. La asistencia mínima es del 60% [2].'],
     ['como pido el diploma', 'No se menciona en los textos cargados. El título de grado se tramita al egresar [1].'],
   ];
   const ajena: [string, string][] = [
@@ -275,4 +276,24 @@ test('leerRespuesta usa la consulta: conserva lo que contesta y tira lo ajeno co
   const con = leerRespuesta(cruda(sirve), consulta), sin = leerRespuesta(cruda(sirve));
   assert.ok(con?.estado === 'ok' && con.respuesta === sirve && con.fuentes.length === 1);
   assert.ok(sin?.estado === 'ok' && sin.respuesta !== sirve && sin.fuentes.length === 0, 'sin la consulta no hay con qué comparar');
+});
+
+test('una forma del verbo que no se corrige conserva su tema', () => {
+  const casos: [string, RegExp][] = [
+    ['si te reproban muchas veces', /reprobado tres veces/], ['si reprobas tres veces', /reprobado tres veces/], ['si aplazas tres veces', /reprobado tres veces/],
+    ['que nota para aproba', /escala de calificaciones/], ['anotame al final', /inscripción a exámenes/], ['ya me inscribis al final', /inscripción a exámenes/],
+    ['como homologame una materia', /homologación/], ['justificame una falta a clases', /formulario de justificación/], ['agregate otra materia', /agregar materias/],
+  ];
+  for (const [p, tema] of casos) assert.match(temasDe(corregirPregunta(p).texto).join(), tema, p);
+});
+
+test('reclamar a secas es por un examen; si dice por otra cosa, no', () => {
+  for (const p of ['como reclamo', 'cuanto tiempo tengo para reclamar', 'puedo apelar', 'quiero reclamar mi nota', 'puedo reclamar un parcial']) assert.match(temasDe(p).join(), /revisión de exámenes/, p);
+  for (const p of ['como reclamo la beca', 'reclamo el carnet', 'reclamo por el profe', 'reclamo por la limpieza', 'reclamo por un cobro de mas']) assert.doesNotMatch(temasDe(p).join(), /revisión de exámenes/, p);
+  // Lo que le hicieron a la persona no lleva ningún tema, tampoco si nombra un examen.
+  for (const p of ['como reclamo por acoso', 'reclamo por acoso en el examen', 'mi profe me acosa y me puso mala nota', 'me discriminan en el final', 'soy gay y un profe me discrimina', 'sufri maltrato en un parcial']) {
+    assert.deepEqual(corregirPregunta(p), { texto: p, cambio: false }, p);
+    assert.deepEqual(temasDe(p), [], p);
+    assert.equal(sinRespuesta(p, 'general'), 'general', p);
+  }
 });
