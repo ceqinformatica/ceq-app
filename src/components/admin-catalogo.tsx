@@ -16,7 +16,7 @@ export function FormRegla({ f, onCambio, conLab }: { f: FormularioRegla; onCambi
         <>
           <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Cómo cuenta el laboratorio</Text>
           <Segmentado
-            opciones={[{ valor: 'separado', texto: 'Aparte' }, { valor: 'combinado', texto: 'En una sola nota' }]}
+            opciones={[{ valor: 'separado', texto: 'Aparte' }, { valor: 'combinado', texto: 'Junto con la teoría' }]}
             valor={f.modo}
             onCambio={(modo) => onCambio({ ...f, modo })}
             estilo={{ marginBottom: espacio.m }}
@@ -25,7 +25,7 @@ export function FormRegla({ f, onCambio, conLab }: { f: FormularioRegla; onCambi
             {f.modo === 'separado' ? (
               <Campo key="minimoLab" etiqueta="Laboratorio mínimo (%)" value={f.minimoLab} onChangeText={c('minimoLab')} keyboardType="decimal-pad" estilo={{ flex: 1 }} />
             ) : (
-              <Campo key="pesoLab" etiqueta="Peso del lab. en la nota (%)" value={f.pesoLab} onChangeText={c('pesoLab')} keyboardType="decimal-pad" estilo={{ flex: 1 }} />
+              <Campo key="pesoLab" etiqueta="Peso del lab. en el total (%)" value={f.pesoLab} onChangeText={c('pesoLab')} keyboardType="decimal-pad" estilo={{ flex: 1 }} />
             )}
             <Campo etiqueta="Asistencia al lab. (%)" value={f.minimoAsistenciaLab} onChangeText={c('minimoAsistenciaLab')} keyboardType="decimal-pad" estilo={{ flex: 1 }} />
           </View>
@@ -38,7 +38,7 @@ export function FormRegla({ f, onCambio, conLab }: { f: FormularioRegla; onCambi
           />
         </>
       )}
-      <Campo etiqueta="Nota (opcional)" value={f.notas} onChangeText={c('notas')} multiline placeholder="Por ejemplo: la cátedra pidió otro cálculo." />
+      <Campo etiqueta="Aclaración (opcional)" value={f.notas} onChangeText={c('notas')} multiline placeholder="Por ejemplo: la cátedra pidió otro cálculo." />
     </View>
   );
 }

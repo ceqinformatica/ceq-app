@@ -19,6 +19,7 @@ import { Grilla, useDisposicion } from '../../components/disposicion';
 import { EnlaceGlosario } from '../../components/Glosario';
 import { abrirPantalla } from '../../components/Transformacion';
 import { Nombre } from '../../components/toque';
+import { Despliega } from '../../components/cambio';
 
 async function cargar(planId: string, carreraId?: string | null) {
   if (!planId) return { actuales: [], anteriores: [] };
@@ -87,7 +88,7 @@ export default function Parciales() {
           <Boton compacto icono="calculator-outline" variante="suave" texto="Calcular" estilo={{flex:1}} onPress={()=>abrirPantalla('/calculadora-firma')}/>
           <Boton compacto icono={verReglas?'chevron-up':'book-outline'} variante="suave" texto="Requisitos" estilo={{flex:1}} onPress={()=>setVerReglas(v=>!v)}/>
         </View>
-        {verReglas && <Requisitos/>}
+        <Despliega abierto={verReglas}>{verReglas && <Requisitos/>}</Despliega>
         {cargando && !datos ? (
           <Tarjeta><Cargando /></Tarjeta>
         ) : error && !datos ? (
@@ -257,7 +258,7 @@ function estadoFicha(a: { firmada: boolean; firmaOk: boolean; semaforo: keyof ty
   return { titulo: 'Vas bien', detalle: a.resumen, color: colores.marino, circulo: fondos.marino, fondo: fondos.tarjeta, icono: 'checkmark-circle' };
 }
 
-function Medidor({ titulo, valor, minimo, marca, vacio = 'Sin nota' }: { titulo: string; valor: number | null; minimo: number; marca?: number; vacio?: string }) {
+function Medidor({ titulo, valor, minimo, marca, vacio = 'Sin cargar' }: { titulo: string; valor: number | null; minimo: number; marca?: number; vacio?: string }) {
   const ok = valor != null && valor >= minimo;
   const color = valor == null ? colores.linea : ok ? colores.marino : colores.alerta;
   return (

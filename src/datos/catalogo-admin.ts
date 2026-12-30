@@ -236,7 +236,7 @@ export async function estudiantesConMateria(materiaId: string): Promise<number> 
 /** Si algún estudiante la tiene cargada no se borra (se perdería lo que cargó). */
 export async function borrarMateria(miCuenta: Cuenta, id: string): Promise<void> {
   const n = await estudiantesConMateria(id);
-  if (n > 0) throw new Error(`${n} ${n === 1 ? 'estudiante la tiene' : 'estudiantes la tienen'} cargada: si borrás la materia pierden sus notas. Cambiale el nombre o el nivel en vez de borrarla.`);
+  if (n > 0) throw new Error(`${n} ${n === 1 ? 'estudiante la tiene' : 'estudiantes la tienen'} cargada: si borrás la materia pierden sus parciales y sus notas. Cambiale el nombre o el nivel en vez de borrarla.`);
   if (MODO_DEMO) {
     db.materias = db.materias.filter((m) => m.id !== id);
     db.prerrequisitos = db.prerrequisitos.filter((p) => p.materia_id !== id && p.requiere_id !== id);

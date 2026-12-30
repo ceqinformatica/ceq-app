@@ -1,8 +1,8 @@
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, Platform, type StyleProp, type ViewStyle } from 'react-native';
-import { DURACION_LLEGAR, DURACION_RECOGER } from '../lib/transformacion';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { DURACION_DESPLEGAR, DURACION_LLEGAR, DURACION_RECOGER } from '../lib/transformacion';
 import { espacio } from '../tema';
-import { Fuera, movimientoReducido } from './movimiento';
+import { Fuera, movimientoReducido, useVieneConLaPantalla } from './movimiento';
 
 /**
  * Lo que cambia dentro de una pantalla al tocar un selector (Materias / Diagrama, un nivel, un
@@ -67,4 +67,65 @@ export function Cambia({ clave, estilo, justo, children }: { clave: string | num
   const antes = useRef(children);
   if (clave === visto) antes.current = children;
   return <Recogible recogido={recogido} estilo={estilo} justo={justo}>{clave === visto ? children : antes.current}</Recogible>;
+}
+
+/**
+ * Lo que se abre y se cierra dentro de una pantalla (los requisitos, una fila que se despliega, un
+ * mensaje): crece hasta su alto y lo de abajo lo acompaña; al cerrarse, al revés. Si se toca en el
+ * medio, sigue desde donde iba. Quieto no deja nada: ni un alto fijo ni una medida.
+ */
+export function Despliega({ abierto, estilo, montado, alMontar, children }: {
+  abierto: boolean; estilo?: StyleProp<ViewStyle>;
+  /** Cerrado se esconde pero no se desmonta: lo que estaba a medio cargar sigue ahí. */
+  montado?: boolean;
+  /** Si aparece cuando la pantalla ya estaba, también se despliega (un mensaje). */
+  alMontar?: boolean;
+  children: ReactNode;
+}) {
+  const viene = useVieneConLaPantalla();
+  const [fase, setFase] = useState<'cerrado' | 'moviendo' | 'abierto'>(!abierto || (alMontar && !viene && !movimientoReducido()) ? 'cerrado' : 'abierto');
+  const paso = useRef(new Animated.Value(fase === 'abierto' ? 1 : 0)).current;
+  const alto = useRef(new Animated.Value(0)).current;
+  const estado = useRef({ abierto: false, listo: false, espera: false }).current;
+  const correr = useCallback((hasta: 0 | 1) => {
+    // El alto no puede ir por el hilo nativo: por eso es corto y se mide una sola vez.
+    Animated.timing(paso, { toValue: hasta, duration: DURACION_DESPLEGAR, easing: Easing.out(Easing.cubic), useNativeDriver: false })
+      .start(({ finished }) => { if (finished) setFase(hasta ? 'abierto' : 'cerrado'); });
+  }, [paso]);
+  useLayoutEffect(() => {
+    if (abierto === estado.abierto && estado.listo) return;
+    const primera = !estado.listo;
+    estado.abierto = abierto;
+    estado.listo = true;
+    if (primera && (!abierto || fase === 'abierto')) return;
+    if (movimientoReducido()) { paso.setValue(abierto ? 1 : 0); setFase(abierto ? 'abierto' : 'cerrado'); return; }
+    // Al abrirse arranca cuando se sabe cuánto mide (onLayout).
+    estado.espera = fase === 'cerrado';
+    if (fase === 'cerrado') { setFase('moviendo'); return; }
+    if (fase === 'abierto') setFase('moviendo');
+    correr(abierto ? 1 : 0);
+  }, [abierto, fase, estado, paso, correr]);
+  const medir = useCallback((ev: LayoutChangeEvent) => {
+    const h = ev.nativeEvent.layout.height;
+    if (h <= 0) return;
+    alto.setValue(h);
+    if (estado.espera) { estado.espera = false; correr(1); }
+  }, [alto, estado, correr]);
+  const antes = useRef(children);
+  if (abierto) antes.current = children;
+  if (fase === 'cerrado' && !montado) return null;
+  const moviendo = fase === 'moviendo';
+  return (
+    <Animated.View
+      pointerEvents={abierto ? 'box-none' : 'none'}
+      style={fase === 'cerrado' ? { display: 'none' } : moviendo ? { height: Animated.multiply(paso, alto), opacity: paso, overflow: 'hidden' } : null}
+    >
+      <View
+        style={[estilo, moviendo ? { position: 'absolute', top: 0, left: 0, right: 0 } : null]}
+        onLayout={medir}
+      >
+        {abierto ? children : antes.current}
+      </View>
+    </Animated.View>
+  );
 }

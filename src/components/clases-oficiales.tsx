@@ -16,6 +16,7 @@ import { colores, espacio, fuentes } from '../tema';
 import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from './aviso-permiso';
 import { Boton, BotonIcono, Chip, Fila, Hoja, Mensaje, s, Tarjeta } from './ui';
 import { useCuenta } from './useCuenta';
+import { Despliega } from './cambio';
 
 /**
  * Tarjeta de la agenda con el horario oficial de tu carrera. Si el CEQ ya
@@ -274,7 +275,7 @@ function HojaCargarClases({ visible, clases, datos, recordatoriosApagados, onPer
                   </View>
                   <Text style={[s.filaDetalle, { color: colores.marino, fontFamily: fuentes.semibold }]}>{eligiendoAviso ? 'Listo' : 'Cambiar'}</Text>
                 </Pressable>
-                {eligiendoAviso && <OpcionesAviso de={m.nombre} valor={aviso} onCambio={(v) => setAvisos((a) => conAvisoDeMateria(a, m.materiaId, v))} />}
+                <Despliega abierto={eligiendoAviso}>{eligiendoAviso && <OpcionesAviso de={m.nombre} valor={aviso} onCambio={(v) => setAvisos((a) => conAvisoDeMateria(a, m.materiaId, v))} />}</Despliega>
               </>
             ) : null}
           </Tarjeta>

@@ -23,7 +23,7 @@ import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { useCuenta } from '../../components/useCuenta';
 import { abrirPantalla } from '../../components/Transformacion';
-import { Cambia, Recogible, useCambio } from '../../components/cambio';
+import { Cambia, Recogible, useCambio, Despliega } from '../../components/cambio';
 
 type Filtro = 'todas' | 'disponibles' | 'cursando' | 'firmadas' | 'aprobadas' | 'optativas';
 const FILTROS: { valor: Filtro; texto: string }[] = [
@@ -335,15 +335,15 @@ export default function Carrera() {
                 <Boton texto="Importar EALU" compacto variante="suave" icono="download-outline" estilo={{flex:1}} onPress={()=>abrirPantalla('/extracto')}/>
                 <Boton texto={gestion?'Listo':'Gestionar'} compacto variante="suave" icono="options-outline" estilo={{flex:1}} onPress={()=>setGestion(v=>!v)}/>
               </View>
-              {gestion && <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop:8 }}>
+              <Despliega abierto={gestion}>{gestion && <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop:8 }}>
                 <Fila icono="book-outline" titulo="Marcar las que curso" onPress={empezarSeleccion} ultima />
-              </Tarjeta>}
+              </Tarjeta>}</Despliega>
               <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
               <Text ref={refMaterias} style={est.misMaterias} accessibilityRole="header">Mis materias</Text>
               <Pressable accessibilityRole="button" onPress={()=>{if(buscar){setBusqueda('');setFiltro('todas')}setBuscar(v=>!v)}} style={{flexDirection:'row',gap:6,paddingVertical:12,alignItems:'center'}}>
                 <Ionicons name={buscar?'close':'search'} size={18} color={colores.marino}/><Text style={{fontFamily:fuentes.semibold,color:colores.marino}}>{buscar?'Limpiar':'Buscar'}</Text>
               </Pressable></View>
-              {buscar && <><Campo
+              <Despliega abierto={buscar}>{buscar && <><Campo
                 etiqueta="Buscar materia"
                 placeholder="Nombre de la materia"
                 value={busqueda}
@@ -356,7 +356,7 @@ export default function Carrera() {
                 {FILTROS.map((f) => (
                   <Chip key={f.valor} texto={f.texto} elegido={filtro === f.valor} onPress={() => setFiltro(f.valor)} />
                 ))}
-              </View></>}
+              </View></>}</Despliega>
             </>
           )}
           {error && !sinConexion && <Mensaje texto={error} />}

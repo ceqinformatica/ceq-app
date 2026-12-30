@@ -70,6 +70,6 @@ export function lecturaDeFirma(p: {
 
 /** El resumen en una línea corrida, para las listas. */
 export const lecturaEnTexto = (l: LecturaFirma): string =>
-  l.llega && l.asistenciaSupuesta ? 'Tus notas alcanzan. Damos por cumplida la asistencia mínima.'
+  l.llega && l.asistenciaSupuesta ? 'Tus parciales alcanzan. Damos por cumplida la asistencia mínima.'
     : l.llega ? 'Hoy cumplís todo lo que pide la firma. Cuando termine, registrala en la materia.'
     : [l.resumen.titulo, l.resumen.detalle].filter((x): x is string => !!x).map((x) => (/[.!?]$/.test(x) ? x : `${x}.`)).join(' ');

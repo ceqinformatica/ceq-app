@@ -4,6 +4,7 @@ import { Image, ScrollView, Text, View, type ScrollViewInstance } from 'react-na
 import type { Zona } from '../lib/ocr/documento';
 import { colores, espacio, fondos, radio } from '../tema';
 import { Boton } from './ui';
+import { Despliega } from './cambio';
 
 /** Página leída con OCR, con su copia chica para mostrar recortes. */
 export interface PaginaVista {
@@ -70,7 +71,7 @@ export function RecorteOcr({ paginas, zona, titulo = 'Así está en el PDF' }: {
       {ancho > 0 && (
         <Boton texto={entera ? 'Ocultar la página' : `Ver la página ${zona.pagina + 1} entera`} icono={entera ? 'contract-outline' : 'expand-outline'} variante="suave" compacto onPress={() => setEntera((v) => !v)} expandido={entera} estilo={{ marginTop: espacio.xs, alignSelf: 'flex-start' }} />
       )}
-      {entera && ancho > 0 && <PaginaEntera pagina={pagina} zona={zona} escala={k} alto={Math.min(460, pagina.alto * k)} />}
+      <Despliega abierto={entera && ancho > 0}>{entera && ancho > 0 && <PaginaEntera pagina={pagina} zona={zona} escala={k} alto={Math.min(460, pagina.alto * k)} />}</Despliega>
     </View>
   );
 }

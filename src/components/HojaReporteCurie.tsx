@@ -77,7 +77,7 @@ export function HojaReporteCurie({ visible, pregunta, respuesta, onCerrar, onEnv
           <Campo
             etiqueta="Comentario (opcional)" value={comentario} onChangeText={setComentario} multiline maxLength={MAX_COMENTARIO_REPORTE}
             placeholder="Contanos qué está mal" editable={!enviando}
-            ayuda={respuesta == null ? 'Esta respuesta usó tus materias o tus notas, así que no se manda. Contanos qué estuvo mal, sin escribir tus notas.' : undefined}
+            ayuda={respuesta == null ? 'Esta respuesta usó tus materias, tus parciales o tus notas, así que no se manda. Contanos qué estuvo mal, sin escribir cuánto sacaste.' : undefined}
           />
           {aLaVista.length > 0 && (
             <>

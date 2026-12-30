@@ -64,7 +64,7 @@ export function Entrando({ children, durante = DURACION_PANTALLA + 100 }: { chil
 }
 
 /** true si lo que se está montando viene con algo que ya se mueve. Se decide una vez, al montarse. */
-function useVieneConLaPantalla() {
+export function useVieneConLaPantalla() {
   const llegada = useContext(Llegada);
   const [viene] = useState(() => !llegada.lista);
   return viene;

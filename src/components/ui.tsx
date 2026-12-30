@@ -22,7 +22,7 @@ import { ConNombre, EnVentana, useToque } from './toque';
 import { abrirPantalla, CuerpoQueSube, Llega, TituloQueLlega } from './Transformacion';
 import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
-import { Cambia } from './cambio';
+import { Cambia, Despliega } from './cambio';
 
 /**
  * Deja lugar al teclado para que no tape lo que se escribe.
@@ -754,12 +754,18 @@ export function Contador({ valor, onCambio, min = 0, max = 999, etiqueta, deshab
  * se distingue sin pintar todo de rojo. `forma="linea"` es la versión sin
  * ficha, centrada, para debajo del teclado del PIN.
  */
-export function Mensaje({ texto: t, tipo = 'error', titulo, forma = 'tarjeta' }: {
+type PropsMensaje = {
   texto: string | null;
   tipo?: 'error' | 'info' | 'exito';
   titulo?: string;
   forma?: 'tarjeta' | 'linea';
-}) {
+};
+/** Si sale con la pantalla ya a la vista, se abre lugar de a poco: lo de abajo no salta. */
+export function Mensaje(props: PropsMensaje) {
+  return <Despliega abierto={!!props.texto} alMontar><CuerpoMensaje {...props} /></Despliega>;
+}
+
+function CuerpoMensaje({ texto: t, tipo = 'error', titulo, forma = 'tarjeta' }: PropsMensaje) {
   if (!t) return null;
   const estilos = {
     error: { color: colores.rojo, fondo: fondos.rojoFondo, icono: 'alert-circle' as NombreIcono },
@@ -796,14 +802,13 @@ export function Mensaje({ texto: t, tipo = 'error', titulo, forma = 'tarjeta' }:
 
 /** Aviso de que no hay internet y se ve lo último guardado. */
 export function AvisoSinConexion({ texto: t }: { texto: string | null | undefined }) {
-  if (!t) return null;
   return (
-    <Aparecer distancia={6}>
+    <Despliega abierto={!!t} alMontar>
       <View style={[s.mensaje, { backgroundColor: fondos.tarjeta, marginTop: 0, marginBottom: espacio.m }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
         <Ionicons name="cloud-offline-outline" size={18} color={colores.marino} />
         <Text style={[s.mensajeTexto, { flex: 1, color: colores.marino }]}>{t}</Text>
       </View>
-    </Aparecer>
+    </Despliega>
   );
 }
 

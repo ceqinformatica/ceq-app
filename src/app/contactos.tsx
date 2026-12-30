@@ -10,7 +10,7 @@ import {
 import { espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { volverA } from '../components/Transformacion';
-import { Cambia } from '../components/cambio';
+import { Cambia, Despliega } from '../components/cambio';
 
 const volver = () => volverA('/ceq');
 
@@ -97,13 +97,13 @@ export default function Contactos() {
                         onPress={() => setAbiertas((a) => ({ ...a, [clave]: !abierta }))}
                         ultima={ultimaArea && !abierta}
                       />
-                      {abierta && (
+                      <Despliega abierto={abierta}>{abierta && (
                         <View style={{ paddingLeft: espacio.l }}>
                           {area.contactos.map((c, i) => (
                             <Fila key={`${c.nombre}-${i}`} icono="person-outline" titulo={c.nombre} detalle={c.cargo || undefined} onPress={() => ver(c)} ultima={ultimaArea && i === area.contactos.length - 1} />
                           ))}
                         </View>
-                      )}
+                      )}</Despliega>
                     </Fragment>
                   );
                 })}

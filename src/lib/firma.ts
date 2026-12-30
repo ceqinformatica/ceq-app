@@ -403,10 +403,10 @@ export function avisoFirmaSinRespaldo<E extends { componente: string; rendida: b
 export function textoFirmaSinRespaldo(parcialesPendientes: number, faltaLaboratorio: boolean, bloqueo = false): string | null {
   const partes: string[] = [];
   if (parcialesPendientes > 0) partes.push(parcialesPendientes === 1 ? 'un parcial' : `${parcialesPendientes} parciales`);
-  if (faltaLaboratorio) partes.push('la nota del laboratorio');
+  if (faltaLaboratorio) partes.push('el laboratorio');
   if (!partes.length) return null;
-  if (bloqueo) return `Todavía no podés marcarla como firmada: tus notas no lo respaldan. Falta cargar ${partes.join(' y ')}. Cargalas y probá de nuevo.`;
-  return `La marcaste como firmada, pero tus notas todavía no lo respaldan: falta cargar ${partes.join(' y ')}. Mientras tanto figura como cursando. Cuando cargues lo que falta, vuelve a figurar como firmada.`;
+  if (bloqueo) return `Todavía no podés marcarla como firmada: tus parciales no lo respaldan. Falta cargar ${partes.join(' y ')}. Cargá eso y probá de nuevo.`;
+  return `La marcaste como firmada, pero tus parciales todavía no lo respaldan: falta cargar ${partes.join(' y ')}. Mientras tanto figura como cursando. Cuando cargues lo que falta, vuelve a figurar como firmada.`;
 }
 
 export type RequisitoFirma = 'teoria' | 'laboratorio' | 'asistencia' | 'asistenciaLab';

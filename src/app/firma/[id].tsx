@@ -102,7 +102,7 @@ export default function Parciales() {
   // Firmada a mano (o importada) con parciales todavía sin cargar: se avisa en vez de mostrar una firma sin respaldo.
   const avisoSinRespaldo = datos.avisoFirmaSinRespaldo;
   const resumenEstado = yaFirmada
-    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || avisoSinRespaldo || !datos.evaluacionesDb.some((e) => e.rendida) ? '' : 'Con las notas cargadas no llegás al mínimo, pero tu firma figura guardada. Si alguna nota está mal, corregila. '}Falta el final.`
+    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || avisoSinRespaldo || !datos.evaluacionesDb.some((e) => e.rendida) ? '' : 'Con lo que cargaste no llegás al mínimo, pero tu firma figura guardada. Si algún porcentaje está mal, corregilo. '}Falta el final.`
     : lecturaEnTexto(lectura);
   const conLab = tieneLab(datos.evaluacionesDb);
   const combinado = conLab && regla.modoLaboratorio === 'combinado';
@@ -212,7 +212,7 @@ export default function Parciales() {
       <Seccion accion={{ texto: '+ Agregar', onPress: () => { setTipoNuevo(undefined); setEditando('nueva'); } }}>Evaluaciones</Seccion>
       {!yaFirmada && materia.tiene_laboratorio && !conLab && datos.evaluacionesDb.length > 0 && (
         <Tarjeta estilo={{ marginBottom: espacio.m }}>
-          <Text style={s.filaDetalle}>Esta materia tiene laboratorio. Cargá tu nota para que cuente en la firma.</Text>
+          <Text style={s.filaDetalle}>Esta materia tiene laboratorio. Cargá cuánto sacaste para que cuente en la firma.</Text>
           <Boton texto="Agregar mi laboratorio" variante="secundario" compacto icono="flask-outline" onPress={() => { setTipoNuevo('laboratorio'); setEditando('nueva'); }} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
         </Tarjeta>
       )}
@@ -234,7 +234,7 @@ export default function Parciales() {
                 key={e.id}
                 icono={ICONO_TIPO[tipoEvaluacion(e)]}
                 titulo={e.nombre}
-                detalle={esPredefinida(e) ? 'Toda cátedra toma al menos dos parciales. Tocá para cargar tu nota' : esRegularizacion(e) ? (regularizado ? 'Ocupó el lugar del parcial que faltaste' : MOTIVO_REGULARIZACION[datos.regularizacion.motivo ?? 'sin-nota']) : reemplazado ? 'Lo cubre tu regularización' : esRecuperatorio(e) ? (datos.recuperado ? 'Reemplazó tu parcial más bajo' : `No cuenta: hace falta ${ajustes().recuperacionMinimo} % y un promedio teórico de ${ajustes().recuperacionDesde} % a menos de ${regla.minimoTeoria} %`) : e.componente === 'laboratorio' ? `Pesa ${pct(Math.round(1000 / cantLab) / 10)} del laboratorio` : `Pesa ${pct(Math.round(1000 / cantTeoria) / 10)} del teórico`}
+                detalle={esPredefinida(e) ? 'Toda cátedra toma al menos dos parciales. Tocá para cargar cuánto sacaste' : esRegularizacion(e) ? (regularizado ? 'Ocupó el lugar del parcial que faltaste' : MOTIVO_REGULARIZACION[datos.regularizacion.motivo ?? 'sin-nota']) : reemplazado ? 'Lo cubre tu regularización' : esRecuperatorio(e) ? (datos.recuperado ? 'Reemplazó tu parcial más bajo' : `No cuenta: hace falta ${ajustes().recuperacionMinimo} % y un promedio teórico de ${ajustes().recuperacionDesde} % a menos de ${regla.minimoTeoria} %`) : e.componente === 'laboratorio' ? `Pesa ${pct(Math.round(1000 / cantLab) / 10)} del laboratorio` : `Pesa ${pct(Math.round(1000 / cantTeoria) / 10)} del teórico`}
                 derecha={
                   reemplazado ? (
                     <Insignia texto="Regularizado" color={colores.marino} fondo={fondos.grisFondo} />
@@ -252,7 +252,7 @@ export default function Parciales() {
         )}
       </Tarjeta>
       <Tarjeta>
-        {!resultado.teoria.noAplica && <BloqueComponente titulo={combinado ? 'Nota final (teoría + laboratorio)' : 'Teoría'} r={resultado.teoria} yaFirmada={yaFirmada} />}
+        {!resultado.teoria.noAplica && <BloqueComponente titulo={combinado ? 'Teoría y laboratorio juntos' : 'Teoría'} r={resultado.teoria} yaFirmada={yaFirmada} />}
         {resultado.laboratorio && !resultado.teoria.noAplica && <View style={{ height: 1, backgroundColor: fondos.lineaSuave, marginVertical: espacio.m }} />}
         {resultado.laboratorio && <BloqueComponente titulo="Laboratorio" r={resultado.laboratorio} yaFirmada={yaFirmada} />}
         {!combinado && (
@@ -265,10 +265,10 @@ export default function Parciales() {
             <Text style={s.filaDetalle}>
               {promedio == null
                 ? yaFirmada
-                  ? 'Con las notas que cargaste todavía no se puede recalcular. Tu firma sigue como la guardaste.'
+                  ? 'Con lo que cargaste todavía no se puede recalcular. Tu firma sigue como la guardaste.'
                   : resultado.teoria.noAplica
-                    ? `Aparece cuando cargás tu nota de laboratorio y llegás a ${regla.minimoLaboratorio ?? regla.minimoTeoria} %.`
-                    : `Aparece cuando cargás todas las notas y llegás a ${regla.minimoTeoria} % en teoría${resultado.laboratorio ? ` y ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio` : ''}.`
+                    ? `Aparece cuando cargás tu laboratorio y llegás a ${regla.minimoLaboratorio ?? regla.minimoTeoria} %.`
+                    : `Aparece cuando cargás todo lo que rendiste y llegás a ${regla.minimoTeoria} % en teoría${resultado.laboratorio ? ` y ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio` : ''}.`
                 : datos.firmaGuardada != null
                   ? `Firma guardada: ${pct(datos.firmaGuardada)}.`
                   : 'Es el promedio que cuenta para el final.'}

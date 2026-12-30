@@ -35,22 +35,22 @@ test('con laboratorio, cada parte con su mínimo', () => {
   const falta = ver([ev('teoria', 40), ev('teoria', null), ev('laboratorio', 70)], { lab: true });
   assert.equal(falta.titulo, 'Te falta 10 % en teoría para la firma');
   assert.deepEqual(falta.barras.map((b) => [b.nombre, b.vas, b.necesitas]), [['Teoría', 40, 50], ['Laboratorio', 70, 60]]);
-  assert.equal(ver([ev('teoria', 80), ev('teoria', 70)], { lab: true }).titulo, 'Te falta la nota del laboratorio');
+  assert.equal(ver([ev('teoria', 80), ev('teoria', 70)], { lab: true }).titulo, 'Te falta cargar el laboratorio');
   assert.equal(ver([], { lab: true }).detalle, 'Para la firma necesitás 50 % en teoría y 60 % en laboratorio.');
   assert.equal(ver([ev('laboratorio', null)], { lab: true, soloLaboratorio: true }).detalle, 'Para la firma necesitás 60 %.');
 });
 
 test('sin notas, con todo aprobado, sin salida y sin asistencia', () => {
-  assert.equal(ver([ev('teoria', null), ev('teoria', null)]).titulo, 'Todavía no cargaste notas');
+  assert.equal(ver([ev('teoria', null), ev('teoria', null)]).titulo, 'Todavía no cargaste parciales');
   assert.equal(ver([ev('teoria', 60), ev('teoria', 60)]).titulo, 'Ya llegás a la firma');
-  assert.equal(ver([ev('teoria', 60), ev('teoria', null)]).titulo, 'Tus notas van bien para la firma');
-  assert.equal(ver([ev('teoria', 30), ev('teoria', 40)]).titulo, 'Con estas notas todavía no llegás a la firma');
+  assert.equal(ver([ev('teoria', 60), ev('teoria', null)]).titulo, 'Tus parciales van bien para la firma');
+  assert.equal(ver([ev('teoria', 30), ev('teoria', 40)]).titulo, 'Con estos parciales todavía no llegás a la firma');
   assert.equal(ver([ev('teoria', 60), ev('teoria', 60)], { asistencia: { clasesDictadas: 10, clasesAsistidas: 2, clasesTotales: 0 } }).titulo, 'Te falta asistencia para la firma');
 });
 
 test('con el Recu usado no se le pide a la teoría sola un mínimo que ya no tiene', () => {
   const x = ver([ev('teoria', 40), ev('teoria', 42)], { recuperado: true });
-  assert.equal(x.titulo, 'Con estas notas todavía no llegás a la firma');
+  assert.equal(x.titulo, 'Con estos parciales todavía no llegás a la firma');
   assert.deepEqual(x.barras, []);
 });
 
@@ -71,8 +71,8 @@ test('la fecha de un final en la ficha', () => {
 test('con el mínimo asegurado pero una nota sin cargar, dice qué falta para guardarla', () => {
   for (const [notas, o] of [[[80, 80, null], {}], [[100, null], {}], [[80, 80, null], { lab: true }]] as const) {
     const x = ver([...notas.map((n) => ev('teoria', n)), ...('lab' in o ? [ev('laboratorio', 70)] : [])], o);
-    assert.equal(x.titulo, 'Tus notas ya alcanzan para la firma');
-    assert.equal(x.detalle, 'Para guardarla, cargá las notas que faltan.');
+    assert.equal(x.titulo, 'Tus parciales ya alcanzan para la firma');
+    assert.equal(x.detalle, 'Para guardarla, cargá lo que falta.');
   }
   assert.equal(ver([ev('teoria', 80), ev('teoria', 80), ev('teoria', null)], { faltos: 1 }).detalle, 'Para guardarla, cargá tu Regu por el parcial al que faltaste.');
   assert.equal(ver([ev('teoria', 80), ev('teoria', null), ev('teoria', null)], { faltos: 2 }).titulo, 'Con dos ausencias no llegás a la firma');
@@ -183,7 +183,7 @@ test('la lista de Firma dice lo mismo que la ficha: dos ausencias y el Recu por 
   assert.equal(ficha([T(20), T(20), T(50)]).semaforo, 'amarillo');
   assert.equal(ficha([T(20), T(20), T(null)], { opuesto: true }).semaforo, 'rojo');
   const ya = ficha([T(20), T(45)]);
-  assert.deepEqual([ya.semaforo, ya.texto], ['amarillo', 'Con estas notas todavía no llegás a la firma. Podés ir al Recu.']);
+  assert.deepEqual([ya.semaforo, ya.texto], ['amarillo', 'Con estos parciales todavía no llegás a la firma. Podés ir al Recu.']);
 });
 
 const IDEAL: Asis = { clasesDictadas: 10, clasesAsistidas: 10, clasesTotales: 20 };
@@ -194,14 +194,14 @@ test('sin ninguna nota no dice "Vas bien", con o sin asistencia y con o sin labo
   for (const lab of [false, true]) for (const asistencia of [undefined, IDEAL]) for (const asistenciaLab of [undefined, IDEAL]) {
     const x = ficha([T(null), T(null), ...(lab ? [ev('laboratorio', null)] : [])], { lab, asistencia, asistenciaLab });
     assert.equal(x.semaforo, 'sin_datos');
-    assert.match(x.texto, /^Todavía no cargaste notas/);
+    assert.match(x.texto, /^Todavía no cargaste parciales/);
   }
   assert.equal(ficha([T(60), T(null)]).semaforo, 'verde');
   assert.equal(ficha([T(null), T(null)], { asistencia: PASADA }).semaforo, 'rojo');
 });
 
 test('sin la asistencia cargada no afirma que cumple todo', () => {
-  const supuesta = 'Tus notas alcanzan. Damos por cumplida la asistencia mínima.';
+  const supuesta = 'Tus parciales alcanzan. Damos por cumplida la asistencia mínima.';
   assert.equal(ficha([T(70), T(70)]).texto, supuesta);
   assert.match(ficha([T(70), T(70)], { asistencia: IDEAL }).texto, /^Hoy cumplís todo/);
   const lab = [T(70), T(70), ev('laboratorio', 80)];
@@ -212,7 +212,7 @@ test('sin la asistencia cargada no afirma que cumple todo', () => {
 test('con un parcial al que faltó todavía no llega, aunque el mínimo esté asegurado', () => {
   const x = ficha([T(80), T(80), T('falto')]);
   assert.deepEqual([x.llega, x.alcanza, x.semaforo], [false, true, 'verde']);
-  assert.equal(x.texto, 'Tus notas ya alcanzan para la firma. Para guardarla, cargá tu Regu por el parcial al que faltaste.');
+  assert.equal(x.texto, 'Tus parciales ya alcanzan para la firma. Para guardarla, cargá tu Regu por el parcial al que faltaste.');
   assert.equal(ficha([T(80), T(80), T('falto'), T(70, 'Regularización')]).llega, true);
 });
 
@@ -234,7 +234,7 @@ test('recorriendo notas y asistencia: el color, el texto y si llega nunca se con
     const l = ficha([T(a), T(b), T(c), ...(lab === undefined ? [] : [ev('laboratorio', lab)])], { lab: lab !== undefined, opuesto, asistencia });
     const caso = `${a}, ${b}, ${c}, lab ${lab}, opuesto ${opuesto}, asistencia ${asistencia?.clasesAsistidas}: ${l.semaforo}, ${l.texto}`;
     const cargadas = [a, b, c, lab].filter((n) => typeof n === 'number').length;
-    assert.equal(l.llega, /^Hoy cumplís|^Tus notas alcanzan\./.test(l.texto), caso);
+    assert.equal(l.llega, /^Hoy cumplís|^Tus parciales alcanzan\./.test(l.texto), caso);
     if (l.llega) assert.ok(l.semaforo === 'verde' && l.completa, caso);
     if (l.semaforo === 'verde') assert.ok(cargadas > 0, caso);
     if (/^Hoy cumplís/.test(l.texto)) assert.ok(!l.asistenciaSupuesta, caso);

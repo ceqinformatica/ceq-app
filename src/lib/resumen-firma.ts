@@ -58,8 +58,8 @@ function resumenDeNotas(r: ResultadoFirma, p: DatosResumen): ResumenFirma {
   if (faltas.length) return { titulo: 'Con tus faltas ya no llegás a la firma', detalle: `Superaste el límite de faltas a ${faltas.join(' y a ')}.`, barras };
   if (p.alcanza && p.completa) return { titulo: 'Ya llegás a la firma', detalle: null, barras };
   // El mínimo ya está asegurado, pero falta una nota: se dice cuál es el paso, porque el botón de guardar todavía no está.
-  if (p.alcanza) return { titulo: 'Tus notas ya alcanzan para la firma', detalle: faltos ? 'Para guardarla, cargá tu Regu por el parcial al que faltaste.' : 'Para guardarla, cargá las notas que faltan.', barras };
-  if (r.teoria.actual == null && r.laboratorio?.actual == null) return { titulo: 'Todavía no cargaste notas', detalle: minimos, barras: [] };
+  if (p.alcanza) return { titulo: 'Tus parciales ya alcanzan para la firma', detalle: faltos ? 'Para guardarla, cargá tu Regu por el parcial al que faltaste.' : 'Para guardarla, cargá lo que falta.', barras };
+  if (r.teoria.actual == null && r.laboratorio?.actual == null) return { titulo: 'Todavía no cargaste parciales', detalle: minimos, barras: [] };
 
   const debajo = conNota.filter((x) => x.c.actual! < x.c.minimo);
   // Ni con 100 en lo que queda: no se dice "todavía".
@@ -76,7 +76,7 @@ function resumenDeNotas(r: ResultadoFirma, p: DatosResumen): ResumenFirma {
     return { titulo: `Con ${sinSalida.nombre === 'teoría' ? 'tus parciales' : 'tu laboratorio'} ya no llegás a la firma`, detalle: `Ni con ${por(100)} en lo que te queda alcanzás el mínimo.`, barras };
   }
   if (p.recuperado ? p.completa : debajo.some((x) => x.c.imposible || x.c.necesario == null)) {
-    return { titulo: 'Con estas notas todavía no llegás a la firma', detalle: p.quedaElRecu ? 'Podés ir al Recu.' : null, barras };
+    return { titulo: 'Con estos parciales todavía no llegás a la firma', detalle: p.quedaElRecu ? 'Podés ir al Recu.' : null, barras };
   }
   if (debajo.length === 1) {
     const { nombre, c } = debajo[0];
@@ -88,7 +88,7 @@ function resumenDeNotas(r: ResultadoFirma, p: DatosResumen): ResumenFirma {
   }
   if (debajo.length > 1) return { titulo: 'Todavía no llegás a la firma', detalle: null, barras };
   // Las notas alcanzan: lo que falta es otra cosa.
-  if (r.faltaNotaLab) return { titulo: 'Te falta la nota del laboratorio', detalle: r.laboratorio ? `Necesitás ${por(r.laboratorio.minimo)} o más para la firma.` : null, barras };
-  if (!p.completa) return { titulo: 'Tus notas van bien para la firma', detalle: 'Cargá las notas que faltan para poder guardarla.', barras };
-  return { titulo: 'Te falta asistencia para la firma', detalle: 'Tus notas alcanzan, pero la asistencia que pusiste no llega al mínimo.', barras };
+  if (r.faltaNotaLab) return { titulo: 'Te falta cargar el laboratorio', detalle: r.laboratorio ? `Necesitás ${por(r.laboratorio.minimo)} o más para la firma.` : null, barras };
+  if (!p.completa) return { titulo: 'Tus parciales van bien para la firma', detalle: 'Cargá lo que falta para poder guardarla.', barras };
+  return { titulo: 'Te falta asistencia para la firma', detalle: 'Tus parciales alcanzan, pero la asistencia que pusiste no llega al mínimo.', barras };
 }
