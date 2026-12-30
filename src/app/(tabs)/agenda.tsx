@@ -12,6 +12,7 @@ import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
 import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useDisposicion } from '../../components/disposicion';
+import { FilaClase } from '../../components/fila-clase';
 import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
 import { vibrar } from '../../components/movimiento';
 import { useSesion } from '../../context/SesionProvider';
@@ -314,36 +315,20 @@ export default function Agenda() {
                 <EstadoVacio icono="cafe-outline" titulo="Día libre" texto="No tenés clases cargadas este día." />
               </Tarjeta>
             ) : (
-              clasesDelDia.map((h) => {
-                const tono = tonoDe(h.materia_id ?? h.titulo ?? '');
-                const tipo = infoTipoClase(h.tipo_clase);
-                return (
-                  <Pressable key={h.id} onPress={() => setClaseElegida(h)} accessibilityRole="button" accessibilityLabel={`${libre ? 'Este día no hay: ' : ''}${nombreConTipo(nombreClase(h), h.tipo_clase)}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}`} style={({ pressed }) => [est.clase, libre && { opacity: OPACIDAD_LIBRE }, pressed && { opacity: 0.85 }]}>
-                    <View style={est.claseHora}>
-                      <Text style={est.horaInicio}>{hora(h.hora_inicio)}</Text>
-                      <Text style={est.horaFin}>{hora(h.hora_fin)}</Text>
-                    </View>
-                    <View style={[est.claseCuerpo, { borderLeftColor: tono }]}>
-                      <Text style={est.claseNombre} numberOfLines={2}>{nombreClase(h)}</Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espacio.m, rowGap: 4, marginTop: 4 }}>
-                        {tipo ? <Insignia texto={tipo.texto} icono={tipo.icono} /> : null}
-                        {h.aula ? (
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
-                            <Ionicons name="location-outline" size={13} color={colores.textoSuave} />
-                            <Text style={s.filaDetalle} numberOfLines={1}>{h.aula}</Text>
-                          </View>
-                        ) : null}
-                        {h.aviso_minutos != null ? (
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <Ionicons name="notifications-outline" size={13} color={colores.textoSuave} />
-                            <Text style={s.filaDetalle}>{textoAviso(h.aviso_minutos)}</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })
+              <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+                {clasesDelDia.map((h, i) => (
+                  <FilaClase
+                    key={h.id}
+                    nombre={nombreClase(h)}
+                    clase={h}
+                    aviso={h.aviso_minutos != null ? textoAviso(h.aviso_minutos) : null}
+                    antes={libre ? 'Este día no hay: ' : ''}
+                    opacidad={libre ? OPACIDAD_LIBRE : 1}
+                    ultima={i === clasesDelDia.length - 1}
+                    onPress={() => setClaseElegida(h)}
+                  />
+                ))}
+              </Tarjeta>
             )}
             </>
             )}
@@ -1165,12 +1150,6 @@ const est = crearEstilos(() => ({
   diaActivo: { backgroundColor: fondos.marino },
   diaTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
   hoy: { fontFamily: fuentes.bold, fontSize: 9, letterSpacing: 0.8, color: colores.azul, marginTop: 2 },
-  clase: { flexDirection: 'row', gap: espacio.m, marginBottom: espacio.s },
-  claseHora: { width: 55, paddingTop: espacio.l, alignItems: 'flex-end' },
-  horaInicio: { fontFamily: fuentes.bold, fontSize: 17, color: colores.marino },
-  horaFin: { fontFamily: fuentes.regular, fontSize: 12, color: colores.textoSuave, marginTop: 2 },
-  claseCuerpo: { flex: 1, backgroundColor: fondos.superficieBlanca, borderRadius: 19, padding: espacio.l, borderLeftWidth: 4, ...sombras.suave },
-  claseNombre: { fontFamily: fuentes.semibold, fontSize: 15, color: colores.texto },
   evento: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.m, marginBottom: espacio.s, ...sombras.suave },
   eventoFila: { flexDirection: 'row', gap: espacio.m, alignItems: 'center' },
   entregada: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs },
