@@ -749,7 +749,7 @@ export function Proximamente({ titulo, items }: { titulo: string; items: string[
 }
 
 /** Hoja inferior modal, para formularios cortos. */
-export function Hoja({ visible, titulo, onCerrar, children, pie }: { visible: boolean; titulo: string; onCerrar: () => void; children: ReactNode; /** Botón principal fijo abajo: no se corta ni se desplaza con el formulario. */ pie?: ReactNode }) {
+export function Hoja({ visible, titulo, onCerrar, children, pie, paso }: { visible: boolean; titulo: string; onCerrar: () => void; children: ReactNode; /** Botón principal fijo abajo: no se corta ni se desplaza con el formulario. */ pie?: ReactNode; /** Si la misma hoja pasa a mostrar otra cosa, un nombre por paso: cada uno empieza desde arriba. */ paso?: string }) {
   const insets = useSafeAreaInsets();
   // En tablet (sobre todo en horizontal) la hoja es una ventana centrada:
   // pegada abajo y de 600 de ancho dejaba los costados sin oscurecer y,
@@ -806,7 +806,7 @@ export function Hoja({ visible, titulo, onCerrar, children, pie }: { visible: bo
             </Pressable>
           </Animated.View>
           </View>
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={centrada} indicatorStyle={oscuro ? 'white' : 'default'} style={{ flexShrink: 1 }}>
+          <ScrollView key={paso} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={centrada} indicatorStyle={oscuro ? 'white' : 'default'} style={{ flexShrink: 1 }}>
             {mostrado.children}
           </ScrollView>
           {mostrado.pie != null && <View style={{ paddingTop: espacio.m }}>{mostrado.pie}</View>}

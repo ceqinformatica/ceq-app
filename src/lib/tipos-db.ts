@@ -238,6 +238,8 @@ export type TutoriaParaModerar = {
   es_mia: boolean;
   /** Es la propia y no hay nadie más con administración que la pueda revisar. */
   sin_revisor: boolean;
+  /** Publica una persona con administración: no se la puede suspender. */
+  cuenta_admin: boolean;
 }
 /** Un reporte con quién lo hizo. Sin cuenta: la persona la eliminó. Solo para la administración. */
 export type ReporteTutoria = {
@@ -304,6 +306,7 @@ export type Database = {
       mi_veto: { Args: Record<string, never>; Returns: MiVeto[] };
       apelar_veto: { Args: { p_texto: string }; Returns: undefined };
       vetar_cuenta: { Args: { p_usuario: string; p_motivo: string; p_reporte: string }; Returns: undefined };
+      vetar_tutor: { Args: { p_tutoria: string; p_motivo: string }; Returns: undefined };
       vetos_para_panel: { Args: { p_filtro?: string }; Returns: VetoPanel[] };
       resolver_veto: { Args: { p_veto: string; p_levantar: boolean; p_respuesta?: string | null }; Returns: undefined };
       apelaciones_por_revisar: { Args: Record<string, never>; Returns: number };

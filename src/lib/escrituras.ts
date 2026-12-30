@@ -19,6 +19,7 @@ export const RPC_QUE_GUARDAN: ReadonlySet<string> = new Set([
   'reportar_tutoria',
   'resolver_veto',
   'vetar_cuenta',
+  'vetar_tutor',
   'aprobar_solicitud_carnet',
   'borrar_final',
   'borrar_historial_notificaciones',

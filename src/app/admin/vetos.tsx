@@ -8,7 +8,7 @@ import { cargarVetos, resolverVeto, type FiltroVetos } from '../../datos/vetos';
 import { confirmarAccion } from '../../lib/confirmar';
 import { textoError } from '../../lib/errores';
 import { haceCuanto } from '../../lib/hace-cuanto';
-import { esperaRespuesta, MAX_RESPUESTA, nombreVetado, type VetoPanel } from '../../lib/vetos';
+import { diaLargo, esperaRespuesta, MAX_RESPUESTA, nombreVetado, type VetoPanel } from '../../lib/vetos';
 import { colores, espacio, fondos } from '../../tema';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
@@ -33,7 +33,7 @@ export default function VetosAdmin() {
         <EstadoVacio
           icono="ban-outline"
           titulo={error ? 'No pudimos cargar las suspensiones' : 'Nada por acá'}
-          texto={error ?? (filtro === 'activos' ? 'No hay cuentas suspendidas. Se suspende desde Tutorías, tocando a quien hizo un reporte falso.' : 'Todavía no se levantó ninguna suspensión.')}
+          texto={error ?? (filtro === 'activos' ? 'No hay cuentas suspendidas. Se suspende desde Tutorías, en este panel.' : 'Todavía no se levantó ninguna suspensión.')}
           accion={error ? { texto: 'Reintentar', onPress: recargar } : undefined}
         />
       ) : (
@@ -44,7 +44,7 @@ export default function VetosAdmin() {
               {esperaRespuesta(v) ? <Insignia texto="Apeló" color={colores.azul} fondo={fondos.cielo} /> : null}
             </View>
             <Text style={s.filaDetalle} numberOfLines={2}>{v.motivo}</Text>
-            <Text style={s.filaDetalle}>{v.levantado_en ? `Levantado: ${haceCuanto(v.levantado_en).toLowerCase()}` : haceCuanto(v.created_at)}</Text>
+            <Text style={s.filaDetalle}>{!v.levantado_en ? `Hasta el ${diaLargo(v.hasta)}` : v.terminado ? `Terminó el ${diaLargo(v.hasta)}` : `Levantada: ${haceCuanto(v.levantado_en).toLowerCase()}`}</Text>
           </Tarjeta>
         ))
       )}
@@ -81,7 +81,7 @@ function Detalle({ veto: v, onCerrar, onListo }: { veto: VetoPanel; onCerrar: ()
       {v.correo ? <Text style={[s.filaDetalle, { marginBottom: espacio.m }]} selectable>{v.correo}</Text> : null}
       <Text style={s.etiqueta}>Motivo</Text>
       <Text style={s.cuerpo} selectable>{v.motivo}</Text>
-      <Text style={[s.filaDetalle, { marginTop: espacio.xs, marginBottom: espacio.m }]}>Suspendida por {quien(v.vetado_por)} - {haceCuanto(v.created_at)}</Text>
+      <Text style={[s.filaDetalle, { marginTop: espacio.xs, marginBottom: espacio.m }]}>Suspendida por {quien(v.vetado_por)} - {haceCuanto(v.created_at)}{v.terminado ? `. Terminó el ${diaLargo(v.hasta)}` : v.levantado_en ? '' : `. Hasta el ${diaLargo(v.hasta)}`}</Text>
       {v.apelada_en ? (
         <>
           <Text style={s.etiqueta}>Apelación</Text>
@@ -97,7 +97,7 @@ function Detalle({ veto: v, onCerrar, onListo }: { veto: VetoPanel; onCerrar: ()
           <View style={{ height: espacio.m }} />
         </>
       ) : null}
-      {v.levantado_en ? (
+      {v.terminado ? null : v.levantado_en ? (
         <Mensaje tipo="info" texto={`Levantó la suspensión ${quien(v.levantado_por)} - ${haceCuanto(v.levantado_en).toLowerCase()}`} />
       ) : (
         <>

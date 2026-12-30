@@ -10,7 +10,7 @@ import { apelarVeto, cargarMiVeto } from '../datos/vetos';
 import { eliminarCuenta, salir } from '../lib/auth';
 import { textoError } from '../lib/errores';
 import { haceCuanto } from '../lib/hace-cuanto';
-import { CONTACTO_VETO, estadoApelacion, MAX_APELACION, problemaApelacion } from '../lib/vetos';
+import { CONTACTO_VETO, diaLargo, estadoApelacion, MAX_APELACION, problemaApelacion } from '../lib/vetos';
 import { espacio } from '../tema';
 
 /**
@@ -28,7 +28,7 @@ export default function Vetada() {
   const [trabajando, setTrabajando] = useState(false);
   const enCurso = useRef(false);
 
-  // Se levantó el veto: el perfil ya no trae la marca y la app se abre sola.
+  // Se levantó o llegó la fecha: el perfil ya no trae la marca y la app se abre sola.
   const levantado = datos != null && datos.veto == null;
   useEffect(() => {
     if (levantado) void recargarPerfil();
@@ -81,7 +81,7 @@ export default function Vetada() {
   const estado = veto ? estadoApelacion(veto) : null;
 
   return (
-    <Pantalla cabecera={<CabeceraMarca titulo="Tu cuenta está suspendida" sub="Por ahora no podés usar Portal FCQ" compacta sinPerfil />} refrescando={refrescando} onRefrescar={recargar}>
+    <Pantalla cabecera={<CabeceraMarca titulo="Tu cuenta está suspendida" sub={veto ? `Hasta el ${diaLargo(veto.hasta)}. Ese día podés volver a entrar.` : 'Por ahora no podés usar Portal FCQ'} compacta sinPerfil />} refrescando={refrescando} onRefrescar={recargar}>
       <Mensaje texto={aviso?.texto ?? null} tipo={aviso?.tipo} />
       {!veto ? (
         cargando || levantado ? <Cargando /> : <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar el motivo" texto={error ?? undefined} accion={{ texto: 'Reintentar', onPress: recargar }} />
@@ -125,7 +125,7 @@ export default function Vetada() {
         icono={pregunta === 'borrar' ? 'trash-outline' : 'log-out-outline'}
         tono={pregunta === 'borrar' ? 'peligro' : 'normal'}
         titulo={pregunta === 'borrar' ? '¿Eliminar tu cuenta?' : '¿Cerrar sesión?'}
-        detalle={pregunta === 'borrar' ? 'Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer. Si volvés a registrarte con el mismo correo, la suspensión sigue.' : 'Para ver la respuesta del CEQ vas a tener que volver a entrar.'}
+        detalle={pregunta === 'borrar' ? 'Se borran tu perfil, tus materias, notas, finales y agenda. No se puede deshacer. Si volvés a registrarte con el mismo correo, la suspensión sigue hasta la misma fecha.' : 'Para ver la respuesta del CEQ vas a tener que volver a entrar.'}
         textoBoton={pregunta === 'borrar' ? 'Eliminar' : 'Cerrar sesión'}
         cargando={trabajando}
         onCancelar={() => setPregunta(null)}

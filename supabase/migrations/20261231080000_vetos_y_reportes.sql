@@ -13,14 +13,16 @@ end $control$;
 -- Reportes falsos, veto de cuentas y apelación (pedido de Josie, 30/12/2026).
 --  * El CEQ ve en el panel quién hizo cada reporte y cuántos de los suyos se desestimaron.
 --  * Una persona de la administración puede vetar una cuenta (nunca es automático), con motivo. Queda quién y cuándo.
---    No se puede vetar a un admin ni a uno mismo. El veto se puede levantar.
+--    Se veta a quien hizo un reporte falso o a quien publicó una tutoría. No se puede vetar a un admin ni a uno mismo.
+--  * El veto dura un semestre (ver fin_de_suspension) y termina solo ese día: es_vetado() mira la fecha, así que no
+--    depende de la app ni de una tarea programada. El CEQ lo puede levantar antes.
 --  * La persona vetada solo puede: leer su perfil y su veto, apelar una vez, cerrar sesión y eliminar su cuenta.
 --    Se cumple en la base, no solo en la pantalla: cada tabla lleva una política restrictiva (lecturas y cambios
 --    directos) y un disparador (los cambios que hacen las funciones "security definer").
 --    TABLA NUEVA: después de crearla hay que correr  select public.frenar_vetados_en_tablas();
 --    (politicas.sql falla si alguna quedó sin el freno).
---  * Si elimina la cuenta y vuelve con el mismo correo, el veto la sigue. Para eso se guarda una huella del correo
---    (sha256 con una clave propia de la base), no el correo.
+--  * Si elimina la cuenta y vuelve con el mismo correo, el veto la sigue hasta la misma fecha. Para eso se guarda
+--    una huella del correo (sha256 con una clave propia de la base), no el correo, y se borra al terminar.
 -- Y los puntos M4 a M6 de la auditoría del 30/12:
 --  * M4: la lista de tutorías ya no trae los números: se piden de a uno, con tope por día.
 --  * M5: el primer reporte abierto de una publicación avisa a la administración, y el panel dice de qué cuenta es.
@@ -51,6 +53,14 @@ end $$;
 revoke all on function public.huella_correo(text) from public, anon, authenticated;
 
 -- 2) Vetos ---------------------------------------------------------------
+-- Cuánto dura una suspensión: un semestre, contado como seis meses. Es el único lugar de la base que lo dice
+-- (en los textos está en src/lib/legal.ts; una prueba compara los dos).
+create or replace function public.fin_de_suspension() returns date
+language sql stable set search_path = public as $$
+  select ((now() at time zone 'America/Asuncion')::date + interval '6 months')::date;
+$$;
+revoke all on function public.fin_de_suspension() from public, anon, authenticated;
+
 alter table public.perfiles add column if not exists vetado boolean not null default false;
 
 create table if not exists public.vetos (
@@ -63,6 +73,8 @@ create table if not exists public.vetos (
   reporte_id      uuid references public.tutorias_reportes(id) on delete set null deferrable initially deferred,
   vetado_por      uuid references auth.users(id) on delete set null,
   created_at      timestamptz not null default now(),
+  -- El día en que termina: desde las 0:00 de ese día (hora de Paraguay) la cuenta vuelve a entrar.
+  hasta           date not null default public.fin_de_suspension(),
   apelacion       text check (apelacion is null or char_length(apelacion) between 10 and 1000),
   apelada_en      timestamptz,
   respuesta       text check (respuesta is null or char_length(respuesta) <= 500),
@@ -77,10 +89,19 @@ alter table public.vetos enable row level security;
 -- Nadie toca la tabla directo: la administración y la persona vetada pasan por las funciones de abajo.
 revoke all on public.vetos from anon, authenticated;
 
--- ¿La cuenta de esta sesión está vetada? Un admin nunca lo está.
+-- ¿Esa cuenta está vetada hoy? La marca del perfil sola no alcanza: tiene que haber un veto sin levantar y sin terminar.
+-- Un admin nunca lo está.
+create or replace function public.cuenta_vetada(p_usuario uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfiles where id = p_usuario and vetado and rol <> 'admin')
+     and exists (select 1 from public.vetos where usuario_id = p_usuario and levantado_en is null and hasta > (now() at time zone 'America/Asuncion')::date);
+$$;
+revoke all on function public.cuenta_vetada(uuid) from public, anon, authenticated;
+
+-- ¿La cuenta de esta sesión está vetada?
 create or replace function public.es_vetado() returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.perfiles where id = auth.uid() and vetado and rol <> 'admin');
+  select public.cuenta_vetada(auth.uid());
 $$;
 revoke all on function public.es_vetado() from public, anon;
 grant execute on function public.es_vetado() to authenticated;
@@ -88,7 +109,7 @@ grant execute on function public.es_vetado() to authenticated;
 -- Quien valida carnets y está vetado deja de poder validar.
 create or replace function public.es_validador()
 returns boolean language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.perfiles where id = auth.uid() and (rol = 'admin' or (rol = 'validador' and not vetado)));
+  select exists (select 1 from public.perfiles where id = auth.uid() and (rol = 'admin' or (rol = 'validador' and not public.cuenta_vetada(id))));
 $$;
 
 -- La marca solo la cambian las funciones del veto, y una cuenta vetada no puede pasar a admin.
@@ -127,13 +148,37 @@ drop trigger if exists vetos_sin_cuenta_despues on public.vetos;
 create trigger vetos_sin_cuenta_despues after update on public.vetos for each row
   when (new.usuario_id is null and new.levantado_en is not null) execute function public.vetos_sin_cuenta();
 
+-- Guarda como terminados los vetos que llegaron a su fecha: saca la marca del perfil y borra la huella (y el veto entero, si la
+-- cuenta ya no existe: vetos_sin_cuenta). El acceso ya volvió antes, con la fecha; esto solo ordena.
+-- La corre pg_cron cada noche, y también la persona al abrir la app (solo lo suyo).
+create or replace function public.terminar_vetos(p_usuario uuid default null) returns void
+language plpgsql security definer set search_path = public as $$
+declare hoy date := (now() at time zone 'America/Asuncion')::date; cuentas uuid[];
+begin
+  -- Sin nada para terminar no se toca ninguna tabla: a quien sigue vetado lo frenaría el disparador.
+  if not exists (select 1 from public.vetos where levantado_en is null and hasta <= hoy and (p_usuario is null or usuario_id = p_usuario)) then return; end if;
+  with t as (
+    update public.vetos set levantado_en = hasta::timestamp at time zone 'America/Asuncion', huella = null
+     where levantado_en is null and hasta <= hoy and (p_usuario is null or usuario_id = p_usuario) returning usuario_id
+  ) select array_agg(usuario_id) into cuentas from t;
+  update public.perfiles set vetado = false where vetado and id = any(cuentas);
+end $$;
+revoke all on function public.terminar_vetos(uuid) from public, anon, authenticated;
+
+-- Todos los días a las 0:05 de Paraguay (03:05 UTC), solo donde existe pg_cron.
+do $$ begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('ceq-terminar-suspensiones', '5 3 * * *', 'select public.terminar_vetos()');
+  end if;
+end $$;
+
 -- Cuenta nueva con el correo de una cuenta vetada que se eliminó: el veto la sigue.
 create or replace function public.retomar_veto() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare v uuid;
 begin
   select id into v from public.vetos
-   where usuario_id is null and levantado_en is null
+   where usuario_id is null and levantado_en is null and hasta > (now() at time zone 'America/Asuncion')::date
      and huella = public.huella_correo((select u.email from auth.users u where u.id = new.id))
    order by created_at limit 1 for update;
   if v is not null then
@@ -205,7 +250,7 @@ begin
   select * into a from public.asistente_ajustes where id;
   if not coalesce(a.activo, false) then return 'desactivado'; end if;
   -- La función de Curie entra con la clave de servicio: el veto se mira acá.
-  if exists (select 1 from public.perfiles where id = p_usuario and vetado and rol <> 'admin') then return 'desactivado'; end if;
+  if public.cuenta_vetada(p_usuario) then return 'desactivado'; end if;
   perform pg_advisory_xact_lock(hashtext('asistente:total'));
   delete from public.asistente_consultas where creada_en < now() - interval '90 days';
   if (select count(*) from public.asistente_consultas where usuario_id = p_usuario and creada_en >= desde and devuelta_en is null) >= a.limite_usuario then
@@ -230,18 +275,15 @@ language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.avisar_administracion(text, text, text, uuid[]) from public, anon, authenticated;
 
--- Siempre desde un reporte de esa persona que quien decide pueda ver: nunca uno contra su propia publicación. El mensaje es el
--- mismo que con un reporte que no existe, y no se frena "porque te reportó": decirlo sería contar quién fue.
-create or replace function public.vetar_cuenta(p_usuario uuid, p_motivo text, p_reporte uuid) returns void
+-- Lo común a los dos casos de abajo. No se llama directo: cada uno revisa antes que haya un motivo real para esa persona.
+create or replace function public.poner_veto(p_usuario uuid, p_motivo text, p_reporte uuid) returns void
 language plpgsql security definer set search_path = public as $$
 declare elrol text; ya boolean; m text := btrim(coalesce(p_motivo, ''));
 begin
   if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede suspender una cuenta.'; end if;
   if p_usuario = auth.uid() then raise exception 'No podés suspender tu propia cuenta.'; end if;
   if char_length(m) not between 10 and 300 then raise exception 'Escribí el motivo (entre 10 y 300 letras): lo va a leer la persona suspendida.'; end if;
-  if not exists (select 1 from public.tutorias_reportes where id = p_reporte and usuario_id = p_usuario and tutor_id <> auth.uid()) then
-    raise exception 'No encontramos ese reporte. Actualizá la lista.';
-  end if;
+  perform public.terminar_vetos(p_usuario);
   -- Se bloquea la fila: si a la vez le están dando la administración, uno de los dos espera al otro.
   select rol::text, vetado into elrol, ya from public.perfiles where id = p_usuario for update;
   if elrol is null then raise exception 'Esa cuenta ya no existe.'; end if;
@@ -253,16 +295,48 @@ begin
   -- Deja de recibir notificaciones.
   delete from public.dispositivos where usuario_id = p_usuario;
 end $$;
+revoke all on function public.poner_veto(uuid, text, uuid) from public, anon, authenticated;
+
+-- A quien hizo un reporte falso.
+-- Siempre desde un reporte de esa persona que quien decide pueda ver: nunca uno contra su propia publicación. El mensaje es el
+-- mismo que con un reporte que no existe, y no se frena "porque te reportó": decirlo sería contar quién fue.
+create or replace function public.vetar_cuenta(p_usuario uuid, p_motivo text, p_reporte uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede suspender una cuenta.'; end if;
+  if not exists (select 1 from public.tutorias_reportes where id = p_reporte and usuario_id = p_usuario and tutor_id <> auth.uid()) then
+    raise exception 'No encontramos ese reporte. Actualizá la lista.';
+  end if;
+  perform public.poner_veto(p_usuario, p_motivo, p_reporte);
+end $$;
 revoke all on function public.vetar_cuenta(uuid, text, uuid) from public, anon;
 grant execute on function public.vetar_cuenta(uuid, text, uuid) to authenticated;
 
+-- A quien publicó una tutoría: además se saca la publicación. No vuelve sola cuando termina: la tiene que aprobar el CEQ.
+create or replace function public.vetar_tutor(p_tutoria uuid, p_motivo text) returns void
+language plpgsql security definer set search_path = public as $$
+declare tutor uuid;
+begin
+  if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede suspender una cuenta.'; end if;
+  select usuario_id into tutor from public.tutorias where id = p_tutoria for update;
+  if tutor is null then raise exception 'Esa publicación ya no existe. Actualizá la lista.'; end if;
+  perform public.poner_veto(tutor, p_motivo, null);
+  perform public.moderar_tutoria(p_tutoria, 'quitar', p_motivo);
+end $$;
+revoke all on function public.vetar_tutor(uuid, text) from public, anon;
+grant execute on function public.vetar_tutor(uuid, text) to authenticated;
+
 -- Lo que ve la persona vetada (no dice quién la vetó ni a quién había reportado).
 create or replace function public.mi_veto()
-returns table (motivo text, desde timestamptz, apelacion text, apelada_en timestamptz, respuesta text, respondida_en timestamptz)
-language sql stable security definer set search_path = public as $$
-  select v.motivo, v.created_at, v.apelacion, v.apelada_en, v.respuesta, v.respondida_en
+returns table (motivo text, desde timestamptz, hasta date, apelacion text, apelada_en timestamptz, respuesta text, respondida_en timestamptz)
+language plpgsql security definer set search_path = public as $$
+begin
+  -- Si ya terminó, se saca la marca en el momento: la app ve que no hay veto y se abre.
+  perform public.terminar_vetos(auth.uid());
+  return query
+  select v.motivo, v.created_at, v.hasta, v.apelacion, v.apelada_en, v.respuesta, v.respondida_en
   from public.vetos v where v.usuario_id = auth.uid() and v.levantado_en is null and public.es_vetado();
-$$;
+end $$;
 revoke all on function public.mi_veto() from public, anon;
 grant execute on function public.mi_veto() to authenticated;
 
@@ -282,7 +356,7 @@ create or replace function public.apelar_veto(p_texto text) returns void
 language plpgsql security definer set search_path = public as $$
 declare v public.vetos; x text := btrim(coalesce(p_texto, ''));
 begin
-  select * into v from public.vetos where usuario_id = auth.uid() and levantado_en is null for update;
+  select * into v from public.vetos where usuario_id = auth.uid() and levantado_en is null and public.es_vetado() for update;
   if v.id is null then raise exception 'Tu cuenta no está suspendida. Cerrá la app y volvé a abrirla.'; end if;
   if v.apelada_en is not null then raise exception 'Ya mandaste tu apelación.'; end if;
   if char_length(x) not between 10 and 1000 then raise exception 'Contanos qué pasó (entre 10 y 1000 letras).'; end if;
@@ -291,15 +365,17 @@ end $$;
 revoke all on function public.apelar_veto(text) from public, anon;
 grant execute on function public.apelar_veto(text) to authenticated;
 
--- Panel: cuentas vetadas ('activos') o las que ya se levantaron ('levantados').
+-- Panel: cuentas vetadas ('activos') o las que ya se levantaron o terminaron ('levantados').
 create or replace function public.vetos_para_panel(p_filtro text default 'activos')
 returns table (id uuid, nombre text, correo text, motivo text, created_at timestamptz, vetado_por text, apelacion text, apelada_en timestamptz,
-               respuesta text, respondida_en timestamptz, respondida_por text, levantado_en timestamptz, levantado_por text)
-language plpgsql stable security definer set search_path = public as $$
+               respuesta text, respondida_en timestamptz, respondida_por text, levantado_en timestamptz, levantado_por text, hasta date, terminado boolean)
+language plpgsql security definer set search_path = public as $$
 begin
   if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede ver esto.'; end if;
+  perform public.terminar_vetos();
   return query
-  select v.id, p.nombre, u.email::text, v.motivo, v.created_at, a.nombre, v.apelacion, v.apelada_en, v.respuesta, v.respondida_en, r.nombre, v.levantado_en, l.nombre
+  select v.id, p.nombre, u.email::text, v.motivo, v.created_at, a.nombre, v.apelacion, v.apelada_en, v.respuesta, v.respondida_en, r.nombre, v.levantado_en, l.nombre, v.hasta,
+         coalesce(v.levantado_en >= v.hasta::timestamp at time zone 'America/Asuncion', false)
   from public.vetos v
   left join public.perfiles p on p.id = v.usuario_id
   left join auth.users u on u.id = v.usuario_id
@@ -321,14 +397,14 @@ begin
   if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede resolver una suspensión.'; end if;
   if char_length(x) > 500 then raise exception 'La respuesta puede tener hasta 500 letras.'; end if;
   select * into v from public.vetos where id = p_veto for update;
-  if v.id is null or v.levantado_en is not null then raise exception 'Esa suspensión ya no está activa. Actualizá la lista.'; end if;
+  if v.id is null or v.levantado_en is not null or v.hasta <= (now() at time zone 'America/Asuncion')::date then raise exception 'Esa suspensión ya no está activa. Actualizá la lista.'; end if;
   if coalesce(p_levantar, false) then
     if v.usuario_id is null then
       -- La cuenta ya no existe: no hay nada que guardar.
       delete from public.vetos where id = v.id;
       return;
     end if;
-    update public.vetos set levantado_en = now(), levantado_por = auth.uid(), respuesta = coalesce(x, respuesta),
+    update public.vetos set levantado_en = now(), levantado_por = auth.uid(), huella = null, respuesta = coalesce(x, respuesta),
            respondida_en = case when apelada_en is not null then coalesce(respondida_en, now()) end,
            respondida_por = case when apelada_en is not null then coalesce(respondida_por, auth.uid()) end
      where id = v.id;
@@ -346,7 +422,8 @@ grant execute on function public.resolver_veto(uuid, boolean, text) to authentic
 create or replace function public.apelaciones_por_revisar() returns int
 language sql stable security definer set search_path = public as $$
   select case when coalesce(public.es_admin(), false) then
-    (select count(*)::int from public.vetos where apelada_en is not null and respondida_en is null and levantado_en is null) else 0 end;
+    (select count(*)::int from public.vetos where apelada_en is not null and respondida_en is null and levantado_en is null
+       and hasta > (now() at time zone 'America/Asuncion')::date) else 0 end;
 $$;
 revoke all on function public.apelaciones_por_revisar() from public, anon;
 grant execute on function public.apelaciones_por_revisar() to authenticated;
@@ -421,7 +498,8 @@ select t.id, t.nombre, t.materias, t.modalidad, t.descripcion, t.created_at, (t.
 from public.tutorias t
 where t.moderacion = 'aprobada' and not t.pausada
   and not (select public.es_vetado())
-  and not exists (select 1 from public.perfiles p where p.id = t.usuario_id and p.vetado and p.rol <> 'admin')
+  and not exists (select 1 from public.perfiles p join public.vetos v on v.usuario_id = p.id and v.levantado_en is null and v.hasta > (now() at time zone 'America/Asuncion')::date
+                  where p.id = t.usuario_id and p.vetado and p.rol <> 'admin')
   and not exists (select 1 from public.tutorias_bloqueos b
                   where (b.usuario_id = auth.uid() and b.tutor_id = t.usuario_id)
                      or (b.tutor_id = auth.uid() and b.usuario_id = t.usuario_id));
@@ -496,7 +574,7 @@ revoke all on function public.unico_admin() from public, anon, authenticated;
 drop function if exists public.tutorias_para_moderar(text);
 create function public.tutorias_para_moderar(p_filtro text default 'revisar')
 returns table (id uuid, nombre text, materias text[], modalidad text, whatsapp text, descripcion text, moderacion text, pausada boolean, created_at timestamptz,
-               reportes int, cuenta_nombre text, cuenta_correo text, cuenta_vetada boolean, sacada_antes boolean, es_mia boolean, sin_revisor boolean)
+               reportes int, cuenta_nombre text, cuenta_correo text, cuenta_vetada boolean, sacada_antes boolean, es_mia boolean, sin_revisor boolean, cuenta_admin boolean)
 language plpgsql stable security definer set search_path = public as $$
 declare yo uuid := auth.uid(); solo boolean := public.unico_admin();
 begin
@@ -504,9 +582,9 @@ begin
   return query
   select t.id, t.nombre, t.materias, t.modalidad, t.whatsapp, t.descripcion, t.moderacion, t.pausada, t.created_at,
          case when t.usuario_id <> yo or solo then (select count(*)::int from public.tutorias_reportes r where r.tutoria_id = t.id and not r.resuelto) else 0 end,
-         p.nombre, u.email::text, coalesce(p.vetado and p.rol <> 'admin', false),
+         p.nombre, u.email::text, public.cuenta_vetada(t.usuario_id),
          exists (select 1 from public.tutorias_sacadas x where x.huella = public.huella_correo(u.email)),
-         t.usuario_id = yo, t.usuario_id = yo and solo
+         t.usuario_id = yo, t.usuario_id = yo and solo, coalesce(p.rol = 'admin', false)
   from public.tutorias t join auth.users u on u.id = t.usuario_id left join public.perfiles p on p.id = t.usuario_id
   where case p_filtro
           when 'publicadas' then t.moderacion = 'aprobada'
@@ -540,7 +618,7 @@ begin
   if not coalesce(public.es_admin(), false) then raise exception 'Solo el CEQ puede ver esto.'; end if;
   return query
   select r.id, r.motivo, r.detalle, r.created_at, r.resuelto, r.resultado, r.usuario_id, p.nombre, u.email::text,
-         coalesce(p.rol = 'admin', false), coalesce(p.vetado and p.rol <> 'admin', false),
+         coalesce(p.rol = 'admin', false), public.cuenta_vetada(r.usuario_id),
          (select count(*)::int from public.tutorias_reportes x where x.usuario_id = r.usuario_id and x.tutor_id <> auth.uid()),
          (select count(*)::int from public.tutorias_reportes x where x.usuario_id = r.usuario_id and x.resultado = 'mantenida' and x.tutor_id <> auth.uid())
   from public.tutorias_reportes r left join auth.users u on u.id = r.usuario_id left join public.perfiles p on p.id = r.usuario_id

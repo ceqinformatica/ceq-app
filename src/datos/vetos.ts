@@ -33,6 +33,13 @@ export async function vetarCuenta(usuario: string, motivo: string, reporte: stri
   lanzar(error);
 }
 
+/** Suspende a quien publicó una tutoría y saca la publicación. */
+export async function vetarTutor(tutoria: string, motivo: string): Promise<void> {
+  if (MODO_DEMO) return;
+  const { error } = await supabase.rpc('vetar_tutor', { p_tutoria: tutoria, p_motivo: motivo.trim() });
+  lanzar(error);
+}
+
 export async function resolverVeto(id: string, levantar: boolean, respuesta: string): Promise<void> {
   if (MODO_DEMO) return;
   const { error } = await supabase.rpc('resolver_veto', { p_veto: id, p_levantar: levantar, p_respuesta: respuesta.trim() || null });

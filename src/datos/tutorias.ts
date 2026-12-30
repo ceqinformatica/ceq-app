@@ -131,7 +131,7 @@ export type FiltroModeracion = 'revisar' | 'publicadas' | 'quitadas';
 export async function cargarParaModerar(filtro: FiltroModeracion): Promise<TutoriaParaModerar[]> {
   if (MODO_DEMO) {
     await esperar(150);
-    return filtro === 'publicadas' ? demoOtros.map((t) => ({ ...t, moderacion: 'aprobada' as const, pausada: false, reportes: 0, cuenta_nombre: t.nombre, cuenta_correo: 'estudiante@ejemplo.com', cuenta_vetada: false, sacada_antes: false, es_mia: false, sin_revisor: false })) : [];
+    return filtro === 'publicadas' ? demoOtros.map((t) => ({ ...t, moderacion: 'aprobada' as const, pausada: false, reportes: 0, cuenta_nombre: t.nombre, cuenta_correo: 'estudiante@ejemplo.com', cuenta_vetada: false, sacada_antes: false, es_mia: false, sin_revisor: false, cuenta_admin: false })) : [];
   }
   const { data, error } = await supabase.rpc('tutorias_para_moderar', { p_filtro: filtro });
   lanzar(error);
