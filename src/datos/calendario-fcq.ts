@@ -61,14 +61,15 @@ export const CALENDARIO_FCQ_2026: FilaCalendario[] = [
   f('2026-1-final-3-insc', 1, 'examenes', 'Inscripción a finales: 3.er periodo', '2026-07-09', '2026-07-23'),
   f('2026-1-final-3', 1, 'examenes', 'Exámenes finales: 3.er periodo', '2026-07-13', '2026-07-25'),
 
-  // Exámenes finales, segundo semestre
+  // Exámenes finales, segundo semestre. El 2.º y el 3.er periodo se movieron el 29/12/2026 (Res. 2014/2026,
+  // https://www.qui.una.py/academico/horarios-de-examenes-finales/); la inscripción nueva no está publicada.
+  // En la base se corrige con supabase/datos-fcq/finales-res-2014-2026/2-calendario.sql.
   f('2026-2-final-1-insc', 2, 'examenes', 'Inscripción a finales: 1.er periodo', '2026-11-19', '2026-12-03'),
   f('2026-2-final-1', 2, 'examenes', 'Exámenes finales: 1.er periodo', '2026-11-23', '2026-12-05'),
   f('2026-2-final-2-insc', 2, 'examenes', 'Inscripción a finales: 2.º periodo', '2026-12-03', '2026-12-17'),
-  f('2026-2-final-2', 2, 'examenes', 'Exámenes finales: 2.º periodo', '2026-12-07', '2026-12-19'),
-  // La web de la FCQ publica estas dos con año 2026; por el orden son de 2027.
-  f('2026-2-final-3-insc', 2, 'examenes', 'Inscripción a finales: 3.er periodo', '2027-01-28', '2027-02-11', 'Fecha a confirmar: la web de la FCQ la publica como 28/01 al 11/02 de 2026.'),
-  f('2026-2-final-3', 2, 'examenes', 'Exámenes finales: 3.er periodo', '2027-02-01', '2027-02-13', 'Fecha a confirmar: la web de la FCQ la publica como 01/02 al 13/02 de 2026.'),
+  f('2026-2-final-2', 2, 'examenes', 'Exámenes finales: 2.º periodo', '2027-01-27', '2027-02-09', 'Fecha nueva por la Res. 2014/2026 (antes, del 07/12 al 19/12). La facultad todavía no publicó las fechas nuevas de inscripción.'),
+  f('2026-2-final-3-insc', 2, 'examenes', 'Inscripción a finales: 3.er periodo', '2027-01-28', '2027-02-11', 'Fecha a confirmar: los exámenes pasaron al 10/02 y la facultad todavía no publicó la inscripción nueva.'),
+  f('2026-2-final-3', 2, 'examenes', 'Exámenes finales: 3.er periodo', '2027-02-10', '2027-02-23', 'Fecha nueva por la Res. 2014/2026 (antes, del 01/02 al 13/02). La facultad todavía no publicó las fechas nuevas de inscripción.'),
 
   // Horario de exámenes finales
   f('2026-1-horario-ante', 1, 'horarios', 'Se publica el anteproyecto de horario de finales', '2026-04-20'),

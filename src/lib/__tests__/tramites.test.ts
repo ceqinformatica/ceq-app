@@ -131,9 +131,10 @@ test('plazoVencido: la guía de trámites cargada hoy tiene plazos vencidos y ot
   const vencidos = GUIA_TRAMITES_FCQ.filter((t) => plazoVencido(t.plazo, hoy));
   assert.ok(vencidos.length > 5);
   assert.ok(GUIA_TRAMITES_FCQ.some((t) => t.plazo && !plazoVencido(t.plazo, hoy)));
-  // Inscripción a finales: sus fechas no van en orden y nombra el tercer período sin día, así que no se afirma que venció.
+  // Inscripción a finales: nombra dos años y la inscripción nueva todavía no se publicó, así que no se afirma que venció.
   const finales = GUIA_TRAMITES_FCQ.find((t) => t.nombre === 'Inscripción a exámenes finales')!;
-  assert.deepEqual([plazoVencido(finales.plazo, hoy), mencionaPeriodoSinDia(finales.plazo)], [false, true]);
+  assert.deepEqual([plazoVencido(finales.plazo, hoy), mencionaPeriodoSinDia(finales.plazo)], [false, false]);
+  assert.equal(plazoVencido(finales.plazo, '2027-02-24'), false);
 });
 
 test('busca con palabras de estudiante', () => {

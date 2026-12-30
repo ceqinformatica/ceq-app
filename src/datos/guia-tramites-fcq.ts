@@ -166,7 +166,7 @@ export const GUIA_TRAMITES_FCQ: TramiteNuevo[] = [
     requisitos: ['Firma vigente de la materia', 'Estar al día con las obligaciones administrativas y financieras'],
     costo: null,
     donde: 'Dirección Académica de la FCQ.',
-    plazo: '2.º semestre 2026: 1.er periodo inscripción del 19/11 al 03/12 (exámenes del 23/11 al 05/12); 2.º periodo del 03/12 al 17/12 (exámenes del 07/12 al 19/12); 3.er periodo a fines de enero (ver calendario).\n1.er semestre 2026: inscripción del 10/06 al 25/06, del 25/06 al 09/07 y del 09/07 al 23/07.',
+    plazo: '2.º semestre 2026: 1.er periodo inscripción del 19/11 al 03/12 (exámenes del 23/11 al 05/12); 2.º periodo, exámenes del 27/01 al 09/02 de 2027; 3.er periodo, exámenes del 10/02 al 23/02 de 2027. La inscripción de estos dos se movió y la facultad todavía no publicó las fechas nuevas.\n1.er semestre 2026: inscripción del 10/06 al 25/06, del 25/06 al 09/07 y del 09/07 al 23/07.',
     contacto: CONTACTO_ACADEMICA,
     modalidad: null,
     formulario_url: null,
