@@ -244,7 +244,7 @@ export default function Agenda() {
           <>
             <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar tu agenda" texto={error} accion={{ texto: 'Reintentar', onPress: recargar, cargando: refrescando }} />
             {/* Sin agenda igual se puede abrir el PDF del horario de la facultad (NC-5). */}
-            {vista === 'horario' && <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={null} onCargadas={recargar} />}
+            {vista === 'horario' && <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={null} recordatoriosApagados={perfil?.notif_recordatorios === false} onPermiso={alPedirPermiso} onCargadas={recargar} />}
           </>
         ) : vista === 'horario' ? (
           <>
@@ -264,7 +264,7 @@ export default function Agenda() {
             {/* Sin clases: el atajo del horario oficial va primero (cargar todas de una), antes que + Clase. */}
             {datos && datos.horario.length === 0 ? (
               <View style={{ marginTop: -espacio.m, marginBottom: espacio.m }}>
-                <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} onCargadas={recargar} onPublicado={setHayOficial} />
+                <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} recordatoriosApagados={perfil?.notif_recordatorios === false} onPermiso={alPedirPermiso} onCargadas={recargar} onPublicado={setHayOficial} />
               </View>
             ) : null}
             {modoHorario === 'semana' ? (
@@ -346,7 +346,7 @@ export default function Agenda() {
             )}
             </>
             )}
-            {datos && datos.horario.length > 0 ? <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} onCargadas={recargar} /> : null}
+            {datos && datos.horario.length > 0 ? <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} recordatoriosApagados={perfil?.notif_recordatorios === false} onPermiso={alPedirPermiso} onCargadas={recargar} /> : null}
             <Tarjeta estilo={{ marginTop: espacio.m }}>
               <Fila
                 icono="flag-outline"
