@@ -13,7 +13,11 @@ def pestana():
                 i = o + (y * w + x) * 4; s += r[i] + r[i + 1] + r[i + 2]; n += 1
         return s / n
     v = [luz(c) for c in CX]; return v.index(min(v)), [round(x) for x in v]
-def ir(i): sh(f'input tap {CX[i]} 1127'); time.sleep(1.1)
+def ir(i):
+    for _ in range(3):
+        if min(pestana()[1]) < 520: break
+        print('   (quedó abierto lo que se tocó: vuelvo)', flush=True); sh('input keyevent 4'); time.sleep(1.2)
+    sh(f'input tap {CX[i]} 1127'); time.sleep(1.1)
 def desl(x, y, dx, dy, ms): return f'input swipe {round(x)} {round(y)} {round(x + dx * D)} {round(y + dy * D)} {ms}'
 sh(f'monkey -p {P} -c android.intent.category.LAUNCHER 1'); time.sleep(25)
 import re
