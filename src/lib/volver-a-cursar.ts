@@ -47,16 +47,16 @@ const noLlega = (c: ResultadoComponente | null) => c != null && !c.noAplica && c
 /** Es un parcial de teoría: ni Recu ni Regu. */
 const esParcial = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
 /** Hoy está debajo del mínimo (puede ser que todavía llegue). */
-const asistenciaBaja = (a: ResultadoAsistencia | null) => a != null && !a.noAplica && a.porcentaje != null && a.porcentaje < a.minimo;
+export const asistenciaBaja = (a: ResultadoAsistencia | null) => a != null && !a.noAplica && a.porcentaje != null && a.porcentaje < a.minimo;
 
 /** Solo con el total de clases se sabe que ya no llega: sin él, un porcentaje bajo todavía puede subir. */
-const asistenciaPerdida = (a: ResultadoAsistencia) => asistenciaBaja(a) && a.faltasDisponibles != null && a.faltasDisponibles < 0;
+export const asistenciaPerdida = (a: ResultadoAsistencia) => asistenciaBaja(a) && a.faltasDisponibles != null && a.faltasDisponibles < 0;
 
 /**
  * Las prácticas perdidas: el Art. 31 deja regularizar una sola. Con el mínimo
  * en 100 %, dos faltas ya no tienen arreglo; con otro mínimo hace falta el total.
  */
-function practicasPerdidas(a: ResultadoAsistencia | null, faltas: number | null | undefined): boolean {
+export function practicasPerdidas(a: ResultadoAsistencia | null, faltas: number | null | undefined): boolean {
   if (!asistenciaBaja(a)) return false;
   if (a!.minimo >= 100) return (faltas ?? 0) >= 2;
   return a!.faltasDisponibles != null && a!.faltasDisponibles < -1;

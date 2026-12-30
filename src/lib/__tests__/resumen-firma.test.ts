@@ -45,7 +45,7 @@ test('sin notas, con todo aprobado, sin salida y sin asistencia', () => {
   assert.equal(ver([ev('teoria', 60), ev('teoria', 60)]).titulo, 'Ya llegás a la firma');
   assert.equal(ver([ev('teoria', 60), ev('teoria', null)]).titulo, 'Tus notas van bien para la firma');
   assert.equal(ver([ev('teoria', 30), ev('teoria', 40)]).titulo, 'Con estas notas todavía no llegás a la firma');
-  assert.equal(ver([ev('teoria', 60), ev('teoria', 60)], { asistencia: { clasesDictadas: 10, clasesAsistidas: 2, clasesTotales: 10 } }).titulo, 'Te falta asistencia para la firma');
+  assert.equal(ver([ev('teoria', 60), ev('teoria', 60)], { asistencia: { clasesDictadas: 10, clasesAsistidas: 2, clasesTotales: 0 } }).titulo, 'Te falta asistencia para la firma');
 });
 
 test('con el Recu usado no se le pide a la teoría sola un mínimo que ya no tiene', () => {
@@ -89,13 +89,14 @@ test('siempre que dice que llegás, el promedio para guardarla existe; si no, ha
   }
 });
 
+type Asis = { clasesDictadas: number; clasesAsistidas: number; clasesTotales: number | null };
 type EvF = Evaluacion & { falto?: boolean };
 /** La lectura que usan la ficha, la lista de Firma, Parciales e Inicio, con la Regu y el Recu aplicados como al cargar las notas. */
-function ficha(evs: EvF[], o: { lab?: boolean; opuesto?: boolean; asistencia?: typeof ASIS; estado?: 'cursando' | 'pendiente' } = {}) {
+function ficha(evs: EvF[], o: { lab?: boolean; opuesto?: boolean; asistencia?: Asis; asistenciaLab?: Asis; estado?: 'cursando' | 'pendiente' } = {}) {
   const rec = aplicarRecuperatorio(aplicarRegularizacion(evs).evaluaciones, REGLA.minimoTeoria);
   const l = lecturaDeFirma({
-    regla: REGLA, cargadas: evs, evaluaciones: rec.evaluaciones.map((e) => ({ ...e, ponderacion: 1 })), asistencia: o.asistencia ?? null, asistenciaLab: null,
-    recuperado: rec.recuperado, soloLaboratorio: false, tieneLaboratorio: !!o.lab, estado: o.estado ?? 'cursando', semestreOpuesto: o.opuesto,
+    regla: REGLA, cargadas: evs, evaluaciones: rec.evaluaciones.map((e) => ({ ...e, ponderacion: 1 })), asistencia: o.asistencia ?? null, asistenciaLab: o.asistenciaLab ?? null,
+    recuperado: rec.recuperado, soloLaboratorio: false, tieneLaboratorio: !!o.lab, estado: o.estado ?? 'cursando', semestreOpuesto: o.opuesto, faltasLab: o.asistenciaLab ? o.asistenciaLab.clasesDictadas - o.asistenciaLab.clasesAsistidas : null,
   });
   return { ...l, firma: l.alcanza, titulo: l.resumen.titulo, detalle: l.resumen.detalle?.replace(/\u00a0/g, ' ') ?? null, texto: lecturaEnTexto(l).replace(/\u00a0/g, ' ') };
 }
@@ -125,7 +126,6 @@ test('cuando el Recu tampoco la salva, dice que ya no llegás', () => {
   sin(ficha([T(10), T(10), T(15), T(15), T(null)])); // llega a 30, pero ni con 100 en el Recu queda en 50
   sin(ficha([T(20), T(20), T('falto')])); // la Regu ocupa el lugar del parcial: 46,7
   sin(ficha([T(20), T(20), T(null), ev('laboratorio', 30)], { lab: true })); // laboratorio perdido
-  sin(ficha([T(20), T(20), T(null)], { asistencia: { clasesDictadas: 20, clasesAsistidas: 5, clasesTotales: 22 } }));
 });
 
 test('recorriendo notas: "ya no llegás" solo sale si no hay forma, y el número que dice abre el Recu', () => {
@@ -182,21 +182,68 @@ test('la lista de Firma dice lo mismo que la ficha: dos ausencias y el Recu por 
   assert.equal(recu.texto, 'Con los parciales solos no llegás a la firma. Podés ir al Recu si sacás 50 % o más en lo que te queda de teoría.');
   assert.equal(ficha([T(20), T(20), T(50)]).semaforo, 'amarillo');
   assert.equal(ficha([T(20), T(20), T(null)], { opuesto: true }).semaforo, 'rojo');
-  assert.equal(ficha([T(70), T(70)]).texto, 'Hoy cumplís todo lo que pide la firma. Cuando termine, registrala en la materia.');
+  const ya = ficha([T(20), T(45)]);
+  assert.deepEqual([ya.semaforo, ya.texto], ['amarillo', 'Con estas notas todavía no llegás a la firma. Podés ir al Recu.']);
 });
 
-test('recorriendo notas: el color, el texto y si llega nunca se contradicen', () => {
+const IDEAL: Asis = { clasesDictadas: 10, clasesAsistidas: 10, clasesTotales: 20 };
+const PASADA: Asis = { clasesDictadas: 20, clasesAsistidas: 5, clasesTotales: 22 };
+const BAJA: Asis = { clasesDictadas: 10, clasesAsistidas: 4, clasesTotales: null };
+
+test('sin ninguna nota no dice "Vas bien", con o sin asistencia y con o sin laboratorio', () => {
+  for (const lab of [false, true]) for (const asistencia of [undefined, IDEAL]) for (const asistenciaLab of [undefined, IDEAL]) {
+    const x = ficha([T(null), T(null), ...(lab ? [ev('laboratorio', null)] : [])], { lab, asistencia, asistenciaLab });
+    assert.equal(x.semaforo, 'sin_datos');
+    assert.match(x.texto, /^Todavía no cargaste notas/);
+  }
+  assert.equal(ficha([T(60), T(null)]).semaforo, 'verde');
+  assert.equal(ficha([T(null), T(null)], { asistencia: PASADA }).semaforo, 'rojo');
+});
+
+test('sin la asistencia cargada no afirma que cumple todo', () => {
+  const supuesta = 'Tus notas alcanzan. Damos por cumplida la asistencia mínima.';
+  assert.equal(ficha([T(70), T(70)]).texto, supuesta);
+  assert.match(ficha([T(70), T(70)], { asistencia: IDEAL }).texto, /^Hoy cumplís todo/);
+  const lab = [T(70), T(70), ev('laboratorio', 80)];
+  assert.equal(ficha(lab, { lab: true, asistencia: IDEAL }).texto, supuesta); // falta la de laboratorio
+  assert.match(ficha(lab, { lab: true, asistencia: IDEAL, asistenciaLab: IDEAL }).texto, /^Hoy cumplís todo/);
+});
+
+test('con un parcial al que faltó todavía no llega, aunque el mínimo esté asegurado', () => {
+  const x = ficha([T(80), T(80), T('falto')]);
+  assert.deepEqual([x.llega, x.alcanza, x.semaforo], [false, true, 'verde']);
+  assert.equal(x.texto, 'Tus notas ya alcanzan para la firma. Para guardarla, cargá tu Regu por el parcial al que faltaste.');
+  assert.equal(ficha([T(80), T(80), T('falto'), T(70, 'Regularización')]).llega, true);
+});
+
+test('con las faltas pasadas dice que es por las faltas, no por las notas', () => {
+  for (const evs of [[T(70), T(null)], [T(70), T(70)], [T(null), T(null)], [T(20), T(20), T(null)], [T(80), T(80), T('falto')]]) {
+    const x = ficha(evs, { asistencia: PASADA });
+    assert.equal(x.texto, 'Con tus faltas ya no llegás a la firma. Superaste el límite de faltas a teoría.');
+    assert.deepEqual([x.semaforo, x.llega, x.situacion.tipo], ['rojo', false, 'perdida']);
+  }
+  const dosPracticas = ficha([T(70), T(null), ev('laboratorio', 80)], { lab: true, asistencia: IDEAL, asistenciaLab: { clasesDictadas: 5, clasesAsistidas: 3, clasesTotales: 5 } });
+  assert.equal(dosPracticas.texto, 'Con tus faltas ya no llegás a la firma. Superaste el límite de faltas a laboratorio.');
+  // Baja pero sin saber cuántas clases quedan: todavía puede subir, y se dice.
+  assert.match(ficha([T(70), T(null)], { asistencia: BAJA }).texto, /Además, la asistencia que pusiste está debajo del mínimo\.$/);
+});
+
+test('recorriendo notas y asistencia: el color, el texto y si llega nunca se contradicen', () => {
   const notas = [null, 0, 20, 45, 60, 100, 'falto'] as const;
-  for (const a of notas) for (const b of notas) for (const c of notas) for (const lab of [undefined, null, 40, 70]) for (const opuesto of [false, true]) {
-    const l = ficha([T(a), T(b), T(c), ...(lab === undefined ? [] : [ev('laboratorio', lab)])], { lab: lab !== undefined, opuesto });
-    const caso = `${a}, ${b}, ${c}, lab ${lab}, opuesto ${opuesto}: ${l.semaforo}, ${l.texto}`;
-    const bueno = /^Hoy cumplís|ya alcanzan para la firma/.test(l.texto);
-    assert.equal(l.llega, bueno, caso);
-    if (l.llega) assert.equal(l.semaforo, 'verde', caso);
+  for (const a of notas) for (const b of notas) for (const c of notas) for (const lab of [undefined, null, 40, 70]) for (const opuesto of [false, true]) for (const asistencia of [undefined, IDEAL, BAJA, PASADA]) {
+    const l = ficha([T(a), T(b), T(c), ...(lab === undefined ? [] : [ev('laboratorio', lab)])], { lab: lab !== undefined, opuesto, asistencia });
+    const caso = `${a}, ${b}, ${c}, lab ${lab}, opuesto ${opuesto}, asistencia ${asistencia?.clasesAsistidas}: ${l.semaforo}, ${l.texto}`;
+    const cargadas = [a, b, c, lab].filter((n) => typeof n === 'number').length;
+    assert.equal(l.llega, /^Hoy cumplís|^Tus notas alcanzan\./.test(l.texto), caso);
+    if (l.llega) assert.ok(l.semaforo === 'verde' && l.completa, caso);
+    if (l.semaforo === 'verde') assert.ok(cargadas > 0, caso);
+    if (/^Hoy cumplís/.test(l.texto)) assert.ok(!l.asistenciaSupuesta, caso);
     if (/ya no llegás|dos ausencias/.test(l.texto)) assert.equal(l.semaforo, 'rojo', caso);
-    if (/Podés ir al Recu/.test(l.texto)) assert.equal(l.semaforo, lab === 40 ? 'rojo' : 'amarillo', caso);
     if (l.situacion.tipo === 'perdida') assert.ok(!l.llega && l.semaforo === 'rojo', caso);
     if (l.semaforo === 'verde' && !l.llega) assert.doesNotMatch(l.texto, /no llegás/, caso);
+    // En rojo, el texto siempre da un motivo.
+    if (l.semaforo === 'rojo') assert.match(l.texto, /no llegás|Te falta|debajo del mínimo/, caso);
+    if (asistencia === PASADA && [a, b, c].filter((n) => n === 'falto').length < 2) assert.match(l.texto, /^Con tus faltas/, caso);
   }
 });
 

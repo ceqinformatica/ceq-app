@@ -113,7 +113,7 @@ export default function Parciales() {
   // la asistencia sin marcar se da por cumplida y con laboratorio hace falta su nota.
   const sinMarcarTeoria = asistenciaSinMarcar(aAsistencia(datos.asistencia));
   const sinMarcarLab = conLab && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(datos.asistenciaLab));
-  const conNotas = { r: lectura.r, firma: lectura.llega };
+  const conNotas = { r: lectura.r, firma: lectura.alcanza };
   // Sin contar el laboratorio que falta cargar: para el aviso de asistencia.
   const firmaConAsistencia = conNotas.r.firma;
   const puedeGuardar = conNotas.firma && promedio != null;
