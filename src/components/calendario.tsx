@@ -25,7 +25,7 @@ export function FilaCalendario({ e, hoy, ultima, onPress }: { e: EventoCalendari
   const ahora = m === 'ahora';
   const libre = e.categoria === 'feriado' || e.categoria === 'asueto';
   const [, mes, dia] = e.desde.split('-').map(Number);
-  const detalle = [rango(e.desde, e.hasta), e.semestre ? SEMESTRE[e.semestre] : null].filter(Boolean).join(' · ');
+  const detalle = [rango(e.desde, e.hasta), e.semestre ? SEMESTRE[e.semestre] : null].filter(Boolean).join(', ');
   const contenido = (
     <View style={[est.fila, !ultima && s.filaLinea, m === 'pasado' && { opacity: 0.55 }]}>
       <View style={[est.fecha, ahora && { backgroundColor: fondos.marino }, libre && !ahora && { backgroundColor: fondos.rojoFondo }]}>

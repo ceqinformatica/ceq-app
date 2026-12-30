@@ -123,7 +123,7 @@ function clamp(n: number) {
   return Math.min(100, Math.max(0, n));
 }
 
-/** Promedio ponderado: Σ(p·w) / Σw. Las evaluaciones sin porcentaje no cuentan. */
+/** Promedio ponderado: Σ(p × w) / Σw. Las evaluaciones sin porcentaje no cuentan. */
 export function promedioPonderado(evals: Evaluacion[]): number | null {
   let suma = 0;
   let pesos = 0;
@@ -139,7 +139,7 @@ export function promedioPonderado(evals: Evaluacion[]): number | null {
 /**
  * Evalúa un componente (teoría o laboratorio).
  *
- * "Necesario" = (M · Σw_todas − Σ p·w_rendidas) / Σw_pendientes
+ * "Necesario" = (M × Σw_todas − Σ p × w_rendidas) / Σw_pendientes
  */
 export function evaluarComponente(evals: Evaluacion[], minimo: number): ResultadoComponente {
   let sumaRendida = 0;

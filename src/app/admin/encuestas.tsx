@@ -91,7 +91,7 @@ function Encuesta({ e, onCambio }: { e: EncuestaAdmin; onCambio: () => void }) {
           <View key={o.id} style={{ marginBottom: espacio.m }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 2, gap: espacio.s }}>
               <Text style={[s.cuerpo, { flex: 1 }]}>{o.texto}</Text>
-              <Text style={[s.cuerpo, { fontFamily: fuentes.semibold, color: colores.marino }]}>{o.votos} · {porc} %</Text>
+              <Text style={[s.cuerpo, { fontFamily: fuentes.semibold, color: colores.marino }]}>{o.votos} ({porc} %)</Text>
             </View>
             <BarraProgreso valor={porc} fondo={fondos.lineaSuave} />
           </View>

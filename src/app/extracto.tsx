@@ -422,10 +422,10 @@ function Diferencias({ conflictos, elecciones, porId, onElegir, onTodas, error }
       <Seccion>Elegí en cada materia</Seccion>
       {conflictos.map((c) => {
         const propio = [
-          ...c.propios.map((p) => `Nota ${p.nota}${p.fecha ? ` · ${fechaCorta(p.fecha)}` : ''}`),
+          ...c.propios.map((p) => `Nota ${p.nota}${p.fecha ? ` (${fechaCorta(p.fecha)})` : ''}`),
           ...(c.notaSuelta != null ? [`Aprobada con nota ${c.notaSuelta}`] : []),
         ].join('  |  ');
-        const ealu = `Nota ${c.fila.nota}${c.fila.fecha ? ` · ${fechaCorta(c.fila.fecha)}` : ''}`;
+        const ealu = `Nota ${c.fila.nota}${c.fila.fecha ? ` (${fechaCorta(c.fila.fecha)})` : ''}`;
         return (
           <Tarjeta key={c.materiaId}>
             <Text style={s.filaTitulo} numberOfLines={2}>{porId.get(c.materiaId)?.nombre ?? c.fila.nombre}</Text>
@@ -587,7 +587,7 @@ function FilaRenglon({ r, materia, dudosa, onAlternar, onCambiarMateria }: {
     r.fila.nota == null ? 'Aprobada' : r.fila.nota < 2 ? 'Aplazo (nota 1)' : `Nota ${r.fila.nota}`,
     r.fila.fecha ? r.fila.fecha.split('-').reverse().join('/') : null,
     r.fila.optativa ? 'Optativa' : null,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' - ');
   const marcada = r.incluir && materia != null;
   return (
     <View style={est.renglon}>

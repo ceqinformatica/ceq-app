@@ -7,6 +7,7 @@ import type { TramiteDb } from '../lib/tipos-db';
 import type { TramiteNuevo } from '../lib/tramites';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import { tramiteSinPunto } from '../lib/separadores';
 
 const porOrden = (a: TramiteDb, b: TramiteDb) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es');
 
@@ -18,7 +19,7 @@ export async function cargarTramites(): Promise<TramiteDb[]> {
   }
   const { data, error } = await supabase.from('tramites').select('*').eq('publicado', true).order('orden').order('nombre');
   lanzar(error);
-  return data ?? [];
+  return (data ?? []).map(tramiteSinPunto);
 }
 
 /** Para el estudiante: un oculto no se muestra (RLS hace lo mismo en Supabase, salvo al admin). */
@@ -34,7 +35,7 @@ export async function cargarTramite(id: string, incluirOcultos = false): Promise
     if (!incluirOcultos) q = q.eq('publicado', true);
     const { data, error } = await q.maybeSingle();
     lanzar(error);
-    return data;
+    return data && tramiteSinPunto(data);
   }
   if (MODO_DEMO) {
     await esperar(100);
@@ -43,11 +44,11 @@ export async function cargarTramite(id: string, incluirOcultos = false): Promise
   if (!incluirOcultos) {
     const { data, error } = await supabase.from('tramites').select('*').eq('id', id).eq('publicado', true).maybeSingle();
     lanzar(error);
-    return data;
+    return data && tramiteSinPunto(data);
   }
   const { data, error } = await supabase.from('tramites').select('*').eq('id', id).maybeSingle();
   lanzar(error);
-  return data;
+  return data && tramiteSinPunto(data);
 }
 
 /** Panel: todos, también los ocultos. */
@@ -58,7 +59,7 @@ export async function cargarTramitesAdmin(): Promise<TramiteDb[]> {
   }
   const { data, error } = await supabase.from('tramites').select('*').order('orden').order('nombre');
   lanzar(error);
-  return data ?? [];
+  return (data ?? []).map(tramiteSinPunto);
 }
 
 /** Crea (id null) o actualiza. Un trámite nuevo va al final de la lista. */

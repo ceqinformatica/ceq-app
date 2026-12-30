@@ -119,9 +119,9 @@ export function VistaPrevia({ titulo, cuerpo }: { titulo: string; cuerpo: string
 export function estadoNotificacion(estado: string, destinatarios: number | null, cuando: string): { texto: string; color: string; fondo: string } {
   switch (estado) {
     case 'pendiente':
-      return { texto: `Programada · ${describirCuando(cuando)}`, color: colores.amarillo, fondo: fondos.amarilloFondo };
+      return { texto: `Programada - ${describirCuando(cuando)}`, color: colores.amarillo, fondo: fondos.amarilloFondo };
     case 'enviada':
-      return { texto: `Enviada a ${destinatarios ?? 0} · ${describirCuando(cuando)}`, color: colores.verde, fondo: fondos.verdeFondo };
+      return { texto: `Enviada a ${destinatarios ?? 0} - ${describirCuando(cuando)}`, color: colores.verde, fondo: fondos.verdeFondo };
     case 'error':
       return { texto: 'No se pudo enviar', color: colores.rojo, fondo: fondos.rojoFondo };
     case 'sin_destinatarios':

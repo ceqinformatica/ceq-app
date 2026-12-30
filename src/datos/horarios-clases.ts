@@ -8,6 +8,7 @@ import { lanzar } from '../lib/errores';
 import type { TipoClase } from '../lib/tipo-clase';
 import type { ClaseOficialDb, HorarioClasesDb } from '../lib/tipos-db';
 import { elegirHorarioPublicado } from '../lib/clases-oficiales';
+import { conTituloSinPunto } from '../lib/separadores';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 
 const BUCKET = 'horarios-clases';
@@ -36,7 +37,7 @@ export async function cargarHorariosClasesAdmin(): Promise<HorarioClasesDb[]> {
   }
   const { data, error } = await supabase.from('horarios_clases').select('*').order('created_at', { ascending: false }).limit(100);
   lanzar(error);
-  return data ?? [];
+  return (data ?? []).map(conTituloSinPunto);
 }
 
 export async function cargarHorarioClases(id: string): Promise<{ horario: HorarioClasesDb; clases: ClaseOficialDb[] } | null> {
@@ -51,7 +52,7 @@ export async function cargarHorarioClases(id: string): Promise<{ horario: Horari
   ]);
   lanzar(rH.error);
   lanzar(rC.error);
-  return rH.data ? { horario: rH.data, clases: rC.data ?? [] } : null;
+  return rH.data ? { horario: conTituloSinPunto(rH.data), clases: rC.data ?? [] } : null;
 }
 
 const paraGuardar = (c: ClaseEditable) => ({
@@ -189,7 +190,7 @@ export async function cargarHorarioClasesPublicado(
     lanzar(rH.error);
   }
   lanzar(rPlan.error);
-  const elegido = elegirHorarioPublicado(rH.data ?? [], rPlan.data?.anio ?? null);
+  const elegido = elegirHorarioPublicado((rH.data ?? []).map(conTituloSinPunto), rPlan.data?.anio ?? null);
   if (!elegido) return null;
   const { data: clases, error: e2 } = await supabase.from('clases_oficiales').select('*').eq('horario_id', elegido.horario.id).order('dia_semana').order('hora_inicio');
   lanzar(e2);

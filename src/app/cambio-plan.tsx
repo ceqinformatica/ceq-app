@@ -160,7 +160,7 @@ export default function CambioDePlan() {
                     <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
                       {resultado.habilitadas.map((m, i) => (
                         <View key={m.id} style={{ paddingVertical: espacio.m, borderBottomWidth: i === resultado.habilitadas.length - 1 ? 0 : 1, borderBottomColor: colores.linea }}>
-                          <Text style={s.filaDetalle}>{`Nivel ${m.semestre}${m.optativa ? ' · Optativa' : ''}`}</Text>
+                          <Text style={s.filaDetalle}>{`Nivel ${m.semestre}${m.optativa ? ' - Optativa' : ''}`}</Text>
                           <Text style={[s.filaTitulo, { color: colores.marino }]}>{m.nombre}</Text>
                         </View>
                       ))}

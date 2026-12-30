@@ -51,7 +51,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
       </View>
       <View style={{flex:1,gap:3,alignSelf:'center'}}>
         <Text style={est.fichaNombre}>{nombre}</Text>
-        <Text style={[est.fichaEstado,{color:colores.textoSuave}]}>{[codigo,estado==='bloqueada' && faltan?'Faltan '+faltan:c.nombre].filter(Boolean).join(' · ')}</Text>
+        <Text style={[est.fichaEstado,{color:colores.textoSuave}]}>{[codigo,estado==='bloqueada' && faltan?'Faltan '+faltan:c.nombre].filter(Boolean).join(' - ')}</Text>
       </View>
       {notaFinal!=null && <Text style={{fontFamily:fuentes.bold,fontSize:19,color:colores.marino}}>{nota(notaFinal)}</Text>}
       {!modoSeleccion && <Ionicons name="chevron-forward" size={16} color={colores.textoTenue}/>}

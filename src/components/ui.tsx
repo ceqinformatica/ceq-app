@@ -178,7 +178,7 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
             <Image source={logoCeq} style={{ width: 34, height: 34, tintColor: oscuro ? colores.marinoOscuro : undefined }} accessibilityLabel="Logo del CEQ" />
           </View>
           <Text style={s.cabeceraMarca} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Portal FCQ</Text>
-          {!derecha && <Text style={s.cabeceraMarcaSub} numberOfLines={1}>· UNA</Text>}
+          {!derecha && <Text style={s.cabeceraMarcaSub} numberOfLines={1}>- UNA</Text>}
         </View>
         {derecha || !sinPerfil ? (
           <View style={s.cabeceraAcciones}>

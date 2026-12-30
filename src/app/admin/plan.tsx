@@ -155,7 +155,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
             <Seccion>Regla de firma del plan</Seccion>
             <Tarjeta onPress={() => { setFr(formularioDeRegla(reglaPlan, null)); setConLabRegla(true); setHojaRegla(true); }} etiqueta="Editar la regla de firma del plan">
               <Text style={s.filaTitulo}>
-                {reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} % · Lab ${reglaPlan.minimo_laboratorio ?? '—'} % · Asistencia ${reglaPlan.minimo_asistencia} %` : 'Sin regla propia: se usa la del reglamento'}
+                {reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} %, laboratorio ${reglaPlan.minimo_laboratorio ?? '—'} %, asistencia ${reglaPlan.minimo_asistencia} %` : 'Sin regla propia: se usa la del reglamento'}
               </Text>
               <Text style={[s.filaDetalle, { marginTop: 4 }]}>La usan todas las materias que no tengan una regla propia. Tocá para cambiarla.</Text>
             </Tarjeta>
@@ -170,7 +170,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
                     key={g.id}
                     icono="git-branch-outline"
                     titulo={g.nombre}
-                    detalle={`Hay que aprobar ${g.cantidad_exigida} · ${datos.materias.filter((m) => m.grupo_optativa_id === g.id).length} materias`}
+                    detalle={`Hay que aprobar ${g.cantidad_exigida} de ${datos.materias.filter((m) => m.grupo_optativa_id === g.id).length} materias`}
                     onPress={() => setGrupo({ id: g.id, nombre: g.nombre, cantidad: String(g.cantidad_exigida) })}
                     ultima={i === datos.grupos.length - 1}
                   />
@@ -187,7 +187,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
                     <Fila
                       key={m.id}
                       titulo={m.nombre}
-                      detalle={`${resumenHoras(m)}${m.tiene_laboratorio ? ' · con laboratorio' : ''}${m.grupo_optativa_id ? ` · optativa (${nombreGrupo(m.grupo_optativa_id) ?? ''})` : ''}`}
+                      detalle={`${resumenHoras(m)}${m.tiene_laboratorio ? ', con laboratorio' : ''}${m.grupo_optativa_id ? `, optativa (${nombreGrupo(m.grupo_optativa_id) ?? ''})` : ''}`}
                       derecha={datos.reglas.some((r) => r.materia_id === m.id) ? <Insignia texto="Regla propia" color={colores.azul} fondo={fondos.tarjeta} /> : undefined}
                       onPress={() => router.push(`/admin/materia?id=${m.id}&plan=${plan.id}`)}
                       ultima={i === ms.length - 1}

@@ -347,9 +347,9 @@ export function tituloResultado(f: { tipo?: string | null; nota: number | null }
   switch (f.tipo ?? 'final') {
     case 'pendiente': return 'Resultado pendiente';
     case 'ausente': return 'No rendí';
-    case 'regularizacion': return 'Regu · Regularización';
-    case 'recuperatorio': return 'Recu · Recuperación';
-    default: return f.nota != null && f.nota >= 2 ? `Aprobada · ${f.nota}` : `Aplazo · ${f.nota ?? 1}`;
+    case 'regularizacion': return 'Regu (Regularización)';
+    case 'recuperatorio': return 'Recu (Recuperación)';
+    default: return f.nota != null && f.nota >= 2 ? `Aprobada (nota ${f.nota})` : `Aplazo (nota ${f.nota ?? 1})`;
   }
 }
 

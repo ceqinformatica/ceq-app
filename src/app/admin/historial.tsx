@@ -55,7 +55,7 @@ export default function HistorialAdmin() {
           <Seccion>Más recientes primero</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {lista.map((c, i) => (
-              <Fila key={c.id} titulo={nombreDelCambio(c)} detalle={`${cuando(c.creado_en)} · ${c.autor ?? 'Sin identificar'}`} onPress={() => abrir(c)} ultima={i === lista.length - 1} />
+              <Fila key={c.id} titulo={nombreDelCambio(c)} detalle={`${cuando(c.creado_en)} - ${c.autor ?? 'Sin identificar'}`} onPress={() => abrir(c)} ultima={i === lista.length - 1} />
             ))}
           </Tarjeta>
         </>
@@ -63,7 +63,7 @@ export default function HistorialAdmin() {
       <Hoja visible={elegido != null} titulo={elegido ? nombreDelCambio(elegido) : ''} onCerrar={() => setElegido(null)}>
         {elegido && (
           <>
-            <Text style={s.filaDetalle}>{`${cuando(elegido.creado_en)} · ${elegido.autor ?? 'Sin identificar'}`}</Text>
+            <Text style={s.filaDetalle}>{`${cuando(elegido.creado_en)} - ${elegido.autor ?? 'Sin identificar'}`}</Text>
             <Text style={[s.filaTitulo, { marginTop: espacio.s }]}>{resumenDelCambio(elegido)}</Text>
             {!esUltimoDeSuClave(elegido, lista) ? (
               <Mensaje tipo="info" texto="Hubo cambios más nuevos en esto: solo se puede volver atrás el último. Para corregir lo de ahora, editalo en su pantalla." />

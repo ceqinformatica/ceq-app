@@ -263,7 +263,7 @@ function Encuesta({ encuesta, onVotado }: { encuesta: EncuestaConResultados; onV
           );
         })}
         {mostrarResultados ? (
-          <Text style={s.filaDetalle}>{encuesta.total} {encuesta.total === 1 ? 'voto' : 'votos'} · Ya votaste</Text>
+          <Text style={s.filaDetalle}>{encuesta.total} {encuesta.total === 1 ? 'voto' : 'votos'}. Ya votaste</Text>
         ) : encuesta.yaVote ? null : (
           <>
             {privada && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Los resultados son privados: solo los ve el CEQ.</Text>}
@@ -285,7 +285,7 @@ function HojaMisSugerencias({ visible, lista, onCerrar }: { visible: boolean; li
       {lista.map((x) => (
         <Tarjeta key={x.id} estilo={{ marginBottom: espacio.s }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.xs }}>
-            <Text style={[est.avisoFecha, { flex: 1, marginBottom: 0 }]}>{[x.categoria, haceCuanto(x.created_at)].filter(Boolean).join(' · ')}</Text>
+            <Text style={[est.avisoFecha, { flex: 1, marginBottom: 0 }]}>{[x.categoria, haceCuanto(x.created_at)].filter(Boolean).join(' - ')}</Text>
             <Insignia texto={TEXTO_ESTADO_SUGERENCIA[x.estado]} color={x.estado === 'respondida' ? colores.verde : colores.marino} fondo={x.estado === 'respondida' ? fondos.verdeFondo : fondos.tarjeta} />
           </View>
           <Text style={s.cuerpo}>{x.texto}</Text>

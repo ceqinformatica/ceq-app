@@ -44,7 +44,7 @@ export default function HorariosFinalesAdmin() {
             <Tarjeta key={h.id} onPress={() => router.push(`/admin/horario-finales?id=${h.id}`)} etiqueta={`Abrir ${h.titulo}`}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.s }}>
                 {h.publicado ? (
-                  <Insignia texto={`Publicado · ${describirCuando(h.publicado_en ?? h.updated_at)}`} icono="eye-outline" />
+                  <Insignia texto={`Publicado - ${describirCuando(h.publicado_en ?? h.updated_at)}`} icono="eye-outline" />
                 ) : (
                   <Insignia texto="Borrador: no lo ven los estudiantes" color={colores.gris} fondo={fondos.grisFondo} icono="create-outline" />
                 )}

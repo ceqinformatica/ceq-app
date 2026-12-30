@@ -29,8 +29,8 @@ const FORMATOS = 'https://www.qui.una.py/academico/formatos-y-formularios-2/';
 const CALENDARIO = 'https://www.qui.una.py/academico/calendario-academico-fcq/';
 
 const MESA = 'Mesa de Entrada de la Secretaría de la Facultad (sede central, San Lorenzo). Lunes a viernes, 07:00 a 18:00.';
-const CONTACTO_SECRETARIA = 'secgen@qui.una.py · (021) 729 0030';
-const CONTACTO_ACADEMICA = 'documentos.acad@qui.una.py (solicitudes) · acade@qui.una.py';
+const CONTACTO_SECRETARIA = 'secgen@qui.una.py, (021) 729 0030';
+const CONTACTO_ACADEMICA = 'documentos.acad@qui.una.py (solicitudes), acade@qui.una.py';
 const ARANCEL = 'Arancel según la resolución de aranceles vigente. Se paga en Perceptoría (perceptoria@qui.una.py) y se adjunta el recibo.';
 const SIN_RECIBO = 'El formulario no pide recibo de pago.';
 const REQ_BASE = ['Formulario de solicitud completo y firmado'];
@@ -324,7 +324,7 @@ export const GUIA_TRAMITES_FCQ: TramiteNuevo[] = [
     costo: null,
     donde: 'Dirección Académica de la FCQ.',
     plazo: null,
-    contacto: 'constancia@qui.una.py · documentos.acad@qui.una.py',
+    contacto: 'constancia@qui.una.py, documentos.acad@qui.una.py',
     modalidad: 'mixto',
     formulario_url: 'https://www.qui.una.py/v3/wp-content/uploads/2026/06/SOLICITUD-DE-FICHA-DE-ALUMNO_CONSTANCIA-DE-MATRICULACION-Y-OTRAS-CONSTANCIAS.pdf',
     fuente_url: FORMATOS,
@@ -523,7 +523,7 @@ export const GUIA_TRAMITES_FCQ: TramiteNuevo[] = [
     costo: 'Consultá en Mesa de Entrada si corresponde arancel.',
     donde: MESA,
     plazo: 'Hasta el 06/02/2026 (1.er semestre) y el 17/07/2026 (2.º semestre).',
-    contacto: 'admision@qui.una.py · (021) 729 0030 int. 141',
+    contacto: 'admision@qui.una.py, (021) 729 0030 int. 141',
     modalidad: 'presencial',
     formulario_url: F + '17-Solicitud-de-Admision-Directa-de-egresados-de-la-FCQ-UNA.pdf',
     fuente_url: FORMULARIOS,

@@ -540,7 +540,7 @@ function leerGrillaPorMateria(filas: FilaDoc[], lista: Patron[], fichas: FichaMa
     for (const r of completas) {
       const col = subcolumnaDe(r.x, subcols, paso);
       if (!col) continue;
-      const clase: ClaseLeida = { materia, dia: col.dia, inicio: r.inicio, fin: r.fin, aula: null, tipo: col.teoria ? 'teoria' : null, nivel, seccion: null, plan, origen: `${nombre} · ${NOMBRE_DIA[col.dia]} ${r.inicio} → ${r.fin}`.slice(0, 200), zona };
+      const clase: ClaseLeida = { materia, dia: col.dia, inicio: r.inicio, fin: r.fin, aula: null, tipo: col.teoria ? 'teoria' : null, nivel, seccion: null, plan, origen: `${nombre} - ${NOMBRE_DIA[col.dia]} ${r.inicio} → ${r.fin}`.slice(0, 200), zona };
       clase.pagina = pagina;
       clases.push(clase);
     }
@@ -562,7 +562,7 @@ function leerGrillaPorMateria(filas: FilaDoc[], lista: Patron[], fichas: FichaMa
       }
       libres.splice(mejor, 1);
       const tipo: TipoClase | null = ini.marca ?? fin.marca ?? (col.teoria ? 'teoria' : null);
-      const clase: ClaseLeida = { materia, dia: col.dia, inicio: ini.hora, fin: fin.hora, aula: null, tipo, nivel, seccion: null, plan, origen: `${nombre} · ${NOMBRE_DIA[col.dia]} ${ini.hora} → ${fin.hora}`.slice(0, 200), zona };
+      const clase: ClaseLeida = { materia, dia: col.dia, inicio: ini.hora, fin: fin.hora, aula: null, tipo, nivel, seccion: null, plan, origen: `${nombre} - ${NOMBRE_DIA[col.dia]} ${ini.hora} → ${fin.hora}`.slice(0, 200), zona };
       clase.pagina = pagina;
       clases.push(clase);
     }
@@ -868,7 +868,7 @@ function diasSueltos(f: FilaDoc): Columna[] | null {
 }
 
 /**
- * Columnas de la grilla: lunes a sábado en línea recta (x = a + b·día),
+ * Columnas de la grilla: lunes a sábado en línea recta (x = a + b × día),
  * ajustada con los días que se leyeron, así un día que el OCR no leyó
  * ("NIE", o "VIE" perdido) igual tiene su lugar. Las marcas TEORIA/PRACT.
  * afinan cada subcolumna.

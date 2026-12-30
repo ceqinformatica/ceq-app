@@ -72,7 +72,7 @@ export default function EditarSocio() {
 
   const elegir = (e: EstudianteEncontrado) => {
     setF((x) => ({ ...x, usuario_id: e.id, nombre: x.nombre || e.nombre || '', ci: x.ci || e.ci || '' }));
-    setCuenta([e.nombre, e.correo].filter(Boolean).join(' · '));
+    setCuenta([e.nombre, e.correo].filter(Boolean).join(' - '));
     setBusqueda('');
     setResultados(null);
   };
@@ -148,7 +148,7 @@ export default function EditarSocio() {
                     key={e.id}
                     icono="person-outline"
                     titulo={e.nombre ?? 'Sin nombre'}
-                    detalle={[e.correo, e.ci ? `C.I. ${formatearCi(e.ci)}` : null, e.carrera].filter(Boolean).join(' · ')}
+                    detalle={[e.correo, e.ci ? `C.I. ${formatearCi(e.ci)}` : null, e.carrera].filter(Boolean).join(', ')}
                     onPress={() => elegir(e)}
                     ultima={i === resultados.length - 1}
                   />

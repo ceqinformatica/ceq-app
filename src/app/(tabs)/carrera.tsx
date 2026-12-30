@@ -221,7 +221,7 @@ export default function Carrera() {
     return { progreso, promedio, prom, cursando, estadoDe, semestres: [...semestres.entries()].sort((a, b) => orden(a[0]) - orden(b[0])) };
   }, [malla, filtro, busqueda]);
 
-  const sub = [malla?.carrera, malla?.plan?.nombre].filter(Boolean).join(' · ') || 'Tu malla y tu avance';
+  const sub = [malla?.carrera, malla?.plan?.nombre].filter(Boolean).join(' - ') || 'Tu malla y tu avance';
 
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
@@ -260,7 +260,7 @@ export default function Carrera() {
               <View style={{flex:1,gap:6}}>
                 <Text style={s.filaDetalle}>Promedio con aplazos</Text>
                 <Text style={{fontFamily:fuentes.bold,fontSize:32,color:colores.texto,letterSpacing:-1}}>{nota(vista.promedio)}</Text>
-                <Text style={s.filaDetalle}>{materiasContadas(vista.progreso).aprobadas}/{materiasContadas(vista.progreso).total} materias aprobadas · {vista.cursando} en curso</Text>
+                <Text style={s.filaDetalle}>{materiasContadas(vista.progreso).aprobadas}/{materiasContadas(vista.progreso).total} materias aprobadas, {vista.cursando} en curso</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colores.marino}/>
             </View>

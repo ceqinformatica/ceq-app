@@ -69,7 +69,7 @@ function Bloque({ b }: { b: BloqueAviso }) {
         <View style={{ gap: 4 }}>
           {itemsDeLista(b.texto).map((it, i) => (
             <View key={i} style={{ flexDirection: 'row', gap: espacio.s }}>
-              <Text style={[e.cuerpo, { color: colores.textoSuave, minWidth: 18 }]}>{b.numerada ? `${i + 1}.` : '•'}</Text>
+              <Text style={[e.cuerpo, { color: colores.textoSuave, minWidth: 18 }]}>{b.numerada ? `${i + 1}.` : '-'}</Text>
               <View style={{ flex: 1 }}><TextoRico valor={it} estilo={[e.cuerpo, { color: colores.texto }]} /></View>
             </View>
           ))}

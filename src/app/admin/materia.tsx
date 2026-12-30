@@ -98,7 +98,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
     <View style={{ flex: 1 }}>
       <Pantalla>
         <BarraSuperior titulo={materia ? 'Editar materia' : 'Nueva materia'} onVolver={volver} />
-        <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{datos.carrera?.nombre} · {datos.plan.nombre}</Text>
+        <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{datos.carrera?.nombre} - {datos.plan.nombre}</Text>
 
         <Campo etiqueta="Nombre" value={f.nombre} onChangeText={cambiar('nombre')} placeholder="Ej.: Termodinámica II" />
         <View style={{ flexDirection: 'row', gap: espacio.m }}>
@@ -162,7 +162,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
             valor={!propia}
             onCambio={(v) => setPropia(!v)}
             titulo="Usar la regla del plan"
-            detalle={reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} % · asistencia ${reglaPlan.minimo_asistencia} %` : 'La del reglamento: teoría 50 %, práctica 60 %, asistencia 60 %.'}
+            detalle={reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} %, asistencia ${reglaPlan.minimo_asistencia} %` : 'La del reglamento: teoría 50 %, práctica 60 %, asistencia 60 %.'}
           />
         </Tarjeta>
         {propia && <FormRegla f={fr} onCambio={setFr} conLab={f.tieneLab} />}

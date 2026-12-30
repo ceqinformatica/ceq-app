@@ -157,13 +157,13 @@ export function idsQueHacenCiclo(materiaId: string | null, pre: Pick<Prerrequisi
   return malos;
 }
 
-/** Resumen de una materia para la lista: "3 T · 2 RP · 2 Lab". */
+/** Resumen de una materia para la lista: "3 T, 2 RP, 2 Lab". */
 export function resumenHoras(m: Pick<MateriaDb, 'horas_teoria' | 'horas_rp' | 'horas_lab' | 'horas'>): string {
   const partes: string[] = [];
   if (m.horas_teoria) partes.push(`${m.horas_teoria} T`);
   if (m.horas_rp) partes.push(`${m.horas_rp} RP`);
   if (m.horas_lab) partes.push(`${m.horas_lab} Lab`);
-  if (partes.length) return partes.join(' · ');
+  if (partes.length) return partes.join(', ');
   return m.horas ? `${m.horas} h` : 'Sin horas cargadas';
 }
 

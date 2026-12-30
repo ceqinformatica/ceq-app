@@ -452,7 +452,7 @@ export default function Agenda() {
           <Detalle
             key={eventoElegido.id}
             filas={[
-              ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()}${horaDe(eventoElegido.fecha) ? ` · ${horaDe(eventoElegido.fecha)}` : ''}`],
+              ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()}${horaDe(eventoElegido.fecha) ? `, ${horaDe(eventoElegido.fecha)}` : ''}`],
               ...(eventoElegido.materia_id && datos?.nombres.get(eventoElegido.materia_id) ? [['book-outline', datos.nombres.get(eventoElegido.materia_id)!] as [string, string]] : []),
               ...(estaEntregada(eventoElegido) ? [] : [['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)] as [string, string]]),
               estaEntregada(eventoElegido)
@@ -511,7 +511,7 @@ function ListaEventos({ datos, onElegir, onEntregar, marcando, error }: {
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
                 <Text style={s.filaDetalle} numberOfLines={1}>
-                  {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(' · ')}
+                  {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(', ')}
                 </Text>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
                   <Insignia texto={tipo.texto} icono={tipo.icono} />
