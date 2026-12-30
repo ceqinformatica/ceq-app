@@ -4,6 +4,7 @@
  * dependencias, para probarlo con node --test.
  */
 import { mismaMateria } from './horario-finales.ts';
+import { textoAviso } from './horario.ts';
 import type { TipoClase } from './tipo-clase.ts';
 
 export interface ClaseOficial {
@@ -128,6 +129,22 @@ export function conAvisoDeMateria(a: AvisosElegidos, materiaId: string, minutos:
   if (minutos === a.general) propios.delete(materiaId);
   else propios.set(materiaId, minutos);
   return { ...a, propios };
+}
+
+/**
+ * Lo que dice la tarjeta de una materia sobre el aviso. Si alguna de sus clases
+ * ya estaba en la agenda, aclara que el aviso es de las nuevas: la otra queda
+ * como está. null si no hay ninguna nueva.
+ */
+export function textoAvisoDeMateria(clases: { yaEsta: boolean }[], aviso: number | null): { texto: string; nota: string | null } | null {
+  const nuevas = clases.filter((c) => !c.yaEsta).length;
+  const estaban = clases.length - nuevas;
+  if (!nuevas) return null;
+  if (!estaban) return { texto: aviso == null ? 'Sin aviso' : `Te avisamos ${textoAviso(aviso)}`, nota: null };
+  return {
+    texto: `${nuevas === 1 ? 'La nueva' : 'Las nuevas'}: ${textoAviso(aviso).toLowerCase()}`,
+    nota: estaban === 1 ? 'La que ya estaba no cambia' : 'Las que ya estaban no cambian',
+  };
 }
 
 /**

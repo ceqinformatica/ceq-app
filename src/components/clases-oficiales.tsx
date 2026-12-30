@@ -5,7 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import { crearClases, DIAS, hora, type Agenda } from '../datos/agenda';
 import { horarioOficialDe, PERIODO_HORARIOS_FCQ } from '../datos/horario-oficial';
 import { cargarHorarioClasesPublicado, urlPdfHorarioClases } from '../datos/horarios-clases';
-import { avisoDeMateria, clasesDeMisMaterias, clasesParaAgregar, conAvisoDeMateria, conAvisoGeneral, seccionSugerida, SIN_AVISOS, type AvisosElegidos } from '../lib/clases-oficiales';
+import { avisoDeMateria, clasesDeMisMaterias, clasesParaAgregar, conAvisoDeMateria, conAvisoGeneral, seccionSugerida, SIN_AVISOS, textoAvisoDeMateria, type AvisosElegidos } from '../lib/clases-oficiales';
 import { abrirArchivoPdf } from '../lib/abrir-pdf';
 import { textoError } from '../lib/errores';
 import { OPCIONES_AVISO, textoAviso } from '../lib/horario';
@@ -98,7 +98,7 @@ export function HorarioOficial({ carreraId, planId, datos, recordatoriosApagados
           <Fila
             icono="download-outline"
             titulo="Cargar mis clases del horario oficial"
-            detalle={`${oficial.horario.titulo}${oficial.general ? ' (horario general de la carrera, no de tu plan)' : ''}. Elegí tus materias y cuándo avisarte, y se agregan a la agenda.`}
+            detalle={`${oficial.horario.titulo}${oficial.general ? ' (horario general de la carrera, no de tu plan)' : ''}. Elegí tus materias y el aviso.`}
             onPress={() => setAbierta(true)}
           />
         ) : null}
@@ -220,6 +220,7 @@ function HojaCargarClases({ visible, clases, datos, recordatoriosApagados, onPer
         const incluida = e != null;
         const sec = m.secciones.find((x) => (x.seccion ?? '') === (e ?? seccionSugerida(m) ?? ''));
         const aviso = avisoDeMateria(avisos, m.materiaId);
+        const dice = incluida ? textoAvisoDeMateria(sec?.clases ?? [], aviso) : null;
         const eligiendoAviso = avisoAbierto === m.materiaId;
         return (
           <Tarjeta key={m.materiaId} estilo={{ marginBottom: espacio.m }}>
@@ -242,22 +243,25 @@ function HojaCargarClases({ visible, clases, datos, recordatoriosApagados, onPer
             {(sec?.clases ?? []).map((c, i) => (
               <Text key={i} style={[s.filaDetalle, { marginTop: espacio.xs, opacity: incluida ? 1 : 0.5 }]}>
                 {DIAS[c.dia_semana - 1]} {hora(c.hora_inicio)} a {hora(c.hora_fin)}
-                {infoTipoClase(c.tipo_clase) ? ` · ${infoTipoClase(c.tipo_clase)!.texto}` : ''}
-                {c.aula ? ` · ${c.aula}` : ''}
-                {c.yaEsta ? ' · ya está en tu agenda' : ''}
+                {infoTipoClase(c.tipo_clase) ? ` - ${infoTipoClase(c.tipo_clase)!.texto}` : ''}
+                {c.aula ? ` - ${c.aula}` : ''}
+                {c.yaEsta ? ' - ya está en tu agenda' : ''}
               </Text>
             ))}
-            {incluida && sec?.clases.some((c) => !c.yaEsta) ? (
+            {dice ? (
               <>
                 <Pressable
                   onPress={() => setAvisoAbierto(eligiendoAviso ? null : m.materiaId)}
                   accessibilityRole="button"
                   accessibilityState={{ expanded: eligiendoAviso }}
-                  accessibilityLabel={`Aviso de ${m.nombre}: ${textoAviso(aviso)}. ${eligiendoAviso ? 'Listo' : 'Cambiar'}`}
+                  accessibilityLabel={`Aviso de ${m.nombre}. ${dice.texto}. ${dice.nota ? `${dice.nota}. ` : ''}${eligiendoAviso ? 'Listo' : 'Cambiar'}`}
                   style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, minHeight: 44, marginTop: espacio.xs }, pressed && { opacity: 0.5 }]}
                 >
                   <Ionicons name={aviso == null ? 'notifications-off-outline' : 'notifications-outline'} size={16} color={aviso == null ? colores.textoSuave : colores.marino} />
-                  <Text style={[s.filaDetalle, { flex: 1 }]}>{aviso == null ? 'Sin aviso' : `Te avisamos ${textoAviso(aviso)}`}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.filaDetalle}>{dice.texto}</Text>
+                    {dice.nota ? <Text style={s.filaDetalle}>{dice.nota}</Text> : null}
+                  </View>
                   <Text style={[s.filaDetalle, { color: colores.marino, fontFamily: fuentes.semibold }]}>{eligiendoAviso ? 'Listo' : 'Cambiar'}</Text>
                 </Pressable>
                 {eligiendoAviso && <OpcionesAviso de={m.nombre} valor={aviso} onCambio={(v) => setAvisos((a) => conAvisoDeMateria(a, m.materiaId, v))} />}

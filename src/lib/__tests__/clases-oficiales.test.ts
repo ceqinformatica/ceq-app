@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avisoDeMateria, clasesDeMisMaterias, clasesParaAgregar, conAvisoDeMateria, conAvisoGeneral, elegirHorarioPublicado, seccionSugerida, SIN_AVISOS, type ClaseOficial } from '../clases-oficiales.ts';
+import { avisoDeMateria, clasesDeMisMaterias, clasesParaAgregar, conAvisoDeMateria, conAvisoGeneral, elegirHorarioPublicado, seccionSugerida, SIN_AVISOS, textoAvisoDeMateria, type ClaseOficial } from '../clases-oficiales.ts';
 
 const c = (materia: string, dia: number, inicio: string, seccion: string | null = null): ClaseOficial => ({
   materia, nivel: 3, seccion, dia_semana: dia, hora_inicio: inicio, hora_fin: '23:00', aula: null, tipo_clase: null,
@@ -81,4 +81,14 @@ test('cambiar el aviso de todas no pisa el propio; igualarlo al de todas lo vuel
   avisos = conAvisoGeneral(conAvisoDeMateria(avisos, 'bq', 30), 60);
   assert.equal(avisoDeMateria(avisos, 'bq'), 60);
   assert.equal(SIN_AVISOS.propios.size, 0); // no se modifica el de partida
+});
+
+test('la tarjeta no promete aviso para una clase que ya estaba en la agenda', () => {
+  const nueva = { yaEsta: false }, estaba = { yaEsta: true };
+  assert.deepEqual(textoAvisoDeMateria([nueva, nueva], 15), { texto: 'Te avisamos 15 min antes', nota: null });
+  assert.deepEqual(textoAvisoDeMateria([nueva], null), { texto: 'Sin aviso', nota: null });
+  assert.deepEqual(textoAvisoDeMateria([estaba, nueva], 15), { texto: 'La nueva: 15 min antes', nota: 'La que ya estaba no cambia' });
+  assert.deepEqual(textoAvisoDeMateria([estaba, estaba, nueva, nueva], 60), { texto: 'Las nuevas: 1 hora antes', nota: 'Las que ya estaban no cambian' });
+  assert.deepEqual(textoAvisoDeMateria([estaba, nueva], null), { texto: 'La nueva: sin aviso', nota: 'La que ya estaba no cambia' });
+  assert.equal(textoAvisoDeMateria([estaba], 15), null);
 });
