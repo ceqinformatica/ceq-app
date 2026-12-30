@@ -31,8 +31,10 @@ final class Inicio: XCTestCase {
     if primero(safari, ["Share", "ShareButton"], 3) == nil { primero(safari, ["More", "MoreMenuButton", "PageFormatMenuButton", "Page Menu"], 5)?.tap(); sleep(2); foto("menu") }
     primero(safari, ["Share", "ShareButton"], 5)?.tap(); sleep(3); foto("compartir")
     if primero(safari, ["Add to Home Screen"], 3) == nil { primero(safari, ["View More", "More", "Show More"], 3)?.tap(); sleep(2); safari.swipeUp(); sleep(1); foto("mas") }
-    primero(safari, ["Add to Home Screen"], 5)?.tap(); sleep(3); foto("agregar")
-    primero(safari, ["Add"], 5)?.tap(); sleep(3)
+    primero(safari, ["Add to Home Screen"], 20)?.tap(); sleep(8); foto("agregar")
+    let agregar = primero(safari, ["Add"], 40)
+    if agregar == nil { try safari.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol-agregar.txt", atomically: true, encoding: .utf8) }
+    agregar?.tap(); sleep(6)
     XCUIDevice.shared.press(.home); sleep(2); foto("pantalla-de-inicio")
     let icono = inicio.icons["Portal FCQ"]
     if !icono.exists { inicio.swipeLeft(); sleep(1); foto("pantalla-de-inicio-2") }
