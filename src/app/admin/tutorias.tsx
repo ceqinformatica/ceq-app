@@ -44,7 +44,7 @@ export default function TutoriasAdmin() {
               {t.reportes ? <Insignia texto={`${t.reportes} ${t.reportes === 1 ? 'reporte' : 'reportes'}`} color={colores.rojo} fondo={fondos.rojoFondo} /> : null}
               {t.moderacion === 'pendiente' && !t.reportes ? <Insignia texto="Pendiente" color={colores.amarillo} fondo={fondos.amarilloFondo} /> : null}
             </View>
-            <Text style={s.filaDetalle} numberOfLines={2}>{t.materias.join(', ')} · {TEXTO_MODALIDAD[t.modalidad]} · {haceCuanto(t.created_at)}</Text>
+            <Text style={s.filaDetalle} numberOfLines={2}>{t.materias.join(', ')} - {TEXTO_MODALIDAD[t.modalidad]} - {haceCuanto(t.created_at)}</Text>
           </Tarjeta>
         ))
       )}
@@ -76,7 +76,7 @@ function Detalle({ tutoria: t, onCerrar, onListo }: { tutoria: TutoriaParaModera
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
         {t.materias.map((m) => <Insignia key={m} texto={m} icono="book-outline" />)}
       </View>
-      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>{TEXTO_MODALIDAD[t.modalidad]} · WhatsApp {telefonoLegible(t.whatsapp)}{t.pausada ? ' · en pausa' : ''}</Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>{TEXTO_MODALIDAD[t.modalidad]} - WhatsApp {telefonoLegible(t.whatsapp)}{t.pausada ? ' - en pausa' : ''}</Text>
       {t.descripcion ? <Text style={[s.cuerpo, { marginBottom: espacio.m }]} selectable>{t.descripcion}</Text> : null}
       {t.reportes ? (
         <Mensaje

@@ -313,7 +313,7 @@ function HojaFormulario({ visible, mia, nombreInicial, onCerrar, onGuardada }: {
       <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Modalidad</Text>
       <Segmentado opciones={MODALIDADES} valor={modalidad} onCambio={setModalidad} />
       <View style={{ height: espacio.m }} />
-      <Campo etiqueta="Tu WhatsApp" value={telefono} onChangeText={setTelefono} keyboardType="phone-pad" placeholder="0981 123 456" maxLength={20} ayuda="Celular de Paraguay. Así te van a escribir." />
+      <Campo etiqueta="Tu WhatsApp" value={telefono} onChangeText={setTelefono} keyboardType="phone-pad" placeholder="0981 123 456" maxLength={20} ayuda="Escribilo así: 0981 123 456 (celular de Paraguay)" />
       <Campo etiqueta="Contá cómo das las clases (opcional)" value={descripcion} onChangeText={setDescripcion} multiline maxLength={MAX_DESCRIPCION} ayuda={`${descripcion.length}/${MAX_DESCRIPCION}`} />
       <Mensaje tipo="info" texto="Tu nombre, tus materias, tu descripción y tu número de WhatsApp los van a ver todos los estudiantes de Portal FCQ, y pueden compartirlos. Podés editarla, pausarla o borrarla cuando quieras, salvo que el CEQ la saque (en ese caso la borra el CEQ si se lo pedís)." />
       <Opcion texto="Acepto que se muestren mis datos y confirmo que el WhatsApp es mío" detalle="Sin esto no se puede publicar" elegida={acepto} onPress={() => setAcepto(!acepto)} icono="shield-checkmark-outline" />

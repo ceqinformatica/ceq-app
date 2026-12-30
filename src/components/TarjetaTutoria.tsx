@@ -23,7 +23,7 @@ export function TarjetaTutoria({ tutoria, onWhatsApp, onCompartir, onMas, estado
       <View style={est.cabecera}>
         <View style={{ flex: 1 }}>
           <Text style={[s.filaTitulo, { fontSize: 17, color: colores.marino }]} accessibilityRole="header">{tutoria.nombre}</Text>
-          <Text style={s.filaDetalle}>{TEXTO_MODALIDAD[tutoria.modalidad]} · {haceCuanto(tutoria.created_at)}</Text>
+          <Text style={s.filaDetalle}>{TEXTO_MODALIDAD[tutoria.modalidad]} - {haceCuanto(tutoria.created_at)}</Text>
         </View>
         {tutoria.es_mia && !estado ? <Insignia texto="Tuya" icono="person-outline" /> : null}
         {estado ? <Insignia texto={estado.texto} color={colorEstado} fondo={fondoEstado} /> : null}
