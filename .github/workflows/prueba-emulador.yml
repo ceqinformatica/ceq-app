@@ -1,0 +1,20 @@
+# Temporal: comprueba la APK de prueba (firma, versión, paquetes nativos) y la abre en un emulador.
+# Solo lee los archivos ya compilados. No publica nada.
+name: Prueba en emulador
+on:
+  push:
+    branches: [claude/prueba-emulador]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Comprobar y abrir
+        run: bash scripts/prueba-emulador.sh 52001363421 52725787329
