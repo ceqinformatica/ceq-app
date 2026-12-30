@@ -33,6 +33,17 @@ export async function cargarMisCarreras(perfil: Pick<Perfil, 'carrera_id' | 'pla
 }
 
 /**
+ * Planes de la lista de carreras, para saber qué clases son tuyas. Vacío si la tabla no existe (cuenta solo
+ * el plan a la vista) y null si no se pudo leer. La base solo devuelve las filas de la cuenta con sesión.
+ */
+export async function planesDeMiLista(): Promise<Set<string> | null> {
+  if (MODO_DEMO) return new Set(demoFilas.map((f) => f.plan_id));
+  const { data, error } = await supabase.from('carreras_estudiante').select('plan_id');
+  if (error) return sinTabla(error) ? new Set() : null;
+  return new Set((data ?? []).map((f) => f.plan_id));
+}
+
+/**
  * ¿Se puede guardar más de una carrera? (migración aplicada). Solo dice que no si la tabla no existe:
  * un error de conexión se lanza, para no saltear sin querer la pregunta "¿Llevás otra carrera?".
  */
@@ -83,7 +94,28 @@ export async function quitarDeLista(id: string): Promise<string | null> {
   return error ? 'No se pudo quitar. Probá de nuevo.' : null;
 }
 
-/** Cuando "Cambiar carrera o plan" reemplaza la carrera de ahora, la lista la sigue. Es de mejor esfuerzo. */
+/**
+ * Saca de la lista los planes que esta misma alta guardó y que la persona después cambió por otros, para que
+ * no quede una carrera que no eligió. Devuelve el error, o null.
+ */
+export async function descartarDeLista(uid: string, planes: string[]): Promise<string | null> {
+  if (planes.length === 0) return null;
+  if (MODO_DEMO) {
+    for (const p of planes) {
+      const i = demoFilas.findIndex((f) => f.plan_id === p);
+      if (i >= 0) demoFilas.splice(i, 1);
+    }
+    return null;
+  }
+  const { error } = await supabase.from('carreras_estudiante').delete().eq('usuario_id', uid).in('plan_id', planes);
+  return error ? 'No se pudo guardar la carrera. Probá de nuevo.' : null;
+}
+
+/**
+ * Cuando "Cambiar carrera o plan" reemplaza la carrera de ahora, la lista la sigue. La base ya lo hace sola al
+ * cambiar el perfil (migración 20261231090000), también con la app vieja o si se corta la señal acá: esto
+ * solo deja la lista igual si esa migración no está. Es de mejor esfuerzo.
+ */
 export async function reemplazarEnLista(uid: string, planViejo: string | null, nueva: Nueva): Promise<void> {
   if (MODO_DEMO) {
     const i = demoFilas.findIndex((f) => f.plan_id === planViejo);

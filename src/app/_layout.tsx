@@ -1,6 +1,6 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from '@expo-google-fonts/inter';
 import * as Notifications from 'expo-notifications';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
@@ -17,7 +17,8 @@ import { BotonCurie } from '../components/BotonCurie';
 import { Arranque, ArranqueActivo } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
-import { configurarNotificaciones, registrarEsteCelular, rutaDeNotificacion } from '../lib/notificaciones';
+import { configurarNotificaciones, registrarEsteCelular, carreraDeNotificacion, rutaDeNotificacion } from '../lib/notificaciones';
+import { useAbrirNotificacion } from '../components/abrir-notificacion';
 import { fondos } from '../tema';
 import { useAjustesReglamento } from '../datos/reglamento';
 import { RecorridoProvider } from '../context/RecorridoProvider';
@@ -37,7 +38,11 @@ configurarNotificaciones();
  * Registra el celular para recibir notificaciones cuando hay sesión y
  * carrera, y abre la pantalla de la notificación que se tocó.
  */
-function useNotificaciones(uid: string | null, lista: boolean) {
+function useNotificaciones(uid: string | null, lista: boolean, abrirRuta: (ruta: string, carreraId: string | null) => unknown) {
+  const abrirRutaRef = useRef(abrirRuta);
+  useEffect(() => {
+    abrirRutaRef.current = abrirRuta;
+  }, [abrirRuta]);
   const registrado = useRef<string | null>(null);
   const [reintento, setReintento] = useState(0);
   useEffect(() => {
@@ -81,7 +86,7 @@ function useNotificaciones(uid: string | null, lista: boolean) {
     if (!lista || Platform.OS === 'web') return;
     const abrir = (r: Notifications.NotificationResponse | null) => {
       const ruta = rutaDeNotificacion(r);
-      if (ruta) router.push(ruta as never);
+      if (ruta) void abrirRutaRef.current(ruta, carreraDeNotificacion(r));
       // Para no volver a abrirla en el próximo arranque.
       if (r) Notifications.clearLastNotificationResponse();
     };
@@ -109,7 +114,8 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   }, []);
   // Recién con las pantallas montadas (después del arranque) se puede abrir la de una notificación.
   useAjustesReglamento(sesion?.user.id ?? null);
-  useNotificaciones(sesion?.user.id ?? null, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id));
+  const { abrir: abrirRuta, dialogo: dialogoNotificacion } = useAbrirNotificacion();
+  useNotificaciones(sesion?.user.id ?? null, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id), abrirRuta);
 
   // Sin sesión el Stack se monta debajo del arranque: si después aparece una sesión mientras el arranque sigue
   // (por ejemplo al canjear el enlace de restablecer contraseña), no se desmonta, para no perder la ruta.
@@ -208,6 +214,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   return (
     <ArranqueActivo.Provider value={!arranqueVisto}>
     <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
+    {dialogoNotificacion}
     <Stack key={versionPrevia} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantallas(reducido) }}>
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />

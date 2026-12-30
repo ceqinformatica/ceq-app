@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anioIngresoValido, armarLista, conNombres, problemaDatosPersonales, puedeAgregar, separarNombre, TOPE_CARRERAS, unirNombre, yaCargada } from '../mis-carreras.ts';
+import { anioIngresoValido, armarLista, carreraParaAbrir, conNombres, problemaDatosPersonales, puedeAgregar, rutaSigueLaCarrera, separarNombre, TOPE_CARRERAS, unirNombre, yaCargada } from '../mis-carreras.ts';
 
 const fila = (id: string, carrera: string, plan: string, anio: number | null = null) => ({ id, carrera_id: carrera, plan_id: plan, anio_ingreso: anio });
 
@@ -60,4 +60,20 @@ test('Año de ingreso', () => {
   assert.equal(anioIngresoValido('2021', 2026), true);
   assert.equal(anioIngresoValido('1980', 2026), false);
   assert.equal(anioIngresoValido('2030', 2026), false);
+});
+
+test('Una notificación de tu otra carrera pide pasar a esa; la de la que ves, o la de una que no tenés, no', () => {
+  const l = armarLista({ carrera_id: 'q', plan_id: 'q18', anio_ingreso: null }, [fila('1', 'q', 'q18'), fila('2', 'f', 'f18'), fila('3', 'f', 'f26')]);
+  assert.equal(carreraParaAbrir(l, 'f')?.planId, 'f18');
+  assert.equal(carreraParaAbrir(l, 'q'), null);
+  assert.equal(carreraParaAbrir(l, 'otra'), null);
+});
+
+test('Con dos planes de la misma carrera, la notificación de esa carrera no pide cambiar', () => {
+  const l = armarLista({ carrera_id: 'q', plan_id: 'q26', anio_ingreso: null }, [fila('1', 'q', 'q18'), fila('2', 'q', 'q26')]);
+  assert.equal(carreraParaAbrir(l, 'q'), null);
+});
+
+test('Solo las pantallas que siguen a la carrera a la vista piden cambiarla', () => {
+  assert.deepEqual(['/finales-fechas', '/agenda', '/avisos', '/aviso/1', '/'].map(rutaSigueLaCarrera), [true, true, false, false, false]);
 });

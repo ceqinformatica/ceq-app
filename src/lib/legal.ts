@@ -84,8 +84,8 @@ const CEQ_COMPLETO =
 
 export const PRIVACIDAD: DocumentoLegal = {
   titulo: 'Política de privacidad',
-  version: '1.6',
-  actualizado: '25 de diciembre de 2026',
+  version: '1.7',
+  actualizado: '30 de diciembre de 2026',
   revisado: false,
   intro:
     `La presente Política de Privacidad (en adelante, la «Política») informa de qué manera el ${CEQ_COMPLETO} trata los datos personales de quienes utilizan Portal FCQ (en adelante, la «App»), su aplicación para ayudar a los estudiantes a organizar su vida académica: malla de la carrera, cálculo de firma, notas, horario, calendario, carnet de socio y comunicados del CEQ. Los términos con mayúscula inicial tienen el significado que les asignan los Términos y Condiciones.`,
@@ -110,7 +110,7 @@ export const PRIVACIDAD: DocumentoLegal = {
           tipo: 'incisos',
           items: [
             { titulo: 'Datos de inicio de sesión', texto: 'al iniciar sesión con correo electrónico, con Google o con Microsoft (si está habilitado), el nombre, el correo electrónico y la foto de perfil. La App no accede a Gmail, Drive, Outlook ni a ningún otro dato de esas cuentas.' },
-            { titulo: 'Datos que carga el Usuario', texto: 'cédula, carrera y plan, año de ingreso, materias aprobadas y sus notas, evaluaciones, asistencia, horario, eventos y recordatorios.' },
+            { titulo: 'Datos que carga el Usuario', texto: 'cédula, carrera y plan, año de ingreso (los de cada carrera, si lleva más de una), materias aprobadas y sus notas, evaluaciones, asistencia, horario, eventos y recordatorios.' },
             { titulo: 'Datos de socio', texto: 'si el Usuario es socio del CEQ, los datos de su carnet (nombre, cédula, número de socio, vigencia y foto), la fecha de pago y la observación que, en su caso, anote el CEQ, así como el registro de cada verificación de su carnet.' },
             { titulo: 'Solicitud de carnet', texto: 'si el Usuario solicita su carnet desde la App, el nombre, la cédula, la vigencia y la foto del carnet físico que envía para su revisión por el CEQ. La foto se conserva hasta que el Usuario elimine su cuenta.' },
             { titulo: 'Extracto de notas', texto: 'si el Usuario importa su extracto de notas, el archivo se lee una sola vez en su celular para cargar sus materias y no se guarda.' },

@@ -52,6 +52,17 @@ export function conNombres(lista: CarreraCargada[], carreras: { id: string; nomb
 }
 
 export const yaCargada = (lista: CarreraCargada[], planId: string | null | undefined) => !!planId && lista.some((c) => c.planId === planId);
+
+/** Pantallas que muestran lo publicado para la carrera a la vista: las abre una notificación de una carrera. */
+const RUTAS_DE_LA_CARRERA = ['/finales-fechas', '/agenda'];
+export const rutaSigueLaCarrera = (ruta: string) => RUTAS_DE_LA_CARRERA.includes(ruta);
+
+/** A cuál de tus carreras hay que pasar para ver algo de `carreraId`. Null si ya es la que ves o si no la tenés. */
+export function carreraParaAbrir(lista: CarreraCargada[], carreraId: string): CarreraCargada | null {
+  if (lista.some((c) => c.activa && c.carreraId === carreraId)) return null;
+  return lista.find((c) => c.carreraId === carreraId) ?? null;
+}
+
 export const puedeAgregar = (lista: CarreraCargada[]) => lista.length < TOPE_CARRERAS;
 
 /** "Ana María Pérez Gómez" -> nombre "Ana María", apellido "Pérez Gómez" (la persona lo corrige si hace falta). */

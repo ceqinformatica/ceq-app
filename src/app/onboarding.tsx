@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Boton, Campo, CabeceraMarca, Mensaje, Opcion, Pantalla, Seccion } from '../components/ui';
 import { ElegirPlan, type EstudiosElegidos } from '../components/elegir-plan';
 import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
-import { guardarEnLista, hayVariasCarreras } from '../datos/mis-carreras';
+import { descartarDeLista, guardarEnLista, hayVariasCarreras } from '../datos/mis-carreras';
 import { salir } from '../lib/auth';
 import { normalizarCi } from '../lib/carnet';
 import { problemaDatosPersonales, separarNombre, TOPE_CARRERAS, unirNombre } from '../lib/mis-carreras';
@@ -38,6 +38,8 @@ function Alta() {
   const [problema, setProblema] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  /** Planes que un intento anterior de esta alta ya guardó en la lista (el perfil falló después). */
+  const enLista = useRef<string[]>([]);
 
   useEffect(() => {
     let vigente = true;
@@ -58,7 +60,15 @@ function Alta() {
     setError(null);
     // La lista primero: si falla, no se sale del alta y se puede reintentar (guardar dos veces no duplica).
     let e: string | null = null;
-    if (varias) e = await guardarEnLista(sesion.user.id, lista.map((x) => ({ carrera_id: x.carreraId, plan_id: x.planId, anio_ingreso: x.anio })));
+    if (varias) {
+      const planes = lista.map((x) => x.planId);
+      // Si en un intento anterior se guardó una carrera y ahora eligió otra, esa se saca: no puede quedar como segunda.
+      e = await descartarDeLista(sesion.user.id, enLista.current.filter((p) => !planes.includes(p)));
+      if (!e) {
+        enLista.current = planes;
+        e = await guardarEnLista(sesion.user.id, lista.map((x) => ({ carrera_id: x.carreraId, plan_id: x.planId, anio_ingreso: x.anio })));
+      }
+    }
     if (!e) {
       e = await actualizarPerfil({
         nombre: unirNombre(nombre, apellido) || null,

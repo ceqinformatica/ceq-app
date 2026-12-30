@@ -158,3 +158,7 @@ test('reportar una respuesta de Curie: la política dice qué se envía, quién 
   }
   assert.ok(!/ni la pregunta ni el resumen en sus servidores;/.test(p), 'lo reportado sí se guarda');
 });
+
+test('la política dice que se guardan los datos de cada carrera, si lleva más de una', () => {
+  assert.ok(textosDe(PRIVACIDAD).join(' ').includes('los de cada carrera, si lleva más de una'));
+});

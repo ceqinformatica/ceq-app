@@ -7,7 +7,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSesion } from '../context/SesionProvider';
-import { asegurarActivaEnLista, cargarMisCarreras, quitarDeLista } from '../datos/mis-carreras';
+import { asegurarActivaEnLista, cargarMisCarreras, guardarEnLista, quitarDeLista } from '../datos/mis-carreras';
 import { puedeAgregar, type CarreraCargada } from '../lib/mis-carreras';
 import { colores, espacio, fuentes } from '../tema';
 import { Confirmacion } from './Confirmacion';
@@ -49,6 +49,10 @@ export function useCambiarCarrera() {
       // La de ahora se guarda en la lista antes de irse, para poder volver con un toque.
       const previo = sesion ? await asegurarActivaEnLista(sesion.user.id, perfil) : null;
       if (previo) return previo;
+      // Y la de destino también: si la quitaste desde otro celular, la base tomaría el cambio como
+      // "Cambiar carrera o plan" y la de ahora saldría de la lista.
+      const destino = sesion ? await guardarEnLista(sesion.user.id, [{ carrera_id: c.carreraId, plan_id: c.planId, anio_ingreso: c.anio }]) : null;
+      if (destino) return destino;
       const e = await actualizarPerfil({ carrera_id: c.carreraId, plan_id: c.planId, anio_ingreso: c.anio });
       // Como al cambiar de plan: se vuelve a Inicio y todo se carga con la carrera nueva.
       if (!e) router.replace('/');
@@ -119,7 +123,7 @@ export function MisCarreras() {
         icono="close-circle-outline"
         tono="peligro"
         titulo={`¿Quitar ${aQuitar?.carreraNombre ?? 'esta carrera'} de tu lista?`}
-        detalle="Lo que cargaste en ella no se borra: si la volvés a agregar, lo vas a ver de nuevo. Dejás de recibir sus avisos y recordatorios."
+        detalle="Lo que cargaste en ella no se borra: si la volvés a agregar, lo vas a ver de nuevo. Dejan de llegarte sus avisos y los recordatorios de sus clases. Los exámenes y entregas que ya cargaste siguen en tu agenda y te avisamos igual."
         textoBoton="Quitar"
         cargando={ocupado}
         onCancelar={() => setAQuitar(null)}

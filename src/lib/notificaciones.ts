@@ -144,3 +144,9 @@ export async function olvidarEsteCelular() {
 export function rutaDeNotificacion(r: Notifications.NotificationResponse | null): string | null {
   return rutaSegura(r?.notification.request.content.data?.ruta);
 }
+
+/** Carrera a la que iba dirigida la notificación, si iba a una sola (o null). */
+export function carreraDeNotificacion(r: Notifications.NotificationResponse | null): string | null {
+  const carrera = r?.notification.request.content.data?.carrera;
+  return typeof carrera === 'string' && carrera ? carrera : null;
+}

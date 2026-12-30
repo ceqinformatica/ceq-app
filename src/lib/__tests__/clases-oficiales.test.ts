@@ -47,3 +47,15 @@ test('horario publicado: uno general más nuevo reemplaza al viejo del plan', ()
   const agostoGeneral = { id: 'c', plan_anio: null, publicado_en: '2026-08-01' };
   assert.deepEqual(elegirHorarioPublicado([marzo2018, agostoGeneral], 2018), { horario: agostoGeneral, general: true });
 });
+
+test('la materia común ya cargada desde tu otra carrera no se ofrece como nueva', () => {
+  const oficiales = [c('QUÍMICA GENERAL I', 1, '08:00', 'A'), c('Química General I', 3, '08:00', 'A'), c('Química General I', 2, '10:00', 'B')];
+  const mias = [{ id: 'qg-farmacia', nombre: 'Química General I' }];
+  const agenda = [{ materia_id: 'qg-quimica', dia_semana: 1, hora_inicio: '08:00:00' }, { materia_id: 'qg-quimica', dia_semana: 2, hora_inicio: '08:00:00' }, { materia_id: null, dia_semana: 3, hora_inicio: '08:00:00' }];
+  const ya = (otras?: Map<string, string>) => clasesDeMisMaterias(oficiales, mias, agenda, otras).materias[0].secciones.map((x) => x.clases.map((k) => k.yaEsta));
+  // Solo la del mismo día y la misma hora; la del miércoles sigue siendo nueva.
+  assert.deepEqual(ya(new Map([['qg-quimica', 'Química General I']])), [[true, false], [false]]);
+  // Otra materia a la misma hora no es la misma clase, y sin saber el nombre tampoco se da por cargada.
+  assert.deepEqual(ya(new Map([['qg-quimica', 'Física I']])), [[false, false], [false]]);
+  assert.deepEqual(ya(), [[false, false], [false]]);
+});
