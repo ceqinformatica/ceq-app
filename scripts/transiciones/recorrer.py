@@ -38,10 +38,11 @@ def ir(nombre, patron, dur=2.6, ultimo=False, espera=1.5):
         x = pantalla(); p = buscar(patron, x, ultimo)
         # Que no quede debajo de la barra de abajo ni a medio salir.
         if p and (ultimo or 90 < p[1] < 1010): break
-        p = None if not ultimo else p
+        p = None
+        if ultimo: time.sleep(1); continue
         sh('input swipe 270 800 270 450 400'); time.sleep(1.2)
     if not p:
-        print('NO ESTÁ', patron, [(a or b)[:40] for a, b, _ in nodos(x) if a or b][:60], flush=True); foto('falta-' + nombre); return False
+        print('NO ESTÁ', patron, [(a or b)[:30] for a, b, _ in nodos(x) if len(a or b) > 1][-45:], flush=True); foto('falta-' + nombre); return False
     grabar(nombre, toque(p), dur); time.sleep(espera); return True
 def foto(n):
     open(f'salida/{n}.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
@@ -53,26 +54,23 @@ for _ in range(4):
     if not p: break
     toque(p)(); time.sleep(3)
 foto('inicio')
-P0 = r'^Inicio$|^Inicio,'
-ir('01-tab-inicio-carrera', r'^Mi carrera'); foto('carrera')
-ir('02-abrir-materia', r'^Química Analítica I,'); foto('materia')
-ir('03-volver-boton', r'^Volver$')
-ir('04-abrir-materia-otra-vez', r'^Química Analítica I,')
-grabar('05-volver-gesto', atras); time.sleep(1.5)
-ir('06-tab-carrera-mas', r'^M.s$', ultimo=True); foto('mas')
-ir('07-tab-mas-inicio', r'^Inicio$')
-ir('08-tab-agenda', r'^Agenda$', ultimo=True); foto('agenda')
-ir('09-abrir-hoja', r'^Agregar clase$'); foto('hoja')
-grabar('10-cerrar-hoja', atras); time.sleep(1.5)
-ir('11-abrir-perfil', r'^Abrir mi perfil$'); foto('perfil')
-grabar('12-volver-perfil', atras); time.sleep(1.5)
-ir('13-tab-firma', r'^(Firma|Parciales)$', ultimo=True); foto('firma')
-ir('14-abrir-parciales', r'Fisicoquímica I'); foto('parciales')
-grabar('15-volver-parciales', atras); time.sleep(1.5)
-w, h = map(int, re.findall(r'\d+', sh('wm size'))[-2:])
-grabar('16-deslizar-pestana', lambda: sh(f'input swipe {int(w*.85)} {h//2} {int(w*.15)} {h//2} 260')); time.sleep(1.5)
-ir('17-tab-mas', r'^M.s$', ultimo=True)
-ir('18-abrir-contactos', r'^Contactos|^Tel.fonos|^Tr.mites'); foto('contactos')
-grabar('19-volver-contactos', atras)
+def tab(nombre, patron): return ir(nombre, patron, ultimo=True)
+def volver(nombre):
+    grabar(nombre, atras); time.sleep(1.5)
+tab('01-tab-inicio-carrera', r'^Mi carrera$'); foto('carrera')
+if ir('02-abrir-materia', r'^Qu.mica Anal.tica I,'):
+    foto('materia'); ir('03-volver-boton', r'^Volver$')
+    if ir('04-abrir-materia-otra-vez', r'^Qu.mica Anal.tica I,'): volver('05-volver-gesto')
+tab('06-tab-carrera-mas', r'^M.s$'); foto('mas')
+tab('07-tab-mas-inicio', r'^Inicio$')
+tab('08-tab-agenda', r'^Agenda$'); foto('agenda')
+if ir('09-abrir-hoja', r'^Agregar clase$', ultimo=True): foto('hoja'); volver('10-cerrar-hoja')
+if ir('11-abrir-perfil', r'^Abrir mi perfil$', ultimo=True): foto('perfil'); volver('12-volver-perfil')
+tab('13-tab-firma', r'^Firma$'); foto('firma')
+if ir('14-abrir-parciales', r'Fisicoqu.mica I'): foto('parciales'); volver('15-volver-parciales')
+grabar('16-deslizar-pestana', lambda: sh('input swipe 460 600 90 600 450')); time.sleep(1.5)
+tab('17-tab-mas', r'^M.s$')
+if ir('18-abrir-tramites', r'^Tr.mites|Ver todo'): foto('tramites'); volver('19-volver-tramites')
 json.dump(datos, open('salida/datos.json', 'w'), indent=1, ensure_ascii=False)
 open('salida/log.txt', 'w').write(sh('logcat -d -s ReactNativeJS AndroidRuntime'))
+print(open('salida/log.txt').read()[-1500:])

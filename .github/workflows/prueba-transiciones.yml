@@ -103,3 +103,23 @@ jobs:
           name: video-${{ matrix.v.nombre }}-${{ matrix.api }}
           path: salida
           retention-days: 3
+  # Con el permiso de Josie: los videos (solo datos inventados) quedan en una rama temporal para poder bajarlos.
+  videos:
+    needs: grabar
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: video-*
+          path: v
+      - name: Subirlos a la rama temporal
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd v; find . -name '*.xml' -delete; find . -name '*.log' -delete; find . -name '*.txt' -delete
+          git init -q -b claude/videos-transiciones; git config user.name claude; git config user.email noreply@anthropic.com
+          git add -A; git commit -qm "Temporal: videos de prueba de las transiciones, con datos inventados"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" claude/videos-transiciones
