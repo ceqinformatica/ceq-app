@@ -11,6 +11,7 @@ import { confirmarAccion } from '../lib/confirmar';
 import { textoError } from '../lib/errores';
 import { textoVencimiento } from '../lib/invitaciones-admin';
 import { colores, espacio, fondos } from '../tema';
+import { useCuenta } from '../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -24,6 +25,7 @@ async function cargar(yaAdmin: boolean) {
  * correo (confirmado) al que se mandó la invitación.
  */
 export default function InvitacionAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { sesion, perfil, recargarPerfil } = useSesion();
   const yaAdmin = perfil?.rol === 'admin';
@@ -44,7 +46,7 @@ export default function InvitacionAdmin() {
     setOcupado(acepta ? 'aceptar' : 'rechazar');
     setErrorAccion(null);
     try {
-      await responderInvitacionAdmin(inv.id, acepta);
+      await responderInvitacionAdmin(miCuenta, inv.id, acepta);
       if (acepta) {
         setAceptada(true);
         await recargarPerfil();

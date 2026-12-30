@@ -5,8 +5,9 @@
  */
 import { lanzar } from '../lib/errores';
 import type { MarcaRevision } from '../lib/revision-materias';
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import { db, esperar, MODO_DEMO, UID_DEMO } from './demo';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 /** En modo demo las marcas viven en memoria. */
 const demo = new Map<string, MarcaRevision>();
@@ -46,20 +47,20 @@ export async function cargarRevisiones(): Promise<{ marcas: Map<string, MarcaRev
  * estar marcada como revisada. Quién y cuándo los pone la base: lo que se
  * manda en validada_en solo dice "sí" (cualquier fecha) o "no" (null).
  */
-export async function validarSecretaria(id: string, validada: boolean): Promise<void> {
+export async function validarSecretaria(miCuenta: Cuenta, id: string, validada: boolean): Promise<void> {
   if (MODO_DEMO) {
     await esperar(80);
     const m = demo.get(id);
     if (m) demo.set(id, { ...m, validada: validada ? { porId: UID_DEMO, porNombre: db.perfil.nombre, en: new Date().toISOString() } : null });
     return;
   }
-  const r = await supabase.from('revision_materias').update({ validada_en: validada ? new Date().toISOString() : null }).eq('materia_id', id).select('materia_id');
+  const r = await conCuenta(miCuenta).from('revision_materias').update({ validada_en: validada ? new Date().toISOString() : null }).eq('materia_id', id).select('materia_id');
   lanzar(r.error);
   if (!r.data?.length) throw new Error('Primero marcala como revisada.');
 }
 
 /** Marca como revisadas (si otro admin ya la marcó, queda su marca). */
-export async function marcarRevisadas(ids: string[]): Promise<void> {
+export async function marcarRevisadas(miCuenta: Cuenta, ids: string[]): Promise<void> {
   if (!ids.length) return;
   if (MODO_DEMO) {
     await esperar(80);
@@ -67,17 +68,17 @@ export async function marcarRevisadas(ids: string[]): Promise<void> {
     for (const id of ids) if (!demo.has(id)) demo.set(id, { materiaId: id, porId: UID_DEMO, porNombre: db.perfil.nombre, en });
     return;
   }
-  const r = await supabase.from('revision_materias').upsert(ids.map((materia_id) => ({ materia_id })), { onConflict: 'materia_id', ignoreDuplicates: true });
+  const r = await conCuenta(miCuenta).from('revision_materias').upsert(ids.map((materia_id) => ({ materia_id })), { onConflict: 'materia_id', ignoreDuplicates: true });
   lanzar(r.error);
 }
 
-export async function desmarcarRevisada(id: string): Promise<void> {
+export async function desmarcarRevisada(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(80);
     demo.delete(id);
     return;
   }
-  const r = await supabase.from('revision_materias').delete().eq('materia_id', id).select('materia_id');
+  const r = await conCuenta(miCuenta).from('revision_materias').delete().eq('materia_id', id).select('materia_id');
   lanzar(r.error);
   // La base no deja desmarcar una materia confirmada con la Secretaría (quizás otro admin la confirmó recién).
   if (!r.data?.length) throw new Error('No se pudo desmarcar: puede que otro admin la haya confirmado con la Secretaría. Actualizá la lista.');

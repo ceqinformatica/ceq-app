@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
-import { supabase } from './supabase';
+import { conCuenta, supabase } from './supabase';
 import { traducirErrorAcceso } from './errores-acceso';
 import { olvidarEsteCelular } from './notificaciones';
 import { desactivarBiometria } from './biometria';
@@ -12,6 +12,7 @@ import { traducirErrorClave } from './recuperacion';
 import { NOMBRE_PROVEEDOR, proveedoresVisibles, resultadoRegistro, urlParaCorreo, type Proveedor } from './acceso';
 import { CORREO_CONTACTO } from './legal';
 import { borrarTodosLosHistorialesCurie } from '../datos/historial-curie';
+import { cuentaAbierta, type Cuenta } from './cuenta-abierta';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -250,7 +251,8 @@ export async function confirmarConEnlace(code: string, flowId: string | null = n
   if (e) return paraPin(traducirErrorClave(e));
   const uid = (await supabase.auth.getSession()).data.session?.user.id ?? null;
   if (uid !== uidAntes) {
-    if (await salir()) {
+    // Se cierra la que abrió el enlace, no la que lo pidió.
+    if (await salir(cuentaAbierta())) {
       await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     }
     return 'Ese enlace es de otra cuenta. Cerramos la sesión por seguridad: entrá de nuevo con tu cuenta.';
@@ -298,10 +300,10 @@ export function alFallarSalida(f: () => void): () => void {
  * falla (por ejemplo, sin conexión), no se toca el PIN: la cuenta sigue
  * abierta y protegida igual que antes, y se puede volver a intentar.
  */
-export async function salir(): Promise<string | null> {
+export async function salir(miCuenta: Cuenta): Promise<string | null> {
   // Primero se borra el celular (después ya no hay sesión para hacerlo).
   try {
-    await olvidarEsteCelular();
+    await olvidarEsteCelular(miCuenta);
   } catch {
     return 'No pudimos cerrar la sesión: revisá tu conexión e intentá de nuevo.';
   }
@@ -338,7 +340,7 @@ async function cerrarGoogleNativo() {
  * Borra del almacenamiento las fotos de carnet de la cuenta (carpeta con su id), de a tandas hasta
  * vaciarla. Si algo falla, lanza el error: la cuenta no se borra con fotos personales sin borrar.
  */
-async function borrarFotosPropias() {
+async function borrarFotosPropias(miCuenta: Cuenta) {
   const { data } = await supabase.auth.getUser();
   const uid = data.user?.id;
   if (!uid) return;
@@ -348,7 +350,7 @@ async function borrarFotosPropias() {
       const { data: archivos, error } = await supabase.storage.from(bucket).list(uid, { limit: 100 });
       if (error) throw error;
       if (!archivos?.length) break;
-      const { error: errorBorrar } = await supabase.storage.from(bucket).remove(archivos.map((a) => `${uid}/${a.name}`));
+      const { error: errorBorrar } = await conCuenta(miCuenta).storage.from(bucket).remove(archivos.map((a) => `${uid}/${a.name}`));
       if (errorBorrar) throw errorBorrar;
       if (archivos.length < 100) break;
     }
@@ -359,16 +361,16 @@ async function borrarFotosPropias() {
  * Borra la cuenta y todos los datos del usuario (lo exige Google Play).
  * Devuelve un mensaje de error, o null si se borró.
  */
-export async function eliminarCuenta(): Promise<string | null> {
+export async function eliminarCuenta(miCuenta: Cuenta): Promise<string | null> {
   // Las fotos del carnet (dos buckets privados) se borran antes: después ya no hay sesión para hacerlo.
   // Si no se pueden borrar, la cuenta queda como estaba y se avisa (se puede volver a intentar).
   try {
-    await borrarFotosPropias();
+    await borrarFotosPropias(miCuenta);
   } catch {
     return `No se pudieron borrar tus fotos del carnet. Revisá tu conexión y probá de nuevo, o escribí a ${CORREO_CONTACTO}.`;
   }
   // Los celulares registrados se borran en cascada con la cuenta.
-  const { error } = await supabase.rpc('eliminar_mi_cuenta');
+  const { error } = await conCuenta(miCuenta).rpc('eliminar_mi_cuenta');
   if (error) return `No se pudo borrar la cuenta. Probá de nuevo o escribí a ${CORREO_CONTACTO}.`;
   await borrarTodosLosHistorialesCurie();
   await desactivarBiometria().catch(() => {});

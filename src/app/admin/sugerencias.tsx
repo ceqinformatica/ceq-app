@@ -9,6 +9,7 @@ import type { SugerenciaDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 type Filtro = SugerenciaDb['estado'];
@@ -62,6 +63,7 @@ export default function SugerenciasAdmin() {
 }
 
 function Detalle({ sugerencia, onCerrar, onListo }: { sugerencia: SugerenciaDb; onCerrar: () => void; onListo: () => void }) {
+  const miCuenta = useCuenta();
   const [respuesta, setRespuesta] = useState(sugerencia.respuesta ?? '');
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +74,7 @@ function Detalle({ sugerencia, onCerrar, onListo }: { sugerencia: SugerenciaDb; 
     if (estado === 'respondida' && !respuesta.trim()) return setError('Escribí la respuesta.');
     setGuardando(true);
     try {
-      await responderSugerencia(sugerencia.id, estado, respuesta.trim() || null);
+      await responderSugerencia(miCuenta, sugerencia.id, estado, respuesta.trim() || null);
       onListo();
     } catch (err) {
       setError(textoError(err, 'No se pudo guardar.'));

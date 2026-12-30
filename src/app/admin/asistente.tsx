@@ -8,10 +8,12 @@ import { MAX_AVISO_ASISTENTE, validarAjustesAsistente, type FormularioAjustesAsi
 import { textoError } from '../../lib/errores';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 
 export default function AsistenteAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error, refrescando, recargar } = usarDatos(async () => {
     const [documentos, ajustes, resumen] = await Promise.all([cargarDocumentosAsistente(), cargarAjustesAsistente(), cargarResumenAsistente().catch(() => null)]);
@@ -35,7 +37,7 @@ export default function AsistenteAdmin() {
     if ('error' in r) return setErrorGuardar(r.error);
     setGuardando(true);
     try {
-      await guardarAjustesAsistente(r.ajustes);
+      await guardarAjustesAsistente(miCuenta, r.ajustes);
       setOk(true);
     } catch (e) {
       setErrorGuardar(textoError(e, 'No se pudo guardar.'));

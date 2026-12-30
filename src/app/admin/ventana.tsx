@@ -17,6 +17,7 @@ import { leerFechaHora, partesDe } from '../../lib/programacion';
 import type { Carrera, FormaVentana, FrecuenciaVentana, VentanaDb } from '../../lib/tipos-db';
 import { COLOR_TEMA, colorValido, coloresVentana, esColorPropio, esColorTema, LIMITE_BOTON_VENTANA, LIMITE_CUERPO_VENTANA, CUERPO_VENTANA_LARGO, LIMITE_TITULO_VENTANA, PALETA_VENTANA, validarVentana } from '../../lib/ventanas';
 import { colores, espacio, fondos, radio } from '../../tema';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/ventanas'));
 
@@ -32,6 +33,7 @@ const DURACIONES = [
 
 /** Crear o editar una ventana flotante, con vista previa en vivo. */
 export default function EditarVentana() {
+  const miCuenta = useCuenta();
   const { oscuro } = useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -119,7 +121,7 @@ export default function EditarVentana() {
     if (a.size && a.size > 5 * 1024 * 1024) return setError('La imagen pesa más de 5 MB.');
     setSubiendo(true);
     try {
-      setImagen(await subirImagenVentana(a.uri, a.mimeType ?? undefined));
+      setImagen(await subirImagenVentana(miCuenta, a.uri, a.mimeType ?? undefined));
     } catch (e) {
       setError(textoError(e, 'No se pudo subir la imagen.'));
     } finally {
@@ -145,7 +147,7 @@ export default function EditarVentana() {
     }
     setGuardando(true);
     try {
-      await guardarVentana(id ?? null, {
+      await guardarVentana(miCuenta, id ?? null, {
         titulo: titulo.trim(), cuerpo: cuerpo.trim(), imagen_url: imagen.trim() || null, icono: icono || null,
         boton_texto: botonTexto.trim() || null, boton_destino: destino.trim() || null, color: colorFinal, forma, alineacion, donde, frecuencia,
         cerrable, carrera_id: carrera, desde, hasta, activa, prioridad,
@@ -163,7 +165,7 @@ export default function EditarVentana() {
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando(true);
     try {
-      await borrarVentana(id);
+      await borrarVentana(miCuenta, id);
       volver();
     } catch (err) {
       setError(textoError(err, 'No se pudo borrar.'));

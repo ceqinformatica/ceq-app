@@ -7,10 +7,12 @@ import { aFormulario, CARRERAS_FCQ, FUENTE_OFICIAL_2008_2018, LIMITE_MATERIA_HOM
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/homologaciones'));
 
 export default function EditarHomologacion() {
+  const miCuenta = useCuenta();
   useTema();
   const { id, carrera, tipo: tipoParam } = useLocalSearchParams<{ id?: string; carrera?: string; tipo?: string }>();
   const tipoInicial: TipoHomologacion = tipoParam === 'convalidacion' ? 'convalidacion' : 'homologacion';
@@ -47,7 +49,7 @@ export default function EditarHomologacion() {
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      await guardarHomologacion(id ?? null, r.fila, visible);
+      await guardarHomologacion(miCuenta, id ?? null, r.fila, visible);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -64,7 +66,7 @@ export default function EditarHomologacion() {
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando(true);
     try {
-      await borrarHomologacion(id);
+      await borrarHomologacion(miCuenta, id);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));

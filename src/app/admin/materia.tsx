@@ -12,6 +12,7 @@ import {
 import { textoError } from '../../lib/errores';
 import { colores, espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 export default function EditarMateria() {
   useTema();
@@ -24,6 +25,7 @@ export default function EditarMateria() {
 }
 
 function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null; volver: () => void }) {
+  const miCuenta = useCuenta();
   const materia = useMemo(() => datos.materias.find((m) => m.id === id) ?? null, [datos, id]);
   const reglaPlan = datos.reglas.find((r) => r.materia_id == null) ?? null;
   const reglaPropia = datos.reglas.find((r) => r.materia_id === id) ?? null;
@@ -71,7 +73,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
     }
     setGuardando(true);
     try {
-      await guardarMateria(id, m.materia, cor, regla);
+      await guardarMateria(miCuenta, id, m.materia, cor, regla);
       volver();
     } catch (e) {
       setMsg(textoError(e, 'No se pudo guardar.'));
@@ -85,7 +87,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
     if (!confirmar) return setConfirmar(true);
     setGuardando(true);
     try {
-      await borrarMateria(id);
+      await borrarMateria(miCuenta, id);
       volver();
     } catch (e) {
       setMsg(textoError(e, 'No se pudo borrar.'));

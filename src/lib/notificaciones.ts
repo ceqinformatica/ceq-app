@@ -11,7 +11,8 @@ import { Platform } from 'react-native';
 import { MODO_DEMO } from '../datos/demo';
 import { clasificarPermiso, debePedirAlAbrirAvisos, type EstadoPermiso } from './permiso-notificaciones';
 import { rutaSegura } from './programacion';
-import { supabase } from './supabase';
+import { conCuenta, supabase } from './supabase';
+import type { Cuenta } from './cuenta-abierta';
 
 const CLAVE_TOKEN = 'ceq.push.token';
 const CLAVE_PERMISO_AVISOS = 'ceq.permiso.avisos.v1';
@@ -131,11 +132,11 @@ export async function pedirPermisoAlAbrirAvisos(conSesion: boolean): Promise<Est
  * servidor no confirma la baja, lanza el error y conserva el token guardado
  * para poder reintentar (el cierre de sesión no sigue adelante).
  */
-export async function olvidarEsteCelular() {
+export async function olvidarEsteCelular(miCuenta: Cuenta) {
   if (MODO_DEMO) return;
   const token = await AsyncStorage.getItem(CLAVE_TOKEN).catch(() => null);
   if (!token) return;
-  const { error } = await supabase.from('dispositivos').delete().eq('token', token);
+  const { error } = await conCuenta(miCuenta).from('dispositivos').delete().eq('token', token);
   if (error) throw error;
   await AsyncStorage.removeItem(CLAVE_TOKEN).catch(() => {});
 }

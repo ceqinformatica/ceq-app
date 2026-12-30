@@ -2,11 +2,12 @@
  * Apuntes y enlaces que guarda cada estudiante en sus materias. La base solo deja leer y escribir los propios.
  * Se cargan todos juntos (son pocos y cortos): así, sin internet, están los de todas las materias.
  */
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import { faltaLaTabla, type DatosApunte } from '../lib/apuntes';
 import { lanzar } from '../lib/errores';
 import type { ApunteDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 /** `disponible` en false: la base todavía no tiene la tabla y la sección no se muestra. */
 export type MisApuntes = { disponible: boolean; lista: ApunteDb[] };
@@ -26,7 +27,7 @@ export async function cargarApuntes(): Promise<MisApuntes> {
  * Agrega uno (con el id que arma la pantalla) o cambia el que ya existe. Devuelve cómo quedó. Al agregar, si se cortó
  * la conexión y se reintenta, el mismo id hace que no se repita.
  */
-export async function guardarApunte(id: string, materiaId: string, datos: DatosApunte, nuevo: boolean): Promise<ApunteDb> {
+export async function guardarApunte(miCuenta: Cuenta, id: string, materiaId: string, datos: DatosApunte, nuevo: boolean): Promise<ApunteDb> {
   const { titulo, url, texto } = datos;
   if (MODO_DEMO) {
     await esperar(150);
@@ -36,24 +37,24 @@ export async function guardarApunte(id: string, materiaId: string, datos: DatosA
     return nuevo ? db.apuntes.at(-1)! : db.apuntes.find((a) => a.id === id)!;
   }
   if (nuevo) {
-    const { data, error } = await supabase.from('apuntes_materia').insert({ id, materia_id: materiaId, ...datos }).select('*');
+    const { data, error } = await conCuenta(miCuenta).from('apuntes_materia').insert({ id, materia_id: materiaId, ...datos }).select('*');
     // El primer intento había llegado: se deja como lo escribió ahora.
     if (error?.code !== '23505') {
       lanzar(error);
       return data![0];
     }
   }
-  const { data, error } = await supabase.from('apuntes_materia').update({ titulo, url, texto }).eq('id', id).select('*');
+  const { data, error } = await conCuenta(miCuenta).from('apuntes_materia').update({ titulo, url, texto }).eq('id', id).select('*');
   lanzar(error);
   if (!data?.length) throw new Error('Este apunte ya no existe. Cerrá y volvé a abrir la materia.');
   return data[0];
 }
 
-export async function borrarApunte(id: string): Promise<void> {
+export async function borrarApunte(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     db.apuntes = db.apuntes.filter((a) => a.id !== id);
     return;
   }
-  const { error } = await supabase.from('apuntes_materia').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('apuntes_materia').delete().eq('id', id);
   lanzar(error);
 }

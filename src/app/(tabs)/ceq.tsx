@@ -19,6 +19,7 @@ import { usarDatos } from '../../datos/usarDatos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
 
 /** Los más consultados: se muestran primero en la pestaña "Más". */
 const TRAMITES_DESTACADOS = ['inscripcion-finales', 'certificado-estudios', 'constancia-general', 'matriculacion'];
@@ -214,6 +215,7 @@ function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' |
 }
 
 function Encuesta({ encuesta, onVotado }: { encuesta: EncuestaConResultados; onVotado: (e: EncuestaConResultados) => void }) {
+  const miCuenta = useCuenta();
   const [elegida, setElegida] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -227,7 +229,7 @@ function Encuesta({ encuesta, onVotado }: { encuesta: EncuestaConResultados; onV
     setEnviando(true);
     setError(null);
     try {
-      await votar(encuesta.id, elegida);
+      await votar(miCuenta, encuesta.id, elegida);
       onVotado({ ...encuesta, yaVote: true, total: encuesta.total + 1, opciones: encuesta.opciones.map((o) => (o.id === elegida ? { ...o, votos: o.votos + 1 } : o)) });
     } catch (e) {
       setError(textoError(e, 'No se pudo votar.'));
@@ -313,6 +315,7 @@ function HojaMisSugerencias({ visible, lista, onCerrar }: { visible: boolean; li
 }
 
 function FormSugerencia({ visible, onCerrar, onEnviada }: { visible: boolean; onCerrar: () => void; onEnviada?: () => void }) {
+  const miCuenta = useCuenta();
   const [categoria, setCategoria] = useState(CATEGORIAS[0]);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -322,7 +325,7 @@ function FormSugerencia({ visible, onCerrar, onEnviada }: { visible: boolean; on
     setEnviando(true);
     setEstado(null);
     try {
-      await enviarSugerencia(categoria, texto.trim());
+      await enviarSugerencia(miCuenta, categoria, texto.trim());
       setTexto('');
       setEstado({ tipo: 'exito', texto: '¡Gracias! El CEQ recibió tu sugerencia. La respuesta te va a aparecer en "Mis sugerencias".' });
       onEnviada?.();

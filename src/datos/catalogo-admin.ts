@@ -6,10 +6,11 @@
  * estudiantes al abrir la pantalla, sin app nueva.
  */
 import { lanzar } from '../lib/errores';
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { Carrera, GrupoOptativasDb, MateriaDb, Plan, PrerrequisitoDb, ReglaFirmaDb } from '../lib/tipos-db';
 import type { MateriaParaGuardar, ReglaParaGuardar } from '../lib/catalogo-admin';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 /* ---------------- Carreras ---------------- */
 
@@ -29,7 +30,7 @@ export async function cargarCarrerasAdmin(): Promise<{ carreras: Carrera[]; plan
 
 export interface CarreraNueva { nombre: string; sigla: string | null; semestres: number; activa: boolean }
 
-export async function guardarCarrera(id: string | null, c: CarreraNueva): Promise<string> {
+export async function guardarCarrera(miCuenta: Cuenta, id: string | null, c: CarreraNueva): Promise<string> {
   if (MODO_DEMO) {
     await esperar(150);
     if (id) Object.assign(db.carreras.find((x) => x.id === id) ?? {}, c);
@@ -40,17 +41,17 @@ export async function guardarCarrera(id: string | null, c: CarreraNueva): Promis
     return id;
   }
   if (id) {
-    const { error } = await supabase.from('carreras').update(c).eq('id', id);
+    const { error } = await conCuenta(miCuenta).from('carreras').update(c).eq('id', id);
     lanzar(error);
     return id;
   }
-  const { data, error } = await supabase.from('carreras').insert(c).select('id').single();
+  const { data, error } = await conCuenta(miCuenta).from('carreras').insert(c).select('id').single();
   lanzar(error);
   return (data as { id: string }).id;
 }
 
 /** Borrar una carrera borraría sus planes, materias y lo que cargaron los estudiantes: solo si no tiene planes. */
-export async function borrarCarrera(id: string): Promise<void> {
+export async function borrarCarrera(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
     if (db.planes.some((p) => p.carrera_id === id)) throw new Error('Esta carrera tiene planes: borralos antes, o desactivala para esconderla.');
@@ -60,7 +61,7 @@ export async function borrarCarrera(id: string): Promise<void> {
   const { count, error: e1 } = await supabase.from('planes').select('id', { count: 'exact', head: true }).eq('carrera_id', id);
   lanzar(e1);
   if (count) throw new Error('Esta carrera tiene planes: borralos antes, o desactivala para esconderla.');
-  const { error } = await supabase.from('carreras').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('carreras').delete().eq('id', id);
   lanzar(error);
 }
 
@@ -68,7 +69,7 @@ export async function borrarCarrera(id: string): Promise<void> {
 
 export interface PlanNuevo { nombre: string; anio: number | null; vigente: boolean; unidad_avance: Plan['unidad_avance'] }
 
-export async function guardarPlan(id: string | null, carreraId: string, p: PlanNuevo): Promise<string> {
+export async function guardarPlan(miCuenta: Cuenta, id: string | null, carreraId: string, p: PlanNuevo): Promise<string> {
   if (MODO_DEMO) {
     await esperar(150);
     if (id) Object.assign(db.planes.find((x) => x.id === id) ?? {}, p);
@@ -79,17 +80,17 @@ export async function guardarPlan(id: string | null, carreraId: string, p: PlanN
     return id;
   }
   if (id) {
-    const { error } = await supabase.from('planes').update(p).eq('id', id);
+    const { error } = await conCuenta(miCuenta).from('planes').update(p).eq('id', id);
     lanzar(error);
     return id;
   }
-  const { data, error } = await supabase.from('planes').insert({ carrera_id: carreraId, ...p }).select('id').single();
+  const { data, error } = await conCuenta(miCuenta).from('planes').insert({ carrera_id: carreraId, ...p }).select('id').single();
   lanzar(error);
   return (data as { id: string }).id;
 }
 
 /** Solo un plan vacío (sin materias): si no, se desactiva con "Vigente". */
-export async function borrarPlan(id: string): Promise<void> {
+export async function borrarPlan(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
     if (db.materias.some((m) => m.plan_id === id)) throw new Error('Este plan tiene materias: sacalas antes, o desmarcá "Vigente" para esconderlo.');
@@ -99,7 +100,7 @@ export async function borrarPlan(id: string): Promise<void> {
   const { count, error: e1 } = await supabase.from('materias').select('id', { count: 'exact', head: true }).eq('plan_id', id);
   lanzar(e1);
   if (count) throw new Error('Este plan tiene materias: sacalas antes, o desmarcá "Vigente" para esconderlo.');
-  const { error } = await supabase.from('planes').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('planes').delete().eq('id', id);
   lanzar(error);
 }
 
@@ -147,7 +148,7 @@ export async function cargarPlanAdmin(planId: string): Promise<PlanAdmin | null>
 }
 
 /** Regla general del plan (la que usan las materias sin regla propia). */
-export async function guardarReglaPlan(planId: string, regla: ReglaParaGuardar): Promise<void> {
+export async function guardarReglaPlan(miCuenta: Cuenta, planId: string, regla: ReglaParaGuardar): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
     const ex = db.reglas.find((r) => r.plan_id === planId && r.materia_id == null);
@@ -158,40 +159,40 @@ export async function guardarReglaPlan(planId: string, regla: ReglaParaGuardar):
   const { data: ex, error: e1 } = await supabase.from('reglas_firma').select('id').eq('plan_id', planId).is('materia_id', null).maybeSingle();
   lanzar(e1);
   const { error } = ex
-    ? await supabase.from('reglas_firma').update(regla).eq('id', (ex as { id: string }).id)
-    : await supabase.from('reglas_firma').insert({ plan_id: planId, materia_id: null, ...regla });
+    ? await conCuenta(miCuenta).from('reglas_firma').update(regla).eq('id', (ex as { id: string }).id)
+    : await conCuenta(miCuenta).from('reglas_firma').insert({ plan_id: planId, materia_id: null, ...regla });
   lanzar(error);
 }
 
 /* ---------------- Grupos de optativas ---------------- */
 
-export async function guardarGrupo(id: string | null, planId: string, g: { nombre: string; cantidad_exigida: number }): Promise<void> {
+export async function guardarGrupo(miCuenta: Cuenta, id: string | null, planId: string, g: { nombre: string; cantidad_exigida: number }): Promise<void> {
   if (MODO_DEMO) {
     await esperar(120);
     if (id) Object.assign(db.grupos.find((x) => x.id === id) ?? {}, g);
     else db.grupos.push({ id: idDemo(), plan_id: planId, ...g });
     return;
   }
-  const { error } = id ? await supabase.from('grupos_optativas').update(g).eq('id', id) : await supabase.from('grupos_optativas').insert({ plan_id: planId, ...g });
+  const { error } = id ? await conCuenta(miCuenta).from('grupos_optativas').update(g).eq('id', id) : await conCuenta(miCuenta).from('grupos_optativas').insert({ plan_id: planId, ...g });
   lanzar(error);
 }
 
 /** Las materias del grupo dejan de ser optativas (on delete set null). */
-export async function borrarGrupo(id: string): Promise<void> {
+export async function borrarGrupo(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(120);
     db.grupos = db.grupos.filter((g) => g.id !== id);
     for (const m of db.materias) if (m.grupo_optativa_id === id) m.grupo_optativa_id = null;
     return;
   }
-  const { error } = await supabase.from('grupos_optativas').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('grupos_optativas').delete().eq('id', id);
   lanzar(error);
 }
 
 /* ---------------- Materias ---------------- */
 
 export async function guardarMateria(
-  id: string | null,
+  miCuenta: Cuenta, id: string | null,
   materia: MateriaParaGuardar,
   correlativas: { requiereId: string; tipo: 'firmada' | 'aprobada' }[],
   regla: ReglaParaGuardar | null,
@@ -211,7 +212,7 @@ export async function guardarMateria(
     if (regla) db.reglas.push({ id: idDemo(), plan_id: materia.plan_id, materia_id: mid, ...regla });
     return mid;
   }
-  const { data, error } = await supabase.rpc('guardar_materia_admin', {
+  const { data, error } = await conCuenta(miCuenta).rpc('guardar_materia_admin', {
     p_id: id,
     p_materia: materia as unknown as Record<string, unknown>,
     p_pre: correlativas.map((c) => ({ requiere_id: c.requiereId, tipo: c.tipo })),
@@ -233,7 +234,7 @@ export async function estudiantesConMateria(materiaId: string): Promise<number> 
 }
 
 /** Si algún estudiante la tiene cargada no se borra (se perdería lo que cargó). */
-export async function borrarMateria(id: string): Promise<void> {
+export async function borrarMateria(miCuenta: Cuenta, id: string): Promise<void> {
   const n = await estudiantesConMateria(id);
   if (n > 0) throw new Error(`${n} ${n === 1 ? 'estudiante la tiene' : 'estudiantes la tienen'} cargada: si borrás la materia pierden sus notas. Cambiale el nombre o el nivel en vez de borrarla.`);
   if (MODO_DEMO) {
@@ -242,6 +243,6 @@ export async function borrarMateria(id: string): Promise<void> {
     db.reglas = db.reglas.filter((r) => r.materia_id !== id);
     return;
   }
-  const { error } = await supabase.from('materias').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('materias').delete().eq('id', id);
   lanzar(error);
 }

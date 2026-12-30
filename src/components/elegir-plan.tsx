@@ -20,6 +20,7 @@ import { hayCambioDePlan, planDeLaCarrera, planPorDefecto } from '../lib/plan-el
 import type { Carrera, Plan } from '../lib/tipos-db';
 import { espacio, fondos } from '../tema';
 import { Boton, Campo, Cargando, EstadoVacio, Mensaje, Opcion, s, Seccion, Tarjeta } from './ui';
+import { useCuenta } from './useCuenta';
 
 const carreras$ = () => (MODO_DEMO ? Promise.resolve(db.carreras) : listarCarreras());
 const planes$ = (id: string) => (MODO_DEMO ? Promise.resolve(db.planes.filter((p) => p.carrera_id === id)) : listarPlanes(id));
@@ -45,6 +46,7 @@ export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, 
   /** Texto que reemplaza el aviso de "lo podés cambiar después". */
   pasoSiguiente?: string;
 }) {
+  const miCuenta = useCuenta();
   const { perfil, actualizarPerfil, sesion } = useSesion();
   const cambio = modo === 'cambio';
   const [carreras, setCarreras] = useState<Carrera[] | null>(null);
@@ -121,7 +123,7 @@ export function ElegirPlan({ modo, onGuardado, onCancelar, onListo, textoBoton, 
     setGuardando(true);
     // Carrera y plan se cambian juntos y recién acá: nunca queda el perfil sin plan.
     const e = await actualizarPerfil({ carrera_id: carreraId, plan_id: planId });
-    if (!e && carreraId && planId && sesion) await reemplazarEnLista(sesion.user.id, perfil?.plan_id ?? null, { carrera_id: carreraId, plan_id: planId, anio_ingreso: perfil?.anio_ingreso ?? null }).catch(() => undefined);
+    if (!e && carreraId && planId && sesion) await reemplazarEnLista(miCuenta, sesion.user.id, perfil?.plan_id ?? null, { carrera_id: carreraId, plan_id: planId, anio_ingreso: perfil?.anio_ingreso ?? null }).catch(() => undefined);
     setGuardando(false);
     setError(e);
     if (!e) onGuardado?.();

@@ -27,7 +27,6 @@ import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
 import { ASISTENCIA_SUPUESTA, asistenciaEnUnaLinea, asistenciaSinMarcar, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { pendienteDelExamen } from '../../lib/como-te-fue';
-import { exigirCuenta, sellar } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
 import { colores, coloresEstado, espacio, fondos, fuentes, radio, texto } from '../../tema';
@@ -38,6 +37,7 @@ import { confirmarAccion } from '../../lib/confirmar';
 import { type ResumenFirma } from '../../lib/resumen-firma';
 import { fechaLarga } from '../../lib/fin-semestre';
 import { conLimiteDeTiempo, muestraDeshacerRecursada, textoAlDejarAprobada, vistaAlCambiarEstado, vistaDeParciales } from '../../lib/ficha-avisos';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
 
@@ -47,6 +47,7 @@ const TEXTO_PIERDE_SEMESTRE = 'Al guardar como Cursando se borra el semestre en 
 const TEXTOS_PIERDE = { firma: TEXTO_PIERDE_FIRMA, respaldo: TEXTO_PIERDE_RESPALDO, semestre: TEXTO_PIERDE_SEMESTRE } as const;
 
 export default function DetalleMateria() {
+  const miCuenta = useCuenta();
   useTema();
   // vista=finales: se llega desde los parciales ("Ver finales de esta materia") y abre la parte "Final".
   // nota=<título del examen>: se llega desde "¿Cómo te fue?" y abre esa evaluación lista para escribir la nota.
@@ -220,7 +221,6 @@ export default function DetalleMateria() {
   const copiaActual = copiaGuardada && firmaRespaldo != null && malla && Math.abs(copiaGuardada.firma - firmaRespaldo) < 0.5 ? copiaGuardada : null;
   const antesDeCambiar = async () => {
     if (!id || firmaRespaldo == null || copiaActual) return;
-    const sello = sellar();
     // Siempre se mira lo guardado antes de pisarlo: puede haber una copia hecha desde el detalle
     // de la firma, o desde un render anterior que esta función todavía no ve (la memoria se
     // actualiza en el acto al guardar la copia).
@@ -244,7 +244,7 @@ export default function DetalleMateria() {
       nueva = { firma: firmaRespaldo, evaluaciones: f.evaluacionesDb, asistencia: f.asistencia ?? null, asistenciaLab: f.asistenciaLab ?? null };
     }
     setCopia({ id, valor: nueva });
-    await guardarCopiaFirma(id, nueva, sello);
+    await guardarCopiaFirma(miCuenta, id, nueva);
   };
   const plan = copiaActual && evaluaciones?.id === id && evaluaciones.lista && !evaluaciones.desactualizada
     ? planDeshacer(copiaActual, { evaluaciones: evaluaciones.lista, asistencia: evaluaciones.asistencia ?? null, asistenciaLab: evaluaciones.asistenciaLab ?? null })
@@ -292,12 +292,11 @@ export default function DetalleMateria() {
   const [msgDeshacer, setMsgDeshacer] = useState<string | null>(null);
   const deshacerCambios = async () => {
     if (!id || !plan) return;
-    const sello = sellar();
     setDeshaciendo(true);
     setMsgDeshacer(null);
     try {
-      await aplicarDeshacer(id, plan, sello);
-      await borrarCopiaFirma(id, sello);
+      await aplicarDeshacer(miCuenta, id, plan);
+      await borrarCopiaFirma(miCuenta, id);
       setCopia({ id, valor: null });
       // Lo deshecho se lee antes de volver a habilitar los campos: si no, un cambio en ese
       // momento armaría la copia con la asistencia de antes de deshacer.
@@ -399,7 +398,7 @@ export default function DetalleMateria() {
     if (!materia) return;
     setEstadoDeshacer({ fase: 'guardando' });
     try {
-      await conLimiteDeTiempo(deshacerRecursada(materia.id), LIMITE_DESHACER_MS);
+      await conLimiteDeTiempo(deshacerRecursada(miCuenta, materia.id), LIMITE_DESHACER_MS);
       setConfirmarDeshacer(false);
       setEstadoDeshacer({ fase: 'hecho', texto: 'Listo, la materia volvió a como estaba.' });
       vibrar('exito');
@@ -457,18 +456,16 @@ export default function DetalleMateria() {
 
   // Guarda la firma (desde el botón de "Firma y notas" o escribiéndola en "Final", que la pide en una ventana).
   const guardarFirmaAhora = async (f: number, desdeVentana = false) => {
-    const sello = sellar();
     const yaFirmada = actual?.estado === 'firmada';
     // Con notas cargadas que no alcanzan, no se puede firmar a mano: se dice qué falta.
     // También escribiéndola en "Final": con asistencia sin guardar se espera.
     if (asistenciaPendiente) throw new Error(esperaDeError ? 'Tenés asistencia sin guardar: revisala en Asistencia, en "Firma y notas", y probá de nuevo.' : 'Esperá a que se guarde tu asistencia y probá de nuevo.');
     const motivo = malla ? await motivoNoPuedeFirmar(id!, malla.reglas, materia?.tiene_laboratorio ?? false) : null;
     if (motivo) throw new Error(motivo);
-    exigirCuenta(sello);
-    await guardarFirma(id!, f);
+    await guardarFirma(miCuenta, id!, f);
     // Firma nueva guardada: lo de antes ya no se deshace.
     setCopia({ id: id!, valor: null });
-    await borrarCopiaFirma(id!, sello).catch(() => {});
+    await borrarCopiaFirma(miCuenta, id!).catch(() => {});
     recargar();
     // Recién firmada: si tiene clases en la agenda, preguntar si ya terminaron.
     if (!yaFirmada && actual?.estado !== 'aprobada') {
@@ -494,7 +491,7 @@ export default function DetalleMateria() {
           setIntentoEvaluaciones((n) => n + 1);
           throw new Error('Tu asistencia cambió recién. Revisá el resultado y volvé a tocar el botón.');
         }
-        for (const comp of sinMarcar) await guardarAsistencia(id!, comp, { ...ASISTENCIA_SUPUESTA });
+        for (const comp of sinMarcar) await guardarAsistencia(miCuenta, id!, comp, { ...ASISTENCIA_SUPUESTA });
       }
       await guardarFirmaAhora(f);
       vibrar('exito');
@@ -526,7 +523,7 @@ export default function DetalleMateria() {
         }
       }
       const nuevos = seDesbloquean(id, estado, malla.prerrequisitos, malla.estados).map(info!.nombre);
-      await guardarEstadoMateria(id, estado, notaNum);
+      await guardarEstadoMateria(miCuenta, id, estado, notaNum);
       const estados = new Map(malla.estados);
       if (estado === 'pendiente') estados.delete(id);
       else estados.set(id, { estado, notaFinal: estado === 'aprobada' ? notaNum : null, promedioFirma: actual?.promedioFirma ?? null, periodo: actual?.periodo ?? null, semestreOpuesto: actual?.semestreOpuesto });
@@ -1059,7 +1056,7 @@ export default function DetalleMateria() {
                       setEstadoDeshacer(null);
                       // La firma guardada que ya no respaldaban las notas se fue con la recursada.
                       setCopia({ id: materia.id, valor: null });
-                      void borrarCopiaFirma(materia.id, sellar()).catch(() => {});
+                      void borrarCopiaFirma(miCuenta, materia.id).catch(() => {});
                       setVersionFinales((v) => v + 1);
                       setIntentoEvaluaciones((n) => n + 1);
                       recargar();

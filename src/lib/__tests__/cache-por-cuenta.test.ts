@@ -139,7 +139,7 @@ test('cada pantalla recibe su copia, y al cerrar sesión no queda nada', async (
   assert.equal(guardado.size, 0);
 });
 
-test('las pantallas, la sesión, el widget y los pedidos a la base usan la misma regla', () => {
+test('las pantallas, la sesión y el widget usan la misma regla', () => {
   const lee = (r: string) => readFileSync(r, 'utf8');
   const datos = lee('src/datos/usarDatos.ts');
   // Se sella antes de pedir; con la hora del pedido; y se mira después de cada espera.
@@ -149,6 +149,4 @@ test('las pantallas, la sesión, el widget y los pedidos a la base usan la misma
   assert.match(lee('src/context/SesionProvider.tsx'), /const fijarCuenta = useCallback[^]*?fijarCuentaAbierta\(uid\);\s*uidSesion\.current = uid;/);
   assert.match(lee('src/datos/widget.ts'), /generacionWidget = \(\) => generacion \+ turnoDeCuenta\(\)/);
   assert.doesNotMatch(lee('src/datos/widget.ts'), /gen !== generacion\b(?!Widget)/);
-  // Lo leído con otra cuenta no se entrega; un guardado sí contesta (si no, se repetiría en la cuenta nueva).
-  assert.match(lee('src/lib/supabase.ts'), /if \(turno !== turnoDeCuenta\(\) && !escribe && esLecturaDeDatos\(direccion\)\) throw/);
 });

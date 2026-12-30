@@ -6,6 +6,7 @@ import { borrarTodosLosHistorialesCurie, charlaCurie, guardarCharlaYa } from '..
 import { borrarCache, fijarUsuarioCache, guardarCache, leerCache, sellar, selloDeAhora } from '../datos/cache';
 import { olvidarCopiasEnMemoria } from '../datos/deshacer-firma';
 import { db as demo, MODO_DEMO, UID_DEMO } from '../datos/demo';
+import { useCuenta } from '../components/useCuenta';
 import { fijarCuentaAbierta } from '../lib/cuenta-abierta';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
@@ -14,7 +15,7 @@ import { almacenSeguro } from '../lib/almacenSeguro';
 import { borrarPin, comprobarPin, fijarCuentaPin, guardarPin, pinActivo, reiniciarIntentosPin, type ResultadoPin } from '../lib/pinGuardado';
 import { reiniciarTutorial } from '../lib/tutorial-diagrama';
 import { haySelectorAbierto } from '../lib/selector-propio';
-import { fijarSesionAbierta, supabase } from '../lib/supabase';
+import { conCuenta, fijarSesionAbierta, supabase } from '../lib/supabase';
 import type { Perfil } from '../lib/tipos-db';
 
 /**
@@ -62,6 +63,7 @@ interface SesionCtx {
 const Ctx = createContext<SesionCtx | null>(null);
 
 export function SesionProvider({ children }: { children: ReactNode }) {
+  const miCuenta = useCuenta();
   const [cuentaPendiente, setCuentaPendiente] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [sesion, setSesion] = useState<Session | null>(null);
@@ -379,7 +381,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         return null;
       }
       const sello = sellar();
-      const { data, error } = await supabase.from('perfiles').update(cambios).eq('id', sesion.user.id).select('*').single();
+      const { data, error } = await conCuenta(miCuenta).from('perfiles').update(cambios).eq('id', sesion.user.id).select('*').single();
       if (error) return textoError(error, 'No se pudo guardar.');
       // Si mientras tanto se cambió de cuenta, esto ya no es de la cuenta abierta.
       if (usuarioActual.current !== sesion.user.id) return null;
@@ -390,7 +392,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       guardarCache('perfil', data, selloDeAhora(sello));
       return null;
     },
-    [sesion],
+    [sesion, miCuenta],
   );
 
   return (

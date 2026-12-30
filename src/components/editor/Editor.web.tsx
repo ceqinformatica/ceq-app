@@ -16,6 +16,7 @@ import { supabase } from '../../lib/supabase';
 import { Boton, Mensaje } from '../ui';
 import { Marco, TAMANOS, type Dispositivo } from './Marco.web';
 import { PanelFunciones, PanelRecorrido, PanelRedes, PanelTextos } from './Paneles';
+import { useCuenta } from '../useCuenta';
 
 type Seccion = 'textos' | 'funciones' | 'redes' | 'recorrido';
 const SECCIONES: { id: Seccion; titulo: string; icono: 'text-outline' | 'toggle-outline' | 'link-outline' | 'footsteps-outline'; ayuda: string }[] = [
@@ -44,6 +45,7 @@ const desdeApp = (): Borrador => {
  * Publicar lo ven los estudiantes.
  */
 export default function Editor() {
+  const miCuenta = useCuenta();
   useTema();
   const { width, height } = useWindowDimensions();
   const [estado, setEstado] = useState<'cargando' | 'no_original' | 'error' | 'listo'>('cargando');
@@ -138,11 +140,11 @@ export default function Editor() {
     try {
       const v = valoresAGuardar(borrador);
       const cambioAjustes = cambios.some((c) => c !== 'Recorrido');
-      if (cambioAjustes) await guardarTextoApp('ajustes', v.ajustes);
+      if (cambioAjustes) await guardarTextoApp(miCuenta, 'ajustes', v.ajustes);
       if (cambios.includes('Recorrido')) {
-        await guardarTextoApp('recorrido_pasos', v.recorrido);
+        await guardarTextoApp(miCuenta, 'recorrido_pasos', v.recorrido);
         // Volver al original también deja sin efecto los textos sueltos de antes.
-        if (!v.recorrido) await guardarTextoApp('recorrido', null);
+        if (!v.recorrido) await guardarTextoApp(miCuenta, 'recorrido', null);
       }
       // Lo que quedó guardado es la nueva base.
       fijarTextos(await cargarTextosAdmin());

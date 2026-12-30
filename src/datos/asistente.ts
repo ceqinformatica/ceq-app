@@ -7,9 +7,10 @@ import { lanzar } from '../lib/errores';
 import type { TurnoCharla } from '../lib/curie-charla';
 import { conLimite } from '../lib/reintento';
 import { leerRespuesta, type AjustesAsistenteNuevos, type DocumentoNuevo, type RespuestaAsistente } from '../lib/asistente';
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { AsistenteAjustesDb, AsistenteDocumentoDb } from '../lib/tipos-db';
 import { esperar, MODO_DEMO } from './demo';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 /** `charla`: carrera y plan de la persona (por nombre) y los últimos mensajes de la conversación, para entender la pregunta. Sus materias y sus notas no se mandan a la IA: lo que pregunta de su carrera se contesta en el celular (curie-entender.ts). */
 export async function preguntarAlAsistente(pregunta: string, charla?: { perfil?: string | null; historial?: TurnoCharla[] }): Promise<RespuestaAsistente> {
@@ -58,9 +59,9 @@ export async function cargarAjustesAsistente(): Promise<AsistenteAjustesDb | nul
   return data;
 }
 
-export async function guardarAjustesAsistente(a: AjustesAsistenteNuevos) {
+export async function guardarAjustesAsistente(miCuenta: Cuenta, a: AjustesAsistenteNuevos) {
   if (MODO_DEMO) return esperar();
-  const { error } = await supabase.from('asistente_ajustes').update(a).eq('id', true);
+  const { error } = await conCuenta(miCuenta).from('asistente_ajustes').update(a).eq('id', true);
   lanzar(error);
 }
 
@@ -100,7 +101,7 @@ export async function cargarDocumentoAsistente(id: string): Promise<AsistenteDoc
   return data;
 }
 
-export async function guardarDocumentoAsistente(id: string | null, doc: DocumentoNuevo, publicado: boolean): Promise<string> {
+export async function guardarDocumentoAsistente(miCuenta: Cuenta, id: string | null, doc: DocumentoNuevo, publicado: boolean): Promise<string> {
   if (MODO_DEMO) {
     await esperar();
     const ahora = new Date().toISOString();
@@ -113,12 +114,12 @@ export async function guardarDocumentoAsistente(id: string | null, doc: Document
     return nuevo.id;
   }
   if (id) {
-    const { error } = await supabase.from('asistente_documentos').update({ ...doc, publicado }).eq('id', id);
+    const { error } = await conCuenta(miCuenta).from('asistente_documentos').update({ ...doc, publicado }).eq('id', id);
     lanzar(error);
     return id;
   }
   const { data: ultimo } = await supabase.from('asistente_documentos').select('orden').order('orden', { ascending: false }).limit(1).maybeSingle();
-  const { data, error } = await supabase
+  const { data, error } = await conCuenta(miCuenta)
     .from('asistente_documentos')
     .insert({ ...doc, publicado, orden: (ultimo?.orden ?? 0) + 10 })
     .select('id')
@@ -127,11 +128,11 @@ export async function guardarDocumentoAsistente(id: string | null, doc: Document
   return data!.id;
 }
 
-export async function borrarDocumentoAsistente(id: string) {
+export async function borrarDocumentoAsistente(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     demoDocs = demoDocs.filter((d) => d.id !== id);
     return;
   }
-  const { error } = await supabase.from('asistente_documentos').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('asistente_documentos').delete().eq('id', id);
   lanzar(error);
 }

@@ -1,4 +1,4 @@
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../lib/tipos-db';
 import { periodoDe } from '../lib/finales';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
@@ -11,6 +11,7 @@ import type { ExamenPasado } from '../lib/como-te-fue';
 import { DIAS_ENTREGADAS, separarEntregas } from '../lib/entregas';
 import { planesDeMiLista } from './mis-carreras';
 import { actualizarWidget, generacionWidget } from './widget';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 export interface Agenda {
   horario: HorarioDb[];
@@ -206,22 +207,22 @@ async function materiasDeOtroPlan(ids: string[], planActual: string | null | und
 export type NuevaClase = Pick<HorarioDb, 'materia_id' | 'titulo' | 'dia_semana' | 'hora_inicio' | 'hora_fin' | 'aula' | 'tipo_clase' | 'aviso_minutos'>;
 
 /** Agrega la misma clase en uno o varios días (p. ej. lunes y miércoles). */
-export async function crearClases(clases: NuevaClase[]) {
+export async function crearClases(miCuenta: Cuenta, clases: NuevaClase[]) {
   if (clases.length === 0) return;
   if (MODO_DEMO) {
     db.horario.push(...clases.map((c) => ({ ...c, id: idDemo(), usuario_id: UID_DEMO, avisado_el: null, cambiada_el: new Date().toISOString() })));
     return;
   }
-  const { error } = await supabase.from('horario').insert(clases);
+  const { error } = await conCuenta(miCuenta).from('horario').insert(clases);
   lanzar(error);
 }
 
-export async function actualizarClase(id: string, cambios: NuevaClase) {
+export async function actualizarClase(miCuenta: Cuenta, id: string, cambios: NuevaClase) {
   if (MODO_DEMO) {
     db.horario = db.horario.map((h) => (h.id === id ? { ...h, ...cambios } : h));
     return;
   }
-  const { error } = await supabase.from('horario').update(cambios).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('horario').update(cambios).eq('id', id);
   lanzar(error);
 }
 
@@ -234,12 +235,12 @@ export async function contarClasesDe(materiaId: string): Promise<number> {
 }
 
 /** Saca de tu horario todas las clases de una materia (las fechas de exámenes quedan). */
-export async function quitarMateriaDelHorario(materiaId: string) {
+export async function quitarMateriaDelHorario(miCuenta: Cuenta, materiaId: string) {
   if (MODO_DEMO) {
     db.horario = db.horario.filter((h) => h.materia_id !== materiaId);
     return;
   }
-  const { error } = await supabase.from('horario').delete().eq('materia_id', materiaId);
+  const { error } = await conCuenta(miCuenta).from('horario').delete().eq('materia_id', materiaId);
   lanzar(error);
 }
 
@@ -259,44 +260,44 @@ export async function clasesDelSemestreTerminado(uid: string, fin: string): Prom
  * Saca del horario las clases del semestre que terminó (las fechas de exámenes quedan). El filtro va en la base: aunque
  * esta pantalla esté atrasada, una clase del horario nuevo cargada en otro celular no se borra.
  */
-export async function vaciarHorarioTerminado(uid: string, fin: string): Promise<void> {
+export async function vaciarHorarioTerminado(miCuenta: Cuenta, uid: string, fin: string): Promise<void> {
   if (MODO_DEMO) {
     db.horario = db.horario.filter((h) => !horarioDelSemestreTerminado([h], fin));
     return;
   }
-  const { error } = await supabase.from('horario').delete().eq('usuario_id', uid)
+  const { error } = await conCuenta(miCuenta).from('horario').delete().eq('usuario_id', uid)
     .or(filtroDeAntes(fin));
   lanzar(error);
 }
 
 /** Devuelve clases recién sacadas, con su mismo id: si se corta y se reintenta, no se repiten ni vuelven a avisar. */
-export async function devolverClases(clases: HorarioDb[]): Promise<void> {
+export async function devolverClases(miCuenta: Cuenta, clases: HorarioDb[]): Promise<void> {
   if (MODO_DEMO) {
     const estan = new Set(db.horario.map((h) => h.id));
     db.horario.push(...clases.filter((c) => !estan.has(c.id)));
     return;
   }
-  const { error } = await supabase.from('horario').upsert(clases, { onConflict: 'id', ignoreDuplicates: true });
+  const { error } = await conCuenta(miCuenta).from('horario').upsert(clases, { onConflict: 'id', ignoreDuplicates: true });
   lanzar(error);
 }
 
-export async function borrarClase(id: string) {
+export async function borrarClase(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.horario = db.horario.filter((h) => h.id !== id);
     return;
   }
-  const { error } = await supabase.from('horario').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('horario').delete().eq('id', id);
   lanzar(error);
 }
 
 export type DatosEvento = { titulo: string; tipo: TipoEvento; fecha: string; materia_id: string | null; aviso_minutos?: number };
 
-export async function crearEvento(uid: string, e: DatosEvento) {
+export async function crearEvento(miCuenta: Cuenta, uid: string, e: DatosEvento) {
   if (MODO_DEMO) {
     db.eventos.push({ aviso_minutos: 1440, entregado_el: null, ...e, id: idDemo(), usuario_id: UID_DEMO, plan_id: null, notificado: false, created_at: new Date().toISOString() });
     return;
   }
-  const { error } = await supabase.from('eventos').insert({ ...e, usuario_id: uid });
+  const { error } = await conCuenta(miCuenta).from('eventos').insert({ ...e, usuario_id: uid });
   lanzar(error);
 }
 
@@ -323,7 +324,7 @@ export async function existeRecordatorio(titulo: string, fechaIso: string): Prom
 }
 
 /** Cambia una fecha propia. Si la pasa a otra fecha futura (o el aviso a un momento que no pasó), la base vuelve a programar el recordatorio. */
-export async function actualizarEvento(id: string, cambios: DatosEvento) {
+export async function actualizarEvento(miCuenta: Cuenta, id: string, cambios: DatosEvento) {
   if (MODO_DEMO) {
     db.eventos = db.eventos.map((e) => {
       if (e.id !== id) return e;
@@ -332,28 +333,28 @@ export async function actualizarEvento(id: string, cambios: DatosEvento) {
     });
     return;
   }
-  const { error } = await supabase.from('eventos').update(cambios).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('eventos').update(cambios).eq('id', id);
   lanzar(error);
 }
 
 /** Marca una entrega como hecha, o la vuelve a dejar pendiente. El día lo pone la base. */
-export async function marcarEntregada(id: string, hecha: boolean) {
+export async function marcarEntregada(miCuenta: Cuenta, id: string, hecha: boolean) {
   const entregado_el = hecha ? new Date().toISOString() : null;
   if (MODO_DEMO) {
     db.eventos = db.eventos.map((e) => (e.id === id ? { ...e, entregado_el } : e));
     return;
   }
-  const { data, error } = await supabase.from('eventos').update({ entregado_el }).eq('id', id).select('id');
+  const { data, error } = await conCuenta(miCuenta).from('eventos').update({ entregado_el }).eq('id', id).select('id');
   lanzar(error);
   if (!data?.length) throw new Error('Esta fecha ya no está en tu agenda. Actualizá la pantalla.');
 }
 
-export async function borrarEvento(id: string) {
+export async function borrarEvento(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.eventos = db.eventos.filter((e) => e.id !== id);
     return;
   }
-  const { error } = await supabase.from('eventos').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('eventos').delete().eq('id', id);
   lanzar(error);
 }
 

@@ -7,11 +7,13 @@ import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
 import { asegurarActivaEnLista, guardarEnLista } from '../datos/mis-carreras';
 import { puedeAgregar } from '../lib/mis-carreras';
+import { useCuenta } from '../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/perfil'));
 
 /** "Agregar otra carrera" desde el perfil: se suma a la lista y la que estás viendo no cambia. */
 export default function AgregarCarrera() {
+  const miCuenta = useCuenta();
   useTema();
   const { sesion, perfil } = useSesion();
   const { lista, disponible, fallo, recargar } = useMisCarreras();
@@ -39,9 +41,9 @@ export default function AgregarCarrera() {
             onListo={async (e) => {
               if (!sesion) return;
               // La que ves ahora también queda en la lista: así podés volver a ella.
-              const previo = await asegurarActivaEnLista(sesion.user.id, perfil);
+              const previo = await asegurarActivaEnLista(miCuenta, sesion.user.id, perfil);
               if (previo) return setError(previo);
-              const err = await guardarEnLista(sesion.user.id, [{ carrera_id: e.carreraId, plan_id: e.planId, anio_ingreso: e.anio }]);
+              const err = await guardarEnLista(miCuenta, sesion.user.id, [{ carrera_id: e.carreraId, plan_id: e.planId, anio_ingreso: e.anio }]);
               setError(err);
               if (!err) volver();
             }}

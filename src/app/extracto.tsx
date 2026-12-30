@@ -19,6 +19,7 @@ import { aprobadasConCorrelativasPendientes, textoCorrelativasPendientes, type E
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
+import { useCuenta } from '../components/useCuenta';
 
 const SIN_MATERIAS: MateriaDb[] = [];
 
@@ -67,6 +68,7 @@ async function bytesDelPdf(asset: DocumentPicker.DocumentPickerAsset): Promise<U
 }
 
 export default function ImportarExtracto() {
+  const miCuenta = useCuenta();
   useTema();
   const { perfil } = useSesion();
   const insets = useSafeAreaInsets();
@@ -201,7 +203,7 @@ export default function ImportarExtracto() {
         setQuitando(true);
         let fallo: string | null = null;
         try {
-          await quitarAplazos(elegidos);
+          await quitarAplazos(miCuenta, elegidos);
         } catch (e) {
           fallo = textoError(e, 'No pudimos quitar los aplazos.');
         }
@@ -216,7 +218,7 @@ export default function ImportarExtracto() {
   };
 
   const guardar = async (plan: PlanImportacion, estados: EstadoGuardado[]) => {
-    await importarExtracto(plan);
+    await importarExtracto(miCuenta, plan);
     // No se bloquea (el EALU manda), pero se avisa si alguna aprobada tiene correlativas sin aprobar.
     const nuevas = new Set([...plan.intentos.filter((i) => i.nota >= 2).map((i) => i.materia_id), ...plan.aprobadasSinNota]);
     const antes = new Map(estados.map((e) => [e.materia_id, e.estado as EstadoMateria]));

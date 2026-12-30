@@ -16,6 +16,7 @@ import { CampoFechaHora } from '../components/fecha';
 import { colores, crearEstilos, espacio, fondos, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
+import { useCuenta } from '../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/carnet'));
 
@@ -45,6 +46,7 @@ async function textoDeFoto(uri: string): Promise<string[] | null> {
  * el CEQ lo revisa y le habilita el carnet digital.
  */
 export default function ValidarCarnet() {
+  const miCuenta = useCuenta();
   useTema();
   const { perfil } = useSesion();
   const [permiso, pedirPermiso] = useCameraPermissions();
@@ -149,7 +151,7 @@ export default function ValidarCarnet() {
     if (p || !venceIso) return setError(p ?? 'Elegí el vencimiento que figura en tu carnet.');
     setEnviando(true);
     try {
-      await enviarSolicitud({ nombre, ci, numero_socio: '', vigente_hasta: venceIso }, foto);
+      await enviarSolicitud(miCuenta, { nombre, ci, numero_socio: '', vigente_hasta: venceIso }, foto);
       setListo(true);
     } catch (e) {
       setError(textoError(e, 'No se pudo enviar.'));

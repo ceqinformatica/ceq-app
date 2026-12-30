@@ -9,6 +9,7 @@ import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { confirmarAccion } from '../../lib/confirmar';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/socios'));
 
@@ -18,6 +19,7 @@ const vacio = (): FormularioSocio => ({
 
 /** Alta o edición de un socio que ya pagó la cuota. */
 export default function EditarSocio() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -83,7 +85,7 @@ export default function EditarSocio() {
     if (problema) return setError(problema);
     setGuardando(true);
     try {
-      await guardarSocio(id ?? null, f);
+      await guardarSocio(miCuenta, id ?? null, f);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -96,7 +98,7 @@ export default function EditarSocio() {
     if (!id) return;
     setError(null);
     try {
-      await renovarCodigo(id);
+      await renovarCodigo(miCuenta, id);
       setAviso('Listo: el QR anterior de este socio ya no sirve. Su app muestra el nuevo al abrir el carnet.');
     } catch (e) {
       setError(textoError(e, 'No se pudo cambiar el código.'));

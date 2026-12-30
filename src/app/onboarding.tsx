@@ -9,6 +9,7 @@ import { salir } from '../lib/auth';
 import { normalizarCi } from '../lib/carnet';
 import { problemaDatosPersonales, separarNombre, TOPE_CARRERAS, unirNombre } from '../lib/mis-carreras';
 import { colores, espacio, fondos, fuentes } from '../tema';
+import { useCuenta } from '../components/useCuenta';
 
 type Paso = 'datos' | 'estudios' | 'otra' | 'otra-elegir';
 
@@ -26,6 +27,7 @@ export default function Onboarding() {
 }
 
 function Alta() {
+  const miCuenta = useCuenta();
   const { perfil, sesion, actualizarPerfil } = useSesion();
   const previo = separarNombre(perfil?.nombre);
   const [paso, setPaso] = useState<Paso>('datos');
@@ -63,10 +65,10 @@ function Alta() {
     if (varias) {
       const planes = lista.map((x) => x.planId);
       // Si en un intento anterior se guardó una carrera y ahora eligió otra, esa se saca: no puede quedar como segunda.
-      e = await descartarDeLista(sesion.user.id, enLista.current.filter((p) => !planes.includes(p)));
+      e = await descartarDeLista(miCuenta, sesion.user.id, enLista.current.filter((p) => !planes.includes(p)));
       if (!e) {
         enLista.current = planes;
-        e = await guardarEnLista(sesion.user.id, lista.map((x) => ({ carrera_id: x.carreraId, plan_id: x.planId, anio_ingreso: x.anio })));
+        e = await guardarEnLista(miCuenta, sesion.user.id, lista.map((x) => ({ carrera_id: x.carreraId, plan_id: x.planId, anio_ingreso: x.anio })));
       }
     }
     if (!e) {
@@ -179,7 +181,7 @@ function Alta() {
       )}
 
       {paso !== 'otra' && paso !== 'otra-elegir' && <Mensaje texto={error} />}
-      <Boton texto="Cerrar sesión" variante="fantasma" onPress={async () => setError(await salir())} deshabilitado={guardando} />
+      <Boton texto="Cerrar sesión" variante="fantasma" onPress={async () => setError(await salir(miCuenta))} deshabilitado={guardando} />
       <Text style={{ fontFamily: fuentes.regular, fontSize: 11, color: colores.textoTenue, textAlign: 'center', marginTop: espacio.m }}>CEQ - FCQ</Text>
     </Pantalla>
   );

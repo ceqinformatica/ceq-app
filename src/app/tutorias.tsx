@@ -15,6 +15,7 @@ import {
 } from '../lib/tutorias';
 import { AVISO_REPORTE } from '../lib/vetos';
 import { espacio } from '../tema';
+import { useCuenta } from '../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
 
@@ -25,6 +26,7 @@ async function cargar(uid: string) {
 
 /** Tutorías entre estudiantes: buscar clases particulares y ofrecer las propias. */
 export default function Tutorias() {
+  const miCuenta = useCuenta();
   useTema();
   const { sesion, perfil } = useSesion();
   const uid = sesion?.user.id ?? '';
@@ -76,13 +78,13 @@ export default function Tutorias() {
   const bloquear = (t: TutoriaPublica) => {
     setMenu(null);
     confirmarAccion(`¿Bloquear a ${t.nombre}?`, 'No vas a volver a ver sus publicaciones, y ella o él tampoco las tuyas. Lo podés deshacer desde "Personas bloqueadas".', 'Bloquear',
-      () => void hacer(() => bloquearTutor(t.id), `Bloqueaste a ${t.nombre}.`));
+      () => void hacer(() => bloquearTutor(miCuenta, t.id), `Bloqueaste a ${t.nombre}.`));
   };
-  const pausar = () => mia && void hacer(() => pausarMiTutoria(mia.id, !mia.pausada), mia.pausada ? 'Tu publicación volvió a verse.' : 'Pausaste tu publicación: nadie la ve.');
+  const pausar = () => mia && void hacer(() => pausarMiTutoria(miCuenta, mia.id, !mia.pausada), mia.pausada ? 'Tu publicación volvió a verse.' : 'Pausaste tu publicación: nadie la ve.');
   const borrar = () => {
     setMenu(null);
     if (!mia) return;
-    confirmarAccion('¿Borrar tu publicación?', 'Deja de verse y se borra tu número de la app. No se puede deshacer.', 'Borrar', () => void hacer(() => borrarMiTutoria(mia.id), 'Borraste tu publicación.'));
+    confirmarAccion('¿Borrar tu publicación?', 'Deja de verse y se borra tu número de la app. No se puede deshacer.', 'Borrar', () => void hacer(() => borrarMiTutoria(miCuenta, mia.id), 'Borraste tu publicación.'));
   };
   const editar = () => { setMenu(null); setFormulario(true); };
 
@@ -180,7 +182,7 @@ export default function Tutorias() {
           <Tarjeta key={b.id} estilo={{ marginBottom: espacio.s }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
               <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{b.nombre}</Text>
-              <Boton texto="Desbloquear" variante="suave" compacto onPress={() => void hacer(() => desbloquearTutor(b.id), `Desbloqueaste a ${b.nombre}.`).then(() => bloqueados.length <= 1 && setVerBloqueados(false))} />
+              <Boton texto="Desbloquear" variante="suave" compacto onPress={() => void hacer(() => desbloquearTutor(miCuenta, b.id), `Desbloqueaste a ${b.nombre}.`).then(() => bloqueados.length <= 1 && setVerBloqueados(false))} />
             </View>
           </Tarjeta>
         ))}
@@ -214,6 +216,7 @@ function HojaMenu({ tutoria, onCerrar, onReportar, onBloquear, onEditar, onPausa
 }
 
 function HojaReporte({ tutoria, onCerrar, onEnviado }: { tutoria: TutoriaPublica | null; onCerrar: () => void; onEnviado: () => void }) {
+  const miCuenta = useCuenta();
   const [motivo, setMotivo] = useState<MotivoReporte | null>(null);
   const [detalle, setDetalle] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -224,7 +227,7 @@ function HojaReporte({ tutoria, onCerrar, onEnviado }: { tutoria: TutoriaPublica
     setEnviando(true);
     setError(null);
     try {
-      await reportarTutoria(tutoria.id, motivo, detalle);
+      await reportarTutoria(miCuenta, tutoria.id, motivo, detalle);
       setMotivo(null);
       setDetalle('');
       onEnviado();
@@ -248,6 +251,7 @@ function HojaReporte({ tutoria, onCerrar, onEnviado }: { tutoria: TutoriaPublica
 }
 
 function HojaFormulario({ visible, mia, nombreInicial, onCerrar, onGuardada }: { visible: boolean; mia: MiTutoria | null; nombreInicial: string; onCerrar: () => void; onGuardada: () => void }) {
+  const miCuenta = useCuenta();
   const [nombre, setNombre] = useState(mia?.nombre ?? nombreInicial);
   const [materias, setMaterias] = useState<string[]>(mia?.materias ?? []);
   const [nueva, setNueva] = useState('');
@@ -292,7 +296,7 @@ function HojaFormulario({ visible, mia, nombreInicial, onCerrar, onGuardada }: {
     if ('error' in v) return setError(v.error);
     setGuardando(true);
     try {
-      await guardarMiTutoria(v.valor, mia);
+      await guardarMiTutoria(miCuenta, v.valor, mia);
       setMaterias(lista);
       setNueva('');
       onGuardada();

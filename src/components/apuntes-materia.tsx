@@ -16,6 +16,7 @@ import { textoError } from '../lib/errores';
 import { conLimite } from '../lib/reintento';
 import type { ApunteDb, TipoApunte } from '../lib/tipos-db';
 import { colores, espacio, fondos, radio } from '../tema';
+import { useCuenta } from './useCuenta';
 
 const ESPERA_MS = 20000;
 
@@ -186,6 +187,7 @@ function FormApunte({ materiaId, visible, apunte, onCerrar, onGuardado, onBorrad
   apunte: ApunteDb | null;
   onCerrar: () => void; onGuardado: (a: ApunteDb) => void; onBorrado: (id: string) => void;
 }) {
+  const miCuenta = useCuenta();
   const [tipo, setTipo] = useState<TipoApunte>('enlace');
   const [titulo, setTitulo] = useState('');
   const [enlace, setEnlace] = useState('');
@@ -227,11 +229,11 @@ function FormApunte({ materiaId, visible, apunte, onCerrar, onGuardado, onBorrad
     const r = armarApunte({ tipo, titulo, enlace, nota });
     if ('error' in r) { setProblema(r); return; }
     setProblema(null);
-    void hacer('guardar', async () => onGuardado(await conLimite(guardarApunte(id.current, materiaId, r.datos, !apunte), ESPERA_MS)), 'No se pudo guardar.');
+    void hacer('guardar', async () => onGuardado(await conLimite(guardarApunte(miCuenta, id.current, materiaId, r.datos, !apunte), ESPERA_MS)), 'No se pudo guardar.');
   };
   const borrar = () => {
     if (!confirmando) { setConfirmando(true); return; }
-    void hacer('borrar', async () => { await conLimite(borrarApunte(apunte!.id), ESPERA_MS); onBorrado(apunte!.id); }, 'No se pudo borrar: sigue guardado.');
+    void hacer('borrar', async () => { await conLimite(borrarApunte(miCuenta, apunte!.id), ESPERA_MS); onBorrado(apunte!.id); }, 'No se pudo borrar: sigue guardado.');
   };
   // Mientras se guarda no se cierra: la espera tiene tope.
   const cerrar = () => { if (!ocupado.current) onCerrar(); };

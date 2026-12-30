@@ -2,10 +2,11 @@
  * Homologación de materias: lectura para estudiantes y edición desde el panel.
  * Las escrituras pasan por RLS: solo una cuenta admin puede guardar.
  */
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { HomologacionDb, HomologacionNueva } from '../lib/homologaciones';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 /** Lo que ven los estudiantes: solo las publicadas. */
 export async function cargarHomologaciones(): Promise<HomologacionDb[]> {
@@ -40,7 +41,7 @@ export async function cargarHomologacion(id: string): Promise<HomologacionDb | n
 }
 
 /** Crea (id null) o actualiza. Una fila nueva va al final de su carrera. */
-export async function guardarHomologacion(id: string | null, fila: HomologacionNueva, publicado: boolean): Promise<string> {
+export async function guardarHomologacion(miCuenta: Cuenta, id: string | null, fila: HomologacionNueva, publicado: boolean): Promise<string> {
   const datos = { ...fila, publicado };
   if (MODO_DEMO) {
     await esperar();
@@ -53,23 +54,23 @@ export async function guardarHomologacion(id: string | null, fila: HomologacionN
     return nueva.id;
   }
   if (id) {
-    const { data, error } = await supabase.from('homologaciones').update(datos).eq('id', id).select('id');
+    const { data, error } = await conCuenta(miCuenta).from('homologaciones').update(datos).eq('id', id).select('id');
     lanzar(error);
     if (!data?.length) throw new Error('Esta fila ya no existe o no tenés permiso para editarla.');
     return id;
   }
   const { data: ultima } = await supabase.from('homologaciones').select('orden').eq('carrera', fila.carrera).order('orden', { ascending: false }).limit(1).maybeSingle();
-  const { data, error } = await supabase.from('homologaciones').insert({ ...datos, clave: null, orden: (ultima?.orden ?? 0) + 10 }).select('id').single();
+  const { data, error } = await conCuenta(miCuenta).from('homologaciones').insert({ ...datos, clave: null, orden: (ultima?.orden ?? 0) + 10 }).select('id').single();
   lanzar(error);
   return data!.id;
 }
 
-export async function borrarHomologacion(id: string) {
+export async function borrarHomologacion(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.homologaciones = db.homologaciones.filter((h) => h.id !== id);
     return;
   }
-  const { data, error } = await supabase.from('homologaciones').delete().eq('id', id).select('id');
+  const { data, error } = await conCuenta(miCuenta).from('homologaciones').delete().eq('id', id).select('id');
   lanzar(error);
   if (!data?.length) throw new Error('No se pudo borrar: la fila ya no existe, es de la carga oficial (solo se oculta) o no tenés permiso.');
 }

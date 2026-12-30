@@ -37,6 +37,7 @@ import { CampoFechaHora, leerTextoFecha, textoFecha } from './fecha';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { avisoSinConexion } from '../lib/cache';
 import { esDeEstaCuenta, guardarCache, leerCache, sellar } from '../datos/cache';
+import { useCuenta } from './useCuenta';
 
 /** Porcentaje con dos decimales: junto al límite de aprobación, uno solo engaña (65,84 se vería 65,8). */
 const pct2 = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',').replace(/0$/, '')} %`;
@@ -593,6 +594,7 @@ function FilaResultado({ f, ultima, conLinea, onPress, soloLectura, aprobada }: 
 
 /** Un final de una cursada anterior: se ve y se puede eliminar (deja de contar en el promedio). */
 function HojaAnterior({ fila, materiaId, onCerrar, onBorrado }: { fila: ExamenFinalDb | null; materiaId: string; onCerrar: () => void; onBorrado: (mensaje: string) => void }) {
+  const miCuenta = useCuenta();
   const [confirmando, setConfirmando] = useState(false);
   const [borrando, setBorrando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -605,7 +607,7 @@ function HojaAnterior({ fila, materiaId, onCerrar, onBorrado }: { fila: ExamenFi
     setBorrando(true);
     setError(null);
     try {
-      await borrarResultadoFinal(materiaId, fila);
+      await borrarResultadoFinal(miCuenta, materiaId, fila);
       onBorrado('Listo, lo quitamos del historial y de tu promedio.');
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));
@@ -650,6 +652,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   onCerrar: () => void;
   onGuardado: (mensaje: string) => void;
 }) {
+  const miCuenta = useCuenta();
   const fila = abierta?.fila ?? null;
   // Con la recursada en el opuesto, el semestre "de ahora" es el opuesto.
   const periodoNuevo = semestreOpuesto ? periodoDelOpuesto(nivel, periodoDe()) : periodoDe();
@@ -741,7 +744,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       ? { ...base, tipo: 'final', nota: nota!, porcentaje: quePaso === 'nota' && conPorcentaje ? v : null }
       : { ...base, tipo: quePaso === 'espera' ? 'pendiente' : 'ausente', nota: null, porcentaje: null };
     try {
-      await guardarResultadoFinal(materiaId, fila, cargado, ocupado);
+      await guardarResultadoFinal(miCuenta, materiaId, fila, cargado, ocupado);
       onGuardado(
         // Sin ubicar, el aviso de arriba ya explica qué falta: acá solo se confirma, para no repetir.
         conNotaFinal && nota != null && nota >= 2
@@ -761,7 +764,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setGuardando(true);
     setError(null);
     try {
-      await guardarResultadoFinal(materiaId, fila, { cursadaAnterior: true });
+      await guardarResultadoFinal(miCuenta, materiaId, fila, { cursadaAnterior: true });
       onGuardado('Listo: queda como de cuando cursaste antes y no gasta un final de esta.');
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -775,7 +778,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
     setGuardando(true);
     setError(null);
     try {
-      await borrarResultadoFinal(materiaId, fila);
+      await borrarResultadoFinal(miCuenta, materiaId, fila);
       onGuardado('Listo, lo quitamos del historial.');
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));
@@ -1015,6 +1018,7 @@ function HojaFirma({ visible, firma, onCerrar, onGuardada, guardarFirma }: {
  * práctica de nuevo; el laboratorio se conserva solo si se lo confirmaron.
  */
 function ConfirmarRecursada({ materiaId, conLaboratorio, onCancelar, onHecho }: { materiaId: string; conLaboratorio: boolean; onCancelar: () => void; onHecho: () => void }) {
+  const miCuenta = useCuenta();
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [conservaLab, setConservaLab] = useState(false);
@@ -1040,7 +1044,7 @@ function ConfirmarRecursada({ materiaId, conLaboratorio, onCancelar, onHecho }: 
           setGuardando(true);
           setError(null);
           try {
-            await recursarMateria(materiaId, todo);
+            await recursarMateria(miCuenta, materiaId, todo);
             vibrar('exito');
             onHecho();
           } catch (e) {

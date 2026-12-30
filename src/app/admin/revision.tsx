@@ -13,6 +13,7 @@ import { textoError } from '../../lib/errores';
 import { aRevisar, marcasLocalesParaSubir, MATERIAS_A_REVISAR, ordenarParaRevisar, textoRevisada, textoValidada, type MarcaRevision, type MateriaARevisar } from '../../lib/revision-materias';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 /** Donde quedaban las marcas cuando eran solo de este celular: se suben una vez y se borra. */
@@ -22,6 +23,7 @@ interface Item { materiaId: string; planId: string; carrera: string; nombre: str
 
 /** Materias del plan 2018 con laboratorio dudoso (auditoría 4/12): se abren, se corrigen y se marcan como revisadas. */
 export default function RevisionMaterias() {
+  const miCuenta = useCuenta();
   useTema();
   const { sesion } = useSesion();
   const yo = sesion?.user.id ?? null;
@@ -68,7 +70,7 @@ export default function RevisionMaterias() {
       try { locales = JSON.parse(v); } catch { /* sin marcas legibles */ }
       const ids = marcasLocalesParaSubir(locales, new Set(datos.revisiones.keys()), new Set(datos.items.map((i) => i.materiaId)));
       if (ids.length) {
-        await marcarRevisadas(ids);
+        await marcarRevisadas(miCuenta, ids);
         setDatos((d) => (d ? { ...d, revisiones: new Map([...d.revisiones, ...ids.filter((id) => !d.revisiones.has(id)).map((id): [string, MarcaRevision] => [id, { materiaId: id, porId: yo, porNombre: null, en: new Date().toISOString() }])]) } : d));
       }
       await AsyncStorage.removeItem(CLAVE);
@@ -87,8 +89,8 @@ export default function RevisionMaterias() {
     setEnCamino(new Set(enCaminoRef.current));
     ponerMarca(id, antes ? null : { materiaId: id, porId: yo, porNombre: null, en: new Date().toISOString() });
     try {
-      if (antes) await desmarcarRevisada(id);
-      else await marcarRevisadas([id]);
+      if (antes) await desmarcarRevisada(miCuenta, id);
+      else await marcarRevisadas(miCuenta, [id]);
     } catch (e) {
       ponerMarca(id, antes);
       setErrorMarca(textoError(e, antes ? 'No se pudo desmarcar.' : 'No se pudo marcar.'));
@@ -107,7 +109,7 @@ export default function RevisionMaterias() {
     setEnCamino(new Set(enCaminoRef.current));
     ponerMarca(id, { ...antes, validada: antes.validada ? null : { porId: yo, porNombre: null, en: new Date().toISOString() } });
     try {
-      await validarSecretaria(id, !antes.validada);
+      await validarSecretaria(miCuenta, id, !antes.validada);
     } catch (e) {
       ponerMarca(id, antes);
       setErrorMarca(textoError(e, 'No se pudo anotar la confirmación.'));

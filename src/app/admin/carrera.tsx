@@ -9,10 +9,12 @@ import { textoError } from '../../lib/errores';
 import type { Plan } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/carreras'));
 
 export default function EditarCarrera() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -43,7 +45,7 @@ export default function EditarCarrera() {
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      const nuevoId = await guardarCarrera(id ?? null, r.carrera);
+      const nuevoId = await guardarCarrera(miCuenta, id ?? null, r.carrera);
       if (editando) volver();
       else router.replace(`/admin/carrera?id=${nuevoId}`);
     } catch (e) {
@@ -58,7 +60,7 @@ export default function EditarCarrera() {
     if (!confirmar) return setConfirmar(true);
     setGuardando(true);
     try {
-      await borrarCarrera(id);
+      await borrarCarrera(miCuenta, id);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));

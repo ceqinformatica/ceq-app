@@ -12,12 +12,14 @@ import { textoError } from '../lib/errores';
 import { haceCuanto } from '../lib/hace-cuanto';
 import { CONTACTO_VETO, diaLargo, estadoApelacion, MAX_APELACION, problemaApelacion } from '../lib/vetos';
 import { espacio } from '../tema';
+import { useCuenta } from '../components/useCuenta';
 
 /**
  * Lo único que ve una cuenta vetada por el CEQ (además de la política y los términos): el motivo, la apelación,
  * cerrar sesión y eliminar la cuenta. La base ya le cortó todo lo demás.
  */
 export default function Vetada() {
+  const miCuenta = useCuenta();
   useTema();
   const { recargarPerfil } = useSesion();
   const { datos, cargando, error, refrescando, recargar } = usarDatos(async () => ({ veto: await cargarMiVeto() }), []);
@@ -49,7 +51,7 @@ export default function Vetada() {
     setEnviando(true);
     setAviso(null);
     try {
-      await apelarVeto(texto);
+      await apelarVeto(miCuenta, texto);
       setTexto('');
       setAviso({ tipo: 'exito', texto: 'Tu apelación le llegó al CEQ.' });
       recargar();
@@ -67,7 +69,7 @@ export default function Vetada() {
     setTrabajando(true);
     let problema: string | null;
     try {
-      problema = pregunta === 'borrar' ? await eliminarCuenta() : await salir();
+      problema = pregunta === 'borrar' ? await eliminarCuenta(miCuenta) : await salir(miCuenta);
     } catch (e) {
       problema = textoError(e, 'No se pudo hacer. Probá de nuevo.');
     }

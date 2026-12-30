@@ -7,10 +7,12 @@ import { AJUSTES_POR_DEFECTO, formularioDeAjustes, validarAjustes, type Formular
 import { textoError } from '../../lib/errores';
 import { espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 
 export default function ReglamentoAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const [f, setF] = useState<FormularioAjustes | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -34,7 +36,7 @@ export default function ReglamentoAdmin() {
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      await guardarAjustesAdmin(r.ajustes);
+      await guardarAjustesAdmin(miCuenta, r.ajustes);
       setOk(true);
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));

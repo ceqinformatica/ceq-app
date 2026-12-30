@@ -36,6 +36,7 @@ import { cargarCalendario } from '../../datos/calendario';
 import { diaLibre, hoyPy, isoDeFecha, textoDiaLibre, textoSemanaLibre } from '../../lib/calendario';
 import { detalleFinSemestre, isoDesdeTexto, semestreTerminado, textoDesdeIso } from '../../lib/fin-semestre';
 import { infoTipoClase, nombreConTipo, TIPOS_CLASE, type TipoClase } from '../../lib/tipo-clase';
+import { useCuenta } from '../../components/useCuenta';
 
 /** Tonos para distinguir materias en el horario: celestes y grises del CEQ (sin verdes ni naranjas). */
 // Con texto blanco chico encima: todos llegan a 4,5:1 (UX-4: #2A8FCC → #1E7CB6 y #4F7FA0 → #457393).
@@ -49,6 +50,7 @@ const TIPOS: { valor: TipoEvento; texto: string; icono: 'school' | 'document-tex
 ];
 
 export default function Agenda() {
+  const miCuenta = useCuenta();
   useTema();
   const { perfil, sesion } = useSesion();
   // Si cambia el día con la Agenda abierta, se recarga y pasa a mostrar el de hoy.
@@ -168,7 +170,7 @@ export default function Agenda() {
     setMarcando(e.id);
     setErrorEntrega(null);
     try {
-      await conLimite(marcarEntregada(e.id, hecha), 20000);
+      await conLimite(marcarEntregada(miCuenta, e.id, hecha), 20000);
       if (hecha) vibrar('exito');
       const cambiada: EventoDb = { ...e, entregado_el: hecha ? new Date().toISOString() : null };
       setDatos((d) => (d ? {
@@ -424,11 +426,11 @@ export default function Agenda() {
             otraAccion={esDeOtroPlan(claseElegida) ? { texto: 'Que cuente como mía', onPress: async () => {
               const c = claseElegida;
               // Queda con su nombre como título propio: ya no depende de la materia de otro plan.
-              await actualizarClase(c.id, { materia_id: null, titulo: nombreClase(c), dia_semana: c.dia_semana, hora_inicio: c.hora_inicio, hora_fin: c.hora_fin, aula: c.aula, tipo_clase: c.tipo_clase, aviso_minutos: c.aviso_minutos });
+              await actualizarClase(miCuenta, c.id, { materia_id: null, titulo: nombreClase(c), dia_semana: c.dia_semana, hora_inicio: c.hora_inicio, hora_fin: c.hora_fin, aula: c.aula, tipo_clase: c.tipo_clase, aviso_minutos: c.aviso_minutos });
               setClaseElegida(null);
               recargar();
             } } : undefined}
-            onBorrar={async () => { await borrarClase(claseElegida.id); setClaseElegida(null); recargar(); }}
+            onBorrar={async () => { await borrarClase(miCuenta, claseElegida.id); setClaseElegida(null); recargar(); }}
             textoBorrar="Quitar del horario"
           />
         )}
@@ -452,7 +454,7 @@ export default function Agenda() {
               // Abrir la otra hoja cuando esta ya se cerró (en iOS dos Modal juntos fallan).
               setTimeout(() => setEditandoEvento(ev), 350);
             } }}
-            onBorrar={async () => { await borrarEvento(eventoElegido.id); setEventoElegido(null); recargar(); }}
+            onBorrar={async () => { await borrarEvento(miCuenta, eventoElegido.id); setEventoElegido(null); recargar(); }}
             textoBorrar="Eliminar fecha"
           />
         )}
@@ -638,6 +640,7 @@ function SelectorMateria({ materias, valor, onCambio, onOtra }: {
 function ElegirCursando({ datos, primeraVez, onListo, onSaltar }: {
   datos: DatosAgenda; primeraVez: boolean; onListo: (ids: string[]) => void; onSaltar: () => void;
 }) {
+  const miCuenta = useCuenta();
   const candidatas = useMemo(() => datos.materias.filter((m) => !datos.estados.has(m.id)), [datos]);
   const niveles = useMemo(() => {
     const n = [...new Set(candidatas.filter((m) => !m.optativa).map((m) => m.semestre))].sort((a, b) => a - b);
@@ -671,7 +674,7 @@ function ElegirCursando({ datos, primeraVez, onListo, onSaltar }: {
     try {
       const ids = candidatas.filter((m) => elegidas.has(m.id)).map((m) => m.id);
       // soloNuevas: si alguna ya tenía estado (por ejemplo, aprobada desde otro equipo), no se pisa.
-      await guardarEstadosEnBloque(ids.map((materiaId) => ({ materiaId, estado: 'cursando', notaFinal: null })), { soloNuevas: true });
+      await guardarEstadosEnBloque(miCuenta, ids.map((materiaId) => ({ materiaId, estado: 'cursando', notaFinal: null })), { soloNuevas: true });
       onListo(ids);
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -741,6 +744,7 @@ const listaDias = (dias: number[]) => {
 function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, onPermiso, onCursando, onCerrar, onListo }: PropsForm & {
   clase: HorarioDb | null; diaInicial: number | null; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void;
 }) {
+  const miCuenta = useCuenta();
   const celularBloquea = useNotificacionesBloqueadas();
   // Las que cursás, y también las que ya firmaste en este
   // semestre o que siguen en tu horario: el semestre puede no haber terminado.
@@ -804,8 +808,8 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
     setError(null);
     try {
       const base = { materia_id: materia, titulo: materia ? null : titulo.trim(), hora_inicio: hi!, hora_fin: hf!, aula: aula.trim() || null, tipo_clase: tipo, aviso_minutos: aviso };
-      if (clase) await actualizarClase(clase.id, { ...base, dia_semana: dias[0] });
-      else await crearClases(dias.map((d) => ({ ...base, dia_semana: d })));
+      if (clase) await actualizarClase(miCuenta, clase.id, { ...base, dia_semana: dias[0] });
+      else await crearClases(miCuenta, dias.map((d) => ({ ...base, dia_semana: d })));
       onListo();
       // Recién al activar un aviso se pide el permiso de notificaciones (B5).
       if (aviso != null && !recordatoriosApagados) pedirPermisoAlActivar().then(onPermiso, () => onPermiso('error'));
@@ -1041,6 +1045,7 @@ function FormFinSemestre({ visible, onCerrar }: { visible: boolean; onCerrar: ()
 }
 
 function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onPermiso, onCursando, onCerrar, onListo }: PropsForm & { uid: string; evento?: EventoDb | null; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void }) {
+  const miCuenta = useCuenta();
   const [titulo, setTitulo] = useState('');
   const [tipo, setTipo] = useState<TipoEvento>('examen');
   const [materia, setMateria] = useState<string | null>(null);
@@ -1090,8 +1095,8 @@ function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onPerm
     setGuardando(true);
     try {
       const datosEvento = { titulo: titulo.trim(), tipo: soloEntrega ? 'entrega' as const : tipo, fecha: fechaIso!, materia_id: materia, aviso_minutos: aviso };
-      if (evento) await actualizarEvento(evento.id, datosEvento);
-      else await crearEvento(uid, datosEvento);
+      if (evento) await actualizarEvento(miCuenta, evento.id, datosEvento);
+      else await crearEvento(miCuenta, uid, datosEvento);
       onListo();
       // Recién al activar un aviso se pide el permiso de notificaciones (B5).
       if (aviso != null && !recordatoriosApagados) pedirPermisoAlActivar().then(onPermiso, () => onPermiso('error'));

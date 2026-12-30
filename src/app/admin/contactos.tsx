@@ -8,6 +8,7 @@ import { BUZON_FACULTAD, datosContactos, nombresDeSeccion, seccionesDe, fijarCon
 import { textoError } from '../../lib/errores';
 import { espacio, fuentes } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 const VACIO: Contacto = { grupo: 'repres', seccion: '', nombre: '', cargo: '', correo: '', telefono: '', enlace: '' };
@@ -15,6 +16,7 @@ const VACIO: Contacto = { grupo: 'repres', seccion: '', nombre: '', cargo: '', c
 type Edicion = { tipo: 'buzon'; url: string } | { tipo: 'contacto'; indice: number | null; c: Contacto };
 
 export default function ContactosAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error: errorCarga, recargar } = usarDatos(async () => {
     const filas = await cargarTextosAdmin();
@@ -30,7 +32,7 @@ export default function ContactosAdmin() {
     setGuardando(true);
     setError(null);
     try {
-      await guardarTextoApp('contactos', valorGuardable(nuevo));
+      await guardarTextoApp(miCuenta, 'contactos', valorGuardable(nuevo));
       fijarContactos(valorGuardable(nuevo)); // aunque falle la relectura, la lista en pantalla es la guardada
       setEdicion(null);
       setConfirmarQuitar(false);
@@ -126,7 +128,7 @@ export default function ContactosAdmin() {
             if (!confirmarVolver) return setConfirmarVolver(true);
             setGuardando(true);
             setError(null);
-            try { await guardarTextoApp('contactos', null); fijarContactos(null); setConfirmarVolver(false); recargar(); } catch (e) { setError(textoError(e, 'No se pudo guardar.')); } finally { setGuardando(false); }
+            try { await guardarTextoApp(miCuenta, 'contactos', null); fijarContactos(null); setConfirmarVolver(false); recargar(); } catch (e) { setError(textoError(e, 'No se pudo guardar.')); } finally { setGuardando(false); }
           }} />
         </>
       )}

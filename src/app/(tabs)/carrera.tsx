@@ -20,6 +20,7 @@ import { calcularProgreso, materiasContadas, elegiblesParaCursar, requisitosFalt
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
 
 type Filtro = 'todas' | 'disponibles' | 'cursando' | 'firmadas' | 'aprobadas' | 'optativas';
 const FILTROS: { valor: Filtro; texto: string }[] = [
@@ -35,6 +36,7 @@ const FILTROS: { valor: Filtro; texto: string }[] = [
 const OPTATIVAS = 0;
 
 export default function Carrera() {
+  const miCuenta = useCuenta();
   useTema();
   // Materias por fila: 2 en el celular, 3 o 4 en tablet.
   const { dosColumnas, barraLateral } = useDisposicion();
@@ -155,7 +157,7 @@ export default function Carrera() {
     setGuardando(true);
     try {
       // Solo cambian las que no tenían estado (o estaban en "pendiente"); las demás no se tocan.
-      const hechas = await marcarCursandoEnBloque(ids);
+      const hechas = await marcarCursandoEnBloque(miCuenta, ids);
       aplicar(hechas.map((h) => ({ materiaId: h.materiaId, estado: 'cursando', notaFinal: null })));
       setSeleccion(null);
       const n = hechas.length;
@@ -176,7 +178,7 @@ export default function Carrera() {
   const deshacerMarcadas = async (hechas: CursandoMarcada[]) => {
     setGuardando(true);
     try {
-      await deshacerCursando(hechas);
+      await deshacerCursando(miCuenta, hechas);
       aplicar(hechas.map((h) => ({ materiaId: h.materiaId, estado: 'pendiente', notaFinal: null })));
       setAviso({ texto: 'Listo, volvió todo como estaba.' });
     } catch (e) {

@@ -10,6 +10,7 @@ import { textoError } from '../../lib/errores';
 import type { GrupoOptativasDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = (carreraId?: string) => () => (router.canGoBack() ? router.back() : router.replace(carreraId ? `/admin/carrera?id=${carreraId}` : '/admin/carreras'));
 
@@ -24,6 +25,7 @@ export default function EditarPlan() {
 }
 
 function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; carreraId?: string; recargar: () => void }) {
+  const miCuenta = useCuenta();
   const plan = datos?.plan ?? null;
   const [f, setF] = useState<FormularioPlan>({ nombre: '', anio: '', vigente: true, unidad: 'materias' });
   const [guardando, setGuardando] = useState(false);
@@ -56,7 +58,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if (!carreraId) return setError('Falta la carrera.');
     setGuardando(true);
     try {
-      const nuevo = await guardarPlan(plan?.id ?? null, carreraId, r.plan);
+      const nuevo = await guardarPlan(miCuenta, plan?.id ?? null, carreraId, r.plan);
       if (plan) recargar();
       else router.replace(`/admin/plan?id=${nuevo}`);
     } catch (e) {
@@ -72,7 +74,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      await guardarReglaPlan(plan.id, r.regla);
+      await guardarReglaPlan(miCuenta, plan.id, r.regla);
       setHojaRegla(false);
       setError(null);
       recargar();
@@ -90,7 +92,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if (cant == null || !Number.isInteger(cant) || cant < 0) return setError('La cantidad exigida tiene que ser un número entero.');
     setGuardando(true);
     try {
-      await guardarGrupo(grupo.id, plan.id, { nombre: grupo.nombre.trim(), cantidad_exigida: cant });
+      await guardarGrupo(miCuenta, grupo.id, plan.id, { nombre: grupo.nombre.trim(), cantidad_exigida: cant });
       setGrupo(null);
       setError(null);
       recargar();
@@ -105,7 +107,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if (!confirmarGrupo) return setConfirmarGrupo(true);
     setGuardando(true);
     try {
-      await borrarGrupo(g.id);
+      await borrarGrupo(miCuenta, g.id);
       setConfirmarGrupo(false);
       setGrupo(null);
       recargar();
@@ -121,7 +123,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if (!confirmar) return setConfirmar(true);
     setGuardando(true);
     try {
-      await borrarPlan(plan.id);
+      await borrarPlan(miCuenta, plan.id);
       volver(carreraId)();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));

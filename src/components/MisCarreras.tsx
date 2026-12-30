@@ -13,6 +13,7 @@ import { puedeAgregar, type CarreraCargada } from '../lib/mis-carreras';
 import { colores, espacio, fuentes } from '../tema';
 import { Confirmacion } from './Confirmacion';
 import { BotonIcono, Chip, Fila, Hoja, Mensaje, Opcion, s, Seccion, Tarjeta } from './ui';
+import { useCuenta } from './useCuenta';
 
 /** La lista de carreras de la cuenta, al día con el perfil y cada vez que se vuelve a la pantalla. */
 export function useMisCarreras() {
@@ -44,15 +45,16 @@ export function useMisCarreras() {
 
 /** Pone otra carrera de la lista a la vista. Devuelve el error, o null si salió bien. */
 export function useCambiarCarrera() {
+  const miCuenta = useCuenta();
   const { actualizarPerfil, perfil, sesion } = useSesion();
   return useCallback(
     async (c: CarreraCargada) => {
       // La de ahora se guarda en la lista antes de irse, para poder volver con un toque.
-      const previo = sesion ? await asegurarActivaEnLista(sesion.user.id, perfil) : null;
+      const previo = sesion ? await asegurarActivaEnLista(miCuenta, sesion.user.id, perfil) : null;
       if (previo) return previo;
       // Y la de destino también: si la quitaste desde otro celular, la base tomaría el cambio como
       // "Cambiar carrera o plan" y la de ahora saldría de la lista.
-      const destino = sesion ? await guardarEnLista(sesion.user.id, [{ carrera_id: c.carreraId, plan_id: c.planId, anio_ingreso: c.anio }]) : null;
+      const destino = sesion ? await guardarEnLista(miCuenta, sesion.user.id, [{ carrera_id: c.carreraId, plan_id: c.planId, anio_ingreso: c.anio }]) : null;
       if (destino) return destino;
       const e = await actualizarPerfil({ carrera_id: c.carreraId, plan_id: c.planId, anio_ingreso: c.anio });
       // Como al cambiar de plan: se vuelve a Inicio y todo se carga con la carrera nueva.
@@ -68,6 +70,7 @@ const detalleDe = (c: CarreraCargada) => [c.planNombre, c.anio ? `ingreso ${c.an
 
 /** Perfil: "Mis carreras", con todo lo de la carrera junto. Los datos vienen de `useMisCarreras`, que el perfil ya usa para su cabecera. */
 export function MisCarreras({ lista, disponible, fallo, recargar }: ReturnType<typeof useMisCarreras>) {
+  const miCuenta = useCuenta();
   const cambiar = useCambiarCarrera();
   const [destino, setDestino] = useState<CarreraCargada | null>(null);
   const [aQuitar, setAQuitar] = useState<CarreraCargada | null>(null);
@@ -86,7 +89,7 @@ export function MisCarreras({ lista, disponible, fallo, recargar }: ReturnType<t
   const quitar = async () => {
     if (!aQuitar?.id) return;
     setOcupado(true);
-    const e = await quitarDeLista(aQuitar.id);
+    const e = await quitarDeLista(miCuenta, aQuitar.id);
     setOcupado(false);
     setError(e);
     setAQuitar(null);

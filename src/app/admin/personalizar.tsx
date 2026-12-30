@@ -10,12 +10,14 @@ import { textoError } from '../../lib/errores';
 import { fijarTextos } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 type Edicion = { tipo: 'texto'; id: IdTexto; valor: string } | { tipo: 'red'; indice: number | null; r: Red };
 
 /** Todo lo que el CEQ puede acomodar sin pedir una versión nueva: funciones visibles, títulos y redes. */
 export default function PersonalizarAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error: errorCarga, recargar } = usarDatos(async () => {
     const filas = await cargarTextosAdmin();
@@ -35,7 +37,7 @@ export default function PersonalizarAdmin() {
     setError(null);
     try {
       const valor = valorGuardable(nuevo);
-      await guardarTextoApp('ajustes', valor);
+      await guardarTextoApp(miCuenta, 'ajustes', valor);
       fijarAjustesApp(valor); // aunque falle la relectura, lo que se ve es lo guardado
       setEdicion(null);
       setConfirmarQuitar(false);

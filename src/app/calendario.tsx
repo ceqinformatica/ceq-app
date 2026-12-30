@@ -17,11 +17,13 @@ import { FUENTE_CALENDARIO } from '../datos/calendario-fcq';
 import { usarDatos } from '../datos/usarDatos';
 import { CATEGORIAS_CALENDARIO, esFechaTentativa, filtrar, hoyPy, momento, NOMBRE_CATEGORIA, porMes, rango, type CategoriaCalendario, type EventoCalendario } from '../lib/calendario';
 import { espacio } from '../tema';
+import { useCuenta } from '../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
 
 /** Calendario académico oficial de la FCQ: inscripciones, finales, aranceles, feriados. */
 export default function Calendario() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(cargarCalendario, [], { cache: 'calendario' });
   const [categoria, setCategoria] = useState<CategoriaCalendario | null>(null);
@@ -71,7 +73,7 @@ export default function Calendario() {
     try {
       const fecha = fechaRecordatorio(o.dia).toISOString();
       if (!(await existeRecordatorio(o.titulo, fecha))) {
-        await crearEvento(sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
+        await crearEvento(miCuenta, sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
         // Recién al activar un recordatorio se pide el permiso de notificaciones (B5).
         const permiso = recordatoriosActivos ? await pedirPermisoAlActivar().catch(() => 'error' as const) : null;
         setResultado({ tipo: 'exito', texto: textoGuardado(fecha, recordatoriosActivos, undefined, celularBloquea || permiso === 'sin_permiso') });

@@ -10,6 +10,7 @@ import { textoError } from '../../lib/errores';
 import { haceCuanto } from '../../lib/hace-cuanto';
 import { diaLargo, esperaRespuesta, MAX_RESPUESTA, nombreVetado, type VetoPanel } from '../../lib/vetos';
 import { colores, espacio, fondos } from '../../tema';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 
@@ -56,6 +57,7 @@ export default function VetosAdmin() {
 const quien = (nombre: string | null) => nombre?.trim() || 'una cuenta que ya no está';
 
 function Detalle({ veto: v, onCerrar, onListo }: { veto: VetoPanel; onCerrar: () => void; onListo: () => void }) {
+  const miCuenta = useCuenta();
   const [respuesta, setRespuesta] = useState('');
   const [trabajando, setTrabajando] = useState<'levantar' | 'mantener' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,7 +68,7 @@ function Detalle({ veto: v, onCerrar, onListo }: { veto: VetoPanel; onCerrar: ()
     setError(null);
     setTrabajando(levantar ? 'levantar' : 'mantener');
     try {
-      await resolverVeto(v.id, levantar, respuesta);
+      await resolverVeto(miCuenta, v.id, levantar, respuesta);
       onListo();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));

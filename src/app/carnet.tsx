@@ -20,6 +20,7 @@ import { supabase } from '../lib/supabase';
 import { colores, espacio, fondos, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
+import { useCuenta } from '../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
 
@@ -35,6 +36,7 @@ function useHora() {
 
 /** Carnet a pantalla completa con el QR, para mostrar en la puerta o en comercios. */
 export default function PantallaCarnet() {
+  const miCuenta = useCuenta();
   useTema();
   const { sesion, perfil } = useSesion();
   const { datos: socio, cargando, refrescando, error, recargar, setDatos } = usarDatos(() => cargarSocio(sesion?.user.id ?? ''), [sesion?.user.id], { cache: 'carnet' });
@@ -86,7 +88,7 @@ export default function PantallaCarnet() {
     }
     setOcupado('foto');
     try {
-      const path = await subirFoto(socio, a.uri, a.mimeType);
+      const path = await subirFoto(miCuenta, socio, a.uri, a.mimeType);
       setDatos({ ...socio, foto_path: path });
       setMensaje({ texto: 'Listo, tu foto ya está en el carnet.', tipo: 'exito' });
     } catch (e) {
@@ -101,7 +103,7 @@ export default function PantallaCarnet() {
     setConfirmarQr(false);
     setOcupado('qr');
     try {
-      const codigo = await renovarCodigo(socio.id);
+      const codigo = await renovarCodigo(miCuenta, socio.id);
       setDatos({ ...socio, codigo_qr: codigo });
       setMensaje({ texto: 'Tu QR es nuevo. El anterior y cualquier captura ya no sirven.', tipo: 'exito' });
     } catch (e) {

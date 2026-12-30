@@ -18,6 +18,7 @@ import { normalizar } from '../../lib/horario-finales';
 import { confianzaMedia, textoDeOcr } from '../../lib/ocr/documento';
 import { textoDePdfGeneral } from '../../lib/pdf-texto';
 import { colores, espacio } from '../../tema';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/calendario'));
 const aTexto = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
@@ -39,6 +40,7 @@ function yaCargada(e: EventoLeido, existentes: EventoCalendario[]): boolean {
  * agrega las que quiera.
  */
 export default function CalendarioPdf() {
+  const miCuenta = useCuenta();
   useTema();
   const lector = useLectorOcr();
   const [nombre, setNombre] = useState<string | null>(null);
@@ -106,7 +108,7 @@ export default function CalendarioPdf() {
     }
     setGuardando(true);
     try {
-      await agregarFechasCalendario(elegidas.map((f) => ({ titulo: f.titulo, categoria: f.categoria, semestre: f.semestre, desde: f.desde, hasta: f.hasta, detalle: '' })));
+      await agregarFechasCalendario(miCuenta, elegidas.map((f) => ({ titulo: f.titulo, categoria: f.categoria, semestre: f.semestre, desde: f.desde, hasta: f.hasta, detalle: '' })));
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudieron agregar las fechas.'));

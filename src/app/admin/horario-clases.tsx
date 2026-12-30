@@ -33,6 +33,7 @@ import { filasDePdfGeneral } from '../../lib/pdf-texto';
 import { infoTipoClase, TIPOS_CLASE, type TipoClase } from '../../lib/tipo-clase';
 import type { Carrera, HorarioClasesDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/horarios-clases'));
 
@@ -78,6 +79,7 @@ function tituloDeHorario(texto: string, ahora = new Date()): string {
  * uno ya cargado.
  */
 export default function HorarioClasesAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const lector = useLectorOcr();
@@ -325,7 +327,7 @@ export default function HorarioClasesAdmin() {
       const bytes = await bytesDeArchivo(a as { uri: string; file?: File });
       if (String.fromCharCode(...bytes.subarray(0, 4)) !== '%PDF') throw new Error('Ese archivo no es un PDF.');
       if (horario) {
-        const path = await cambiarPdfHorarioClases(horario, horario.carrera_id, bytes);
+        const path = await cambiarPdfHorarioClases(miCuenta, horario, horario.carrera_id, bytes);
         setHorario((h) => (h ? { ...h, pdf_path: path } : h));
         setAviso(horario.publicado ? 'Listo: los estudiantes ya pueden abrir y descargar este PDF.' : 'PDF guardado con el borrador.');
       }
@@ -481,13 +483,13 @@ export default function HorarioClasesAdmin() {
     }
     const listas = filas.filter((f): f is FilaClase & { materia: string } => Boolean(f.materia)).map(({ clave: _c, origen: _o, delFormato: _d, ...c }) => c);
     if (horario) {
-      if (titulo.trim() !== horario.titulo || plan !== horario.plan_anio) await actualizarHorarioClases(horario.id, { titulo, plan_anio: plan });
-      await guardarClasesOficiales(horario.id, listas);
+      if (titulo.trim() !== horario.titulo || plan !== horario.plan_anio) await actualizarHorarioClases(miCuenta, horario.id, { titulo, plan_anio: plan });
+      await guardarClasesOficiales(miCuenta, horario.id, listas);
       setFilas((l) => l.filter((f) => f.materia));
       setCambios(false);
       return horario.id;
     }
-    const nuevo = await crearHorarioClases(carreraId, plan, titulo, pdf?.bytes ?? null, listas);
+    const nuevo = await crearHorarioClases(miCuenta, carreraId, plan, titulo, pdf?.bytes ?? null, listas);
     const r = await cargarHorarioClases(nuevo);
     if (r) setHorario(r.horario);
     setFilas((l) => l.filter((f) => f.materia));
@@ -505,7 +507,7 @@ export default function HorarioClasesAdmin() {
     setGuardando(tipo);
     try {
       if (tipo === 'ocultar') {
-        await ocultarHorarioClases(horario!.id);
+        await ocultarHorarioClases(miCuenta, horario!.id);
         setHorario((h) => (h ? { ...h, publicado: false } : h));
         setAviso('Listo: los estudiantes ya no lo ven.');
         return;
@@ -514,7 +516,7 @@ export default function HorarioClasesAdmin() {
       if (!hid) return;
       if (tipo === 'publicar') {
         const avisar = notificar && estadoAviso(horario) === 'pendiente';
-        const n = await publicarHorarioClases(hid, avisar);
+        const n = await publicarHorarioClases(miCuenta, hid, avisar);
         const ahora = new Date().toISOString();
         setHorario((h) => (h ? { ...h, publicado: true, publicado_en: h.publicado_en ?? ahora, avisado_en: avisar ? ahora : h.avisado_en } : h));
         setAviso(`Publicado: ${n} clases.${avisar ? ' Les avisamos a los estudiantes de la carrera.' : ''}`);
@@ -533,7 +535,7 @@ export default function HorarioClasesAdmin() {
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando('borrar');
     try {
-      await borrarHorarioClases(horario);
+      await borrarHorarioClases(miCuenta, horario);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));

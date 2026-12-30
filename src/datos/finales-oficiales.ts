@@ -4,7 +4,7 @@
  */
 import { Platform } from 'react-native';
 import { reemplazarPdf } from '../lib/reemplazar-pdf';
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import { esDeTuPlan, mismaMateria, type FichaMateria, type FilaFinal } from '../lib/horario-finales';
 import type { EstadoMateriaDb, FechaFinalDb, HorarioFinalesDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
@@ -15,6 +15,7 @@ import { isoDeFecha } from '../lib/calendario';
 import { cambiosDeFecha, claveFinal, esElAgendado, sinRepetir, tituloEnAgenda, yaPaso, type ConNivel, type ExamenAgendado } from '../lib/elegir-finales';
 import { agregarExamenes, AVISO_DEL_FINAL, sacarExamen, type FilaDeExamen, type Guardado } from '../lib/rendir';
 import { sinHora } from './agenda';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 const BUCKET = 'horarios-finales';
 
@@ -109,7 +110,7 @@ export async function bytesDeArchivo(asset: { uri: string; file?: File }): Promi
 }
 
 /** Crea el horario (borrador) con su PDF y sus fechas. */
-export async function crearHorario(carreraId: string, titulo: string, pdf: Uint8Array | null, fechas: FechaEditable[]): Promise<string> {
+export async function crearHorario(miCuenta: Cuenta, carreraId: string, titulo: string, pdf: Uint8Array | null, fechas: FechaEditable[]): Promise<string> {
   if (MODO_DEMO) {
     await esperar(400);
     const id = idDemo();
@@ -122,26 +123,26 @@ export async function crearHorario(carreraId: string, titulo: string, pdf: Uint8
   if (pdf) {
     path = `${carreraId}/${Date.now()}.pdf`;
     const cuerpo = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
-    const { error } = await supabase.storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false });
+    const { error } = await conCuenta(miCuenta).storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false });
     lanzar(error);
   }
-  const { data, error } = await supabase.from('horarios_finales').insert({ carrera_id: carreraId, titulo: titulo.trim(), pdf_path: path }).select('id').single();
+  const { data, error } = await conCuenta(miCuenta).from('horarios_finales').insert({ carrera_id: carreraId, titulo: titulo.trim(), pdf_path: path }).select('id').single();
   if (error) {
-    if (path) await supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
+    if (path) await conCuenta(miCuenta).storage.from(BUCKET).remove([path]).catch(() => undefined);
     lanzar(error);
   }
   try {
-    await guardarFechas(data!.id, fechas);
+    await guardarFechas(miCuenta, data!.id, fechas);
   } catch (e) {
     // Que un reintento no deje un horario vacío de más.
-    await supabase.from('horarios_finales').delete().eq('id', data!.id);
-    if (path) await supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
+    await conCuenta(miCuenta).from('horarios_finales').delete().eq('id', data!.id);
+    if (path) await conCuenta(miCuenta).storage.from(BUCKET).remove([path]).catch(() => undefined);
     throw e;
   }
   return data!.id;
 }
 
-export async function guardarFechas(horarioId: string, fechas: FechaEditable[]) {
+export async function guardarFechas(miCuenta: Cuenta, horarioId: string, fechas: FechaEditable[]) {
   if (MODO_DEMO) {
     await esperar(300);
     const ahora = new Date().toISOString();
@@ -149,7 +150,7 @@ export async function guardarFechas(horarioId: string, fechas: FechaEditable[]) 
     db.fechasFinales.push(...fechas.map((f) => ({ ...f, planes: f.planes ?? [], semestre_opuesto: Boolean(f.semestre_opuesto), id: idDemo(), horario_id: horarioId, created_at: ahora })));
     return;
   }
-  const { error } = await supabase.rpc('guardar_fechas_finales', {
+  const { error } = await conCuenta(miCuenta).rpc('guardar_fechas_finales', {
     p_horario: horarioId,
     p_fechas: fechas.map((f) => ({ materia: f.materia.trim(), llamado: f.llamado, fecha: f.fecha, hora: f.hora, aula: f.aula, planes: f.planes ?? [], semestre_opuesto: Boolean(f.semestre_opuesto) })),
   });
@@ -157,7 +158,7 @@ export async function guardarFechas(horarioId: string, fechas: FechaEditable[]) 
 }
 
 /** Pone (o cambia) el PDF original de un horario ya guardado. Devuelve dónde quedó. */
-export async function cambiarPdfHorario(h: Pick<HorarioFinalesDb, 'id' | 'pdf_path'>, carreraId: string, pdf: Uint8Array): Promise<string | null> {
+export async function cambiarPdfHorario(miCuenta: Cuenta, h: Pick<HorarioFinalesDb, 'id' | 'pdf_path'>, carreraId: string, pdf: Uint8Array): Promise<string | null> {
   if (MODO_DEMO) {
     await esperar(300);
     return null;
@@ -167,9 +168,9 @@ export async function cambiarPdfHorario(h: Pick<HorarioFinalesDb, 'id' | 'pdf_pa
   return reemplazarPdf({
     nuevo: path,
     anterior: h.pdf_path,
-    subir: async () => lanzar((await supabase.storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false })).error),
+    subir: async () => lanzar((await conCuenta(miCuenta).storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false })).error),
     guardar: async () => {
-      const { error } = await supabase.from('horarios_finales').update({ pdf_path: path }).eq('id', h.id);
+      const { error } = await conCuenta(miCuenta).from('horarios_finales').update({ pdf_path: path }).eq('id', h.id);
       // El código dice que contestó la base (si se corta la red no hay).
       if (error) throw Object.assign(new Error(textoError(error)), { code: error.code });
     },
@@ -178,48 +179,48 @@ export async function cambiarPdfHorario(h: Pick<HorarioFinalesDb, 'id' | 'pdf_pa
       lanzar(error);
       return data!.pdf_path;
     },
-    borrar: (ruta) => supabase.storage.from(BUCKET).remove([ruta]),
+    borrar: (ruta) => conCuenta(miCuenta).storage.from(BUCKET).remove([ruta]),
   });
 }
 
-export async function renombrarHorario(id: string, titulo: string) {
+export async function renombrarHorario(miCuenta: Cuenta, id: string, titulo: string) {
   if (MODO_DEMO) {
     db.horariosFinales = db.horariosFinales.map((h) => (h.id === id ? { ...h, titulo } : h));
     return;
   }
-  const { error } = await supabase.from('horarios_finales').update({ titulo: titulo.trim() }).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('horarios_finales').update({ titulo: titulo.trim() }).eq('id', id);
   lanzar(error);
 }
 
-export async function publicarHorario(id: string, notificar: boolean): Promise<number> {
+export async function publicarHorario(miCuenta: Cuenta, id: string, notificar: boolean): Promise<number> {
   if (MODO_DEMO) {
     await esperar(300);
     db.horariosFinales = db.horariosFinales.map((h) => (h.id === id ? { ...h, publicado: true, publicado_en: h.publicado_en ?? new Date().toISOString(), avisado_en: h.avisado_en ?? (notificar ? new Date().toISOString() : null) } : h));
     return db.fechasFinales.filter((f) => f.horario_id === id).length;
   }
-  const { data, error } = await supabase.rpc('publicar_horario_finales', { p_id: id, p_notificar: notificar });
+  const { data, error } = await conCuenta(miCuenta).rpc('publicar_horario_finales', { p_id: id, p_notificar: notificar });
   lanzar(error);
   return data as number;
 }
 
-export async function ocultarHorario(id: string) {
+export async function ocultarHorario(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.horariosFinales = db.horariosFinales.map((h) => (h.id === id ? { ...h, publicado: false } : h));
     return;
   }
-  const { error } = await supabase.from('horarios_finales').update({ publicado: false }).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('horarios_finales').update({ publicado: false }).eq('id', id);
   lanzar(error);
 }
 
-export async function borrarHorario(h: HorarioFinalesDb) {
+export async function borrarHorario(miCuenta: Cuenta, h: HorarioFinalesDb) {
   if (MODO_DEMO) {
     db.horariosFinales = db.horariosFinales.filter((x) => x.id !== h.id);
     db.fechasFinales = db.fechasFinales.filter((x) => x.horario_id !== h.id);
     return;
   }
-  const { error } = await supabase.from('horarios_finales').delete().eq('id', h.id);
+  const { error } = await conCuenta(miCuenta).from('horarios_finales').delete().eq('id', h.id);
   lanzar(error);
-  if (h.pdf_path) await supabase.storage.from(BUCKET).remove([h.pdf_path]).catch(() => undefined);
+  if (h.pdf_path) await conCuenta(miCuenta).storage.from(BUCKET).remove([h.pdf_path]).catch(() => undefined);
 }
 
 /** Enlace temporal (1 hora) al PDF original. */
@@ -375,10 +376,10 @@ export function sacarDeLosDatos(d: MisFinales, f: FinalOficial): MisFinales {
 }
 
 /** Saca de la agenda un final que ya no va a rendir y devuelve el recordatorio que tenía (null si ya no estaba). */
-export async function sacarFinalDeAgenda(f: FinalOficial): Promise<number | null> {
+export async function sacarFinalDeAgenda(miCuenta: Cuenta, f: FinalOficial): Promise<number | null> {
   if (!f.materiaId) return null;
   const examen = { titulo: tituloEnAgenda(f), fecha: fechaHoraFinal(f).toISOString(), materia_id: f.materiaId };
-  if (!MODO_DEMO) return sacarExamen(supabase, examen);
+  if (!MODO_DEMO) return sacarExamen(conCuenta(miCuenta), examen);
   await esperar(300);
   const suyos = db.eventos.filter((e) => e.usuario_id === UID_DEMO && e.tipo === 'examen' && e.materia_id === examen.materia_id && e.titulo === examen.titulo && e.fecha === examen.fecha);
   db.eventos = db.eventos.filter((e) => !suyos.includes(e));
@@ -405,7 +406,7 @@ function repartir(lista: FinalOficial[], enAgenda: Set<string>): { nuevos: Final
  * tenían, sin tocar su recordatorio ni las otras fechas. `aviso`: el recordatorio
  * que tenía antes de sacarlo, para dejarlo igual.
  */
-export async function agregarFinalesAAgenda(lista: FinalOficial[], enAgenda: Set<string>, aviso = AVISO_DEL_FINAL): Promise<Guardado> {
+export async function agregarFinalesAAgenda(miCuenta: Cuenta, lista: FinalOficial[], enAgenda: Set<string>, aviso = AVISO_DEL_FINAL): Promise<Guardado> {
   const { nuevos, cambiados } = repartir(lista, enAgenda);
   const total = { nuevos: nuevos.length, cambiados: cambiados.length };
   const filas = nuevos.map((f) => filaDeAgenda(f, aviso));
@@ -417,12 +418,12 @@ export async function agregarFinalesAAgenda(lista: FinalOficial[], enAgenda: Set
   }
   // Primero los cambios: si algo falla, repetirlos deja la misma fecha.
   for (const { f, id } of cambiados) {
-    const { data, error } = await supabase.from('eventos').update({ fecha: fechaHoraFinal(f).toISOString() }).eq('id', id).select('id');
+    const { data, error } = await conCuenta(miCuenta).from('eventos').update({ fecha: fechaHoraFinal(f).toISOString() }).eq('id', id).select('id');
     lanzar(error);
     // La borró desde otro celular: se agrega.
     if (!data?.length) filas.push(filaDeAgenda(f, aviso));
   }
-  await agregarExamenes(supabase, filas);
+  await agregarExamenes(conCuenta(miCuenta), filas);
   return total;
 }
 

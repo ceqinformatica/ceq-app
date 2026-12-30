@@ -17,10 +17,6 @@ export const sellar = cache.sellar;
 export const esDeEstaCuenta = cache.esDeEstaCuenta;
 /** Para lo que cambió la persona en la pantalla: de la misma cuenta, con la hora de ahora. */
 export const selloDeAhora = (s: Sello): Sello => ({ ...s, t: Date.now() });
-/** Antes de cada paso de un guardado largo: si se cambió de cuenta, el resto no se escribe en la nueva. */
-export function exigirCuenta(s: Sello) {
-  if (!cache.esDeEstaCuenta(s)) throw new Error('Se cerró la sesión antes de terminar.');
-}
 export const leerCacheYa = cache.leerYa;
 export const leerCache = cache.leer;
 export const guardarCache = cache.guardar;

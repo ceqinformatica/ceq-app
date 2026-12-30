@@ -11,7 +11,6 @@ import { useSesion } from '../../context/SesionProvider';
 import {
   aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
   tieneLab, usaLaboratorio, tipoEvaluacion, leerFirma } from '../../datos/academico';
-import { exigirCuenta, sellar } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
 import { asistenciaPosible, evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
@@ -27,6 +26,7 @@ import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { useCuenta } from '../../components/useCuenta';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -53,6 +53,7 @@ async function cargar(planId: string, materiaId: string) {
 }
 
 export default function Parciales() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { perfil } = useSesion();
@@ -128,24 +129,20 @@ export default function Parciales() {
   const antesDeCambiar = async () => {
     const firma = datos.firmaRespaldo;
     if (firma == null) return;
-    const sello = sellar();
     const hay = await leerCopiaFirma(materia.id).catch(() => null);
     if (hay && Math.abs(hay.firma - firma) < 0.5) return;
-    await guardarCopiaFirma(materia.id, { firma, evaluaciones: datos.evaluacionesDb, asistencia: datos.asistencia ?? null, asistenciaLab: datos.asistenciaLab ?? null }, sello);
+    await guardarCopiaFirma(miCuenta, materia.id, { firma, evaluaciones: datos.evaluacionesDb, asistencia: datos.asistencia ?? null, asistenciaLab: datos.asistenciaLab ?? null });
   };
 
   const guardarMiFirma = async () => {
     if (promedio == null) return;
-    const sello = sellar();
     setGuardandoFirma(true);
     setMsgFirma(null);
     try {
-      if (sinMarcarTeoria) await guardarAsistencia(materia.id, 'teoria', { ...ASISTENCIA_SUPUESTA });
-      exigirCuenta(sello);
-      if (sinMarcarLab) await guardarAsistencia(materia.id, 'laboratorio', { ...ASISTENCIA_SUPUESTA });
-      exigirCuenta(sello);
-      await guardarFirma(materia.id, promedio);
-      await borrarCopiaFirma(materia.id, sello).catch(() => {});
+      if (sinMarcarTeoria) await guardarAsistencia(miCuenta, materia.id, 'teoria', { ...ASISTENCIA_SUPUESTA });
+      if (sinMarcarLab) await guardarAsistencia(miCuenta, materia.id, 'laboratorio', { ...ASISTENCIA_SUPUESTA });
+      await guardarFirma(miCuenta, materia.id, promedio);
+      await borrarCopiaFirma(miCuenta, materia.id).catch(() => {});
       setDatos({
         ...datos,
         firmaGuardada: promedio,
@@ -393,6 +390,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
   titulo: string; materiaId: string; componente: ComponenteDb; valor: AsistenciaDb | null; r: ResultadoAsistencia; onGuardado: (a: AsistenciaDb) => void; ayuda?: string;
   antesDeCambiar?: () => Promise<void>;
 }) {
+  const miCuenta = useCuenta();
   // Casilla "Cumplí la asistencia mínima" por defecto; contar las clases es opcional.
   const [contando, setContando] = useState(esAsistenciaContada(valor));
   // Las clases contadas, también las que quedaron guardadas debajo de la casilla marcada.
@@ -415,7 +413,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
     enCurso.current += 1;
     try {
       await antesDeCambiar?.();
-      await guardarAsistencia(materiaId, componente, a);
+      await guardarAsistencia(miCuenta, materiaId, componente, a);
       setError(null);
       onGuardado({ usuario_id: valor?.usuario_id ?? '', materia_id: materiaId, componente, ...a });
     } finally {

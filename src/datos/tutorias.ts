@@ -1,8 +1,9 @@
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import { lanzar } from '../lib/errores';
 import { TOPE_REPORTES, type MiTutoria, type MotivoReporte, type TutoriaGuardable, type TutoriaPublica } from '../lib/tutorias';
 import type { ReporteTutoria, TutoriaParaModerar } from '../lib/tipos-db';
 import { esperar, idDemo, MODO_DEMO } from './demo';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 /* ---- Modo demo: datos inventados en memoria (para capturas y pruebas de la interfaz) ---- */
 const hace = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
@@ -42,35 +43,35 @@ export async function cargarMiTutoria(uid: string): Promise<MiTutoria | null> {
 }
 
 /** Crea o cambia mi publicación (una por persona). */
-export async function guardarMiTutoria(valor: TutoriaGuardable, existente: MiTutoria | null): Promise<void> {
+export async function guardarMiTutoria(miCuenta: Cuenta, valor: TutoriaGuardable, existente: MiTutoria | null): Promise<void> {
   if (MODO_DEMO) {
     await esperar(300);
     demoMia = { ...(existente ?? { id: idDemo(), pausada: false, moderacion: 'aprobada', motivo_quitada: null, created_at: new Date().toISOString() }), ...valor };
     return;
   }
   const { data, error } = existente
-    ? await supabase.from('tutorias').update(valor).eq('id', existente.id).select('id')
-    : await supabase.from('tutorias').insert(valor).select('id');
+    ? await conCuenta(miCuenta).from('tutorias').update(valor).eq('id', existente.id).select('id')
+    : await conCuenta(miCuenta).from('tutorias').insert(valor).select('id');
   lanzar(error);
   if (!data?.length) throw new Error('No se pudo guardar: la publicación cambió. Actualizá la pantalla y probá de nuevo.');
 }
 
-export async function pausarMiTutoria(id: string, pausada: boolean): Promise<void> {
+export async function pausarMiTutoria(miCuenta: Cuenta, id: string, pausada: boolean): Promise<void> {
   if (MODO_DEMO) {
     if (demoMia) demoMia = { ...demoMia, pausada };
     return;
   }
-  const { data, error } = await supabase.from('tutorias').update({ pausada }).eq('id', id).select('id');
+  const { data, error } = await conCuenta(miCuenta).from('tutorias').update({ pausada }).eq('id', id).select('id');
   lanzar(error);
   if (!data?.length) throw new Error('No se pudo cambiar: la publicación cambió. Actualizá la pantalla y probá de nuevo.');
 }
 
-export async function borrarMiTutoria(id: string): Promise<void> {
+export async function borrarMiTutoria(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     demoMia = null;
     return;
   }
-  const { data, error } = await supabase.from('tutorias').delete().eq('id', id).select('id');
+  const { data, error } = await conCuenta(miCuenta).from('tutorias').delete().eq('id', id).select('id');
   lanzar(error);
   // Si la publicación cambió de estado mientras tanto, la base no borra nada y tampoco da error.
   if (!data?.length) throw new Error('No se pudo borrar: la publicación cambió. Actualizá la pantalla y probá de nuevo.');
@@ -88,24 +89,24 @@ export async function whatsappDeTutoria(id: string): Promise<string> {
   return data;
 }
 
-export async function reportarTutoria(id: string, motivo: MotivoReporte, detalle: string): Promise<void> {
+export async function reportarTutoria(miCuenta: Cuenta, id: string, motivo: MotivoReporte, detalle: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(200);
     demoReportadas.add(id);
     return;
   }
-  const { error } = await supabase.rpc('reportar_tutoria', { p_tutoria: id, p_motivo: motivo, p_detalle: detalle.trim() || null });
+  const { error } = await conCuenta(miCuenta).rpc('reportar_tutoria', { p_tutoria: id, p_motivo: motivo, p_detalle: detalle.trim() || null });
   if (/ya mandaste muchos reportes/i.test(error?.message ?? '')) throw new Error(TOPE_REPORTES);
   lanzar(error);
 }
 
-export async function bloquearTutor(id: string): Promise<void> {
+export async function bloquearTutor(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     const t = demoOtros.find((x) => x.id === id);
     if (t) demoBloqueados = [...demoBloqueados, { id: `b-${id}`, nombre: t.nombre }];
     return;
   }
-  const { error } = await supabase.rpc('bloquear_tutor', { p_tutoria: id });
+  const { error } = await conCuenta(miCuenta).rpc('bloquear_tutor', { p_tutoria: id });
   lanzar(error);
 }
 
@@ -116,12 +117,12 @@ export async function cargarBloqueados(): Promise<{ id: string; nombre: string }
   return data ?? [];
 }
 
-export async function desbloquearTutor(idBloqueo: string): Promise<void> {
+export async function desbloquearTutor(miCuenta: Cuenta, idBloqueo: string): Promise<void> {
   if (MODO_DEMO) {
     demoBloqueados = demoBloqueados.filter((b) => b.id !== idBloqueo);
     return;
   }
-  const { error } = await supabase.from('tutorias_bloqueos').delete().eq('id', idBloqueo);
+  const { error } = await conCuenta(miCuenta).from('tutorias_bloqueos').delete().eq('id', idBloqueo);
   lanzar(error);
 }
 
@@ -146,9 +147,9 @@ export async function cargarReportes(id: string): Promise<ReporteTutoria[]> {
   return data ?? [];
 }
 
-export async function moderarTutoria(id: string, decision: 'aprobar' | 'quitar', motivo?: string): Promise<void> {
+export async function moderarTutoria(miCuenta: Cuenta, id: string, decision: 'aprobar' | 'quitar', motivo?: string): Promise<void> {
   if (MODO_DEMO) return;
-  const { error } = await supabase.rpc('moderar_tutoria', { p_tutoria: id, p_decision: decision, p_motivo: motivo?.trim() || null });
+  const { error } = await conCuenta(miCuenta).rpc('moderar_tutoria', { p_tutoria: id, p_decision: decision, p_motivo: motivo?.trim() || null });
   lanzar(error);
 }
 

@@ -9,6 +9,7 @@ import { CATEGORIAS_CALENDARIO, hastaParaEditar, NOMBRE_CATEGORIA, problemaEvent
 import { isoDeTexto } from '../../lib/carnet';
 import { textoError } from '../../lib/errores';
 import { espacio } from '../../tema';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/calendario'));
 
@@ -22,6 +23,7 @@ const SEMESTRES: { valor: 1 | 2 | null; texto: string }[] = [
 ];
 
 export default function EditarFecha() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -61,7 +63,7 @@ export default function EditarFecha() {
     if (problema) return setError(problema);
     setGuardando(true);
     try {
-      await guardarFechaCalendario(id ?? null, { titulo, categoria, semestre, desde: d, hasta: h, detalle });
+      await guardarFechaCalendario(miCuenta, id ?? null, { titulo, categoria, semestre, desde: d, hasta: h, detalle });
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -75,7 +77,7 @@ export default function EditarFecha() {
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando(true);
     try {
-      await borrarFechaCalendario(id);
+      await borrarFechaCalendario(miCuenta, id);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));

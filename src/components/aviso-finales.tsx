@@ -13,6 +13,7 @@ import { textoError } from '../lib/errores';
 import { avisosDeFinales, clavesDeAviso, cuantosLlamados } from '../lib/finales-publicados';
 import { espacio } from '../tema';
 import { Boton, BotonIcono, Mensaje, s, Seccion, Tarjeta } from './ui';
+import { useCuenta } from './useCuenta';
 
 /** Avisos que dijiste "Ahora no", guardados en el celular por cuenta (sin crecer para siempre). */
 function useAvisosOcultos(uid: string | undefined) {
@@ -51,6 +52,7 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
   /** Materias guardadas como firmadas que la app muestra como cursando (las notas no las respaldan): no reciben el aviso. */
   noFirmadas?: readonly string[];
 }) {
+  const miCuenta = useCuenta();
   const { perfil, sesion } = useSesion();
   const { ocultos, ocultar } = useAvisosOcultos(sesion?.user.id);
   const { datos, recargar } = usarDatos(
@@ -89,7 +91,7 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
     setAgregando(materiaId);
     setAviso(null);
     try {
-      const { nuevos, cambiados } = await agregarFinalesAAgenda(a.fechas, datos.enAgenda);
+      const { nuevos, cambiados } = await agregarFinalesAAgenda(miCuenta, a.fechas, datos.enAgenda);
       setAgregadas((antes) => new Set(antes).add(materiaId));
       // Recién al activar un recordatorio se pide el permiso de notificaciones (B5).
       const permiso = nuevos + cambiados > 0 && perfil?.notif_recordatorios !== false ? await pedirPermisoAlActivar().catch(() => 'error' as const) : null;

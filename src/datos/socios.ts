@@ -6,10 +6,11 @@
  */
 import { Platform } from 'react-native';
 import { estadoCarnet, hoyPy, leerQr, normalizarCi, type FormularioSocio } from '../lib/carnet';
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { EstudianteEncontrado, SocioDb, SolicitudCarnetDb, VerificacionCarnet } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 const todosDemo = () => [...(db.socio ? [db.socio] : []), ...db.otrosSocios];
 
@@ -73,7 +74,7 @@ export async function cargarSocioPorId(id: string): Promise<SocioDb | null> {
   return data;
 }
 
-export async function guardarSocio(id: string | null, f: FormularioSocio): Promise<void> {
+export async function guardarSocio(miCuenta: Cuenta, id: string | null, f: FormularioSocio): Promise<void> {
   const fila = {
     nombre: f.nombre.trim(),
     ci: normalizarCi(f.ci),
@@ -95,8 +96,8 @@ export async function guardarSocio(id: string | null, f: FormularioSocio): Promi
     return;
   }
   const { error } = id
-    ? await supabase.from('socios').update(fila).eq('id', id)
-    : await supabase.from('socios').insert(fila);
+    ? await conCuenta(miCuenta).from('socios').update(fila).eq('id', id)
+    : await conCuenta(miCuenta).from('socios').insert(fila);
   if (error?.code === '23505') {
     if (error.message.includes('usuario_id')) throw new Error('Esa cuenta ya tiene un carnet.');
     if (error.message.includes('numero_socio')) throw new Error('Ese número de socio ya está usado.');
@@ -144,7 +145,7 @@ export async function urlFoto(path: string | null | undefined): Promise<string |
 }
 
 /** Sube la foto elegida (uri local) y la pone en el carnet. */
-export async function subirFoto(socio: SocioDb, uri: string, tipo: string | undefined): Promise<string> {
+export async function subirFoto(miCuenta: Cuenta, socio: SocioDb, uri: string, tipo: string | undefined): Promise<string> {
   if (MODO_DEMO) {
     await esperar(300);
     const s = todosDemo().find((x) => x.id === socio.id);
@@ -157,16 +158,16 @@ export async function subirFoto(socio: SocioDb, uri: string, tipo: string | unde
   const ext = tipo?.includes('png') ? 'png' : 'jpg';
   const path = `${uid}/foto-${Date.now()}.${ext}`;
   const cuerpo = Platform.OS === 'web' ? await (await fetch(uri)).blob() : await bytesDe(uri);
-  const { error } = await supabase.storage.from('carnets').upload(path, cuerpo, { contentType: tipo ?? 'image/jpeg', upsert: false });
+  const { error } = await conCuenta(miCuenta).storage.from('carnets').upload(path, cuerpo, { contentType: tipo ?? 'image/jpeg', upsert: false });
   lanzar(error);
-  const { error: e2 } = await supabase.rpc('poner_foto_carnet', { p_socio: socio.id, p_path: path });
+  const { error: e2 } = await conCuenta(miCuenta).rpc('poner_foto_carnet', { p_socio: socio.id, p_path: path });
   if (e2) {
     // que no quede una foto suelta en el bucket
-    await supabase.storage.from('carnets').remove([path]).catch(() => undefined);
+    await conCuenta(miCuenta).storage.from('carnets').remove([path]).catch(() => undefined);
     lanzar(e2);
   }
   if (socio.foto_path && socio.foto_path !== path && socio.foto_path.startsWith(`${uid}/`)) {
-    await supabase.storage.from('carnets').remove([socio.foto_path]);
+    await conCuenta(miCuenta).storage.from('carnets').remove([socio.foto_path]);
   }
   return path;
 }
@@ -179,7 +180,7 @@ async function bytesDe(uri: string): Promise<ArrayBuffer> {
 }
 
 /** Cambia el código del QR: el anterior (y cualquier captura) deja de servir. */
-export async function renovarCodigo(socioId: string): Promise<string> {
+export async function renovarCodigo(miCuenta: Cuenta, socioId: string): Promise<string> {
   if (MODO_DEMO) {
     await esperar(250);
     const nuevo = idDemo().replace(/-/g, '');
@@ -187,7 +188,7 @@ export async function renovarCodigo(socioId: string): Promise<string> {
     if (s) s.codigo_qr = nuevo;
     return nuevo;
   }
-  const { data, error } = await supabase.rpc('renovar_codigo_carnet', { p_socio: socioId });
+  const { data, error } = await conCuenta(miCuenta).rpc('renovar_codigo_carnet', { p_socio: socioId });
   lanzar(error);
   return data as string;
 }
@@ -212,7 +213,7 @@ export interface DatosSolicitud {
 }
 
 /** Sube la foto del carnet físico y envía la solicitud al CEQ. */
-export async function enviarSolicitud(datos: DatosSolicitud, foto: { uri: string; tipo?: string }): Promise<void> {
+export async function enviarSolicitud(miCuenta: Cuenta, datos: DatosSolicitud, foto: { uri: string; tipo?: string }): Promise<void> {
   if (MODO_DEMO) {
     await esperar(400);
     db.solicitudesCarnet = db.solicitudesCarnet.filter((x) => !(x.usuario_id === UID_DEMO && x.estado === 'pendiente'));
@@ -228,19 +229,19 @@ export async function enviarSolicitud(datos: DatosSolicitud, foto: { uri: string
   const ext = foto.tipo?.includes('png') ? 'png' : 'jpg';
   const path = `${uid}/carnet-${Date.now()}.${ext}`;
   const cuerpo = Platform.OS === 'web' ? await (await fetch(foto.uri)).blob() : await bytesDe(foto.uri);
-  const { error } = await supabase.storage.from(BUCKET_SOLICITUDES).upload(path, cuerpo, { contentType: foto.tipo ?? 'image/jpeg', upsert: false });
+  const { error } = await conCuenta(miCuenta).storage.from(BUCKET_SOLICITUDES).upload(path, cuerpo, { contentType: foto.tipo ?? 'image/jpeg', upsert: false });
   lanzar(error);
   const { data: anterior } = await supabase.from('solicitudes_carnet').select('foto_path').eq('usuario_id', uid).eq('estado', 'pendiente').maybeSingle();
-  const { error: e2 } = await supabase.rpc('solicitar_carnet', {
+  const { error: e2 } = await conCuenta(miCuenta).rpc('solicitar_carnet', {
     p_nombre: datos.nombre.trim(), p_ci: datos.ci, p_numero: datos.numero_socio.trim() || null, p_vence: datos.vigente_hasta, p_foto: path,
   });
   if (e2) {
-    await supabase.storage.from(BUCKET_SOLICITUDES).remove([path]).catch(() => undefined);
+    await conCuenta(miCuenta).storage.from(BUCKET_SOLICITUDES).remove([path]).catch(() => undefined);
     lanzar(e2);
   }
   // La foto de la solicitud que se reemplazó ya no sirve.
   if (anterior?.foto_path && anterior.foto_path !== path) {
-    await supabase.storage.from(BUCKET_SOLICITUDES).remove([anterior.foto_path]).catch(() => undefined);
+    await conCuenta(miCuenta).storage.from(BUCKET_SOLICITUDES).remove([anterior.foto_path]).catch(() => undefined);
   }
 }
 
@@ -268,7 +269,7 @@ export async function urlFotoSolicitud(path: string): Promise<string | null> {
   return data?.signedUrl ?? null;
 }
 
-export async function aprobarSolicitud(id: string, version: string): Promise<void> {
+export async function aprobarSolicitud(miCuenta: Cuenta, id: string, version: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(300);
     const x = db.solicitudesCarnet.find((y) => y.id === id);
@@ -278,17 +279,17 @@ export async function aprobarSolicitud(id: string, version: string): Promise<voi
     }
     return;
   }
-  const { error } = await supabase.rpc('aprobar_solicitud_carnet', { p_id: id, p_version: version });
+  const { error } = await conCuenta(miCuenta).rpc('aprobar_solicitud_carnet', { p_id: id, p_version: version });
   lanzar(error);
 }
 
-export async function rechazarSolicitud(id: string, motivo: string): Promise<void> {
+export async function rechazarSolicitud(miCuenta: Cuenta, id: string, motivo: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(300);
     const x = db.solicitudesCarnet.find((y) => y.id === id);
     if (x) Object.assign(x, { estado: 'rechazada', motivo });
     return;
   }
-  const { error } = await supabase.rpc('rechazar_solicitud_carnet', { p_id: id, p_motivo: motivo });
+  const { error } = await conCuenta(miCuenta).rpc('rechazar_solicitud_carnet', { p_id: id, p_motivo: motivo });
   lanzar(error);
 }

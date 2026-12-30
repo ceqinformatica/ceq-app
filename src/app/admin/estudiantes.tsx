@@ -11,6 +11,7 @@ import { describirCuando } from '../../lib/programacion';
 import type { EstudianteRegistrado } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 
@@ -143,6 +144,7 @@ export default function EstudiantesAdmin() {
 const ROLES: Record<EstudianteRegistrado['rol'], string> = { estudiante: 'Estudiante', validador: 'Valida carnets', admin: 'Administración' };
 
 function Detalle({ e, puedeQuitarAdmin, onCerrar, onRolCambiado }: { e: EstudianteRegistrado | null; puedeQuitarAdmin: boolean; onCerrar: () => void; onRolCambiado: () => void }) {
+  const miCuenta = useCuenta();
   const { sesion } = useSesion();
   const [rol, setRol] = useState<EstudianteRegistrado['rol']>('estudiante');
   const [guardando, setGuardando] = useState(false);
@@ -160,7 +162,7 @@ function Detalle({ e, puedeQuitarAdmin, onCerrar, onRolCambiado }: { e: Estudian
     setGuardando(true);
     setError(null);
     try {
-      await cambiarRol(e.id, rol);
+      await cambiarRol(miCuenta, e.id, rol);
       onRolCambiado();
     } catch (x) {
       setError(textoError(x, 'No se pudo cambiar el rol.'));

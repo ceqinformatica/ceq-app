@@ -22,6 +22,7 @@ import type { ExamenFinalDb } from '../lib/tipos-db';
 import { colores, espacio, fondos, fuentes, radio } from '../tema';
 import { Boton, Mensaje, s } from './ui';
 import { vibrar } from './movimiento';
+import { useCuenta } from './useCuenta';
 
 /**
  * El Art. 23 dejaba fuera del semestre opuesto a las materias del plan 2018,
@@ -50,6 +51,7 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
   motivo?: string | null;
   onHecho: () => void;
 }) {
+  const miCuenta = useCuenta();
   const [finales, setFinales] = useState<ExamenFinalDb[] | null>(null);
   const [modo, setModo] = useState<Modo | null>(null);
   const [confirmar, setConfirmar] = useState(false);
@@ -83,8 +85,8 @@ export function VolverACursar({ materiaId, aprobada, anioPlan, motivo, conFirma,
     setGuardando(true);
     setError(null);
     try {
-      if (modo === 'opuesto') await cursarSemestreOpuesto(materiaId);
-      else await recursarMateria(materiaId, todoDeNuevo);
+      if (modo === 'opuesto') await cursarSemestreOpuesto(miCuenta, materiaId);
+      else await recursarMateria(miCuenta, materiaId, todoDeNuevo);
       vibrar('exito');
       onHecho();
     } catch (e) {

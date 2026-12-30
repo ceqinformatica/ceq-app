@@ -15,6 +15,7 @@ import { colores, crearEstilos, esquemaActual, espacio, fondos, fuentes, radio, 
 import { useTema } from '../context/TemaProvider';
 import { AvisoContenido } from './AvisoContenido';
 import { BotonIcono, Chip, Seccion, Tarjeta, s, type NombreIcono } from './ui';
+import { useCuenta } from './useCuenta';
 
 const MAX_FOTO = 3 * 1024 * 1024;
 
@@ -56,6 +57,7 @@ function Colores({ valor, onCambio, obligatorio }: { valor?: ColorAviso; onCambi
 }
 
 export function EditorAviso({ bloques, onCambio, onError, onOcupado }: { bloques: BloqueAviso[]; onCambio: (b: BloqueAviso[]) => void; onError: (m: string | null) => void; /** Avisa si se está subiendo una foto (para no guardar a medias). */ onOcupado?: (ocupado: boolean) => void }) {
+  const miCuenta = useCuenta();
   useTema();
   const e = estilos;
   const [subiendo, setSubiendoEstado] = useState(false);
@@ -78,7 +80,7 @@ export function EditorAviso({ bloques, onCambio, onError, onOcupado }: { bloques
     }
     // Se achica en el teléfono (hasta 1600 px y menos de 3 MB): no hace falta que la persona la prepare.
     const f = await prepararFotoAviso(a.uri, a.mimeType ?? undefined, MAX_FOTO);
-    return subirImagenAviso(f.uri, f.tipo);
+    return subirImagenAviso(miCuenta, f.uri, f.tipo);
   };
 
   const agregar = async (t: BloqueAviso['t']) => {

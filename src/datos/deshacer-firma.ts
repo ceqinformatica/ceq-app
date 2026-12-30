@@ -5,8 +5,9 @@
  * Deshacer sigue ahí aunque se salga de la app.
  */
 import { borrarParcial, guardarAsistencia, guardarParcial } from './academico';
-import { esDeEstaCuenta, exigirCuenta, guardarCache, leerCache, selloDeAhora, usuarioCache, type Sello } from './cache';
+import { guardarCache, leerCache, sellar, usuarioCache } from './cache';
 import type { CopiaFirma, PlanDeshacer } from '../lib/deshacer-firma';
+import { sigueAbierta, type Cuenta } from '../lib/cuenta-abierta';
 
 const clave = (materiaId: string) => `deshacer-firma:${materiaId}`;
 // También en memoria: en modo demo (y si el celular no deja guardar) dura mientras la app está abierta.
@@ -25,36 +26,28 @@ export async function leerCopiaFirma(materiaId: string): Promise<CopiaFirma | nu
   return guardada?.valor ?? null;
 }
 
-/** `sello`: tomado al empezar. Si en el medio se cambió de cuenta, la copia no queda en la nueva. */
-export async function guardarCopiaFirma(materiaId: string, copia: CopiaFirma, sello: Sello): Promise<void> {
-  if (!esDeEstaCuenta(sello)) return;
+export async function guardarCopiaFirma(miCuenta: Cuenta, materiaId: string, copia: CopiaFirma): Promise<void> {
+  if (!sigueAbierta(miCuenta)) return;
   enMemoria.set(claveMemoria(materiaId), copia);
-  await guardarCache(clave(materiaId), copia, selloDeAhora(sello));
+  await guardarCache(clave(materiaId), copia, sellar());
 }
 
-export async function borrarCopiaFirma(materiaId: string, sello: Sello): Promise<void> {
-  if (!esDeEstaCuenta(sello)) return;
+export async function borrarCopiaFirma(miCuenta: Cuenta, materiaId: string): Promise<void> {
+  if (!sigueAbierta(miCuenta)) return;
   enMemoria.set(claveMemoria(materiaId), null);
-  await guardarCache(clave(materiaId), null, selloDeAhora(sello));
+  await guardarCache(clave(materiaId), null, sellar());
 }
 
 /** Vuelve a poner las notas y la asistencia de la copia. */
-export async function aplicarDeshacer(materiaId: string, plan: PlanDeshacer, sello: Sello): Promise<void> {
+export async function aplicarDeshacer(miCuenta: Cuenta, materiaId: string, plan: PlanDeshacer): Promise<void> {
   if (!plan.deshacible) throw new Error('Este cambio incluye tu Recu o tu Regu: para deshacerlo, editá esa evaluación.');
   // Primero se borran las nuevas, así no se pasa del tope de evaluaciones al restaurar.
-  for (const id of plan.borrar) {
-    exigirCuenta(sello);
-    await borrarParcial(materiaId, id, false);
-  }
+  for (const id of plan.borrar) await borrarParcial(miCuenta, materiaId, id, false);
   for (const e of plan.restaurar) {
-    exigirCuenta(sello);
-    await guardarParcial(materiaId, e.id, {
+    await guardarParcial(miCuenta, materiaId, e.id, {
       nombre: e.nombre, componente: e.componente, ponderacion: e.ponderacion, porcentaje: e.porcentaje,
       puntaje_obtenido: e.puntaje_obtenido, puntaje_total: e.puntaje_total, rendida: e.rendida, falto: !!e.falto, fecha: e.fecha,
     }, null, false);
   }
-  for (const a of plan.asistencias) {
-    exigirCuenta(sello);
-    await guardarAsistencia(materiaId, a.componente, a.valor);
-  }
+  for (const a of plan.asistencias) await guardarAsistencia(miCuenta, materiaId, a.componente, a.valor);
 }

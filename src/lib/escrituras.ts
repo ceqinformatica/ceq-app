@@ -96,6 +96,13 @@ export function esEscritura(url: string, metodo: string | undefined): boolean {
   return m === 'POST' || m === 'PATCH' || m === 'PUT' || m === 'DELETE';
 }
 
+/** ¿Este pedido sube, cambia o borra un archivo? (Pedir una lista o un enlace firmado también es POST, y no.) */
+export function esEscrituraDeArchivo(url: string, metodo: string | undefined): boolean {
+  if (!['POST', 'PUT', 'DELETE'].includes((metodo ?? 'GET').toUpperCase())) return false;
+  const ruta = /\/storage\/v1\/object\/([^/?]+)/.exec(url)?.[1];
+  return ruta != null && !['sign', 'list', 'list-v2', 'info'].includes(ruta);
+}
+
 let ultima = 0;
 
 export function marcarEscritura(ahora: number = Date.now()) {

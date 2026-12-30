@@ -14,6 +14,7 @@ import { esSeminario } from '../lib/progreso';
 import { calcularEstadisticas, optativasDeMas, textoFaltanOptativas } from '../lib/estadisticas';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { useCuenta } from '../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
 
@@ -31,6 +32,7 @@ const colorNota = (n: number | null) => (n == null ? colores.textoTenue : n >= 4
 const fondoNota = (n: number | null) => (n == null ? fondos.gris : n >= 4 ? fondos.verde : n >= 3 ? fondos.azul : n >= 2 ? fondos.amarillo : fondos.rojo);
 
 export default function Estadisticas() {
+  const miCuenta = useCuenta();
   useTema();
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
@@ -195,7 +197,7 @@ export default function Estadisticas() {
                       setBorrando(true);
                       setErrorAplazos(null);
                       try {
-                        await borrarResultadoFinal(f.materia_id, f);
+                        await borrarResultadoFinal(miCuenta, f.materia_id, f);
                         setABorrar(null);
                         await cargarLista();
                         recargar();

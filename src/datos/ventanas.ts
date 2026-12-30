@@ -4,12 +4,13 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { VentanaDb } from '../lib/tipos-db';
 import type { Vistas } from '../lib/ventanas';
 import { liberarFotosSinUso } from './admin';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 export type VentanaNueva = Omit<VentanaDb, 'id' | 'creada_por' | 'created_at' | 'updated_at'>;
 
@@ -23,7 +24,7 @@ export async function cargarVentanasAdmin(): Promise<VentanaDb[]> {
   return data ?? [];
 }
 
-export async function guardarVentana(id: string | null, v: VentanaNueva): Promise<string> {
+export async function guardarVentana(miCuenta: Cuenta, id: string | null, v: VentanaNueva): Promise<string> {
   if (MODO_DEMO) {
     await esperar(300);
     const ahora = new Date().toISOString();
@@ -36,29 +37,29 @@ export async function guardarVentana(id: string | null, v: VentanaNueva): Promis
     return nueva.id;
   }
   if (id) {
-    const { error } = await supabase.from('ventanas').update(v).eq('id', id);
+    const { error } = await conCuenta(miCuenta).from('ventanas').update(v).eq('id', id);
     lanzar(error);
-    void liberarFotosSinUso();
+    void liberarFotosSinUso(miCuenta);
     return id;
   }
-  const { data, error } = await supabase.from('ventanas').insert(v).select('id').single();
+  const { data, error } = await conCuenta(miCuenta).from('ventanas').insert(v).select('id').single();
   lanzar(error);
-  void liberarFotosSinUso();
+  void liberarFotosSinUso(miCuenta);
   return data!.id;
 }
 
-export async function borrarVentana(id: string) {
+export async function borrarVentana(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.ventanas = db.ventanas.filter((x) => x.id !== id);
     return;
   }
-  const { error } = await supabase.from('ventanas').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('ventanas').delete().eq('id', id);
   lanzar(error);
-  void liberarFotosSinUso();
+  void liberarFotosSinUso(miCuenta);
 }
 
 /** Sube una imagen elegida del teléfono a un bucket público y devuelve su enlace. */
-export async function subirImagenPublica(bucket: 'ventanas' | 'avisos', uri: string, tipo: string | undefined): Promise<string> {
+export async function subirImagenPublica(miCuenta: Cuenta, bucket: 'ventanas' | 'avisos', uri: string, tipo: string | undefined): Promise<string> {
   if (MODO_DEMO) {
     await esperar(300);
     return 'https://ceqinformatica.github.io/logo-ceq.png';
@@ -72,16 +73,16 @@ export async function subirImagenPublica(bucket: 'ventanas' | 'avisos', uri: str
     const b = await new File(uri).bytes();
     cuerpo = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   }
-  const { error } = await supabase.storage.from(bucket).upload(path, cuerpo, { contentType: tipo ?? 'image/jpeg', upsert: false, cacheControl: '31536000' });
+  const { error } = await conCuenta(miCuenta).storage.from(bucket).upload(path, cuerpo, { contentType: tipo ?? 'image/jpeg', upsert: false, cacheControl: '31536000' });
   lanzar(error);
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
 /** Imagen de una ventana flotante. */
-export const subirImagenVentana = (uri: string, tipo: string | undefined) => subirImagenPublica('ventanas', uri, tipo);
+export const subirImagenVentana = (miCuenta: Cuenta, uri: string, tipo: string | undefined) => subirImagenPublica(miCuenta, 'ventanas', uri, tipo);
 
 /** Foto de un aviso (bucket "avisos": solo admins, hasta 3 MB). */
-export const subirImagenAviso = (uri: string, tipo: string | undefined) => subirImagenPublica('avisos', uri, tipo);
+export const subirImagenAviso = (miCuenta: Cuenta, uri: string, tipo: string | undefined) => subirImagenPublica(miCuenta, 'avisos', uri, tipo);
 
 /** Las ventanas que el estudiante puede ver ahora (RLS filtra fechas y carrera). */
 export async function cargarVentanasParaMi(): Promise<VentanaDb[]> {

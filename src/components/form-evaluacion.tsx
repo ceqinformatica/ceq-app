@@ -20,6 +20,7 @@ import { espacio } from '../tema';
 import { pct } from './academico';
 import { Confirmacion } from './Confirmacion';
 import { Boton, Campo, Enlace, Hoja, Mensaje, Opcion, s, Segmentado } from './ui';
+import { useCuenta } from './useCuenta';
 
 export const ICONO_TIPO: Record<TipoEvaluacion, 'document-text-outline' | 'create-outline' | 'flask-outline' | 'refresh-outline' | 'swap-horizontal-outline'> = {
   parcial: 'document-text-outline',
@@ -63,6 +64,7 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
   /** Cursa la materia en el semestre opuesto: la Regu arranca en "Opuesto". */
   cursaOpuesto?: boolean;
 }) {
+  const miCuenta = useCuenta();
   const [nombre, setNombre] = useState('');
   const [tipo, setTipo] = useState<TipoEvaluacion>('parcial');
   const [modo, setModo] = useState<'porcentaje' | 'puntaje'>('porcentaje');
@@ -186,7 +188,7 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
       // La nota y el llamado en Finales van juntos (una transacción): si algo
       // falla no queda ninguno de los dos a medias.
       await guardarParcial(
-        materiaId,
+        miCuenta, materiaId,
         idEstable.current,
         datos,
         registraLlamado ? { tipo: tipo as 'recuperatorio' | 'regularizacion', periodo, llamado: llamadoUsado, semestre_opuesto: opuestoUsado } : null,
@@ -214,7 +216,7 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
     try {
       await antesDeGuardar?.();
       // Sin Recu ni Regu cargado, el llamado deja de estar en Finales (en la misma transacción).
-      await borrarParcial(materiaId, evaluacion.id, eraRecuORegu && otrasRecuRegu === 0);
+      await borrarParcial(miCuenta, materiaId, evaluacion.id, eraRecuORegu && otrasRecuRegu === 0);
       onGuardado();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));

@@ -15,6 +15,7 @@ import type { ClaseOficialDb, HorarioClasesDb } from '../lib/tipos-db';
 import { colores, espacio, fuentes } from '../tema';
 import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from './aviso-permiso';
 import { Boton, BotonIcono, Chip, Fila, Hoja, Mensaje, s, Tarjeta } from './ui';
+import { useCuenta } from './useCuenta';
 
 /**
  * Tarjeta de la agenda con el horario oficial de tu carrera. Si el CEQ ya
@@ -151,6 +152,7 @@ function OpcionesAviso({ valor, onCambio, de }: { valor: number | null; onCambio
 function HojaCargarClases({ visible, clases, datos, recordatoriosApagados, onPermiso, onCerrar, onListo }: {
   visible: boolean; clases: ClaseOficialDb[]; datos: Agenda | null | undefined; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void; onCerrar: () => void; onListo: () => void;
 }) {
+  const miCuenta = useCuenta();
   const mias = useMemo(() => datos?.materias.filter((m) => datos.estados.get(m.id) === 'cursando') ?? [], [datos]);
   const { materias, faltan } = useMemo(() => clasesDeMisMaterias(clases, mias, datos?.horario ?? [], datos?.deOtrasCarreras), [clases, mias, datos]);
   // Por materia: la sección elegida ('' = sin sección) o null si no se agrega.
@@ -187,7 +189,7 @@ function HojaCargarClases({ visible, clases, datos, recordatoriosApagados, onPer
     setGuardando(true);
     setError(null);
     try {
-      await crearClases(aAgregar.map(({ materiaId, clase: c, aviso }) => ({
+      await crearClases(miCuenta, aAgregar.map(({ materiaId, clase: c, aviso }) => ({
         materia_id: materiaId,
         titulo: null,
         dia_semana: c.dia_semana,

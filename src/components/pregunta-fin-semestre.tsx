@@ -8,6 +8,7 @@ import { textoError } from '../lib/errores';
 import { fechaLarga, horarioDelSemestreTerminado } from '../lib/fin-semestre';
 import type { HorarioDb } from '../lib/tipos-db';
 import { espacio } from '../tema';
+import { useCuenta } from './useCuenta';
 
 /**
  * En Inicio, cuando el calendario de la facultad ya pasó el último día de clases y el horario sigue
@@ -24,6 +25,7 @@ export function PreguntaFinSemestre({ uid, terminaron, horario, hoy, onCambio }:
   /** El horario cambió: hay que volver a cargar Inicio (y con él, el widget). */
   onCambio: () => void;
 }) {
+  const miCuenta = useCuenta();
   const clave = uid ? `ceq.finClases.v1:${uid}` : null;
   /** El fin de clases por el que ya contestó; undefined mientras se lee. */
   const [contestada, setContestada] = useState<string | null | undefined>(undefined);
@@ -69,11 +71,11 @@ export function PreguntaFinSemestre({ uid, terminaron, horario, hoy, onCambio }:
   const vaciar = () => hacer(async () => {
     const clases = await clasesDelSemestreTerminado(uid!, terminaron!);
     if (clases.length) setCopia(clases);
-    await vaciarHorarioTerminado(uid!, terminaron!);
+    await vaciarHorarioTerminado(miCuenta, uid!, terminaron!);
     contestar();
   }, 'No se pudo vaciar tu horario.');
   const deshacer = () => hacer(async () => {
-    await devolverClases(copia);
+    await devolverClases(miCuenta, copia);
     contestar();
     setCopia([]);
   }, 'No se pudieron devolver tus clases.');

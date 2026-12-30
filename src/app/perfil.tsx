@@ -20,6 +20,7 @@ import { colores, espacio, fondos, fuentes } from '../tema';
 import { useInterruptorOscuro, useTema } from '../context/TemaProvider';
 import { useRecorrido } from '../context/RecorridoProvider';
 import { textoVersion } from '../lib/version';
+import { useCuenta } from '../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -29,6 +30,7 @@ const CORREO_SOPORTE = CORREO_CONTACTO;
 const VERSION_APP = textoVersion(Constants.expoConfig?.version, process.env.EXPO_PUBLIC_COMPILACION);
 
 export default function Perfil() {
+  const miCuenta = useCuenta();
   const { preferencia, cambiarPreferencia: cambiarTema } = useTema();
   const oscuro = useInterruptorOscuro();
   const { sesion, perfil, actualizarPerfil } = useSesion();
@@ -60,7 +62,7 @@ export default function Perfil() {
     setBorrando(true);
     let err: string | null = null;
     try {
-      err = await eliminarCuenta();
+      err = await eliminarCuenta(miCuenta);
     } catch {
       err = 'No se pudo borrar la cuenta. Probá de nuevo o escribí a informatica@ceq-una.com.';
     } finally {
@@ -80,7 +82,7 @@ export default function Perfil() {
     setSaliendo(true);
     let err: string | null = null;
     try {
-      err = await salir();
+      err = await salir(miCuenta);
     } catch {
       err = 'No pudimos cerrar la sesión: revisá tu conexión e intentá de nuevo.';
     } finally {

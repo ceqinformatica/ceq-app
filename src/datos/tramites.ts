@@ -2,12 +2,13 @@
  * Guía de trámites: lectura para estudiantes y edición desde el panel.
  * Las escrituras pasan por RLS: solo una cuenta admin puede guardar.
  */
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { TramiteDb } from '../lib/tipos-db';
 import type { TramiteNuevo } from '../lib/tramites';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { tramiteSinPunto } from '../lib/separadores';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 const porOrden = (a: TramiteDb, b: TramiteDb) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, 'es');
 
@@ -63,7 +64,7 @@ export async function cargarTramitesAdmin(): Promise<TramiteDb[]> {
 }
 
 /** Crea (id null) o actualiza. Un trámite nuevo va al final de la lista. */
-export async function guardarTramite(id: string | null, tramite: TramiteNuevo, publicado: boolean): Promise<string> {
+export async function guardarTramite(miCuenta: Cuenta, id: string | null, tramite: TramiteNuevo, publicado: boolean): Promise<string> {
   const fila = { ...tramite, publicado };
   if (MODO_DEMO) {
     await esperar();
@@ -78,12 +79,12 @@ export async function guardarTramite(id: string | null, tramite: TramiteNuevo, p
   if (id) {
     // La clave de la guía inicial no se toca: es la que evita duplicados.
     const { clave: _clave, ...cambios } = fila;
-    const { error } = await supabase.from('tramites').update(cambios).eq('id', id);
+    const { error } = await conCuenta(miCuenta).from('tramites').update(cambios).eq('id', id);
     lanzar(error);
     return id;
   }
   const { data: ultimo } = await supabase.from('tramites').select('orden').order('orden', { ascending: false }).limit(1).maybeSingle();
-  const { data, error } = await supabase
+  const { data, error } = await conCuenta(miCuenta)
     .from('tramites')
     .insert({ ...fila, clave: null, orden: (ultimo?.orden ?? 0) + 10 })
     .select('id')
@@ -92,11 +93,11 @@ export async function guardarTramite(id: string | null, tramite: TramiteNuevo, p
   return data!.id;
 }
 
-export async function borrarTramite(id: string) {
+export async function borrarTramite(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.tramites = db.tramites.filter((t) => t.id !== id);
     return;
   }
-  const { error } = await supabase.from('tramites').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('tramites').delete().eq('id', id);
   lanzar(error);
 }

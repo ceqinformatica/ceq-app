@@ -8,12 +8,14 @@ import { textoError } from '../../lib/errores';
 import { esUltimoDeSuClave, nombreDelCambio, resumenDelCambio, sePuedeDeshacer, type CambioAdmin } from '../../lib/historial';
 import { espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 const cuando = (iso: string) => new Date(iso).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Asuncion' });
 
 /** Quién cambió qué en los textos y el reglamento, y la vuelta atrás con un toque. */
 export default function HistorialAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error: errorCarga, recargar } = usarDatos(() => cargarHistorial(), []);
   const [elegido, setElegido] = useState<(CambioAdmin & { autor: string | null }) | null>(null);
@@ -28,7 +30,7 @@ export default function HistorialAdmin() {
     setGuardando(true);
     setError(null);
     try {
-      await deshacerCambio(elegido);
+      await deshacerCambio(miCuenta, elegido);
       setElegido(null);
       recargar();
     } catch (e) {

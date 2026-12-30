@@ -14,6 +14,7 @@ import { TEXTO_MODALIDAD, TEXTO_MOTIVO, telefonoLegible, type MotivoReporte } fr
 import type { ReporteTutoria, TutoriaParaModerar } from '../../lib/tipos-db';
 import { detalleSuspender, historialDeReportes, MAX_MOTIVO, problemaMotivo } from '../../lib/vetos';
 import { colores, espacio, fondos } from '../../tema';
+import { useCuenta } from '../../components/useCuenta';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
 
@@ -59,6 +60,7 @@ export default function TutoriasAdmin() {
 }
 
 function Detalle({ tutoria: t, onCerrar, onListo }: { tutoria: TutoriaParaModerar; onCerrar: () => void; onListo: () => void }) {
+  const miCuenta = useCuenta();
   const [motivo, setMotivo] = useState('');
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,7 +75,7 @@ function Detalle({ tutoria: t, onCerrar, onListo }: { tutoria: TutoriaParaModera
     setError(null);
     setTrabajando(true);
     try {
-      await moderarTutoria(t.id, decision, motivo);
+      await moderarTutoria(miCuenta, t.id, decision, motivo);
       onListo();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -97,7 +99,7 @@ function Detalle({ tutoria: t, onCerrar, onListo }: { tutoria: TutoriaParaModera
         <Text style={s.filaTitulo}>{nombre}</Text>
         {t.cuenta_correo && t.cuenta_correo !== nombre ? <Text style={s.filaDetalle} selectable>{t.cuenta_correo}</Text> : null}
         <View style={{ height: espacio.m }} />
-        <Suspender nombre={nombre} esTutor suspender={(m) => vetarTutor(t.id, m)} onListo={onListo} />
+        <Suspender nombre={nombre} esTutor suspender={(m) => vetarTutor(miCuenta, t.id, m)} onListo={onListo} />
         <Boton texto="Volver a la publicación" icono="arrow-back" variante="fantasma" onPress={() => setSuspendiendo(false)} />
       </Hoja>
     );
@@ -191,6 +193,7 @@ function Suspender({ nombre, esTutor, suspender, onListo }: { nombre: string; es
 
 /** Quién hizo un reporte y, si fue falso, suspender su cuenta. */
 function Reportero({ reporte: r, onVolver, onVetada }: { reporte: ReporteTutoria; onVolver: () => void; onVetada: () => void }) {
+  const miCuenta = useCuenta();
   const [suspendiendo, setSuspendiendo] = useState(false);
   const nombre = nombreReportero(r);
   const cuenta = r.cuenta_id;
@@ -211,7 +214,7 @@ function Reportero({ reporte: r, onVolver, onVetada }: { reporte: ReporteTutoria
           ) : r.cuenta_admin ? (
             <Text style={s.filaDetalle}>Es una cuenta de administración: no se puede suspender.</Text>
           ) : suspendiendo ? (
-            <Suspender nombre={nombre} esTutor={false} suspender={(motivo) => vetarCuenta(cuenta, motivo, r.id)} onListo={onVetada} />
+            <Suspender nombre={nombre} esTutor={false} suspender={(motivo) => vetarCuenta(miCuenta, cuenta, motivo, r.id)} onListo={onVetada} />
           ) : (
             <Boton texto="Suspender la cuenta" icono="ban-outline" variante="peligro" onPress={() => setSuspendiendo(true)} />
           )}
