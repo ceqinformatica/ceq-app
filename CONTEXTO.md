@@ -75,7 +75,7 @@ Los números editables (umbrales del Recu, pesos del final, escala) tienen el va
 | Regla oficial | Cómo debería comportarse la app | Dónde | Estado |
 | --- | --- | --- | --- |
 | Art. 40 y 41 (leído): quien faltó a un parcial teórico lo regulariza con un examen en el 1.º o 2.º período de finales | La nota de la Regu ocupa el lugar del parcial faltado; nunca cuenta como un parcial más | `aplicarRegularizacion` en `reglamento-fcq.ts`; en la base, `tipo = 'regularizacion'` solo con `llamado in (1, 2)` (`20261122170000_recuperatorio_en_llamado.sql`) | Coincide |
-| Art. 41: con dos parciales ausentes no se puede regularizar | Si hay 2 o más parciales sin rendir, la Regu no cuenta y lo explica | `firma/[id].tsx:33` (`dos-faltas`) | Coincide según el código; la auditoría del 11/12 citó el Art. 40 por las ausencias |
+| Art. 40: con dos parciales ausentes no se puede regularizar | Si hay 2 o más parciales sin rendir, la Regu no cuenta y lo explica | `firma/[id].tsx:33` (`dos-faltas`) | Coincide (la doble ausencia está en el Art. 40; el 41 dice cuándo se rinde) |
 | La Regu usa un llamado pero no es un final | No gasta uno de los 3 finales ni lleva nota de final | `llamadosUsados` en `finales.ts`; restricción `examenes_finales_nota_segun_tipo` | Coincide |
 
 ### 4. Recuperatorio (Recu)

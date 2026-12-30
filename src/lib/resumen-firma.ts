@@ -21,6 +21,8 @@ export function resumenDeFirma(r: ResultadoFirma, p: {
   completa: boolean;
   /** Parciales a los que faltó y siguen sin nota (con la Regu rendida ya no cuentan). */
   faltos?: number;
+  /** Lo que hay que sacar en los parciales que quedan para poder ir al Recu (ver faltaParaElRecu); null si el Recu no la salva. */
+  paraElRecu?: number | null;
 }): ResumenFirma {
   const partes = ([
     r.teoria.noAplica || p.recuperado ? null : { nombre: 'teoría', c: r.teoria },
@@ -35,7 +37,7 @@ export function resumenDeFirma(r: ResultadoFirma, p: {
     : null;
 
   const faltos = p.faltos ?? 0;
-  if (faltos > 1) return { titulo: 'Con dos ausencias no llegás a la firma', detalle: 'La Regu sirve para un solo parcial (Art. 41).', barras };
+  if (faltos > 1) return { titulo: 'Con dos ausencias no llegás a la firma', detalle: 'La Regu sirve para un solo parcial (Art. 40).', barras };
   if (p.alcanza && p.completa) return { titulo: 'Ya llegás a la firma', detalle: null, barras };
   // El mínimo ya está asegurado, pero falta una nota: se dice cuál es el paso, porque el botón de guardar todavía no está.
   if (p.alcanza) return { titulo: 'Tus notas ya alcanzan para la firma', detalle: faltos ? 'Para guardarla, cargá tu Regu por el parcial al que faltaste.' : 'Para guardarla, cargá las notas que faltan.', barras };
@@ -44,6 +46,14 @@ export function resumenDeFirma(r: ResultadoFirma, p: {
   const debajo = conNota.filter((x) => x.c.actual! < x.c.minimo);
   // Ni con 100 en lo que queda: no se dice "todavía".
   const sinSalida = debajo.find((x) => x.c.imposible && x.c.necesario != null);
+  // Los parciales solos no alcanzan, pero con el Recu todavía puede firmar: no se dice "ya no llegás".
+  if (sinSalida?.nombre === 'teoría' && !p.recuperado && p.paraElRecu != null) {
+    return {
+      titulo: 'Con los parciales solos no llegás a la firma',
+      detalle: p.paraElRecu > 0 ? `Podés ir al Recu si sacás ${por(p.paraElRecu)} o más en lo que te queda de teoría.` : 'Cuando rindas lo que te queda de teoría, podés ir al Recu.',
+      barras,
+    };
+  }
   if (sinSalida && !p.recuperado) {
     return { titulo: `Con ${sinSalida.nombre === 'teoría' ? 'tus parciales' : 'tu laboratorio'} ya no llegás a la firma`, detalle: `Ni con ${por(100)} en lo que te queda alcanzás el mínimo.`, barras };
   }

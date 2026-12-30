@@ -32,7 +32,7 @@ import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSin
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
 
 const MOTIVO_REGULARIZACION = {
-  'dos-faltas': 'No cuenta: con dos parciales sin rendir no se puede regularizar (Art. 41)',
+  'dos-faltas': 'No cuenta: con dos parciales sin rendir no se puede regularizar (Art. 40)',
   'sin-falta': 'No cuenta: no tenés ningún parcial sin rendir. Dejá como no rendido el parcial al que faltaste',
   'sin-nota': 'Cargá cuánto sacaste',
 } as const;

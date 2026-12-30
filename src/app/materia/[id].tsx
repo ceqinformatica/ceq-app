@@ -22,7 +22,7 @@ import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, Estado
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, aEvaluacion, cargarFirmas, firmaConNotas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
 import { asistenciaPosible, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
-import { situacionDeFirma, type SituacionFirma } from '../../lib/volver-a-cursar';
+import { faltaParaElRecu, situacionDeFirma, type SituacionFirma } from '../../lib/volver-a-cursar';
 import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
 import { ASISTENCIA_SUPUESTA, asistenciaEnUnaLinea, asistenciaSinMarcar, faltasContadas, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
@@ -357,7 +357,11 @@ export default function DetalleMateria() {
         const ausencias = f.evaluacionesDb.filter((e) => e.componente === 'teoria' && e.falto && !e.rendida && !esRecuperatorio(e) && !esRegularizacion(e)).length;
         // La Regu rendida ocupa el lugar de una sola ausencia; con dos no cuenta.
         const faltos = ausencias === 1 && f.evaluacionesDb.some((e) => esRegularizacion(e) && e.rendida) ? 0 : ausencias;
-        const resumen = resumenDeFirma(r, { alcanza, recuperado: f.recuperado, completa, faltos });
+        const paraElRecu = faltaParaElRecu({
+          regla, resultado: r, evaluaciones: f.evaluacionesDb.map((e) => ({ ...aEvaluacion(e), falto: e.falto })), tieneLaboratorio: materia?.tiene_laboratorio,
+          faltasLab: faltasContadas(f.asistenciaLab), semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
+        });
+        const resumen = resumenDeFirma(r, { alcanza, recuperado: f.recuperado, completa, faltos, paraElRecu });
         // Laboratorio combinado con la teoría: la calculadora tampoco saca un promedio de firma.
         if (tieneLab(f.evaluacionesDb) && regla.modoLaboratorio === 'combinado') {
           setFirmaEstimada({ id, valor: null, situacion, resumen });
@@ -367,7 +371,9 @@ export default function DetalleMateria() {
         // Solo laboratorio (Art. 35): lo que lleva es la nota del laboratorio.
         const parcial = r.teoria.noAplica ? r.laboratorio?.actual ?? null : promedioGeneralFcq(r.teoria.actual, r.laboratorio?.actual ?? null, regla.pesoLabPromedio);
         const debajo = [r.teoria, r.laboratorio].filter((c) => c != null && c.actual != null && c.actual < c.minimo) as { minimo: number }[];
-        const aviso = r.teoria.imposible || r.laboratorio?.imposible
+        const aviso = paraElRecu != null
+          ? 'Con los parciales solos no llegás a la firma, pero todavía podés ir al Recu. Fijate en "Firma y notas".'
+          : r.teoria.imposible || r.laboratorio?.imposible
           ? 'Con lo que llevás ya no llegás a la firma. Fijate en "Firma y notas" si te corresponde el Recu o la Regu.'
           : debajo.length
             ? `Con lo que llevás todavía no llegás a la firma (${[r.teoria.noAplica ? null : `teoría ${r.teoria.minimo} %`, r.laboratorio ? `laboratorio ${r.laboratorio.minimo} %` : null].filter(Boolean).join(', ')}). El cálculo es para cuando firmes.`
@@ -463,7 +469,7 @@ export default function DetalleMateria() {
     const yaFirmada = actual?.estado === 'firmada';
     // Con notas cargadas que no alcanzan, no se puede firmar a mano: se dice qué falta.
     // También escribiéndola en "Final": con asistencia sin guardar se espera.
-    if (asistenciaPendiente) throw new Error('Esperá a que se guarde tu asistencia y probá de nuevo.');
+    if (asistenciaPendiente) throw new Error(esperaDeError ? 'Tenés asistencia sin guardar: revisala en Asistencia, en "Firma y notas", y probá de nuevo.' : 'Esperá a que se guarde tu asistencia y probá de nuevo.');
     const motivo = malla ? await motivoNoPuedeFirmar(id!, malla.reglas, materia?.tiene_laboratorio ?? false) : null;
     if (motivo) throw new Error(motivo);
     await guardarFirma(id!, f);
@@ -599,7 +605,7 @@ export default function DetalleMateria() {
   const hayRegu = (listas ?? []).some(esRegularizacion);
   const recuRendido = (listas ?? []).find((e) => esRecuperatorio(e) && e.rendida) ?? null;
   const faltos = teoricos.filter((e) => e.falto && !e.rendida).length;
-  // Con dos ausencias no se puede regularizar (Art. 41): no se ofrece.
+  // Con dos ausencias no se puede regularizar (Art. 40): no se ofrece.
   const faltoAUno = faltos === 1;
   const recuAIntercambiar = !hayRegu && faltoAUno ? recuRendido : null;
   const recuRegu = hayRegu || recuRendido ? null
