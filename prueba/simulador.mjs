@@ -26,12 +26,12 @@ try {
   const buscar = async (x) => { const e = await w('POST', `${S}/element`, { using: 'xpath', value: x }); return Object.values(e)[0]; };
   const medidas = () => js('const v=visualViewport;const c=document.activeElement?.getBoundingClientRect();return {alto:innerHeight,visible:v.height,corrido:scrollY,campo:c&&[Math.round(c.top),Math.round(c.bottom)],activo:document.activeElement?.tagName,rutas:location.pathname,agente:navigator.userAgent}');
   await ir('/'); anotar(JSON.stringify(await medidas()));
-  { const e = await buscar("//*[@role='button' and contains(.,'Saltar')]"); await w('POST', `${S}/element/${e}/click`, {}); await dormir(1500); }
+  { const e = await buscar("//*[@role='button' and contains(.,'Saltar')]"); await js('arguments[0].click()', [{ 'element-6066-11e4-a52e-4f735466cecf': e }]); await dormir(1500); }
   // Fluidez: cuánto tarda cada cuadro mientras se cambia de pestaña.
   for (const t of ['Mi carrera', 'Firma', 'Agenda', 'Más', 'Inicio']) {
     const e = await buscar(`//*[@role='tab' or @role='button' or @role='link'][contains(@aria-label,'${t}') or contains(.,'${t}')]`);
     await js('window.__c=[];let a=performance.now();const f=(b)=>{__c.push(b-a);a=b;if(__c.length<90)requestAnimationFrame(f)};requestAnimationFrame(f)');
-    await w('POST', `${S}/element/${e}/click`, {}); await dormir(1900);
+    await js('arguments[0].click()', [{ 'element-6066-11e4-a52e-4f735466cecf': e }]); await dormir(1900);
     const c = await js('return __c.map(Math.round)'); const o = [...c].sort((x, y) => x - y);
     anotar('cuadros', t, 'mediana', o[45], 'p95', o[85], 'peor', o.at(-1), 'largos', c.filter((x) => x > 34).length);
   }
