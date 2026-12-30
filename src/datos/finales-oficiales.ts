@@ -10,7 +10,7 @@ import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
 import { isoDeFecha } from '../lib/calendario';
-import { cambiosDeFecha, claveFinal, sinRepetir, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../lib/elegir-finales';
+import { cambiosDeFecha, claveFinal, esElAgendado, sinRepetir, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../lib/elegir-finales';
 import { sinHora } from './agenda';
 
 const BUCKET = 'horarios-finales';
@@ -329,6 +329,27 @@ export function anotarEnAgenda(d: MisFinales, lista: FinalOficial[]): MisFinales
     enAgenda: new Set([...d.enAgenda, ...lista.map(claveDe)]),
     examenes: [...(d.examenes ?? []).filter((e) => !viejos.has(e.id)), ...cambiados.map((c) => agendado(c.f, c.id)), ...nuevos.map((f) => agendado(f, `nuevo:${claveDe(f)}`))],
   };
+}
+
+/** Los datos sin ese final en la agenda. */
+export function sacarDeLosDatos(d: MisFinales, f: FinalOficial): MisFinales {
+  const enAgenda = new Set(d.enAgenda);
+  enAgenda.delete(claveDe(f));
+  return { ...d, enAgenda, examenes: (d.examenes ?? []).filter((e) => !esElAgendado(e, f)) };
+}
+
+/** Saca de la agenda un final que ya no va a rendir. Solo el suyo: ni el de la otra carrera ni otra fecha del mismo llamado. */
+export async function sacarFinalDeAgenda(f: FinalOficial): Promise<void> {
+  if (!f.materiaId) return;
+  const titulo = tituloEnAgenda(f);
+  const fecha = fechaHoraFinal(f).toISOString();
+  if (MODO_DEMO) {
+    await esperar(300);
+    db.eventos = db.eventos.filter((e) => !(e.usuario_id === UID_DEMO && e.tipo === 'examen' && e.materia_id === f.materiaId && e.titulo === titulo && e.fecha === fecha));
+    return;
+  }
+  const { error } = await supabase.from('eventos').delete().not('usuario_id', 'is', null).eq('tipo', 'examen').eq('materia_id', f.materiaId).eq('titulo', titulo).eq('fecha', fecha);
+  lanzar(error);
 }
 
 /** Qué se agrega y qué ya estaba con otra fecha. Una fecha de la agenda se cambia una sola vez: si eligió dos mesas del llamado, la otra se agrega. */

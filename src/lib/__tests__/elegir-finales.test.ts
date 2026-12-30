@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cambiosDeFecha, claveFinal, diaCompleto, etiquetaDelDia, juntarAulas, mesesConFinales, otrosExamenes, sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio, textoFechaVieja, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../elegir-finales.ts';
+import { cambiosDeFecha, claveFinal, diaCompleto, esElAgendado, etiquetaDelDia, juntarAulas, mesesConFinales, otrosExamenes, sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio, textoFechaVieja, tituloEnAgenda, yaPaso, type ExamenAgendado } from '../elegir-finales.ts';
 
 const f = (materia: string, fecha: string, llamado = 1, hora: string | null = '08:00:00') => ({ materia, llamado, fecha, hora });
 
@@ -117,4 +117,12 @@ test('el mensaje no promete un día antes a lo que solo cambió de fecha', () =>
   assert.equal(textoCuandoAvisa(2, 0), 'Te avisamos un día antes de cada uno.');
   assert.equal(textoCuandoAvisa(0, 2), 'El recordatorio queda como lo tenías.');
   assert.equal(textoCuandoAvisa(2, 1), 'Te avisamos un día antes de los que agregaste.');
+});
+
+test('se saca de la agenda solo ese final: ni el de la otra carrera, ni otra fecha, ni uno cargado a mano', () => {
+  const f = { materia: 'Física II', llamado: 1, fecha: '2026-12-08', hora: '08:00:00', materiaId: 'm-4' };
+  const e: ExamenAgendado = { id: 'a', titulo: tituloEnAgenda(f), materiaId: 'm-4', materia: 'Física II', fecha: '2026-12-08', hora: '08:00' };
+  assert.ok(esElAgendado(e, f));
+  assert.ok(esElAgendado({ ...e, hora: '07:00' }, { ...f, hora: null }));
+  for (const otro of [{ ...e, materiaId: 'otra', materia: null }, { ...e, materiaId: null }, { ...e, fecha: '2026-12-09' }, { ...e, hora: '10:00' }, { ...e, titulo: 'Final de Física II (2.º llamado)' }]) assert.ok(!esElAgendado(otro, f));
 });

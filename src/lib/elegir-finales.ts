@@ -2,7 +2,7 @@
  * Fechas de finales: elegir cuáles rendir y verlos en el calendario. Sin dependencias de React ni de Supabase, para probarlo con
  * node --test. Las fechas son días (AAAA-MM-DD) en hora de Paraguay.
  */
-import { diasEntre, rango, tituloMes } from './calendario.ts';
+import { rango, tituloMes } from './calendario.ts';
 import { textoLlamado } from './horario-finales.ts';
 
 export interface FechaElegible {
@@ -78,6 +78,10 @@ export function textoDelCambio(materia: string, nuevas: readonly Pick<FechaElegi
   return `Cambiaron las fechas de tus finales de ${materia}: ahora son ${cuales.slice(0, -1).join(', ')} y ${cuales.at(-1)}.`;
 }
 
+/** Ese final, tal cual, es el que está en la agenda (y no el de la otra carrera con el mismo título): se puede sacar de ahí. */
+export const esElAgendado = (e: ExamenAgendado, f: FechaElegible & { materiaId: string | null }): boolean =>
+  e.titulo === tituloEnAgenda(f) && e.materiaId === f.materiaId && e.fecha === f.fecha && e.hora === horaDe(f);
+
 /** Los exámenes de la agenda que no son ninguno de esos finales y todavía no pasaron. */
 export function otrosExamenes(agenda: readonly ExamenAgendado[], finales: readonly FechaElegible[], ahora: Date = new Date()): ExamenAgendado[] {
   return agenda.filter((e) => !yaPaso(e, ahora) && !finales.some((f) => tituloEnAgenda(f) === e.titulo && mismoMomento(e, f)));
@@ -103,8 +107,6 @@ export function yaPaso(f: Pick<FechaElegible, 'fecha' | 'hora'>, ahora: Date = n
   const [h, min] = (f.hora ?? '24:00').split(':').map(Number);
   return Date.UTC(a, m - 1, d, h + 3, min) <= ahora.getTime();
 }
-
-export type EstadoDelFinal = 'elegido' | 'en_agenda' | 'libre';
 
 export interface MesDeFinales {
   clave: string;
