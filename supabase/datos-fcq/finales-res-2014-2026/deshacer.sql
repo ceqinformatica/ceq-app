@@ -1,6 +1,10 @@
--- Deshace 1-finales-iq-borrador.sql y 2-calendario.sql. Si el horario nuevo ya se publicó, antes hay que ocultarlo en el panel.
+-- Deshace 1-finales-iq-borrador.sql y 2-calendario.sql. Si el horario nuevo ya se publicó, antes hay que ocultarlo en el panel: si no, frena sin cambiar nada.
 do $deshacer$
 begin
+  if exists (select 1 from public.horarios_finales where titulo = 'Segundo y tercer llamado, fechas nuevas' and publicado
+     and carrera_id = (select id from public.carreras where sigla = 'IQ')) then
+    raise exception 'Primero ocultá el horario nuevo en el panel: no se cambió nada.';
+  end if;
   delete from public.horarios_finales where titulo = 'Segundo y tercer llamado, fechas nuevas' and not publicado
      and carrera_id = (select id from public.carreras where sigla = 'IQ');
   update public.calendario_academico set desde = '2026-12-07', hasta = '2026-12-19', detalle = null

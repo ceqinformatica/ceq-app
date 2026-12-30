@@ -11,4 +11,4 @@ quedarían como viejas y la base las rechazaría.
    fechas nuevas". El interruptor "Avisar a los estudiantes" decide si llega la notificación.
 3. `2-calendario.sql`: corrige el calendario académico y el trámite de inscripción a finales. Se ve al momento.
 
-`deshacer.sql` vuelve todo atrás (si ya se publicó, primero hay que ocultarlo).
+`deshacer.sql` vuelve todo atrás (si el horario nuevo está publicado, frena con un aviso y no cambia nada: primero hay que ocultarlo).
