@@ -2423,6 +2423,19 @@ select pg_temp.debe_fallar('un enlace no va sin dirección', $$insert into publi
 select pg_temp.debe_fallar('un apunte no va sin título', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', ' ', 'x')$$);
 select pg_temp.debe_fallar('nota gigante', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'x', repeat('x', 1001))$$);
 select pg_temp.debe_fallar('más de 50 en una materia', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 50)$$);
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 48);
+insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000050', '30000000-0000-0000-0000-000000000001', 'nota', 'El 50', 'x');
+do $reintento$
+declare m text := 'entró';
+begin
+  begin
+    insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000050', '30000000-0000-0000-0000-000000000001', 'nota', 'El 50', 'x');
+  exception when unique_violation then m := 'repetido'; when others then m := sqlerrm;
+  end;
+  if m <> 'repetido' then raise exception 'FALLÓ: reintentar el apunte 50 tiene que dar repetido, dio: %', m; end if;
+end $reintento$;
+select pg_temp.debe_ser('y sigue habiendo 50', (select count(*) from public.apuntes_materia where materia_id = '30000000-0000-0000-0000-000000000001'), 50);
+select pg_temp.debe_fallar('el 51 no entra', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x')$$);
 select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.debe_ser('la administración no lee apuntes', (select count(*) from public.apuntes_materia), 0);
 select pg_temp.debe_ser('el panel cuenta a quien solo tiene apuntes', public.materia_en_uso('30000000-0000-0000-0000-0000000000a1'), 1);

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { entregadasVisibles, estaEntregada, separarEntregas, sePuedeEntregar, textoEntregado } from '../entregas.ts';
+import { entregadasVisibles, estaEntregada, separarEntregas, sePuedeDeshacer, sePuedeEntregar, textoEntregado } from '../entregas.ts';
 import type { TipoEvento } from '../tipos-db.ts';
 
 const AHORA = new Date(2027, 3, 8, 10, 0, 0);
@@ -38,6 +38,21 @@ test('una entrega vencida sin marcar no aparece en ninguna lista; la de hoy sigu
 test('las entregadas se ven hasta 30 días después de su fecha, primero la última marcada', () => {
   const v = entregadasVisibles([ev('30', 'entrega', dia(-30), dia(-31)), ev('31', 'entrega', dia(-31), dia(-32)), ev('nueva', 'entrega', dia(3), dia(0, 9))], AHORA);
   assert.deepEqual(v.map((e) => e.id), ['nueva', '30']);
+});
+
+test('Deshacer se ofrece solo hasta el día de la entrega: después no volvería a ninguna lista', () => {
+  assert.equal(sePuedeDeshacer(ev('a', 'entrega', dia(2), dia(0, 9)), AHORA), true);
+  assert.equal(sePuedeDeshacer(ev('a', 'entrega', dia(0, 7), dia(-1)), AHORA), true, 'la de hoy, aunque ya pasó la hora');
+  assert.equal(sePuedeDeshacer(ev('a', 'entrega', dia(-1, 23), dia(-1)), AHORA), false, 'la de ayer');
+  assert.equal(sePuedeDeshacer(ev('a', 'entrega', dia(2), null), AHORA), false, 'sin marcar');
+});
+
+test('todo lo que se puede deshacer vuelve a verse como pendiente', () => {
+  for (let n = -31; n <= 3; n++) {
+    const e = ev(`${n}`, 'entrega', dia(n, 7), dia(-1));
+    if (sePuedeDeshacer(e, AHORA)) assert.equal(separarEntregas([{ ...e, entregado_el: null }], AHORA).pendientes.length, 1, `a ${n} días`);
+    else if (n >= 0) assert.fail(`a ${n} días tendría que poder deshacerse`);
+  }
 });
 
 test('un examen con marca (no debería pasar) sigue siendo una fecha pendiente', () => {

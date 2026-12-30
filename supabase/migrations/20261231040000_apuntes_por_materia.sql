@@ -74,6 +74,10 @@ begin
   if current_user in ('authenticated', 'anon') then
     -- De a uno por cuenta: dos celulares a la vez no se pasan del tope.
     perform pg_advisory_xact_lock(hashtextextended('apuntes:' || new.usuario_id::text, 0));
+    -- Un reintento del que ya entró no suma: sigue y da "repetido", que la app toma como guardado (como tope_evaluaciones).
+    if exists (select 1 from public.apuntes_materia where id = new.id) then
+      return new;
+    end if;
     if (select count(*) from public.apuntes_materia where usuario_id = new.usuario_id) >= 300 then
       raise exception 'Llegaste al máximo de 300 apuntes. Borrá alguno para agregar otro.';
     elsif (select count(*) from public.apuntes_materia where usuario_id = new.usuario_id and materia_id = new.materia_id) >= 50 then

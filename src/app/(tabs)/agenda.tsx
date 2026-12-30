@@ -23,7 +23,7 @@ import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { useHoy } from '../../datos/useHoy';
 import { fechasVigentes } from '../../lib/dia-actual';
-import { entregadasVisibles, estaEntregada, sePuedeEntregar, textoEntregado } from '../../lib/entregas';
+import { entregadasVisibles, estaEntregada, sePuedeDeshacer, sePuedeEntregar, textoEntregado } from '../../lib/entregas';
 import { abreviar, AVISO_FECHA_POR_DEFECTO, bloquesDelDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
@@ -549,7 +549,9 @@ function ListaEventos({ datos, onElegir, onEntregar, marcando, error }: {
                     <Text style={s.filaDetalle}>{textoEntregado(e.entregado_el!)}</Text>
                   </View>
                 </Pressable>
-                <Boton texto="Deshacer" etiquetaLector={`Deshacer: ${e.titulo} queda pendiente`} variante="fantasma" compacto cargando={marcando === e.id} deshabilitado={marcando != null} onPress={() => onEntregar(e, false)} estilo={{ paddingHorizontal: espacio.s }} />
+                {sePuedeDeshacer(e) ? (
+                  <Boton texto="Deshacer" etiquetaLector={`Deshacer: ${e.titulo} queda pendiente`} variante="fantasma" compacto cargando={marcando === e.id} deshabilitado={marcando != null} onPress={() => onEntregar(e, false)} estilo={{ paddingHorizontal: espacio.s }} />
+                ) : null}
               </View>
               {error?.id === e.id ? <Mensaje texto={error.texto} /> : null}
             </View>

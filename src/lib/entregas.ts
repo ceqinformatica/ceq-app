@@ -16,6 +16,12 @@ export const estaEntregada = (e: Pick<EventoDb, 'tipo' | 'entregado_el'>): boole
 /** true si se puede tocar "Ya lo entregué": es una entrega propia, está pendiente y la base ya sabe guardarlo. */
 export const sePuedeEntregar = (e: Fecha): boolean => e.tipo === 'entrega' && e.usuario_id != null && e.entregado_el === null;
 
+/**
+ * true si se ofrece Deshacer: solo hasta el día de la entrega. Después, al quedar pendiente con la fecha pasada,
+ * no aparecería en ninguna lista.
+ */
+export const sePuedeDeshacer = (e: Fecha, ahora = new Date()): boolean => estaEntregada(e) && diasHasta(e.fecha, ahora) >= 0;
+
 /** Las entregas hechas que se muestran: primero la última que marcó. */
 export const entregadasVisibles = <T extends Fecha>(eventos: readonly T[], ahora = new Date()): T[] =>
   eventos.filter((e) => estaEntregada(e) && diasHasta(e.fecha, ahora) >= -DIAS_ENTREGADAS)
