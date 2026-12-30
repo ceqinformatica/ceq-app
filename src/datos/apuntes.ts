@@ -8,6 +8,7 @@ import { lanzar } from '../lib/errores';
 import type { ApunteDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import type { Cuenta } from '../lib/cuenta-abierta';
+import { guardarCache, leerCache, leerCacheYa, sellar } from './cache';
 
 /** `disponible` en false: la base todavía no tiene la tabla y la sección no se muestra. */
 export type MisApuntes = { disponible: boolean; lista: ApunteDb[] };
@@ -21,6 +22,14 @@ export async function cargarApuntes(): Promise<MisApuntes> {
   if (faltaLaTabla(error)) return { disponible: false, lista: [] };
   lanzar(error);
   return { disponible: true, lista: data ?? [] };
+}
+
+/** Los deja leídos antes de entrar a una materia, para que no aparezcan tarde y corran lo de abajo. Si no se puede, se leen al entrar. */
+export async function adelantarApuntes(): Promise<void> {
+  if (leerCacheYa('apuntes') || (await leerCache('apuntes'))) return;
+  const sello = sellar();
+  const leidos = await cargarApuntes().catch(() => null);
+  if (leidos && !leerCacheYa('apuntes')) await guardarCache('apuntes', leidos, sello);
 }
 
 /**

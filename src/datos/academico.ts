@@ -19,6 +19,8 @@ import type { AsistenciaDb, ComponenteDb, EvaluacionDb, ExamenFinalDb, GrupoOpta
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar, textoError } from '../lib/errores';
 import type { Cuenta } from '../lib/cuenta-abierta';
+import { ultimaEscritura } from '../lib/escrituras';
+import { esDeEstaCuenta, sellar, type Sello } from './cache';
 
 export interface Malla {
   plan: Plan | null;
@@ -875,6 +877,14 @@ export const aAsistencia = (a: AsistenciaDb | null): Asistencia | null =>
 /** Lo que cargarFirmas necesita del catálogo y ya trae cargarMalla. */
 export type CatalogoFirmas = { materias: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[]; reglas: ReglaFirmaDb[] };
 
+/** Lo último que se leyó de cada materia, solo en memoria. */
+const leidas = new Map<string, { datos: DatosFirma; sello: Sello }>();
+/** Lo ya leído de una materia, si es de la cuenta abierta y no se guardó nada desde que se pidió. */
+export function firmaLeida(materiaId: string): DatosFirma | null {
+  const l = leidas.get(materiaId);
+  return l && esDeEstaCuenta(l.sello) && l.sello.t > ultimaEscritura() ? l.datos : null;
+}
+
 /**
  * Evaluaciones y asistencia de varias materias a la vez (para listas). Con
  * `catalogo` (las materias y las reglas que ya trajo cargarMalla) no los
@@ -886,6 +896,7 @@ export async function cargarFirmas(materiaIds: string[], catalogo?: CatalogoFirm
   let mats: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[];
   let reglas: ReglaFirmaDb[] = [];
   if (!materiaIds.length) return new Map();
+  const sello = sellar();
   if (MODO_DEMO) {
     await esperar(150);
     evals = db.evaluaciones.filter((e) => materiaIds.includes(e.materia_id));
@@ -939,6 +950,7 @@ export async function cargarFirmas(materiaIds: string[], catalogo?: CatalogoFirm
       asistenciaLab: asis.find((a) => a.materia_id === id && a.componente === 'laboratorio') ?? null,
     });
   }
+  if (esDeEstaCuenta(sello)) mapa.forEach((datos, id) => leidas.set(id, { datos, sello }));
   return mapa;
 }
 

@@ -91,6 +91,14 @@ test('la capa no se va hasta que el sistema mostró la pantalla nueva: no se vue
   assert.match(t, /e\.crecio && e\.llego && e\.mostrada/);
 });
 
+test('lo escondido va además transparente: Android lo dibujaría mientras la pantalla se va', () => {
+  const archivos = (carpeta: string): string[] => readdirSync(carpeta, { withFileTypes: true }).flatMap((e) => (
+    e.isDirectory() ? archivos(`${carpeta}/${e.name}`) : e.name.endsWith('.tsx') ? [`${carpeta}/${e.name}`] : []));
+  for (const f of [...archivos('src/app'), ...archivos('src/components')]) {
+    assert.doesNotMatch(readFileSync(f, 'utf8'), /display: ?'none'(?!, opacity: 0)/, `${f}: usar ESCONDIDO de components/cambio`);
+  }
+});
+
 test('la materia aparece entera: sin crecer desde lo tocado, y la animación del sistema dura lo mismo adelante y atrás', async () => {
   assert.ok(apareceEntera('/materia/12?vista=finales') && apareceEntera('/materia/[id]') && apareceEntera('materia/[id]'));
   assert.ok(!apareceEntera('/admin/materia') && !apareceEntera('/apuntes/12') && !apareceEntera('/finales-fechas'));
