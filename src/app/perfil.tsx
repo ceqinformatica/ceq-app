@@ -5,18 +5,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { Boton, BotonIcono, CabeceraMarca, Fila, Mensaje, Pantalla, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
-import { db, MODO_DEMO } from '../datos/demo';
+import { MODO_DEMO } from '../datos/demo';
 import { eliminarCuenta, salir } from '../lib/auth';
 import { CORREO_CONTACTO } from '../lib/legal';
 import { Confirmacion } from '../components/Confirmacion';
-import { MisCarreras } from '../components/MisCarreras';
+import { MisCarreras, useMisCarreras } from '../components/MisCarreras';
 import { HojaGlosario } from '../components/Glosario';
 import { estadoPermiso, pedirPermisoAlActivar, registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
 import type { EstadoPermiso } from '../lib/permiso-notificaciones';
 import { activarBiometria, biometriaActiva, biometriaDisponible, desactivarBiometria } from '../lib/biometria';
 import { pinActivo } from '../lib/pinGuardado';
 import { metodosDeCuenta } from '../lib/recuperacion';
-import { supabase } from '../lib/supabase';
 import { colores, espacio, fondos, fuentes } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { useRecorrido } from '../context/RecorridoProvider';
@@ -33,12 +32,15 @@ export default function Perfil() {
   const { preferencia, cambiarPreferencia: cambiarTema, oscuro } = useTema();
   const { sesion, perfil, actualizarPerfil } = useSesion();
   const recorrido = useRecorrido();
-  const [carrera, setCarrera] = useState<string | null>(null);
-  const [plan, setPlan] = useState<string | null>(null);
+  const misCarreras = useMisCarreras();
+  const carrera = misCarreras.lista?.find((c) => c.activa)?.carreraNombre;
   const [bio, setBio] = useState<{ disponible: boolean; nombre: string; activa: boolean } | null>(null);
   const [conPin, setConPin] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Cada error va al lado de lo que falló: la pantalla es larga.
+  const [errorNotif, setErrorNotif] = useState<string | null>(null);
   const [errorSalir, setErrorSalir] = useState<string | null>(null);
+  const [errorBorrar, setErrorBorrar] = useState<string | null>(null);
   const [push, setPush] = useState<EstadoRegistro | null>(null);
   /** Si todavía se puede mostrar el cartel del permiso (B5: ya no se pide al entrar). */
   const [permiso, setPermiso] = useState<EstadoPermiso | null>(null);
@@ -65,7 +67,7 @@ export default function Perfil() {
       setBorrando(false);
       setPreguntaBorrar(false);
     }
-    if (err) setError(err);
+    if (err) setErrorBorrar(err);
   };
 
   // La ventana queda abierta (con el botón girando) hasta que termina: si falla, se cierra y aparece el error.
@@ -90,7 +92,7 @@ export default function Perfil() {
 
   const pedirBorrarCuenta = () => {
     if (MODO_DEMO) return;
-    setError(null);
+    setErrorBorrar(null);
     setPreguntaBorrar(true);
   };
 
@@ -106,7 +108,7 @@ export default function Perfil() {
   };
 
   const cambiarPreferencia = async (campo: 'notif_avisos' | 'notif_recordatorios', valor: boolean) => {
-    setError(await actualizarPerfil({ [campo]: valor }));
+    setErrorNotif(await actualizarPerfil({ [campo]: valor }));
     if (valor && push !== 'activo') await activarNotificaciones();
   };
 
@@ -123,27 +125,6 @@ export default function Perfil() {
       pinActivo().then(setConPin).catch(() => setConPin(false));
     }, []),
   );
-
-  const [falloSituacion, setFalloSituacion] = useState(false);
-  const [intentoSituacion, setIntentoSituacion] = useState(0);
-  useEffect(() => {
-    if (MODO_DEMO) {
-      setCarrera(db.carreras.find((c) => c.id === perfil?.carrera_id)?.nombre ?? null);
-      setPlan(db.planes.find((p) => p.id === perfil?.plan_id)?.nombre ?? null);
-      return;
-    }
-    // Si falla (sin internet), se avisa y se ofrece reintentar en vez de quedar en "…".
-    setFalloSituacion(false);
-    const fallo = () => setFalloSituacion(true);
-    if (perfil?.carrera_id) {
-      supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle()
-        .then(({ data, error: e }) => (e ? fallo() : setCarrera(data?.nombre ?? null)), fallo);
-    }
-    if (perfil?.plan_id) {
-      supabase.from('planes').select('nombre').eq('id', perfil.plan_id).maybeSingle()
-        .then(({ data, error: e }) => (e ? fallo() : setPlan(data?.nombre ?? null)), fallo);
-    }
-  }, [perfil?.carrera_id, perfil?.plan_id, intentoSituacion]);
 
   const cambiarBio = async (valor: boolean) => {
     setError(null);
@@ -175,88 +156,11 @@ export default function Perfil() {
         </CabeceraMarca>
       }
     >
-      <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop: -espacio.m }}>
-        <Fila icono="stats-chart-outline" titulo="Mi progreso académico" onPress={() => router.push('/estadisticas')} ultima />
-      </Tarjeta>
-      <Seccion>Apariencia</Seccion>
-      <Tarjeta estilo={{paddingVertical:4}}>
-        <Fila
-          icono="moon-outline"
-          titulo="Modo oscuro"
-          detalle={preferencia === 'sistema' ? 'Ahora sigue el modo de tu celular.' : 'Elegido por vos. Tocá "Usar el modo del celular" para volver.'}
-          derecha={<Interruptor valor={oscuro} onCambio={(v) => cambiarTema(v ? 'oscuro' : 'claro')} etiqueta="Modo oscuro" />}
-        />
-        {preferencia !== 'sistema' && (
-          <Fila icono="phone-portrait-outline" titulo="Usar el modo del celular" onPress={() => cambiarTema('sistema')} />
-        )}
-      </Tarjeta>
-      <Seccion>Ayuda y contacto</Seccion>
-      <Tarjeta estilo={{paddingVertical:4}}>
-        <Fila
-          icono="help-circle-outline"
-          titulo="Recorrido de bienvenida"
-          detalle="Ver de nuevo cómo se usa la app"
-          onPress={() => {
-            // Se vuelve a las pestañas y ahí se abre el recorrido.
-            if (router.canGoBack()) router.back();
-            else router.replace('/');
-            // Un momento después, cuando el perfil ya se cerró: así la ventana no se pierde en la transición.
-            setTimeout(() => recorrido.iniciar(), 350);
-          }}
-        />
-        <Fila icono="book-outline" titulo="Glosario de términos" detalle="Qué significan firma, Regu, Recu y otros" onPress={() => setGlosario(true)} />
-        <Fila
-          icono="mail-outline"
-          titulo="Escribir al CEQ"
-          detalle={`Dudas o problemas con la app: ${CORREO_SOPORTE}`}
-          onPress={() => Linking.openURL(`mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent(`Portal FCQ ${VERSION_APP}`)}`).catch(() => setErrorSalir(`Escribinos a ${CORREO_SOPORTE}.`))}
-        />
-      </Tarjeta>
-      <Seccion>Privacidad y cuenta</Seccion>
-      <Tarjeta estilo={{paddingVertical:4}}>
-        <Fila icono="shield-checkmark-outline" titulo="Política de privacidad" detalle="Qué datos usa la app y quién los ve" onPress={() => router.push('/privacidad')} />
-        <Fila icono="document-text-outline" titulo="Términos y condiciones" detalle="Las reglas para usar Portal FCQ" onPress={() => router.push('/terminos')} />
-        <Fila
-          icono="log-out-outline"
-          titulo="Cerrar sesión"
-          onPress={() => { setErrorSalir(null); setPreguntaSalir(true); }}
-          ultima
-        />
-      </Tarjeta>
-      <Mensaje texto={errorSalir} />
-      <HojaGlosario visible={glosario} onCerrar={() => setGlosario(false)} />
-      <Confirmacion
-        visible={preguntaSalir}
-        icono="log-out-outline"
-        titulo="¿Cerrar sesión?"
-        detalle="Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google."
-        textoBoton="Cerrar sesión"
-        cargando={saliendo}
-        onCancelar={() => setPreguntaSalir(false)}
-        onConfirmar={cerrarSesion}
-      />
-
-      <Seccion icono="school-outline" estilo={{ marginTop: espacio.l }}>Situación académica</Seccion>
-      <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-        <Fila icono="school-outline" titulo={carrera ?? (falloSituacion ? 'No pudimos cargarla' : '…')} detalle="Carrera" />
-        <Fila icono="git-network-outline" titulo={plan ?? (falloSituacion ? 'No pudimos cargarlo' : '…')} detalle="Plan de estudios" />
-        {falloSituacion && (!carrera || !plan) ? (
-          <Fila icono="refresh-outline" titulo="Reintentar" detalle="Revisá tu conexión" onPress={() => setIntentoSituacion((n) => n + 1)} />
-        ) : null}
-        <Fila icono="calendar-outline" titulo={perfil?.anio_ingreso ? String(perfil.anio_ingreso) : 'Sin cargar'} detalle="Año de ingreso" ultima />
-      </Tarjeta>
-      <Boton
-        texto="Cambiar carrera o plan"
-        variante="secundario"
-        icono="swap-horizontal"
-        // Abre la elección aparte: el plan de ahora sigue hasta que se guarde otro.
-        onPress={() => router.push('/cambiar-plan')}
-      />
-      <MisCarreras />
+      <MisCarreras {...misCarreras} />
 
       {perfil?.rol === 'validador' && (
         <>
-          <Seccion icono="qr-code-outline" estilo={{ marginTop: espacio.xl }}>CEQ</Seccion>
+          <Seccion>CEQ</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             <Fila icono="qr-code-outline" titulo="Consultar vigencia de un carnet" detalle="Escanear el QR de un socio para ver si está al día" onPress={() => router.push('/verificar')} ultima />
           </Tarjeta>
@@ -265,14 +169,14 @@ export default function Perfil() {
 
       {perfil?.rol === 'admin' && (
         <>
-          <Seccion icono="construct-outline" estilo={{ marginTop: espacio.xl }}>Administración</Seccion>
+          <Seccion>Administración</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             <Fila icono="construct-outline" titulo="Panel del CEQ" detalle="Socios, avisos, notificaciones, encuestas y sugerencias" onPress={() => router.push('/admin')} ultima />
           </Tarjeta>
         </>
       )}
 
-      <Seccion icono="notifications-outline" estilo={{ marginTop: espacio.xl }}>Notificaciones</Seccion>
+      <Seccion>Notificaciones</Seccion>
       {/* Arriba de los interruptores: con el permiso bloqueado no llega nada aunque estén prendidos (auditoría de Codex, T5). */}
       {push === 'sin_permiso' && permiso === 'sin_pedir' ? (
         <Boton texto="Activar notificaciones en este celular" variante="secundario" compacto icono="notifications-outline" onPress={activarNotificaciones} estilo={{ marginBottom: espacio.s }} />
@@ -301,8 +205,9 @@ export default function Perfil() {
         <Mensaje tipo="info" texto="Este celular no tiene los servicios de Google, así que no puede recibir notificaciones. Los avisos y tus fechas siguen apareciendo en la app." />
       )}
       {push === 'error' && <Mensaje tipo="info" texto="No pudimos activar las notificaciones en este celular. Probá de nuevo más tarde." />}
+      <Mensaje texto={errorNotif} />
 
-      <Seccion icono="lock-closed-outline" estilo={{ marginTop: espacio.xl }}>{textoApp('perfil.seguridad')}</Seccion>
+      <Seccion>{textoApp('perfil.seguridad')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         {bio && !bio.disponible ? (
           <Fila key="bio-no" icono="finger-print" titulo="Desbloqueo biométrico" detalle="Este dispositivo no tiene huella ni rostro configurados. Podés usar un PIN." />
@@ -347,9 +252,71 @@ export default function Perfil() {
           <Fila icono="key-outline" titulo="Cambiar contraseña" detalle="La de tu cuenta con correo." onPress={() => router.push('/auth/restablecer?modo=cambiar')} ultima />
         )}
       </Tarjeta>
-
       <Mensaje texto={error} />
-      {!MODO_DEMO && <Boton texto="Eliminar mi cuenta" variante="fantasma" icono="trash-outline" onPress={pedirBorrarCuenta} cargando={borrando} estilo={{ marginTop: espacio.xl }} />}
+
+      <Seccion>Apariencia</Seccion>
+      <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+        <Fila
+          icono="moon-outline"
+          titulo="Modo oscuro"
+          detalle={preferencia === 'sistema' ? 'Ahora sigue el modo de tu celular.' : 'Elegido por vos. Tocá "Usar el modo del celular" para volver.'}
+          derecha={<Interruptor valor={oscuro} onCambio={(v) => cambiarTema(v ? 'oscuro' : 'claro')} etiqueta="Modo oscuro" />}
+          ultima={preferencia === 'sistema'}
+        />
+        {preferencia !== 'sistema' && (
+          <Fila icono="phone-portrait-outline" titulo="Usar el modo del celular" onPress={() => cambiarTema('sistema')} ultima />
+        )}
+      </Tarjeta>
+
+      <Seccion>Ayuda y contacto</Seccion>
+      <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+        <Fila
+          icono="help-circle-outline"
+          titulo="Recorrido de bienvenida"
+          detalle="Ver de nuevo cómo se usa la app"
+          onPress={() => {
+            // Se vuelve a las pestañas y ahí se abre el recorrido.
+            if (router.canGoBack()) router.back();
+            else router.replace('/');
+            // Un momento después, cuando el perfil ya se cerró: así la ventana no se pierde en la transición.
+            setTimeout(() => recorrido.iniciar(), 350);
+          }}
+        />
+        <Fila icono="book-outline" titulo="Glosario de términos" detalle="Qué significan firma, Regu, Recu y otros" onPress={() => setGlosario(true)} />
+        <Fila
+          icono="mail-outline"
+          titulo="Escribir al CEQ"
+          detalle={`Dudas o problemas con la app: ${CORREO_SOPORTE}`}
+          onPress={() => Linking.openURL(`mailto:${CORREO_SOPORTE}?subject=${encodeURIComponent(`Portal FCQ ${VERSION_APP}`)}`).catch(() => setErrorSalir(`Escribinos a ${CORREO_SOPORTE}.`))}
+          ultima
+        />
+      </Tarjeta>
+
+      <Seccion>Privacidad y cuenta</Seccion>
+      <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+        <Fila icono="shield-checkmark-outline" titulo="Política de privacidad" detalle="Qué datos usa la app y quién los ve" onPress={() => router.push('/privacidad')} />
+        <Fila icono="document-text-outline" titulo="Términos y condiciones" detalle="Las reglas para usar Portal FCQ" onPress={() => router.push('/terminos')} />
+        <Fila
+          icono="log-out-outline"
+          titulo="Cerrar sesión"
+          onPress={() => { setErrorSalir(null); setPreguntaSalir(true); }}
+          ultima
+        />
+      </Tarjeta>
+      <Mensaje texto={errorSalir} />
+      <HojaGlosario visible={glosario} onCerrar={() => setGlosario(false)} />
+      <Confirmacion
+        visible={preguntaSalir}
+        icono="log-out-outline"
+        titulo="¿Cerrar sesión?"
+        detalle="Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google."
+        textoBoton="Cerrar sesión"
+        cargando={saliendo}
+        onCancelar={() => setPreguntaSalir(false)}
+        onConfirmar={cerrarSesion}
+      />
+      {!MODO_DEMO && <Boton texto="Eliminar mi cuenta" variante="fantasma" icono="trash-outline" onPress={pedirBorrarCuenta} cargando={borrando} />}
+      <Mensaje texto={errorBorrar} />
       <Confirmacion
         visible={preguntaBorrar}
         icono="trash-outline"

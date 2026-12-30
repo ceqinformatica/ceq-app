@@ -194,7 +194,7 @@ La app tiene cinco pestañas en una barra flotante en cápsula, más pantallas a
 | Estadísticas y "Finales que me quedan" | Promedios con y sin aplazos, aplazos que cuentan |
 | Carnet | Frente y dorso como el carnet físico, QR, foto; pedido de carnet con foto para que el CEQ lo apruebe |
 | Validar carnet | Para `validador` y `admin`: escanea el QR y muestra si el socio está vigente |
-| Perfil | Datos, cambiar carrera o plan, PIN y huella, glosario, recorrido de bienvenida, escribir al CEQ, cerrar sesión, eliminar la cuenta |
+| Perfil | En este orden: mis carreras (cada una con plan e ingreso, agregar, cambiar, progreso), panel o carnet según el rol, notificaciones, seguridad (huella, PIN, contraseña), apariencia, ayuda y contacto, privacidad y cuenta |
 | Acceso | Entrar con Google, Microsoft o correo; recuperar PIN y contraseña por enlace del correo |
 | Panel (`admin/`) | Avisos y notificaciones push, ventanas flotantes, encuestas, sugerencias, socios y solicitudes de carnet, estudiantes y roles, carreras, planes, materias, reglamento editable, calendario, horarios de clases y de finales (con un formato de texto y el PDF oficial al lado, o leyendo el PDF con OCR), trámites, asistente de reglamentos (documentos, topes y apagado) y textos de la app |
 
