@@ -2,7 +2,8 @@
 /**
  * Formato propio para cargar horarios (formato-horarios.ts) y comparación con
  * el PDF (comparar-pdf.ts). Los fixtures formato-*.txt son transcripciones de
- * las planillas de la FCQ que ya están en ocr-*-fcq.json.
+ * las planillas de la FCQ que ya están en ocr-*-fcq.json; los formato-*-real.txt,
+ * de las publicadas en qui.una.py el 30/12/2026, leídas del PDF hoja por hoja.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -50,7 +51,7 @@ test('finales: la planilla real de Ingeniería Química, como la contesta una IA
   assert.deepEqual(de('Química General'), ['1 2026-11-25 2018,2026', '2 2026-12-09 2018,2026', '3 2027-02-03 2018,2026']);
   assert.deepEqual(de('Cálculo I'), ['1 2026-11-27 2018,2026', '2 2026-12-11 2026', '3 2027-02-05 2018,2026']);
   assert.deepEqual(revisarFinales(filas, { fichas: FICHAS, periodo: L.periodo }), []);
-  assert.match(resumenLectura('finales', L), /^Leímos 25 renglones: 13 fechas para cargar y 1 para revisar\. 25 fechas venían sin año: lo completamos con el 2\.º semestre 2026\.$/);
+  assert.match(resumenLectura('finales', L), /^Leímos 25 renglones: 13 fechas para cargar y 1 para revisar\. Pusimos el año del 2\.º semestre 2026\.$/);
 });
 
 test('clases: la planilla real del 2.º nivel', () => {
@@ -200,7 +201,7 @@ test('planes: solo los que se cargan, y lo que queda afuera se cuenta', () => {
   const L = finales(filas);
   assert.deepEqual(L.filas.map((f) => f.datos.planes), [[2018], [2026]]);
   assert.deepEqual([...L.otrosPlanes], [[2008, 1]]);
-  assert.match(resumenLectura('finales', L), /1 renglón es del Plan 2008 y no se carga\./);
+  assert.match(resumenLectura('finales', L), /1 es del Plan 2008 y no se carga\./);
   assert.deepEqual([...finales(filas, { planes: [2018] }).otrosPlanes], [[2008, 1], [2026, 1]]);
   // Clases: cada bloque dice su plan.
   const dos = `${CAB_C}Física I | 2 | - | lunes | 08:00 | 10:00 | teoría | -\nFIN\n${CAB_C.replace('2018', '2026')}Cálculo II | 2 | - | lunes | 08:00 | 10:00 | teoría | -\nFIN`;
@@ -304,4 +305,125 @@ test('renumerar: una fecha que faltaba corre a las demás, y lo escrito a mano n
   const f = (fecha: string, llamado: number, auto: boolean) => ({ materia: 'Física I', fecha, llamado, auto });
   assert.deepEqual(renumerar([f('2026-12-10', 1, true), f('2027-02-10', 2, true), f('2026-11-25', 1, true)]).map((x) => x.llamado), [2, 3, 1]);
   assert.deepEqual(renumerar([f('2026-12-10', 3, false)]).map((x) => x.llamado), [3]);
+});
+
+/* ───────────── Planillas publicadas en qui.una.py (30/12/2026) ───────────── */
+
+test('finales: la planilla publicada entera, fila por fila, con el llamado de la columna "Per."', () => {
+  const texto = lee('formato-finales-iq-real.txt');
+  const L = leerFormatoFinales(texto, CTX);
+  assert.equal(L.error, null);
+  assert.equal(L.total, 168);
+  assert.deepEqual([...L.otrosPlanes], [[2008, 50]]);
+  assert.deepEqual([L.pendientes.length, L.nombres.length, L.sinUsar.length, L.repetidos, L.avisos.length], [0, 0, 0, 0, 0]);
+  // Cada renglón de los planes 2018 y 2026 está en una fila, con todos sus datos.
+  const filas = texto.split('\n').filter((r) => /\| 20(18|26) \|/.test(r));
+  assert.equal(filas.length, 118);
+  for (const r of filas) {
+    const [materia, llamado, fecha, hora, , plan, opuesto] = r.split(' | ');
+    const [d, m] = fecha.split('/');
+    const f = L.filas.filter((x) => x.datos.materia === materia && x.datos.fecha === `2027-${m}-${d}` && x.datos.planes.includes(Number(plan)));
+    assert.equal(f.length, 1, r);
+    assert.deepEqual([f[0].datos.llamado, f[0].datos.hora, f[0].datos.opuesto], [Number(llamado), hora, opuesto === 'sí'], r);
+  }
+  // 16 mesas valen para los dos planes.
+  assert.equal(L.filas.length, 102);
+  // Es solo del 2.º y 3.er llamado: ninguno pasa a ser el 1.º.
+  assert.deepEqual([...new Set(renumerar(comoFilas(L.filas)).map((f) => f.llamado))].sort(), [2, 3]);
+  assert.deepEqual(revisarFinales(comoFilas(L.filas), { fichas: FICHAS, periodo: L.periodo }), []);
+});
+
+test('clases: la planilla publicada de Nutrición, con sus optativas', () => {
+  const N = [...malla('N-2018')];
+  const texto = lee('formato-clases-n-real.txt');
+  const L = leerFormatoClases(texto, { ...CTX, fichas: N, planes: [2018], carreraId: 'n', carreras: [...CARRERAS, { id: 'n', nombre: 'Nutrición', sigla: 'N' }] });
+  assert.equal(L.error, null);
+  assert.deepEqual([L.total, L.filas.length, L.pendientes.length, L.sinUsar.length], [47, 42, 0, 0]);
+  // La única que la malla escribe distinto se pregunta una vez.
+  assert.deepEqual(L.nombres.map((n) => [n.escrito, n.sugerida, n.filas.length]), [['Práctica Profesional Área Clínica - Hospitalaria', 'Práctica Profesional Área Nutrición Clínica-Hospitalaria', 5]]);
+  assert.ok(['Sistema de Intercambio', 'Nutrición del Adulto Mayor', 'Redacción Científica'].every((m) => L.filas.some((f) => f.datos.materia === m)));
+  const DIAS = ['', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes'];
+  const leidas = [...L.filas, ...L.nombres[0].filas].map(({ datos: d }) => `${d.nivel} | - | ${DIAS[d.dia!]} | ${d.inicio} | ${d.fin} | ${d.tipo === 'teoria' ? 'teoría' : '-'} | -`).sort();
+  assert.deepEqual(leidas, texto.split('\n').filter((r) => /\| \d+ \| - \|/.test(r)).map((r) => r.slice(r.indexOf('|') + 2)).sort());
+});
+
+test('la planilla copiada tal cual, con sus propios títulos', () => {
+  const L = leerFormatoFinales(`Carrera: Ingeniería Química
+| Cod. | Asignaturas | Carr./Plan | Niv. | Área | Tipo de Asignatura | Dpto. | Per. | Fecha | Hora | Interventor |
+|---|---|---|---|---|---|---|---|---|---|---|
+| IQ001 | Química General | IQ2018 | 1 | IQ | SEMESTRE OPUESTO | Q | 2 | 02-feb | 13:00 | X |
+| IQ-06 | Álgebra Lineal | IQ2026 | 2 | IQ | PLAN 2026 | CE | 3 | 15-feb | 08:00 | X |
+| 856 | Bioquímica | IQ2008-10 | 4 | IQ | SEMESTRE OPUESTO | CB | 2 | 01-feb | 13:00 | X |
+| IQ070 | Inglés Técnico I | IQ2018 | 12 | IQ | OPTATIVAS | EC | 2 | 02-feb | 14:00 | X |`, CTX);
+  assert.deepEqual(L.filas.map(({ datos: d }) => [d.materia, d.llamado, d.fecha, d.hora, d.planes, d.opuesto]), [
+    ['Química General', 2, '2027-02-02', '13:00', [2018], true],
+    ['Álgebra Lineal', 3, '2027-02-15', '08:00', [2026], false],
+    ['Inglés Técnico I', 2, '2027-02-02', '14:00', [2018], false],
+  ]);
+  assert.deepEqual([...L.otrosPlanes], [[2008, 1]]);
+});
+
+/* ───────────── Auditoría del 30/12 ───────────── */
+
+test('varias fechas en una celda: ninguna se pierde ni se carga sola (H1)', () => {
+  const con = (fecha: string) => finales(`Física I | - | ${fecha} | 14:00 | - | 2018 | no`);
+  for (const [celda, fechas] of [
+    ['25/11/2026, 09/12/2026, 03/02/2027', ['2026-11-25', '2026-12-09', '2027-02-03']],
+    ['25/11 y 27/11', ['2026-11-25', '2026-11-27']],
+    ['25/11/2026 / 09/12/2026', ['2026-11-25', '2026-12-09']],
+    ['25/11/2026; 09/12/2026', ['2026-11-25', '2026-12-09']],
+    ['25 de noviembre y 9 de diciembre', ['2026-11-25', '2026-12-09']],
+    ['25/11/2026 (2018) 27/11/2026 (2026)', [null]],
+    ['25 y 27/11/2026', [null]],
+    ['25/11/2026 09/12/2026', [null]],
+  ] as [string, (string | null)[]][]) {
+    const L = con(celda);
+    assert.equal(L.filas.length, 0, celda);
+    assert.deepEqual(L.pendientes.map((p) => p.datos.fecha), fechas, celda);
+    assert.ok(L.pendientes.every((p) => /más de una fecha/.test(p.motivos.join(' '))), celda);
+  }
+  // Lo que acompaña a una sola fecha no molesta.
+  for (const celda of ['miércoles 25/11/2026', '25/11/2026 14:00', '25/11/2026 14 hs', 'mié 25 de noviembre de 2026', '25-nov', '2026-11-25', '25/11/26']) assert.equal(con(celda).filas[0]?.datos.fecha, '2026-11-25', celda);
+});
+
+test('el plan abreviado no se pierde: "2018/26" (H1)', () => {
+  const con = (plan: string) => finales(`Cálculo I | 1 | 25/11/2026 | 14:00 | - | ${plan} | no`);
+  for (const p of ['2018/26', '2018 y 26', '2018-26']) assert.match(con(p).pendientes[0]?.motivos.join(' ') ?? '', /No entendimos el plan/, p);
+  assert.deepEqual(con('2018, 2026').filas[0].datos.planes, [2018, 2026]);
+  // Así escribe la facultad el plan 2008: no es un segundo plan.
+  assert.deepEqual([...con('IQ2008-10').otrosPlanes], [[2008, 1]]);
+});
+
+test('avisos que quedan a la vista: cortado, CONTINÚA y otra carrera', () => {
+  const fila = 'Cálculo I | 1 | 25/11/2026 | 14:00 | - | 2018 | no';
+  assert.deepEqual(finales(fila).avisos, []);
+  for (const fin of ['', '\nCONTINÚA', '\nCONTINUA']) {
+    const L = leerFormatoFinales(CAB_F + fila + fin, CTX);
+    assert.equal(L.cortado, true);
+    assert.match(L.avisos[0], /Puede faltar una parte/);
+  }
+  const otra = leerFormatoFinales(`${CAB_F.replace('Ingeniería Química', 'Lic. en Nutrición')}${fila}\nFIN`, CTX);
+  assert.deepEqual([otra.error, otra.avisos], [null, ['El texto dice "Lic. en Nutrición" y estás cargando Ingeniería Química.']]);
+});
+
+test('filas antes de saber las columnas: se cuentan entre lo que no se usó', () => {
+  const L = leerFormatoFinales('Cálculo I | 1 | 25/11/2026 | 14:00 | - | 2018\nFísica I | 1 | 26/11/2026 | 14:00 | - | 2018 | no\nFIN', CTX);
+  assert.deepEqual([L.filas.length, L.sinUsar.map((x) => x.texto)], [1, ['Cálculo I | 1 | 25/11/2026 | 14:00 | - | 2018']]);
+});
+
+test('lo que la IA dice que no ve no se publica como aula', () => {
+  for (const aula of ['borroso', '[no visible]', 'no se distingue']) assert.deepEqual(finales(`Cálculo I | 1 | 25/11/2026 | 14:00 | ${aula} | 2018 | no`).pendientes[0]?.motivos, ['No se lee el aula.'], aula);
+});
+
+test('una materia con otra palabra no se ofrece como la de la malla', () => {
+  const l = patrones(['Química Inorgánica', 'Nutrición del Adulto', 'Cálculo I']);
+  assert.equal(sugerirMateria('Química Inorgánica Avanzada', l), null);
+  assert.equal(sugerirMateria('Nutrición del Adulto Mayor', l), null);
+  assert.equal(sugerirMateria('Quimica Inorganca', l), 'Química Inorgánica');
+});
+
+test('un llamado escrito no se renumera aunque otro de la materia sea automático', () => {
+  const f = (fecha: string, llamado: number, auto: boolean) => ({ materia: 'Física I', fecha, llamado, auto });
+  assert.deepEqual(renumerar([f('2027-02-04', 2, false), f('2027-02-18', 1, true)]).map((x) => x.llamado), [2, 2]);
+  assert.deepEqual(renumerar([f('2027-02-04', 3, false), f('2027-02-18', 1, true)])[0].llamado, 3);
 });

@@ -107,11 +107,11 @@ function PaginaEntera({ pagina, zona, escala, alto }: { pagina: PaginaVista; zon
 }
 
 /** Una cosa para revisar: el motivo, la página del PDF donde está y lo que haga falta para corregirla. */
-export function ItemRevision({ motivo, pagina, ultima, children }: { motivo: string; pagina?: number | null; ultima: boolean; children: ReactNode }) {
+export function ItemRevision({ motivo, pagina, ultima, suave, children }: { motivo: string; pagina?: number | null; ultima: boolean; /** Solo un aviso: sin el rojo de lo que falta. */ suave?: boolean; children: ReactNode }) {
   return (
     <View style={{ paddingVertical: espacio.s, borderBottomWidth: ultima ? 0 : 1, borderBottomColor: colores.linea }}>
       <View style={{ flexDirection: 'row', gap: espacio.s, alignItems: 'flex-start' }}>
-        <Ionicons name="alert-circle" size={16} color={colores.rojo} style={{ marginTop: 2 }} />
+        <Ionicons name={suave ? 'information-circle' : 'alert-circle'} size={16} color={suave ? colores.marino : colores.rojo} style={{ marginTop: 2 }} />
         <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colores.texto }}>{motivo}</Text>
         {pagina != null ? (
           <View style={{ paddingHorizontal: espacio.s, paddingVertical: 2, borderRadius: radio.pill, backgroundColor: fondos.grisFondo }}>

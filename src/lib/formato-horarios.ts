@@ -98,6 +98,8 @@ export interface LecturaFormato<D> {
   sinAnio: number;
   /** Falta el renglón FIN: la respuesta puede estar cortada. */
   cortado: boolean;
+  /** Lo que conviene saber antes de publicar: puede faltar una parte, la carrera no se reconoció. */
+  avisos: string[];
   /** Filas de datos que había en el texto. */
   total: number;
   carrera: string | null;
@@ -139,11 +141,13 @@ const TITULOS_COLUMNA: Record<TipoFormato, string> = {
 };
 const ALIAS: Record<string, Col> = {
   materia: 'materia', materias: 'materia', asignatura: 'materia', asignaturas: 'materia',
-  llamado: 'llamado', 'n llamado': 'llamado', 'nro llamado': 'llamado',
+  // "Per." (período) es el llamado en la planilla de finales de la FCQ.
+  llamado: 'llamado', per: 'llamado', 'n llamado': 'llamado', 'nro llamado': 'llamado',
   fecha: 'fecha', hora: 'hora', horario: 'hora',
   aula: 'aula', sala: 'aula', lugar: 'aula',
-  plan: 'planes', planes: 'planes',
-  opuesto: 'opuesto', 'semestre opuesto': 'opuesto',
+  plan: 'planes', planes: 'planes', 'carr/plan': 'planes',
+  // En la planilla de la FCQ, "Tipo de Asignatura" dice "SEMESTRE OPUESTO", "PLAN 2018" u "OPTATIVAS".
+  opuesto: 'opuesto', 'semestre opuesto': 'opuesto', 'tipo de asignatura': 'opuesto',
   nivel: 'nivel', seccion: 'seccion', dia: 'dia',
   desde: 'desde', inicio: 'desde', 'hora inicio': 'desde', 'hora de inicio': 'desde', de: 'desde',
   hasta: 'hasta', fin: 'hasta', 'hora fin': 'hasta', 'hora de fin': 'hasta',
@@ -218,7 +222,7 @@ const dos = (n: number) => String(n).padStart(2, '0');
 const VACIO = /^(?:[-–—‐−]+|s\/?d|n\/?a|no dice|sin dato|ninguno?a?)?\.?$/i;
 const vacia = (c: string) => VACIO.test(c.trim());
 /** "?", "14:?0", "(ilegible)": la IA avisa que no lo lee. */
-const noSeLee = (c: string) => /[?¿]|ilegible|no se lee|no legible/i.test(c);
+const noSeLee = (c: string) => /[?¿]|ilegible|no se (?:lee|ve|distingue|entiende)|no (?:es )?(?:legible|visible)|borros[oa]/i.test(c);
 
 const MES: Record<string, number> = { ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10, nov: 11, dic: 12 };
 
@@ -237,6 +241,16 @@ const diaSemana = (iso: string) => {
   return new Date(a, m - 1, d).getDay() || 7;
 };
 
+const MAS_DE_UNA = 'Trae más de una fecha, o un número de más. Va una fecha por renglón.';
+
+/** "25/11/2026, 09/12/2026 y 03/02": cada fecha de la celda, o null si no son todas fechas claras. */
+function variasFechas(celda: string, periodo: Periodo | null, hoy: Date): string[] | null {
+  const partes = celda.split(/\s*[,;|]\s*|\s+[/y-]\s+/i).filter(Boolean);
+  if (partes.length < 2) return null;
+  const l = partes.map((p) => leerFecha(p, periodo, hoy).fecha);
+  return l.every((f) => f != null) ? (l as string[]) : null;
+}
+
 function leerFecha(celda: string, periodo: Periodo | null, hoy: Date): { fecha: string | null; sinAnio?: boolean; motivo?: string } {
   const n = normalizar(celda.replace(/\b(\d{1,2})\s*(?:º|°|ro\b)/g, '$1'));
   let d: number, m: number, a: number | null;
@@ -252,6 +266,9 @@ function leerFecha(celda: string, periodo: Periodo | null, hoy: Date): { fecha: 
       [d, m, a] = [Number(x[1]), mes, x[3] ? Number(x[3]) : null];
     }
   }
+  // Lo que queda al sacar la fecha y la hora: con otro número, es otra fecha (o un dato de más).
+  const resto = `${n.slice(0, x.index)} ${n.slice(x.index + x[0].length)}`.replace(/\b\d{1,2}:\d{2}(?::\d{2})?\b|\b\d{1,2} ?(?:hs?|hrs?|horas?)\b/g, ' ');
+  if (/\d/.test(resto)) return { fecha: null, motivo: MAS_DE_UNA };
   const sinAnio = a == null;
   if (a == null) a = m >= 1 && m <= 12 ? anioDe(m, d, periodo, hoy) : hoy.getFullYear();
   if (a < 100) a += 2000;
@@ -344,8 +361,21 @@ function enLaMalla(escrito: string, exactas: Map<string, string>): string | null
   return null;
 }
 
+/** "Química Inorgánica Avanzada" no es "Química Inorgánica": le sobra una palabra que la distingue. */
+function esOtraMas(escrito: string, sugerida: string): boolean {
+  const de = (t: string) => clave(t).split(' ').filter((w) => w.length >= 4);
+  const suyas = de(sugerida);
+  const dichas = de(escrito);
+  return dichas.length > suyas.length && suyas.every((w) => dichas.includes(w));
+}
+
 /** La materia que parece ser, para ofrecerla. Nunca se usa sin que el admin la confirme. */
 export function sugerirMateria(escrito: string, lista: Patron[]): string | null {
+  const s = parecidaA(escrito, lista);
+  return s && !esOtraMas(escrito, s) ? s : null;
+}
+
+function parecidaA(escrito: string, lista: Patron[]): string | null {
   const c = clave(romanosOcr(escrito));
   if (c.length < 4) return null;
   const num = numeroDe(c);
@@ -363,7 +393,7 @@ export function sugerirMateria(escrito: string, lista: Patron[]): string | null 
 /* ───────────────────────── Lectura ───────────────────────── */
 
 const nuevaLectura = <D>(error: string | null = null): LecturaFormato<D> => ({
-  error, filas: [], nombres: [], pendientes: [], sinUsar: [], repetidos: 0, otrosPlanes: new Map(), sinAnio: 0, cortado: false, total: 0, carrera: null, plan: null, periodo: null,
+  error, filas: [], nombres: [], pendientes: [], sinUsar: [], repetidos: 0, otrosPlanes: new Map(), sinAnio: 0, cortado: false, avisos: [], total: 0, carrera: null, plan: null, periodo: null,
 });
 
 /** Saca el pedido si se copió junto con la respuesta (toda la charla). */
@@ -456,7 +486,11 @@ function separar(tipo: TipoFormato, texto: string): LecturaFormato<never> & { cr
     if (!bloque) {
       // Sin renglón de títulos: solo si trae todas las columnas, en el orden del formato.
       const c = r.includes('|') ? partir(r, '|') : [];
-      if (c.length !== esperadas.length || esRaya(c)) continue;
+      if (c.length !== esperadas.length || esRaya(c)) {
+        // Parece una fila, pero todavía no se sabe qué es cada columna: se cuenta entre lo que no se usó.
+        if (c.length >= 3 && !esRaya(c)) L.sinUsar.push({ renglon, texto: r.slice(0, 200) });
+        continue;
+      }
       bloque = { sep: '|', cols: esperadas };
       L.cortado = true;
     }
@@ -536,6 +570,9 @@ function leer<D extends { materia: string | null }>(
   const L = base as unknown as LecturaFormato<D>;
   L.error = L.error ?? otraCarrera(L.carrera, ctx);
   if (L.error) return L;
+  if (L.cortado) L.avisos.push('Puede faltar una parte: el texto no termina en FIN.');
+  const elegida = ctx.carreras?.find((x) => x.id === ctx.carreraId)?.nombre;
+  if (L.carrera && elegida && !carreraDelFormato(L.carrera, ctx.carreras!)) L.avisos.push(`El texto dice "${L.carrera.slice(0, 60)}" y estás cargando ${elegida}.`);
   const materias = patrones(ctx.fichas.map((f) => f.nombre));
   const exactas = new Map(materias.map((p) => [p.clave, p.nombre]));
   const desconocidas: { escrito: string; fila: RenglonLeido<D> }[] = [];
@@ -593,6 +630,9 @@ export function leerFormatoFinales(texto: string, ctx: ContextoFormato): Lectura
     else if (!vacia(p) && !/^(todos|ambos|los dos)$/i.test(p)) {
       const dichos = [...new Set([...p.matchAll(/20\d\d(?!\d)/g)].map((m) => Number(m[0])))];
       if (!dichos.length) motivos.push(`No entendimos el plan "${p}". Va el año: 2018.`);
+      // "2018/26", "2018 y 26": el segundo plan vino abreviado. "2008-10" no: 2010 no es un plan de la carrera.
+      const cortos = [...p.replace(/20\d\d(?!\d)/g, ' ').matchAll(/(?<!\d)\d\d(?!\d)/g)].map((m) => 2000 + Number(m[0]));
+      if (dichos.length && cortos.some((x) => deLaCarrera.includes(x) && !dichos.includes(x))) motivos.push(`No entendimos el plan "${p}". Van los años enteros: 2018, 2026.`);
       planes = dichos.filter((x) => !cargando.length || cargando.includes(x)).sort((a, b) => a - b);
       if (dichos.length && !planes.length) {
         for (const x of dichos) L.otrosPlanes.set(x, (L.otrosPlanes.get(x) ?? 0) + 1);
@@ -608,12 +648,14 @@ export function leerFormatoFinales(texto: string, ctx: ContextoFormato): Lectura
     }
     const fe = c.fecha ?? '';
     let fecha: string | null = null;
+    let varias: string[] | null = null;
     if (vacia(fe)) motivos.push('Falta la fecha.');
     else if (noSeLee(fe)) motivos.push('No se lee la fecha.');
     else {
       const r = leerFecha(fe, L.periodo, hoy);
       fecha = r.fecha;
       if (r.motivo) motivos.push(r.motivo);
+      if (r.motivo === MAS_DE_UNA) varias = variasFechas(fe, L.periodo, hoy);
       if (r.sinAnio && fecha) L.sinAnio++;
     }
     const ho = c.hora ?? '';
@@ -628,8 +670,10 @@ export function leerFormatoFinales(texto: string, ctx: ContextoFormato): Lectura
     let opuesto = false;
     if (noSeLee(c.opuesto ?? '')) motivos.push('No se lee si es semestre opuesto.');
     else if (/^(si|s|x|true|1|(semestre )?opuesto)$/.test(op)) opuesto = true;
-    else if (op && !vacia(op) && !/^(no|n|false|0|normal)$/.test(op)) motivos.push(`En "opuesto" va sí o no, y dice "${c.opuesto}".`);
-    return [{ materia: null, llamado, fecha, hora, aula: largo(c.aula, 60, 'el aula', motivos), planes, opuesto }];
+    else if (op && !vacia(op) && !/^(no|n|false|0|normal|plan 20\d\d|optativas?)$/.test(op)) motivos.push(`En "opuesto" va sí o no, y dice "${c.opuesto}".`);
+    const aula = largo(c.aula, 60, 'el aula', motivos);
+    // Con varias fechas queda una pregunta por cada una: así ninguna se pierde.
+    return (varias ?? [fecha]).map((x) => ({ materia: null, llamado: varias ? null : llamado, fecha: x, hora, aula, planes, opuesto }));
   }, (d) => `${d.llamado}|${d.fecha}|${d.hora}|${d.aula}|${d.planes}|${d.opuesto}`);
   L.filas = unirPlanes(L.filas);
   for (const n of L.nombres) n.filas = unirPlanes(n.filas);
@@ -712,8 +756,10 @@ export function leerFormatoClases(texto: string, ctx: ContextoFormato): LecturaF
 /* ───────────────────────── Llamados sin número ───────────────────────── */
 
 /**
- * La planilla de la FCQ no numera los llamados: el número sale del orden de
- * las fechas de cada materia (`numerarLlamados`). Se vuelve a calcular cada
+ * Si el documento no dice el llamado, el número sale del orden de las fechas de
+ * cada materia (`numerarLlamados`). La planilla de la FCQ sí lo dice, en la
+ * columna "Per.", y una de "2.º y 3.er período" empieza en 2: por eso el pedido
+ * lo busca ahí, y lo que numera la app queda avisado. Se vuelve a calcular cada
  * vez que se completa una fila, porque una fecha que faltaba corre a las
  * demás. Solo toca las filas con `auto` (el número no vino escrito).
  */
@@ -793,6 +839,9 @@ export function revisarClases(filas: ClaseARevisar[]): Rareza[] {
   return l;
 }
 
+/** "A, B, C y 9 más": los avisos quedan de un par de renglones. */
+const algunas = (l: string[], max = 4) => (l.length <= max + 1 ? l.join(', ') : `${l.slice(0, max).join(', ')} y ${l.length - max} más`);
+
 /** Cosas que no son de una fila sola y pueden ser así en el documento: choques del mismo nivel y lo que no aparece. */
 export function paraMirarFinales(filas: FinalARevisar[], fichas: FichaMateria[], planes: number[] = []): string[] {
   const l: string[] = [];
@@ -816,11 +865,11 @@ export function paraMirarFinales(filas: FinalARevisar[], fichas: FichaMateria[],
   for (const f of con) cuantos.set(f.materia!, (cuantos.get(f.materia!) ?? new Set()).add(f.llamado));
   const maximo = Math.max(...[...cuantos.values()].map((x) => x.size));
   const menos = [...cuantos].filter(([, x]) => x.size < maximo).map(([n, x]) => `${n} (${x.size})`);
-  if (maximo > 1 && menos.length && menos.length <= cuantos.size / 2) l.push(`La mayoría tiene ${maximo} llamados. Tienen menos: ${menos.join(', ')}.`);
+  if (maximo > 1 && menos.length && menos.length <= cuantos.size / 2) l.push(`La mayoría tiene ${maximo} llamados. Tienen menos: ${algunas(menos)}.`);
   const estan = new Set(con.map((f) => clave(f.materia!)));
   for (const p of todos) {
     const faltan = [...new Set(fichas.filter((f) => f.plan === p && f.nivel != null && !estan.has(clave(f.nombre))).map((f) => f.nombre))];
-    if (faltan.length) l.push(`Del Plan ${p} no aparecen ${faltan.length === 1 ? '1 materia' : `${faltan.length} materias`}: ${faltan.join(', ')}.`.replace('no aparecen 1', 'no aparece 1'));
+    if (faltan.length) l.push(`Del Plan ${p} no ${faltan.length === 1 ? 'aparece 1 materia' : `aparecen ${faltan.length} materias`}: ${algunas(faltan)}.`);
   }
   return l;
 }
@@ -841,7 +890,7 @@ export function paraMirarClases(filas: ClaseARevisar[], fichas: FichaMateria[], 
     const estan = new Set(con.map((f) => clave(f.materia!)));
     for (const n of [...new Set(con.map((f) => f.nivel).filter((x): x is number => x != null))].sort((a, b) => a - b)) {
       const faltan = fichas.filter((f) => f.plan === plan && f.nivel === n && !estan.has(clave(f.nombre))).map((f) => f.nombre);
-      if (faltan.length) l.push(`En ${textoNivel(n)} no aparece${faltan.length === 1 ? '' : 'n'}: ${faltan.join(', ')}.`);
+      if (faltan.length) l.push(`En ${textoNivel(n)} no aparece${faltan.length === 1 ? '' : 'n'}: ${algunas(faltan)}.`);
     }
   }
   return l;
@@ -853,9 +902,9 @@ export function resumenLectura(tipo: TipoFormato, L: LecturaFormato<unknown>): s
   const n = (x: number, [uno, varios]: string[]) => `${x} ${x === 1 ? uno : varios}`;
   const revisar = L.pendientes.length + L.nombres.reduce((t, x) => t + x.filas.length, 0);
   const partes = [`Leímos ${n(L.total, ['renglón', 'renglones'])}: ${n(L.filas.length, que)} para cargar${revisar ? ` y ${revisar} para revisar` : ''}.`];
-  if (L.repetidos) partes.push(L.repetidos === 1 ? 'Había 1 renglón repetido: quedó una sola vez.' : `Había ${L.repetidos} renglones repetidos: quedaron una sola vez.`);
-  for (const [p, x] of [...L.otrosPlanes].sort((a, b) => a[0] - b[0])) partes.push(`${n(x, ['renglón es', 'renglones son'])} del Plan ${p} y no se ${x === 1 ? 'carga' : 'cargan'}.`);
-  if (L.sinAnio) partes.push(`${n(L.sinAnio, ['fecha venía', 'fechas venían'])} sin año: lo completamos ${L.periodo ? `con el ${textoPeriodo(L.periodo)}` : 'con la fecha de hoy'}.`);
+  if (L.repetidos) partes.push(L.repetidos === 1 ? '1 estaba repetido.' : `${L.repetidos} estaban repetidos.`);
+  for (const [p, x] of [...L.otrosPlanes].sort((a, b) => a[0] - b[0])) partes.push(`${x} ${x === 1 ? 'es' : 'son'} del Plan ${p} y no se ${x === 1 ? 'carga' : 'cargan'}.`);
+  if (L.sinAnio) partes.push(L.periodo ? `Pusimos el año del ${textoPeriodo(L.periodo)}.` : 'Pusimos el año según la fecha de hoy.');
   return partes.join(' ');
 }
 
@@ -888,7 +937,7 @@ export function pedidoParaIA(tipo: TipoFormato, d: DatosPedido): string {
   const columnas = finales
     ? [
         '- materia: el nombre de la lista de abajo. Si en el documento está abreviado o sin tildes, usá el de la lista. Si no está en la lista, copialo como figura y no elijas uno parecido.',
-        '- llamado: 1, 2 o 3. Si el documento no numera los llamados, escribí - (no los numeres vos).',
+        '- llamado: 1, 2 o 3. En la planilla de la facultad es el número de la columna "Per." (período). Si el documento no lo dice, escribí - (no los numeres vos).',
         '- fecha: día/mes/año, por ejemplo 25/11/2026. Si el documento no trae el año, escribí solo día/mes (25/11).',
         '- hora: de 00:00 a 23:59, por ejemplo 14:00.',
         '- aula: como figura en el documento.',

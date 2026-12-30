@@ -3,11 +3,12 @@
  * Dirección Académica (uno por carrera).
  */
 import { Platform } from 'react-native';
+import { reemplazarPdf } from '../lib/reemplazar-pdf';
 import { supabase } from '../lib/supabase';
 import { esDeTuPlan, mismaMateria, textoLlamado, type FichaMateria, type FilaFinal } from '../lib/horario-finales';
 import type { EstadoMateriaDb, FechaFinalDb, HorarioFinalesDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
-import { lanzar } from '../lib/errores';
+import { lanzar, textoError } from '../lib/errores';
 import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
 
 const BUCKET = 'horarios-finales';
@@ -158,16 +159,22 @@ export async function cambiarPdfHorario(h: Pick<HorarioFinalesDb, 'id' | 'pdf_pa
   }
   const path = `${carreraId}/${Date.now()}.pdf`;
   const cuerpo = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false });
-  lanzar(error);
-  const { error: e2 } = await supabase.from('horarios_finales').update({ pdf_path: path }).eq('id', h.id);
-  if (e2) {
-    await supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
-    lanzar(e2);
-  }
-  // El anterior ya no lo nombra nadie. Si no se puede borrar, no pasa nada.
-  if (h.pdf_path) await supabase.storage.from(BUCKET).remove([h.pdf_path]).catch(() => undefined);
-  return path;
+  return reemplazarPdf({
+    nuevo: path,
+    anterior: h.pdf_path,
+    subir: async () => lanzar((await supabase.storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false })).error),
+    guardar: async () => {
+      const { error } = await supabase.from('horarios_finales').update({ pdf_path: path }).eq('id', h.id);
+      // El código dice que contestó la base (si se corta la red no hay).
+      if (error) throw Object.assign(new Error(textoError(error)), { code: error.code });
+    },
+    leer: async () => {
+      const { data, error } = await supabase.from('horarios_finales').select('pdf_path').eq('id', h.id).single();
+      lanzar(error);
+      return data!.pdf_path;
+    },
+    borrar: (ruta) => supabase.storage.from(BUCKET).remove([ruta]),
+  });
 }
 
 export async function renombrarHorario(id: string, titulo: string) {

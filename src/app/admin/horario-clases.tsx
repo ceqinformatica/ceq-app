@@ -5,7 +5,7 @@ import { conSelectorPropio } from '../../lib/selector-propio';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
-import { HojaFormato, HojaMateria, itemsDeNombres, itemsDePendientes, ItemsARevisar, ParaMirar, TarjetaFormato, type ItemARevisar } from '../../components/cargar-formato';
+import { HojaFormato, HojaMateria, itemsDeNombres, itemsDePendientes, ItemsARevisar, Avisos, TarjetaFormato, type ItemARevisar } from '../../components/cargar-formato';
 import { CompararPdf } from '../../components/comparar-pdf';
 import { Columnas } from '../../components/disposicion';
 import { CampoFechaHora } from '../../components/fecha';
@@ -46,6 +46,8 @@ interface FormatoCargado {
   nombres: NombreDesconocido<DatosClase>[];
   pendientes: RenglonPendiente<DatosClase>[];
   sinUsar: string[];
+  /** Puede faltar una parte, la carrera no se reconoció. */
+  avisos: string[];
   periodo: Periodo | null;
 }
 
@@ -111,7 +113,7 @@ export default function HorarioClasesAdmin() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [cambios, setCambios] = useState(false);
   // Cargar con el formato de la app (pegado o de un archivo).
-  const [conFormato, setConFormato] = useState(false);
+  const [conFormato, setConFormato] = useState(!id);
   const [formato, setFormato] = useState<FormatoCargado | null>(null);
   const [pegado, setPegado] = useState<string | null>(null);
   const [eligiendo, setEligiendo] = useState<NombreDesconocido<DatosClase> | null>(null);
@@ -127,7 +129,7 @@ export default function HorarioClasesAdmin() {
   const [hojas, setHojas] = useState<{ paginas: PaginaVista[]; total: number } | null>(null);
   const [errorHojas, setErrorHojas] = useState<string | null>(null);
   const [adjuntando, setAdjuntando] = useState(false);
-  const [confirmarSinPdf, setConfirmarSinPdf] = useState(false);
+  const [confirmar, setConfirmar] = useState(false);
 
   useEffect(() => {
     cargarCarreras().then(setCarreras).catch(() => {});
@@ -209,6 +211,7 @@ export default function HorarioClasesAdmin() {
     if (r.canceled || !r.assets?.[0]) return;
     const a = r.assets[0];
     if (a.size && a.size > 20 * 1024 * 1024) return setError('El PDF pesa más de 20 MB.');
+    setConFormato(false);
     setLeyendo(true);
     try {
       const bytes = await bytesDeArchivo(a as { uri: string; file?: File });
@@ -276,6 +279,7 @@ export default function HorarioClasesAdmin() {
       nombres: [...(previo?.nombres ?? []), ...L.nombres],
       pendientes: [...(previo?.pendientes ?? []), ...L.pendientes],
       sinUsar: [...(previo?.sinUsar ?? []), ...L.sinUsar.map((x) => x.texto)],
+      avisos: L.avisos,
       periodo: L.periodo ?? previo?.periodo ?? null,
     });
     // Desde acá manda lo pegado: cambiar algo no vuelve a leer el PDF encima.
@@ -287,6 +291,7 @@ export default function HorarioClasesAdmin() {
     setPegado(null);
     setCambios(true);
     setAviso(null);
+    setConfirmar(false);
   };
   const quitarNombre = (n: NombreDesconocido<DatosClase>) => setFormato((v) => (v ? { ...v, nombres: v.nombres.filter((x) => x !== n) } : v));
   const quitarPendiente = (p: RenglonPendiente<DatosClase>) => setFormato((v) => (v ? { ...v, pendientes: v.pendientes.filter((x) => x !== p) } : v));
@@ -326,7 +331,7 @@ export default function HorarioClasesAdmin() {
       setPdf({ bytes, nombre: a.name ?? 'horario.pdf' });
       setHojas(null);
       setDocPdf(filasDePdfGeneral(bytes));
-      setConfirmarSinPdf(false);
+      setConfirmar(false);
       setCambios(true);
     } catch (e) {
       setError(textoError(e, 'No se pudo adjuntar el PDF.'));
@@ -384,34 +389,40 @@ export default function HorarioClasesAdmin() {
   const paraMirar = useMemo(() => {
     if (!formato) return [];
     return [
-      ...(comparacion?.estado === 'otro' ? ['Casi nada de lo cargado coincide con el PDF adjunto. ¿Es el PDF de este horario?'] : []),
+      ...formato.avisos,
       ...paraMirarClases(filas, fichas, plan),
-      ...(formato.sinUsar.length ? [`Renglones del texto que no son una clase y no se usaron: ${formato.sinUsar.map((x) => `"${x}"`).join(', ')}.`] : []),
+      ...(formato.sinUsar.length ? [`No se usaron: ${formato.sinUsar.map((x) => `"${x.length > 60 ? `${x.slice(0, 60)}…` : x}"`).join(', ')}.`] : []),
     ];
-  }, [formato, comparacion, filas, fichas, plan]);
+  }, [formato, filas, fichas, plan]);
   const aceptar = (id: string) => setAceptados((v) => new Set(v).add(id));
+  // Lo que no se guarda hasta resolverlo.
   const itemsFormato: ItemARevisar[] = [
-    ...itemsDeNombres(formato?.nombres ?? [], { onEs: resolverNombre, onElegir: setEligiendo, onNoVa: (n) => { quitarNombre(n); setCambios(true); } }),
+    ...itemsDeNombres(formato?.nombres ?? [], { onEs: resolverNombre, onElegir: setEligiendo }),
     ...itemsDePendientes(formato?.pendientes ?? [], { onCompletar: completar, onNoVa: quitarPendiente }),
+  ];
+  // Lo que puede estar bien, plegado.
+  const itemsAviso: ItemARevisar[] = [
     ...faltanDelPdf.map((f): ItemARevisar => ({
       clave: `x-${claveFalta(f)}`,
-      motivo: `En el PDF figura ${f.materia} el ${NOMBRE_DIA[f.dia].toLowerCase()} de ${f.inicio} a ${f.fin}, y no está cargada.`,
+      motivo: `Está en el PDF y falta acá: ${f.materia}, ${NOMBRE_DIA[f.dia].toLowerCase()} de ${f.inicio} a ${f.fin}.`,
       acciones: [
         { texto: 'Agregar', icono: 'add', onPress: () => setEditando({ clave: nuevaClave(), materia: f.materia, nivel: f.nivel, seccion: f.seccion, dia_semana: f.dia, hora_inicio: f.inicio, hora_fin: f.fin, aula: f.aula, tipo_clase: f.tipo }) },
         { texto: 'No va', icono: 'close', variante: 'fantasma', onPress: () => aceptar(claveFalta(f)) },
       ],
     })),
-    ...rarezas.map((r): ItemARevisar => {
-      const f = filas.find((x) => x.clave === r.fila);
-      return {
-        clave: `r-${r.id}`,
-        motivo: r.motivo,
-        contenido: f ? <View style={{ marginLeft: espacio.xl }}><FilaDeClase f={f} ultima onPress={() => setEditando(f)} /></View> : null,
-        acciones: [{ texto: 'Está bien así', icono: 'checkmark', variante: 'suave', onPress: () => aceptar(r.id) }],
-      };
-    }),
+    ...rarezas.map((r): ItemARevisar => ({
+      clave: `r-${r.id}`,
+      motivo: r.motivo,
+      acciones: [
+        { texto: 'Está bien', icono: 'checkmark', variante: 'suave', onPress: () => aceptar(r.id) },
+        { texto: 'Corregir', icono: 'create-outline', variante: 'fantasma', onPress: () => setEditando(filas.find((x) => x.clave === r.fila) ?? null) },
+      ],
+    })),
   ];
   const sinCompletar = (formato?.pendientes.length ?? 0) + (formato?.nombres.reduce((t, n) => t + n.filas.length, 0) ?? 0);
+  // Lo que se confirmó era con lo que faltaba en ese momento.
+  useEffect(() => { setConfirmar(false); }, [sinCompletar, hayPdf]);
+  const distintasDelPdf = faltanDelPdf.length + rarezas.filter((r) => r.id.startsWith('pdf|')).length;
   const totalRevisar = dudosas.length + revisar.length + itemsFormato.length;
 
   const resolver = (clave: string) => setRevisar((l) => l.filter((x) => x.clave !== clave));
@@ -487,8 +498,8 @@ export default function HorarioClasesAdmin() {
     setError(null);
     setAviso(null);
     if (tipo === 'publicar' && !filas.some((f) => f.materia)) return setError('No hay clases con materia para publicar.');
-    if (tipo === 'publicar' && !hayPdf && !confirmarSinPdf) return setConfirmarSinPdf(true);
-    setConfirmarSinPdf(false);
+    if (tipo === 'publicar' && (!hayPdf || sinCompletar > 0) && !confirmar) return setConfirmar(true);
+    setConfirmar(false);
     setGuardando(tipo);
     try {
       if (tipo === 'ocultar') {
@@ -560,17 +571,17 @@ export default function HorarioClasesAdmin() {
   const nuevo = !horario;
   // Sin PDF leído también se puede armar el borrador a mano (por ejemplo, si el lector falló).
   const hayAlgo = Boolean(pdf || horario || manual || conFormato);
+  // Título, PDF y publicar aparecen recién cuando hay algo cargado.
+  const empezado = Boolean(pdf || horario || manual || formato || filas.length);
 
   const tarjetaFormato = (
     <TarjetaFormato
-      tipo="clases"
       abierta={conFormato}
-      leidoMal={Boolean(doc?.length)}
+      cargado={formato != null}
       sinPedido={!carreraId ? 'Elegí la carrera y el plan, arriba.' : errorFichas ? 'No se pudieron cargar las materias. Revisá la conexión.' : !fichas.length ? 'Cargando las materias…' : plan == null && planes.length > 1 ? 'Elegí el plan, arriba: va un horario por plan.' : null}
-      materias={new Set(fichas.filter((f) => plan == null || f.plan === plan).map((f) => f.nombre)).size}
       pedido={() => pedidoParaIA('clases', { carrera: carrera?.nombre ?? '', fichas, planes: plan == null ? planes : [plan] })}
       onAbrir={() => { setConFormato(true); setError(null); }}
-      onVolver={nuevo && !formato ? () => setConFormato(false) : undefined}
+      onLeerPdf={nuevo && !formato ? elegirPdf : undefined}
       onTexto={abrirTexto}
       onError={setError}
     />
@@ -578,7 +589,6 @@ export default function HorarioClasesAdmin() {
 
   const datosGenerales = (
     <>
-      {nuevo && !conFormato && !doc?.length && !leyendo ? tarjetaFormato : null}
       {nuevo && !conFormato && (
         <Tarjeta variante="celeste">
           <Text style={s.filaTitulo}>{pdf ? pdf.nombre : 'Que la app lea el PDF'}</Text>
@@ -591,7 +601,7 @@ export default function HorarioClasesAdmin() {
                     ? `Encontramos ${filas.length} clases${totalRevisar ? `, ${totalRevisar} para revisar` : ''}.`
                     : 'Elegí la carrera para reconocer las materias.'
                   : 'Sin texto para leer.'
-                : 'El horario de clases del periodo que publica la facultad. Si está escaneado (con firmas y sellos) puede leerse mal: ahí conviene cargarlo con una IA.'}
+                : 'Si está escaneado puede leerse mal.'}
           </Text>
           <Boton
             texto={pdf ? 'Elegir otro PDF' : 'Elegir PDF'}
@@ -607,6 +617,7 @@ export default function HorarioClasesAdmin() {
           )}
         </Tarjeta>
       )}
+      {nuevo && !conFormato && !leyendo ? tarjetaFormato : null}
       {hayAlgo && (
         <>
           <Text style={s.etiqueta}>Carrera{detectada && nuevo ? ' (detectada en el PDF)' : ''}</Text>
@@ -625,17 +636,19 @@ export default function HorarioClasesAdmin() {
               </View>
             </>
           )}
-          {conFormato || (nuevo && doc?.length) ? tarjetaFormato : null}
-          <Campo etiqueta="Título" value={titulo} onChangeText={(t) => { setTitulo(t); setCambios(true); }} maxLength={120} placeholder="Ej.: Horario de clases - 1.er periodo 2027" />
+          {conFormato ? tarjetaFormato : null}
+          {empezado ? <Campo etiqueta="Título" value={titulo} onChangeText={(t) => { setTitulo(t); setCambios(true); }} maxLength={120} placeholder="Ej.: Horario de clases - 1.er periodo 2027" /> : null}
         </>
       )}
-      {hayAlgo && (conFormato || horario || manual) ? (
+      {empezado && (conFormato || horario || manual) ? (
         <Tarjeta>
           <Text style={s.filaTitulo}>PDF original</Text>
           <Text style={[s.filaDetalle, { marginTop: 2 }]}>
             {hayPdf
-              ? `${pdf ? pdf.nombre : 'Ya está subido'}. Los estudiantes lo van a poder abrir y descargar.${docPdf?.length ? ' Tiene texto: la app compara sola y marca las diferencias.' : docPdf ? ' Es escaneado: comparalo vos, con los dos a la vista.' : ''}`
-              : 'Subilo también: sirve para comparar y para que los estudiantes lo descarguen.'}
+              ? comparacion?.estado === 'otro'
+                ? 'Casi nada coincide con lo cargado. ¿Es el de este horario?'
+                : `${pdf ? pdf.nombre : 'Ya está subido'}.${horario?.publicado ? ' Si lo cambiás, los estudiantes ven el nuevo enseguida.' : ''}${docPdf?.length ? ' La app lo compara sola.' : docPdf ? ' Comparalo con lo cargado.' : ''}`
+              : 'Para comparar y para que los estudiantes lo descarguen.'}
           </Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.m }}>
             {hayPdf && filas.length ? <Boton texto="Comparar" icono="git-compare-outline" compacto onPress={abrirComparacion} /> : null}
@@ -657,7 +670,7 @@ export default function HorarioClasesAdmin() {
     </>
   );
 
-  const acciones = hayAlgo && (
+  const acciones = empezado && (
     <>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila
@@ -668,9 +681,17 @@ export default function HorarioClasesAdmin() {
           ultima
         />
       </Tarjeta>
-      {confirmarSinPdf ? <Mensaje texto="Falta el PDF original: sin él los estudiantes no van a poder descargarlo ni comprobar los horarios. Adjuntalo, o tocá de nuevo para publicar igual." /> : null}
+      {confirmar ? (
+        <Mensaje
+          texto={[
+            sinCompletar ? `Falta resolver ${sinCompletar}: no se publican.` : '',
+            hayPdf ? '' : 'Falta el PDF original: los estudiantes no lo van a poder ver.',
+            'Tocá de nuevo para publicar igual.',
+          ].filter(Boolean).join(' ')}
+        />
+      ) : null}
       {!horario?.publicado && (
-        <Boton texto={confirmarSinPdf ? 'Publicar sin el PDF' : 'Publicar'} icono="send" onPress={() => accion('publicar')} cargando={guardando === 'publicar'} deshabilitado={Boolean(guardando)} estilo={{ marginBottom: espacio.m }} />
+        <Boton texto={confirmar ? 'Publicar igual' : 'Publicar'} icono="send" onPress={() => accion('publicar')} cargando={guardando === 'publicar'} deshabilitado={Boolean(guardando)} estilo={{ marginBottom: espacio.m }} />
       )}
       <Boton
         texto={horario?.publicado ? 'Guardar cambios' : 'Guardar borrador'}
@@ -684,7 +705,7 @@ export default function HorarioClasesAdmin() {
       {horario?.publicado && (
         <Boton texto="Ocultar a los estudiantes" icono="eye-off-outline" variante="fantasma" onPress={() => accion('ocultar')} cargando={guardando === 'ocultar'} deshabilitado={Boolean(guardando)} />
       )}
-      {sinCompletar > 0 && <Mensaje tipo="info" texto={`${sinCompletar === 1 ? 'Queda 1 renglón sin resolver: no se guarda ni se publica' : `Quedan ${sinCompletar} renglones sin resolver: no se guardan ni se publican`}. Buscá "Para revisar".`} />}
+      {sinCompletar > 0 && !confirmar && <Mensaje tipo="info" texto={`Falta resolver ${sinCompletar}: si salís antes, volvé a pegar el texto.`} />}
       {sinMateria.length > 0 && <Mensaje tipo="info" texto={`Las ${sinMateria.length} clases sin materia no se guardan: elegí la materia o borralas.`} />}
       {horario && (
         <>
@@ -695,20 +716,14 @@ export default function HorarioClasesAdmin() {
     </>
   );
 
-  const lista = hayAlgo && (
+  // Con el formato va antes de publicar; con el lector del PDF, arriba de la lista.
+  const revision = empezado && (
     <>
-      <Seccion accion={{ texto: 'Agregar', onPress: agregarAMano }}>{filas.length ? `${filas.length} clases` : 'Clases'}</Seccion>
-      {!filas.length && (
-        <Tarjeta>
-          <Text style={s.filaDetalle}>{conFormato ? 'Todavía no hay clases. Pegá el resultado de la IA, o cargalas de a una con "Agregar".' : 'Todavía no hay clases. Cargalas a mano con "Agregar".'}</Text>
-        </Tarjeta>
-      )}
-      {formato && filas.length ? <ParaMirar textos={paraMirar} /> : null}
       {totalRevisar > 0 && (
         <>
-          <Text style={[s.etiqueta, { color: colores.rojo }]}>Para revisar ({totalRevisar})</Text>
+          <Text style={[s.etiqueta, { color: colores.rojo }]}>{formato ? 'Falta resolver' : 'Para revisar'} ({totalRevisar})</Text>
           <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>
-            {formato || !(dudosas.length + revisar.length) ? 'Lo que falta, no se entiende o no coincide.' : vistas ? 'Lo que no pudimos leer bien, con el pedazo del PDF marcado en rojo.' : 'Lo que no pudimos leer bien.'}
+            {formato || !(dudosas.length + revisar.length) ? 'Estas filas no se publican hasta que las resuelvas.' : vistas ? 'Lo que no pudimos leer bien, con el pedazo del PDF marcado en rojo.' : 'Lo que no pudimos leer bien.'}
           </Text>
           <Tarjeta estilo={{ paddingVertical: espacio.xs, borderWidth: 1, borderColor: colores.rojo }}>
             <ItemsARevisar items={itemsFormato} cierra={!dudosas.length && !revisar.length} />
@@ -745,6 +760,19 @@ export default function HorarioClasesAdmin() {
           </Tarjeta>
         </>
       )}
+      <Avisos items={itemsAviso} textos={paraMirar} delPdf={distintasDelPdf} />
+    </>
+  );
+
+  const lista = empezado && (
+    <>
+      <Seccion accion={{ texto: 'Agregar', onPress: agregarAMano }}>{filas.length ? `${filas.length} clases` : 'Clases'}</Seccion>
+      {!filas.length && (
+        <Tarjeta>
+          <Text style={s.filaDetalle}>{conFormato ? 'Todavía no hay clases.' : 'Todavía no hay clases. Cargalas a mano con "Agregar".'}</Text>
+        </Tarjeta>
+      )}
+      {formato ? null : revision}
       {grupos.map((g) => (
         <View key={g.clave}>
           <Text style={s.etiqueta}>{g.titulo}</Text>
@@ -759,7 +787,7 @@ export default function HorarioClasesAdmin() {
   return (
     <Pantalla>
       <BarraSuperior titulo={nuevo ? 'Subir horario de clases' : 'Horario de clases'} onVolver={volver} />
-      <Columnas proporcion={1} izquierda={<>{datosGenerales}{acciones}</>} derecha={<>{lista}</>} />
+      <Columnas proporcion={1} izquierda={<>{datosGenerales}{formato ? revision : null}{acciones}</>} derecha={<>{lista}</>} />
       <HojaFormato
         visible={pegado != null}
         tipo="clases"
@@ -778,7 +806,7 @@ export default function HorarioClasesAdmin() {
           </View>
         ) : null}
       </HojaFormato>
-      <HojaMateria escrito={eligiendo?.escrito ?? null} materias={materias} onElegir={(m) => eligiendo && resolverNombre(eligiendo, m)} onCerrar={() => setEligiendo(null)} />
+      <HojaMateria escrito={eligiendo?.escrito ?? null} materias={materias} onElegir={(m) => eligiendo && resolverNombre(eligiendo, m)} onNoVa={() => { if (eligiendo) quitarNombre(eligiendo); setEligiendo(null); setCambios(true); }} onCerrar={() => setEligiendo(null)} />
       <CompararPdf
         visible={comparando}
         paginas={hojas?.paginas ?? null}

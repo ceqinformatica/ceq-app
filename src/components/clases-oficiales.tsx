@@ -11,7 +11,7 @@ import { textoError } from '../lib/errores';
 import { infoTipoClase } from '../lib/tipo-clase';
 import type { ClaseOficialDb, HorarioClasesDb } from '../lib/tipos-db';
 import { colores, espacio } from '../tema';
-import { Boton, Chip, Fila, Hoja, Mensaje, s, Tarjeta } from './ui';
+import { Boton, BotonIcono, Chip, Fila, Hoja, Mensaje, s, Tarjeta } from './ui';
 
 /**
  * Tarjeta de la agenda con el horario oficial de tu carrera. Si el CEQ ya
@@ -97,14 +97,19 @@ export function HorarioOficial({ carreraId, planId, datos, onCargadas, onPublica
             onPress={() => setAbierta(true)}
           />
         ) : null}
-        <Fila
-          icono="document-text-outline"
-          titulo={conPdf ? 'PDF original del horario' : deTuCarrera ? 'PDF del horario de tu carrera' : 'Horarios oficiales de la FCQ'}
-          detalle={abriendoPdf ? 'Abriendo el PDF…' : conPdf ? `${oficial!.horario.titulo}. El original que subió el CEQ.` : `${PERIODO_HORARIOS_FCQ}. Abrilo y copiá tus clases con el botón Clase.`}
-          onPress={() => abrirPdf()}
-          ultima={!conPdf}
-        />
-        {conPdf ? <Fila icono="save-outline" titulo="Descargar el PDF" detalle={guardado ? 'Listo: quedó en tu celular.' : 'Para tenerlo guardado en tu celular.'} onPress={() => abrirPdf(true)} ultima /> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Fila
+              icono="document-text-outline"
+              titulo={conPdf ? 'PDF original del horario' : deTuCarrera ? 'PDF del horario de tu carrera' : 'Horarios oficiales de la FCQ'}
+              detalle={abriendoPdf ? 'Abriendo el PDF…' : conPdf ? (guardado ? 'Listo: quedó en tu celular.' : 'El que subió el CEQ.') : `${PERIODO_HORARIOS_FCQ}. Abrilo y copiá tus clases con el botón Clase.`}
+              onPress={() => abrirPdf()}
+              derecha={conPdf ? <View /> : undefined}
+              ultima
+            />
+          </View>
+          {conPdf ? <BotonIcono icono="download-outline" etiqueta="Descargar el PDF" plano onPress={() => abrirPdf(true)} /> : null}
+        </View>
         {errorPdf ? <Mensaje tipo="error" texto={errorPdf} /> : null}
       </Tarjeta>
       {oficial ? (

@@ -15,9 +15,9 @@ import { textoError } from '../lib/errores';
 import { MAX_TEXTO, resumenLectura, type LecturaFormato, type NombreDesconocido, type RenglonPendiente, type TipoFormato } from '../lib/formato-horarios';
 import { normalizar } from '../lib/horario-finales';
 import { conSelectorPropio } from '../lib/selector-propio';
-import { colores, espacio } from '../tema';
+import { espacio } from '../tema';
 import { ItemRevision } from './RecorteOcr';
-import { Boton, Campo, Chip, Hoja, Mensaje, s, Tarjeta } from './ui';
+import { Boton, Campo, Chip, Fila, Hoja, Mensaje, s, Tarjeta } from './ui';
 
 const cosas = (tipo: TipoFormato, n: number) => (tipo === 'finales' ? `${n} ${n === 1 ? 'fecha' : 'fechas'}` : `${n} ${n === 1 ? 'clase' : 'clases'}`);
 
@@ -46,46 +46,55 @@ export async function elegirArchivoDeTexto(): Promise<string | null> {
   return t.includes('\uFFFD') ? strFromU8(bytes, true) : t;
 }
 
-function Paso({ n, titulo, children }: { n: number; titulo: string; children?: ReactNode }) {
+function Paso({ n, titulo, detalle, children }: { n: number; titulo: string; detalle?: string | null; children?: ReactNode }) {
   return (
-    <View style={{ marginTop: espacio.m }}>
+    <View style={{ marginTop: n === 1 ? 0 : espacio.l }}>
       <Text style={s.filaTitulo}>{n}. {titulo}</Text>
+      {detalle ? <Text style={[s.filaDetalle, { marginTop: 2 }]}>{detalle}</Text> : null}
       {children}
     </View>
   );
 }
 
 /**
- * Ficha para cargar con el formato. Cerrada explica de qué se trata; abierta
- * muestra los tres pasos.
+ * Ficha para cargar con el formato: los tres pasos con sus dos botones, y lo
+ * demás adentro de "Otra forma de cargar". Con el texto ya cargado queda en
+ * un renglón.
  */
-export function TarjetaFormato({ tipo, abierta, leidoMal, sinPedido, materias, pedido, onAbrir, onVolver, onTexto, onError }: {
-  tipo: TipoFormato;
+export function TarjetaFormato({ abierta, cargado, sinPedido, pedido, onAbrir, onLeerPdf, onTexto, onError }: {
   abierta: boolean;
-  /** Ya se leyó un PDF: se ofrece como arreglo. */
-  leidoMal?: boolean;
+  /** Ya se cargó un texto. */
+  cargado: boolean;
   /** Por qué todavía no se puede copiar el pedido ("Elegí la carrera"). */
   sinPedido: string | null;
-  /** Cuántas materias lleva el pedido. */
-  materias: number;
   pedido: () => string;
   onAbrir: () => void;
-  onVolver?: () => void;
+  /** Que la app lea el PDF con su lector. */
+  onLeerPdf?: () => void;
   /** Texto pegado, de un archivo, o null para escribirlo a mano. */
   onTexto: (t: string | null) => void;
   onError: (e: string | null) => void;
 }) {
   const [copiado, setCopiado] = useState(false);
   const [ocupado, setOcupado] = useState<null | 'copiar' | 'archivo'>(null);
+  const [otras, setOtras] = useState(false);
+  const [pasos, setPasos] = useState(false);
+  useEffect(() => { if (cargado) setPasos(false); }, [cargado]);
+  const pegar = async () => onTexto(await leerPortapapeles());
   if (!abierta) {
     return (
       <Tarjeta variante="celeste">
-        <Text style={s.filaTitulo}>{leidoMal ? '¿El PDF se leyó mal? Cargalo con una IA' : 'Cargar con ayuda de una IA'}</Text>
-        <Text style={[s.filaDetalle, { marginTop: 2 }]}>
-          Copiás un pedido, se lo pegás a Claude o ChatGPT junto con el PDF, y acá pegás lo que te conteste. La app lo revisa antes de cargarlo. También podés escribirlo a mano.
-        </Text>
-        <Boton texto="Empezar" icono="sparkles-outline" variante={leidoMal ? 'suave' : 'primario'} compacto onPress={onAbrir} estilo={{ marginTop: espacio.m, alignSelf: 'flex-start' }} />
+        <Text style={s.filaTitulo}>¿Se leyó mal? Cargalo con una IA</Text>
+        <Boton texto="Ver los pasos" icono="sparkles-outline" variante="suave" compacto onPress={onAbrir} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
       </Tarjeta>
+    );
+  }
+  if (cargado && !pasos) {
+    return (
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
+        <Boton texto="Pegar otra parte" icono="clipboard-outline" variante="suave" compacto onPress={pegar} />
+        <Boton texto="Ver los pasos" variante="fantasma" compacto onPress={() => setPasos(true)} />
+      </View>
     );
   }
   const copiar = async () => {
@@ -114,23 +123,21 @@ export function TarjetaFormato({ tipo, abierta, leidoMal, sinPedido, materias, p
   };
   return (
     <Tarjeta variante="celeste">
-      <Text style={s.filaTitulo}>Cargar con ayuda de una IA</Text>
-      <Paso n={1} titulo="Copiá el pedido">
-        <Text style={[s.filaDetalle, { marginTop: 2 }]}>{sinPedido ?? `Lleva las instrucciones, el formato y las ${materias} materias de la carrera.`}</Text>
-        <Boton texto={copiado ? 'Copiado. Copiar de nuevo' : 'Copiar el pedido para la IA'} icono={copiado ? 'checkmark' : 'copy-outline'} variante={copiado ? 'suave' : 'primario'} compacto onPress={copiar} cargando={ocupado === 'copiar'} deshabilitado={sinPedido != null} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+      <Paso n={1} titulo="Copiá el pedido" detalle={sinPedido}>
+        <Boton texto={copiado ? 'Copiado' : 'Copiar el pedido'} icono={copiado ? 'checkmark' : 'copy-outline'} variante={copiado ? 'suave' : 'primario'} compacto onPress={copiar} cargando={ocupado === 'copiar'} deshabilitado={sinPedido != null} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
       </Paso>
-      <Paso n={2} titulo="Pegalo en Claude o ChatGPT">
-        <Text style={[s.filaDetalle, { marginTop: 2 }]}>En el mismo mensaje adjuntá el PDF o la foto del horario. La app no le manda nada a la IA: lo hacés vos.</Text>
+      <Paso n={2} titulo="Mandalo a Claude o ChatGPT" detalle="Junto con el PDF o la foto del horario." />
+      <Paso n={3} titulo="Copiá la respuesta y pegala acá">
+        <Boton texto="Pegar el resultado" icono="clipboard-outline" variante={copiado ? 'primario' : 'suave'} compacto onPress={pegar} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
       </Paso>
-      <Paso n={3} titulo="Copiá la respuesta entera y volvé acá">
-        <Boton texto="Pegar el resultado" icono="clipboard-outline" variante={copiado ? 'primario' : 'suave'} compacto onPress={async () => onTexto(await leerPortapapeles())} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
-      </Paso>
-      <Text style={[s.etiqueta, { marginTop: espacio.l }]}>Sin IA</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
-        <Boton texto="Escribirlo a mano" icono="create-outline" variante="suave" compacto onPress={() => onTexto(null)} />
-        <Boton texto="Subir un archivo de texto" icono="document-text-outline" variante="suave" compacto onPress={archivo} cargando={ocupado === 'archivo'} />
-        {onVolver ? <Boton texto="Que la app lea el PDF" icono="scan-outline" variante="fantasma" compacto onPress={onVolver} /> : null}
-      </View>
+      <Boton texto="Otra forma de cargar" icono={otras ? 'chevron-up' : 'chevron-down'} variante="fantasma" compacto expandido={otras} onPress={() => setOtras((v) => !v)} estilo={{ marginTop: espacio.m, alignSelf: 'flex-start' }} />
+      {otras ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.s }}>
+          <Boton texto="Escribir a mano" icono="create-outline" variante="suave" compacto onPress={() => onTexto(null)} />
+          <Boton texto="Subir un texto" icono="document-text-outline" variante="suave" compacto onPress={archivo} cargando={ocupado === 'archivo'} />
+          {onLeerPdf ? <Boton texto="Que la app lea el PDF" icono="scan-outline" variante="suave" compacto onPress={onLeerPdf} /> : null}
+        </View>
+      ) : null}
     </Tarjeta>
   );
 }
@@ -166,7 +173,7 @@ export function HojaFormato<D>({ visible, tipo, inicial, plantilla, leer, hay, e
   const total = L && !L.error ? L.filas.length + revisar : 0;
   const pegar = async () => {
     const t = await leerPortapapeles();
-    if (!t.trim()) return setAviso('No hay ningún texto copiado. Copiá la respuesta de la IA y volvé.');
+    if (!t.trim()) return setAviso('No hay ningún texto copiado.');
     setAviso(null);
     setTexto(t);
   };
@@ -211,8 +218,9 @@ export function HojaFormato<D>({ visible, tipo, inicial, plantilla, leer, hay, e
       {esperando && onReintentar ? <Boton texto="Reintentar" icono="refresh" variante="secundario" compacto onPress={onReintentar} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.m }} /> : null}
       {L?.error ? <Mensaje texto={L.error} /> : null}
       {L && !L.error ? <Mensaje tipo={revisar ? 'info' : 'exito'} texto={resumenLectura(tipo, L)} /> : null}
-      {L && !L.error && L.cortado ? <Mensaje texto="No está el renglón FIN: puede faltar una parte. Si la IA cortó la respuesta, escribile «seguí», y sumá lo que te conteste." /> : null}
-      {total > 0 ? <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Todavía no se publica nada: lo ves antes en la pantalla.</Text> : null}
+      {L && !L.error && L.cortado ? <Mensaje texto="Puede faltar una parte: no termina en FIN. Escribile «seguí» a la IA y sumá lo que conteste." /> : null}
+      {L && !L.error ? L.avisos.slice(L.cortado ? 1 : 0).map((t) => <Mensaje key={t} texto={t} />) : null}
+      {total > 0 ? <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Todavía no se publica nada.</Text> : null}
     </Hoja>
   );
 }
@@ -222,21 +230,19 @@ export interface ItemARevisar {
   motivo: string;
   /** Renglón tal como vino. */
   detalle?: string;
-  contenido?: ReactNode;
-  acciones?: { texto: string; onPress: () => void; icono?: 'checkmark' | 'add' | 'close' | 'search' | 'create-outline'; variante?: 'secundario' | 'suave' | 'fantasma' }[];
+  acciones?: { texto: string; /** Para el lector de pantalla, si el texto solo no alcanza. */ lector?: string; onPress: () => void; icono?: 'checkmark' | 'add' | 'close' | 'search' | 'create-outline'; variante?: 'secundario' | 'suave' | 'fantasma' }[];
 }
 
-/** Las filas de la ficha "Para revisar" que salen del formato y de comparar con el PDF. */
-export function ItemsARevisar({ items, cierra }: { items: ItemARevisar[]; /** No hay nada más abajo en la ficha. */ cierra: boolean }) {
+/** Las filas de una ficha para revisar. */
+export function ItemsARevisar({ items, cierra, suave }: { items: ItemARevisar[]; /** No hay nada más abajo en la ficha. */ cierra: boolean; suave?: boolean }) {
   return (
     <>
       {items.map((it, i) => (
-        <ItemRevision key={it.clave} motivo={it.motivo} ultima={cierra && i === items.length - 1}>
+        <ItemRevision key={it.clave} motivo={it.motivo} ultima={cierra && i === items.length - 1} suave={suave}>
           {it.detalle ? <Text style={[s.filaDetalle, { fontSize: 12, marginTop: 2, marginLeft: espacio.xl }]}>{it.detalle}</Text> : null}
-          {it.contenido}
           {it.acciones?.length ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.s, marginLeft: espacio.xl }}>
-              {it.acciones.map((a) => <Boton key={a.texto} texto={a.texto} icono={a.icono} variante={a.variante ?? 'secundario'} compacto onPress={a.onPress} estilo={{ maxWidth: '100%' }} />)}
+              {it.acciones.map((a) => <Boton key={a.texto} texto={a.texto} etiquetaLector={a.lector} icono={a.icono} variante={a.variante ?? 'secundario'} compacto onPress={a.onPress} estilo={{ maxWidth: '100%' }} />)}
             </View>
           ) : null}
         </ItemRevision>
@@ -245,48 +251,75 @@ export function ItemsARevisar({ items, cierra }: { items: ItemARevisar[]; /** No
   );
 }
 
-/** Una pregunta por cada nombre que no está en la malla, aunque se repita en varios renglones. */
-export function itemsDeNombres<D>(nombres: NombreDesconocido<D>[], op: { onEs: (n: NombreDesconocido<D>, materia: string) => void; onElegir: (n: NombreDesconocido<D>) => void; onNoVa: (n: NombreDesconocido<D>) => void }): ItemARevisar[] {
-  return nombres.map((n) => ({
-    clave: `n-${n.escrito}`,
-    motivo: `"${n.escrito}" no está en la malla${n.filas.length > 1 ? ` (${n.filas.length} renglones)` : ''}. ${n.sugerida ? `¿Es ${n.sugerida}?` : '¿Qué materia es?'}`,
-    acciones: [
-      ...(n.sugerida ? [{ texto: `Sí, es ${n.sugerida}`, icono: 'checkmark' as const, onPress: () => op.onEs(n, n.sugerida!) }] : []),
-      { texto: n.sugerida ? 'Es otra' : 'Elegir la materia', icono: 'search' as const, onPress: () => op.onElegir(n) },
-      { texto: 'Dejar el nombre así', variante: 'fantasma' as const, onPress: () => op.onEs(n, n.escrito) },
-      { texto: 'No va', icono: 'close' as const, variante: 'fantasma' as const, onPress: () => op.onNoVa(n) },
-    ],
-  }));
+/** Los nombres que no están en la malla: una pregunta por cada uno que se parece a otro, y una sola para el resto. */
+export function itemsDeNombres<D>(nombres: NombreDesconocido<D>[], op: { onEs: (n: NombreDesconocido<D>, materia: string) => void; onElegir: (n: NombreDesconocido<D>) => void }): ItemARevisar[] {
+  const con = nombres.filter((n) => n.sugerida);
+  // Lo normal acá son optativas, que no están en la malla: se preguntan juntas.
+  const sin = nombres.filter((n) => !n.sugerida);
+  return [
+    ...con.map((n): ItemARevisar => ({
+      clave: `n-${n.escrito}`,
+      motivo: `¿"${n.escrito}" es ${n.sugerida}?`,
+      acciones: [
+        { texto: 'Sí', lector: `Sí, es ${n.sugerida}`, icono: 'checkmark', onPress: () => op.onEs(n, n.sugerida!) },
+        { texto: 'No', lector: `No, "${n.escrito}" es otra`, onPress: () => op.onElegir(n) },
+      ],
+    })),
+    ...(sin.length ? [{
+      clave: 'n-sin-malla',
+      motivo: `No ${sin.length === 1 ? 'está' : 'están'} en la malla: ${sin.map((n) => n.escrito).join('; ')}. ¿${sin.length === 1 ? 'Es optativa' : 'Son optativas'}?`,
+      acciones: [
+        { texto: 'Sí, dejarlas', icono: 'checkmark' as const, onPress: () => sin.forEach((n) => op.onEs(n, n.escrito)) },
+        { texto: 'Ver de a una', variante: 'fantasma' as const, onPress: () => op.onElegir(sin[0]) },
+      ].map((a) => (sin.length === 1 ? { ...a, texto: a.icono ? 'Sí, dejarla' : 'Elegir otra' } : a)),
+    }] : []),
+  ];
 }
 
+/** Renglones con algo que falta, de a uno por materia: al resolverlo aparece el siguiente. */
 export function itemsDePendientes<D extends { materia: string | null }>(pendientes: RenglonPendiente<D>[], op: { onCompletar: (p: RenglonPendiente<D>) => void; onNoVa: (p: RenglonPendiente<D>) => void }): ItemARevisar[] {
-  return pendientes.map((p) => ({
-    clave: `p-${p.renglon}-${p.texto}`,
-    motivo: `${p.datos.materia ?? p.escrito ?? `Renglón ${p.renglon}`}: ${p.motivos.join(' ')}`,
-    detalle: p.texto,
-    acciones: [
-      { texto: 'Completar', icono: 'create-outline', onPress: () => op.onCompletar(p) },
-      { texto: 'No va', icono: 'close', variante: 'fantasma', onPress: () => op.onNoVa(p) },
-    ],
-  }));
+  const porMateria = new Map<string, RenglonPendiente<D>[]>();
+  for (const p of pendientes) {
+    const nombre = p.datos.materia ?? p.escrito;
+    const k = nombre ? normalizar(nombre) : `renglon-${p.renglon}-${p.texto}`;
+    porMateria.set(k, [...(porMateria.get(k) ?? []), p]);
+  }
+  return [...porMateria.values()].map(([p, ...mas], i) => {
+    const nombre = p.datos.materia ?? p.escrito;
+    const que = p.motivos.join(' ');
+    return {
+      clave: `p-${i}-${p.renglon}`,
+      motivo: `${nombre ?? `Renglón ${p.renglon}`}: ${que[0].toLowerCase()}${que.slice(1)}${mas.length ? ` (y ${mas.length} más de esta materia)` : ''}`,
+      // Con el nombre alcanza; sin él hace falta ver el renglón.
+      detalle: nombre ? undefined : p.texto,
+      acciones: [
+        { texto: 'Completar', lector: nombre ? `Completar ${nombre}` : undefined, icono: 'create-outline', onPress: () => op.onCompletar(p) },
+        { texto: 'No va', icono: 'close', variante: 'fantasma', onPress: () => op.onNoVa(p) },
+      ],
+    };
+  });
 }
 
-/** Lo que no es de una fila sola: choques, materias que no aparecen, renglones que no se usaron. */
-export function ParaMirar({ textos }: { textos: string[] }) {
+/** Lo que no impide publicar, junto y plegado: rarezas, diferencias con el PDF y lo que no aparece. */
+export function Avisos({ items, textos, delPdf, numerados }: { items: ItemARevisar[]; textos: string[]; /** Cuántos son diferencias con el PDF. */ delPdf: number; /** La app puso los números de llamado. */ numerados?: boolean }) {
   const [abierto, setAbierto] = useState(false);
-  if (!textos.length) return null;
+  const n = items.length + textos.length;
+  if (!n) return null;
   return (
-    <Tarjeta estilo={{ paddingVertical: espacio.m }}>
-      <Text style={s.filaTitulo}>Fijate en el PDF</Text>
-      <Text style={[s.filaDetalle, { marginTop: 2 }]}>Puede estar bien, pero conviene mirarlo antes de publicar.</Text>
-      {(abierto ? textos : textos.slice(0, 1)).map((t) => <Text key={t} style={[s.filaDetalle, { color: colores.texto, marginTop: espacio.s }]} numberOfLines={abierto ? undefined : 3}>{t}</Text>)}
-      <Boton texto={abierto ? 'Ver menos' : textos.length > 1 ? `Ver todo (${textos.length})` : 'Ver todo'} icono={abierto ? 'chevron-up' : 'chevron-down'} variante="suave" compacto expandido={abierto} onPress={() => setAbierto((v) => !v)} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+    <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+      <Fila icono="information-circle-outline" titulo={`Avisos (${n})`} detalle={delPdf ? `${delPdf} no ${delPdf === 1 ? 'coincide' : 'coinciden'} con el PDF.` : numerados ? 'Los llamados los numeró la app.' : 'Miralos antes de publicar.'} abierta={abierto} onPress={() => setAbierto((v) => !v)} ultima />
+      {abierto ? (
+        <>
+          <ItemsARevisar items={items} cierra={!textos.length} suave />
+          {textos.map((t, i) => <ItemRevision key={t} motivo={t} ultima={i === textos.length - 1} suave>{null}</ItemRevision>)}
+        </>
+      ) : null}
     </Tarjeta>
   );
 }
 
 /** Elegir la materia de un nombre que no está en la malla. */
-export function HojaMateria({ escrito, materias, onElegir, onCerrar }: { escrito: string | null; materias: string[]; onElegir: (m: string) => void; onCerrar: () => void }) {
+export function HojaMateria({ escrito, materias, onElegir, onNoVa, onCerrar }: { escrito: string | null; materias: string[]; onElegir: (m: string) => void; /** Sacar los renglones con ese nombre. */ onNoVa: () => void; onCerrar: () => void }) {
   const [busca, setBusca] = useState('');
   useEffect(() => { if (escrito) setBusca(''); }, [escrito]);
   const opciones = useMemo(() => {
@@ -301,6 +334,8 @@ export function HojaMateria({ escrito, materias, onElegir, onCerrar }: { escrito
         {opciones.slice(0, 30).map((m) => <Chip key={m} texto={m} onPress={() => onElegir(m)} />)}
         {!opciones.length && <Text style={s.filaDetalle}>No hay materias con ese nombre en la carrera.</Text>}
       </View>
+      <Boton texto={`Dejar "${escrito ?? ''}"`} variante="secundario" compacto onPress={() => escrito && onElegir(escrito)} estilo={{ alignSelf: 'flex-start', maxWidth: '100%', marginBottom: espacio.s }} />
+      <Boton texto="No cargarla" icono="close" variante="fantasma" compacto onPress={onNoVa} estilo={{ alignSelf: 'flex-start' }} />
     </Hoja>
   );
 }
