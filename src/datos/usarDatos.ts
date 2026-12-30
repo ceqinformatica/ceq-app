@@ -70,7 +70,7 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     // Primero lo guardado, para no esperar a la red. Se vuelve a leer mientras la pantalla no
     // tenga datos: si dos cargas empiezan juntas, la segunda no se queda sin lo guardado (B-15).
     if (k && claveDeDatos.current !== k) {
-      const g = (await leerCache<T>(k)) ?? (await opciones?.respaldo?.().catch(() => null));
+      const g = leerCacheYa<T>(k) ?? (await leerCache<T>(k)) ?? (await opciones?.respaldo?.().catch(() => null));
       if (g && id === ultimo.current) {
         desdeCache.current = true;
         claveDeDatos.current = k;
@@ -135,6 +135,26 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
     claveDeDatos.current = claveRef.current;
     setDatos(v);
   }, []);
+
+  // Las pestañas se arman antes de abrirlas: mientras esperan, toman lo guardado para no llegar vacías.
+  // Solo lee del celular (lo nuevo se pide al enfocar, como siempre) y no pisa una carga que ya empezó.
+  useEffect(() => {
+    if (!clave) return;
+    let vivo = true;
+    const libre = () => vivo && ultimo.current === 0 && claveDeDatos.current === null;
+    const t = setTimeout(() => {
+      if (!libre()) return;
+      leerCache<T>(clave).then((g) => {
+        if (!g || !libre()) return;
+        desdeCache.current = true;
+        claveDeDatos.current = clave;
+        guardadoEl.current = g.guardado;
+        setDatos(g.valor);
+        setCargando(false);
+      }, () => undefined);
+    }, 0);
+    return () => { vivo = false; clearTimeout(t); };
+  }, [clave]);
 
   // Mientras se muestra lo guardado por falta de red, se vuelve a probar solo cada tanto
   // (con la pantalla enfocada y la app abierta): al volver la conexión se actualiza sin tocar nada.
