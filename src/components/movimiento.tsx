@@ -92,7 +92,8 @@ export function useParte() {
       // La altura en la pantalla y no dentro de su fila, para que dos tarjetas juntas vayan juntas.
       onLayout: (e: LayoutChangeEvent) => {
         const piso = suelo?.current;
-        const esta = e.currentTarget as unknown as ComponentRef<typeof View>;
+        // En la web el evento no trae `currentTarget`: la vista viene adentro.
+        const esta = (e.currentTarget ?? (e.nativeEvent as unknown as { target?: unknown }).target) as unknown as ComponentRef<typeof View>;
         if (piso) esta.measureLayout(piso, (_x: number, y: number) => turno.setValue(turnoDeParte(y)));
         else turno.setValue(turnoDeParte(e.nativeEvent.layout.y));
       },

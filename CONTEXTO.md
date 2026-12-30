@@ -23,7 +23,7 @@ Portal FCQ es la app del Centro de Estudiantes de Química (CEQ) de la Facultad 
 
 - **Para quién:** estudiantes de grado de la FCQ (14 planes de estudio, planes 2018 y 2026) y el CEQ como administrador.
 - **Qué resuelve:** seguir la carrera (malla con correlativas, progreso), calcular la **firma** de cada materia (habilitación a final) según el reglamento, registrar finales, agenda y horario, carnet de socio digital con QR, y los servicios del CEQ (avisos, encuestas, sugerencias, guía de trámites, calendario académico).
-- **Plataforma:** solo Android (APK repartido por EAS, Play Store y tiendas Samsung y Huawei). La web publicada (GitHub Pages) es solo el editor del administrador original con vista previa (`/admin/editor`; la vista previa es la misma app en modo demo bajo `/vista/`, sin datos reales): guarda la sesión en `localStorage` sin cifrar, así que en la web real no se abre nada de la app de estudiantes.
+- **Plataforma:** Android (APK repartido por EAS, Play Store y tiendas Samsung y Huawei) y, para iPhone, una versión web que se arma aparte (ver "Versión web para estudiantes"). La web de GitHub Pages es otra cosa: solo el editor del administrador original con vista previa (`/admin/editor`; la vista previa es la misma app en modo demo bajo `/vista/`, sin datos reales): guarda la sesión en `localStorage` sin cifrar, así que en la web real no se abre nada de la app de estudiantes.
 - **Proyecto independiente:** no se conecta con los sistemas de reservas ni de guardias del CEQ.
 - **Idioma:** toda la interfaz, los comentarios y los mensajes de error están en español rioplatense.
 
@@ -176,6 +176,7 @@ La app es Expo (React Native) con TypeScript estricto y un único proyecto de Su
 
 - `verificar.yml`: tipos, lint y pruebas de la app; después arma la base desde cero en un Postgres temporal, aplica las migraciones (las que repite, dos veces) y corre `politicas.sql`.
 - `compilar-apk.yml`: compila el APK con EAS en cada cambio de `main` o a mano. La versión visible y el nombre del archivo llevan el número de corrida (0.1.286, `ceq-preview-0.1.286.apk`); el `versionCode` lo sube EAS aparte.
+- `publicar-web-estudiantes.yml`: arma y publica la versión web para estudiantes. Solo a mano.
 - `mantener-supabase-activo.yml`: una consulta cada 3 días para que el plan gratis no pause el proyecto.
 - `.gemini/`: configuración de Gemini Code Assist para revisar PRs en español.
 
@@ -284,7 +285,7 @@ Nada de esta lista es un error de uso: son decisiones de Josie o del CEQ, ya rev
 | --- | --- |
 | Las claves que aparecen en el repo (clave publicable de Supabase, `google-services.json`, client\_id de Google) son públicas por diseño | Hasta `c250aae` no hay `service_role` ni claves privadas en ningún commit; cualquier clave o secreto nuevo se reporta siempre |
 | Migraciones aplicadas a mano desde el SQL Editor, un solo proyecto de Supabase (producción) | Forma de trabajo elegida; el riesgo de re-correr una vieja lo cubre la guarda |
-| App solo para Android; la web es solo el editor del administrador original | `README.md` |
+| La app instalada es solo para Android. En el iPhone se usa la versión web para estudiantes, que va en una dirección propia; la web de GitHub Pages es solo el editor del administrador original | Pedido de Josie (30/12), para no pagar la cuenta de Apple |
 | La huella acepta también el patrón o PIN del celular | Comportamiento normal de Android (N-B1) |
 | Recuperar el PIN por correo no protege de quien tiene el celular desbloqueado con el correo abierto | Límite conocido (PR #75), sin arreglo desde la app |
 | El panel se oculta en la interfaz, pero se protege en el servidor | RLS, `es_admin()` y `proteger_rol` |
@@ -383,3 +384,15 @@ Para correr todo: `npm ci`, `npm run typecheck`, `npm run lint`, `npm test`, `np
 - Topes por persona y por día, total diario y apagado se editan en el panel (`asistente_ajustes`). No se guarda el texto de las preguntas, solo la cuenta (`asistente_consultas`), salvo lo que la persona decide reportar.
 - Reportar una respuesta (lo pide Google Play a las apps con IA): "Reportar" debajo de cada respuesta redactada por la IA. Llega como sugerencia con la categoría "Reporte de Curie" (`src/lib/reporte-curie.ts`), sin tablas nuevas; el CEQ la lee y la responde en Panel > Sugerencias. La hoja muestra lo que se envía. Si la respuesta usó las materias o las notas de la persona, su texto no se manda.
 - El documento inicial es un resumen del CEQ de los artículos 3, 31, 32, 35, 38, 40 a 46, 57 y 58 (los confirmados contra el PDF), no el texto completo: el CEQ debe pegar el reglamento completo y las resoluciones en el panel.
+
+## Versión web para estudiantes (30/12/2026)
+
+La misma app en el navegador, con la cuenta de cada uno, pensada para usarla en el iPhone y agregarla a la pantalla de inicio. Se arma con `npm run web:estudiantes` (`EXPO_PUBLIC_WEB=estudiantes`; en el código, `WEB_ESTUDIANTES`). Sin esa variable, la web es el editor de siempre.
+
+- **Dirección propia:** lo que guarda un navegador se comparte entre las páginas de un mismo origen. Junto al editor, la sesión de un estudiante y la del administrador quedaban en el mismo lugar.
+- **Dónde queda la sesión** (`src/lib/almacen-web.ts`): en el iPhone, en el navegador, como en la app. En una computadora, en la pestaña: se borra al cerrarla, salvo que se tilde "Mantener la sesión abierta". Los datos de la persona pasan todos por `almacenPersonal`; AsyncStorage directo queda solo para marcas sin datos (lo controla `web-estudiantes.test.ts`).
+- **Cerrar sesión** borra todo lo de la persona de ese navegador, también el PIN de esa cuenta. Desde la pantalla de bloqueo el PIN se conserva: si no, alcanzaba con salir y volver a entrar para sacárselo. Cierra solo ese navegador, no el celular.
+- **El PIN en la web** frena a quien agarra el teléfono desbloqueado, nada más: la sesión no está cifrada con él. En una computadora no se ofrece, porque las herramientas del navegador la muestran igual.
+- **Enlaces del correo:** solo sirven en el navegador que los pidió. En el iPhone fallan seguido (Gmail tiene su navegador, y la app de la pantalla de inicio no comparte nada con Safari), así que la página muestra un código para copiar y pegar donde se pidió (`EnlaceDelCorreo.tsx`). Es el mismo dato del enlace: solo no abre nada.
+- **Qué no tiene:** avisos, huella, widget, leer el QR de un carnet con la cámara y el panel. Donde la app los ofrece, la web lo dice o no los muestra. Los avisos en iPhone son posibles solo para quien la agregó a la pantalla de inicio, y necesitan un sistema de envío distinto del que usa Android: sin hacer.
+- **Safari:** abrir una página o compartir solo funciona pegado a un toque. Si pasó mucho entre el toque y el enlace, `UltimoToque.tsx` pide uno más. Lo guardado por una página que no está en la pantalla de inicio se borra a los 7 días sin abrirla: hay que volver a entrar.
