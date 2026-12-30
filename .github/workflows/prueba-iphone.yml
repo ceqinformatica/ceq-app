@@ -58,7 +58,8 @@ jobs:
           curl -s -o /dev/null http://localhost:8081/
           D=$(xcrun simctl list devices available | sed -n 's/.*iPhone 17 (\([0-9A-F-]*\)).*/\1/p' | head -1)
           xcrun simctl boot $D; xcrun simctl bootstatus $D -b > /dev/null; xcrun simctl status_bar $D override --time 9:41 --batteryState charged --batteryLevel 100
-          xcodebuild test -quiet -project prueba/ios/Inicio.xcodeproj -scheme Inicio -destination "id=$D" -derivedDataPath /tmp/dd 2>&1 | grep -vE 'note:|warning:' | tail -40 || true
+          xcodebuild test -quiet -project prueba/ios/Inicio.xcodeproj -scheme Inicio -destination "id=$D" -derivedDataPath /tmp/dd -resultBundlePath /tmp/r.xcresult 2>&1 | grep -vE 'note:|warning:' | tail -40 || true
+          xcrun xcresulttool get test-results tests --path /tmp/r.xcresult | grep -E '"name"' | cut -c1-400 || true
           mv /tmp/fotos-inicio fotos-inicio; ls fotos-inicio; cat fotos-inicio/notas.txt || true
       - name: Guardar las fotos
         if: always()

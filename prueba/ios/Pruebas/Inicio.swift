@@ -32,7 +32,7 @@ final class Inicio: XCTestCase {
     XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!)
     _ = safari.wait(for: .runningForeground, timeout: 30)
     if !safari.webViews.buttons["Saltar el recorrido"].waitForExistence(timeout: 90) { XCUIDevice.shared.system.open(URL(string: "http://localhost:8081/")!); _ = safari.webViews.buttons["Saltar el recorrido"].waitForExistence(timeout: 60) }
-    sleep(2); foto("safari-recorrido"); saltar(safari); foto("safari")
+    sleep(2); foto("safari-recorrido"); primero(safari, ["Close"], 2)?.tap(); sleep(1); saltar(safari); foto("safari")
     primero(safari, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("safari-curie")
     if safari.webViews.textViews.firstMatch.waitForExistence(timeout: 4) { safari.webViews.textViews.firstMatch.tap(); sleep(3); foto("safari-teclado"); safari.webViews.textViews.firstMatch.typeText("Hola"); sleep(1); foto("safari-escribiendo"); primero(safari, ["Done", "Listo"], 5)?.tap(); sleep(3); foto("safari-sin-teclado") }
     primero(safari, ["Volver", "Atrás"], 4)?.tap(); sleep(2); foto("safari-volver")
@@ -45,10 +45,12 @@ final class Inicio: XCTestCase {
     if agregar == nil { try safari.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol-agregar.txt", atomically: true, encoding: .utf8) }
     agregar?.tap(); sleep(6)
     XCUIDevice.shared.press(.home); sleep(2); foto("pantalla-de-inicio")
-    let icono = inicio.icons["Portal FCQ"]
-    if !icono.exists { inicio.swipeLeft(); sleep(1); foto("pantalla-de-inicio-2") }
-    if !icono.exists { try safari.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol.txt", atomically: true, encoding: .utf8); XCTFail("no quedó el ícono"); return }
-    icono.tap(); usleep(700_000); foto("abriendo"); sleep(12)
+    let icono = inicio.icons.matching(NSPredicate(format: "label BEGINSWITH 'Portal FCQ'")).firstMatch
+    anotar("ícono: existe \(icono.exists) cuántos \(inicio.icons.matching(NSPredicate(format: "label BEGINSWITH 'Portal FCQ'")).count)")
+    for _ in 0..<3 where !(icono.exists && icono.isHittable) { inicio.swipeLeft(); sleep(2); foto("pantalla-de-inicio-2") }
+    guard icono.exists, icono.isHittable else { try inicio.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol.txt", atomically: true, encoding: .utf8); XCTFail("no quedó el ícono"); return }
+    anotar("marco del ícono \(icono.frame)")
+    icono.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); usleep(700_000); foto("abriendo"); sleep(12); foto("abierta")
     let web = XCUIApplication(bundleIdentifier: "com.apple.webapp")
     let app = web.exists ? web : inicio
     _ = app.webViews.buttons["Saltar el recorrido"].waitForExistence(timeout: 40); saltar(app); foto("app-inicio")
