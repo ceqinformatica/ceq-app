@@ -389,6 +389,9 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
   // Filas cuya materia confirmó el código, y filas sin materia reconocida con su código (para completarlas al final).
   const confirmadas = new Map<FilaFinal, string>();
   const dudosas = new Map<FilaFinal, { codigo: string; nombre: string }>();
+  // Planilla de la FCQ: el llamado de cada fila está en la columna "Per.".
+  const hayPer = texto.split('\n').some((r) => /\bper\b.*\bfecha\b/.test(normalizar(r)));
+  const leidos = new Map<string, number>(); // renglón → llamado leído en "Per."
 
   const agregar = (p: Patron | null, fechas: FechaEncontrada[], horas: { hora: string; pos: number }[], aula: string | null, origen: string, plan: number | null = null) => {
     fechas.forEach((f, i) => {
@@ -485,6 +488,8 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
       const leido = plan != null ? nombreEntreCodigoYPlan(crudo) : null;
       if (leido) p = { nombre: leido, clave: clave(leido), palabras: clave(leido).split(' ') };
     }
+    const per = hayPer && fechas.length === 1 ? periodoDeFila(n, fechas[0].pos) : null;
+    if (per) leidos.set(crudo, per);
     // Si hay tabla de columnas y el renglón trae más fechas que columnas, se ignoran las de más.
     const antes = filas.length;
     agregar(p, columnas ? fechas.slice(0, Math.max(columnas, 1)) : fechas, horas, aula, crudo, plan);
@@ -531,8 +536,8 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
   const todas = opciones.escaneo && opciones.fichas?.length ? completarHuerfanas(filas) : filas;
   // Una fila sin plan propio (por ejemplo una deducida) se filtra por los planes de su mesa.
   let elegidas = quiero == null ? todas : todas.filter((f) => (f.plan != null ? quiero.includes(f.plan) : !f.planes?.length || f.planes.some((p) => quiero.includes(p))));
-  // Sin "1er llamado" en el documento (una fila por mesa): el llamado sale del orden de las fechas de cada materia.
-  if (!vioLlamados && !columnas) elegidas = numerarLlamados(elegidas);
+  // Sin "1er llamado" en el documento (una fila por mesa): el llamado es el de la columna "Per." y, si no se lee, sale del orden de las fechas de cada materia.
+  if (!vioLlamados && !columnas) elegidas = conLlamadosLeidos(numerarLlamados(elegidas), leidos, primerPeriodo(texto));
   // Sin duplicados (misma materia, llamado y fecha): si viene de dos planes, queda una fila con los dos.
   const vistas = new Map<string, FilaFinal>();
   const unicas = elegidas.filter((f) => {
@@ -690,6 +695,53 @@ export function numerarLlamados(filas: FilaFinal[]): FilaFinal[] {
     }
   }
   return filas.map((f) => (f.materia ? { ...f, llamado: llamadoDe.get(`${clave(f.materia)}|${f.fecha}`) ?? f.llamado } : f));
+}
+
+/**
+ * El número de la columna "Per." de una fila de la planilla: el que está justo antes de la fecha.
+ * Tiene que venir después del tipo de asignatura: si el OCR perdió las columnas del medio, ese número es el nivel.
+ */
+function periodoDeFila(n: string, posFecha: number): number | null {
+  const antes = n.slice(0, posFecha);
+  const m = /\s([1-5])\s*$/.exec(antes);
+  if (!m) return null;
+  const plan = /20(?:0[5-9]|[1-3]\d)/.exec(antes);
+  const medio = antes.slice(plan ? plan.index + 4 : 0, m.index);
+  return /\b(?:semestre|opuesto|plan|optativas?)\b/.test(medio) ? Number(m[1]) : null;
+}
+
+/** "Horario de Exámenes Finales del 2º y 3º Período", al pie de cada hoja: el primer llamado que trae la planilla. */
+function primerPeriodo(texto: string): number | null {
+  const m = /finales del? ([1-5])[^a-z\d]{0,3}[o0]?\s*(?:y|al?|,)\s*[1-5].{0,6}per[il]odo/.exec(normalizar(texto));
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Pone el llamado que dice la planilla. Hace falta porque a veces trae solo el
+ * 2.º y el 3.º: contando fechas quedarían como 1.º y 2.º. Donde el OCR perdió
+ * el número, sale de las filas de esos mismos días o de la misma materia.
+ */
+function conLlamadosLeidos(filas: FilaFinal[], leidos: Map<string, number>, primero: number | null): FilaFinal[] {
+  const leido = (f: FilaFinal) => leidos.get(f.origen);
+  const con = filas.filter((f) => leido(f) != null);
+  const dia = (f: FilaFinal) => Date.parse(`${f.fecha}T12:00:00Z`) / 86400000;
+  // Lo que hay que sumarle a la cuenta por fechas: la diferencia que más se repite en las filas con número.
+  const corrido = (l: FilaFinal[]) => {
+    const veces = new Map<number, number>();
+    for (const f of l) if (f.materia) veces.set(leido(f)! - f.llamado, (veces.get(leido(f)! - f.llamado) ?? 0) + 1);
+    return [...veces].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  };
+  const general = primero != null ? primero - 1 : corrido(con) ?? 0;
+  return filas.map((f) => {
+    const propio = leido(f);
+    if (propio != null) return { ...f, llamado: propio };
+    const cerca = con.map((x) => ({ n: leido(x)!, d: Math.abs(dia(x) - dia(f)) })).filter((x) => x.d <= 2);
+    const masCerca = Math.min(...cerca.map((x) => x.d));
+    const dicen = new Set(cerca.filter((x) => x.d === masCerca).map((x) => x.n));
+    if (dicen.size === 1) return { ...f, llamado: [...dicen][0] };
+    const suma = (f.materia ? corrido(con.filter((x) => x.materia === f.materia)) : null) ?? general;
+    return { ...f, llamado: Math.min(Math.max(f.llamado + suma, 1), 5) };
+  });
 }
 
 /** Materia que nombra el código de la fila, si su nombre se parece a lo que leyó el OCR. */

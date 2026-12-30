@@ -184,3 +184,60 @@ test('dos materias con una fecha compartida: el renglón queda para revisar', ()
   const r = leerHorarioFinales('Química General y Matemática I 01/12/2026', ['Química General', 'Matemática I'], REF);
   assert.equal(r.sinUsar.length, 1);
 });
+
+/* ── La columna "Per." de la planilla de la FCQ ── */
+
+const MALLA_IQ = ['Química General', 'Cálculo I', 'Geometría Analítica', 'Álgebra Lineal'];
+const ENCABEZADO = 'HORARIO DE EXÁMENES FINALES SEGUNDO SEMESTRE 2026 - CARRERA INGENIERÍA QUÍMICA\nCod.   Asignatura   Carr./Plan   Niv.   Área   Tipo de Asignatura   Dpto.   Per.   Fecha   Hora   Pte. de Mesa';
+const planilla = (filas: string[], pie = '') => [ENCABEZADO, ...filas, pie].join('\n');
+const soloLlamados = (texto: string, materias = MALLA_IQ) => leerHorarioFinales(texto, materias, new Date(2026, 11, 30)).filas.map((f) => `${f.materia} ${f.llamado} ${f.fecha.slice(5)}`);
+
+test('planilla con solo el 2.º y el 3.er llamado: vale lo que dice la columna "Per."', () => {
+  assert.deepEqual(soloLlamados(planilla([
+    'IQ001   Química General   IQ2018   1   IQ   SEMESTRE OPUESTO   Q   2   02-feb   13:00   ANA PEREZ',
+    'IQ-01   Cálculo I   IQ2026   1   IQ   SEMESTRE OPUESTO   CE   2   29-ene   14:00   ANA PEREZ',
+    'IQ001   Química General   IQ2018   1   IQ   SEMESTRE OPUESTO   Q   3   16-feb   09:00   ANA PEREZ',
+    'IQ-01   Cálculo I   IQ2026   1   IQ   SEMESTRE OPUESTO   CE   3   12-feb   14:00   ANA PEREZ',
+  ])), ['Química General 2 02-02', 'Cálculo I 2 01-29', 'Química General 3 02-16', 'Cálculo I 3 02-12']);
+});
+
+test('planilla con los tres llamados y la fecha completa (la de la filial)', () => {
+  assert.deepEqual(soloLlamados(planilla([
+    'TA-05   Álgebra Lineal   CTA2026   2   CTA   PLAN 2026   CE   1   4/12/2026   13:00   ANA PEREZ',
+    'TA-05   Álgebra Lineal   CTA2026   2   CTA   PLAN 2026   CE   2   18/12/2026   13:00   ANA PEREZ',
+    'TA-05   Álgebra Lineal   CTA2026   2   CTA   PLAN 2026   CE   3   12/2/2027   13:00   ANA PEREZ',
+  ])), ['Álgebra Lineal 1 12-04', 'Álgebra Lineal 2 12-18', 'Álgebra Lineal 3 02-12']);
+});
+
+test('donde el OCR perdió el número: sale de los mismos días, de la misma materia o del resto', () => {
+  assert.deepEqual(soloLlamados(planilla([
+    'IQ001   Química General   IQ2018   1   IQ   SEMESTRE OPUESTO   Q   2   02-feb   13:00',
+    'IQ002   Geometría Analítica   IQ2018   1   IQ   SEMESTRE OPUESTO   02-feb   08:00',
+    'IQ001   Química General   IQ2018   1   IQ   SEMESTRE OPUESTO   18-feb   09:00',
+    'IQ006   Álgebra Lineal   IQ2018   2   IQ   PLAN 2018   27-ene   08:00',
+    'IQ006   Álgebra Lineal   IQ2018   2   IQ   PLAN 2018   10-feb   08:00',
+  ])), ['Química General 2 02-02', 'Geometría Analítica 2 02-02', 'Química General 3 02-18', 'Álgebra Lineal 2 01-27', 'Álgebra Lineal 3 02-10']);
+});
+
+test('sin ningún número leído, alcanza con el pie de la hoja; y el nivel nunca pasa por llamado', () => {
+  const filas = [
+    'IQ001   Química General   IQ2018   3   02-feb   13:00',
+    'IQ001   Química General   IQ2018   3   16-feb   09:00',
+    'IQ003   Cálculo I   IQ2018   1   16-feb   14:00',
+    'IQ003   Cálculo I   IQ2018   1   01-feb   14:00',
+  ];
+  assert.deepEqual(soloLlamados(planilla(filas, 'Horario de Exámenes Finales del 2º y 3º Período - Segundo Semestre   INGENIERÍA QUÍMICA   Página 1 de 7')), ['Química General 2 02-02', 'Química General 3 02-16', 'Cálculo I 3 02-16', 'Cálculo I 2 02-01']);
+  // Sin el pie no hay de dónde sacarlo: sigue contando desde el primero.
+  assert.deepEqual(soloLlamados(planilla(filas)), ['Química General 1 02-02', 'Química General 2 02-16', 'Cálculo I 2 02-16', 'Cálculo I 1 02-01']);
+});
+
+test('la planilla real de Ingeniería Química (2.º y 3.er llamado): cada fila con su llamado', () => {
+  const real = readFileSync(new URL('./fixtures/formato-finales-iq-real.txt', import.meta.url), 'utf8').split('\n').slice(4).filter((l) => l.includes('|')).map((l) => l.replace(/^Optativa \d: /, '').split('|').map((c) => c.trim())); // el lector guarda la optativa por su nombre
+  const MES: Record<string, string> = { '01': 'ene', '02': 'feb' };
+  const materias = [...new Set(real.map((c) => c[0]))];
+  const texto = (conNumero: (i: number) => boolean) => planilla(real.map(([m, ll, f, h, , plan, op], i) => `IQ0${10 + (i % 80)}   ${m}   IQ${plan.slice(0, 4)}   1   IQ   ${op === 'sí' ? 'SEMESTRE OPUESTO' : `PLAN ${plan.slice(0, 4)}`}   CE   ${conNumero(i) ? `${ll}   ` : ''}${f.slice(0, 2)}-${MES[f.slice(3, 5)]}   ${h}`));
+  const esperado = new Set(real.map(([m, ll, f]) => `${m} ${ll} ${f.slice(3, 5)}-${f.slice(0, 2)}`));
+  assert.deepEqual(new Set(soloLlamados(texto(() => true), materias)), esperado);
+  // Con uno de cada tres números perdidos por el OCR.
+  assert.deepEqual(new Set(soloLlamados(texto((i) => i % 3 !== 0), materias)), esperado);
+});
