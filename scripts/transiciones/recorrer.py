@@ -71,7 +71,7 @@ if ir('14-abrir-parciales', r'Fisicoqu.mica I'): foto('parciales'); volver('15-v
 grabar('16-deslizar-pestana', lambda: sh('input swipe 460 600 90 600 450')); time.sleep(1.5)
 tab('17-tab-mas', r'^M.s$')
 if ir('18-abrir-tramites', r'^Tr.mites|Ver todo'): foto('tramites'); volver('19-volver-tramites')
-if ir('20-perfil', r'^Abrir mi perfil$', ultimo=True) and ir('21-tema-oscuro', r'^Oscuro$'): foto('oscuro'); ir('22-tema-claro', r'^Claro$')
+if ir('20-perfil', r'^Abrir mi perfil$', ultimo=True) and ir('21-tema-oscuro', r'^Modo oscuro'): foto('oscuro'); ir('22-tema-claro', r'^Modo oscuro')
 json.dump(datos, open('salida/datos.json', 'w'), indent=1, ensure_ascii=False)
 open('salida/log.txt', 'w').write(sh('logcat -d -s ReactNativeJS AndroidRuntime'))
 print(open('salida/log.txt').read()[-1500:])
