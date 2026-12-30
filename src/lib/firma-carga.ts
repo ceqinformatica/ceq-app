@@ -184,6 +184,10 @@ export function leerPorcentajeAsistencia(t: string): number | null | 'invalido' 
   return Number.isFinite(n) && n >= 0 && n <= 100 ? n : 'invalido';
 }
 
+/** A cuántas clases faltó, si las contó a mano. null con la casilla, un porcentaje o sin cargar: no se sabe. */
+export const faltasContadas = (a: AsistenciaFila | null | undefined): number | null =>
+  a && esAsistenciaContada(a) ? Math.max(0, a.clases_dictadas - a.clases_asistidas) : null;
+
 /** Asistencia contada a mano (clases dictadas y asistidas), no con la casilla ni como porcentaje. */
 export function esAsistenciaContada(a: AsistenciaFila | null | undefined): boolean {
   return origenDe(a) === 'contada';

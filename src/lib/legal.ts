@@ -84,8 +84,8 @@ const CEQ_COMPLETO =
 
 export const PRIVACIDAD: DocumentoLegal = {
   titulo: 'Política de privacidad',
-  version: '1.6',
-  actualizado: '25 de diciembre de 2026',
+  version: '1.7',
+  actualizado: '30 de diciembre de 2026',
   revisado: false,
   intro:
     `La presente Política de Privacidad (en adelante, la «Política») informa de qué manera el ${CEQ_COMPLETO} trata los datos personales de quienes utilizan Portal FCQ (en adelante, la «App»), su aplicación para ayudar a los estudiantes a organizar su vida académica: malla de la carrera, cálculo de firma, notas, horario, calendario, carnet de socio y comunicados del CEQ. Los términos con mayúscula inicial tienen el significado que les asignan los Términos y Condiciones.`,
@@ -110,7 +110,7 @@ export const PRIVACIDAD: DocumentoLegal = {
           tipo: 'incisos',
           items: [
             { titulo: 'Datos de inicio de sesión', texto: 'al iniciar sesión con correo electrónico, con Google o con Microsoft (si está habilitado), el nombre, el correo electrónico y la foto de perfil. La App no accede a Gmail, Drive, Outlook ni a ningún otro dato de esas cuentas.' },
-            { titulo: 'Datos que carga el Usuario', texto: 'cédula, carrera y plan, año de ingreso, materias aprobadas y sus notas, evaluaciones, asistencia, horario, eventos y recordatorios.' },
+            { titulo: 'Datos que carga el Usuario', texto: 'cédula, carrera y plan, año de ingreso, materias aprobadas y sus notas, evaluaciones, asistencia, horario, eventos y recordatorios, el día en que marca cada entrega como hecha, y los enlaces y notas que guarde en sus materias. El Usuario no debe guardar en ellos contraseñas ni datos personales de otras personas.' },
             { titulo: 'Datos de socio', texto: 'si el Usuario es socio del CEQ, los datos de su carnet (nombre, cédula, número de socio, vigencia y foto), la fecha de pago y la observación que, en su caso, anote el CEQ, así como el registro de cada verificación de su carnet.' },
             { titulo: 'Solicitud de carnet', texto: 'si el Usuario solicita su carnet desde la App, el nombre, la cédula, la vigencia y la foto del carnet físico que envía para su revisión por el CEQ. La foto se conserva hasta que el Usuario elimine su cuenta.' },
             { titulo: 'Extracto de notas', texto: 'si el Usuario importa su extracto de notas, el archivo se lee una sola vez en su celular para cargar sus materias y no se guarda.' },
@@ -131,7 +131,7 @@ export const PRIVACIDAD: DocumentoLegal = {
     {
       titulo: 'Destinatarios y acceso',
       bloques: [
-        { tipo: 'apartado', texto: 'Los datos académicos del Usuario (notas, evaluaciones, asistencia, horario y agenda) solo son visibles para el propio Usuario, salvo el resumen de carrera, plan y materias que se envía al asistente Curie cuando el Usuario le pregunta por su situación académica (ver el apartado de inteligencia artificial).' },
+        { tipo: 'apartado', texto: 'Los datos académicos del Usuario (notas, evaluaciones, asistencia, horario, agenda, y los enlaces y notas que guarde en sus materias) solo son visibles para el propio Usuario, salvo el resumen de carrera, plan y materias que se envía al asistente Curie cuando el Usuario le pregunta por su situación académica (ver el apartado de inteligencia artificial). Los enlaces y notas que guarde en sus materias no se envían al asistente.' },
         { tipo: 'apartado', texto: 'Las personas que administran la App en el CEQ pueden ver, para dar soporte, el nombre, el correo electrónico, la foto de perfil, la cédula, la carrera, el plan, el año de ingreso, el rol en la App, la fecha de registro y el último ingreso del Usuario, y si su carnet está vigente. Pueden corregir su perfil y cambiarle el rol. No ven sus notas.' },
         { tipo: 'apartado', texto: 'Si el Usuario es socio, quienes administran la App también ven sus datos de socio, la foto de su carnet y el registro de sus verificaciones, y revisan las solicitudes de carnet con su foto.' },
         { tipo: 'apartado', texto: 'El CEQ habilita cuentas de validación de carnets a personas del CEQ y también a comercios. Quienes validan pueden escanear el código QR del carnet o buscar al socio por número de socio o por cédula, y ven su nombre, número de socio, cédula, carrera, vigencia y foto, y si tiene cuenta en la App. Cada consulta queda registrada, y las búsquedas manuales tienen un límite por hora.' },
@@ -163,7 +163,7 @@ export const PRIVACIDAD: DocumentoLegal = {
       bloques: [
         { tipo: 'apartado', texto: 'El Usuario puede eliminar su cuenta en cualquier momento desde la App, con los siguientes pasos:' },
         { tipo: 'pasos', items: ['Ingresar a Perfil.', 'Desplazarse hasta el final.', 'Tocar «Eliminar mi cuenta».'] },
-        { tipo: 'apartado', texto: 'Al eliminar la cuenta se borran de la App, en forma definitiva para el Usuario, el perfil, las materias, notas, evaluaciones, finales, horario, agenda y recordatorios del Usuario, y los celulares registrados para notificaciones.' },
+        { tipo: 'apartado', texto: 'Al eliminar la cuenta se borran de la App, en forma definitiva para el Usuario, el perfil, las materias, notas, evaluaciones, finales, horario, agenda y recordatorios del Usuario, los enlaces y notas que guardó en sus materias, y los celulares registrados para notificaciones.' },
         { tipo: 'apartado', texto: 'Antes de eliminar la cuenta, la App borra desde el celular del Usuario las fotos de carnet que haya subido. Si ese borrado falla (por ejemplo, por falta de conexión), la cuenta no se elimina y la App lo informa; en tal caso, el Usuario puede intentarlo de nuevo o solicitar la eliminación por correo electrónico.' },
         { tipo: 'apartado', texto: 'El registro de los últimos envíos de notificaciones conserva una copia del identificador del celular por un plazo máximo de dos (2) días, vencido el cual se borra automáticamente.' },
         { tipo: 'apartado', texto: 'Se conservan las sugerencias y los reportes enviados, con su texto, ya sin vinculación con la cuenta, y los votos, sin vinculación con ninguna persona.' },

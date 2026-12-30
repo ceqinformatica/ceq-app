@@ -25,6 +25,18 @@ exception
   when others then null;
 end $$;
 
+-- Igual, pero el error tiene que decir eso y no otra cosa.
+create or replace function pg_temp.debe_fallar_con(nombre text, consulta text, parte text) returns void language plpgsql as $$
+declare m text;
+begin
+  begin
+    execute consulta;
+  exception when others then m := sqlerrm;
+  end;
+  if m is null then raise exception 'FALLÓ: % (se esperaba un error y no lo hubo)', nombre; end if;
+  if position(parte in m) = 0 then raise exception 'FALLÓ: % (se esperaba "%" y dio: %)', nombre, parte, m; end if;
+end $$;
+
 create or replace function pg_temp.debe_ser(nombre text, obtenido bigint, esperado bigint) returns void language plpgsql as $$
 begin
   if obtenido is distinct from esperado then
@@ -281,6 +293,9 @@ alter table public.avisos enable trigger avisos_notificar;
 -- para que lo que sigue pruebe la versión que corre en producción.
 \ir ../migrations/20261213010000_recordatorios_y_limites.sql
 \ir ../migrations/20261214010000_avisos_y_celulares.sql
+-- La anterior vuelve a dejar deshacer_recursada como era: esta la pone al día.
+\ir ../migrations/20261231010000_recursar_teoria_y_practica.sql
+\ir ../migrations/20261231030000_entregas_con_tilde.sql
 update public.avisos set titulo = 'Aviso viejo (corregido)' where id = '60000000-0000-0000-0000-0000000000ff';
 select pg_temp.debe_ser('editar un aviso viejo no lo notifica',
   (select count(*) from public.notificaciones where aviso_id = '60000000-0000-0000-0000-0000000000ff' and estado = 'pendiente'), 0);
@@ -701,6 +716,57 @@ reset role;
 select pg_temp.debe_fallar('sin sesión no se recursa',
   $$set local role anon; select public.recursar_materia('30000000-0000-0000-0000-000000000002')$$);
 
+-- Con 3 aplazos se cursa de nuevo teoría y práctica (Art. 62): también se va el laboratorio, y Deshacer lo devuelve.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into public.asistencias (materia_id, componente, clases_dictadas, clases_asistidas) values ('30000000-0000-0000-0000-000000000002', 'laboratorio', 5, 5);
+select public.recursar_materia('30000000-0000-0000-0000-000000000002', true);
+select pg_temp.debe_ser('recursar teoría y práctica no deja ninguna nota ni asistencia',
+  (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002')
+  + (select count(*) from public.asistencias where materia_id = '30000000-0000-0000-0000-000000000002'), 0);
+-- El laboratorio nuevo es un dato de la cursada nueva: no se deshace encima.
+insert into public.evaluaciones (materia_id, nombre, componente, ponderacion, porcentaje) values ('30000000-0000-0000-0000-000000000002', 'Lab nuevo', 'laboratorio', 1, 90);
+select pg_temp.debe_fallar('no se deshace con un laboratorio nuevo', $$select public.deshacer_recursada('30000000-0000-0000-0000-000000000002')$$);
+delete from public.evaluaciones where nombre = 'Lab nuevo';
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('deshacer devuelve parciales y laboratorio',
+  (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and (nombre, porcentaje) in (('1P', 55), ('2P', 60), ('Lab', 80))), 3);
+select pg_temp.debe_ser('deshacer devuelve las dos asistencias',
+  (select count(*) from public.asistencias where materia_id = '30000000-0000-0000-0000-000000000002' and (componente, clases_asistidas) in (('teoria', 18), ('laboratorio', 5))), 2);
+select pg_temp.debe_ser('deshacer devuelve la firma y los finales',
+  (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'firmada' and promedio_firma = 65)
+  + (select count(*) from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000002' and not cursada_anterior), 4);
+-- La vuelve a cursar y tampoco llega: con parciales nuevos lo puede marcar otra vez, en normal o en opuesto.
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+insert into public.evaluaciones (materia_id, nombre, ponderacion, porcentaje) values ('30000000-0000-0000-0000-000000000002', 'Segunda vuelta', 1, 20);
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('se puede volver a cursar una segunda vez', (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'), 0);
+select pg_temp.debe_fallar('pero no dos veces sin nada nuevo', $$select public.recursar_materia('30000000-0000-0000-0000-000000000002')$$);
+select pg_temp.debe_fallar('ni pasar al opuesto sin nada nuevo', $$select public.cursar_semestre_opuesto('30000000-0000-0000-0000-000000000002')$$);
+insert into public.evaluaciones (materia_id, nombre, ponderacion, porcentaje) values ('30000000-0000-0000-0000-000000000002', 'Tercera vuelta', 1, 20);
+select public.cursar_semestre_opuesto('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('después de recursar puede tomar el opuesto',
+  (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and semestre_opuesto and estado = 'cursando'), 1);
+select pg_temp.debe_ser('y el laboratorio sigue', (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'laboratorio'), 1);
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('deshacer el opuesto devuelve ese parcial', (select count(*) from public.evaluaciones where nombre = 'Tercera vuelta'), 1);
+delete from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.asistencias where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002';
+-- Un final importado y aprobado no pasa a "cuando cursaste antes"; un aplazo importado sí.
+insert into public.examenes_finales (materia_id, nota, fecha, origen, nota_extracto) values ('30000000-0000-0000-0000-000000000002', 4, '2025-12-01', 'extracto', 4), ('30000000-0000-0000-0000-000000000002', 1, '2025-07-01', 'extracto', 1);
+select pg_temp.debe_fallar('un aprobado importado no pasa a una cursada anterior',
+  $$select public.guardar_final('30000000-0000-0000-0000-000000000002', (select id from public.examenes_finales where nota = 4), 1, '{"cursada_anterior":true}'::jsonb)$$);
+select pg_temp.debe_ser('la materia sigue aprobada', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'aprobada'), 4);
+select public.guardar_final('30000000-0000-0000-0000-000000000002', (select id from public.examenes_finales where nota = 1), 1, '{"cursada_anterior":true}'::jsonb);
+select pg_temp.debe_ser('el aplazo sí pasó', (select count(*) from public.examenes_finales where cursada_anterior and nota = 1), 1);
+delete from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002';
+reset role;
+select pg_temp.debe_fallar('sin sesión no se recursa con laboratorio', $$set local role anon; select public.recursar_materia('30000000-0000-0000-0000-000000000002', true)$$);
+select pg_temp.debe_ser('el resumen de Curie nombra el Art. 62 una sola vez',
+  (select count(*) from regexp_matches((select string_agg(texto, '') from public.asistente_documentos), 'pierde el semestre opuesto', 'g')), 1);
+
 -- Recordatorios antes de clase ----------------------------------------
 -- Horas de Paraguay: lunes 23/11/2026.
 create or replace function pg_temp.py(t text) returns timestamptz language sql as $$
@@ -1027,6 +1093,34 @@ select pg_temp.debe_ser('al día siguiente se borra todo su horario',
 select pg_temp.debe_ser('y la fecha queda en blanco para el próximo semestre',
   (select count(*) from public.perfiles where fin_clases is not null), 0);
 drop table clases_beto;
+
+-- De qué semestre es cada clase del horario (cambiada_el) ---------------
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+insert into public.horario (id, titulo, dia_semana, hora_inicio, hora_fin, avisado_el, cambiada_el) values
+  ('7a000000-0000-0000-0000-000000000001', 'Clase de prueba', 1, '07:00', '08:00', '2026-12-28', '2020-01-01');
+select pg_temp.debe_ser('la fecha la pone la base, no quien carga la clase',
+  (select count(*) from public.horario where titulo = 'Clase de prueba' and cambiada_el > now() - interval '1 minute'), 1);
+select pg_temp.debe_fallar('Beto no cambia esa fecha', $$update public.horario set cambiada_el = null where titulo = 'Clase de prueba'$$);
+reset role;
+alter table public.horario disable trigger fechar_clase;
+update public.horario set cambiada_el = null where titulo = 'Clase de prueba';
+alter table public.horario enable trigger fechar_clase;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update public.horario set aviso_minutos = 15, aula = null, hora_inicio = '07:00' where titulo = 'Clase de prueba';
+reset role;
+update public.horario set avisado_el = '2027-01-04' where titulo = 'Clase de prueba';
+select pg_temp.debe_ser('cambiar el aviso o avisar no la hace nueva',
+  (select count(*) from public.horario where titulo = 'Clase de prueba' and cambiada_el is null), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update public.horario set hora_inicio = '07:30' where titulo = 'Clase de prueba';
+select pg_temp.debe_ser('cambiarle la hora, sí',
+  (select count(*) from public.horario where titulo = 'Clase de prueba' and cambiada_el is not null), 1);
+insert into public.horario (id, usuario_id, titulo, dia_semana, hora_inicio, hora_fin) values
+  ('7a000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'Repetida', 1, '07:00', '08:00') on conflict (id) do nothing;
+select pg_temp.debe_ser('devolver dos veces la misma clase no la repite',
+  (select count(*) from public.horario where titulo in ('Clase de prueba', 'Repetida')), 1);
+delete from public.horario where titulo = 'Clase de prueba';
+reset role;
 
 -- Lista de estudiantes y encuestas privadas --------------------------
 reset role;
@@ -2264,6 +2358,111 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.debe_ser('sin nadie usándola, la carrera entera se borra', pg_temp.filas($q$delete from public.carreras where id = '10000000-0000-0000-0000-00000000caf5'$q$), 1);
 reset role;
 delete from public.socios where id = '70000000-0000-0000-0000-00000000caf5';
+
+-- Entregas con tilde -------------------------------------------------
+reset role;
+delete from public.notificaciones; delete from public.eventos;
+insert into public.eventos (id, usuario_id, titulo, tipo, fecha, aviso_minutos) values
+  ('70000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000000a', 'Informe hecho', 'entrega', now() + interval '3 hours', 1440),
+  ('70000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000000a', 'Informe pendiente', 'entrega', now() + interval '4 hours', 1440),
+  ('70000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000000a', 'Parcial', 'examen', now() + interval '5 days', 1440),
+  ('70000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-00000000000b', 'Informe de Beto', 'entrega', now() + interval '5 days', 1440);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana marca su entrega', pg_temp.filas($q$update public.eventos set entregado_el = '2001-01-01' where id = '70000000-0000-0000-0000-0000000000e1'$q$), 1);
+select pg_temp.debe_ser('el momento lo pone la base, no el celular',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-0000000000e1' and entregado_el > now() - interval '1 minute'), 1);
+select pg_temp.debe_ser('Ana no marca la entrega de Beto', pg_temp.filas($q$update public.eventos set entregado_el = now() where id = '70000000-0000-0000-0000-0000000000e4'$q$), 0);
+update public.eventos set entregado_el = now() where id = '70000000-0000-0000-0000-0000000000e3';
+select pg_temp.debe_ser('un examen no se marca como entregado', (select count(*) from public.eventos where id = '70000000-0000-0000-0000-0000000000e3' and entregado_el is null), 1);
+select pg_temp.debe_fallar('marcar no abre la columna del cartero', $$update public.eventos set entregado_el = now(), notificado = true where id = '70000000-0000-0000-0000-0000000000e1'$$);
+reset role;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('una entrega hecha no manda recordatorio', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e1'), 0);
+select pg_temp.debe_ser('la pendiente sí', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e2'), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.eventos set entregado_el = null where id = '70000000-0000-0000-0000-0000000000e1';
+reset role;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('con Deshacer vuelve a avisar', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e1'), 1);
+-- Se marcó con el recordatorio todavía en la cola.
+update public.notificaciones set estado = 'pendiente', programada_para = now() where evento_id = '70000000-0000-0000-0000-0000000000e2';
+update public.eventos set entregado_el = now() where id = '70000000-0000-0000-0000-0000000000e2';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el recordatorio que estaba en la cola no sale', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e2'), 0);
+-- Pasa a ser un examen: la marca se va y el recordatorio vuelve.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.eventos set tipo = 'examen' where id = '70000000-0000-0000-0000-0000000000e2';
+select pg_temp.debe_ser('al cambiar el tipo se borra la marca', (select count(*) from public.eventos where id = '70000000-0000-0000-0000-0000000000e2' and entregado_el is null), 1);
+reset role;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('y vuelve a avisar', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e2'), 1);
+delete from public.notificaciones; delete from public.eventos;
+
+-- Apuntes y enlaces por materia --------------------------------------
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee apuntes', 'select * from public.apuntes_materia');
+reset role;
+insert into public.materias (id, plan_id, nombre, semestre) values ('30000000-0000-0000-0000-0000000000a1', '20000000-0000-0000-0000-000000000001', 'Solo con apuntes', 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'De Beto', 'Privado de Beto');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into public.apuntes_materia (id, materia_id, tipo, titulo, url) values
+  ('80000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-0000000000a1', 'enlace', 'Carpeta de Drive', 'https://drive.google.com/drive/folders/abc?usp=sharing');
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'Para el laboratorio', 'Llevar guardapolvo.');
+select pg_temp.debe_ser('Ana ve solo sus apuntes', (select count(*) from public.apuntes_materia), 2);
+select pg_temp.debe_ser('y quedan a su nombre', (select count(*) from public.apuntes_materia where usuario_id = auth.uid()), 2);
+select pg_temp.debe_ser('Ana no edita los de Beto', pg_temp.filas($q$update public.apuntes_materia set titulo = 'x' where titulo = 'De Beto'$q$), 0);
+select pg_temp.debe_ser('Ana no borra los de Beto', pg_temp.filas($q$delete from public.apuntes_materia where titulo = 'De Beto'$q$), 0);
+select pg_temp.debe_fallar('Ana no crea apuntes a nombre de Beto',
+  $$insert into public.apuntes_materia (usuario_id, materia_id, tipo, titulo, texto) values ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-000000000001', 'nota', 'x', 'x')$$);
+select pg_temp.debe_fallar('Ana no le pasa un apunte a Beto', $$update public.apuntes_materia set usuario_id = '00000000-0000-0000-0000-00000000000b'$$);
+select pg_temp.debe_ser('Ana edita el suyo', pg_temp.filas($q$update public.apuntes_materia set titulo = 'Drive', url = 'https://classroom.google.com' where id = '80000000-0000-0000-0000-0000000000a1'$q$), 1);
+do $enlaces$
+declare u text; m text;
+begin
+  foreach u in array array['http://drive.google.com', 'javascript:alert(1)', 'https://', 'https://sinpunto', 'https://google.com@otro.com', 'https://a.com/con espacio', 'intent://x.com', 'https:\\x.com', 'HTTPS//x.com', ' https://x.com', 'https://x.com' || chr(10) || 'javascript:1'] loop
+    m := null;
+    begin
+      insert into public.apuntes_materia (materia_id, tipo, titulo, url) values ('30000000-0000-0000-0000-000000000001', 'enlace', 'x', u);
+    exception when check_violation then m := 'bien';
+    end;
+    if m is null then raise exception 'FALLÓ: entró el enlace %', u; end if;
+  end loop;
+end $enlaces$;
+select pg_temp.debe_fallar('una nota no lleva enlace', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto, url) values ('30000000-0000-0000-0000-000000000001', 'nota', 'x', 'x', 'https://a.com')$$);
+select pg_temp.debe_fallar('una nota no va vacía', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'x', '  ')$$);
+select pg_temp.debe_fallar('un enlace no va sin dirección', $$insert into public.apuntes_materia (materia_id, tipo, titulo) values ('30000000-0000-0000-0000-000000000001', 'enlace', 'x')$$);
+select pg_temp.debe_fallar('un apunte no va sin título', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', ' ', 'x')$$);
+select pg_temp.debe_fallar('nota gigante', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'x', repeat('x', 1001))$$);
+select pg_temp.debe_fallar_con('más de 25 en una materia', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 25)$$, 'máximo de 25');
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 23);
+insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000025', '30000000-0000-0000-0000-000000000001', 'nota', 'El 25', 'x');
+do $reintento$
+declare m text := 'entró';
+begin
+  begin
+    insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000025', '30000000-0000-0000-0000-000000000001', 'nota', 'El 25', 'x');
+  exception when unique_violation then m := 'repetido'; when others then m := sqlerrm;
+  end;
+  if m <> 'repetido' then raise exception 'FALLÓ: reintentar el apunte 25 tiene que dar repetido, dio: %', m; end if;
+end $reintento$;
+select pg_temp.debe_ser('y sigue habiendo 25', (select count(*) from public.apuntes_materia where materia_id = '30000000-0000-0000-0000-000000000001'), 25);
+select pg_temp.debe_fallar_con('el 26 no entra', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x')$$, 'máximo de 25');
+select pg_temp.debe_fallar_con('ni con el id de un apunte de otra materia', $$insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x')$$, 'máximo de 25');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('la administración no lee apuntes', (select count(*) from public.apuntes_materia), 0);
+select pg_temp.debe_ser('el panel cuenta a quien solo tiene apuntes', public.materia_en_uso('30000000-0000-0000-0000-0000000000a1'), 1);
+select pg_temp.debe_fallar('no se borra una materia con apuntes', $$delete from public.materias where id = '30000000-0000-0000-0000-0000000000a1'$$);
+reset role;
+-- Eliminar la cuenta se lleva sus apuntes.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a9', 'apuntes@ejemplo.com');
+select pg_temp.como('00000000-0000-0000-0000-0000000000a9');
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-0000000000a1', 'nota', 'x', 'x');
+select public.eliminar_mi_cuenta();
+reset role;
+select pg_temp.debe_ser('eliminar la cuenta borra sus apuntes', (select count(*) from public.apuntes_materia where usuario_id = '00000000-0000-0000-0000-0000000000a9'), 0);
+delete from public.apuntes_materia;
+delete from public.materias where id = '30000000-0000-0000-0000-0000000000a1';
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',

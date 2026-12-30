@@ -12,7 +12,9 @@
  * El Recu y la Regu se cargan en Parciales: acá aparecen en el historial
  * y no gastan un final. Con tres aplazos en la cursada (Art. 62) o la firma
  * vencida hay que volver a cursar: el botón pasa a "Recursar materia" (se
- * puede deshacer desde la materia). El laboratorio se conserva (Art. 45).
+ * puede deshacer desde la materia). En esos dos casos el Art. 62 pide cursar
+ * de nuevo teoría y práctica; si a la persona le confirmaron que le conservan
+ * el laboratorio, lo puede elegir.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
@@ -22,7 +24,7 @@ import { borrarResultadoFinal, cargarFinales, guardarFirma, guardarResultadoFina
 import { sinOpuestoEnPlan, VolverACursar } from './volver-a-cursar';
 import {
   APLAZOS_PARA_RECURSAR, aplazosDeLaCursada, finalesSinUbicar, LLAMADOS_POR_MATERIA, llamadosRestantes, llamadosUsados, nombreLlamado, nombreSemestre, notaDelLlamado, periodoDe,
-  esFinalRendido, esSemestreOpuesto, otroPeriodoConLugar, textoSemestreElegido, periodoDelOpuesto, numeroSemestre, periodosParaFinales, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
+  esFinalRendido, esSemestreOpuesto, otroPeriodoConLugar, textoSemestreElegido, periodoDelOpuesto, numeroSemestre, periodosParaFinales, puedeSerDeAntes, semestreOpuesto as calcularOpuesto, tituloResultado, tituloSemestre, vigenciaPorConfirmar,
 } from '../lib/finales';
 import { ajustes } from '../lib/ajustes-reglamento';
 import { calificacionFinal, CONCEPTO, finalesNecesarios, finalNecesario, type Nota } from '../lib/reglamento-fcq';
@@ -181,7 +183,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
     // Abrir lo siguiente cuando esta ventana ya se cerró (en iOS dos Modal juntos fallan).
     setTimeout(() => setHojaRecursar('elegir'), 350);
   };
-  const grupos = useMemo(() => agruparPorSemestre(historial, nivel), [historial, nivel]);
+  const grupos = useMemo(() => agruparPorSemestre(historial, nivel, aprobada), [historial, nivel, aprobada]);
 
   const titulo = aprobada
     ? 'Mis finales'
@@ -249,7 +251,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
             {todos == null ? ' ' : sinFirma
               ? `Cuando firmes vas a poder rendir el final, con hasta ${LLAMADOS_POR_MATERIA} intentos. Si ya rendiste uno antes, registralo para tu historial.`
               : recursar
-              ? `Con ${APLAZOS_PARA_RECURSAR} aplazos hay que recursar.`
+              ? `Con ${APLAZOS_PARA_RECURSAR} aplazos hay que cursarla de nuevo${conLaboratorio ? ', teoría y laboratorio' : ''} (Art. 62).`
               : restantes == null
                 ? `${sinUbicar.length === 1 ? 'Falta ubicar este final' : 'Faltan ubicar estos finales'}: sin semestre y llamado no calculamos cuántos te quedan.`
                 : restantes === 0 ? 'No te quedan finales disponibles.' : `${usados > 0 ? `Usaste ${usados}. ` : ''}Te ${restantes === 1 ? 'queda 1 final disponible' : `quedan ${restantes} finales disponibles`}.`}
@@ -292,7 +294,8 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
         )}
       </Tarjeta>
 
-      {sinUbicar.length > 0 && (
+      {/* Ya aprobada no hace falta ubicar nada: no quedan finales por contar. */}
+      {!aprobada && sinUbicar.length > 0 && (
         <Mensaje
           tipo="info"
           texto={`${sinUbicar.length === 1 ? 'Falta ubicar 1 final' : `Faltan ubicar ${sinUbicar.length} finales`}: ${sinUbicar.length === 1 ? 'no tiene' : 'no tienen'} semestre ni llamado. Tocalo en el historial y elegí cuándo lo rendiste, o marcá que es de cuando cursaste la materia antes. La nota ya cuenta en tu promedio.`}
@@ -337,6 +340,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
                 f={f}
                 ultima={i === g.filas.length - 1}
                 conLinea={i < g.filas.length - 1}
+                aprobada={aprobada}
                 // El Recu y la Regu se cambian desde Parciales.
                 onPress={() => (esParcialEnFinales(f) ? (onIrAParciales ? onIrAParciales() : router.push(`/firma/${materiaId}`)) : errorCarga ? undefined : setHoja({ fila: f }))}
                 soloLectura={!!errorCarga && !esParcialEnFinales(f)}
@@ -471,12 +475,14 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
 interface GrupoSemestre { periodo: string | null; titulo: string; detalle: string; filas: ExamenFinalDb[] }
 
 /** Agrupa por semestre (el más nuevo primero). Normal u opuesto sale del nivel de la materia; sin nivel, de lo guardado. */
-function agruparPorSemestre(historial: ExamenFinalDb[], nivel: number | null | undefined): GrupoSemestre[] {
+function agruparPorSemestre(historial: ExamenFinalDb[], nivel: number | null | undefined, aprobada?: boolean): GrupoSemestre[] {
   const mapa = new Map<string | null, ExamenFinalDb[]>();
   for (const f of historial) mapa.set(f.periodo ?? null, [...(mapa.get(f.periodo ?? null) ?? []), f]);
   const grupos: GrupoSemestre[] = [...mapa.entries()].map(([periodo, filas]) => {
     if (periodo == null) {
-      return { periodo, titulo: 'Falta ubicar', detalle: filas.some((f) => f.origen === 'extracto') ? 'Falta ubicarlos · importados del extracto' : 'Falta ubicarlos: sin semestre ni llamado', filas };
+      const importados = filas.some((f) => f.origen === 'extracto');
+      if (aprobada) return { periodo, titulo: importados ? 'Importados del extracto' : 'Sin semestre', detalle: 'Sin semestre ni llamado: ya cuentan en tu promedio.', filas };
+      return { periodo, titulo: 'Falta ubicar', detalle: importados ? 'Falta ubicarlos - importados del extracto' : 'Falta ubicarlos: sin semestre ni llamado', filas };
     }
     const opuesto = esSemestreOpuesto(nivel, periodo) ?? (filas.some((f) => f.semestre_opuesto) ? true : null);
     return { periodo, titulo: tituloSemestre(periodo, opuesto), detalle: numeroSemestre(periodo), filas };
@@ -499,13 +505,13 @@ function BarrasLlamados({ finales }: { finales: ExamenFinalDb[] }) {
   );
 }
 
-function FilaResultado({ f, ultima, conLinea, onPress, soloLectura }: { f: ExamenFinalDb; ultima: boolean; conLinea: boolean; onPress?: () => void; soloLectura?: boolean }) {
+function FilaResultado({ f, ultima, conLinea, onPress, soloLectura, aprobada }: { /** Ya aprobada: no se pide ubicar el final. */ aprobada?: boolean; f: ExamenFinalDb; ultima: boolean; conLinea: boolean; onPress?: () => void; soloLectura?: boolean }) {
   const aplazo = (f.tipo ?? 'final') === 'final' && (f.nota ?? 1) < 2;
   const hueco = f.tipo === 'pendiente' || f.tipo === 'ausente';
   const partes = [
     f.llamado ? nombreLlamado(f.llamado) : null,
     f.tipo === 'ausente' ? 'No consume un llamado' : null,
-    f.llamado == null ? (f.periodo ? 'Sin llamado' : f.origen === 'extracto' ? 'Falta ubicar este final · importado del extracto' : 'Falta ubicar este final') : null,
+    f.llamado == null ? (f.periodo ? 'Sin llamado' : aprobada ? (f.origen === 'extracto' ? 'Importado del extracto' : 'Sin semestre ni llamado') : f.origen === 'extracto' ? 'Falta ubicar este final - importado del extracto' : 'Falta ubicar este final') : null,
   ].filter(Boolean);
   const titulo = tituloResultado(f);
   return (
@@ -563,6 +569,7 @@ function HojaAnterior({ fila, materiaId, onCerrar, onBorrado }: { fila: ExamenFi
           <Text style={{ fontFamily: fuentes.semibold, fontSize: 17, color: colores.texto }}>{tituloResultado(fila)}</Text>
           <Text style={[s.filaDetalle, { marginTop: 2, marginBottom: espacio.m }]}>De cuando cursaste antes. Cuenta en tu promedio, pero no gasta los llamados de ahora.</Text>
           {esParcial && <Mensaje tipo="info" texto="El Recu y la Regu quedan como registro de la cursada anterior." />}
+          {!esParcial && (fila.nota ?? 0) >= 2 && <Mensaje tipo="info" texto={fila.origen === 'extracto' ? 'Con esta nota aprobaste la materia. Si quedó acá por error, eliminala y volvé a importar tu extracto: la materia vuelve a figurar aprobada.' : 'Con esta nota aprobaste la materia. Si quedó acá por error, eliminala y registrala de nuevo.'} />}
           <Mensaje texto={error} />
           {!esParcial && !confirmando && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => setConfirmando(true)} />}
           {!esParcial && confirmando && (
@@ -654,7 +661,6 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
   // Los 3 finales son de la materia, en semestre normal u opuesto (estar ausente no gasta uno).
   const otros = finales.filter((f) => f.id !== fila?.id && f.id !== ocupado?.id);
   const pasaDeLlamados = quePaso !== 'ausente' && (sinUbicar ? otros.filter((f) => !f.cursada_anterior && esFinalRendido(f.tipo)).length : llamadosUsados(otros)) + 1 > LLAMADOS_POR_MATERIA;
-  const importado = fila?.origen === 'extracto';
   const yaAprobo = otros.some((f) => !f.cursada_anterior && (f.tipo ?? 'final') === 'final' && f.nota != null && f.nota >= 2);
   // Dos aprobaciones en la misma cursada se contradicen: no se guarda la segunda (se corrige la que ya está).
   const filaYaAprobada = fila != null && (fila.tipo ?? 'final') === 'final' && fila.nota != null && fila.nota >= 2;
@@ -892,7 +898,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
       {yaAprobo && quePaso !== 'ausente' && <Mensaje tipo={segundaAprobacion ? 'error' : 'info'} texto={segundaAprobacion ? 'Ya tenés un final aprobado en esta materia: no se puede cargar otra aprobación. Corregí la que ya está.' : 'Ya tenés un final aprobado en esta materia. ¿Seguro que rendiste este?'} />}
       {!sinUbicar && puedeNoRecordar && <Enlace ancho icono="help-circle-outline" texto="No recuerdo el semestre o el llamado" onPress={() => setNoRecuerdo(true)} />}
       <Mensaje texto={error} />
-      {importado && fila?.llamado == null && (
+      {puedeSerDeAntes(fila) && (
         <Boton texto="Es de cuando cursé la materia antes" variante="fantasma" icono="time-outline" onPress={deCursadaAnterior} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />
       )}
       {fila && !confirmandoBorrar && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => setConfirmandoBorrar(true)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
@@ -957,14 +963,27 @@ function HojaFirma({ visible, materiaId, firma, onCerrar, onGuardada, validar }:
   );
 }
 
-/** Con 3 aplazos o la firma vencida: volver a cursar (Art. 45 y 62). */
+/**
+ * Con 3 aplazos o la firma vencida: volver a cursar. El Art. 62 pide teoría y
+ * práctica de nuevo; el laboratorio se conserva solo si se lo confirmaron.
+ */
 function ConfirmarRecursada({ materiaId, conLaboratorio, onCancelar, onHecho }: { materiaId: string; conLaboratorio: boolean; onCancelar: () => void; onHecho: () => void }) {
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [conservaLab, setConservaLab] = useState(false);
+  const todo = conLaboratorio && !conservaLab;
   return (
     <View>
+      {conLaboratorio && (
+        <View style={{ marginBottom: espacio.m }}>
+          <Opcion texto="Teoría y laboratorio de nuevo" detalle="Es lo que pide el Art. 62 con 3 aplazos o la firma vencida." elegida={!conservaLab} onPress={() => setConservaLab(false)} />
+          <Opcion texto="Me confirmaron que conservo el laboratorio" detalle="Elegilo solo si te lo dijeron en Dirección Académica." elegida={conservaLab} onPress={() => setConservaLab(true)} />
+        </View>
+      )}
       <Text style={[s.cuerpo, { marginBottom: espacio.l }]}>
-        Empezás una nueva cursada de teoría: se borran tus parciales, tu asistencia de teoría y tu firma.{conLaboratorio ? ' Tu laboratorio se conserva (Art. 45).' : ''} Tus finales anteriores quedan en el historial y los aplazos siguen contando en tu promedio. Si te equivocás, lo podés deshacer desde la materia.
+        {todo
+          ? 'Empezás la materia de nuevo: se borran tus parciales, tu laboratorio, tu asistencia y tu firma.'
+          : `Empezás una nueva cursada de teoría: se borran tus parciales, tu asistencia de teoría y tu firma.${conLaboratorio ? ' Tu laboratorio se conserva.' : ''}`} Tus finales anteriores quedan en el historial y los aplazos siguen contando en tu promedio. Si te equivocás, lo podés deshacer desde la materia.
       </Text>
       <Mensaje texto={error} />
       <Boton
@@ -974,7 +993,7 @@ function ConfirmarRecursada({ materiaId, conLaboratorio, onCancelar, onHecho }: 
           setGuardando(true);
           setError(null);
           try {
-            await recursarMateria(materiaId);
+            await recursarMateria(materiaId, todo);
             vibrar('exito');
             onHecho();
           } catch (e) {

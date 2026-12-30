@@ -5,7 +5,7 @@ import { CampoFechaHora } from '../../components/fecha';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Mensaje, Pantalla, s } from '../../components/ui';
 import { useTema } from '../../context/TemaProvider';
 import { borrarFechaCalendario, cargarFechaCalendario, guardarFechaCalendario, type FormularioFecha } from '../../datos/calendario';
-import { CATEGORIAS_CALENDARIO, NOMBRE_CATEGORIA, problemaEvento } from '../../lib/calendario';
+import { CATEGORIAS_CALENDARIO, hastaParaEditar, NOMBRE_CATEGORIA, problemaEvento } from '../../lib/calendario';
 import { isoDeTexto } from '../../lib/carnet';
 import { textoError } from '../../lib/errores';
 import { espacio } from '../../tema';
@@ -45,7 +45,7 @@ export default function EditarFecha() {
         setCategoria(e.categoria);
         setSemestre(e.semestre === 1 || e.semestre === 2 ? e.semestre : null);
         setDesde(aTexto(e.desde));
-        setHasta(aTexto(e.hasta));
+        setHasta(aTexto(hastaParaEditar(e)));
         setDetalle(e.detalle ?? '');
       })
       .catch((e) => setError(textoError(e, 'No se pudo cargar la fecha.')))

@@ -5,9 +5,11 @@ import { Text, View } from 'react-native';
 import { nombreEstadoMateria, nombreNivel, pct, SelectorEstado, type VistaMateria } from '../../components/academico';
 import { TarjetaFinales, TarjetaNotaNecesaria } from '../../components/finales';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
+import { VolverACursar } from '../../components/volver-a-cursar';
 import { BotonGlosario } from '../../components/Glosario';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
 import { AsistenciaConteo, type EstadoPendiente } from '../../components/asistencia-conteo';
+import { ApuntesMateria } from '../../components/apuntes-materia';
 import { Confirmacion } from '../../components/Confirmacion';
 import { aplicarDeshacer, borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { pasoAntesDeCambiar, planDeshacer, type CopiaFirma } from '../../lib/deshacer-firma';
@@ -17,9 +19,10 @@ import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import { aAsistencia, aEvaluacion, cargarFirmas, firmaConNotas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
-import { porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
+import { asistenciaPosible, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
+import { situacionDeFirma, type SituacionFirma } from '../../lib/volver-a-cursar';
 import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
-import { ASISTENCIA_SUPUESTA, asistenciaSinMarcar, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
+import { ASISTENCIA_SUPUESTA, asistenciaSinMarcar, faltasContadas, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { pendienteDelExamen } from '../../lib/como-te-fue';
 import { usarDatos } from '../../datos/usarDatos';
@@ -71,7 +74,8 @@ export default function DetalleMateria() {
   const [confirmarFirmaManual, setConfirmarFirmaManual] = useState(false);
   const [borrador, setBorrador] = useState<EstadoMateria>('pendiente');
   // Firma sin promedio guardado: la que lleva según sus parciales.
-  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[]; puedeRecu?: boolean; completa?: boolean } | null>(null);
+  const [firmaEstimada, setFirmaEstimada] = useState<{ id: string; valor: number | null; aviso?: string; error?: boolean; puede?: boolean; faltaAsistencia?: boolean; sinMarcar?: ('teoria' | 'laboratorio')[]; puedeRecu?: boolean; completa?: boolean; situacion?: SituacionFirma } | null>(null);
+  const [hojaRecursar, setHojaRecursar] = useState(false);
 
   const seminario = materia ? esSeminario(materia.nombre) : false;
   const sinFinalesCargados = !(malla?.intentos ?? []).some((i) => i.materiaId === id);
@@ -331,12 +335,17 @@ export default function DetalleMateria() {
         const regla = reglaDe(malla.reglas, id) ?? REGLA_POR_DEFECTO;
         // El mismo cálculo que el aviso de firma sin respaldo (firmaConNotas). La asistencia sin marcar se anota al guardar la firma.
         const { r, firma: alcanza } = firmaConNotas(f, regla, materia?.tiene_laboratorio);
+        // Si la firma ya no se puede, se ofrece volver a cursar (Art. 45 y 7 c).
+        const situacion = situacionDeFirma({
+          estado: malla.estados.get(id)?.estado ?? 'pendiente', resultado: r, evaluaciones: f.evaluacionesDb,
+          faltasLab: faltasContadas(f.asistenciaLab), semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
+        });
         const sinMarcar: ('teoria' | 'laboratorio')[] = [];
         if (asistenciaSinMarcar(aAsistencia(f.asistencia))) sinMarcar.push('teoria');
         if (tieneLab(f.evaluacionesDb) && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(f.asistenciaLab))) sinMarcar.push('laboratorio');
         // Laboratorio combinado con la teoría: la calculadora tampoco saca un promedio de firma.
         if (tieneLab(f.evaluacionesDb) && regla.modoLaboratorio === 'combinado') {
-          setFirmaEstimada({ id, valor: null });
+          setFirmaEstimada({ id, valor: null, situacion });
           return;
         }
         // Con todo cargado, la firma; si falta algo, el promedio de lo que lleva.
@@ -349,7 +358,7 @@ export default function DetalleMateria() {
             ? `Con lo que llevás todavía no llegás a la firma (${[r.teoria.noAplica ? null : `teoría ${r.teoria.minimo} %`, r.laboratorio ? `laboratorio ${r.laboratorio.minimo} %` : null].filter(Boolean).join(', ')}). La tabla es para cuando firmes.`
             : undefined;
         const prom = promedioFirma(r, { recuperado: f.recuperado, pesoLabPromedio: regla.pesoLabPromedio });
-        setFirmaEstimada({ id, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: alcanza && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => a == null || !!a.noAplica || (a.porcentaje != null && a.porcentaje >= a.minimo)) });
+        setFirmaEstimada({ id, situacion, valor: prom ?? (parcial == null ? null : Math.round(parcial + 1e-9)), aviso, completa: f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null), puede: alcanza && prom != null, faltaAsistencia: !r.firma && prom != null, sinMarcar, puedeRecu: puedeRecuperar(r.teoria) && !r.firma && (r.laboratorio == null || (r.laboratorio.actual != null && r.laboratorio.actual >= r.laboratorio.minimo)) && [r.asistencia, r.asistenciaLab].every((a) => asistenciaPosible(a) && (a == null || !!a.noAplica || a.porcentaje != null)) });
       })
       .catch((e) => {
         if (!vivo) return;
@@ -896,6 +905,39 @@ export default function DetalleMateria() {
               </Tarjeta>
             );
           })()}
+          {/* No llegó a la firma (o le quedaba la Regu o el Recu y no lo va a rendir): volver a cursar.
+              Con datos viejos o asistencia sin guardar no se ofrece: borra notas (se puede deshacer). */}
+          {(() => {
+            const sit = firmaEstimada?.id === materia.id && !firmaEstimada.error ? firmaEstimada.situacion : null;
+            if (!sit || sit.tipo === 'sigue' || evaluaciones?.id !== materia.id || !evaluaciones.lista || evaluaciones.desactualizada || desactualizado || sinConexion || asistenciaPendiente) return null;
+            return (
+              <Tarjeta estilo={{ marginTop: espacio.m }}>
+                <Text style={s.filaDetalle}>{sit.tipo === 'perdida' ? sit.motivo : sit.texto}</Text>
+                <Boton texto="Volver a cursar" variante={sit.tipo === 'perdida' ? 'secundario' : 'suave'} compacto icono="refresh-outline" onPress={() => setHojaRecursar(true)} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
+                <Hoja visible={hojaRecursar} titulo="Volver a cursar" onCerrar={() => setHojaRecursar(false)}>
+                  <VolverACursar
+                    materiaId={materia.id}
+                    conLaboratorio={usaLaboratorio(evaluaciones.lista, materia.tiene_laboratorio)}
+                    laboratorioDeNuevo={sit.laboratorioDeNuevo}
+                    sinOpuesto={sit.sinOpuesto}
+                    anioPlan={malla?.plan?.anio}
+                    enOpuesto={!!actual?.semestreOpuesto}
+                    onHecho={() => {
+                      setHojaRecursar(false);
+                      setEstadoDeshacer(null);
+                      // La firma guardada que ya no respaldaban las notas se fue con la recursada.
+                      setCopia({ id: materia.id, valor: null });
+                      void borrarCopiaFirma(materia.id).catch(() => {});
+                      setVersionFinales((v) => v + 1);
+                      setIntentoEvaluaciones((n) => n + 1);
+                      recargar();
+                    }}
+                  />
+                  <View style={{ height: espacio.l }} />
+                </Hoja>
+              </Tarjeta>
+            );
+          })()}
           {/* Guardar firma se ve siempre (sin firma guardada): activo cuando se puede, y si no, dice qué falta. */}
           {firmaRespaldo == null && (() => {
             const f = firmaEstimada?.id === materia.id ? firmaEstimada : null;
@@ -1069,6 +1111,9 @@ export default function DetalleMateria() {
           )}
         </>
       )}
+
+      {/* Enlaces y notas de la persona en esta materia, en cualquier pestaña y estado. */}
+      <ApuntesMateria materiaId={materia.id} />
 
       {(vista === 'pendiente' || vista === 'cursando' || seminario) && (
         <>

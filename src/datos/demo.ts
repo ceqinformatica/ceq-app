@@ -5,7 +5,7 @@
  * Los datos de acá son inventados: no son la malla real de ninguna carrera.
  */
 import type {
-  AsistenciaDb, AvisoDb, CalendarioDb, Carrera, EncuestaDb, EvaluacionDb, EventoDb, ExamenFinalDb, GrupoOptativasDb, HorarioDb, MateriaDb,
+  ApunteDb, AsistenciaDb, AvisoDb, CalendarioDb, Carrera, EncuestaDb, EvaluacionDb, EventoDb, ExamenFinalDb, GrupoOptativasDb, HorarioDb, MateriaDb,
   MateriaEstudianteDb, OpcionEncuestaDb, HorarioFinalesDb, FechaFinalDb, HorarioClasesDb, ClaseOficialDb, VentanaDb, Perfil, Plan, PrerrequisitoDb, ReglaFirmaDb, SocioDb, SolicitudCarnetDb, SugerenciaDb, NotificacionDb, TramiteDb,
 } from '../lib/tipos-db';
 import type { HomologacionDb } from '../lib/homologaciones';
@@ -65,7 +65,7 @@ const ev = (id: string, materia_id: string, nombre: string, componente: 'teoria'
 });
 
 const hor = (id: string, materia_id: string, dia: number, ini: string, fin: string, aula: string, tipo_clase: HorarioDb['tipo_clase'] = 'teoria'): HorarioDb => ({
-  id, usuario_id: UID_DEMO, materia_id, titulo: null, dia_semana: dia, hora_inicio: ini, hora_fin: fin, aula, tipo_clase, aviso_minutos: dia === 1 ? 15 : null, avisado_el: null,
+  id, usuario_id: UID_DEMO, materia_id, titulo: null, dia_semana: dia, hora_inicio: ini, hora_fin: fin, aula, tipo_clase, aviso_minutos: dia === 1 ? 15 : null, avisado_el: null, cambiada_el: null,
 });
 
 export const db = {
@@ -120,9 +120,16 @@ export const db = {
     { id: 'ev0', usuario_id: UID_DEMO, materia_id: 'bq', plan_id: null, tipo: 'examen', titulo: 'Prueba corta', fecha: enDias(-2), aviso_minutos: 1440, notificado: true, created_at: ahora.toISOString() },
     { id: 'ev1', usuario_id: UID_DEMO, materia_id: 'fq1', plan_id: null, tipo: 'examen', titulo: 'Segundo parcial', fecha: enDias(3), aviso_minutos: 1440, notificado: false, created_at: ahora.toISOString() },
     { id: 'ev2', usuario_id: UID_DEMO, materia_id: 'qa1', plan_id: null, tipo: 'examen', titulo: 'Segundo parcial', fecha: enDias(6), aviso_minutos: 1440, notificado: false, created_at: ahora.toISOString() },
-    { id: 'ev3', usuario_id: UID_DEMO, materia_id: 'bq', plan_id: null, tipo: 'entrega', titulo: 'Informe de laboratorio', fecha: enDias(9, 23), aviso_minutos: 1440, notificado: false, created_at: ahora.toISOString() },
+    { id: 'ev3', usuario_id: UID_DEMO, materia_id: 'bq', plan_id: null, tipo: 'entrega', titulo: 'Informe de laboratorio', fecha: enDias(9, 23), aviso_minutos: 1440, notificado: false, created_at: ahora.toISOString(), entregado_el: null },
+    { id: 'ev5', usuario_id: UID_DEMO, materia_id: 'qa1', plan_id: null, tipo: 'entrega', titulo: 'Resumen de prácticas', fecha: enDias(1, 18), aviso_minutos: 1440, notificado: false, created_at: ahora.toISOString(), entregado_el: enDias(-3) },
     { id: 'ev4', usuario_id: null, materia_id: null, plan_id: null, tipo: 'recordatorio', titulo: 'Asamblea general del CEQ', fecha: enDias(11, 18), aviso_minutos: 1440, notificado: false, created_at: ahora.toISOString() },
   ] as EventoDb[],
+  apuntes: [
+    { id: 'ap1', usuario_id: UID_DEMO, materia_id: 'qa1', tipo: 'enlace', titulo: 'Carpeta de Drive', url: 'https://drive.google.com/drive', texto: null, created_at: enDias(-9), updated_at: enDias(-9) },
+    { id: 'ap2', usuario_id: UID_DEMO, materia_id: 'qa1', tipo: 'enlace', titulo: 'Classroom de la cátedra', url: 'https://classroom.google.com', texto: null, created_at: enDias(-8), updated_at: enDias(-8) },
+    { id: 'ap3', usuario_id: UID_DEMO, materia_id: 'qa1', tipo: 'nota', titulo: 'Para el laboratorio', url: null, texto: 'Llevar guardapolvo y lentes el martes.', created_at: enDias(-7), updated_at: enDias(-7) },
+    { id: 'ap4', usuario_id: UID_DEMO, materia_id: 'qa1', tipo: 'nota', titulo: 'Temas del segundo parcial', url: null, texto: 'Unidades 4, 5 y 6. Repasar titulación.', created_at: enDias(-6), updated_at: enDias(-6) },
+  ] as ApunteDb[],
   socio: {
     id: 'soc-1', usuario_id: UID_DEMO, numero_socio: 'CEQ-0427', ci: '5123456', nombre: 'Ana Giménez',
     vigente_hasta: `${ahora.getFullYear()}-12-31`, foto_path: null, updated_at: ahora.toISOString(),
