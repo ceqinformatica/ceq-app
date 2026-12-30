@@ -33,7 +33,7 @@ export function TarjetaTutoria({ tutoria, onWhatsApp, onCompartir, onMas, estado
       </View>
       {tutoria.descripcion ? <Text style={[s.cuerpo, { marginTop: espacio.s }]}>{tutoria.descripcion}</Text> : null}
       <View style={est.acciones}>
-        {!tutoria.es_mia ? <Boton texto="WhatsApp" icono="logo-whatsapp" compacto onPress={onWhatsApp} estilo={{ flex: 1 }} /> : <View style={{ flex: 1 }} />}
+        {!tutoria.es_mia ? <Boton texto="WhatsApp" etiquetaLector={`Escribirle por WhatsApp a ${tutoria.nombre}`} icono="logo-whatsapp" compacto onPress={onWhatsApp} estilo={{ flex: 1 }} /> : <View style={{ flex: 1 }} />}
         <BotonIcono icono="share-social-outline" etiqueta={`Compartir la publicación de ${tutoria.nombre}`} onPress={onCompartir} />
         <BotonIcono icono="ellipsis-vertical" etiqueta={`Más opciones de ${tutoria.nombre}`} onPress={onMas} />
       </View>

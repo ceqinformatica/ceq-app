@@ -30,7 +30,7 @@ create table if not exists public.tutorias (
   id                 uuid primary key default gen_random_uuid(),
   usuario_id         uuid not null unique references auth.users(id) on delete cascade default auth.uid(),
   nombre             text not null check (char_length(btrim(nombre)) between 2 and 60),
-  materias           text[] not null check (cardinality(materias) between 1 and 8),
+  materias           text[] not null check (cardinality(materias) between 1 and 8 and array_position(materias, null) is null),
   modalidad          text not null check (modalidad in ('virtual', 'presencial', 'ambas')),
   whatsapp           text not null check (whatsapp ~ '^5959[0-9]{8}$'),
   descripcion        text not null default '' check (char_length(descripcion) <= 300),
@@ -81,8 +81,10 @@ create policy "editar mi tutoria" on public.tutorias for update to authenticated
   using (usuario_id = (select auth.uid()) or (select public.es_admin()))
   with check (usuario_id = (select auth.uid()) or (select public.es_admin()));
 drop policy if exists "borrar mi tutoria" on public.tutorias;
+-- Una publicación escondida o quitada no se puede borrar y volver a publicar para saltearse al CEQ:
+-- mientras tanto solo la borra el CEQ (o se borra sola al eliminar la cuenta).
 create policy "borrar mi tutoria" on public.tutorias for delete to authenticated
-  using (usuario_id = (select auth.uid()) or (select public.es_admin()));
+  using ((usuario_id = (select auth.uid()) and moderacion = 'aprobada') or (select public.es_admin()));
 
 -- Reportes: solo el CEQ los lee; se crean con reportar_tutoria().
 revoke insert, update, delete on public.tutorias_reportes from authenticated;
@@ -91,7 +93,8 @@ create policy "admin ve reportes de tutorias" on public.tutorias_reportes for se
   using ((select public.es_admin()));
 
 -- Bloqueos: cada uno ve y quita los suyos; se crean con bloquear_tutor().
-revoke insert, update on public.tutorias_bloqueos from authenticated;
+revoke all on public.tutorias_bloqueos from authenticated;
+grant select (id, usuario_id, created_at), delete on public.tutorias_bloqueos to authenticated;
 drop policy if exists "ver mis bloqueos de tutorias" on public.tutorias_bloqueos;
 create policy "ver mis bloqueos de tutorias" on public.tutorias_bloqueos for select to authenticated
   using (usuario_id = (select auth.uid()));
@@ -106,8 +109,8 @@ begin
   new.nombre := btrim(new.nombre);
   new.descripcion := btrim(coalesce(new.descripcion, ''));
   foreach m in array new.materias loop
-    m := btrim(regexp_replace(m, '\s+', ' ', 'g'));
-    if char_length(m) not between 2 and 60 then
+    m := btrim(regexp_replace(coalesce(m, ''), '\s+', ' ', 'g'));
+    if m is null or char_length(m) not between 2 and 60 then
       raise exception 'Cada materia tiene que tener entre 2 y 60 letras.';
     end if;
     if not exists (select 1 from unnest(limpias) x where lower(x) = lower(m)) then limpias := limpias || m; end if;
@@ -116,6 +119,7 @@ begin
   new.updated_at := now();
   if tg_op = 'INSERT' then
     if not admin then
+      new.created_at := now();
       new.usuario_id := auth.uid();
       new.pausada := false;
       new.motivo_quitada := null;
@@ -124,6 +128,7 @@ begin
     end if;
   elsif not admin and coalesce(current_setting('ceq.moderacion_sistema', true), '') <> 'si' then
     new.usuario_id := old.usuario_id;
+    new.created_at := old.created_at;
     new.motivo_quitada := old.motivo_quitada;
     new.moderacion := old.moderacion;
     new.consentimiento_en := old.consentimiento_en;
@@ -142,14 +147,14 @@ create trigger tutorias_antes before insert or update on public.tutorias for eac
 
 -- Lo que ven los demás: sin el id de la persona (no se puede cruzar con nada más) y sin lo bloqueado.
 -- Corre con los permisos de la base (no del que consulta) y filtra por quien consulta: es a propósito.
-create or replace view public.tutorias_publicas as
+create or replace view public.tutorias_publicas with (security_barrier = true) as
 select t.id, t.nombre, t.materias, t.modalidad, t.whatsapp, t.descripcion, t.created_at, (t.usuario_id = auth.uid()) as es_mia
 from public.tutorias t
 where t.moderacion = 'aprobada' and not t.pausada
   and not exists (select 1 from public.tutorias_bloqueos b
                   where (b.usuario_id = auth.uid() and b.tutor_id = t.usuario_id)
                      or (b.tutor_id = auth.uid() and b.usuario_id = t.usuario_id));
-revoke all on public.tutorias_publicas from anon, public;
+revoke all on public.tutorias_publicas from anon, public, authenticated;
 grant select on public.tutorias_publicas to authenticated;
 
 -- Reportar una publicación (una vez por persona y publicación, hasta 10 por día).

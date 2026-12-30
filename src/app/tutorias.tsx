@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Share, Text, View } from 'react-native';
 import { TarjetaTutoria } from '../components/TarjetaTutoria';
-import { Boton, BarraSuperior, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Opcion, Pantalla, s, Segmentado, Tarjeta } from '../components/ui';
+import { AvisoSinConexion, Boton, BarraSuperior, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Mensaje, Opcion, Pantalla, s, Segmentado, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
 import { bloquearTutor, borrarMiTutoria, cargarBloqueados, cargarMiTutoria, cargarTutorias, desbloquearTutor, guardarMiTutoria, pausarMiTutoria, reportarTutoria } from '../datos/tutorias';
@@ -27,7 +27,7 @@ export default function Tutorias() {
   useTema();
   const { sesion, perfil } = useSesion();
   const uid = sesion?.user.id ?? '';
-  const { datos, cargando, error, refrescando, recargar } = usarDatos(() => cargar(uid), [uid], { cache: 'tutorias' });
+  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargar(uid), [uid], { cache: 'tutorias' });
   const [vista, setVista] = useState<'busco' | 'ofrezco'>('busco');
   const [busqueda, setBusqueda] = useState('');
   const [modalidad, setModalidad] = useState<Modalidad | 'todas'>('todas');
@@ -78,7 +78,7 @@ export default function Tutorias() {
       <Segmentado opciones={[{ valor: 'busco', texto: 'Busco tutor' }, { valor: 'ofrezco', texto: 'Ofrezco clases' }]} valor={vista} onCambio={(v) => { setAviso(null); setVista(v); }} />
       <View style={{ height: espacio.m }} />
       <Mensaje texto={aviso?.texto ?? null} tipo={aviso?.tipo} />
-      {error && !datos ? <Mensaje texto={error} /> : null}
+      <AvisoSinConexion texto={sinConexion && datos ? error : null} />
 
       {vista === 'busco' ? (
         <>
@@ -95,6 +95,8 @@ export default function Tutorias() {
           ) : null}
           {cargando && !datos ? (
             <Cargando />
+          ) : !datos ? (
+            <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar las tutorías" texto={error ?? undefined} accion={{ texto: 'Reintentar', onPress: recargar }} />
           ) : encontradas.length ? (
             encontradas.map((t) => (
               <TarjetaTutoria key={t.id} tutoria={t} onWhatsApp={() => escribir(t)} onCompartir={() => void compartir(t)} onMas={() => setMenu(t)} />
@@ -115,14 +117,16 @@ export default function Tutorias() {
         </>
       ) : cargando && !datos ? (
         <Cargando />
+      ) : !datos ? (
+        <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar tu publicación" texto={error ?? undefined} accion={{ texto: 'Reintentar', onPress: recargar }} />
       ) : mia ? (
         <>
           {estadoMiTutoria(mia).tono !== 'ok' && <Mensaje texto={`${estadoMiTutoria(mia).texto}. ${estadoMiTutoria(mia).detalle}${mia.moderacion === 'quitada' && mia.motivo_quitada ? ` Motivo: ${mia.motivo_quitada}` : ''}`} tipo={estadoMiTutoria(mia).tono === 'error' ? 'error' : 'info'} />}
           <TarjetaTutoria tutoria={comoLista(mia)} estado={estadoMiTutoria(mia)} onWhatsApp={() => undefined} onCompartir={() => void compartir(comoLista(mia))} onMas={() => setMenu(comoLista(mia))} />
           <View style={{ height: espacio.m }} />
-          <Boton texto="Editar mi publicación" icono="create-outline" variante="suave" onPress={editar} />
+          {mia.moderacion !== 'quitada' ? <Boton texto="Editar mi publicación" icono="create-outline" variante="suave" onPress={editar} /> : null}
           {mia.moderacion !== 'quitada' ? <Boton texto={mia.pausada ? 'Mostrar de nuevo' : 'Pausar mi publicación'} icono={mia.pausada ? 'eye-outline' : 'pause-outline'} variante="secundario" onPress={pausar} /> : null}
-          <Boton texto="Borrar mi publicación" icono="trash-outline" variante="peligro" onPress={borrar} />
+          {mia.moderacion === 'aprobada' ? <Boton texto="Borrar mi publicación" icono="trash-outline" variante="peligro" onPress={borrar} /> : null}
         </>
       ) : (
         <>
@@ -141,6 +145,7 @@ export default function Tutorias() {
         onPausar={() => { setMenu(null); pausar(); }}
         onBorrar={borrar}
         pausada={!!mia?.pausada}
+        moderacion={mia?.moderacion ?? 'aprobada'}
       />
       <HojaReporte
         tutoria={reportando}
@@ -152,7 +157,7 @@ export default function Tutorias() {
         mia={mia}
         nombreInicial={perfil?.nombre ?? ''}
         onCerrar={() => setFormulario(false)}
-        onGuardada={() => { setFormulario(false); setAviso({ tipo: 'exito', texto: mia ? 'Cambios guardados.' : 'Listo: tu publicación ya se ve en "Busco tutor".' }); recargar(); }}
+        onGuardada={() => { setFormulario(false); setAviso({ tipo: 'exito', texto: mia ? 'Cambios guardados.' : 'Listo: tu publicación quedó guardada.' }); recargar(); }}
       />
       <Hoja visible={verBloqueados} titulo="Personas bloqueadas" onCerrar={() => setVerBloqueados(false)}>
         {bloqueados.map((b) => (
@@ -169,17 +174,17 @@ export default function Tutorias() {
   );
 }
 
-function HojaMenu({ tutoria, onCerrar, onReportar, onBloquear, onEditar, onPausar, onBorrar, pausada }: {
+function HojaMenu({ tutoria, onCerrar, onReportar, onBloquear, onEditar, onPausar, onBorrar, pausada, moderacion }: {
   tutoria: TutoriaPublica | null; onCerrar: () => void; onReportar: (t: TutoriaPublica) => void; onBloquear: (t: TutoriaPublica) => void;
-  onEditar: () => void; onPausar: () => void; onBorrar: () => void; pausada: boolean;
+  onEditar: () => void; onPausar: () => void; onBorrar: () => void; pausada: boolean; moderacion: MiTutoria['moderacion'];
 }) {
   return (
     <Hoja visible={tutoria != null} titulo={tutoria?.nombre ?? ''} onCerrar={onCerrar}>
       {tutoria?.es_mia ? (
         <>
-          <Boton texto="Editar mi publicación" icono="create-outline" variante="suave" onPress={onEditar} />
-          <Boton texto={pausada ? 'Mostrar de nuevo' : 'Pausar mi publicación'} icono={pausada ? 'eye-outline' : 'pause-outline'} variante="secundario" onPress={onPausar} />
-          <Boton texto="Borrar mi publicación" icono="trash-outline" variante="peligro" onPress={onBorrar} />
+          {moderacion !== 'quitada' ? <Boton texto="Editar mi publicación" icono="create-outline" variante="suave" onPress={onEditar} /> : null}
+          {moderacion !== 'quitada' ? <Boton texto={pausada ? 'Mostrar de nuevo' : 'Pausar mi publicación'} icono={pausada ? 'eye-outline' : 'pause-outline'} variante="secundario" onPress={onPausar} /> : null}
+          {moderacion === 'aprobada' ? <Boton texto="Borrar mi publicación" icono="trash-outline" variante="peligro" onPress={onBorrar} /> : null}
         </>
       ) : tutoria ? (
         <>
@@ -311,8 +316,8 @@ function HojaFormulario({ visible, mia, nombreInicial, onCerrar, onGuardada }: {
       <Campo etiqueta="Tu WhatsApp" value={telefono} onChangeText={setTelefono} keyboardType="phone-pad" placeholder="0981 123 456" maxLength={20} ayuda="Celular de Paraguay. Así te van a escribir." />
       <Campo etiqueta="Contá cómo das las clases (opcional)" value={descripcion} onChangeText={setDescripcion} multiline maxLength={MAX_DESCRIPCION} ayuda={`${descripcion.length}/${MAX_DESCRIPCION}`} />
       <Mensaje tipo="info" texto="Tu nombre, tus materias, tu descripción y tu número de WhatsApp los van a ver todos los estudiantes de Portal FCQ, y pueden compartirlos. Podés pausar o borrar tu publicación cuando quieras." />
-      <Opcion texto="Acepto que se muestren mis datos" detalle="Sin esto no se puede publicar" elegida={acepto} onPress={() => setAcepto(!acepto)} icono="shield-checkmark-outline" />
-      <Boton texto="Leer la política de privacidad" icono="document-text-outline" variante="fantasma" compacto onPress={() => router.push('/privacidad')} />
+      <Opcion texto="Acepto que se muestren mis datos y confirmo que el WhatsApp es mío" detalle="Sin esto no se puede publicar" elegida={acepto} onPress={() => setAcepto(!acepto)} icono="shield-checkmark-outline" />
+      <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>Más detalles en Perfil, Política de privacidad (artículo sobre tutorías).</Text>
       <Mensaje texto={error} />
       <View style={{ height: espacio.l }} />
     </Hoja>

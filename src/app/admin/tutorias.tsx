@@ -17,7 +17,9 @@ const volver = () => (router.canGoBack() ? router.back() : router.replace('/admi
 export default function TutoriasAdmin() {
   useTema();
   const [filtro, setFiltro] = useState<FiltroModeracion>('revisar');
-  const { datos, cargando, error, refrescando, recargar } = usarDatos(() => cargarParaModerar(filtro), [filtro]);
+  const { datos: cargado, cargando, error, refrescando, recargar } = usarDatos(async () => ({ filtro, lista: await cargarParaModerar(filtro) }), [filtro]);
+  // Al cambiar de pestaña no se muestra lo de la anterior mientras carga.
+  const datos = cargado?.filtro === filtro ? cargado.lista : null;
   const [abierta, setAbierta] = useState<TutoriaParaModerar | null>(null);
 
   return (
@@ -29,7 +31,8 @@ export default function TutoriasAdmin() {
         onCambio={setFiltro}
       />
       <View style={{ height: espacio.m }} />
-      {cargando && !datos ? (
+      <Mensaje texto={error && datos ? error : null} />
+      {(cargando || (!error && !datos)) && !datos ? (
         <Cargando />
       ) : !datos?.length ? (
         <EstadoVacio icono="school-outline" titulo={error ? 'No pudimos cargar las tutorías' : 'Nada por acá'} texto={error ?? (filtro === 'revisar' ? 'No hay publicaciones reportadas ni pendientes.' : undefined)} />

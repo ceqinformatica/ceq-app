@@ -202,7 +202,7 @@ Otras piezas: recorrido de bienvenida (una vez por cuenta, o a pedido desde Perf
 
 ## Modelo de datos, RLS y migraciones
 
-La base tiene 37 tablas, todas con RLS, y la seguridad real está en el servidor: el panel solo se oculta en la interfaz, pero lo protegen RLS, `es_admin()` y `proteger_rol`.
+La base tiene 40 tablas (las de Tutorías: `tutorias`, `tutorias_reportes`, `tutorias_bloqueos`; las publicaciones salen directo y las reportadas las revisa el CEQ en el panel), todas con RLS, y la seguridad real está en el servidor: el panel solo se oculta en la interfaz, pero lo protegen RLS, `es_admin()` y `proteger_rol`.
 
 | Grupo | Tablas | Quién accede |
 | --- | --- | --- |
