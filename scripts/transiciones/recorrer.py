@@ -1,7 +1,7 @@
 """Recorre la app de demostración por adb y graba cada transición por separado."""
 import os, re, subprocess, time, json, sys
 PARCHE = os.environ.get("PARCHE") or ""
-RITMO = 4 if PARCHE else 1
+RITMO = 4 if PARCHE.endswith('lento') or PARCHE == 'acceso' else 1
 P = 'com.ceqinformatica.app'
 def sh(*a, t=60):
     return subprocess.run(['adb', 'shell', *a], capture_output=True, text=True, timeout=t).stdout
@@ -143,6 +143,10 @@ else:
         en(MAS); ver('36-tutorias', r'^Tutor.as$', y(solo, '37-ofrezco', r'^Ofrezco clases$'), boton=True)
         en(MAS); ver('38-hoja-sugerencias', r'^Sugerencias$', boton=True)
         en(MAS); ver('38b-contactos', r'(?i)contactos', boton=True)
+    elif parte == 'm':
+        for v in ('1', '2'):
+            en(CAR); ver('m%s-carrera' % v, r'^Qu.mica Anal.tica I,'); en(CAR); ver('m%s-aprobada' % v, r'^Biolog', boton=True)
+            en(FIR); ver('m%s-firma' % v, r'^Fisicoqu.mica I:', boton=True)
     elif parte == 'p':
         en(MAS); ver('38b-contactos', r'^(Representantes|Representaci.n|Comisi.n|Facultad)', y(solo, '38c-contactos-abre', r'(?i)^(consejo|directiv|cr|labor)'), boton=True)
         en(FIR); ver('80-firmada', r'^F.sica II: con firma', y(solo, '81-final', r'^Final$'), y(ver, '82-registrar', r'^Registrar un final', boton=True), boton=True)

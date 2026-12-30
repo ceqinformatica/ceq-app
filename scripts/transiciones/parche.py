@@ -7,7 +7,17 @@ def cambiar(ruta, *pares):
     for a, b in pares:
         assert a in t, (ruta, a); t = t.replace(a, b, 1)
     open(p, 'w').write(t)
-if modo in ('lento', 'acceso'):
+P = 'plugins/entrar-materia.js'
+if modo.startswith('acerca'):
+    # La otra variante: en vez de subir, se acerca apenas (y al volver se aleja).
+    cambiar(P, ('<translate android:fromYDelta="4%" android:toYDelta="0"', '<scale android:fromXScale="0.94" android:toXScale="1" android:fromYScale="0.94" android:toYScale="1" android:pivotX="50%" android:pivotY="50%"'),
+            ('<translate android:fromYDelta="0" android:toYDelta="4%"', '<scale android:fromXScale="1" android:toXScale="0.94" android:fromYScale="1" android:toYScale="0.94" android:pivotX="50%" android:pivotY="50%"'))
+if modo.endswith('lento'):
+    p = f'{app}/{P}'; t = open(p).read()
+    for a, b in (('ENTRAR = 260', 'ENTRAR = 1040'), ('VOLVER = 180', 'VOLVER = 720'), ('duration="130"', 'duration="520"'), ('startOffset="50"', 'startOffset="200"')):
+        assert a in t, a; t = t.replace(a, b)
+    open(p, 'w').write(t)
+if modo.endswith('lento') or modo == 'acceso':
     N = 'node_modules/react-native/Libraries/Animated/animations/'
     cambiar(N + 'TimingAnimation.js', ('config.duration ?? 500;', '(config.duration ?? 500) * 4;'), ('config.delay ?? 0;', '(config.delay ?? 0) * 4;'))
     p = f'{app}/{N}SpringAnimation.js'; t = open(p).read()
