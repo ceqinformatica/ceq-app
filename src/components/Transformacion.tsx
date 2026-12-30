@@ -1,4 +1,4 @@
-import { router, useFocusEffect, type Href } from 'expo-router';
+import { router, useFocusEffect, useNavigation, type Href } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Animated, BackHandler, Easing, Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -48,7 +48,7 @@ const letraTitulo = (lugar: LugarDelTitulo) => (lugar === 'grande'
 type Origen = Toque & { lugar: LugarDelTitulo; anchoNombre: number };
 const anotarAncho = (de: Origen, ancho: number) => { de.anchoNombre = ancho; };
 type Vuelo = { modo: 'abrir' | 'volver' | 'ir'; de: Origen; fila: Caja | null; nombre: Caja | null; tapada?: boolean; cambiar: () => void };
-type Capa = { volar: (v: Vuelo) => void; llego: () => void; volando: () => boolean; alturaTitulo: (l: LugarDelTitulo) => number; abajo: () => Caja };
+type Capa = { volar: (v: Vuelo) => void; llego: () => void; mostrada: () => void; volando: () => boolean; alturaTitulo: (l: LugarDelTitulo) => number; abajo: () => Caja };
 
 let capa: Capa | null = null;
 /** De qué salió la pantalla que se está por montar. */
@@ -165,6 +165,12 @@ export function PantallaQueLlega({ params, children }: { params: object | undefi
     if (!capa?.volando()) llegar();
   }, [de, lista, llegar]);
   useEffect(() => () => { if (alDescubrir === llegar) alDescubrir = null; }, [llegar]);
+  const navegacion = useNavigation();
+  useEffect(() => {
+    if (!de) return;
+    // El sistema avisa cuando esta pantalla ya se ve de verdad: recién ahí la capa se puede ir.
+    return navegacion.addListener('transitionEnd' as never, ((ev: { data?: { closing?: boolean } }) => { if (!ev.data?.closing) capa?.mostrada(); }) as never);
+  }, [de, navegacion]);
 
   const volver = useCallback(async (ruta: Href) => {
     if (!de || !capa || movimientoReducido() || !router.canGoBack()) { pantallaAtras(ruta); return; }
@@ -291,7 +297,7 @@ export function CapaTransformacion() {
   const visto = useRef(new Animated.Value(1)).current;
   /** Lo que mide el nombre con la letra del título: hace falta para dejarlo en el medio de la barra. */
   const anchoNombre = useRef(new Animated.Value(0)).current;
-  const e = useRef({ volando: false, crecio: false, llego: false, relojes: [] as ReturnType<typeof setTimeout>[] }).current;
+  const e = useRef({ volando: false, crecio: false, llego: false, mostrada: false, relojes: [] as ReturnType<typeof setTimeout>[] }).current;
 
   const despues = useCallback((f: () => void, ms: number) => { e.relojes.push(setTimeout(f, ms)); }, [e]);
   const soltar = useCallback(() => {
@@ -303,15 +309,19 @@ export function CapaTransformacion() {
     alDescubrir = null;
     f?.();
   }, [e]);
-  /** La pantalla ya está dibujada debajo: dos cuadros para que el sistema la muestre, y la capa se va. */
+  /**
+   * La capa se va recién cuando creció, la pantalla nueva tiene lo suyo dibujado y el sistema ya la
+   * puso a la vista. Sin esto último, por un instante se veía otra vez la pantalla de antes.
+   */
   const descubrir = useCallback(() => {
-    if (e.volando && e.crecio && e.llego) requestAnimationFrame(() => requestAnimationFrame(soltar));
+    if (e.volando && e.crecio && e.llego && e.mostrada) requestAnimationFrame(soltar);
   }, [e, soltar]);
 
   useEffect(() => {
     const mia: Capa = {
-      volar: (v) => { e.volando = true; e.crecio = false; e.llego = false; setVuelo(v); },
+      volar: (v) => { e.volando = true; e.crecio = false; e.llego = false; e.mostrada = !nativo; setVuelo(v); },
       llego: () => { e.llego = true; descubrir(); },
+      mostrada: () => { e.mostrada = true; descubrir(); },
       volando: () => e.volando,
       alturaTitulo: (l) => top + (l === 'grande' ? ALTO_BARRA : l === 'marca' ? ALTO_MARCA : ALTO_BARRA / 2),
       abajo: () => ({ x: width * 0.1, y: height - 10, ancho: width * 0.8, alto: 10 }),
