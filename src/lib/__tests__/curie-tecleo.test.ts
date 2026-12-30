@@ -281,7 +281,7 @@ test('leerRespuesta usa la consulta: conserva lo que contesta y tira lo ajeno co
 test('una forma del verbo que no se corrige conserva su tema', () => {
   const casos: [string, RegExp][] = [
     ['si te reproban muchas veces', /reprobado tres veces/], ['si reprobas tres veces', /reprobado tres veces/], ['si aplazas tres veces', /reprobado tres veces/],
-    ['que nota para aproba', /escala de calificaciones/], ['anotame al final', /inscripción a exámenes/], ['ya me inscribis al final', /inscripción a exámenes/],
+    ['que nota para aproba', /escala de calificaciones/], ['me reproba tres veces', /reprobado tres veces/], ['anotame al final', /inscripción a exámenes/], ['ya me inscribis al final', /inscripción a exámenes/],
     ['como homologame una materia', /homologación/], ['justificame una falta a clases', /formulario de justificación/], ['agregate otra materia', /agregar materias/],
   ];
   for (const [p, tema] of casos) assert.match(temasDe(corregirPregunta(p).texto).join(), tema, p);
@@ -296,4 +296,35 @@ test('reclamar a secas es por un examen; si dice por otra cosa, no', () => {
     assert.deepEqual(temasDe(p), [], p);
     assert.equal(sinRespuesta(p, 'general'), 'general', p);
   }
+});
+
+test('las señales no atrapan palabras ajenas que empiezan igual', () => {
+  const REVISION = /revisión de exámenes/;
+  for (const p of ['mi apellido esta mal en el acta del final', 'cambiar mi apellido en el certificado de notas', 'como cambio mi apellido', 'apelotonados en el examen']) assert.doesNotMatch(temasDe(p).join(), REVISION, p);
+  assert.match(temasDe('con la profe Acosta hay tolerancia para llegar tarde a clase').join(), /tolerancia/);
+  assert.match(temasDe('acostumbro a llegar tarde a clase').join(), /tolerancia/);
+  assert.match(temasDe('me acoste tarde y falte al final').join(), /inasistencia/);
+  for (const p of ['bochinche en clase tres veces', 'una bocha de veces', 'homologos quimicos', 'anotador para el examen', 'una anotacion en el final', 'aplacar la sed tres veces', 'aprobaron el pedido 3', 'mi novio aprobo fisica 1', 'los mejores promedios', 'las matriculas de los autos']) assert.deepEqual(temasDe(p), [], p);
+});
+
+test('cada forma de los verbos que son señal suma su tema', () => {
+  const casos: [string, string[], RegExp][] = [
+    ['X tres veces', ['aplazo', 'aplaces', 'aplazaron', 'bocharon', 'me bochan', 'bochazos', 'reprobas', 'repruebo', 'desaprobe', 'desaprueban'], /reprobado tres veces/],
+    ['X mi nota', ['reclamo', 'reclamarle', 'reclamos de', 'apelar', 'apelo', 'apelacion de', 'impugnar', 'impugno'], /revisión de exámenes/],
+    ['puedo X un parcial', ['recuperar', 'recuperame', 'recuperarlo', 'reponer'], /examen de regularización/],
+    ['X mi promedio', ['renuncio a', 'renunciaste a', 'mejoro', 'mejorame', 'mejorar'], /renunciar por escrito/],
+    ['cuando X las notas del parcial', ['entregaran', 'entreguen', 'entregan'], /plazo máximo de entrega/],
+    ['X en una materia', ['me matricule', 'matriculado', 'matriculandome', 'matricularon', 'anotandome', 'inscribite'], /matriculación/],
+    ['X una materia', ['homologaron', 'homologue', 'homologame'], /homologación/],
+    ['X la falta a clase', ['justifique', 'justificativo de', 'justificaste'], /formulario de justificación/],
+  ];
+  for (const [frase, formas, tema] of casos) for (const f of formas) assert.match(temasDe(frase.replace('X', f)).join(), tema, frase.replace('X', f));
+});
+
+test('un reclamo que no dice por qué es por un examen, y ninguna forma de lo delicado lleva tema', () => {
+  for (const p of ['cual es el plazo para reclamar', 'a quien le reclamo', 'por donde reclamo', 'como inicio un reclamo', 'tengo derecho a reclamar', 'me corrigieron mal como reclamo', 'con quien reclamo', 'podemos apelar']) assert.match(temasDe(p).join(), /revisión de exámenes/, p);
+  for (const f of ['fui abusada', 'abusado', 'son abusadores', 'son abusivos', 'esta abusando', 'hubo abuso', 'me acosa', 'me acosaron', 'un acosador', 'me hostigan', 'hostigamiento', 'me maltrata', 'maltrato', 'me discrimina', 'discriminacion', 'violencia', 'violencias', 'un violento', 'me amenazo', 'que no me amenace', 'amenazas', 'trato discriminatorio', 'me manosearon'])
+    assert.deepEqual(temasDe(`${f} por un profe y falte al parcial`), [], f);
+  // Cambiar de quién se habla sería peor que dejarlo mal escrito.
+  assert.equal(corregirPregunta('me reproba siempre el profe').cambio, false);
 });
