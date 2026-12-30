@@ -1,4 +1,4 @@
-import { textoApp } from '../../lib/ajustes-app';
+import { funcionActiva, textoApp } from '../../lib/ajustes-app';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -26,6 +26,7 @@ import { leerCache } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
 import { useHoy } from '../../datos/useHoy';
 import { clasesDeHoy, fechasVigentes } from '../../lib/dia-actual';
+import { renglonesDelTitulo } from '../../lib/elegir-finales';
 import { avanceSemestre } from '../../lib/avance-semestre';
 import { clasesTerminadas } from '../../lib/fin-semestre';
 import { evaluarFirma, semaforoVisible, soloFaltaLaboratorio } from '../../lib/firma';
@@ -153,7 +154,7 @@ export default function Inicio() {
         <Acceso icono="layers-outline" texto="Malla" retraso={0} onPress={() => router.navigate({ pathname: '/carrera', params: { ver: 'materias' } })} />
         <Acceso icono="calculator-outline" texto="Firma" retraso={45} onPress={() => router.navigate('/firma')} />
         <Acceso icono="calendar-outline" texto="Agenda" retraso={90} onPress={() => router.navigate('/agenda')} />
-        <Acceso icono="card-outline" texto="Carnet" retraso={135} onPress={() => router.push('/carnet')} />
+        {funcionActiva('tutorias') && <Acceso icono="school-outline" texto="Tutorías" retraso={135} onPress={() => router.push('/tutorias')} />}
       </View>
       {/* Invitación para ser admin (si la cuenta tiene una vigente) */}
       <AvisoInvitacionAdmin />
@@ -274,7 +275,7 @@ export default function Inicio() {
                   <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
+                  <Text style={s.filaTitulo} numberOfLines={renglonesDelTitulo(e.titulo)}>{e.titulo}</Text>
                   <Text style={s.filaDetalle} numberOfLines={1}>
                     {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(', ')}
                   </Text>
@@ -375,7 +376,7 @@ function Acceso({ icono, texto, onPress, retraso }: { icono: NombreIcono; texto:
       style={[est.acceso, { opacity, transform: [{ translateY }, { scale: escala }] }]}
     >
       <View style={{width:51,height:49,borderRadius:17,alignItems:"center",justifyContent:"center",backgroundColor:fondos.superficieBlanca,...sombras.suave}}><Ionicons name={icono} size={24} color={colores.marino} /></View>
-      <Text style={est.accesoTexto}>{texto}</Text>
+      <Text style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
     </PressableAnimado>
   );
 }

@@ -27,7 +27,6 @@ const SERVICIOS = [
   { id: 'asistente', icono: 'sparkles-outline', titulo: 'Preguntale a Curie', detalle: 'El asistente: reglamentos, trámites, homologaciones y tu agenda, con la fuente', ruta: '/asistente' },
   { id: 'finales_fechas', icono: 'school-outline', titulo: 'Fechas de finales', detalle: 'Cuándo rendís cada materia, según el horario oficial', ruta: '/finales-fechas' },
   { id: 'homologaciones', icono: 'swap-horizontal-outline', titulo: 'Materias homologables', detalle: 'Homologación entre planes y convalidación de otra facultad', ruta: '/homologaciones' },
-  { id: 'tutorias', icono: 'school-outline', titulo: 'Tutorías', detalle: 'Buscá clases particulares o ofrecé las tuyas', ruta: '/tutorias' },
   { id: 'calendario', icono: 'calendar-outline', titulo: 'Calendario académico', detalle: 'Inscripciones, finales, aranceles y feriados de la FCQ', ruta: '/calendario' },
 ] as const satisfies readonly { id: IdFuncion; icono: ComponentProps<typeof Fila>['icono']; titulo: string; detalle: string; ruta: string }[];
 
@@ -123,7 +122,8 @@ export default function Ceq() {
         <Acceso icono="megaphone" texto="Avisos" onPress={() => router.push('/avisos')} />
         {funcionActiva('tramites') && <Acceso icono="document-text" texto="Trámites" onPress={() => router.push('/tramites')} />}
         {funcionActiva('sugerencias') && <Acceso icono="chatbubble-ellipses" texto="Sugerencias" onPress={() => setSugerir(true)} />}
-        <Acceso icono="card" texto="Carnet" onPress={() => router.push('/carnet')} />
+        {/* El carnet ya está grande arriba: acá no se repite. */}
+        {funcionActiva('tutorias') && <Acceso icono="school" texto="Tutorías" onPress={() => router.push('/tutorias')} />}
       </View>
       {servicios.length > 0 && (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
@@ -195,7 +195,7 @@ export default function Ceq() {
   );
 }
 
-function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' | 'document-text' | 'chatbubble-ellipses' | 'card'; texto: string; onPress: () => void; deshabilitado?: boolean }) {
+function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' | 'document-text' | 'chatbubble-ellipses' | 'school'; texto: string; onPress: () => void; deshabilitado?: boolean }) {
   return (
     <Pressable onPress={onPress} disabled={deshabilitado} accessibilityRole="button" accessibilityLabel={texto} style={({ pressed }) => [est.acceso, pressed && { opacity: 0.8 }, deshabilitado && { opacity: 0.45 }]}>
       <View style={est.accesoIcono}><Ionicons name={icono} size={22} color={colores.marino} /></View>

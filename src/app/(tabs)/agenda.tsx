@@ -23,6 +23,7 @@ import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { useHoy } from '../../datos/useHoy';
 import { fechasVigentes } from '../../lib/dia-actual';
+import { renglonesDelTitulo } from '../../lib/elegir-finales';
 import { entregadasVisibles, estaEntregada, sePuedeDeshacer, sePuedeEntregar, sigueComoEntrega, textoEntregado } from '../../lib/entregas';
 import { abreviar, AVISO_FECHA_POR_DEFECTO, bloquesDelDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
@@ -509,7 +510,7 @@ function ListaEventos({ datos, onElegir, onEntregar, marcando, error }: {
                 <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
               </View>
               <View style={{ flex: 1, gap: 3 }}>
-                <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
+                <Text style={s.filaTitulo} numberOfLines={renglonesDelTitulo(e.titulo)}>{e.titulo}</Text>
                 <Text style={s.filaDetalle} numberOfLines={1}>
                   {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(', ')}
                 </Text>
