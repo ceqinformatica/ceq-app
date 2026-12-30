@@ -17,8 +17,8 @@ end $control$;
 --    acepta mostrar al publicar). La tabla en sí solo la leen su dueña o dueño y el CEQ.
 --  * ¿El CEQ aprueba cada publicación antes de que salga? Se cambia en UN solo lugar: la función
 --    tutorias_aprobacion_previa() de abajo (false = sale enseguida; true = queda "pendiente" hasta que el CEQ la apruebe).
---  * Reportes: llegan al panel del CEQ. Con 3 reportes distintos sin resolver, la publicación se esconde
---    sola hasta que el CEQ la revise.
+--  * Reportes: llegan al panel del CEQ. Una publicación reportada SIGUE visible: solo se saca cuando
+--    el CEQ la saca (decisión de Josie, 30/12/2026).
 --  * Bloqueos: quien bloquea a un tutor no vuelve a ver su publicación (y el tutor tampoco la de quien bloqueó).
 -- Se puede ejecutar más de una vez.
 
@@ -128,13 +128,10 @@ begin
       new.usuario_id := auth.uid();
       new.pausada := false;
       new.motivo_quitada := null;
-      new.moderacion := case
-        when public.tutorias_aprobacion_previa() then 'pendiente'
-        when (select count(*) from public.tutorias_reportes r where r.tutor_id = new.usuario_id and not r.resuelto and r.usuario_id is not null) >= 3 then 'pendiente'
-        else 'aprobada' end;
+      new.moderacion := case when public.tutorias_aprobacion_previa() then 'pendiente' else 'aprobada' end;
       new.consentimiento_en := now();
     end if;
-  elsif not admin and coalesce(current_setting('ceq.moderacion_sistema', true), '') <> 'si' then
+  elsif not admin then
     new.usuario_id := old.usuario_id;
     new.created_at := old.created_at;
     new.motivo_quitada := old.motivo_quitada;
@@ -177,7 +174,7 @@ grant select on public.tutorias_publicas to authenticated;
 -- Reportar una publicación (un reporte abierto por persona reportada, hasta 10 por día).
 create or replace function public.reportar_tutoria(p_tutoria uuid, p_motivo text, p_detalle text default null)
 returns void language plpgsql security definer set search_path = public as $$
-declare yo uuid := auth.uid(); n int; tutor uuid;
+declare yo uuid := auth.uid(); tutor uuid;
 begin
   if yo is null then raise exception 'Tenés que iniciar sesión.'; end if;
   if not exists (select 1 from public.tutorias_publicas where id = p_tutoria and not es_mia) then
@@ -191,13 +188,6 @@ begin
   insert into public.tutorias_reportes (tutoria_id, tutor_id, usuario_id, motivo, detalle)
   values (p_tutoria, tutor, yo, p_motivo, nullif(btrim(coalesce(p_detalle, '')), ''))
   on conflict (tutor_id, usuario_id) where not resuelto do nothing;
-  select count(*) into n from public.tutorias_reportes where tutor_id = tutor and not resuelto and usuario_id is not null;
-  if n >= 3 then
-    -- Lo hace la base y no la persona que reportó: se avisa al disparador para que no lo deshaga.
-    perform set_config('ceq.moderacion_sistema', 'si', true);
-    update public.tutorias set moderacion = 'pendiente' where id = p_tutoria and moderacion = 'aprobada';
-    perform set_config('ceq.moderacion_sistema', '', true);
-  end if;
 end $$;
 revoke all on function public.reportar_tutoria(uuid, text, text) from public, anon;
 grant execute on function public.reportar_tutoria(uuid, text, text) to authenticated;
