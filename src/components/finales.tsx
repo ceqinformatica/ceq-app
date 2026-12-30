@@ -19,7 +19,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { borrarResultadoFinal, cargarFinales, guardarResultadoFinal, recursarMateria, type DatosResultado } from '../datos/academico';
+import { borrarResultadoFinal, cargarFinales, finalesYa, guardarResultadoFinal, recursarMateria, type DatosResultado } from '../datos/academico';
 import { sinOpuestoEnPlan, VolverACursar } from './volver-a-cursar';
 import {
   APLAZOS_PARA_RECURSAR, aplazosDeLaCursada, finalesSinUbicar, LLAMADOS_POR_MATERIA, llamadosRestantes, llamadosUsados, nombreLlamado, nombreSemestre, notaDelLlamado, periodoDe,
@@ -113,7 +113,7 @@ export function TarjetaFinales({ actualizando = false, sinConexion = false, mate
   // Sin firma y sin estar firmada: se arma en "Parciales y firma". Ya firmada (o con laboratorio combinado) se puede escribir el porcentaje acá.
   const irAParciales = firma == null && !!onIrAParciales && !firmada;
   const esEstimada = firmaGuardadaEnMateria == null && firmaNueva == null && firmaEstimada != null;
-  const [todos, setTodos] = useState<ExamenFinalDb[] | null>(null);
+  const [todos, setTodos] = useState<ExamenFinalDb[] | null>(() => finalesYa(materiaId));
   const [msg, setMsg] = useState<{ texto: string; tipo: 'error' | 'exito' } | null>(null);
   const [hoja, setHoja] = useState<HojaAbierta>(null);
   const [hojaFirma, setHojaFirma] = useState(false);

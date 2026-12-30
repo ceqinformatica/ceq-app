@@ -1,10 +1,14 @@
+import { useEffect } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ANCHO_BARRA_LATERAL, BarraPestanas, EnPestanas, HuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useDisposicion } from '../../components/disposicion';
 import { Pestanas } from '../../components/Pestanas';
 import { VentanasDelCeq } from '../../components/Ventana';
+import { useSesion } from '../../context/SesionProvider';
 import { useTema } from '../../context/TemaProvider';
+import { adelantarFinales } from '../../datos/academico';
+import { adelantarApuntes } from '../../datos/apuntes';
 import { textoApp } from '../../lib/ajustes-app';
 import { medidasCapsula } from '../../lib/barra-flotante';
 import { zonaHorizontal } from '../../lib/deslizar-pestanas';
@@ -22,6 +26,14 @@ export default function TabsLayout() {
   useTema();
   // Tablet en horizontal: las pestañas van en una barra a la izquierda.
   const { barraLateral } = useDisposicion();
+  const { perfil } = useSesion();
+  const quien = perfil?.id;
+  useEffect(() => {
+    if (!quien) return;
+    // Después de lo primero que pide Inicio.
+    const t = setTimeout(() => { void adelantarApuntes(); void adelantarFinales().catch(() => {}); }, 1500);
+    return () => clearTimeout(t);
+  }, [quien]);
   // Abajo, la barra es una cápsula flotante: cada pantalla deja este hueco al final
   // para que lo último se pueda llevar por encima de ella.
   const insets = useSafeAreaInsets();

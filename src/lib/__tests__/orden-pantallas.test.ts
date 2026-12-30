@@ -34,7 +34,7 @@ test('la ficha: apuntes arriba de todo, después el selector de dos partes', () 
   assert.match(f, /texto: 'Parciales y firma' \}, \{ valor: 'final', texto: 'Final' \}/);
   assert.equal(f.match(/<ApuntesMateria /g)?.length, 1);
   // "Parciales y firma" se esconde y no se desmonta: lo que estaba a medio cargar sigue ahí.
-  assert.match(f, /<View style=\{enFinal \? \{ display: 'none' \} : null\}>/);
+  assert.match(f, /<View style=\{enFinal \? ESCONDIDO : null\}>/);
 });
 
 test('la ficha: cada formulario se abre desde un solo lugar y nada se perdió', () => {

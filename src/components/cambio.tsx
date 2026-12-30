@@ -88,6 +88,12 @@ export function Cambia({ clave, estilo, justo, alInstante, alPoner, children }: 
 }
 
 /**
+ * Lo que está armado pero no se ve. Solo sin `display`, Android lo dibuja igual mientras la
+ * pantalla se está yendo, encima de lo que sí se ve: por eso va además transparente.
+ */
+export const ESCONDIDO: ViewStyle = { display: 'none', opacity: 0 };
+
+/**
  * Lo que se abre y se cierra dentro de una pantalla (los requisitos, una fila que se despliega, un
  * mensaje): crece hasta su alto y lo de abajo lo acompaña; al cerrarse, al revés. Si se toca en el
  * medio, sigue desde donde iba. Quieto no deja nada: ni un alto fijo ni una medida.
@@ -132,7 +138,7 @@ export function Despliega({ abierto, estilo, montado, alMontar, children }: {
       // Mientras se funde va como una sola imagen: si no, las sombras se ven grises a través de las tarjetas.
       needsOffscreenAlphaCompositing={moviendo}
       pointerEvents={abierto ? 'box-none' : 'none'}
-      style={fase === 'cerrado' ? { display: 'none' } : moviendo ? { height: Animated.multiply(paso, alto), opacity: paso, overflow: 'hidden' } : null}
+      style={fase === 'cerrado' ? ESCONDIDO : moviendo ? { height: Animated.multiply(paso, alto), opacity: paso, overflow: 'hidden' } : null}
     >
       <View
         style={[estilo, moviendo ? { position: 'absolute', top: 0, left: 0, right: 0 } : null]}

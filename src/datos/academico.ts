@@ -19,6 +19,8 @@ import type { AsistenciaDb, ComponenteDb, EvaluacionDb, ExamenFinalDb, GrupoOpta
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar, textoError } from '../lib/errores';
 import type { Cuenta } from '../lib/cuenta-abierta';
+import { ultimaEscritura } from '../lib/escrituras';
+import { esDeEstaCuenta, leerCacheYa, sellar, type Sello } from './cache';
 
 export interface Malla {
   plan: Plan | null;
@@ -549,6 +551,28 @@ export async function cargarFinales(materiaId: string): Promise<ExamenFinalDb[]>
   lanzar(error);
   return (data ?? []) as ExamenFinalDb[];
 }
+/** Los finales de todas las materias, leídos de una vez y solo en memoria. */
+let finalesLeidos: { lista: ExamenFinalDb[]; sello: Sello } | null = null;
+/** Los deja leídos antes de entrar a una materia, para que el historial no aparezca tarde. Si no se puede, se leen al entrar. */
+export async function adelantarFinales(): Promise<void> {
+  const sello = sellar();
+  let lista: ExamenFinalDb[];
+  if (MODO_DEMO) lista = [...db.finales];
+  else {
+    const { data, error } = await supabase.from('examenes_finales').select('*').order('periodo').order('llamado');
+    if (error) return;
+    lista = (data ?? []) as ExamenFinalDb[];
+  }
+  if (esDeEstaCuenta(sello)) finalesLeidos = { lista, sello };
+}
+/** Los finales ya leídos de una materia, si son de la cuenta abierta y no se guardó nada desde que se pidieron. */
+export function finalesYa(materiaId: string): ExamenFinalDb[] | null {
+  const suyos = leerCacheYa<ExamenFinalDb[]>(`finales:${materiaId}`);
+  const deTodas = finalesLeidos && esDeEstaCuenta(finalesLeidos.sello) ? finalesLeidos : null;
+  if (deTodas && deTodas.sello.t > Math.max(ultimaEscritura(), suyos?.guardado ?? 0)) return deTodas.lista.filter((f) => f.materia_id === materiaId);
+  return suyos && suyos.guardado > ultimaEscritura() ? suyos.valor : null;
+}
+
 /** Cuánto se espera la lista de finales de una materia antes de darla por perdida. */
 export const LIMITE_FINALES_MS = 20_000;
 
@@ -875,6 +899,14 @@ export const aAsistencia = (a: AsistenciaDb | null): Asistencia | null =>
 /** Lo que cargarFirmas necesita del catálogo y ya trae cargarMalla. */
 export type CatalogoFirmas = { materias: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[]; reglas: ReglaFirmaDb[] };
 
+/** Lo último que se leyó de cada materia, solo en memoria. */
+const leidas = new Map<string, { datos: DatosFirma; sello: Sello }>();
+/** Lo ya leído de una materia, si es de la cuenta abierta y no se guardó nada desde que se pidió. */
+export function firmaLeida(materiaId: string): DatosFirma | null {
+  const l = leidas.get(materiaId);
+  return l && esDeEstaCuenta(l.sello) && l.sello.t > ultimaEscritura() ? l.datos : null;
+}
+
 /**
  * Evaluaciones y asistencia de varias materias a la vez (para listas). Con
  * `catalogo` (las materias y las reglas que ya trajo cargarMalla) no los
@@ -886,6 +918,7 @@ export async function cargarFirmas(materiaIds: string[], catalogo?: CatalogoFirm
   let mats: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[];
   let reglas: ReglaFirmaDb[] = [];
   if (!materiaIds.length) return new Map();
+  const sello = sellar();
   if (MODO_DEMO) {
     await esperar(150);
     evals = db.evaluaciones.filter((e) => materiaIds.includes(e.materia_id));
@@ -939,6 +972,7 @@ export async function cargarFirmas(materiaIds: string[], catalogo?: CatalogoFirm
       asistenciaLab: asis.find((a) => a.materia_id === id && a.componente === 'laboratorio') ?? null,
     });
   }
+  if (esDeEstaCuenta(sello)) mapa.forEach((datos, id) => leidas.set(id, { datos, sello }));
   return mapa;
 }
 
