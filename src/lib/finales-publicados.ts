@@ -1,7 +1,8 @@
 /**
  * Aviso de Inicio: el CEQ publicó fechas de final de materias que tenés
  * firmadas y todavía no están en tu agenda. Una fila por materia, con todos
- * sus llamados, la de fecha más cercana primero.
+ * sus llamados, la de fecha más cercana primero. Si ya agregaste un llamado de
+ * la materia, elegiste cuál rendir: no se insiste con los otros hasta que ese pase.
  */
 
 type Fecha = { materia: string; materiaId: string | null; estado: string | null; fecha: string; hora?: string | null; llamado: number; sinLlamados?: boolean };
@@ -37,11 +38,13 @@ export function avisosDeFinales<T extends Fecha>(
   ahora: Date = new Date(),
   ocultos: ReadonlySet<string> = new Set(),
 ): AvisoFinales<T>[] {
+  const vigente = (f: T) => momento(f) > ahora.getTime();
+  const yaElegidas = new Set(fechas.filter((f) => f.materiaId && vigente(f) && enAgenda(f)).map((f) => f.materiaId));
   const grupos = new Map<string, T[]>();
   for (const f of fechas) {
     // Solo materias firmadas: con la firma podés rendir el final. Y solo finales que todavía no pasaron.
     // Sin llamados (3 aplazos o los 3 usados) ya no puede rendir: tiene que recursar.
-    if (f.estado !== 'firmada' || f.sinLlamados || !f.materiaId || enAgenda(f) || !(momento(f) > ahora.getTime())) continue;
+    if (f.estado !== 'firmada' || f.sinLlamados || !f.materiaId || yaElegidas.has(f.materiaId) || !vigente(f)) continue;
     grupos.set(f.materiaId, [...(grupos.get(f.materiaId) ?? []), f]);
   }
   return [...grupos.entries()]

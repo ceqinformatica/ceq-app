@@ -9,6 +9,7 @@ import type { EstadoMateriaDb, FechaFinalDb, HorarioFinalesDb } from '../lib/tip
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { aplazosDeLaCursada, llamadosRestantes } from '../lib/finales';
+import { sinRepetir } from '../lib/elegir-finales';
 
 const BUCKET = 'horarios-finales';
 
@@ -295,11 +296,16 @@ export function fechaHoraFinal(f: Pick<FechaFinalDb, 'fecha' | 'hora'>): Date {
 }
 
 const claveAgenda = (titulo: string, fecha: string) => `${titulo}|${new Date(fecha).toISOString().slice(0, 16)}`;
-export const estaEnAgenda = (f: FinalOficial, enAgenda: Set<string>) => enAgenda.has(claveAgenda(tituloEnAgenda(f), fechaHoraFinal(f).toISOString()));
+const claveDe = (f: FinalOficial) => claveAgenda(tituloEnAgenda(f), fechaHoraFinal(f).toISOString());
+export const estaEnAgenda = (f: FinalOficial, enAgenda: Set<string>) => enAgenda.has(claveDe(f));
+
+/** Los datos con esos finales ya anotados en la agenda, para mostrarlo sin esperar la recarga. */
+export const anotarEnAgenda = (d: MisFinales, lista: FinalOficial[]): MisFinales => ({ ...d, enAgenda: new Set([...d.enAgenda, ...lista.map(claveDe)]) });
 
 /** Copia los finales elegidos a la agenda (con recordatorio un día antes). Devuelve cuántos agregó. */
 export async function agregarFinalesAAgenda(lista: FinalOficial[], enAgenda: Set<string>): Promise<number> {
-  const nuevos = lista
+  // La misma mesa en dos aulas (o en dos horarios publicados) es una sola fecha en la agenda.
+  const nuevos = sinRepetir(lista)
     .filter((f) => !estaEnAgenda(f, enAgenda))
     .map((f) => ({ materia_id: f.materiaId, tipo: 'examen' as const, titulo: tituloEnAgenda(f), fecha: fechaHoraFinal(f).toISOString(), aviso_minutos: 1440 }));
   if (!nuevos.length) return 0;

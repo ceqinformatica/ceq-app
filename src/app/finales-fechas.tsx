@@ -1,58 +1,105 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { abrirArchivoPdf } from '../lib/abrir-pdf';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Insignia, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useNotificacionesBloqueadas } from '../components/aviso-permiso';
+import { CalendarioFinales, ListaFinales, PlanDeFinales, type ManejoDeFinales } from '../components/elegir-finales';
+import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
-import { agregarFinalesAAgenda, cargarMisFinales, estaEnAgenda, fechaHoraFinal, urlPdfHorario, type FinalOficial } from '../datos/finales-oficiales';
+import { agregarFinalesAAgenda, anotarEnAgenda, cargarMisFinales, estaEnAgenda, urlPdfHorario, type FinalOficial } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
+import { abrirArchivoPdf } from '../lib/abrir-pdf';
+import { armarPlan, claveFinal, sinRepetir, textoDelRecordatorio, yaPaso } from '../lib/elegir-finales';
 import { textoError } from '../lib/errores';
 import { textoLlamado } from '../lib/horario-finales';
-import { colores, espacio, fondos, fuentes, radio } from '../tema';
+import { pedirPermisoAlActivar } from '../lib/notificaciones';
+import { colores, espacio, fondos, radio, sombras } from '../tema';
 
 const volver = () => (router.canGoBack() ? router.back() : router.replace('/agenda'));
-const DIAS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-/** Fechas de finales que publicó el CEQ, con las materias que te faltan primero. */
+/**
+ * Fechas de finales que publicó el CEQ, con las materias que te faltan primero.
+ * Se eligen de a uno los que vas a rendir, en la lista o en el calendario, y se
+ * ve cuántos días hay entre uno y otro antes de agregarlos a la agenda.
+ */
 export default function FechasDeFinales() {
   useTema();
   const { perfil } = useSesion();
-  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(
+  const { datos, setDatos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(
     () => cargarMisFinales(perfil?.carrera_id, perfil?.plan_id),
     [perfil?.carrera_id, perfil?.plan_id],
     { cache: perfil?.carrera_id ? `finales-oficiales:${perfil.carrera_id}` : null },
   );
   const [ver, setVer] = useState<'mias' | 'todas'>('mias');
+  const [vista, setVista] = useState<'lista' | 'calendario'>('lista');
+  const [diaAbierto, setDiaAbierto] = useState<string | null>(null);
+  const [elegidos, setElegidos] = useState<ReadonlySet<string>>(new Set());
   const [agregando, setAgregando] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
 
   const tuyas = useMemo(() => (datos?.fechas ?? []).filter((f) => f.tuya), [datos]);
-  const lista = ver === 'mias' ? tuyas : datos?.fechas ?? [];
+  const lista = useMemo(() => (ver === 'mias' ? tuyas : datos?.fechas ?? []), [ver, tuyas, datos]);
   const porLlamado = useMemo(() => {
     const grupos = new Map<number, FinalOficial[]>();
     for (const f of lista) grupos.set(f.llamado, [...(grupos.get(f.llamado) ?? []), f]);
     return [...grupos.entries()].sort((a, b) => a[0] - b[0]);
   }, [lista]);
-  const faltan = tuyas.filter((f) => datos && !estaEnAgenda(f, datos.enAgenda));
   const horario = datos?.horarios[0];
 
+  const enAgenda = useCallback((f: FinalOficial) => Boolean(datos && estaEnAgenda(f, datos.enAgenda)), [datos]);
+  const elegible = useCallback((f: FinalOficial) => f.tuya && !yaPaso(f) && !enAgenda(f), [enAgenda]);
+  const alternar = useCallback((f: FinalOficial) => {
+    setAviso(null);
+    setElegidos((antes) => {
+      const nuevos = new Set(antes);
+      if (!nuevos.delete(claveFinal(f))) nuevos.add(claveFinal(f));
+      return nuevos;
+    });
+  }, []);
+  const manejo = useMemo<ManejoDeFinales>(() => ({
+    elegible,
+    alternar,
+    paso: (f) => yaPaso(f),
+    estado: (f) => (enAgenda(f) ? 'en_agenda' : elegible(f) && elegidos.has(claveFinal(f)) ? 'elegido' : 'libre'),
+  }), [elegible, alternar, enAgenda, elegidos]);
+  const porElegir = tuyas.filter(elegible);
+  const porAgregar = sinRepetir(porElegir.filter((f) => elegidos.has(claveFinal(f))));
+  const plan = armarPlan(tuyas.filter((f) => !yaPaso(f) && manejo.estado(f) !== 'libre'));
+
+  // Sin el permiso del celular no se promete el aviso, como en Inicio.
+  const celularBloquea = useNotificacionesBloqueadas();
+  // Candado contra el doble toque: el estado de React se aplica recién en el próximo dibujo.
+  const ocupado = useRef(false);
   const agregar = async () => {
-    if (!datos) return;
+    if (!datos || !porAgregar.length || ocupado.current) return;
+    ocupado.current = true;
     setAgregando(true);
     setAviso(null);
     try {
-      const n = await agregarFinalesAAgenda(faltan, datos.enAgenda);
-      setAviso({ tipo: 'exito', texto: n === 1 ? 'Listo: agregamos 1 final a tu agenda. Te avisamos un día antes.' : `Listo: agregamos ${n} finales a tu agenda. Te avisamos un día antes de cada uno.` });
-      await recargar();
+      const n = await agregarFinalesAAgenda(porAgregar, datos.enAgenda);
+      // Se marcan ya: si la recarga falla, no se pueden agregar dos veces.
+      setDatos((d) => (d ? anotarEnAgenda(d, porAgregar) : d));
+      setElegidos(new Set());
+      const apagados = perfil?.notif_recordatorios === false;
+      const permiso = apagados ? null : await pedirPermisoAlActivar().catch(() => 'error' as const);
+      const recordatorio = textoDelRecordatorio(celularBloquea || permiso === 'sin_permiso', apagados, n === 1 ? 'Te avisamos un día antes.' : 'Te avisamos un día antes de cada uno.');
+      setAviso({ tipo: 'exito', texto: `Listo: agregamos ${n === 1 ? '1 final' : `${n} finales`} a tu agenda. ${recordatorio}` });
+      void recargar();
     } catch (e) {
       setAviso({ tipo: 'error', texto: textoError(e, 'No se pudieron agregar.') });
     } finally {
+      ocupado.current = false;
       setAgregando(false);
     }
   };
+  // El mensaje de éxito tapa un poco la lista: no se queda para siempre.
+  useEffect(() => {
+    if (aviso?.tipo !== 'exito') return;
+    const t = setTimeout(() => setAviso(null), 8000);
+    return () => clearTimeout(t);
+  }, [aviso]);
+  const { bottom } = useSafeAreaInsets();
 
   const [abriendoPdf, setAbriendoPdf] = useState(false);
   const abrirPdf = async () => {
@@ -70,6 +117,7 @@ export default function FechasDeFinales() {
   };
 
   return (
+    <View style={{ flex: 1 }}>
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
       <BarraSuperior titulo="Fechas de finales" onVolver={volver} />
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
@@ -99,16 +147,21 @@ export default function FechasDeFinales() {
             valor={ver}
             onCambio={setVer}
           />
-          <View style={{ height: espacio.m }} />
-
-          {ver === 'mias' && tuyas.length > 0 && (
-            faltan.length ? (
-              <Boton texto={`Agregar ${faltan.length === 1 ? 'el final' : `los ${faltan.length} finales`} a mi agenda`} icono="calendar" onPress={agregar} cargando={agregando} estilo={{ marginBottom: espacio.m }} />
-            ) : (
-              <Mensaje tipo="exito" texto="Todos tus finales ya están en tu agenda." />
-            )
+          {lista.length > 0 && (
+            <Segmentado
+              opciones={[{ valor: 'lista', texto: 'Lista' }, { valor: 'calendario', texto: 'Calendario' }]}
+              valor={vista}
+              onCambio={setVista}
+            />
           )}
-          <Mensaje tipo={aviso?.tipo ?? 'error'} texto={aviso?.texto ?? null} />
+
+          {ver === 'mias' && tuyas.length > 0 && !porElegir.length && tuyas.some(enAgenda) ? (
+            <Mensaje tipo="exito" texto="Todos tus finales ya están en tu agenda." />
+          ) : lista.length > 0 && (vista === 'calendario' || porElegir.length > 0) ? (
+            <Text style={s.filaDetalle}>
+              {vista === 'lista' ? (ver === 'mias' ? 'Tocá los finales que vas a rendir.' : 'Tocá los finales de tus materias que vas a rendir.') : porElegir.length ? 'Tocá un día marcado para ver sus finales y elegir cuáles rendir.' : 'Tocá un día marcado para ver sus finales.'}
+            </Text>
+          ) : null}
 
           {ver === 'mias' && !tuyas.length ? (
             <Tarjeta>
@@ -119,46 +172,32 @@ export default function FechasDeFinales() {
                 accion={{ texto: 'Ver toda la carrera', onPress: () => setVer('todas') }}
               />
             </Tarjeta>
+          ) : vista === 'calendario' ? (
+            <CalendarioFinales finales={lista} manejo={manejo} abierto={diaAbierto} onAbrir={setDiaAbierto} />
           ) : (
             porLlamado.map(([llamado, filas]) => (
               <View key={llamado}>
                 <Seccion>{textoLlamado(llamado)}</Seccion>
-                <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-                  {filas.map((f, i) => <FilaFinal key={f.id} f={f} ultima={i === filas.length - 1} enAgenda={estaEnAgenda(f, datos.enAgenda)} />)}
-                </Tarjeta>
+                <ListaFinales finales={filas} manejo={manejo} />
               </View>
             ))
           )}
+          <PlanDeFinales plan={plan} enAgenda={enAgenda} />
+          {porAgregar.length > 0 && <View style={{ height: 64 }} />}
         </>
       )}
     </Pantalla>
-  );
-}
-
-function FilaFinal({ f, ultima, enAgenda }: { f: FinalOficial; ultima: boolean; enAgenda: boolean }) {
-  const d = fechaHoraFinal(f);
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.m, borderBottomWidth: ultima ? 0 : 1, borderBottomColor: colores.linea }}>
-      <View style={{ width: 52, alignItems: 'center', paddingVertical: espacio.xs, borderRadius: radio.m, backgroundColor: fondos.tarjeta }}>
-        <Text style={{ fontFamily: fuentes.medium, fontSize: 11, color: colores.textoSuave }}>{DIAS[d.getDay()]}</Text>
-        <Text style={{ fontFamily: fuentes.bold, fontSize: 19, color: colores.marino, lineHeight: 22 }}>{d.getDate()}</Text>
-        <Text style={{ fontFamily: fuentes.medium, fontSize: 11, color: colores.textoSuave }}>{MESES[d.getMonth()]}</Text>
+    {/* Fijo abajo, al lado de Curie: se ve cuántos van sin volver al principio de la lista. */}
+    {(porAgregar.length > 0 || aviso) && (
+      <View pointerEvents="box-none" style={{ position: 'absolute', left: espacio.l, right: espacio.l + 54 + espacio.m, bottom: bottom + espacio.m, alignItems: 'center' }}>
+        <View style={{ width: '100%', maxWidth: 420 }}>
+          {aviso && <View style={{ borderRadius: radio.l, borderWidth: 1, borderColor: colores.lineaSuave, backgroundColor: fondos.superficieBlanca, marginBottom: porAgregar.length ? espacio.s : 0, ...sombras.fuerte }}><Mensaje tipo={aviso.tipo} texto={aviso.texto} /></View>}
+          {porAgregar.length > 0 && (
+            <Boton texto={`Agregar ${porAgregar.length === 1 ? '1 final' : `${porAgregar.length} finales`}`} etiquetaLector={`Agregar ${porAgregar.length === 1 ? '1 final' : `${porAgregar.length} finales`} a mi agenda`} icono="calendar" onPress={agregar} cargando={agregando} estilo={{ marginTop: 0, minHeight: 54, ...sombras.fuerte }} />
+          )}
+        </View>
       </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={s.filaTitulo}>{f.materia}</Text>
-        <Text style={[s.filaDetalle, { marginTop: 2 }]}>
-          {[f.hora ? `${f.hora.slice(0, 5)} h` : 'Hora a confirmar', f.aula].filter(Boolean).join(' · ')}
-        </Text>
-        {(f.tuya || enAgenda || f.semestre_opuesto) && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.xs, marginTop: espacio.xs }}>
-            {f.semestre_opuesto && <Insignia texto="Semestre opuesto" icono="swap-horizontal-outline" />}
-            {f.estado === 'firmada' && <Insignia texto="Firmada" />}
-            {f.estado === 'cursando' && <Insignia texto="Cursando" />}
-            {enAgenda && <Insignia texto="En tu agenda" icono="calendar-outline" />}
-          </View>
-        )}
-      </View>
-      {enAgenda ? <Ionicons name="notifications-outline" size={18} color={colores.textoSuave} accessibilityLabel="Con recordatorio" /> : null}
+    )}
     </View>
   );
 }

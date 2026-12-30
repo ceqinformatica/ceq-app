@@ -25,9 +25,20 @@ test('deja afuera lo que no es firmada, lo que no es de tu plan y lo que ya est�
     f('C', null, 'firmada', '2026-12-14', 1),
     f('D', 'd', null, '2026-12-14', 1),
     f('E', 'e', 'firmada', '2026-12-14', 1),
-    f('E', 'e', 'firmada', '2026-12-20', 2),
-  ], (x) => x.materia === 'E' && x.llamado === 1, 3, AHORA);
-  assert.deepEqual(r.map((a) => [a.materia, a.fechas.length]), [['E', 1]]);
+    f('F', 'f', 'firmada', '2026-12-20', 2),
+  ], (x) => x.materia === 'E', 3, AHORA);
+  assert.deepEqual(r.map((a) => [a.materia, a.fechas.length]), [['F', 1]]);
+});
+
+test('con un llamado elegido no insiste con los otros, hasta que ese pasa', () => {
+  const lista = [f('E', 'e', 'firmada', '2026-12-14', 1), f('E', 'e', 'firmada', '2026-12-20', 2)];
+  const primero = (x: { llamado: number }) => x.llamado === 1;
+  assert.equal(avisosDeFinales(lista, primero, 3, AHORA).length, 0);
+  // También si eligió el segundo y el primero sigue libre.
+  assert.equal(avisosDeFinales(lista, (x) => x.llamado === 2, 3, AHORA).length, 0);
+  // Pasó el que eligió y la materia sigue firmada: queda el segundo llamado.
+  const despues = new Date(Date.UTC(2026, 11, 15, 9 + 3, 0));
+  assert.deepEqual(avisosDeFinales(lista, primero, 3, despues).map((a) => a.fechas.map((x) => x.llamado)), [[2]]);
 });
 
 test('a lo sumo tres materias', () => {
