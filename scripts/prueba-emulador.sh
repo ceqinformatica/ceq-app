@@ -12,7 +12,16 @@ done > datos.txt; cat datos.txt
 c(){ "${BT}apksigner" verify --print-certs "$1" | grep 'certificate SHA-256'; }
 [ "$(c "$V")" = "$(c "$N")" ] && echo "RESULTADO firma: igual" || echo "RESULTADO firma: DISTINTA"
 mkdir -p dex && unzip -qo "$N" 'classes*.dex' 'assets/index.android.bundle' -d dex
-for p in expo/modules/clipboard expo/modules/intentlauncher; do grep -aql "$p" dex/classes*.dex && echo "RESULTADO $p: está" || echo "RESULTADO $p: FALTA"; done
+for p in expo/modules/clipboard expo/modules/intentlauncher expo/modules/gestopestanas/GestoPestanasModule expo/modules/gestopestanas/GestoPestanasView; do grep -aql "$p" dex/classes*.dex && echo "RESULTADO $p: está" || echo "RESULTADO $p: FALTA"; done
+# La parte nativa del gesto (modules/gesto-pestanas) y la entrada a las materias (plugins/entrar-materia.js).
+mkdir -p dexv && unzip -qo "$V" 'classes*.dex' -d dexv; grep -aql expo/modules/gestopestanas dexv/classes*.dex && echo "vieja: también trae el gesto" || echo "vieja: sin el gesto nativo"
+DD=$(ls "${BT}dexdump" 2>/dev/null); [ -n "$DD" ] && for d in dex/classes*.dex; do "$DD" -d "$d" 2>/dev/null | grep -E "const-class .*GestoPestanasModule|new-instance .*GestoPestanasModule" | head -2; done
+grep -aq GestoPestanas dex/assets/index.android.bundle && echo "RESULTADO la app llama al gesto nativo: sí" || echo "RESULTADO la app llama al gesto nativo: NO"
+"${BT}aapt2" dump resources "$N" > recursos.txt 2>/dev/null
+for r in ceq_curva_entrar ceq_curva_volver rns_fade_from_bottom rns_fade_to_bottom rns_no_animation_350 rns_no_animation_250; do
+  f=$(grep -A3 "anim/$r\b" recursos.txt | grep -oE 'res/[^ ]+\.xml' | head -1); [ -n "$f" ] || { echo "RESULTADO anim $r: FALTA"; continue; }
+  echo "RESULTADO anim $r: $f $("${BT}aapt2" dump xmltree --file "$f" "$N" | grep -oE '(duration|fromYDelta|toYDelta|controlX1|controlY1)\([^)]*\)=[^ ]+' | sed -E 's/\([^)]*\)//' | tr '\n' ' ')"
+done
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; ls -l /dev/kvm
 SM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -1); AM=$(dirname "$SM")/avdmanager; I="system-images;android-34;google_apis;x86_64"
 "$SM" --install emulator platform-tools "$I" </dev/null 2>&1 | tail -3
