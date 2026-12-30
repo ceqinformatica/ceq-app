@@ -20,6 +20,8 @@ export interface FilaFinal {
   /** Nombre de la materia como está en la malla, o null si no se reconoció. */
   materia: string | null;
   llamado: number;
+  /** El llamado lo dice el documento. Sin esto, salió de contar las fechas de la materia. */
+  llamadoEscrito?: boolean;
   /** AAAA-MM-DD */
   fecha: string;
   /** HH:MM o null */
@@ -538,6 +540,7 @@ export function leerHorarioFinales(texto: string, materias: string[], referencia
   let elegidas = quiero == null ? todas : todas.filter((f) => (f.plan != null ? quiero.includes(f.plan) : !f.planes?.length || f.planes.some((p) => quiero.includes(p))));
   // Sin "1er llamado" en el documento (una fila por mesa): el llamado es el de la columna "Per." y, si no se lee, sale del orden de las fechas de cada materia.
   if (!vioLlamados && !columnas) elegidas = conLlamadosLeidos(numerarLlamados(elegidas), leidos, primerPeriodo(texto));
+  else elegidas = elegidas.map((f) => ({ ...f, llamadoEscrito: true }));
   // Sin duplicados (misma materia, llamado y fecha): si viene de dos planes, queda una fila con los dos.
   const vistas = new Map<string, FilaFinal>();
   const unicas = elegidas.filter((f) => {
@@ -724,6 +727,7 @@ function primerPeriodo(texto: string): number | null {
 function conLlamadosLeidos(filas: FilaFinal[], leidos: Map<string, number>, primero: number | null): FilaFinal[] {
   const leido = (f: FilaFinal) => leidos.get(f.origen);
   const con = filas.filter((f) => leido(f) != null);
+  if (!con.length && primero == null) return filas;
   const dia = (f: FilaFinal) => Date.parse(`${f.fecha}T12:00:00Z`) / 86400000;
   // Lo que hay que sumarle a la cuenta por fechas: la diferencia que más se repite en las filas con número.
   const corrido = (l: FilaFinal[]) => {
@@ -734,13 +738,13 @@ function conLlamadosLeidos(filas: FilaFinal[], leidos: Map<string, number>, prim
   const general = primero != null ? primero - 1 : corrido(con) ?? 0;
   return filas.map((f) => {
     const propio = leido(f);
-    if (propio != null) return { ...f, llamado: propio };
+    if (propio != null) return { ...f, llamado: propio, llamadoEscrito: true };
     const cerca = con.map((x) => ({ n: leido(x)!, d: Math.abs(dia(x) - dia(f)) })).filter((x) => x.d <= 2);
     const masCerca = Math.min(...cerca.map((x) => x.d));
     const dicen = new Set(cerca.filter((x) => x.d === masCerca).map((x) => x.n));
-    if (dicen.size === 1) return { ...f, llamado: [...dicen][0] };
+    if (dicen.size === 1) return { ...f, llamado: [...dicen][0], llamadoEscrito: true };
     const suma = (f.materia ? corrido(con.filter((x) => x.materia === f.materia)) : null) ?? general;
-    return { ...f, llamado: Math.min(Math.max(f.llamado + suma, 1), 5) };
+    return { ...f, llamado: Math.min(Math.max(f.llamado + suma, 1), 5), llamadoEscrito: true };
   });
 }
 

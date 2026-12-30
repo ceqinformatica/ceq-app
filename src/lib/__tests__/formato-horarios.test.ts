@@ -12,7 +12,7 @@ import {
   carreraDelFormato, carreraEscrita, leerFormatoClases, leerFormatoFinales, leerPeriodo, paraMirarClases, paraMirarFinales, pedidoParaIA, plantilla, renumerar, resumenLectura,
   revisarClases, revisarFinales, sugerirMateria, tituloDelFormato, avisoAntesDe, type ContextoFormato, type DatosFinal, type RenglonLeido,
 } from '../formato-horarios.ts';
-import { clasesDelPdf, compararClases, compararFinales, finalesDelPdf } from '../comparar-pdf.ts';
+import { clasesDelPdf, compararClases, compararFinales, filaQueFalta, finalesDelPdf } from '../comparar-pdf.ts';
 import { patrones, type FichaMateria } from '../horario-finales.ts';
 import { filasDeOcr, textoDeFilas } from '../ocr/documento.ts';
 
@@ -460,4 +460,23 @@ materia | llamado | fecha | hora | aula | planes | opuesto
 Química General | 1 | ${f} | 08:00 | - | 2018 | no
 FIN`, CTX).filas[0]?.datos.fecha;
   for (const f of ['25/11/2026.', '25/11/2026 .', '25/11/2026,', '25/11.', '25 de nov.']) assert.equal(fechaDe(f), '2026-11-25', f);
+});
+
+test('agregar la fila que falta guarda el llamado que dice el PDF, no el de contar fechas', () => {
+  const pdf = (per: boolean) => finalesDelPdf(`HORARIO DE EXÁMENES FINALES SEGUNDO SEMESTRE 2026 - INGENIERÍA QUÍMICA
+Cod.   Asignatura   Carr./Plan   Niv.   Área   Tipo   Dpto.   Per.   Fecha   Hora
+${[['IQ001   Química General', 2, '02-feb'], ['IQ001   Química General', 3, '16-feb'], ['IQ003   Cálculo I', 2, '29-ene'], ['IQ003   Cálculo I', 3, '12-feb'], ['IQ002   Geometría Analítica', 2, '04-feb'], ['IQ002   Geometría Analítica', 3, '18-feb']].map(([m, n, f]) => `${m}   IQ2018   1   IQ   SEMESTRE OPUESTO   CE   ${per ? `${n}   ` : ''}${f}   08:00`).join('\n')}`, { fichas: FICHAS, hoy: CTX.hoy });
+  // Carga todo menos lo que falta y toca "Agregar" en cada una, como la pantalla.
+  const agregar = (faltan: (f: { materia: string | null; fecha: string }) => boolean, per = true) => {
+    const doc = pdf(per);
+    const cargadas = doc.filter((f) => !faltan(f)).map((f, i) => ({ clave: `r${i}`, materia: f.materia, llamado: f.llamado, auto: false, fecha: f.fecha, hora: f.hora, planes: f.planes }));
+    const c = compararFinales(cargadas, doc);
+    return c.faltan.map((x) => renumerar([...cargadas, { clave: 'n', ...filaQueFalta(x) }]).at(-1)!).map((f) => `${f.materia} ${f.llamado} ${f.fecha}`);
+  };
+  assert.deepEqual(agregar((f) => f.fecha === '2027-02-16'), ['Química General 3 2027-02-16'], 'con el 2.º escrito, el 3.º');
+  assert.deepEqual(agregar((f) => f.fecha === '2027-02-02'), ['Química General 2 2027-02-02'], 'con el 3.º escrito, el 2.º');
+  assert.deepEqual(agregar((f) => f.materia === 'Química General'), ['Química General 2 2027-02-02', 'Química General 3 2027-02-16'], 'la materia entera');
+  // Si el PDF no lo dice, lo sigue numerando la app.
+  assert.ok(pdf(false).every((f) => !f.llamadoEscrito));
+  assert.deepEqual(agregar((f) => f.fecha === '2027-02-16', false), ['Química General 2 2027-02-16']);
 });
