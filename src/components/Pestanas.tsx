@@ -99,34 +99,32 @@ function Contenido({ state, descriptors, emitter, precargar, irA, barra, estilo 
 
   const vivo = useRef({ ancho, total: rutas.length, reducido, cambiar, mover });
   vivo.current = { ancho, total: rutas.length, reducido, cambiar, mover };
-  const gesto = useMemo(() => {
-    let base = 0, inicio = 0;
-    return PanResponder.create({
-      onMoveShouldSetPanResponder: (_e, g) => !zonaHorizontal.activa && esDeslizamientoHorizontal(g.dx, g.dy),
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (_e, g) => {
-        if (vivo.current.reducido) return;
-        const lejos = saltando.current;
-        saltando.current = false;
-        base = lejos ? destino.current : valor.current;
-        inicio = g.dx;
-        posicion.setValue(base);
-        setViaje({ desde: destino.current, hasta: destino.current, quieto: true });
-      },
-      onPanResponderMove: (_e, g) => {
-        const v = vivo.current;
-        if (!v.reducido) posicion.setValue(posicionAlArrastrar(base, destino.current, g.dx - inicio, v.ancho, v.total));
-      },
-      onPanResponderRelease: (_e, g) => {
-        const v = vivo.current;
-        const hasta = pestanaVecina(destino.current, pestanaAlSoltar(g.dx, g.dy, g.vx), v.total);
-        const velocidad = (-g.vx * 1000) / v.ancho;
-        if (hasta !== destino.current) v.cambiar(hasta, velocidad);
-        else v.mover(hasta, 0);
-      },
-      onPanResponderTerminate: () => vivo.current.mover(destino.current, 0),
-    });
-  }, [posicion]);
+  const dedo = useRef({ base: 0, inicio: 0 });
+  const gesto = useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => !zonaHorizontal.activa && esDeslizamientoHorizontal(g.dx, g.dy),
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: (_e, g) => {
+      if (vivo.current.reducido) return;
+      const lejos = saltando.current;
+      saltando.current = false;
+      const base = lejos ? destino.current : valor.current;
+      dedo.current = { base, inicio: g.dx };
+      posicion.setValue(base);
+      setViaje({ desde: destino.current, hasta: destino.current, quieto: true });
+    },
+    onPanResponderMove: (_e, g) => {
+      const v = vivo.current;
+      if (!v.reducido) posicion.setValue(posicionAlArrastrar(dedo.current.base, destino.current, g.dx - dedo.current.inicio, v.ancho, v.total));
+    },
+    onPanResponderRelease: (_e, g) => {
+      const v = vivo.current;
+      const hasta = pestanaVecina(destino.current, pestanaAlSoltar(g.dx, g.dy, g.vx), v.total);
+      const velocidad = (-g.vx * 1000) / v.ancho;
+      if (hasta !== destino.current) v.cambiar(hasta, velocidad);
+      else v.mover(hasta, 0);
+    },
+    onPanResponderTerminate: () => vivo.current.mover(destino.current, 0),
+  }), [posicion]);
 
   // El contenido no depende del movimiento: empezar un viaje no vuelve a dibujar las pestañas.
   const escenas = useMemo(
