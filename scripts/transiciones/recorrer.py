@@ -32,10 +32,10 @@ def grabar(nombre, accion, dur=2.6):
     d = dict(nombre=nombre, cuadros=m('Total frames rendered'), lentos=m('Janky frames'), p50=m('50th percentile'), p90=m('90th percentile'), p99=m('99th percentile'))
     datos.append(d); print(d, flush=True)
 def toque(p): return lambda: sh(f'input tap {p[0]} {p[1]}')
-def ir(nombre, patron, dur=2.6, ultimo=False, espera=1.5):
+def ir(nombre, patron, dur=2.6, ultimo=False, espera=1.5, llave=False):
     p = None
     for _ in range(6):
-        x = pantalla(); p = buscar(patron, x, ultimo)
+        x = pantalla(); p = buscar(patron, x, ultimo or llave)
         # Que no quede debajo de la barra de abajo ni a medio salir.
         if p and (ultimo or 90 < p[1] < 1010): break
         p = None
@@ -59,7 +59,7 @@ def volver(nombre):
     grabar(nombre, atras); time.sleep(1.5)
 tab('01-tab-inicio-carrera', r'^Mi carrera$'); foto('carrera')
 if ir('02-abrir-materia', r'^Qu.mica Anal.tica I,'):
-    foto('materia'); ir('03-volver-boton', r'^Volver$')
+    foto('materia'); ir('03-volver-boton', r'^Volver$', ultimo=True)
     if ir('04-abrir-materia-otra-vez', r'^Qu.mica Anal.tica I,'): volver('05-volver-gesto')
 tab('06-tab-carrera-mas', r'^M.s$'); foto('mas')
 tab('07-tab-mas-inicio', r'^Inicio$')
@@ -71,7 +71,7 @@ if ir('14-abrir-parciales', r'Fisicoqu.mica I'): foto('parciales'); volver('15-v
 grabar('16-deslizar-pestana', lambda: sh('input swipe 460 600 90 600 450')); time.sleep(1.5)
 tab('17-tab-mas', r'^M.s$')
 if ir('18-abrir-tramites', r'^Tr.mites|Ver todo'): foto('tramites'); volver('19-volver-tramites')
-if ir('20-perfil', r'^Abrir mi perfil$', ultimo=True) and ir('21-tema-oscuro', r'^Modo oscuro'): foto('oscuro'); ir('22-tema-claro', r'^Modo oscuro')
+if ir('20-perfil', r'^Abrir mi perfil$', ultimo=True) and ir('21-tema-oscuro', r'^Modo oscuro', llave=True): foto('oscuro'); ir('22-tema-claro', r'^Modo oscuro', llave=True)
 json.dump(datos, open('salida/datos.json', 'w'), indent=1, ensure_ascii=False)
 open('salida/log.txt', 'w').write(sh('logcat -d -s ReactNativeJS AndroidRuntime'))
 print(open('salida/log.txt').read()[-1500:])
