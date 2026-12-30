@@ -286,3 +286,11 @@ export const idPredefinido = (orden: number) => `${PREFIJO}${orden}`;
 export function estadoSinRespaldo<E extends { estado: EstadoMateria; promedioFirma?: number | null }>(e: E, aviso: string): E & { avisoFirmaSinRespaldo: string; estadoGuardado: EstadoMateria; promedioFirmaGuardado: number | null } {
   return { ...e, estado: 'cursando', promedioFirma: null, avisoFirmaSinRespaldo: aviso, estadoGuardado: 'firmada', promedioFirmaGuardado: e.promedioFirma ?? null };
 }
+
+/** Una línea para la fila "Asistencia" de la ficha. null si no se marcó ni se contó nada. */
+export function asistenciaEnUnaLinea(a: AsistenciaFila | null | undefined): string | null {
+  if (esAsistenciaCumplida(a)) return 'cumplida';
+  if (!a || a.clases_dictadas <= 0 || esAsistenciaSupuesta(a)) return null;
+  const p = porcentajeEscrito(a);
+  return p != null ? `${String(Math.round(p * 10) / 10).replace('.', ',')}\u00a0%` : `fuiste a ${a.clases_asistidas} de ${a.clases_dictadas}`;
+}

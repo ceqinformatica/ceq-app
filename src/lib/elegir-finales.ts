@@ -147,6 +147,13 @@ export function diaCompleto(fecha: string): string {
   return `${DIAS_SEMANA[new Date(`${fecha}T00:00:00Z`).getUTCDay()]} ${d} de ${MESES[m - 1]}`;
 }
 
+/** "Mar 2 de febrero, 13:00 - Aula 7": una fecha en la ficha de la materia. */
+export function cuandoRinde(f: Pick<FechaElegible, 'fecha' | 'hora'> & { aula: string | null }): string {
+  const [dia, ...resto] = diaCompleto(f.fecha).split(' ');
+  const corto = dia.slice(0, 3);
+  return `${corto[0].toUpperCase()}${corto.slice(1)} ${resto.join(' ')}, ${f.hora?.slice(0, 5) ?? 'sin hora'}${f.aula ? ` - ${f.aula}` : ''}`;
+}
+
 /** Lo que lee el lector de pantalla en un día del calendario: "martes 8 de diciembre, hay 2 finales, vas a rendir 1". */
 export function etiquetaDelDia(fecha: string, finales: number, aRendir: number): string {
   return [
