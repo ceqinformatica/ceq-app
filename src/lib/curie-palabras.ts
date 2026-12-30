@@ -127,20 +127,36 @@ zorros zurdos
 
 /** Lo mismo, solo para corregir preguntas de reglamento (curie-tecleo.ts): palabras de nombres de materias, palabras con ñ, poco frecuentes y apellidos. */
 export const PALABRAS_DEL_TECLEO = new Set(`
-abandonare acopiar acuñado acuñar adular afianzada afianzado afirmada afirmara afirmas agradado agravadas agravados agregale agregame agregarlo agrietado alegada allanada allegada allegar alojarme amaga anillado anotara
-anotarte anotes antas anudado anulara anularlo apilado aplaca aplacado aplanada aplazados aplazando aprobaran aprobarlas aprobarlos aprobas aprobase arrasados arrepentire atareada atareado atener atiene atienen atrapara
-atrasando atrasar ausenta auxilia auxiliado avale avalen avisale avisare avisto axilar añada añadan añado añorar cabes cabre calcificacion calculadores calculara calculas calculen cambiad cambiame cambiaras cambiate
-canicula cantame cantaste categoriza cerritos certificando certificaron cesada cesando ceses clamado computar contase contate convalida convicta convidar coordinaron copito copra corneo corred correlativo correlativos
-corriamos cortejos coses cosos costeo coñas coño crecidos cuidarlas culminada culmine curadas curara curarla curarlas curricula cursados cursaron cursas curvada curvadas cuña cuñado cuñas decantar decoraban defeccion
-desaprobado desaprobo desarticulacion desbloqueados desbloquee desisti desistido despides destrabar docilidad documente dueñas dueño dueños egresa egresadas egresan egresaron elevarla empezad empezase empeñar emplazar
-enfermes entregare entregase entregate enunciar erigen escale escaño escrutar españ españa estaño estresar estuarios estudiare exclamar exiges exigi eximia eximio exonerada extemporaneo extensor facultados facultar
-faltarte faltase fechar fiarme firmare firmase firpo foreros forjadas formulamos formulara fortificados germinan grasas gravas homologa homologada homologas homologia ilicitud imite ingresas inscribira inscribiran
-intentad intentais invalidacion invalidan jorobada justificara justificarla justificas justificativa justificativos lavarlas lectivas legada legajos legar llamador llamaras llegarias llegarme llegarte llenada llenarlas
-mapes matera matricial matriculada matricularon matriculo mejorate minimal modula montarme mostrale mostrase motas motilidad muestral necesitase normar ofendidas olfativa pagame panificacion papeleos pasale pasarias
-pasee pasma pastan perceptor perceptores perdiamos perentoria permitid permitis petrificados piñata plagios plegada plegar posas practicara precia presentate presentir prevenga procesara proferir programe promocionada
-promocionara promocione prorrogo provisor proyecte proyectos pruebala puños quejaria quemaran quepo queseria quiebro raptar reafirme rebosar recaba reces recibiese recibirle reclamara reclamas reclames recordarlas
-recubrir recuperare recuperase redime regañar reglamente regresados regresarme regulariza regularizada regularizado rehusar remora remplaza remunerar rencilla rendijas rendire rendiria rendis renunciare reprobados
-reprobando reprochado reprueban requisar resaltados restaban restaron restas resultare resultase retirare retirase retirate retrae reusar revelamos revisare revisora reñida reñidas reñir rotativas saltaria saltaste
-sancionen segregado signatura solicitas soño subid surcar suspendi suspendia suspendo suspensos tallando tasaciones telefoneo tendente terminarlas terminarlos teñida timar titule tiñe tiñen tolerancias tomaras tomarias
-tomarles tomatela tramitada tramitara tramiten transmito trasladarte trencito tuesta uñas vados varga venciera vendar vendere vibre videncia vigencias vivencial viñales yacer yesos ñora
+abandonad abandonare abnegado abrasada abrasado abrasados acelular acibar acicular acopiar actuantes acuñado acuñar adular afianzada afianzado afirmada afirmara afirmas agradado agravadas agravados agregale agregame
+agregare agregarlo agrietado ahorca ajustaria albina albinos alegada allanada allegada allegar alojarme amaga amida amido anca andad anginas angulas anillado anodo anotara anotare anotarte anotes ansa antas anudado
+anudar anulador anulara anularlo apalearon apilado aplaca aplacado aplanada aplanadas aplastaron aplazados aplazando aplazarlo aprobaran aprobarlas aprobarlos aprobas aprobase arandela arandelas ardan arrasados arrasamos
+arrasara arrepentire arribada articule astrales atareada atareado atareados atener atengo atiene atienen atomizacion atracada atracador atracados atrapara atrasando atrasar ausenta ausentar auxilia auxiliada auxiliado
+avale avalen avaluada avaluado avanzaran avanzaria avisadme avisale avisare avisto axilar ayudanta añada añadan añado añorar baga balla basaria beza bielas breñas cabes cabre cacen calcificacion calcificaciones calcina
+calcinar calculadores calculara calculas calculen calmaria cambiad cambiame cambiaras cambiate cambra canicula cantame cantaste capsular captaste capten carca carecera cargare caria carso catacion categoriza cauciones
+cauda cercadas cerritos certificador certificadora certificando certificara certificaron cesada cesando ceses chales chanca changas chante chora chorreo chotas cifran ciliar cintos cirros cisa clamado clarificaciones
+cocas codireccion cofia comar completare computar conminar conscripcion conscripto consto contase contate contraje convalida convalidada convalidado convalido convicta convidar convocaria coordinaron copiara copiare
+copito copra corneo corred correlativo correlativos correoso corriamos cortejos cortemos coses cosia cosos costeo coñas coño crecidos credula cruzarla cuadricular cuantias cucha cuesten cuidarlas cuitas cula culminada
+culmine curadas curao curara curarla curarlas curricula curros cursados cursaron cursas curta curto curvada curvadas curvar cuticular cuña cuñado cuñas decantan decantar decanto decapado decapito declamar decoraba
+decoraban decretara defeccion demostre dentaria desaprobado desaprobo desapruebe desarticulacion desarticulo desataba desataria desbloqueados desbloqueara desbloqueas desbloquee desbloqueen desgrana desisti desistida
+desistido despides destrabar deten direcciona docilidad documente dragan dragar drusos dudarian dueñas dueño dueños eclecticas editen egresa egresadas egresan egresando egresaron electora electrolito elevarla elevarme
+empezad empezase empeñar emplazar enfermes enlazaron enredarme entregare entregase entregate enunciar erigen escalan escalda escale escara escaño escenita escrotal escrutar españ españa espurios estaño estresar
+estresarme estuarios estudiare esturion examinadora exclamar exiges exigi exigo eximia eximio eximira exonerada exoneran exonere extemporaneo extensor extrusion facticas facticidad facultada facultadas facultados
+facultar fallaran fallaria faltare faltarte faltase farma fechar fecula ferula fetido fiarme fijare filia filias firmare firmase firpo foreros forjadas forjas formulamos formulara fortificados forzarla fulminar fura
+gastarian germinan goda graduara graduarte graduas grafias grasas gravas gravis gravitar guanta gustaras gustativa habilitaba habilitador habilitamos habilitara habilitaran habilitarlo habiliten hachazos hacinado hila
+homologa homologada homologas homologia horna ilicitud imite ingresas inscribase inscribia inscribira inscribiran intentad intentais intenteis invalidacion invalidan jorobada jorobadas jorobados juntaria justificara
+justificarla justificas justificativa justificativos lavarlas lectiva lectivas legada legajos legar leste librea llagar llamador llamaras llegarias llegarles llegarme llegarte llenada llenarlas malgaste mapes matera
+matricial matriculada matricularon matricularte matriculo mejorase mejorate mentoras meterias miera minimal minino miral mirna mites mochos modula montarme moruno mostrale mostrase motas motilidad muestral muestrale mura
+musgos natas necesitase nivea nivela nomos normar novas nutacion oblacion ofendidas ogros oiras oirme olfativa olfativas orinales osaria padecera pagame palla palmado panificacion papeleos parka parrales particulado
+pasale pasarias pasee pasma pastan pececito pecha perceptor perceptores perdiamos perentoria permico permitid permitis pesaria petrificados pisaria piñata plagia plagios plegada plegadas plegando plegar plego porca
+porfia posas poser pota practicara preceptora precia precintar presentate presentia presentir prevenga prevengo proactivas procesara profa proferir profesada profesoral programe projimos prolijas prolijos promocionada
+promocionara promocionas promocione promovian prorrata prorrogan prorrogo provisor proyecte proyectos pruebala puerro puntapies putativa puños quebraria quedarle quejaran quejaria quemaran quemaria quena quepo queseria
+quiebro rabos ralla raptan raptar reafirme rebosar recaba recala recalo receptoria reces rechazase recibid recibiese recibirle recision reclamara reclamas reclames recojamos recordarlas recova rectoral rectoras recubrir
+recuesto recuperare recuperase recusa recusado redime reemision reemplazas regañar reglamente regresados regresarme regulariza regularizada regularizado regularizo rehusar remora remplaza remunerar renacida rencilla
+renda rendijas rendire rendiria rendirles rendis rentan renunciare renunciase reprobaba reprobados reprobando reprochada reprochado reprueban repruebas repruebe requisar resaltados resfria resistire resistor resorcion
+restaban restamos restaron restas resultare resultase reticulo retirare retirase retirate retrae reunamos reusar revelamos revisacion revisare revisora reviva reñida reñidas reñir robarlas romas rotarios rotativas salan
+saltaran saltaria saltarin saltaste sanaciones sancionen saquea secretora sedano segregado semina sergia serica serina signatura sodas solicitas soño subid sumacion sumir surcada surcando surcar suspendi suspendia
+suspendian suspendo suspensiva suspensos tallando tanco tasaciones tector tejar tejia telefoneo tempano tendente tenderme tendidas terminarlas terminarlos termopar teñida tiente timar titule tiñe tiñen tocon tolda
+tolerancias tomaras tomarias tomarles tomatela tonales topas tordo trajinar tramitada tramitara tramiten transite transmito transpiro trapa trasladare trasladarle trasladarte trasladas trasladase trasvasar trencito
+trigonal tucan tuesta tuestan turna tutorizacion unios uñas vacar vada vados valuaciones valvular vamps vape varga varitas vater vejar velen venciera vendar vendere vibre videncia vigencias visio vitral vivencial
+vivenciar viñales yacer yaciendo yesos ñora
 `.trim().split(/\s+/));

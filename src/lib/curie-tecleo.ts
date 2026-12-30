@@ -38,13 +38,15 @@ for (const p of ['que', 'cuando', 'cuanto', 'cuantos', 'cuantas', 'como']) if (p
 /** Palabras del vocabulario, para el generador de curie-palabras.ts (lo que existe y se les parece no se corrige). */
 export const PALABRAS_DE_REGLAMENTO: readonly string[] = [...VOCABULARIO.keys()];
 
-/** Palabras de dos y tres letras, una por una: el dedo corrido ("in final") y lo que se escribe así en un chat ("ke pasa", "pa rendir"). */
+/** Palabras de dos y tres letras, una por una: el dedo corrido ("in final") y lo que se escribe así en un chat ("ke pasa", "pa rendir"). Ninguna es una palabra: "gay", "mía", "lis" o "ña" no van. */
 const CORTAS: Record<string, string> = Object.fromEntries(Object.entries({
-  que: 'ke qe wue qye qur quw qie aue qeu uqe', para: 'pa', hay: 'ai hsy jay gay',
-  un: 'in um ub yn', la: 'ls lq ña', el: 'ek eñ rl', de: 'dw', en: 'eb wn rn', al: 'ak añ sl', me: 'mw nw', no: 'np',
-  una: 'ina uma yna unq', los: 'loa kos ños lis', las: 'laa lsa kas ñas', del: 'dek deñ dwl frl', por: 'oor pir pot', con: 'coj vin cpn xon', mis: 'mia mus nis',
+  que: 'ke qe wue qye qur quw qie aue qeu uqe', para: 'pa', hay: 'ai hsy',
+  un: 'in um ub yn', la: 'ls lq', el: 'ek eñ rl', de: 'dw', en: 'eb wn rn', al: 'ak añ sl', me: 'mw nw', no: 'np',
+  una: 'ina uma yna unq', los: 'kos ños', las: 'laa lsa kas ñas', del: 'dek deñ dwl frl', por: 'oor pir pot', con: 'coj vin xon', mis: 'nis',
 }).flatMap(([bien, males]) => males.split(' ').map((m) => [m, bien])));
 
+/** "In" se corrige a "un", salvo en lo que se escribe así: "in vitro", "in situ". */
+const LATIN = /^\s+(?:vitro|situ|vivo|silico|company|memoriam|extenso|extremis|fraganti)\b/i;
 /** Familias muy usadas con ñ, en todas sus formas; las demás palabras con ñ están en PALABRAS_DEL_TECLEO. */
 const CON_ENIE = /^(?:años?|mañana|español|enseñ|niñ|señ|compañ|diseñ|tamañ|pequeñ|acompañ|sueñ|dañ|engañ|desempeñ|contraseñ|reseñ|bañ|campañ|cumpleaños|extrañ|cariñ)/;
 /** Existe: no es un error de tecleo. */
@@ -107,16 +109,21 @@ function despegar(limpia: string): string | null {
 /** La pregunta sin errores de tecleo, y si hubo que cambiar algo. Un nombre propio en el medio ("Benítez") no se toca. */
 export function corregirPregunta(texto: string): { texto: string; cambio: boolean } {
   let primera = true, cambio = false;
-  const corregida = texto.replace(/[\p{L}\p{M}\d]+/gu, (palabra) => {
+  // Una palabra corta toda en mayúsculas es una sigla ("soy de PA"), salvo que haya escrito todo así.
+  const todoMayusculas = !/\p{Ll}/u.test(texto);
+  const corregida = texto.replace(/[\p{L}\p{M}\d]+/gu, (palabra, desde: number) => {
     const esPrimera = primera;
     primera = false;
     if (/\d/.test(palabra)) return palabra;
     const minuscula = palabra.toLowerCase().normalize('NFC');
     const mayuscula = palabra[0] !== minuscula[0];
     if (mayuscula && !esPrimera && palabra !== palabra.toUpperCase()) return palabra;
+    if (!todoMayusculas && palabra.length > 1 && palabra.length <= 4 && palabra === palabra.toUpperCase()) return palabra;
+    if (minuscula === 'in' && LATIN.test(texto.slice(desde + palabra.length))) return palabra;
     const nueva = arreglar(minuscula);
     if (!nueva || sinTildes(nueva) === sinTildes(minuscula) && !minuscula.includes('ñ')) return palabra;
     cambio = true;
+    if (todoMayusculas) return nueva.toUpperCase();
     return mayuscula && esPrimera ? nueva[0].toUpperCase() + nueva.slice(1) : nueva;
   });
   return cambio ? { texto: corregida, cambio } : { texto, cambio };
@@ -166,7 +173,8 @@ const TEMAS: Tema[] = [
   { si: [/ (tardan|tarda|demoran|demora|plazo|publican|salen|sale|entrega|entregan|entregar|entregaron|dan) /, / (notas|nota|resultados?) /, PARCIAL], dice: 'plazo máximo de entrega de los resultados de exámenes parciales' },
   { si: [/ (cuando|tardan|tarda|demoran|demora|publican|salen|sale|entregan) /, / (notas|nota|resultados?) /, / (final|finales) /], dice: 'planillas de exámenes finales, plazo máximo, días hábiles' },
   { si: [/ (celular|telefono|calculadora|calculadoras|reloj|tablet|notebook|auriculares) /, / (examen|examenes|final|parcial|rendir|usar|llevar) /], dice: 'utilizar dispositivos electrónicos durante los exámenes, fraude' },
-  { si: [/ (copio|copiar|copiarme|copiando|copie|copia|copiaron|machete|machetes|trampa|trencito|chatgpt) /], no: / (documentos?|fotocopia|programas?|certificado|autentica\w*) /, dice: 'fraude y plagio, reglamento disciplinario, preservación de las pruebas' },
+  // "Copiar" y "copia" a secas pueden ser de un papel: cuentan si nombra un examen o un trabajo, o si es copiarse.
+  { si: [/ (copiarme|copiarse|copiarte|copiando|machete|machetes|trampa|trencito|chatgpt) | (?:me|te|se|si) copi\w+ |(?= .*(?:copio|copiar|copie|copia|copian|copiaron) ) .*(?:examen|examenes|parcial|parciales|final|prueba|companer[oa]s?|trabajo|tp|informe) /], no: / (documentos?|fotocopias?|programas?|certificados?|cedula|titulo|analitico|apuntes?|libros?|autentica\w*) /, dice: 'fraude y plagio, reglamento disciplinario, preservación de las pruebas' },
   { si: [/ (tarde|tardia|demora|demoran|esperar|esperan|tolerancia) /, / (clases?|profe|profesor|docente|laboratorio|practica|lluvia|llueve) /], no: / (nota|notas|resultados) /, dice: 'tolerancia, minutos, inicio de las clases, llegada tardía' },
   { si: [/ (mejorar|subir|aumentar|levantar|renunciar|renuncia|borrar) /, / (promedio|promedios) /], dice: 'aumentar el promedio, renunciar por escrito a su promedio de pruebas parciales' },
   { si: [/ (otro|otra|cambiar|cambien|sacar|bronca|rechazar|recusar|recuso|odia|pariente|no quiero que) /, / (profe|profesor|profesora|docente|tribunal) /], dice: 'recusar a los profesores, recusación, tribunales examinadores' },
@@ -189,7 +197,7 @@ const TEMAS: Tema[] = [
   { si: [/ (constancia|comprobante) | papel (?:que|para|de) /], no: / (medico|falta|faltas) /, dice: 'constancia de alumno regular, de cursado' },
   { si: [/ (cambio|cambiar|cambiarme|pasarme|paso|pasar|trasladarme|traslado) /, / (carrera|bioquimica|farmacia|nutricion|alimentos|ingenieria|quimica industrial) /], no: / (otra facultad|otra universidad|plan) /, dice: 'cambio de carrera dentro de la FCQ, traslado de carrera' },
   { si: [/ (cambio|cambiar|cambiarme|paso|pasar|pasarme) /, / plan /], dice: 'cambio de plan académico, tabla de equivalencias' },
-  { si: [/ (dos carreras|otra carrera a la vez|doble carrera|carreras a la vez) |quiero (hacer|estudiar) (?:tambien )?(\w+ ){1,3}tambien /], dice: 'matriculación simultánea, dos carreras' },
+  { si: [/ (dos carreras|otra carrera a la vez|doble carrera|carreras a la vez) |(?:quiero|puedo) (hacer|estudiar) (?:tambien )?(\w+ ){1,3}tambien /], dice: 'matriculación simultánea, dos carreras' },
   { si: [/ (ayudante|auxiliar|ayudantia) /], dice: 'ayudante de cátedra, auxiliar de la enseñanza' },
   { si: [/ (justificar|justifico|justificativo) /, CLASE], dice: 'justificar una ausencia, formulario de justificación' },
   { si: [/ (chocan|choca|coinciden|coincide|mismo dia|misma hora|superponen) /, FINAL], dice: 'cambio de horario de examen final, anteproyecto de horario' },

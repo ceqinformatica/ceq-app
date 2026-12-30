@@ -54,6 +54,9 @@ const TEXTOS = '(?:reglamentos?|textos?|pasajes?|documentos?|guía|fuentes?)';
 const SIN_RESPUESTA = [
   new RegExp(`^(?:lo siento,? |perdón,? )?no (?:encontré|encuentro|hallé|pude encontrar|logré encontrar) .*\\b${TEXTOS}\\b`, 'i'),
   new RegExp(`^(?:lo siento,? |perdón,? )?no (?:hay|tengo|figura|aparece|existe) (?:ninguna? )?(?:información|datos|detalles|referencias?)\\b.*\\b${TEXTOS}\\b`, 'i'),
+  new RegExp(`^(?:lo siento,? |perdón,? )?(?:en|dentro de) (?:los?|las?|el) ${TEXTOS}(?: cargados?| oficiales?| disponibles?| del CEQ| de la facultad)*,? no (?:(?:encontré|encuentro|hallé|pude encontrar|logré encontrar) |(?:hay|tengo|figura|aparece|existe) (?:ninguna? )?(?:información|datos|detalles|referencias?)\\b)`, 'i'),
+  /^(?:lo siento,? |perdón,? )?no (?:encontré|encuentro|hallé|tengo|hay) (?:ninguna? )?(?:información|datos|detalles|referencias?) (?:sobre|de|del|acerca|al respecto)\b/i,
+  /^los reglamentos cargados no mencionan /i,
   /^(?:en )?los (?:textos|pasajes|documentos)(?: cargados| oficiales| disponibles)? no (?:mencionan|(?:contienen|traen|tienen|incluyen) (?:ninguna? )?(?:información|datos|detalles|referencias?)) /i,
 ];
 const CIERRE_REPETIDO = /\s*Eso no figura en los textos cargados, confirmalo en Secretaría Académica\.?\s*$/i;

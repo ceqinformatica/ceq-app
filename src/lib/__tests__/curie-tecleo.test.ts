@@ -202,3 +202,55 @@ como justifico una falta a clases
 me chocan dos finales el mismo dia
 como consigo el correo de la facu
 `.trim().split('\n');
+
+test('palabras cortas que existen, latines y siglas quedan como se escribieron', () => {
+  for (const p of ['soy gay y un profe me discrimina', 'la nota no es mía', 'la nota no es mia', 'mi tesis in vitro', 'un ensayo in situ', 'una prueba in vivo', 'la ña Ramona', 'soy de PA', 'sala PIR', 'la profa mirna', 'uso cofia en el laboratorio', 'la preceptora', 'que es un electrolito', 'la extrusion del ánodo', 'una amida y la serina'])
+    assert.deepEqual(corregirPregunta(p), { texto: p, cambio: false }, p);
+  assert.equal(bien('voy a in final'), 'voy a un final');
+  assert.equal(bien('KE PASA SI FALTO A IN FINAL'), 'QUE PASA SI FALTO A UN FINAL');
+});
+
+test('copiar un papel no es copiarse en un examen', () => {
+  for (const p of ['la copia de mi cedula', 'se puede copiar el apunte', 'la fotocopia es gratis', 'donde saco copia', 'copia del analitico']) assert.doesNotMatch(temasDe(p).join(), /fraude|exoneraci/, p);
+  for (const p of ['que pasa si me copio', 'que pasa si copio', 'que hacen si te agarran copiando', 'puedo copiar en el parcial', 'se copiaron en el final', 'me agarraron con machete']) assert.match(temasDe(p).join(), /fraude/, p);
+});
+
+test('si arranca con "no encontré", se queda lo que sirve aunque use otras palabras, y se va lo que es de otra cosa', () => {
+  // Como llega de verdad: `leerRespuesta` recibe la consulta, que ya trae las palabras del reglamento. Conservar todo lo que trae cita
+  // devolvería la respuesta que mandó Josie el 26 de diciembre (preguntó por un final y le contestó la tolerancia de las clases).
+  const util: [string, string][] = [
+    ['hasta cuando puedo reclamar mi nota', 'No encontré un plazo para reclamos en los reglamentos cargados [1]. La solicitud de revisión se presenta dentro de tres días hábiles [2].'],
+    ['puedo ver mi examen corregido', 'No encontré información sobre ver el examen en los textos cargados. La solicitud de revisión se presenta dentro de tres días hábiles [2].'],
+    ['me enferme el dia del final que hago', 'No encontré información sobre enfermedad en los reglamentos cargados. La inasistencia hace perder el derecho a ese examen [1].'],
+    ['cuantas veces puedo aplazar', 'No encontré un límite de aplazos en los textos cargados. Quien sea reprobado tres veces debe recursar la asignatura [1].'],
+    ['puedo llevar mi telefono al parcial', 'No encontré información sobre teléfonos en los textos cargados. No se permiten dispositivos electrónicos durante la prueba [3].'],
+    ['que pasa si llego tarde a clase', 'No encontré información sobre llegar tarde en los reglamentos cargados. Hay una tolerancia de 15 minutos para el inicio [4].'],
+    ['quien me toma el final', 'No encontré quién toma en los reglamentos cargados. El tribunal lo integran tres profesores [1].'],
+    ['no quiero que me tome ese profe', 'No encontré información sobre cambiar de docente en los textos cargados. Se puede recusar a un miembro del tribunal por escrito [1].'],
+    ['cuanto sale el carnet', 'No encontré el precio en los textos cargados. El carnet se pide en la biblioteca con la cédula [2].'],
+    ['como dejo una materia', 'No encontré información sobre dejar materias en los textos cargados. La desmatriculación se pide en Secretaría hasta la semana 4 [1].'],
+    ['puedo estudiar farmacia tambien', 'No encontré información sobre dos carreras en los textos cargados. La matriculación simultánea se autoriza con promedio 3 [1].'],
+    ['me fui de viaje y perdi el parcial', 'No encontré información sobre viajes en los reglamentos cargados. Podés regularizar la evaluación teórica en el primer período [1].'],
+  ];
+  const ajena: [string, string][] = [
+    ['Que pasa si fañto a in ginal?', 'No encontré información sobre exámenes finales en los reglamentos cargados. El reglamento solo menciona que hay una tolerancia de 15 minutos para el inicio de las clases [4]. Eso no figura en los textos cargados, confirmalo en Secretaría Académica.'],
+    ['quien es el decano', 'En los reglamentos cargados no encontré información sobre el decano. La biblioteca abre a las 8 [2].'],
+    ['hay wifi', 'No encontré información sobre wifi. La biblioteca abre a las 8 [2].'],
+    ['cuanto cuesta el carnet', 'Los textos cargados no mencionan ese costo [2]. La biblioteca abre a las 8 [2].'],
+  ];
+  for (const [p, r] of util) assert.equal(limpiarRespuesta(r, prepararConsulta(p, p).consulta), r, p);
+  for (const [p, r] of ajena) assert.match(limpiarRespuesta(r, prepararConsulta(p, p).consulta), /^No encontré eso en los reglamentos cargados\. Consultalo/, p);
+});
+
+test('la pantalla le pasa la consulta al que limpia la respuesta, y muestra "Entendí" en todas las salidas', () => {
+  const leer = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+  assert.match(leer('../../datos/asistente.ts'), /leerRespuesta\(data, pregunta\)/);
+  const pantalla = leer('../../app/asistente.tsx');
+  const desde = pantalla.indexOf('prepararConsulta(limpia, contextual)');
+  const salidas = pantalla.slice(desde, pantalla.indexOf('catch (err)', desde));
+  assert.match(salidas, /preguntarAlAsistente\(consulta,/);
+  assert.match(salidas, /const nada = .*entendi \+ sinRespuesta/);
+  assert.match(salidas, /const texto = entendi \+/);
+  assert.match(salidas, /texto: `\$\{entendi\}\$\{sinRespuesta/);
+  assert.match(salidas, /texto: entendi \+ 'Por ahora no pude/);
+});
