@@ -85,6 +85,15 @@ export function lugarDelTitulo(ruta: string): LugarDelTitulo {
   return camino === '/perfil' || camino === '/admin' ? 'marca' : 'barra';
 }
 
+/** La materia no crece desde lo tocado: aparece entera, con un fundido corto y una subida mínima (plugins/entrar-materia). */
+export const apareceEntera = (ruta: string) => /^\/?materia\//.test(ruta);
+
+/** La animación del sistema para una pantalla. La que creció desde lo tocado no lleva otra encima. */
+export function animacionDePantalla(nombre: string, creciendo: boolean, reducido: boolean): 'none' | 'fade' | 'fade_from_bottom' {
+  if (creciendo) return 'none';
+  return apareceEntera(nombre) && !reducido ? 'fade_from_bottom' : 'fade';
+}
+
 /** La marca que lleva en la dirección una pantalla que se abrió creciendo: esa no lleva otra animación. */
 export const DESDE_TOQUE = 'toque';
 export const conMarca = (ruta: string) => `${ruta}${ruta.includes('?') ? '&' : '?'}desde=${DESDE_TOQUE}`;

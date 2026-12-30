@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { alArrastrar, conMarca, enLaCaja, estirarLente, lugarDelTitulo, sirveDeOrigen, TURNO_ULTIMO, turnoDeParte } from '../transformacion.ts';
+import { alArrastrar, conMarca, enLaCaja, estirarLente, animacionDePantalla, apareceEntera, lugarDelTitulo, sirveDeOrigen, TURNO_ULTIMO, turnoDeParte } from '../transformacion.ts';
 
 test('la capa, del tamaño de la pantalla, queda justo encima de la fila tocada', () => {
   const fila = { x: 16, y: 500, ancho: 368, alto: 70 };
@@ -55,7 +55,7 @@ test('la transformación copia al acceso: su misma curva, y ninguna pantalla lle
   assert.match(movimiento, /CURVA_CRECER = Easing\.bezier\(\.\.\.CURVA_ACCESO\)/);
   for (const f of ['src/app/_layout.tsx', 'src/app/admin/_layout.tsx']) {
     const t = readFileSync(f, 'utf8');
-    assert.match(t, /llegaCreciendo\(route\.params\) \? 'none' : 'fade'/, f);
+    assert.match(t, /llegaCreciendo\(route\.params\)( \? 'none' : 'fade'|, movimientoReducido\(\)\))/, f);
     assert.match(t, /screenLayout=\{\(\{ route, children \}\) => <PantallaQueLlega params=\{route\.params\}>/, f);
   }
   // Con "Reducir movimiento" se abre y se vuelve sin la capa.
@@ -89,4 +89,19 @@ test('la capa no se va hasta que el sistema mostró la pantalla nueva: no se vue
   const t = readFileSync('src/components/Transformacion.tsx', 'utf8');
   assert.match(t, /addListener\('transitionEnd'/);
   assert.match(t, /e\.crecio && e\.llego && e\.mostrada/);
+});
+
+test('la materia aparece entera: sin crecer desde lo tocado, y la animación del sistema dura lo mismo adelante y atrás', async () => {
+  assert.ok(apareceEntera('/materia/12?vista=finales') && apareceEntera('/materia/[id]') && apareceEntera('materia/[id]'));
+  assert.ok(!apareceEntera('/admin/materia') && !apareceEntera('/apuntes/12') && !apareceEntera('/finales-fechas'));
+  assert.equal(animacionDePantalla('materia/[id]', false, false), 'fade_from_bottom');
+  assert.equal(animacionDePantalla('materia/[id]', false, true), 'fade');
+  assert.equal(animacionDePantalla('avisos', false, false), 'fade');
+  assert.equal(animacionDePantalla('avisos', true, false), 'none');
+  // Los recursos que pisa el plugin son los que usa la librería, y la pantalla de atrás espera lo mismo que tarda la de adelante.
+  const plugin = readFileSync('plugins/entrar-materia.js', 'utf8');
+  for (const r of ['rns_fade_from_bottom', 'rns_no_animation_350', 'rns_fade_to_bottom', 'rns_no_animation_250']) assert.ok(plugin.includes(`'${r}.xml'`), r);
+  assert.match(plugin, /350\.xml': quieto\(ENTRAR\)/);
+  assert.match(plugin, /250\.xml': quieto\(VOLVER\)/);
+  assert.ok(readFileSync('app.json', 'utf8').includes('./plugins/entrar-materia'));
 });

@@ -12,7 +12,9 @@ import { EntradaPortal, InicioVisible } from '../components/EntradaPortal';
 import { Bloqueo } from '../components/Bloqueo';
 import { SalidaBloqueo } from '../components/SalidaBloqueo';
 import { Recorrido } from '../components/Recorrido';
+import { movimientoReducido } from '../components/movimiento';
 import { CapaTransformacion, llegaCreciendo, PantallaQueLlega } from '../components/Transformacion';
+import { animacionDePantalla } from '../lib/transformacion';
 import { BotonCurie } from '../components/BotonCurie';
 import { Arranque, ArranqueActivo } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
@@ -227,7 +229,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     <ArranqueActivo.Provider value={!arranqueVisto}>
     <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
     {dialogoNotificacion}
-    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: llegaCreciendo(route.params) ? 'none' : 'fade' })} screenLayout={({ route, children }) => <PantallaQueLlega params={route.params}>{children}</PantallaQueLlega>}>
+    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantalla(route.name, llegaCreciendo(route.params), movimientoReducido()) })} screenLayout={({ route, children }) => <PantallaQueLlega params={route.params}>{children}</PantallaQueLlega>}>
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />
       </Stack.Protected>

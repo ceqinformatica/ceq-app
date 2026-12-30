@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { Animated, BackHandler, Easing, Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  conMarca, DESDE_TOQUE, DURACION_CRECER, DURACION_ENCOGER, DURACION_LLEGAR, DURACION_RECOGER, enLaCaja, ESPERA_ABRIR, lugarDelTitulo, sirveDeOrigen,
+  apareceEntera, conMarca, DESDE_TOQUE, DURACION_CRECER, DURACION_ENCOGER, DURACION_LLEGAR, DURACION_RECOGER, enLaCaja, ESPERA_ABRIR, lugarDelTitulo, sirveDeOrigen,
   type Caja, type LugarDelTitulo,
 } from '../lib/transformacion';
 import { DURACION_PANTALLA } from '../lib/transiciones';
@@ -51,6 +51,8 @@ type Vuelo = { modo: 'abrir' | 'volver' | 'ir'; de: Origen; fila: Caja | null; n
 type Capa = { volar: (v: Vuelo) => void; llego: () => void; mostrada: () => void; volando: () => boolean; alturaTitulo: (l: LugarDelTitulo) => number; abajo: () => Caja };
 
 let capa: Capa | null = null;
+/** Cuándo se abrió la última pantalla que aparece entera (la materia). */
+let ultimaEntera = 0;
 /** De qué salió la pantalla que se está por montar. */
 let pendiente: Origen | null = null;
 /** Lo que hay que hacer en la pantalla nueva cuando la capa se va. */
@@ -75,6 +77,15 @@ const marcada = (ruta: Href) => (typeof ruta === 'string' ? conMarca(ruta) : { .
 export function abrirPantalla(ruta: Href, enLugarDeEsta = false) {
   const toque = toqueActual();
   const ir = enLugarDeEsta ? router.replace : router.push;
+  if (apareceEntera(camino(ruta))) {
+    // Un segundo toque mientras se está abriendo no la abre dos veces.
+    const ahora = Date.now();
+    if (ahora - ultimaEntera < 500 || capa?.volando()) return;
+    ultimaEntera = ahora;
+    Keyboard.dismiss();
+    ir(ruta);
+    return;
+  }
   if (!capa || movimientoReducido()) { ir(ruta); return; }
   // Un segundo toque mientras algo ya se está abriendo no abre dos veces.
   if (capa.volando() || midiendo) { if (!toque) ir(ruta); return; }
