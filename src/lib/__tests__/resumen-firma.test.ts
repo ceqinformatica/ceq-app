@@ -1,12 +1,13 @@
 /// <reference types="node" />
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluarFirma, promedioFirma, type Evaluacion } from '../firma.ts';
-import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaDePorcentaje, asistenciaEnUnaLinea, calcularFirmaConNotas, marcarCumplida } from '../firma-carga.ts';
+import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaDePorcentaje, asistenciaEnUnaLinea, marcarCumplida } from '../firma-carga.ts';
 import { cuandoRinde } from '../elegir-finales.ts';
 import { aplicarRecuperatorio, aplicarRegularizacion } from '../reglamento-fcq.ts';
 import { resumenDeFirma } from '../resumen-firma.ts';
-import { faltaParaElRecu, situacionDeFirma } from '../volver-a-cursar.ts';
+import { lecturaDeFirma, lecturaEnTexto } from '../lectura-firma.ts';
 
 const REGLA = { minimoTeoria: 50, minimoLaboratorio: 60, minimoAsistencia: 60, minimoAsistenciaLab: 100, modoLaboratorio: 'separado' as const };
 const ASIS = { clasesDictadas: 1, clasesAsistidas: 1, clasesTotales: 0 };
@@ -89,20 +90,14 @@ test('siempre que dice que llegás, el promedio para guardarla existe; si no, ha
 });
 
 type EvF = Evaluacion & { falto?: boolean };
-/** Igual que la ficha: Regu, Recu, firma, "Volver a cursar" y el resumen de arriba, con las funciones reales. */
+/** La lectura que usan la ficha, la lista de Firma, Parciales e Inicio, con la Regu y el Recu aplicados como al cargar las notas. */
 function ficha(evs: EvF[], o: { lab?: boolean; opuesto?: boolean; asistencia?: typeof ASIS; estado?: 'cursando' | 'pendiente' } = {}) {
   const rec = aplicarRecuperatorio(aplicarRegularizacion(evs).evaluaciones, REGLA.minimoTeoria);
-  const { r, firma } = calcularFirmaConNotas({
-    regla: REGLA, evaluacionesDb: evs, evaluaciones: rec.evaluaciones.map((e) => ({ ...e, ponderacion: 1 })), asistencia: o.asistencia ?? null, asistenciaLab: null,
-    recuperado: rec.recuperado, soloLaboratorio: false, tieneLaboratorio: !!o.lab,
+  const l = lecturaDeFirma({
+    regla: REGLA, cargadas: evs, evaluaciones: rec.evaluaciones.map((e) => ({ ...e, ponderacion: 1 })), asistencia: o.asistencia ?? null, asistenciaLab: null,
+    recuperado: rec.recuperado, soloLaboratorio: false, tieneLaboratorio: !!o.lab, estado: o.estado ?? 'cursando', semestreOpuesto: o.opuesto,
   });
-  const paraElRecu = faltaParaElRecu({ regla: REGLA, resultado: r, evaluaciones: evs, tieneLaboratorio: !!o.lab, semestreOpuesto: o.opuesto });
-  const faltos = evs.filter((e) => e.falto && !e.rendida).length;
-  const x = resumenDeFirma(r, { alcanza: firma, recuperado: rec.recuperado, completa: rec.evaluaciones.every((e) => e.rendida), faltos, paraElRecu });
-  return {
-    firma, paraElRecu, titulo: x.titulo, detalle: x.detalle?.replace(/\u00a0/g, ' ') ?? null,
-    situacion: situacionDeFirma({ estado: o.estado ?? 'cursando', resultado: r, evaluaciones: evs, semestreOpuesto: o.opuesto }),
-  };
+  return { ...l, firma: l.alcanza, titulo: l.resumen.titulo, detalle: l.resumen.detalle?.replace(/\u00a0/g, ' ') ?? null, texto: lecturaEnTexto(l).replace(/\u00a0/g, ' ') };
 }
 const T = (n: number | null | 'falto', nombre = 'Parcial'): EvF => ({ ...ev('teoria', typeof n === 'number' ? n : null), nombre, falto: n === 'falto' });
 const RECU = T(100, 'Recuperatorio');
@@ -176,4 +171,39 @@ test('con dos ausencias siempre ofrece volver a cursar, aunque los rendidos aseg
     assert.match(x.detalle!, /Art\. 40/);
   }
   assert.equal(ficha([T(100), T(100), T('falto'), T('falto')]).firma, true); // el caso del auditor: el mínimo ya estaba asegurado
+});
+
+test('la lista de Firma dice lo mismo que la ficha: dos ausencias y el Recu por delante', () => {
+  const dos = ficha([T(100), T(100), T('falto'), T('falto')]);
+  assert.deepEqual([dos.llega, dos.semaforo], [false, 'rojo']);
+  assert.equal(dos.texto, 'Con dos ausencias no llegás a la firma. La Regu sirve para un solo parcial (Art. 40).');
+  const recu = ficha([T(20), T(20), T(null)]);
+  assert.deepEqual([recu.llega, recu.semaforo], [false, 'amarillo']); // en riesgo, no perdida
+  assert.equal(recu.texto, 'Con los parciales solos no llegás a la firma. Podés ir al Recu si sacás 50 % o más en lo que te queda de teoría.');
+  assert.equal(ficha([T(20), T(20), T(50)]).semaforo, 'amarillo');
+  assert.equal(ficha([T(20), T(20), T(null)], { opuesto: true }).semaforo, 'rojo');
+  assert.equal(ficha([T(70), T(70)]).texto, 'Hoy cumplís todo lo que pide la firma. Cuando termine, registrala en la materia.');
+});
+
+test('recorriendo notas: el color, el texto y si llega nunca se contradicen', () => {
+  const notas = [null, 0, 20, 45, 60, 100, 'falto'] as const;
+  for (const a of notas) for (const b of notas) for (const c of notas) for (const lab of [undefined, null, 40, 70]) for (const opuesto of [false, true]) {
+    const l = ficha([T(a), T(b), T(c), ...(lab === undefined ? [] : [ev('laboratorio', lab)])], { lab: lab !== undefined, opuesto });
+    const caso = `${a}, ${b}, ${c}, lab ${lab}, opuesto ${opuesto}: ${l.semaforo}, ${l.texto}`;
+    const bueno = /^Hoy cumplís|ya alcanzan para la firma/.test(l.texto);
+    assert.equal(l.llega, bueno, caso);
+    if (l.llega) assert.equal(l.semaforo, 'verde', caso);
+    if (/ya no llegás|dos ausencias/.test(l.texto)) assert.equal(l.semaforo, 'rojo', caso);
+    if (/Podés ir al Recu/.test(l.texto)) assert.equal(l.semaforo, lab === 40 ? 'rojo' : 'amarillo', caso);
+    if (l.situacion.tipo === 'perdida') assert.ok(!l.llega && l.semaforo === 'rojo', caso);
+    if (l.semaforo === 'verde' && !l.llega) assert.doesNotMatch(l.texto, /no llegás/, caso);
+  }
+});
+
+test('las cuatro pantallas leen la firma con la misma función', () => {
+  for (const f of ['(tabs)/firma.tsx', '(tabs)/index.tsx', 'firma/[id].tsx', 'materia/[id].tsx']) {
+    const codigo = readFileSync(new URL(`../../app/${f}`, import.meta.url), 'utf8');
+    assert.match(codigo, /\bleerFirma\(/, f);
+    assert.doesNotMatch(codigo, /\b(situacionDeFirma|resumenDeFirma|semaforoVisible|soloFaltaLaboratorio|firmaConNotas)\(/, f);
+  }
 });

@@ -20,11 +20,11 @@ import { esRecuperatorio, esRegularizacion, puedeRecuperar } from '../../lib/reg
 import { esSeminario } from '../../lib/finales';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Enlace, EstadoVacio, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, aEvaluacion, cargarFirmas, firmaConNotas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio } from '../../datos/academico';
+import { aAsistencia, aEvaluacion, cargarFirmas, motivoNoPuedeFirmar, tipoEvaluacion, cargarMalla, deshacerRecursada, guardarAsistencia, guardarEstadoMateria, guardarFirma, REGLA_POR_DEFECTO, reglaDe, tieneLab, usaLaboratorio, leerFirma } from '../../datos/academico';
 import { asistenciaPosible, porcentajeEvaluacion, promedioFirma } from '../../lib/firma';
-import { faltaParaElRecu, situacionDeFirma, type SituacionFirma } from '../../lib/volver-a-cursar';
+import { type SituacionFirma } from '../../lib/volver-a-cursar';
 import type { AsistenciaDb, EvaluacionDb } from '../../lib/tipos-db';
-import { ASISTENCIA_SUPUESTA, asistenciaEnUnaLinea, asistenciaSinMarcar, faltasContadas, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
+import { ASISTENCIA_SUPUESTA, asistenciaEnUnaLinea, asistenciaSinMarcar, esSinClases, esSoloLaboratorio, loQueSePierde } from '../../lib/firma-carga';
 import { promedioGeneralFcq } from '../../lib/reglamento-fcq';
 import { pendienteDelExamen } from '../../lib/como-te-fue';
 import { usarDatos } from '../../datos/usarDatos';
@@ -34,7 +34,7 @@ import { vibrar } from '../../components/movimiento';
 import { useTema } from '../../context/TemaProvider';
 import { esErrorDeRed, textoError } from '../../lib/errores';
 import { confirmarAccion } from '../../lib/confirmar';
-import { resumenDeFirma, type ResumenFirma } from '../../lib/resumen-firma';
+import { type ResumenFirma } from '../../lib/resumen-firma';
 import { fechaLarga } from '../../lib/fin-semestre';
 import { conLimiteDeTiempo, muestraDeshacerRecursada, textoAlDejarAprobada, vistaAlCambiarEstado, vistaDeParciales } from '../../lib/ficha-avisos';
 
@@ -343,25 +343,13 @@ export default function DetalleMateria() {
         }
         if (!estimar) return;
         const regla = reglaDe(malla.reglas, id) ?? REGLA_POR_DEFECTO;
-        // El mismo cálculo que el aviso de firma sin respaldo (firmaConNotas). La asistencia sin marcar se anota al guardar la firma.
-        const { r, firma: alcanza } = firmaConNotas(f, regla, materia?.tiene_laboratorio);
-        // Si la firma ya no se puede, se ofrece volver a cursar (Art. 45 y 7 c).
-        const situacion = situacionDeFirma({
-          estado: malla.estados.get(id)?.estado ?? 'pendiente', resultado: r, evaluaciones: f.evaluacionesDb,
-          faltasLab: faltasContadas(f.asistenciaLab), semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
+        // La misma lectura que la lista de Firma, Parciales e Inicio. La asistencia sin marcar se anota al guardar la firma.
+        const { r, alcanza, completa, situacion, paraElRecu, resumen } = leerFirma(f, regla, {
+          tieneLaboratorio: materia?.tiene_laboratorio, estado: malla.estados.get(id)?.estado, semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
         });
         const sinMarcar: ('teoria' | 'laboratorio')[] = [];
         if (asistenciaSinMarcar(aAsistencia(f.asistencia))) sinMarcar.push('teoria');
         if (tieneLab(f.evaluacionesDb) && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(f.asistenciaLab))) sinMarcar.push('laboratorio');
-        const completa = f.evaluaciones.every((e) => e.rendida && porcentajeEvaluacion(e) != null);
-        const ausencias = f.evaluacionesDb.filter((e) => e.componente === 'teoria' && e.falto && !e.rendida && !esRecuperatorio(e) && !esRegularizacion(e)).length;
-        // La Regu rendida ocupa el lugar de una sola ausencia; con dos no cuenta.
-        const faltos = ausencias === 1 && f.evaluacionesDb.some((e) => esRegularizacion(e) && e.rendida) ? 0 : ausencias;
-        const paraElRecu = faltaParaElRecu({
-          regla, resultado: r, evaluaciones: f.evaluacionesDb.map((e) => ({ ...aEvaluacion(e), falto: e.falto })), tieneLaboratorio: materia?.tiene_laboratorio,
-          faltasLab: faltasContadas(f.asistenciaLab), semestreOpuesto: malla.estados.get(id)?.semestreOpuesto,
-        });
-        const resumen = resumenDeFirma(r, { alcanza, recuperado: f.recuperado, completa, faltos, paraElRecu });
         // Laboratorio combinado con la teoría: la calculadora tampoco saca un promedio de firma.
         if (tieneLab(f.evaluacionesDb) && regla.modoLaboratorio === 'combinado') {
           setFirmaEstimada({ id, valor: null, situacion, resumen });

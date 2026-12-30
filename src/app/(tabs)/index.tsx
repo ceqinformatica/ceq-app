@@ -7,13 +7,13 @@ import { Pressable, Text, View } from 'react-native';
 import { pct } from '../../components/academico';
 import { Columnas } from '../../components/disposicion';
 import { FilaClase } from '../../components/fila-clase';
-import { Aparecer, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
+import { PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
 import { EscalaCarrera } from '../../components/graficos';
 import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { InicioVisible } from '../../components/EntradaPortal';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio, type Malla } from '../../datos/academico';
-import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diasHasta, fechaCorta, hora, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
+import { cargarFirmas, cargarMalla, leerFirma, REGLA_POR_DEFECTO, reglaDe, type Malla } from '../../datos/academico';
+import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diasHasta, fechaCorta, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
 import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
 import { destacados, diaLibre, hoyPy, textoDiaLibre, type EventoCalendario } from '../../lib/calendario';
@@ -30,7 +30,6 @@ import { clasesDeHoy, fechasVigentes } from '../../lib/dia-actual';
 import { renglonesDelTitulo } from '../../lib/elegir-finales';
 import { avanceSemestre } from '../../lib/avance-semestre';
 import { clasesTerminadas } from '../../lib/fin-semestre';
-import { evaluarFirma, semaforoVisible, soloFaltaLaboratorio } from '../../lib/firma';
 import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import type { AvisoDb } from '../../lib/tipos-db';
@@ -88,8 +87,8 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
         pendientes: d.evaluacionesDb.filter((e) => !e.rendida && !e.falto).length,
         rendidas: d.evaluacionesDb.filter((e) => e.rendida).length,
       });
-      const r = evaluarFirma({ regla: reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, recuperado: d.recuperado, soloLaboratorio: d.soloLaboratorio, tieneLaboratorio: usaLaboratorio(d.evaluacionesDb, m.tiene_laboratorio), evaluaciones: d.evaluaciones, asistencia: aAsistencia(d.asistencia), asistenciaLab: aAsistencia(d.asistenciaLab) });
-      return { id: m.id, nombre: m.nombre, semaforo: semaforoVisible(r), faltaLab: soloFaltaLaboratorio(r), firma: r.firma, teoria: r.teoria.noAplica ? r.laboratorio?.actual ?? null : r.teoria.actual };
+      const { r, semaforo, faltaLab, llega } = leerFirma(d, reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, { tieneLaboratorio: m.tiene_laboratorio, estado: malla.estados.get(m.id)?.estado, semestreOpuesto: malla.estados.get(m.id)?.semestreOpuesto });
+      return { id: m.id, nombre: m.nombre, semaforo, faltaLab, firma: llega, teoria: r.teoria.noAplica ? r.laboratorio?.actual ?? null : r.teoria.actual };
     });
   }
   // Firmas guardadas que las notas no respaldan: la app las muestra como cursando (N-B9).

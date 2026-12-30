@@ -2,19 +2,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { pct, resumenFirma } from '../../components/academico';
+import { pct } from '../../components/academico';
 import { BarraProgreso } from '../../components/graficos';
 import {
   AvisoSinConexion, BarraSuperior, Boton, Cargando, Contador, Enlace, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta,
 } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
-  aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, firmaConNotas, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
-  tieneLab, usaLaboratorio, tipoEvaluacion,
-} from '../../datos/academico';
+  aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
+  tieneLab, usaLaboratorio, tipoEvaluacion, leerFirma } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { asistenciaPosible, evaluarFirma, porcentajeEvaluacion, promedioFirma, semaforoVisible, soloFaltaLaboratorio, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { asistenciaPosible, evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { lecturaEnTexto } from '../../lib/lectura-firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -23,10 +23,9 @@ import { vibrar } from '../../components/movimiento';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { VolverACursar } from '../../components/volver-a-cursar';
-import { situacionDeFirma } from '../../lib/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
-import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, faltasContadas, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
@@ -92,14 +91,16 @@ export default function Parciales() {
   // Si la materia ya figura con firma (guardada o importada), manda eso: el estado no se contradice
   // con el cálculo en vivo aunque falten parciales o el laboratorio por cargar.
   const yaFirmada = datos.estadoMateria === 'firmada';
-  const sem = yaFirmada ? 'verde' : semaforoVisible(resultado);
+  // Lo mismo que dicen la ficha, la lista de Firma e Inicio de esta materia.
+  const lectura = leerFirma(datos, regla, { tieneLaboratorio: materia.tiene_laboratorio, estado: datos.estadoMateria, semestreOpuesto: datos.semestreOpuesto });
+  const sem = yaFirmada ? 'verde' : lectura.semaforo;
   const c = coloresSemaforo[sem];
-  const tituloEstado = yaFirmada ? 'Ya tenés firma' : resultado.firma ? '¡Llegás a la firma!' : soloFaltaLaboratorio(resultado) ? 'Falta el laboratorio' : c.nombre;
+  const tituloEstado = yaFirmada ? 'Ya tenés firma' : lectura.llega ? '¡Llegás a la firma!' : lectura.faltaLab ? 'Falta el laboratorio' : c.nombre;
   // Firmada a mano (o importada) con parciales todavía sin cargar: se avisa en vez de mostrar una firma sin respaldo.
   const avisoSinRespaldo = datos.avisoFirmaSinRespaldo;
   const resumenEstado = yaFirmada
     ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || avisoSinRespaldo || !datos.evaluacionesDb.some((e) => e.rendida) ? '' : 'Con las notas cargadas no llegás al mínimo, pero tu firma figura guardada. Si alguna nota está mal, corregila. '}Falta el final.`
-    : resumenFirma(resultado);
+    : lecturaEnTexto(lectura);
   const conLab = tieneLab(datos.evaluacionesDb);
   const combinado = conLab && regla.modoLaboratorio === 'combinado';
   const cantTeoria = datos.evaluacionesDb.filter(esParcialTeorico).length;
@@ -112,7 +113,7 @@ export default function Parciales() {
   // la asistencia sin marcar se da por cumplida y con laboratorio hace falta su nota.
   const sinMarcarTeoria = asistenciaSinMarcar(aAsistencia(datos.asistencia));
   const sinMarcarLab = conLab && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(datos.asistenciaLab));
-  const conNotas = firmaConNotas(datos, regla, materia.tiene_laboratorio);
+  const conNotas = { r: lectura.r, firma: lectura.llega };
   // Sin contar el laboratorio que falta cargar: para el aviso de asistencia.
   const firmaConAsistencia = conNotas.r.firma;
   const puedeGuardar = conNotas.firma && promedio != null;
@@ -120,7 +121,7 @@ export default function Parciales() {
   const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(asistenciaPosible);
 
   // Ya no llega a la firma: puede volver a cursar (normal u opuesto, Art. 7 c). El mismo criterio que la ficha.
-  const situacion = situacionDeFirma({ estado: datos.estadoMateria, resultado: conNotas.r, evaluaciones: datos.evaluacionesDb, faltasLab: faltasContadas(datos.asistenciaLab), semestreOpuesto: datos.semestreOpuesto });
+  const { situacion } = lectura;
 
   // Con la firma guardada: copia de cómo estaba todo antes del primer cambio (para Actualizar y Deshacer en la materia).
   const antesDeCambiar = async () => {

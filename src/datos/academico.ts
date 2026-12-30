@@ -6,7 +6,7 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { ASISTENCIA_CUMPLIDA, asistenciaParaCalculo, calcularFirmaConNotas, conParcialesMinimos, sinGuardarConOrigen, type OrigenAsistencia, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, asistenciaParaCalculo, calcularFirmaConNotas, conParcialesMinimos, faltasContadas, sinGuardarConOrigen, type OrigenAsistencia, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
@@ -14,6 +14,7 @@ import type { IntentoFinal } from '../lib/finales';
 import { aplicarRecuperatorio, aplicarRegularizacion, esRecuperatorio, esRegularizacion, REGLA_FCQ } from '../lib/reglamento-fcq';
 import { supabase } from '../lib/supabase';
 import { conLimite } from '../lib/reintento';
+import { lecturaDeFirma } from '../lib/lectura-firma';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb, ExamenFinalDb, GrupoOptativasDb, MateriaDb, Plan, PrerrequisitoDb, ReglaFirmaDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar, textoError } from '../lib/errores';
@@ -143,6 +144,15 @@ export function firmaConNotas(f: DatosFirma, regla: ReglaFirma, tieneLaboratorio
     regla, evaluacionesDb: f.evaluacionesDb, evaluaciones: f.evaluaciones,
     asistencia: aAsistencia(f.asistencia), asistenciaLab: aAsistencia(f.asistenciaLab),
     recuperado: f.recuperado, soloLaboratorio: f.soloLaboratorio, tieneLaboratorio,
+  });
+}
+
+/** La lectura de la firma que muestran la ficha, la lista de Firma, Parciales e Inicio (ver lecturaDeFirma). */
+export function leerFirma(f: DatosFirma, regla: ReglaFirma, m: { tieneLaboratorio: boolean | null | undefined; estado: EstadoMateria | undefined; semestreOpuesto?: boolean }) {
+  return lecturaDeFirma({
+    regla, cargadas: f.evaluacionesDb.map((e) => ({ ...aEvaluacion(e), falto: e.falto })), evaluaciones: f.evaluaciones,
+    asistencia: aAsistencia(f.asistencia), asistenciaLab: aAsistencia(f.asistenciaLab), faltasLab: faltasContadas(f.asistenciaLab),
+    recuperado: f.recuperado, soloLaboratorio: f.soloLaboratorio, tieneLaboratorio: m.tieneLaboratorio, estado: m.estado ?? 'pendiente', semestreOpuesto: m.semestreOpuesto,
   });
 }
 

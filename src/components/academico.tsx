@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { ResultadoFirma, Semaforo } from '../lib/firma';
+import type { Semaforo } from '../lib/firma';
 import type { EstadoMateria } from '../lib/progreso';
 import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { Segmentado, Insignia, type NombreIcono } from './ui';
@@ -64,20 +64,6 @@ export function InsigniaSemaforo({ semaforo, firma }: { semaforo: Semaforo; firm
   const c = coloresSemaforo[semaforo];
   const icono: Record<Semaforo, NombreIcono> = { verde: 'trending-up', amarillo: 'warning', rojo: 'close-circle', sin_datos: 'remove-circle-outline' };
   return <Insignia texto={c.nombre} color={c.texto} fondo={c.fondo} icono={icono[semaforo]} />;
-}
-
-/** Frase corta que resume el resultado de firma. */
-export function resumenFirma(r: ResultadoFirma): string {
-  if (r.firma) return 'Hoy cumplís todo lo que pide la firma. Cuando termine, registrala en la materia.';
-  if (r.teoria.imposible || r.laboratorio?.imposible) return 'Con lo que falta ya no llegás al mínimo.';
-  if (r.asistencia.faltasDisponibles != null && r.asistencia.faltasDisponibles < 0) return 'Superaste el límite de faltas.';
-  const partes: string[] = [];
-  if (r.teoria.necesario != null && !r.teoria.asegurado) partes.push(`${pct(r.teoria.necesario)} en lo que falta de teoría`);
-  if (r.laboratorio?.necesario != null && !r.laboratorio.asegurado) partes.push(`${pct(r.laboratorio.necesario)} en laboratorio`);
-  if (partes.length) return `Necesitás ${partes.join(' y ')}.`;
-  if (r.faltaNotaLab) return 'Falta cargar tu nota de laboratorio para llegar a la firma.';
-  if (r.teoria.noAplica ? r.laboratorio?.actual == null : r.teoria.actual == null) return 'Cargá tus notas para ver cómo vas.';
-  return 'Seguí así.';
 }
 
 /** Selector de estado de una materia (4 opciones con su color). */
