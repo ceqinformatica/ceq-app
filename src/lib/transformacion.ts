@@ -35,8 +35,13 @@ export function sirveDeOrigen(caja: Caja, alto: number): boolean {
   return caja.ancho > 0 && caja.alto > 0 && caja.y + caja.alto > 0 && caja.y < alto;
 }
 
-/** Cuánto baja cada tarjeta al recogerse: las de más abajo recorren más, así llegan una atrás de la otra. */
-export const recorridoDeParte = (y: number) => Math.min(170, 26 + Math.max(0, y) * 0.24);
+/**
+ * El turno de cada tarjeta según a qué altura está: 1 la de arriba, más de 2 las de abajo, que así
+ * se van primero y llegan últimas. Solo cambia cuándo se ven y unos píxeles de recorrido: si
+ * bajaran mucho más que lo de al lado, se encimarían.
+ */
+export const TURNO_ULTIMO = 2.3;
+export const turnoDeParte = (y: number) => Math.min(TURNO_ULTIMO, 1 + Math.max(0, y) / 480);
 
 const entre01 = (n: number) => Math.min(1, Math.max(0, n)) + 0;
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { alArrastrar, enLaCaja, estirarLente, recorridoDeParte, sirveDeOrigen } from '../transformacion.ts';
+import { alArrastrar, enLaCaja, estirarLente, sirveDeOrigen, TURNO_ULTIMO, turnoDeParte } from '../transformacion.ts';
 
 test('la capa, del tamaño de la pantalla, queda justo encima de la fila tocada', () => {
   const fila = { x: 16, y: 500, ancho: 368, alto: 70 };
@@ -23,10 +23,11 @@ test('solo se vuelve a una fila que sigue a la vista', () => {
   assert.ok(!sirveDeOrigen(caja(0, 0), 800));
 });
 
-test('las partes de más abajo recorren más, con un tope', () => {
-  assert.ok(recorridoDeParte(0) < recorridoDeParte(200));
-  assert.equal(recorridoDeParte(5000), 170);
-  assert.equal(recorridoDeParte(-5), recorridoDeParte(0));
+test('las partes de más abajo llegan después, con un tope', () => {
+  assert.equal(turnoDeParte(0), 1);
+  assert.equal(turnoDeParte(-5), 1);
+  assert.ok(turnoDeParte(200) > turnoDeParte(100));
+  assert.equal(turnoDeParte(5000), TURNO_ULTIMO);
 });
 
 test('arrastrar entre pestañas: una se recoge, la otra llega, y siempre hay una entera', () => {

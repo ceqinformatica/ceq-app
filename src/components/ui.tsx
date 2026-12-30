@@ -119,7 +119,13 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   const suelo = useRef<ComponentRef<typeof View>>(null);
   // Se funde como una sola imagen: si no, a través de cada tarjeta semitransparente se le ve la sombra.
   const contenido = (
-    <Animated.View ref={suelo} needsOffscreenAlphaCompositing={!!seRecoge} style={[s.contenido, ancho, cabecera ? { paddingTop: 0 } : null, estilo, finalLibre, seRecoge]}>
+    <Animated.View
+      ref={suelo}
+      needsOffscreenAlphaCompositing={!!seRecoge}
+      // Esa imagen se corta en el borde: el de arriba se estira sobre la cabecera, donde empiezan las primeras tarjetas, sin taparle los toques.
+      pointerEvents={seRecoge && cabecera ? 'box-none' : 'auto'}
+      style={[s.contenido, ancho, cabecera ? seRecoge ? { paddingTop: 48, marginTop: -48 } : { paddingTop: 0 } : null, estilo, finalLibre, seRecoge]}
+    >
       <Suelo.Provider value={suelo}>{children}</Suelo.Provider>
     </Animated.View>
   );
@@ -350,9 +356,10 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
   const { escala, onPressIn, onPressOut } = usePresion(0.98);
   const parte = useParte();
   const base = [s.tarjeta, variantesTarjeta()[variante], estilo];
+  const opacidad = parte.opacidad ? Animated.multiply(opacity, parte.opacidad) : opacity;
   // Lo de adentro entra con la tarjeta: si cada fila se fundía por su cuenta, se veía en dos tiempos.
   const contenido = <Entrando durante={retraso + DURACION_FUNDIDO}>{children}</Entrando>;
-  if (!onPress) return <Animated.View onLayout={parte.onLayout} style={[...base, { opacity, transform: [{ translateY }, ...parte.transform] }]}>{contenido}</Animated.View>;
+  if (!onPress) return <Animated.View needsOffscreenAlphaCompositing={!!parte.opacidad} onLayout={parte.onLayout} style={[...base, { opacity: opacidad, transform: [{ translateY }, ...parte.transform] }]}>{contenido}</Animated.View>;
   return (
     <PressableAnimado
       onPress={() => { vibrar(); onPress(); }}
@@ -360,8 +367,9 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
       onPressOut={onPressOut}
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
+      needsOffscreenAlphaCompositing={!!parte.opacidad}
       onLayout={parte.onLayout}
-      style={[...base, { opacity, transform: [{ translateY }, ...parte.transform, { scale: escala }] }]}
+      style={[...base, { opacity: opacidad, transform: [{ translateY }, ...parte.transform, { scale: escala }] }]}
     >
       {contenido}
     </PressableAnimado>

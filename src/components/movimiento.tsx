@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentRef, type ReactNode, type RefObject } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, Text, View, type LayoutChangeEvent, type StyleProp, type TextStyle, type ViewProps, type ViewStyle } from 'react-native';
-import { CURVA_ACCESO, recorridoDeParte } from '../lib/transformacion';
+import { CURVA_ACCESO, TURNO_ULTIMO, turnoDeParte } from '../lib/transformacion';
 import { DURACION_FUNDIDO, DURACION_PANTALLA } from '../lib/transiciones';
 
 /**
@@ -80,31 +80,36 @@ export const Fuera = createContext<Animated.Value | null>(null);
 /** Desde dónde se cuenta la altura de cada parte: el contenido de la pantalla donde está. */
 export const Suelo = createContext<RefObject<ComponentRef<typeof View> | null> | null>(null);
 
-/** Para una tarjeta o un título de apartado: baja y se angosta al recogerse, más cuanto más abajo está. */
+/** Para una tarjeta o un título de apartado: al recogerse se angosta y se funde, las de abajo primero; al llegar, las de abajo últimas. */
 export function useParte() {
   const fuera = useContext(Fuera);
   const suelo = useContext(Suelo);
-  const recorrido = useRef(new Animated.Value(recorridoDeParte(0))).current;
-  return useMemo(() => (fuera ? {
-    // La altura en la pantalla y no dentro de su fila: si no, una tarjeta metida en otra caja se encimaba con el título de arriba.
-    onLayout: (e: LayoutChangeEvent) => {
-      const piso = suelo?.current;
-      const esta = e.currentTarget as unknown as ComponentRef<typeof View>;
-      if (piso) esta.measureLayout(piso, (_x: number, y: number) => recorrido.setValue(recorridoDeParte(y)));
-      else recorrido.setValue(recorridoDeParte(e.nativeEvent.layout.y));
-    },
-    transform: [
-      { translateY: Animated.multiply(fuera, recorrido) },
-      { scaleX: fuera.interpolate({ inputRange: [0, 1], outputRange: [1, 0.86] }) },
-    ],
-  } : { onLayout: undefined, transform: [] }), [fuera, suelo, recorrido]);
+  const turno = useRef(new Animated.Value(1)).current;
+  return useMemo(() => {
+    if (!fuera) return { onLayout: undefined, opacidad: null, transform: [] };
+    const salida = Animated.multiply(fuera, turno);
+    return {
+      // La altura en la pantalla y no dentro de su fila, para que dos tarjetas juntas vayan juntas.
+      onLayout: (e: LayoutChangeEvent) => {
+        const piso = suelo?.current;
+        const esta = e.currentTarget as unknown as ComponentRef<typeof View>;
+        if (piso) esta.measureLayout(piso, (_x: number, y: number) => turno.setValue(turnoDeParte(y)));
+        else turno.setValue(turnoDeParte(e.nativeEvent.layout.y));
+      },
+      opacidad: salida.interpolate({ inputRange: [0, 1], outputRange: [1, 0], extrapolate: 'clamp' }),
+      transform: [
+        { translateY: salida.interpolate({ inputRange: [0, TURNO_ULTIMO], outputRange: [0, 34] }) },
+        { scaleX: fuera.interpolate({ inputRange: [0, 1], outputRange: [1, 0.86] }) },
+      ],
+    };
+  }, [fuera, suelo, turno]);
 }
 
 /** Un bloque que no es una tarjeta (un apartado, una lista) y llega o se va escalonado con las demás. */
 export function Cascada({ children, estilo }: { children: ReactNode; estilo?: StyleProp<ViewStyle> }) {
-  const { onLayout, transform } = useParte();
-  if (!onLayout) return <View style={estilo}>{children}</View>;
-  return <Animated.View onLayout={onLayout} style={[estilo, { transform }]}>{children}</Animated.View>;
+  const { onLayout, opacidad, transform } = useParte();
+  if (!opacidad) return <View style={estilo}>{children}</View>;
+  return <Animated.View needsOffscreenAlphaCompositing onLayout={onLayout} style={[estilo, { opacity: opacidad, transform }]}>{children}</Animated.View>;
 }
 
 /** Algo que se funde y se corre al recogerse. Donde nada se recoge es una vista común. */
