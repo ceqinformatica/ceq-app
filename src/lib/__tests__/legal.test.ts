@@ -168,7 +168,7 @@ test('lo que la política dice del historial de Curie es lo que hace la app', ()
 
 test('Curie y las notas: la política dice que no se envían, y la app no las manda', () => {
   const texto = textosDe(PRIVACIDAD).join(' ');
-  for (const frase of ['no se envían sus materias, sus notas ni su avance', 'No se envían sus materias, sus notas ni su avance', 'ni las materias del Usuario, a los servicios de inteligencia artificial', 'se les corrigen los errores de tecleo', 'lo demás se envía tal como el Usuario lo escribió']) assert.ok(texto.includes(frase), frase);
+  for (const frase of ['no se envían sus materias, sus notas ni su avance', 'No se envían sus materias, sus notas ni su avance', 'ni las materias del Usuario, a los servicios de inteligencia artificial', 'se ajustan algunas palabras para buscar mejor', 'lo demás se envía tal como el Usuario lo escribió']) assert.ok(texto.includes(frase), frase);
   assert.ok(!/resumen de su carrera|resumen de carrera/.test(texto));
   assert.equal(texto.split('las preguntas que ya respondió la inteligencia artificial y sus respuestas').length, 3);
   // La función no lee el resumen que mandan las apps viejas.

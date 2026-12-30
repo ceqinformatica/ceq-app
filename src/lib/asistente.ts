@@ -49,20 +49,30 @@ const NO_ENCONTRADO = 'No encontré eso en los reglamentos cargados. Consultalo 
 const TEXTOS = '(?:reglamentos?|textos?|pasajes?|documentos?|guía|fuentes?)';
 /**
  * La IA dice que no lo encontró: "No encontré información sobre…", "No hay información de… en los textos", "Los textos cargados no
- * mencionan…". Lo que el reglamento niega es una respuesta: "En el reglamento no hay justificativo", "El reglamento no indica un límite".
+ * mencionan…", "No se encontró información…". Lo que el reglamento niega es una respuesta: "En el reglamento no hay justificativo", "El
+ * reglamento no indica un límite".
  */
 const SIN_RESPUESTA = [
   new RegExp(`^(?:lo siento,? |perdón,? )?no (?:encontré|encuentro|hallé|pude encontrar|logré encontrar) .*\\b${TEXTOS}\\b`, 'i'),
   new RegExp(`^(?:lo siento,? |perdón,? )?no (?:hay|tengo|figura|aparece|existe) (?:ninguna? )?(?:información|datos|detalles|referencias?)\\b.*\\b${TEXTOS}\\b`, 'i'),
   new RegExp(`^(?:lo siento,? |perdón,? )?(?:en|dentro de) (?:los?|las?|el) ${TEXTOS}(?: cargados?| oficiales?| disponibles?| del CEQ| de la facultad)*,? no (?:(?:encontré|encuentro|hallé|pude encontrar|logré encontrar) |(?:hay|tengo|figura|aparece|existe) (?:ninguna? )?(?:información|datos|detalles|referencias?)\\b)`, 'i'),
   /^(?:lo siento,? |perdón,? )?no (?:encontré|encuentro|hallé|tengo|hay) (?:ninguna? )?(?:información|datos|detalles|referencias?) (?:sobre|de|del|acerca|al respecto)\b/i,
-  /^los reglamentos cargados no mencionan /i,
+  /^(?:lo siento,? |perdón,? )?no se (?:encontr(?:ó|aron)|hall(?:ó|aron)|encuentran?) (?:ninguna? )?(?:información|datos|detalles|referencias?)\b/i,
+  new RegExp(`^(?:lo siento,? |perdón,? )?no se menciona .*\\b${TEXTOS}\\b`, 'i'),
+  new RegExp(`^(?:los?|las?|el) ${TEXTOS}(?: cargados?| oficiales?| disponibles?| del CEQ| de la facultad)* no mencionan? `, 'i'),
   /^(?:en )?los (?:textos|pasajes|documentos)(?: cargados| oficiales| disponibles)? no (?:mencionan|(?:contienen|traen|tienen|incluyen) (?:ninguna? )?(?:información|datos|detalles|referencias?)) /i,
 ];
 const CIERRE_REPETIDO = /\s*Eso no figura en los textos cargados, confirmalo en Secretaría Académica\.?\s*$/i;
 /** Palabras que no dicen de qué se habla: están en cualquier respuesta. */
 const DE_CUALQUIERA = /^(?:sobre|para|como|cuando|cuant|donde|desde|hasta|tiene|puede|puedo|debe|hacer|haces|segun|menci|solo|reg?lam|texto|carga|infor|encon|docum|pasaj|figur|secre|acade|consu|confi|estud|carre|facul|parte|sucede|suced|pasa|tema|temas|dice|esta|este|esos|tambi|algun|otra|otro|pode|tene|todo|toda|cada|mism|nece|quier|quien|cual|caso|person)/;
-const raices = (t: string) => new Set((t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]{4,}/g) ?? []).filter((p) => !DE_CUALQUIERA.test(p)).map((p) => p.slice(0, 5)));
+/** Lo mismo dicho de otra forma: se pregunta por una "materia" y el reglamento dice "asignatura". */
+const SINONIMOS: [string, RegExp][] = [
+  ['mater', /^(?:asign)/], ['exame', /^(?:final|evalu|prueb)/], ['titul', /^(?:diplo)/], ['nota', /^(?:notas|calif)/], ['docen', /^(?:profe|catedr)/],
+  ['revis', /^(?:recla|apela|impug)/], ['inasi', /^(?:falt|ausen)/], ['repro', /^(?:aplaz|bocha|desap)/], ['aranc', /^(?:cuota|pago|pagar|tasas)/],
+  ['matri', /^(?:inscr|anota|anoto)/], ['homol', /^(?:conva|equiv)/], ['labor', /^(?:pract)/], ['fraud', /^(?:copia|copio|machet|plagi)/], ['dispo', /^(?:celul|telef)/],
+];
+const raiz = (p: string) => SINONIMOS.find(([, r]) => r.test(p))?.[0] ?? p.slice(0, 5);
+const raices = (t: string) => new Set((t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]{4,}/g) ?? []).filter((p) => !DE_CUALQUIERA.test(p)).map(raiz));
 
 /**
  * Si la IA arranca diciendo que no lo encontró y lo que sigue es de otra cosa, se dice eso una sola vez. Si lo que sigue habla de lo

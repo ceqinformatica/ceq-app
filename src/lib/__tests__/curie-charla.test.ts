@@ -59,3 +59,10 @@ test('la pregunta que contestó el celular tampoco viaja después, con la de reg
   assert.deepEqual(mensajesParaIa(charla).map((m) => m.id), [1, 2]);
   assert.deepEqual(historialParaIa(mensajesParaIa(charla)).map((t) => t.texto), ['¿Cuántas veces puedo faltar?', 'A un parcial .']);
 });
+
+test('"Entendí" no viaja en el historial, y lo que escribió la persona queda igual', () => {
+  const t = historialParaIa([
+    { de: 'yo', texto: 'Entendí: "hola"\n\nque pasa si fañto' }, { de: 'bot', texto: 'Entendí: "que pasa si "falto""\n\nPodés faltar a un parcial [1].' },
+  ]);
+  assert.deepEqual(t.map((x) => x.texto), ['Entendí: "hola" que pasa si fañto', 'Podés faltar a un parcial .']);
+});

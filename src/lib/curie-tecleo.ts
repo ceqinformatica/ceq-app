@@ -45,8 +45,11 @@ const CORTAS: Record<string, string> = Object.fromEntries(Object.entries({
   una: 'ina uma yna unq', los: 'kos ños', las: 'laa lsa kas ñas', del: 'dek deñ dwl frl', por: 'oor pir pot', con: 'coj vin xon', mis: 'nis',
 }).flatMap(([bien, males]) => males.split(' ').map((m) => [m, bien])));
 
-/** "In" se corrige a "un", salvo en lo que se escribe así: "in vitro", "in situ". */
-const LATIN = /^\s+(?:vitro|situ|vivo|silico|company|memoriam|extenso|extremis|fraganti)\b/i;
+/** "In" se corrige a "un", salvo en lo que se escribe así: "in vitro", "in-situ", "in-house", "check in". */
+const LATIN = /^(?:-|["'“”«»\s]+(?:vitro|situ|vivo|silico|utero|útero|absentia|natura|company|memoriam|extenso|extremis|fraganti|house)(?!\p{L}))/iu;
+const CHECK_IN = /(?:^|[^\p{L}])(?:check|log|sign|plug|made|all)[\s-]+$/iu;
+/** "Ai" es "hay", salvo que hable de la inteligencia artificial: "uso ai para el tp". */
+const LA_AI = /(?:^|[^\p{L}])(?:uso|us[aeé]|usar|usando|usan|utilizo|utilizar|con|la|una|el|un|de|por|sin|mi|en|es|open)\s+$/iu;
 /** Familias muy usadas con ñ, en todas sus formas; las demás palabras con ñ están en PALABRAS_DEL_TECLEO. */
 const CON_ENIE = /^(?:años?|mañana|español|enseñ|niñ|señ|compañ|diseñ|tamañ|pequeñ|acompañ|sueñ|dañ|engañ|desempeñ|contraseñ|reseñ|bañ|campañ|cumpleaños|extrañ|cariñ)/;
 /** Existe: no es un error de tecleo. */
@@ -119,7 +122,8 @@ export function corregirPregunta(texto: string): { texto: string; cambio: boolea
     const mayuscula = palabra[0] !== minuscula[0];
     if (mayuscula && !esPrimera && palabra !== palabra.toUpperCase()) return palabra;
     if (!todoMayusculas && palabra.length > 1 && palabra.length <= 4 && palabra === palabra.toUpperCase()) return palabra;
-    if (minuscula === 'in' && LATIN.test(texto.slice(desde + palabra.length))) return palabra;
+    if (minuscula === 'in' && (LATIN.test(texto.slice(desde + palabra.length)) || CHECK_IN.test(texto.slice(0, desde)))) return palabra;
+    if (minuscula === 'ai' && LA_AI.test(texto.slice(0, desde))) return palabra;
     const nueva = arreglar(minuscula);
     if (!nueva || sinTildes(nueva) === sinTildes(minuscula) && !minuscula.includes('ñ')) return palabra;
     cambio = true;
@@ -169,12 +173,14 @@ const TEMAS: Tema[] = [
   { si: [/ que (nota|calificacion) (es|seria|corresponde|saco) | (nota|calificacion) (es|seria) /, / \d{2} /], dice: 'escala de calificaciones finales, rendimiento mínimo ponderado' },
   { si: [/ (recupero|recuperar|reponer) /, PARCIAL], no: RECU, dice: 'examen de regularización, inasistencia a evaluación parcial teórica' },
   { si: [/ (calcula|calculo|calculan|saca|vale|valen|pesa|pesan|promedia|influyen?) /, / (nota|notas|calificacion) /], dice: 'calificación final, ponderación, promedio general y examen final' },
+  { si: [/ (reclamar|reclamo|reclamos|apelar|apelo|apelacion|impugnar|impugno) /], no: / (profe|profesora?|docente|beca|becas|carnet|titulo|certificado|cuotas?|arancel|pago|plata|libros?|wifi|cantina|comida|banos?|horario) /, dice: 'solicitudes de revisión de exámenes, días hábiles' },
   { si: [/ (revision|revisar|corregido|corrigieron|reclamar|reclamo|apelar|apelo|acuerdo|injusta|ver mi examen|ver el examen|recorregir) /, / (examen|examenes|nota|notas|final|correccion) /], dice: 'solicitudes de revisión de exámenes, días hábiles' },
   { si: [/ (tardan|tarda|demoran|demora|plazo|publican|salen|sale|entrega|entregan|entregar|entregaron|dan) /, / (notas|nota|resultados?) /, PARCIAL], dice: 'plazo máximo de entrega de los resultados de exámenes parciales' },
   { si: [/ (cuando|tardan|tarda|demoran|demora|publican|salen|sale|entregan) /, / (notas|nota|resultados?) /, / (final|finales) /], dice: 'planillas de exámenes finales, plazo máximo, días hábiles' },
   { si: [/ (celular|telefono|calculadora|calculadoras|reloj|tablet|notebook|auriculares) /, / (examen|examenes|final|parcial|rendir|usar|llevar) /], dice: 'utilizar dispositivos electrónicos durante los exámenes, fraude' },
   // "Copiar" y "copia" a secas pueden ser de un papel: cuentan si nombra un examen o un trabajo, o si es copiarse.
-  { si: [/ (copiarme|copiarse|copiarte|copiando|machete|machetes|trampa|trencito|chatgpt) | (?:me|te|se|si) copi\w+ |(?= .*(?:copio|copiar|copie|copia|copian|copiaron) ) .*(?:examen|examenes|parcial|parciales|final|prueba|companer[oa]s?|trabajo|tp|informe) /], no: / (documentos?|fotocopias?|programas?|certificados?|cedula|titulo|analitico|apuntes?|libros?|autentica\w*) /, dice: 'fraude y plagio, reglamento disciplinario, preservación de las pruebas' },
+  { si: [/ (copiarme|copiarse|copiarte|copiando|machete|machetes|trampa|trencito|chatgpt) | (?:me|te|se|si) copi\w+ |(?= .*(?:copio|copiar|copie|copia|copian|copiaron) ) .*(?:examen|examenes|parcial|parciales|final|prueba|companer[oa]s?|trabajo|tp|informe) /], no: / (documentos?|fotocopias?|programas?|certificados?|cedula|titulo|analitico|apuntes?|libros?|autentica\w*) | (?:una|la|las|unas|mi|sacar|pedir|pido|dan|tener) copias? (?!en )| copias? (?:de|del) /, dice: 'fraude y plagio, reglamento disciplinario, preservación de las pruebas' },
+  { si: [/ copi\w+ (?:\w+ ){0,5}en (?:el |un |mi |los |pleno |medio del |plena )?(?:examen|examenes|parcial|parciales|final|finales|prueba) /], no: / (cedula|titulo|certificados?|fotocopias?) /, dice: 'fraude y plagio, reglamento disciplinario, preservación de las pruebas' },
   { si: [/ (tarde|tardia|demora|demoran|esperar|esperan|tolerancia) /, / (clases?|profe|profesor|docente|laboratorio|practica|lluvia|llueve) /], no: / (nota|notas|resultados) /, dice: 'tolerancia, minutos, inicio de las clases, llegada tardía' },
   { si: [/ (mejorar|subir|aumentar|levantar|renunciar|renuncia|borrar) /, / (promedio|promedios) /], dice: 'aumentar el promedio, renunciar por escrito a su promedio de pruebas parciales' },
   { si: [/ (otro|otra|cambiar|cambien|sacar|bronca|rechazar|recusar|recuso|odia|pariente|no quiero que) /, / (profe|profesor|profesora|docente|tribunal) /], dice: 'recusar a los profesores, recusación, tribunales examinadores' },
@@ -192,7 +198,7 @@ const TEMAS: Tema[] = [
   { si: [/ mesa (especial|extra|extraordinaria|examinadora) |semestre opuesto|no es de este semestre|del otro semestre/], dice: 'apertura de mesa examinadora, semestre opuesto' },
   { si: [/ (diploma|titulo|me recibo|me recibi) /], no: / (nota|notas|certificado) /, dice: 'título de grado, egreso' },
   { si: [/ biblioteca | (?:retiro|retirar|saco|sacar|llevo|llevar|llevarme|prestan|prestar|prestado|devuelvo|devolver) (?:\w+ ){0,2}libros? /], dice: 'carnet de biblioteca, retirar libros' },
-  { si: [/ (plata|pagar|exonerar\w*|exoneracion|beca|becas|ayuda economica|gratuidad|arancel cero) | gratis (?:\w+ )*(?:estudiar|carrera|matricula|cuota|cursar) | (?:estudiar|carrera|matricula|cuota|cursar) (?:\w+ )*gratis /, / (no|beca|becas|gratis|gratuidad|arancel cero|exonerar\w*|exoneracion|ayuda) /], dice: 'exoneración de cuotas, gratuidad arancel cero, beca de grado' },
+  { si: [/ (plata|pagar|exonerar\w*|exoneracion|beca|becas|ayuda economica|gratuidad|arancel cero) | gratis (?:\w+ )*(?:estudiar|carrera|matricula|cuota|cursar) | (?:estudiar|carrera|matricula|cuota|cursar) (?:\w+ )*gratis /, / (no|beca|becas|gratis|gratuidad|arancel cero|exonerar\w*|exoneracion|ayuda) /], no: / (fotocopias?|impresion|impresiones|wifi|comida|cantina|agua|cafe|estacionamiento) /, dice: 'exoneración de cuotas, gratuidad arancel cero, beca de grado' },
   { si: [/ (historial|analitico|certificado|certificados) /, / (notas?|estudios|materias|pido|pedir|necesito) /], no: / medico /, dice: 'certificado oficial de estudios, materias y notas' },
   { si: [/ (constancia|comprobante) | papel (?:que|para|de) /], no: / (medico|falta|faltas) /, dice: 'constancia de alumno regular, de cursado' },
   { si: [/ (cambio|cambiar|cambiarme|pasarme|paso|pasar|trasladarme|traslado) /, / (carrera|bioquimica|farmacia|nutricion|alimentos|ingenieria|quimica industrial) /], no: / (otra facultad|otra universidad|plan) /, dice: 'cambio de carrera dentro de la FCQ, traslado de carrera' },
