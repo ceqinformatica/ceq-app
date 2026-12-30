@@ -33,9 +33,15 @@ def grabar(nombre, accion, dur=2.6):
     datos.append(d); print(d, flush=True)
 def toque(p): return lambda: sh(f'input tap {p[0]} {p[1]}')
 def ir(nombre, patron, dur=2.6, ultimo=False, espera=1.5):
-    p = buscar(patron, ultimo=ultimo)
+    p = None
+    for _ in range(6):
+        x = pantalla(); p = buscar(patron, x, ultimo)
+        # Que no quede debajo de la barra de abajo ni a medio salir.
+        if p and (ultimo or 90 < p[1] < 1010): break
+        p = None if not ultimo else p
+        sh('input swipe 270 800 270 450 400'); time.sleep(1.2)
     if not p:
-        print('NO ESTÁ', patron, flush=True); foto('falta-' + nombre); return False
+        print('NO ESTÁ', patron, [(a or b)[:40] for a, b, _ in nodos(x) if a or b][:60], flush=True); foto('falta-' + nombre); return False
     grabar(nombre, toque(p), dur); time.sleep(espera); return True
 def foto(n):
     open(f'salida/{n}.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
@@ -49,9 +55,9 @@ for _ in range(4):
 foto('inicio')
 P0 = r'^Inicio$|^Inicio,'
 ir('01-tab-inicio-carrera', r'^Mi carrera'); foto('carrera')
-ir('02-abrir-materia', r'Química Analítica I(,|$)'); foto('materia')
+ir('02-abrir-materia', r'^Química Analítica I,'); foto('materia')
 ir('03-volver-boton', r'^Volver$')
-ir('04-abrir-materia-otra-vez', r'Química Analítica I(,|$)')
+ir('04-abrir-materia-otra-vez', r'^Química Analítica I,')
 grabar('05-volver-gesto', atras); time.sleep(1.5)
 ir('06-tab-carrera-mas', r'^M.s$', ultimo=True); foto('mas')
 ir('07-tab-mas-inicio', r'^Inicio$')
@@ -66,7 +72,7 @@ grabar('15-volver-parciales', atras); time.sleep(1.5)
 w, h = map(int, re.findall(r'\d+', sh('wm size'))[-2:])
 grabar('16-deslizar-pestana', lambda: sh(f'input swipe {int(w*.85)} {h//2} {int(w*.15)} {h//2} 260')); time.sleep(1.5)
 ir('17-tab-mas', r'^M.s$', ultimo=True)
-ir('18-abrir-contactos', r'^Contactos'); foto('contactos')
+ir('18-abrir-contactos', r'^Contactos|^Tel.fonos|^Tr.mites'); foto('contactos')
 grabar('19-volver-contactos', atras)
 json.dump(datos, open('salida/datos.json', 'w'), indent=1, ensure_ascii=False)
 open('salida/log.txt', 'w').write(sh('logcat -d -s ReactNativeJS AndroidRuntime'))
