@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { apuntesDe, armarApunte, faltaLaTabla, leerEnlace, MAX_NOTA, sitioDe } from '../apuntes.ts';
+import { anchoDeslizable, apuntesDe, armarApunte, faltaLaTabla, leerEnlace, MAX_NOTA, sitioDe } from '../apuntes.ts';
 import type { ApunteDb } from '../tipos-db.ts';
 
 test('acepta enlaces https, y completa los que se pegan sin https://', () => {
@@ -76,4 +76,18 @@ test('los apuntes no llegan a Curie: ningún archivo del asistente los lee', () 
   const archivos = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /curie|asistente/i.test(f) && /\.tsx?$/.test(f) && !f.includes('__tests__'));
   assert.ok(archivos.length > 8);
   for (const f of archivos) assert.ok(!/apuntes_materia|datos\/apuntes|cargarApuntes|lib\/apuntes/.test(readFileSync(join(src, f), 'utf8')), f);
+});
+
+test('la fila de apuntes: con los que entran no se desliza; con más, el que sigue asoma cortado', () => {
+  for (const [pantalla, util] of [[320, 288], [360, 328], [393, 361], [411, 379], [600, 568], [800, 768]]) {
+    for (const n of [1, 2, 3]) assert.equal(anchoDeslizable(util, 16, 8, n), null);
+    const ancho = anchoDeslizable(util, 16, 8, 25)!;
+    assert.ok(ancho >= 100, `${pantalla}: ${ancho}`);
+    // Lo que se ve del último que asoma, con la fila al principio: ni entero ni una astilla.
+    const asoma = ((util + 16) % (ancho + 8)) / ancho;
+    assert.ok(asoma > 0.4 && asoma < 0.75, `${pantalla}: asoma ${asoma}`);
+  }
+  assert.ok(anchoDeslizable(328, 16, 8, 4));
+  // En la tablet entran más: con cuatro no hace falta deslizar.
+  assert.equal(anchoDeslizable(768, 16, 8, 4), null);
 });

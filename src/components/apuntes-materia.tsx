@@ -1,16 +1,17 @@
 /**
- * Los apuntes de cada materia, arriba de todo en su ficha: enlaces (Drive, Classroom) y notas cortas, solo de la persona.
- * Tocar un enlace lo abre afuera de la app; el lápiz lo edita. Tocar una nota la abre para leerla o cambiarla.
+ * Los apuntes de cada materia, arriba de todo en su ficha: enlaces (Drive, Classroom) y apuntes cortos, solo de la persona.
+ * Tocar un enlace lo abre afuera de la app; el lápiz lo edita. Tocar un apunte lo abre para leerlo o cambiarlo.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useDisposicion } from './disposicion';
 import { vibrar } from './movimiento';
 import { Boton, BotonIcono, Campo, Cargando, Fila, Hoja, IconoFila, Mensaje, s, Seccion, Segmentado, Tarjeta } from './ui';
 import { nuevoId } from '../datos/academico';
 import { borrarApunte, cargarApuntes, guardarApunte } from '../datos/apuntes';
 import { usarDatos } from '../datos/usarDatos';
-import { apuntesDe, armarApunte, leerEnlace, MAX_ENLACE, MAX_NOTA, MAX_TITULO_APUNTE, sitioDe } from '../lib/apuntes';
+import { anchoDeslizable, apuntesDe, armarApunte, leerEnlace, MAX_ENLACE, MAX_NOTA, MAX_TITULO_APUNTE, sitioDe } from '../lib/apuntes';
 import { textoError } from '../lib/errores';
 import { conLimite } from '../lib/reintento';
 import type { ApunteDb, TipoApunte } from '../lib/tipos-db';
@@ -20,7 +21,7 @@ import { abrirPantalla } from './Transformacion';
 
 const ESPERA_MS = 20000;
 
-/** Las que se ven en la ficha; el resto está en "Ver todos". */
+/** Las que se ven a la vez en la ficha: con más, la fila se desliza y aparece "Ver todos". */
 const A_LA_VISTA = 3;
 
 /** Los apuntes de una materia y lo que se hace con ellos: igual en la ficha que en la lista completa. */
@@ -70,13 +71,20 @@ function useApuntesDe(materiaId: string) {
   } as const;
 }
 
-/** Arriba de todo en la ficha: hasta tres tarjetas chicas, o una sola fila para agregar si no hay ninguno. */
+/** Arriba de todo en la ficha: una fila de tarjetas chicas que se desliza si no entran, o una sola fila para agregar si no hay ninguno. */
 export function ApuntesMateria({ materiaId }: { materiaId: string }) {
   const a = useApuntesDe(materiaId);
   // Con letra grande no entran tres al lado: van una debajo de la otra.
-  const enColumna = useWindowDimensions().fontScale > 1.25;
+  const { width, fontScale } = useWindowDimensions();
+  const { anchoMaximo } = useDisposicion();
+  const enColumna = fontScale > 1.25;
   if (a.estado === 'sin-tabla' || a.estado === 'cargando') return null;
-  const vista = a.lista.slice(0, A_LA_VISTA);
+  // Una debajo de la otra no se deslizan: se ven tres y el resto está en "Ver todos".
+  const vista = enColumna ? a.lista.slice(0, A_LA_VISTA) : a.lista;
+  const ancho = enColumna ? null : anchoDeslizable(Math.min(width, anchoMaximo ?? width) - espacio.l * 2, espacio.l, espacio.s, vista.length);
+  const tarjeta = (x: ApunteDb, i: number) => (
+    <TarjetaApunte key={x.id} apunte={x} ancha={enColumna} ancho={ancho} lugar={ancho ? `${i + 1} de ${vista.length}` : null} onAbrir={() => a.abrir(x)} onEditar={() => a.editar(x)} />
+  );
   return (
     <View style={{ marginBottom: espacio.m }}>
       {a.estado === 'error' ? a.errorCarga : a.lista.length === 0 ? (
@@ -86,11 +94,26 @@ export function ApuntesMateria({ materiaId }: { materiaId: string }) {
       ) : (
         <>
           <Seccion accion={enColumna ? undefined : { texto: '+ Agregar', onPress: a.agregar }} estilo={{ marginTop: 0 }}>Apuntes</Seccion>
-          <View style={{ flexDirection: enColumna ? 'column' : 'row', gap: espacio.s }}>
-            {vista.map((x) => <TarjetaApunte key={x.id} apunte={x} ancha={enColumna} onAbrir={() => a.abrir(x)} onEditar={() => a.editar(x)} />)}
-            {/* Con uno o dos, cada tarjeta conserva su ancho. */}
-            {enColumna ? null : Array.from({ length: A_LA_VISTA - vista.length }, (_, i) => <View key={i} style={{ flex: 1 }} />)}
-          </View>
+          {ancho ? (
+            // Llega hasta los bordes de la pantalla. Al soltar frena al principio de una tarjeta, así siempre asoma la que sigue.
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              snapToInterval={ancho + espacio.s}
+              decelerationRate="fast"
+              style={{ flexGrow: 0, marginHorizontal: -espacio.l }}
+              contentContainerStyle={{ paddingHorizontal: espacio.l, gap: espacio.s }}
+            >
+              {vista.map(tarjeta)}
+            </ScrollView>
+          ) : (
+            <View style={{ flexDirection: enColumna ? 'column' : 'row', gap: espacio.s }}>
+              {vista.map(tarjeta)}
+              {/* Con uno o dos, cada tarjeta conserva su ancho. */}
+              {enColumna ? null : Array.from({ length: Math.max(0, A_LA_VISTA - vista.length) }, (_, i) => <View key={i} style={{ flex: 1 }} />)}
+            </View>
+          )}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: espacio.s, marginTop: enColumna ? espacio.s : espacio.xs }}>
             {enColumna && <Boton texto="Agregar" icono="add" variante="suave" compacto onPress={a.agregar} />}
             {a.lista.length > A_LA_VISTA && <Boton texto="Ver todos" etiquetaLector={`Ver todos los apuntes: ${a.lista.length}`} variante="fantasma" compacto onPress={() => abrirPantalla(`/apuntes/${materiaId}`)} />}
@@ -117,7 +140,7 @@ export function TodosLosApuntes({ materiaId }: { materiaId: string }) {
           {a.lista.map((x, i) => <FilaApunte key={x.id} apunte={x} ultima={i === a.lista.length - 1} onAbrir={() => a.abrir(x)} onEditar={() => a.editar(x)} />)}
         </Tarjeta>
       ) : (
-        <Tarjeta><Text style={s.filaDetalle}>Guardá acá la carpeta de Drive, el Classroom o una nota corta de esta materia. Solo los ves vos.</Text></Tarjeta>
+        <Tarjeta><Text style={s.filaDetalle}>Guardá acá la carpeta de Drive, el Classroom o un apunte corto de esta materia. Solo los ves vos.</Text></Tarjeta>
       )}
       {a.errorAbrir}
       {a.formulario}
@@ -125,17 +148,24 @@ export function TodosLosApuntes({ materiaId }: { materiaId: string }) {
   );
 }
 
-/** Tocarla abre el enlace o la nota. El lápiz es para los enlaces: la nota se cambia al abrirla. */
-function TarjetaApunte({ apunte: a, ancha, onAbrir, onEditar }: { apunte: ApunteDb; ancha: boolean; onAbrir: () => void; onEditar: () => void }) {
+/** Tocarla abre el enlace o el apunte. El lápiz es para los enlaces: el apunte se cambia al abrirlo. */
+function TarjetaApunte({ apunte: a, ancha, ancho, lugar, onAbrir, onEditar }: {
+  apunte: ApunteDb; ancha: boolean;
+  /** Fijo cuando la fila se desliza; si no, se reparten el lugar. */
+  ancho: number | null;
+  /** "2 de 6", para el lector de pantalla: en la fila que se desliza no se ven todas. */
+  lugar: string | null;
+  onAbrir: () => void; onEditar: () => void;
+}) {
   const enlace = a.tipo === 'enlace';
   const icono = <IconoFila icono={enlace ? 'link-outline' : 'document-text-outline'} />;
   return (
-    <View style={{ flex: ancha ? undefined : 1, borderRadius: radio.l, backgroundColor: fondos.superficieBlanca }}>
+    <View style={{ flex: ancha || ancho ? undefined : 1, width: ancho ?? undefined, borderRadius: radio.l, backgroundColor: fondos.superficieBlanca }}>
       <Pressable
         onPress={onAbrir}
         accessibilityRole={enlace ? 'link' : 'button'}
-        accessibilityLabel={`${a.titulo}. ${enlace ? `Enlace, ${sitioDe(a.url ?? '')}` : 'Apunte'}`}
-        accessibilityHint={enlace ? 'Se abre afuera de la app' : 'Abre la nota'}
+        accessibilityLabel={`${a.titulo}. ${enlace ? `Enlace, ${sitioDe(a.url ?? '')}` : 'Apunte'}${lugar ? `. ${lugar}` : ''}`}
+        accessibilityHint={enlace ? 'Se abre afuera de la app' : 'Abre el apunte'}
         style={({ pressed }) => [{ flexGrow: 1, padding: espacio.m, gap: espacio.s }, ancha && { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingRight: enlace ? 52 : espacio.m }, pressed && { opacity: 0.55 }]}
       >
         {icono}
@@ -166,7 +196,7 @@ function FilaApunte({ apunte: a, ultima, onAbrir, onEditar }: { apunte: ApunteDb
           onPress={onAbrir}
           accessibilityRole={enlace ? 'link' : 'button'}
           accessibilityLabel={`${a.titulo}. ${detalle}`}
-          accessibilityHint={enlace ? 'Se abre afuera de la app' : 'Abre la nota'}
+          accessibilityHint={enlace ? 'Se abre afuera de la app' : 'Abre el apunte'}
           style={({ pressed }) => [{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: espacio.s }, enlace && { paddingVertical: espacio.m - 1 }, pressed && { opacity: 0.55 }]}
         >
           <View style={{ flex: 1 }}>
@@ -242,18 +272,18 @@ function FormApunte({ materiaId, visible, apunte, onCerrar, onGuardado, onBorrad
   return (
     <Hoja
       visible={visible}
-      titulo={apunte ? (tipo === 'enlace' ? 'Editar enlace' : 'Tu nota') : 'Nuevo apunte o enlace'}
+      titulo={apunte ? (tipo === 'enlace' ? 'Editar enlace' : 'Tu apunte') : 'Nuevo apunte o enlace'}
       onCerrar={cerrar}
       pie={(
         <>
           <Mensaje texto={error} />
-          <Boton texto={apunte ? 'Guardar cambios' : tipo === 'enlace' ? 'Guardar enlace' : 'Guardar nota'} icono="checkmark" onPress={guardar} cargando={haciendo === 'guardar'} deshabilitado={haciendo != null} />
+          <Boton texto={apunte ? 'Guardar cambios' : tipo === 'enlace' ? 'Guardar enlace' : 'Guardar apunte'} icono="checkmark" onPress={guardar} cargando={haciendo === 'guardar'} deshabilitado={haciendo != null} />
         </>
       )}
     >
       {!apunte && (
         <Segmentado
-          opciones={[{ valor: 'enlace', texto: 'Enlace' }, { valor: 'nota', texto: 'Nota' }]}
+          opciones={[{ valor: 'enlace', texto: 'Enlace' }, { valor: 'nota', texto: 'Apunte' }]}
           valor={tipo}
           onCambio={(t) => { if (ocupado.current) return; setTipo(t); setProblema(null); setError(null); id.current = nuevoId(); }}
           estilo={{ marginBottom: espacio.m }}
@@ -267,13 +297,13 @@ function FormApunte({ materiaId, visible, apunte, onCerrar, onGuardado, onBorrad
       ) : (
         <>
           <Campo etiqueta="Título" value={titulo} onChangeText={(t) => { setTitulo(t); setProblema(null); }} placeholder="Ej. Para el laboratorio" maxLength={MAX_TITULO_APUNTE} error={errorDe('titulo')} />
-          <Campo etiqueta="Nota" value={nota} onChangeText={(t) => { setNota(t); setProblema(null); }} placeholder="Ej. Llevar guardapolvo y lentes." multiline maxLength={MAX_NOTA} error={errorDe('contenido')} />
+          <Campo etiqueta="Apunte" value={nota} onChangeText={(t) => { setNota(t); setProblema(null); }} placeholder="Ej. Llevar guardapolvo y lentes." multiline maxLength={MAX_NOTA} error={errorDe('contenido')} />
         </>
       )}
       {apunte && (
         <>
           {confirmando && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]} accessibilityLiveRegion="polite">¿Seguro? Esto no se puede deshacer.</Text>}
-          <Boton texto={confirmando ? 'Sí, borrar' : apunte.tipo === 'enlace' ? 'Borrar enlace' : 'Borrar nota'} variante="peligro" icono="trash-outline" cargando={haciendo === 'borrar'} deshabilitado={haciendo != null} onPress={borrar} />
+          <Boton texto={confirmando ? 'Sí, borrar' : apunte.tipo === 'enlace' ? 'Borrar enlace' : 'Borrar apunte'} variante="peligro" icono="trash-outline" cargando={haciendo === 'borrar'} deshabilitado={haciendo != null} onPress={borrar} />
           {confirmando && haciendo == null && <Boton texto="No, conservar" variante="fantasma" onPress={() => setConfirmando(false)} />}
         </>
       )}

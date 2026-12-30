@@ -43,8 +43,8 @@ export function armarApunte(f: { tipo: TipoApunte; titulo: string; enlace: strin
   }
   const texto = f.nota.trim();
   if (!titulo) return { error: 'Ponele un título.', campo: 'titulo' };
-  if (!texto) return { error: 'Escribí la nota.', campo: 'contenido' };
-  if (texto.length > MAX_NOTA) return { error: `La nota puede tener hasta ${MAX_NOTA} letras.`, campo: 'contenido' };
+  if (!texto) return { error: 'Escribí el apunte.', campo: 'contenido' };
+  if (texto.length > MAX_NOTA) return { error: `El apunte puede tener hasta ${MAX_NOTA} letras.`, campo: 'contenido' };
   return { datos: { tipo: 'nota', titulo, url: null, texto } };
 }
 
@@ -56,3 +56,20 @@ export const apuntesDe = (apuntes: readonly ApunteDb[], materiaId: string): Apun
 /** La base todavía no tiene la tabla (falta aplicar la migración): la sección no se muestra. */
 export const faltaLaTabla = (e: { code?: string; message?: string } | null | undefined): boolean =>
   !!e && (e.code === 'PGRST205' || e.code === '42P01' || /could not find the table|relation .* does not exist/i.test(e.message ?? ''));
+
+/** Lo más angosta que puede quedar una tarjeta sin que se corte el nombre, y cuánto asoma la que sigue. */
+const TARJETA_MINIMA = 100;
+const ASOMA = 0.55;
+
+/**
+ * El ancho de cada tarjeta cuando no entran todas en la fila y hay que deslizarla; null si entran.
+ * `util` es el ancho del contenido y `margen` lo que falta hasta el borde de la pantalla: la fila llega
+ * hasta ahí, con la última tarjeta cortada por la mitad para que se note que hay más.
+ */
+export function anchoDeslizable(util: number, margen: number, separacion: number, cantidad: number): number | null {
+  const entran = Math.max(3, Math.floor((util + separacion) / (TARJETA_MINIMA + separacion)));
+  if (cantidad <= entran) return null;
+  const vista = util + margen;
+  const enteras = Math.max(2, Math.floor((vista - ASOMA * TARJETA_MINIMA) / (TARJETA_MINIMA + separacion)));
+  return Math.floor((vista - enteras * separacion) / (enteras + ASOMA));
+}
