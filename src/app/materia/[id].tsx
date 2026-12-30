@@ -31,7 +31,7 @@ import { usarDatos } from '../../datos/usarDatos';
 import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria } from '../../lib/progreso';
 import { colores, coloresEstado, espacio, fondos, fuentes, radio, texto } from '../../tema';
 import { Parte, vibrar } from '../../components/movimiento';
-import { Cambia } from '../../components/cambio';
+import { Cambia, Despliega } from '../../components/cambio';
 import { abrirPantalla, NombreQueLlega, TituloQueLlega, volverA } from '../../components/Transformacion';
 import { useTema } from '../../context/TemaProvider';
 import { esErrorDeRed, textoError } from '../../lib/errores';
@@ -1019,14 +1019,14 @@ export default function DetalleMateria() {
             return (
               <>
                 <Fila icono="checkbox-outline" titulo="Asistencia" detalle={linea} abierta={abierta} etiqueta={`Asistencia. ${linea}`} onPress={() => setVerAsistencia(!abierta)} ultima />
-                <View style={abierta ? { paddingTop: espacio.s } : { display: 'none' }}>
+                <Despliega abierto={abierta} montado estilo={{ paddingTop: espacio.s }}>
                 {!soloLab && (
                   <AsistenciaConteo key={`teoria-${materia.id}`} titulo="Asistencia a teoría" materiaId={materia.id} componente="teoria" minimo={regla.minimoAsistencia} valor={evaluaciones.asistencia ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('teoria')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
                 )}
                 {conLab && (
                   <AsistenciaConteo key={`lab-${materia.id}`} titulo="Asistencia a laboratorio" materiaId={materia.id} componente="laboratorio" minimo={regla.minimoAsistenciaLab!} valor={evaluaciones.asistenciaLab ?? null} antesDeCambiar={antesDeCambiar} onGuardado={alGuardar} onPendiente={marcarPendiente('laboratorio')} deshabilitado={guardandoFirmaDirecta || deshaciendo} />
                 )}
-                </View>
+                </Despliega>
               </>
             );
                 })()}
@@ -1121,7 +1121,7 @@ export default function DetalleMateria() {
           <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop: espacio.m }}>
             <Fila titulo="Prerrequisitos y qué te habilita" abierta={verRequisitos} onPress={() => setVerRequisitos(!verRequisitos)} ultima />
           </Tarjeta>
-          {verRequisitos && requisitos}
+          <Despliega abierto={verRequisitos}>{verRequisitos && requisitos}</Despliega>
         </>
       )}
       </View>

@@ -325,7 +325,7 @@ export function CapaTransformacion() {
       visto.setValue(1); crecido.setValue(0);
       mover(crecido, 1, DURACION_CRECER).start();
       // Lo último de la curva casi no se ve: lo de abajo empieza a subir antes de que termine.
-      despues(() => { e.crecio = true; descubrir(); }, DURACION_CRECER * 0.85);
+      despues(() => { e.crecio = true; descubrir(); }, DURACION_CRECER * 0.75);
       despues(vuelo.cambiar, ESPERA_ABRIR);
       despues(soltar, ESPERA_ABRIR + TOPE_ESPERA);
       return;
@@ -399,7 +399,7 @@ export function CapaTransformacion() {
 
   if (!vuelo) return null;
   // El botón del acceso arranca pintado y con la letra blanca; al volver, lo tocado ya no se pinta.
-  const pintado = vuelo.modo !== 'volver' ? crecido.interpolate({ inputRange: [0, 0.3, 0.8], outputRange: [1, 1, 0], extrapolate: 'clamp' }) : null;
+  const pintado = vuelo.modo !== 'volver' ? crecido.interpolate({ inputRange: [0, 0.2, 0.6], outputRange: [1, 1, 0], extrapolate: 'clamp' }) : null;
   const aparece = crecido.interpolate({ inputRange: [0, 0.05], outputRange: [0, 1], extrapolate: 'clamp' });
   const nombre = vuelo.de.texto && (vuelo.modo === 'volver' || vuelo.nombre) ? vuelo.de.texto : '';
   return (

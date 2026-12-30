@@ -21,6 +21,7 @@ import { pct } from './academico';
 import { Confirmacion } from './Confirmacion';
 import { Boton, Campo, Enlace, Hoja, Mensaje, Opcion, s, Segmentado } from './ui';
 import { useCuenta } from './useCuenta';
+import { Despliega } from './cambio';
 
 export const ICONO_TIPO: Record<TipoEvaluacion, 'document-text-outline' | 'create-outline' | 'flask-outline' | 'refresh-outline' | 'swap-horizontal-outline'> = {
   parcial: 'document-text-outline',
@@ -273,12 +274,12 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
             <Text style={s.filaDetalle}>{nombreSemestre(periodo)}{tipo === 'regularizacion' && opuestoDelPeriodo != null ? `, ${opuestoDelPeriodo ? 'semestre opuesto' : 'semestre normal'} para esta materia` : ''}</Text>
             <Enlace texto={eligiendoSemestre ? 'Listo' : 'Cambiar'} onPress={() => setEligiendoSemestre(!eligiendoSemestre)} />
           </View>
-          {eligiendoSemestre && (
+          <Despliega abierto={eligiendoSemestre}>{eligiendoSemestre && (
             <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: -espacio.s, marginBottom: espacio.m }}>
               <Boton texto="Anterior" variante="secundario" compacto icono="chevron-back" deshabilitado={periodo <= masViejo} onPress={() => setPeriodo(periodoAnterior(periodo))} estilo={{ flex: 1 }} />
               <Boton texto="Siguiente" variante="secundario" compacto deshabilitado={periodo >= periodoDe()} onPress={() => setPeriodo(periodoSiguiente(periodo))} estilo={{ flex: 1 }} />
             </View>
-          )}
+          )}</Despliega>
           <Text style={[s.etiqueta, { marginBottom: espacio.s }]}>Llamado utilizado</Text>
           <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Un llamado es cada fecha de examen final del periodo.</Text>
           <Segmentado
@@ -307,7 +308,7 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
       {permiteFalte && rendida === 'falte' && tipo === 'parcial' && (
         <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Al guardar, vas a poder cargar tu Regu (regularización) debajo de tus parciales.</Text>
       )}
-      {rendida === 'si' && (
+      <Despliega abierto={rendida === 'si'}>{rendida === 'si' && (
         <>
           {modo === 'porcentaje' ? (
             <Campo ref={campoNota} etiqueta="Sacaste (%)" value={porcentaje} onChangeText={setPorcentaje} keyboardType="decimal-pad" placeholder="Ej. 72" estilo={{ marginBottom: espacio.xs }} />
@@ -326,7 +327,7 @@ export function FormEvaluacion({ visible, evaluacion, evaluaciones, conNota, mat
           </View>
           {vistaPrevia != null && Number.isFinite(vistaPrevia) && <Mensaje tipo="info" texto={`Equivale a ${pct(Math.round(vistaPrevia * 10) / 10)}`} />}
         </>
-      )}
+      )}</Despliega>
       {evaluacion && !esPredefinida(evaluacion) && <Boton texto="Eliminar" variante="peligro" icono="trash-outline" onPress={() => confirmarAccion('¿Eliminar esta evaluación?', 'Se borra lo que cargaste. No se puede deshacer.', 'Eliminar', borrar)} deshabilitado={guardando} estilo={{ marginTop: espacio.s }} />}
       <Confirmacion
         visible={preguntandoNota}

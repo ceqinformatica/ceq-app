@@ -11,6 +11,7 @@ import { evaluarFirma, promedioFirma, requisitosIncumplidos, type Evaluacion, ty
 import { TarjetaNotaNecesaria } from '../components/finales';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { volverA } from '../components/Transformacion';
+import { Despliega } from '../components/cambio';
 
 const volver = () => volverA('/firma');
 
@@ -144,14 +145,14 @@ export default function CalculadoraFirma() {
         <Seccion icono="flask-outline">Laboratorio</Seccion>
         <Tarjeta>
           <Segmentado opciones={[{ valor: 'no', texto: 'No tiene' }, { valor: 'si', texto: 'Tiene' }]} valor={conLab} onCambio={setConLab} />
-          {conLab !== 'no' && (
+          <Despliega abierto={conLab !== 'no'}>{conLab !== 'no' && (
             <View style={{ marginTop: espacio.m }}>
               <Campo etiqueta="Laboratorio (%)" value={lab} onChangeText={setLab} keyboardType="decimal-pad" placeholder="Sin rendir" maxLength={5} />
               {REGLA_POR_DEFECTO.minimoAsistenciaLab != null && (
                 <Campo etiqueta="Asistencia a laboratorio (%)" ayuda="Si no la escribís, queda a confirmar." value={asistenciaLab} onChangeText={setAsistenciaLab} keyboardType="decimal-pad" placeholder="Ej. 100" maxLength={5} />
               )}
             </View>
-          )}
+          )}</Despliega>
         </Tarjeta>
 
         <Seccion icono="ribbon-outline">Resultado</Seccion>

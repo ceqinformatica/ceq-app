@@ -19,6 +19,7 @@ import { Grilla, useDisposicion } from '../../components/disposicion';
 import { EnlaceGlosario } from '../../components/Glosario';
 import { abrirPantalla } from '../../components/Transformacion';
 import { Nombre } from '../../components/toque';
+import { Despliega } from '../../components/cambio';
 
 async function cargar(planId: string, carreraId?: string | null) {
   if (!planId) return { actuales: [], anteriores: [] };
@@ -87,7 +88,7 @@ export default function Parciales() {
           <Boton compacto icono="calculator-outline" variante="suave" texto="Calcular" estilo={{flex:1}} onPress={()=>abrirPantalla('/calculadora-firma')}/>
           <Boton compacto icono={verReglas?'chevron-up':'book-outline'} variante="suave" texto="Requisitos" estilo={{flex:1}} onPress={()=>setVerReglas(v=>!v)}/>
         </View>
-        {verReglas && <Requisitos/>}
+        <Despliega abierto={verReglas}>{verReglas && <Requisitos/>}</Despliega>
         {cargando && !datos ? (
           <Tarjeta><Cargando /></Tarjeta>
         ) : error && !datos ? (

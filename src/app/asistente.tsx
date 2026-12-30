@@ -28,6 +28,7 @@ import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema'
 import { useTema } from '../context/TemaProvider';
 import { abrirPantalla, volverA } from '../components/Transformacion';
 import { Nombre, Tocable } from '../components/toque';
+import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/ceq');
 
@@ -113,7 +114,7 @@ export default function Asistente() {
     const ultimo = mensajes[mensajes.length - 1];
     const t = setTimeout(() => {
       if (!ultimo) return;
-      if (ultimo.de === 'bot' && !pensando && posiciones.current[ultimo.id] != null) lista.current?.scrollTo({ y: Math.max(0, posiciones.current[ultimo.id] - 8), animated: true });
+      if (ultimo.de === 'bot' && !pensando && posiciones.current[ultimo.id] != null) lista.current?.scrollTo({ y: Math.max(0, posiciones.current[ultimo.id] + espacio.l - 8), animated: true });
       else lista.current?.scrollToEnd({ animated: true });
     }, 80);
     return () => clearTimeout(t);
@@ -242,6 +243,8 @@ export default function Asistente() {
         </View>
       } /></View>
       <ScrollView ref={lista} style={{ flex: 1 }} contentContainerStyle={{ padding: espacio.l, gap: espacio.m }} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" showsVerticalScrollIndicator={false}>
+        {/* Un chat nuevo, uno del historial o la primera pregunta: lo de antes se recoge y lo nuevo sube. */}
+        <Cambia justo clave={`${charla.generacion}-${soloBienvenida}`} estilo={{ gap: espacio.m }}>
         {apagado && <Mensaje tipo="info" titulo="Las respuestas sobre reglamentos están apagadas por ahora" texto={aCurie(ajustes?.aviso?.trim() || 'Mientras tanto, mirá la guía de trámites o consultá en Secretaría Académica. Curie igual te dice qué finales y materias te faltan, tus clases y tu próximo examen.')} />}
         {soloBienvenida && <Aparecer estilo={{alignItems:'center', gap:6, paddingVertical:12}} distancia={12}>
           <EmblemaCurie tamano={84} estado={fase} onTermino={() => setFase('reposo')} />
@@ -269,7 +272,7 @@ export default function Asistente() {
         )}
         {soloBienvenida && <View style={{gap:8}}>
           {['¿Qué clases tengo hoy?', '¿Cuándo es mi próximo examen?'].map((p,i)=>
-            <Aparecer key={p} retraso={260 + i * 110} distancia={10}><Pressable accessibilityRole="button" onPress={()=>enviar(p)} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,borderRadius:18,padding:16,backgroundColor:pressed?fondos.cielo:fondos.superficieBlanca})}>
+            <Aparecer key={p} retraso={60 + i * 40} distancia={10}><Pressable accessibilityRole="button" onPress={()=>enviar(p)} style={({pressed})=>({flexDirection:'row',alignItems:'center',gap:12,borderRadius:18,padding:16,backgroundColor:pressed?fondos.cielo:fondos.superficieBlanca})}>
               <Ionicons name={i?'school-outline':'calendar-outline'} color={colores.marino} size={22}/>
               <Text style={{flex:1,fontFamily:fuentes.semibold,color:colores.texto,fontSize:15}}>{p}</Text>
               <Ionicons name="arrow-forward" color={colores.marino} size={17}/>
@@ -277,9 +280,10 @@ export default function Asistente() {
         </View>}
         {soloBienvenida && !apagado && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s }}>
-            {PREGUNTAS_EJEMPLO.map((p, i) => <Aparecer key={p} retraso={520 + i * 80} distancia={8}><Chip texto={p} elegido={false} onPress={() => enviar(p)} /></Aparecer>)}
+            {PREGUNTAS_EJEMPLO.map((p, i) => <Aparecer key={p} retraso={140 + i * 30} distancia={8}><Chip texto={p} elegido={false} onPress={() => enviar(p)} /></Aparecer>)}
           </View>
         )}
+        </Cambia>
       </ScrollView>
       {(
         <View style={[e.barra, { paddingBottom: teclado ? espacio.m : Math.max(insets.bottom, espacio.m) }]}>

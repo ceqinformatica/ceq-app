@@ -18,6 +18,7 @@ import { conSelectorPropio } from '../lib/selector-propio';
 import { espacio } from '../tema';
 import { ItemRevision } from './RecorteOcr';
 import { Boton, Campo, Chip, Fila, Hoja, Mensaje, s, Tarjeta } from './ui';
+import { Despliega } from './cambio';
 
 const cosas = (tipo: TipoFormato, n: number) => (tipo === 'finales' ? `${n} ${n === 1 ? 'fecha' : 'fechas'}` : `${n} ${n === 1 ? 'clase' : 'clases'}`);
 
@@ -131,13 +132,13 @@ export function TarjetaFormato({ abierta, cargado, sinPedido, pedido, onAbrir, o
         <Boton texto="Pegar el resultado" icono="clipboard-outline" variante={copiado ? 'primario' : 'suave'} compacto onPress={pegar} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
       </Paso>
       <Boton texto="Otra forma de cargar" icono={otras ? 'chevron-up' : 'chevron-down'} variante="fantasma" compacto expandido={otras} onPress={() => setOtras((v) => !v)} estilo={{ marginTop: espacio.m, alignSelf: 'flex-start' }} />
-      {otras ? (
+      <Despliega abierto={otras}>{otras ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.s }}>
           <Boton texto="Escribir a mano" icono="create-outline" variante="suave" compacto onPress={() => onTexto(null)} />
           <Boton texto="Subir un texto" icono="document-text-outline" variante="suave" compacto onPress={archivo} cargando={ocupado === 'archivo'} />
           {onLeerPdf ? <Boton texto="Que la app lea el PDF" icono="scan-outline" variante="suave" compacto onPress={onLeerPdf} /> : null}
         </View>
-      ) : null}
+      ) : null}</Despliega>
     </Tarjeta>
   );
 }
@@ -314,12 +315,12 @@ export function Avisos({ items, textos, delPdf, numerados }: { items: ItemARevis
   return (
     <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
       <Fila icono="information-circle-outline" titulo={`Avisos (${n})`} detalle={delPdf ? `${delPdf} no ${delPdf === 1 ? 'coincide' : 'coinciden'} con el PDF.` : numerados ? 'Los llamados los numeró la app.' : 'Miralos antes de publicar.'} abierta={abierto} onPress={() => setAbierto((v) => !v)} ultima />
-      {abierto ? (
+      <Despliega abierto={abierto}>{abierto ? (
         <>
           <ItemsARevisar items={items} cierra={!textos.length} suave />
           {textos.map((t, i) => <ItemRevision key={t} motivo={t} ultima={i === textos.length - 1} suave>{null}</ItemRevision>)}
         </>
-      ) : null}
+      ) : null}</Despliega>
     </Tarjeta>
   );
 }

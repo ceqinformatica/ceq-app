@@ -14,6 +14,7 @@ import { colores, espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
 import { volverA } from '../../components/Transformacion';
+import { Despliega } from '../../components/cambio';
 
 export default function EditarMateria() {
   useTema();
@@ -168,7 +169,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
             detalle={reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} %, asistencia ${reglaPlan.minimo_asistencia} %` : 'La del reglamento: teoría 50 %, práctica 60 %, asistencia 60 %.'}
           />
         </Tarjeta>
-        {propia && <FormRegla f={fr} onCambio={setFr} conLab={f.tieneLab} />}
+        <Despliega abierto={propia}>{propia && <FormRegla f={fr} onCambio={setFr} conLab={f.tieneLab} />}</Despliega>
 
         <Campo etiqueta="Aclaración (opcional)" value={f.notas} onChangeText={cambiar('notas')} multiline placeholder="Por ejemplo: la cátedra cuenta distinto." ayuda="La puede ver cualquier estudiante: no escribas datos privados." />
         <Mensaje texto={msg} />

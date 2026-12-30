@@ -35,7 +35,7 @@ test('con laboratorio, cada parte con su mínimo', () => {
   const falta = ver([ev('teoria', 40), ev('teoria', null), ev('laboratorio', 70)], { lab: true });
   assert.equal(falta.titulo, 'Te falta 10 % en teoría para la firma');
   assert.deepEqual(falta.barras.map((b) => [b.nombre, b.vas, b.necesitas]), [['Teoría', 40, 50], ['Laboratorio', 70, 60]]);
-  assert.equal(ver([ev('teoria', 80), ev('teoria', 70)], { lab: true }).titulo, 'Te falta el laboratorio');
+  assert.equal(ver([ev('teoria', 80), ev('teoria', 70)], { lab: true }).titulo, 'Te falta cargar el laboratorio');
   assert.equal(ver([], { lab: true }).detalle, 'Para la firma necesitás 50 % en teoría y 60 % en laboratorio.');
   assert.equal(ver([ev('laboratorio', null)], { lab: true, soloLaboratorio: true }).detalle, 'Para la firma necesitás 60 %.');
 });
@@ -234,7 +234,7 @@ test('recorriendo notas y asistencia: el color, el texto y si llega nunca se con
     const l = ficha([T(a), T(b), T(c), ...(lab === undefined ? [] : [ev('laboratorio', lab)])], { lab: lab !== undefined, opuesto, asistencia });
     const caso = `${a}, ${b}, ${c}, lab ${lab}, opuesto ${opuesto}, asistencia ${asistencia?.clasesAsistidas}: ${l.semaforo}, ${l.texto}`;
     const cargadas = [a, b, c, lab].filter((n) => typeof n === 'number').length;
-    assert.equal(l.llega, /^Hoy cumplís|^Tus notas alcanzan\./.test(l.texto), caso);
+    assert.equal(l.llega, /^Hoy cumplís|^Tus parciales alcanzan\./.test(l.texto), caso);
     if (l.llega) assert.ok(l.semaforo === 'verde' && l.completa, caso);
     if (l.semaforo === 'verde') assert.ok(cargadas > 0, caso);
     if (/^Hoy cumplís/.test(l.texto)) assert.ok(!l.asistenciaSupuesta, caso);

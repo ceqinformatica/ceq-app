@@ -38,6 +38,7 @@ import { avisoSinConexion } from '../lib/cache';
 import { esDeEstaCuenta, guardarCache, leerCache, sellar } from '../datos/cache';
 import { useCuenta } from './useCuenta';
 import { abrirPantalla } from './Transformacion';
+import { Despliega } from './cambio';
 
 /** Porcentaje con dos decimales: junto al límite de aprobación, uno solo engaña (65,84 se vería 65,8). */
 const pct2 = (n: number) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',').replace(/0$/, '')} %`;
@@ -514,7 +515,7 @@ function CuantoNecesitas({ firma, estado, aviso, irAParciales, onFirma, onEscrib
           <Text style={{ fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino }}>{verOtras ? 'Ocultar las otras notas' : 'Ver las otras notas'}</Text>
         </Pressable>
       </View>
-      {verOtras && (
+      <Despliega abierto={verOtras}>{verOtras && (
         <View style={{ marginTop: espacio.s }}>
           {tabla.map(({ nota, necesario }) => (
             <FilaNota key={nota} nota={nota} texto={necesario == null ? 'No alcanza' : `${pct2(necesario)} o más`} apagada={necesario == null} />
@@ -523,7 +524,7 @@ function CuantoNecesitas({ firma, estado, aviso, irAParciales, onFirma, onEscrib
             {`Con menos de ${ajustes().finalMinimo}\u00a0% en el final es aplazo. Tu nota es ${ajustes().pesoFirma}\u00a0% de la firma y ${ajustes().pesoFinal}\u00a0% del final.`}
           </Text>
         </View>
-      )}
+      )}</Despliega>
       {aviso && <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>{aviso}</Text>}
       <View style={{ height: 1, backgroundColor: colores.lineaSuave, marginTop: espacio.m }} />
       <Fila
@@ -839,7 +840,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
             {textoSemestreElegido(elegidoSolo, abierta.otroSemestre)}
           </Text>
         )}
-        {eligiendoSemestre && (
+        <Despliega abierto={eligiendoSemestre}>{eligiendoSemestre && (
           <View style={{ marginBottom: espacio.s }}>
             {periodos.map((p) => (
               <Opcion
@@ -856,7 +857,7 @@ function HojaResultado({ abierta, materiaId, finales, firma, semestreOpuesto, ni
               />
             ))}
           </View>
-        )}
+        )}</Despliega>
 
         <Text style={[s.etiqueta, { marginTop: espacio.s }]}>Llamado (fecha de examen del semestre)</Text>
         <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Tenés hasta 3 finales por materia.</Text>
