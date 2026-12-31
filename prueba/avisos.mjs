@@ -27,6 +27,10 @@ const tocarEnElTelefono = (re) => { for (const m of arbol().matchAll(/<node [^>]
 const entrar = async () => {
   await p.goto(URL_APP); await p.waitForTimeout(4000); await tocar(p, 'Iniciar sesión'); await p.waitForTimeout(1500);
   await p.getByLabel('Correo').fill(correo); await p.getByLabel('Contraseña', { exact: true }).fill('clave-inventada-3'); await tocar(p, 'Entrar'); await p.waitForTimeout(6000);
+  if (/¿Olvidaste tu contraseña/.test(await hojear(p))) {
+    anotar('sigue el formulario: sesiones creadas', sql(`select count(*) from auth.sessions where user_id='${u.id}' and created_at > now() - interval '15 seconds'`), 'teclado', MOTOR === 'android' ? adb('shell', 'dumpsys input_method | grep -m1 mInputShown').toString().trim() : '-', 'clave', await p.getByLabel('Contraseña', { exact: true }).inputValue().then((v) => v.length)); await foto(p, 'sigue-el-formulario'); if (MOTOR === 'android') captura(`formulario-${Date.now()}`);
+    await tocar(p, 'Entrar'); await p.waitForTimeout(6000);
+  }
   await tocar(p, 'Saltar').catch(() => {}); await p.waitForTimeout(1000); anotar((await hojear(p)).slice(0, 200));
 };
 const estado = () => sql(`select coalesce(string_agg(plataforma||' '||split_part(endpoint,'/',3), ','),'') from navegadores where usuario_id='${u.id}'`);
