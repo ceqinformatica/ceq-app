@@ -10,7 +10,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -144,6 +144,38 @@ const listar = (carpeta) => readdirSync(carpeta, { recursive: true, withFileType
   .filter((d) => d.isFile())
   .map((d) => join(d.parentPath, d.name).slice(carpeta.length).replaceAll('\\', '/'));
 
+/**
+ * Expo deja las letras y los íconos en assets/node_modules, y Cloudflare no sube nada que esté en una carpeta con ese
+ * nombre: la página sale sin su letra y sin íconos. Los pasa a assets/modulos. El código que los nombra cambia, así que
+ * cambia también su nombre: el navegador no vuelve a pedir un archivo que ya guardó con el mismo.
+ */
+export function sacarNodeModules(salida) {
+  const de = join(salida, 'assets', 'node_modules');
+  if (!existsSync(de)) throw new Error('Expo ya no deja las letras en assets/node_modules: revisar sacarNodeModules.');
+  renameSync(de, join(salida, 'assets', 'modulos'));
+  const codigo = listar(salida).filter((f) => /\.(js|css|html)$/.test(f));
+  const nombres = [];
+  for (const f of codigo) {
+    const antes = readFileSync(join(salida, f), 'utf8');
+    const ahora = antes.replaceAll('/assets/node_modules/', '/assets/modulos/');
+    if (ahora === antes) continue;
+    writeFileSync(join(salida, f), ahora);
+    const huella = createHash('md5').update(ahora).digest('hex');
+    const nuevo = f.replace(/-[0-9a-f]{32}(?=\.(js|css)$)/, `-${huella}`);
+    if (nuevo === f) throw new Error(`${f} cambió y no tiene huella en el nombre.`);
+    renameSync(join(salida, f), join(salida, nuevo));
+    nombres.push([f.split('/').at(-1), nuevo.split('/').at(-1)]);
+  }
+  for (const f of listar(salida).filter((x) => /\.(js|css|html)$/.test(x))) {
+    const antes = readFileSync(join(salida, f), 'utf8');
+    const ahora = nombres.reduce((t, [viejo, nuevo]) => t.replaceAll(viejo, nuevo), antes);
+    if (ahora === antes) continue;
+    // Si otro archivo con huella nombrara al que cambió, también tendría que cambiar de nombre. Hoy solo lo nombra la página.
+    if (f !== '/index.html') throw new Error(`${f} nombra un archivo que cambió de nombre.`);
+    writeFileSync(join(salida, f), ahora);
+  }
+}
+
 function armar(salida) {
   const base = (process.env.EXPO_BASE_URL ?? '').replace(/\/$/, '');
   const demo = process.env.EXPO_PUBLIC_DEMO === '1';
@@ -155,6 +187,7 @@ function armar(salida) {
   execFileSync(process.execPath, [join(RAIZ, 'node_modules', 'expo', 'bin', 'cli'), 'export', '-p', 'web', '--clear', '--output-dir', salida], {
     cwd: RAIZ, stdio: 'inherit', env: { ...process.env, EXPO_PUBLIC_WEB: 'estudiantes' },
   });
+  sacarNodeModules(salida);
   cpSync(join(RAIZ, 'assets', 'web'), salida, { recursive: true });
   // El iPhone a veces no mira la página y busca el ícono con este nombre.
   cpSync(join(salida, 'icono-180.png'), join(salida, 'apple-touch-icon.png'));
