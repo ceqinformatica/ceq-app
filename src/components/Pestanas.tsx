@@ -190,7 +190,8 @@ export const Pestanas = createStandardRouterNavigator(Contenido, TabRouter, {
     return { ...descriptores, ...Object.fromEntries(faltan.map((n) => [n, describir({ key: undefined, name: n } as never)])) };
   },
   processState: (estado) => {
-    if (estado.routeNames.every((n) => estado.routes.some((r) => r.name === n))) return estado;
+    // En orden: si se entra directo a otra (un enlace, recargar la página), el navegador pone esa primero.
+    if (estado.routes.length === estado.routeNames.length && estado.routeNames.every((n, i) => estado.routes[i].name === n)) return estado;
     const actual = estado.routes[estado.index]?.key;
     const routes = estado.routeNames.map((n) => estado.routes.find((r) => r.name === n) ?? { key: n, name: n });
     return { ...estado, routes, index: Math.max(0, routes.findIndex((r) => r.key === actual)) } as typeof estado;

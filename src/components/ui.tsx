@@ -13,6 +13,7 @@ import { useDisposicion } from './disposicion';
 import { EnPestanas, useHuecoBarraPestanas } from './BarraPestanas';
 import { usePathname } from 'expo-router';
 import { funcionActiva } from '../lib/ajustes-app';
+import { useHuecoTeclado } from '../lib/app-web';
 import { IconoCurie } from './IconoCurie';
 import { ObjetivoRecorrido } from './ObjetivoRecorrido';
 import { ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
@@ -31,12 +32,21 @@ import { Cambia, Despliega } from './cambio';
  *   la ventana puede achicarse sola o no. En vez de adivinar, se mide cuánto
  *   del contenedor queda realmente debajo del teclado y solo eso se rellena:
  *   si la ventana ya se achicó, el hueco da 0 y no se evita dos veces.
- * - Web: nada.
+ * - Web para estudiantes: la app sigue a lo que se ve (ver prepararAppWeb); en una hoja se rellena lo que tapa.
+ * - Editor web: nada.
  */
 export function EvitaTeclado({ children, estilo }: { children: ReactNode; estilo?: ViewStyle }) {
   if (Platform.OS === 'ios') return <KeyboardAvoidingView behavior="padding" style={[{ flex: 1 }, estilo]}>{children}</KeyboardAvoidingView>;
   if (Platform.OS === 'android') return <HuecoTecladoAndroid estilo={estilo}>{children}</HuecoTecladoAndroid>;
-  return <View style={[{ flex: 1 }, estilo]}>{children}</View>;
+  return <HuecoTecladoWeb estilo={estilo}>{children}</HuecoTecladoWeb>;
+}
+
+function HuecoTecladoWeb({ children, estilo }: { children: ReactNode; estilo?: ViewStyle }) {
+  const hueco = useHuecoTeclado();
+  const caja = useRef<ComponentRef<typeof View>>(null);
+  // Adentro de la app no hace falta: toda ella se achica con el teclado.
+  const aparte = hueco > 0 && !(caja.current as unknown as HTMLElement | null)?.closest('#root');
+  return <View ref={caja} style={[{ flex: 1 }, estilo, aparte && { paddingBottom: hueco }]}>{children}</View>;
 }
 
 function HuecoTecladoAndroid({ children, estilo }: { children: ReactNode; estilo?: ViewStyle }) {

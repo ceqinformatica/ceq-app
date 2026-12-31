@@ -1,7 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
+import { SIN_AVISOS_EN_LA_WEB } from '../lib/navegador';
 import { notificacionesBloqueadas } from '../lib/notificaciones';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { Boton, Mensaje } from './ui';
 
 /**
@@ -24,7 +26,7 @@ export function useNotificacionesBloqueadas(): boolean {
 }
 
 /** Aviso con acceso a los ajustes: con el permiso bloqueado no llega ningún recordatorio. */
-export function AvisoNotificacionesBloqueadas({ texto = 'Este celular tiene las notificaciones de la app apagadas, así que no te va a llegar el aviso. Activalas en los ajustes del teléfono.' }: { texto?: string }) {
+export function AvisoNotificacionesBloqueadas({ texto = WEB_ESTUDIANTES ? SIN_AVISOS_EN_LA_WEB : 'Este celular tiene las notificaciones de la app apagadas, así que no te va a llegar el aviso. Activalas en los ajustes del teléfono.' }: { texto?: string }) {
   return (
     <>
       <Mensaje tipo="info" texto={texto} />

@@ -22,6 +22,10 @@ import { useRecorrido } from '../context/RecorridoProvider';
 import { textoVersion } from '../lib/version';
 import { useCuenta } from '../components/useCuenta';
 import { abrirPantalla, volverA } from '../components/Transformacion';
+import { ES_COMPUTADORA } from '../lib/almacen-web';
+import { SIN_AVISOS_EN_LA_WEB } from '../lib/navegador';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
+import { HojaAgregarAInicio, sePuedeAgregar } from '../components/AgregarAInicio';
 
 const volver = () => volverA('/');
 
@@ -50,6 +54,7 @@ export default function Perfil() {
   const [permiso, setPermiso] = useState<EstadoPermiso | null>(null);
   const [borrando, setBorrando] = useState(false);
   const [glosario, setGlosario] = useState(false);
+  const [agregar, setAgregar] = useState(false);
   const [preguntaSalir, setPreguntaSalir] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [preguntaBorrar, setPreguntaBorrar] = useState(false);
@@ -166,12 +171,13 @@ export default function Perfil() {
         <>
           <Seccion>CEQ</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            <Fila icono="qr-code-outline" titulo="Consultar vigencia de un carnet" detalle="Escanear el QR de un socio para ver si está al día" onPress={() => abrirPantalla('/verificar')} ultima />
+            <Fila icono="qr-code-outline" titulo="Consultar vigencia de un carnet" detalle={WEB_ESTUDIANTES ? 'Con el número de cédula del socio' : 'Escanear el QR de un socio para ver si está al día'} onPress={() => abrirPantalla('/verificar')} ultima />
           </Tarjeta>
         </>
       )}
 
-      {perfil?.rol === 'admin' && (
+      {/* El panel no está en la versión web para estudiantes. */}
+      {perfil?.rol === 'admin' && !WEB_ESTUDIANTES && (
         <>
           <Seccion>Administración</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
@@ -181,6 +187,8 @@ export default function Perfil() {
       )}
 
       <Seccion>Notificaciones</Seccion>
+      {WEB_ESTUDIANTES ? <Mensaje tipo="info" texto={SIN_AVISOS_EN_LA_WEB} /> : (
+      <>
       {/* Arriba de los interruptores: con el permiso bloqueado no llega nada aunque estén prendidos (auditoría de Codex, T5). */}
       {push === 'sin_permiso' && permiso === 'sin_pedir' ? (
         <Boton texto="Activar notificaciones en este celular" variante="secundario" compacto icono="notifications-outline" onPress={activarNotificaciones} estilo={{ marginBottom: espacio.s }} />
@@ -210,10 +218,13 @@ export default function Perfil() {
       )}
       {push === 'error' && <Mensaje tipo="info" texto="No pudimos activar las notificaciones en este celular. Probá de nuevo más tarde." />}
       <Mensaje texto={errorNotif} />
+      </>
+      )}
 
       <Seccion>{textoApp('perfil.seguridad')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-        {bio && !bio.disponible ? (
+        {/* Un navegador no da la huella ni el rostro para esto. */}
+        {WEB_ESTUDIANTES ? null : bio && !bio.disponible ? (
           <Fila key="bio-no" icono="finger-print" titulo="Desbloqueo biométrico" detalle="Este dispositivo no tiene huella ni rostro configurados. Podés usar un PIN." />
         ) : (
           <Fila
@@ -234,6 +245,9 @@ export default function Perfil() {
             }
           />
         )}
+        {ES_COMPUTADORA ? (
+          <Fila icono="desktop-outline" titulo="Estás en una computadora" detalle="Si la usa otra persona, cerrá la sesión al terminar." ultima={!conClave} />
+        ) : (
         <Fila
           icono="keypad-outline"
           titulo="PIN de la app"
@@ -251,6 +265,7 @@ export default function Perfil() {
           }
           ultima={!conPin && !conClave}
         />
+        )}
         {conPin && <Fila icono="create-outline" titulo="Cambiar PIN" onPress={() => abrirPantalla('/pin?modo=cambiar')} ultima={!conClave} />}
         {conClave && (
           <Fila icono="key-outline" titulo="Cambiar contraseña" detalle="La de tu cuenta con correo." onPress={() => abrirPantalla('/auth/restablecer?modo=cambiar')} ultima />
@@ -274,6 +289,7 @@ export default function Perfil() {
 
       <Seccion>Ayuda y contacto</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+        {sePuedeAgregar() && <Fila icono="phone-portrait-outline" titulo="Agregar a la pantalla de inicio" detalle="Para abrirla como una app en tu iPhone" onPress={() => setAgregar(true)} />}
         <Fila
           icono="help-circle-outline"
           titulo="Recorrido de bienvenida"
@@ -307,12 +323,13 @@ export default function Perfil() {
         />
       </Tarjeta>
       <Mensaje texto={errorSalir} />
+      <HojaAgregarAInicio visible={agregar} onCerrar={() => setAgregar(false)} />
       <HojaGlosario visible={glosario} onCerrar={() => setGlosario(false)} />
       <Confirmacion
         visible={preguntaSalir}
         icono="log-out-outline"
         titulo="¿Cerrar sesión?"
-        detalle="Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google."
+        detalle={`Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google.${WEB_ESTUDIANTES ? ' Se borra lo que Portal FCQ guardó en este navegador.' : ''}${ES_COMPUTADORA ? ' Si entraste con Google, cerrá también tu cuenta de Google en esta computadora.' : ''}`}
         textoBoton="Cerrar sesión"
         cargando={saliendo}
         onCancelar={() => setPreguntaSalir(false)}

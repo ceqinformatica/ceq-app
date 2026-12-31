@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { canjearCodigo } from '../../lib/auth';
 import { traducirErrorEnlace } from '../../lib/errores-acceso';
+import { pedidoEnOtroNavegador } from '../../lib/navegador';
+import { WEB_ESTUDIANTES } from '../../lib/version-web';
 import { colores, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useSesion } from '../../context/SesionProvider';
@@ -22,13 +24,16 @@ export default function Callback() {
   const errorEnlace = typeof p.error_description === 'string' ? p.error_description : typeof p.error === 'string' ? p.error : null;
   const [error, setError] = useState<string | null>(errorEnlace && !code ? traducirErrorEnlace(errorEnlace) : null);
   const [listo, setListo] = useState(!code);
+  const [confirmada, setConfirmada] = useState(false);
 
   useEffect(() => {
     if (!code) return;
     let vivo = true;
     canjearCodigo(code, typeof p.sb_flow_id === 'string' ? p.sb_flow_id : null).then((e) => {
       if (!vivo) return;
-      if (e) setError(traducirErrorEnlace(e));
+      // Supabase confirma la cuenta antes de volver acá: con otro navegador solo falta iniciar sesión.
+      if (WEB_ESTUDIANTES && pedidoEnOtroNavegador(e)) setConfirmada(true);
+      else if (e) setError(traducirErrorEnlace(e));
       setListo(true);
     });
     return () => {
@@ -36,6 +41,15 @@ export default function Callback() {
     };
   }, [code, p.sb_flow_id]);
 
+  if (listo && confirmada && !sesion) {
+    return (
+      <Pantalla sinFranja>
+        <Titulo>Ya podés iniciar sesión</Titulo>
+        <Mensaje tipo="exito" texto="Si venís del correo, tu cuenta quedó confirmada. Entrá con tu correo y tu contraseña, acá o en la app de tu pantalla de inicio." />
+        <Boton texto="Iniciar sesión" icono="log-in-outline" onPress={() => router.replace('/')} />
+      </Pantalla>
+    );
+  }
   if (listo && (!error || sesion)) return <Redirect href="/" />;
   if (listo) {
     return (

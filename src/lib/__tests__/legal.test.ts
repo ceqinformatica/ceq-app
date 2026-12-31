@@ -182,3 +182,9 @@ test('Curie y las notas: la política dice que no se envían, y la app no las ma
 test('la política dice que se guardan los datos de cada carrera, si lleva más de una', () => {
   assert.ok(textosDe(PRIVACIDAD).join(' ').includes('los de cada carrera, si lleva más de una'));
 });
+
+test('usar la app desde un navegador: qué queda ahí, y que cerrar la pestaña no alcanza', () => {
+  const texto = textosDe(PRIVACIDAD).join(' ');
+  for (const frase of ['se guardan en ese navegador, y se borran de él al cerrar sesión', 'en una computadora compartida el Usuario debe cerrar sesión al terminar', 'publicación de la versión de la App para navegador']) assert.ok(texto.includes(frase), frase);
+  assert.equal(texto.split('(o en el navegador, si utiliza la App desde uno)').length, 3);
+});

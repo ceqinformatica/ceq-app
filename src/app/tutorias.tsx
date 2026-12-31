@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Share, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { abrirEnlace, compartirTexto } from '../lib/abrir-enlace';
 import { TarjetaTutoria } from '../components/TarjetaTutoria';
 import { AvisoSinConexion, Boton, BarraSuperior, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Mensaje, Opcion, Pantalla, s, Segmentado, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
@@ -42,7 +43,7 @@ export default function Tutorias() {
   const atajos = materiasOfrecidas(lista, 6);
   const bloqueados = datos?.bloqueados ?? [];
 
-  const abrir = (url: string) => Linking.openURL(url).catch(() => setAviso({ tipo: 'error', texto: 'No se pudo abrir en este celular.' }));
+  const abrir = (url: string) => abrirEnlace(url).catch(() => setAviso({ tipo: 'error', texto: 'No se pudo abrir en este celular.' }));
   // El número no viene en la lista: se pide al usarlo. Mientras llega, un segundo toque no hace nada.
   const pidiendo = useRef(false);
   const conNumero = async (t: TutoriaPublica, usar: (whatsapp: string) => Promise<unknown>) => {
@@ -58,7 +59,7 @@ export default function Tutorias() {
       pidiendo.current = false;
     }
   };
-  const compartir = (t: TutoriaPublica) => void conNumero(t, (whatsapp) => Share.share({ message: textoCompartir({ ...t, whatsapp }) }).catch(() => undefined));
+  const compartir = (t: TutoriaPublica) => void conNumero(t, (whatsapp) => compartirTexto(textoCompartir({ ...t, whatsapp })).catch(() => undefined));
   const escribir = (t: TutoriaPublica) => void conNumero(t, (whatsapp) => abrir(enlaceWhatsApp({ ...t, whatsapp }, perfil?.nombre, materiaBuscada(t, busqueda))));
 
   const hacer = async (accion: () => Promise<void>, ok: string) => {

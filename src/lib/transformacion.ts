@@ -56,6 +56,8 @@ const SIN_ENTRADA = ['(tabs)', 'login', 'onboarding', 'vetada', 'auth/callback',
 export const apareceEntera = (nombre: string) => !SIN_ENTRADA.includes(nombre);
 /** Lo que tarda en aparecer entera (ENTRAR en plugins/entrar-pantalla). */
 export const DURACION_ENTERA = 260;
+/** Y su curva (ceq_curva_entrar en plugins/entrar-pantalla). */
+export const CURVA_ENTERA = [0.05, 0.7, 0.1, 1] as const;
 /** Una apertura: qué ruta y cuándo, en ms de un reloj que no retrocede aunque se corrija la hora del celular. */
 export type Apertura = { ruta: string; cuando: number };
 /** ¿Es el segundo toque de un doble toque? Solo si es la misma: entrar, volver y tocar otra enseguida la abre. */

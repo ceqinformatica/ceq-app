@@ -1,12 +1,14 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { almacenWeb } from './almacen-web';
+import { WEB_ESTUDIANTES } from './version-web';
 
 /**
  * Almacenamiento cifrado para la sesión de Supabase.
  *
  * SecureStore guarda valores chicos (unos 2 KB), y una sesión puede ser más
- * grande, así que la partimos en trozos. En web (solo para desarrollo) usa
- * localStorage.
+ * grande, así que la partimos en trozos. En la web no hay nada equivalente: usa
+ * localStorage, y en la versión para estudiantes lo que decide `almacen-web`.
  */
 const TROZO = 1800;
 const clave = (k: string) => k.replace(/[^A-Za-z0-9._-]/g, '_');
@@ -23,6 +25,9 @@ const parsear = (n: string): { gen: string | null; cantidad: number } => {
   return m ? { gen: m[1], cantidad: Number(m[2]) } : { gen: null, cantidad: Number(n) };
 };
 const claveTrozo = (k: string, gen: string | null, i: number) => (gen ? `${k}__g${gen}_${i}` : `${k}__${i}`);
+
+/** El de la web. El editor del panel sigue como siempre. */
+const web = () => (WEB_ESTUDIANTES ? almacenWeb : globalThis.localStorage);
 
 let contador = 0;
 
@@ -45,7 +50,7 @@ async function borrarGeneracion(k: string, n: string | null) {
 
 export const almacenSeguro = {
   getItem(key: string): Promise<string | null> {
-    if (Platform.OS === 'web') return Promise.resolve(globalThis.localStorage?.getItem(key) ?? null);
+    if (Platform.OS === 'web') return Promise.resolve(web()?.getItem(key) ?? null);
     const k = clave(key);
     return enCola(k, async () => {
       const n = await SecureStore.getItemAsync(`${k}__n`);
@@ -61,7 +66,7 @@ export const almacenSeguro = {
     });
   },
   setItem(key: string, value: string): Promise<void> {
-    if (Platform.OS === 'web') return Promise.resolve(globalThis.localStorage?.setItem(key, value));
+    if (Platform.OS === 'web') return Promise.resolve(web()?.setItem(key, value));
     const k = clave(key);
     return enCola(k, async () => {
       const anterior = await SecureStore.getItemAsync(`${k}__n`);
@@ -80,7 +85,7 @@ export const almacenSeguro = {
     });
   },
   removeItem(key: string): Promise<void> {
-    if (Platform.OS === 'web') return Promise.resolve(globalThis.localStorage?.removeItem(key));
+    if (Platform.OS === 'web') return Promise.resolve(web()?.removeItem(key));
     const k = clave(key);
     return enCola(k, async () => {
       const n = await SecureStore.getItemAsync(`${k}__n`);

@@ -8,6 +8,7 @@ import { BarraSuperior, Boton, Campo, Chip, Mensaje, Pantalla, s, Seccion, Tarje
 import { useSesion } from '../context/SesionProvider';
 import { db, MODO_DEMO } from '../datos/demo';
 import { supabase } from '../lib/supabase';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { enviarSolicitud } from '../datos/socios';
 import { fechaCorta, isoDeTexto, opcionesSemestre, problemaVencimiento } from '../lib/carnet';
 import { leerVencimiento } from '../lib/leer-vencimiento';
@@ -180,7 +181,9 @@ export default function ValidarCarnet() {
     <Pantalla>
       <BarraSuperior titulo="Validar mi carnet" onVolver={volver} />
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>
-        Si ya pagaste y tenés el carnet físico del CEQ, sacale una foto: la app lee el vencimiento. Si no está vencido, el CEQ te habilita el digital.
+        {WEB_ESTUDIANTES
+          ? 'Si ya pagaste y tenés el carnet físico del CEQ, mandanos una foto y elegí el vencimiento que figura en él. Si no está vencido, el CEQ te habilita el digital.'
+          : 'Si ya pagaste y tenés el carnet físico del CEQ, sacale una foto: la app lee el vencimiento. Si no está vencido, el CEQ te habilita el digital.'}
       </Text>
 
       <Seccion>1. Foto del carnet</Seccion>
@@ -197,14 +200,15 @@ export default function ValidarCarnet() {
         <Tarjeta>
           <Image source={{ uri: foto.uri }} style={est.vista} resizeMode="contain" accessibilityLabel="Foto de tu carnet" />
           <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.m }}>
-            <Boton texto="Sacar otra" icono="camera-outline" variante="secundario" onPress={abrirCamara} compacto estilo={{ flex: 1 }} />
-            <Boton texto="Galería" icono="images-outline" variante="fantasma" onPress={elegirDeGaleria} compacto estilo={{ flex: 1 }} />
+            <Boton texto={WEB_ESTUDIANTES ? 'Cambiar la foto' : 'Sacar otra'} icono="camera-outline" variante="secundario" onPress={abrirCamara} compacto estilo={{ flex: 1 }} />
+            {!WEB_ESTUDIANTES && <Boton texto="Galería" icono="images-outline" variante="fantasma" onPress={elegirDeGaleria} compacto estilo={{ flex: 1 }} />}
           </View>
         </Tarjeta>
       ) : (
         <>
-          <Boton texto="Sacar foto del carnet" icono="camera" onPress={abrirCamara} />
-          <Boton texto="Elegir de la galería" icono="images-outline" variante="fantasma" onPress={elegirDeGaleria} />
+          {/* En la web los dos abren lo mismo: el menú del iPhone, que deja sacar una foto o elegirla. */}
+          <Boton texto={WEB_ESTUDIANTES ? 'Sacar o elegir la foto' : 'Sacar foto del carnet'} icono="camera" onPress={abrirCamara} />
+          {!WEB_ESTUDIANTES && <Boton texto="Elegir de la galería" icono="images-outline" variante="fantasma" onPress={elegirDeGaleria} />}
           <Text style={[s.filaDetalle, { marginTop: espacio.xs }]}>Del lado donde se ven tu nombre y el vencimiento, con buena luz y sin reflejos.</Text>
         </>
       )}

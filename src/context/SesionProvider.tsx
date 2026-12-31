@@ -12,6 +12,9 @@ import { esErrorDeRed, textoError } from '../lib/errores';
 import { esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
 import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
 import { almacenSeguro } from '../lib/almacenSeguro';
+import { almacenWeb, limpiarNavegador } from '../lib/almacen-web';
+import { avisoDeOtraPestana } from '../lib/navegador';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { borrarPin, comprobarPin, fijarCuentaPin, guardarPin, pinActivo, reiniciarIntentosPin, type ResultadoPin } from '../lib/pinGuardado';
 import { reiniciarTutorial } from '../lib/tutorial-diagrama';
 import { haySelectorAbierto } from '../lib/selector-propio';
@@ -233,6 +236,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         void borrarTodosLosHistorialesCurie(); // la conversación con Curie no queda en el celular si la sesión se cierra
         olvidarCopiasEnMemoria();
         void vaciarWidget();
+        limpiarNavegador({ pinDe: null, conservarPin: true });
         // El PIN NO se borra: es de esa cuenta en este celular y se vuelve a
         // pedir cuando entre de nuevo (ver pinGuardado).
       }
@@ -261,6 +265,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       else aplicar(false);
     };
     const { data: sub } = supabase.auth.onAuthStateChange((evento, nueva) => {
+      if (WEB_ESTUDIANTES && avisoDeOtraPestana(evento, nueva?.user.id ?? null, uidGuardado())) return;
       if (enEspera) enEspera.push([evento, nueva]);
       else alCambiar(evento, nueva);
     });
@@ -269,6 +274,21 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       sub.subscription.unsubscribe();
     };
   }, [abrirConGuardado, cargarPerfil, fijarCuenta]);
+
+  // Versión web: una pestaña dormida puede perderse el aviso de que en otra se cerró la sesión o entró otra cuenta. Al
+  // volver, si lo guardado ya no es de la cuenta que se ve, se carga de nuevo con lo que haya.
+  useEffect(() => {
+    if (!WEB_ESTUDIANTES || MODO_DEMO) return;
+    const mirar = () => {
+      if (document.visibilityState === 'visible' && uidSesion.current && uidGuardado() !== uidSesion.current) window.location.reload();
+    };
+    document.addEventListener('visibilitychange', mirar);
+    window.addEventListener('focus', mirar);
+    return () => {
+      document.removeEventListener('visibilitychange', mirar);
+      window.removeEventListener('focus', mirar);
+    };
+  }, []);
 
   // Vuelve a bloquear si la app estuvo en segundo plano un rato.
   useEffect(() => {
@@ -417,13 +437,24 @@ async function hayBloqueo(): Promise<boolean> {
   return bio || pin;
 }
 
+const claveDeSesion = () => (supabase.auth as unknown as { storageKey?: string }).storageKey;
+
+/** En la web: la cuenta que tiene guardada esta pestaña, o null. */
+function uidGuardado(): string | null {
+  try {
+    return (JSON.parse(almacenWeb.getItem(claveDeSesion() ?? '') ?? 'null') as Session | null)?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * La sesión tal como quedó guardada en el celular (para abrir sin esperar a la red).
  * null si no hay; undefined si no se pudo leer.
  */
 async function sesionGuardada(): Promise<Session | null | undefined> {
   try {
-    const clave = (supabase.auth as unknown as { storageKey?: string }).storageKey;
+    const clave = claveDeSesion();
     if (!clave) return undefined;
     const texto = await almacenSeguro.getItem(clave);
     const s = texto ? (JSON.parse(texto) as Session) : null;

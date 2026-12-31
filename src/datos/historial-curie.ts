@@ -1,7 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { almacenPersonal } from '../lib/almacen-web';
 import { crearHistorialCurie } from '../lib/almacen-curie';
 
-const historial = crearHistorialCurie(AsyncStorage);
+const historial = crearHistorialCurie(almacenPersonal);
 
 /** La conversación abierta (ver lib/charla-curie). Se guarda sola. */
 export const charlaCurie = historial.abierta;

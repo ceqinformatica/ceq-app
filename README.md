@@ -24,11 +24,14 @@ materias, reglamento, calendario, horarios y trámites.
 Notas de diseño:
 - Las pestañas son Inicio, Mi carrera, Firma, Agenda y Más (la ruta sigue siendo `/ceq`). **Firma** lista las materias en curso con sus parciales y el avance de la firma.
 - Hay tres roles: `estudiante`, `validador` (solo verifica carnets) y `admin`.
-- La app es solo móvil (Android). La web es **solo el editor del administrador**
-  (`/admin/editor`, ver `.github/workflows/publicar-editor.yml`): en la web real
-  no se abre nada de la app de estudiantes y quien no sea admin ve un aviso. La
-  sesión web queda en `localStorage` sin cifrar, por eso el editor exige un admin
-  original y la base vuelve a controlarlo.
+- La app instalada es para Android. En el navegador hay **dos webs distintas**, en
+  direcciones de distinto origen, que se arman del mismo código:
+  - **El editor del administrador** (`/admin/editor`, ver
+    `.github/workflows/publicar-editor.yml`): no abre nada de la app de estudiantes
+    y quien no sea admin ve un aviso. La sesión queda en `localStorage` sin cifrar,
+    por eso exige un admin original y la base vuelve a controlarlo.
+  - **La versión para estudiantes**, pensada para el iPhone (ver "Versión web para
+    estudiantes" más abajo): la app con la cuenta de cada uno, sin el panel.
 - Todos los perfiles de EAS (`eas.json`) apuntan al mismo proyecto de Supabase;
   no hay un entorno de pruebas separado.
 
@@ -129,6 +132,34 @@ EAS devuelve un enlace para descargar el APK. Para Play Store se usa
 AppGallery, que piden APK, se usa `--profile tiendas`: es un APK de
 producción con el número de versión que sigue. Los tres perfiles se pueden
 compilar también desde Actions › Compilar APK › Run workflow.
+
+### 5. Versión web para estudiantes (iPhone)
+
+```bash
+EXPO_PUBLIC_SUPABASE_URL=... EXPO_PUBLIC_SUPABASE_ANON_KEY=... npm run web:estudiantes
+```
+
+Deja la página en `dist-estudiantes/`. Es `expo export` con
+`EXPO_PUBLIC_WEB=estudiantes` y lo que agrega `scripts/web-estudiantes.mjs`: ícono
+y nombre para la pantalla de inicio, `sw.js` para abrir sin internet (guarda solo
+los archivos de la app, nunca datos) y qué puede cargar la página.
+
+Se publica **solo a mano**: Actions › Publicar web de estudiantes › Run workflow. La
+primera vez hace falta:
+
+1. Crear en Cloudflare un proyecto de Pages llamado `portal-fcq` y mirar qué
+   dirección le da: si el nombre estaba tomado le agrega letras, y
+   `portal-fcq.pages.dev` sería de otra persona. Si cambió, corregir `DIRECCION`
+   en el flujo.
+2. En GitHub, un entorno `web-estudiantes` limitado a `main`, con los secretos
+   `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` (ahí, no en el repositorio).
+3. Correr el flujo y abrir la dirección: tiene que ser Portal FCQ.
+4. Recién entonces, en Supabase > Authentication > URL Configuration, sumar
+   `https://portal-fcq.pages.dev/auth/**`. En Google no cambia nada: vuelve a
+   Supabase. Si algún día se borra el proyecto de Cloudflare, sacar antes esa línea.
+
+Va en una dirección propia y no junto al editor porque lo que guarda un navegador
+se comparte entre todas las páginas de una misma dirección.
 
 ## Estilo visual
 

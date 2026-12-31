@@ -4,12 +4,12 @@
  * Va separado por usuario y se borra al cerrar sesión. Las reglas están en
  * `lib/cache-por-cuenta.ts`.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { almacenPersonal } from '../lib/almacen-web';
 import { crearCachePorCuenta, type Sello } from '../lib/cache-por-cuenta';
 import { adelantarPantallas, type PorAdelantar } from '../lib/adelantar';
 import { MODO_DEMO } from './demo';
 
-const cache = crearCachePorCuenta(AsyncStorage, MODO_DEMO);
+const cache = crearCachePorCuenta(almacenPersonal, MODO_DEMO);
 
 export type { Sello };
 /** Se toma ANTES de pedir los datos que después se van a guardar. */

@@ -38,10 +38,13 @@ import { infoTipoClase, nombreConTipo, TIPOS_CLASE, type TipoClase } from '../..
 import { useCuenta } from '../../components/useCuenta';
 import { abrirPantalla } from '../../components/Transformacion';
 import { Cambia, Despliega, Filas } from '../../components/cambio';
+import { WEB_ESTUDIANTES } from '../../lib/version-web';
 
 /** Tonos para distinguir materias en el horario: celestes y grises del CEQ (sin verdes ni naranjas). */
 // Con texto blanco chico encima: todos llegan a 4,5:1 (UX-4: #2A8FCC → #1E7CB6 y #4F7FA0 → #457393).
 const TONOS = ['#0F5F94', '#1E7CB6', '#3F5168', '#1677B0', '#457393', '#55687A', '#2C6E8F'];
+/** Dónde cuentan las clases de tu carrera. En la web no hay widget. */
+const DONDE_CUENTAN = WEB_ESTUDIANTES ? 'Inicio ni en los choques' : 'Inicio, el widget ni los choques';
 const tonoDe = (clave: string) => TONOS[[...clave].reduce((a, ch) => a + ch.charCodeAt(0), 0) % TONOS.length];
 
 const TIPOS: { valor: TipoEvento; texto: string; icono: 'school' | 'document-text' | 'notifications' }[] = [
@@ -264,7 +267,7 @@ export default function Agenda() {
             </View>
             {/* Clases de una carrera o plan que no está en tu lista (la dejaste): se ven con su carrera, pero no cuentan en Inicio, el widget ni los choques (A3). */}
             {datos?.horarioDelPlan && datos.horario.length > datos.horarioDelPlan.length ? (
-              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de una carrera o plan que no está en tu lista: no cuentan en Inicio, el widget ni los choques, y no te avisamos antes de cada una. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} para quitarla o hacer que cuente como tuya.`} />
+              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de una carrera o plan que no está en tu lista: no cuentan en ${DONDE_CUENTAN}, y no te avisamos antes de cada una. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} para quitarla o hacer que cuente como tuya.`} />
             ) : null}
             {/* Sin clases: el atajo del horario oficial va primero (cargar todas de una), antes que + Clase. */}
             {datos && datos.horario.length === 0 ? (
@@ -421,7 +424,7 @@ export default function Agenda() {
               ['calendar-outline', DIAS[claseElegida.dia_semana - 1]],
               ['time-outline', `${hora(claseElegida.hora_inicio)} a ${hora(claseElegida.hora_fin)}`],
               ...(claseElegida.aula ? [['location-outline', claseElegida.aula] as [string, string]] : []),
-              ['notifications-outline', claseElegida.aviso_minutos == null ? 'Sin aviso antes de la clase' : esDeOtroPlan(claseElegida) ? 'Sin aviso: es de una carrera o plan que no está en tu lista' : `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}`],
+              ['notifications-outline', claseElegida.aviso_minutos == null ? 'Sin aviso antes de la clase' : esDeOtroPlan(claseElegida) ? 'Sin aviso: es de una carrera o plan que no está en tu lista' : WEB_ESTUDIANTES ? 'En la versión web no llegan avisos' : `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}`],
             ]}
             accion={{ texto: 'Editar clase', icono: 'create-outline', onPress: () => {
               const c = claseElegida;
@@ -429,7 +432,7 @@ export default function Agenda() {
               // Abrir la otra hoja cuando esta ya se cerró (en iOS dos Modal juntos fallan).
               setTimeout(() => setEditando(c), 350);
             } }}
-            nota={esDeOtroPlan(claseElegida) ? 'Es de una carrera o plan que no está en tu lista: no cuenta en Inicio, el widget ni los choques, y no te avisamos antes de la clase. Si la seguís cursando, hacé que cuente como tuya; si no, quitala.' : undefined}
+            nota={esDeOtroPlan(claseElegida) ? `Es de una carrera o plan que no está en tu lista: no cuenta en ${DONDE_CUENTAN}, y no te avisamos antes de la clase. Si la seguís cursando, hacé que cuente como tuya; si no, quitala.` : undefined}
             otraAccion={esDeOtroPlan(claseElegida) ? { texto: 'Que cuente como mía', onPress: async () => {
               const c = claseElegida;
               // Queda con su nombre como título propio: ya no depende de la materia de otro plan.
@@ -452,7 +455,7 @@ export default function Agenda() {
               ...(estaEntregada(eventoElegido) ? [] : [['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)] as [string, string]]),
               estaEntregada(eventoElegido)
                 ? ['checkmark-circle-outline', textoEntregado(eventoElegido.entregado_el!)]
-                : ['notifications-outline', textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, perfil?.notif_recordatorios ?? true)],
+                : ['notifications-outline', WEB_ESTUDIANTES ? 'En la versión web no llegan avisos' : textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, perfil?.notif_recordatorios ?? true)],
             ]}
             otraAccion={sePuedeEntregar(eventoElegido) ? { texto: 'Ya lo entregué', onPress: async () => { await entregar(eventoElegido, true); setEventoElegido(null); } } : undefined}
             accion={{ texto: 'Editar fecha', icono: 'create-outline', onPress: () => {

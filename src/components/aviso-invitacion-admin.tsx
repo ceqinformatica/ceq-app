@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { useSesion } from '../context/SesionProvider';
 import { cargarMiInvitacionAdmin } from '../datos/admin';
 import type { MiInvitacionAdmin } from '../lib/tipos-db';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { colores, espacio } from '../tema';
 import { s, Tarjeta } from './ui';
 import { abrirPantalla } from './Transformacion';
@@ -22,7 +23,8 @@ export function AvisoInvitacionAdmin() {
   useFocusEffect(
     useCallback(() => {
       let vivo = true;
-      if (!uid || esAdmin) {
+      // Se acepta desde la app: la versión web no tiene el panel.
+      if (!uid || esAdmin || WEB_ESTUDIANTES) {
         setInv(null);
         return;
       }

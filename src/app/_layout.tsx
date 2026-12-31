@@ -14,9 +14,10 @@ import { SalidaBloqueo } from '../components/SalidaBloqueo';
 import { Recorrido } from '../components/Recorrido';
 import { movimientoReducido } from '../components/movimiento';
 import { FrenaToques } from '../components/Transformacion';
-import { animacionDePantalla } from '../lib/transformacion';
+import { animacionDePantalla, apareceEntera } from '../lib/transformacion';
+import { ApareceEntera } from '../components/ApareceEntera';
 import { BotonCurie } from '../components/BotonCurie';
-import { Arranque, ArranqueActivo } from '../components/Arranque';
+import { Arranque, ArranqueActivo, cieloCEQ } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
 import { configurarNotificaciones, registrarEsteCelular, carreraDeNotificacion, rutaDeNotificacion } from '../lib/notificaciones';
@@ -29,6 +30,9 @@ import { MODO_DEMO } from '../datos/demo';
 import { supabase } from '../lib/supabase';
 import { TemaProvider, useCargarPreferenciaTema, useTema } from '../context/TemaProvider';
 import { useOrientacionPorDispositivo } from '../components/disposicion';
+import { UltimoToque } from '../components/UltimoToque';
+import { pintarBordes, prepararAppWeb } from '../lib/app-web';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -100,7 +104,7 @@ function useNotificaciones(uid: string | null, lista: boolean, abrirRuta: (ruta:
 }
 
 function Navegacion({ recursosListos }: { recursosListos: boolean }) {
-  const { fijarSoloClaro } = useTema();
+  const { fijarSoloClaro, esquema } = useTema();
   const versionPrevia = useVersionPrevia();
   const { cargando, sesion, perfil, perfilPendiente, errorPerfil, bloqueado, recargarPerfil } = useSesion();
   // Acceso (sin sesión) y bloqueo van siempre en claro, como la maqueta. Antes de dibujar, para que no parpadee.
@@ -108,6 +112,10 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   useLayoutEffect(() => {
     fijarSoloClaro(soloClaro);
   }, [soloClaro, fijarSoloClaro]);
+  // En la web: el color de la barra de estado del iPhone acompaña lo que se ve arriba de todo.
+  useEffect(() => {
+    pintarBordes(sesion && !cargando ? fondos.franja : cieloCEQ);
+  }, [sesion, cargando, esquema]);
   const [arranqueVisto, setArranqueVisto] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setArranqueVisto(true), DURACION_ARRANQUE);
@@ -200,8 +208,8 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     );
   }
 
-  // La web publicada es solo el editor del administrador: nada de la app de los estudiantes.
-  const soloEditorWeb = Platform.OS === 'web' && !MODO_DEMO;
+  // En la web, salvo en la versión para estudiantes, esto es solo el editor del administrador: nada de la app de los estudiantes.
+  const soloEditorWeb = Platform.OS === 'web' && !MODO_DEMO && !WEB_ESTUDIANTES;
   if (soloEditorWeb && sesion && perfil && perfil.rol !== 'admin') {
     return (
       <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: fondos.fondo }}>
@@ -220,7 +228,8 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     );
   }
   const conCarrera = Boolean(perfil?.plan_id) && !soloEditorWeb && !vetada;
-  const esAdmin = perfil?.rol === 'admin' && (conCarrera || soloEditorWeb);
+  // La versión web para estudiantes no trae el panel, tampoco para quien administra.
+  const esAdmin = perfil?.rol === 'admin' && !WEB_ESTUDIANTES && (conCarrera || soloEditorWeb);
   // Adónde ir cuando la pantalla abierta queda prohibida (p. ej. al iniciar
   // sesión). Sin esto, expo-router elige la primera pantalla libre, que podía
   // ser auth/pin, y quedaba en blanco.
@@ -229,7 +238,8 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     <ArranqueActivo.Provider value={!arranqueVisto}>
     <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
     {dialogoNotificacion}
-    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantalla(route.name, movimientoReducido()) })}>
+    {WEB_ESTUDIANTES && <UltimoToque />}
+    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantalla(route.name, movimientoReducido()) })} screenLayout={WEB_ESTUDIANTES ? ({ route, children }) => (apareceEntera(route.name) ? <ApareceEntera>{children}</ApareceEntera> : <>{children}</>) : undefined}>
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />
       </Stack.Protected>
@@ -301,6 +311,7 @@ export default function RootLayout() {
     const sub = Linking.addEventListener('url', ({ url }) => recibirEnlacePin(url));
     return () => sub.remove();
   }, []);
+  useEffect(() => prepararAppWeb(), []);
   useOrientacionPorDispositivo();
   const tema = useCargarPreferenciaTema();
   const [fuentesListas, errorFuentes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });

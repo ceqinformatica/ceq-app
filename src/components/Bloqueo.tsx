@@ -241,7 +241,7 @@ export function Bloqueo() {
           {conPinActivo && !bloqueoTotal && (
             <Boton texto="¿Olvidaste tu PIN?" icono="key-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={() => { setError(null); setVista('recuperar'); }} />
           )}
-          <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" onPress={async () => setError(await salir(miCuenta))} />
+          <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" onPress={async () => setError(await salir(miCuenta, { desdeElBloqueo: true }))} />
         </View>
   );
 

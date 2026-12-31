@@ -11,6 +11,7 @@ import { useTema } from '../context/TemaProvider';
 import { cargarMisFinales, urlPdfHorario } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
 import { abrirArchivoPdf, guardarArchivoPdf } from '../lib/abrir-pdf';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { ALTO_BOTON_CURIE } from '../lib/curie';
 import { diaCompleto, juntarAulas, mesesConFinales, nivelDe, nivelDeArranque, nivelesParaElegir, otrosExamenes, textoCuandoAvisa, textoDelRecordatorio, textoNivel, yaPaso, type ClaveNivel } from '../lib/elegir-finales';
 import { textoError } from '../lib/errores';
@@ -29,6 +30,8 @@ const TOCA_LOS_QUE_RENDIS = 'Tocá los que vas a rendir y quedan en tu agenda.';
 const SOLO_LAS_TUYAS = 'Solo podés marcar las que cursás o firmaste.';
 /** Más chico que los títulos de sección: abajo del calendario queda poco lugar. */
 const SUBTITULO = { fontSize: 18, letterSpacing: -0.4 };
+/** Cómo se entera de un horario nuevo: a la versión web no llegan notificaciones. */
+const ENTERARSE = WEB_ESTUDIANTES ? 'lo ves acá' : 'te llega una notificación';
 const conMayuscula = (t: string) => t[0].toUpperCase() + t.slice(1);
 
 /**
@@ -86,7 +89,7 @@ export default function FechasDeFinales() {
       yaDicho.current = true;
       const apagados = perfil?.notif_recordatorios === false;
       const permiso = apagados ? null : await pedirPermisoAlActivar().catch(() => 'error' as const);
-      const sinPermiso = celularBloquea || permiso === 'sin_permiso';
+      const sinPermiso = WEB_ESTUDIANTES ? 'web' : celularBloquea || permiso === 'sin_permiso';
       setAviso({ tipo: sinPermiso || apagados ? 'info' : 'exito', texto: `Quedó en tu agenda. ${textoDelRecordatorio(sinPermiso, apagados, textoCuandoAvisa(nuevos, cambiados))}` });
     },
     alFallar: (e) => setAviso({ tipo: 'error', texto: textoError(e, 'No se pudo guardar. Probá de nuevo.') }),
@@ -192,8 +195,8 @@ export default function FechasDeFinales() {
             icono="school-outline"
             titulo={error ? 'No pudimos cargar las fechas' : horario ? 'No quedan finales por rendir' : 'Todavía no hay fechas por materia'}
             texto={error ?? (horario
-              ? 'En el horario que publicó el CEQ no hay fechas de acá en adelante. Cuando publique uno nuevo, te llega una notificación.'
-              : 'El período general de finales (por ejemplo, "2.º período") figura en el calendario de la facultad, pero acá van las fechas de cada materia. Cuando la Dirección Académica publique el horario de tu carrera, el CEQ lo carga y te llega una notificación.')}
+              ? `En el horario que publicó el CEQ no hay fechas de acá en adelante. Cuando publique uno nuevo, ${ENTERARSE}.`
+              : `El período general de finales (por ejemplo, "2.º período") figura en el calendario de la facultad, pero acá van las fechas de cada materia. Cuando la Dirección Académica publique el horario de tu carrera, el CEQ lo carga y ${ENTERARSE}.`)}
             accion={error ? { texto: 'Reintentar', onPress: recargar } : undefined}
           />
         ) : (

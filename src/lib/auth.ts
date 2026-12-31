@@ -7,12 +7,14 @@ import { olvidarEsteCelular } from './notificaciones';
 import { desactivarBiometria } from './biometria';
 import { borrarPin } from './pinGuardado';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { estadoAlPedir, leerEnlacePin, leerEstadoEnlace, olvidarEnlacePin, procesarEnlacePin, type MemoriaEnlace } from './enlace-pin';
+import { CLAVE_ENLACE, estadoAlPedir, leerEnlacePin, leerEstadoEnlace, olvidarEnlacePin, procesarEnlacePin, type MemoriaEnlace } from './enlace-pin';
 import { traducirErrorClave } from './recuperacion';
 import { NOMBRE_PROVEEDOR, proveedoresVisibles, resultadoRegistro, urlParaCorreo, type Proveedor } from './acceso';
 import { CORREO_CONTACTO } from './legal';
 import { borrarTodosLosHistorialesCurie } from '../datos/historial-curie';
 import { cuentaAbierta, type Cuenta } from './cuenta-abierta';
+import { limpiarNavegador } from './almacen-web';
+import { WEB_ESTUDIANTES } from './version-web';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -252,7 +254,7 @@ export async function confirmarConEnlace(code: string, flowId: string | null = n
   const uid = (await supabase.auth.getSession()).data.session?.user.id ?? null;
   if (uid !== uidAntes) {
     // Se cierra la que abrió el enlace, no la que lo pidió.
-    if (await salir(cuentaAbierta())) {
+    if (await salir(cuentaAbierta(), { desdeElBloqueo: true })) {
       await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
     }
     return 'Ese enlace es de otra cuenta. Cerramos la sesión por seguridad: entrá de nuevo con tu cuenta.';
@@ -261,7 +263,6 @@ export async function confirmarConEnlace(code: string, flowId: string | null = n
 }
 
 /** Enlaces pedidos y ya atendidos en este celular (sobrevive a cerrar la app). */
-const CLAVE_ENLACE = 'ceq.enlacePin';
 const memoriaEnlace: MemoriaEnlace = {
   leer: async () => leerEstadoEnlace(await AsyncStorage.getItem(CLAVE_ENLACE)),
   guardar: (e) => AsyncStorage.setItem(CLAVE_ENLACE, JSON.stringify(e)),
@@ -299,15 +300,19 @@ export function alFallarSalida(f: () => void): () => void {
  * Cierra la sesión. Devuelve null si salió, o el mensaje de error. Si algo
  * falla (por ejemplo, sin conexión), no se toca el PIN: la cuenta sigue
  * abierta y protegida igual que antes, y se puede volver a intentar.
+ *
+ * En la versión web se borra todo lo de la persona de ese navegador, también
+ * el PIN, salvo que se cierre desde el bloqueo (`desdeElBloqueo`); y se cierra
+ * solo ahí: la app de su celular sigue abierta.
  */
-export async function salir(miCuenta: Cuenta): Promise<string | null> {
+export async function salir(miCuenta: Cuenta, { desdeElBloqueo = false } = {}): Promise<string | null> {
   // Primero se borra el celular (después ya no hay sesión para hacerlo).
   try {
     await olvidarEsteCelular(miCuenta);
   } catch {
     return 'No pudimos cerrar la sesión: revisá tu conexión e intentá de nuevo.';
   }
-  const { error } = await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut(WEB_ESTUDIANTES ? { scope: 'local' } : undefined);
   if (error) {
     // El celular ya se dio de baja pero la sesión sigue: hay que volver a registrarlo.
     oyentesFalloSalida.forEach((f) => f());
@@ -318,6 +323,7 @@ export async function salir(miCuenta: Cuenta): Promise<string | null> {
   olvidarEnlacePin();
   // Un enlace pedido por esta cuenta no se espera más (los ya usados se siguen recordando).
   await memoriaEnlace.leer().then((e) => memoriaEnlace.guardar({ ...e, pedido: null })).catch(() => {});
+  limpiarNavegador({ pinDe: miCuenta.uid, conservarPin: desdeElBloqueo });
   // El PIN NO se borra al salir: si no, cualquiera con el celular cerraba
   // sesión, volvía a entrar con la cuenta de Google del celular y quedaba
   // adentro sin PIN. Al volver a entrar con esta cuenta se pide el PIN; si lo
@@ -378,6 +384,7 @@ export async function eliminarCuenta(miCuenta: Cuenta): Promise<string | null> {
   await cerrarGoogleNativo();
   // El usuario ya no existe en el servidor: se cierra la sesión solo en este celular.
   await supabase.auth.signOut({ scope: 'local' });
+  limpiarNavegador({ pinDe: miCuenta.uid, conservarPin: false });
   return null;
 }
 

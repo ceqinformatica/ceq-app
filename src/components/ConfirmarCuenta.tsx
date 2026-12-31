@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSesion } from '../context/SesionProvider';
 import { db as demo, MODO_DEMO } from '../datos/demo';
-import { confirmarConClave, pedirEnlacePin, salir } from '../lib/auth';
+import { confirmarConClave, pedirEnlacePin, recibirEnlacePin, salir } from '../lib/auth';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
+import { PegarCodigo } from './EnlaceDelCorreo';
 import { abrirPantallaPin, escucharResultadoPin, tomarResultadoPin } from '../lib/enlace-pin';
 import { biometriaActiva, biometriaDisponible, verificarIdentidad } from '../lib/biometria';
 import { correoValido, metodosDeCuenta, mismoCorreo } from '../lib/recuperacion';
@@ -179,6 +181,7 @@ export function ConfirmarCuenta({ onConfirmado, onCancelar }: { onConfirmado: ()
             />
           )}
           <Mensaje texto={errorCorreo} />
+          {WEB_ESTUDIANTES && enviado != null && cargando == null && <PegarCodigo onCodigo={(code, flujo) => recibirEnlacePin(`ceqapp://auth/pin?code=${code}${flujo ? `&sb_flow_id=${flujo}` : ''}`)} />}
           <Boton
             texto={enviado != null ? 'Mandar otro enlace' : 'Mandarme un enlace'}
             icono="mail-outline"
@@ -220,7 +223,7 @@ export function ConfirmarCuenta({ onConfirmado, onCancelar }: { onConfirmado: ()
 
       <Boton texto="Volver al PIN" variante="fantasma" onPress={onCancelar} deshabilitado={cargando != null && cargando !== 'enlace'} estilo={{ marginTop: espacio.s }} />
       <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.m }]}>¿Tampoco podés entrar a tu cuenta?</Text>
-      <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={async () => setError(await salir(miCuenta))} />
+      <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={async () => setError(await salir(miCuenta, { desdeElBloqueo: true }))} />
     </View>
   );
 }

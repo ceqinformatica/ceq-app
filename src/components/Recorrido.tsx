@@ -8,6 +8,8 @@ import { useTema } from '../context/TemaProvider';
 import { funcionActiva } from '../lib/ajustes-app';
 import { huecoCircular, medirObjetivoConEspera } from '../lib/objetivos-recorrido';
 import { pasosDelRecorrido } from '../lib/textos-app';
+import { pasoParaLaWeb } from '../lib/navegador';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { posicionVentana, zonaPestana, type Rect } from '../lib/recorrido';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 import { useDisposicion } from './disposicion';
@@ -35,7 +37,8 @@ export function Recorrido() {
   const [aparicion] = useState(() => new Animated.Value(0));
 
   // El paso de Curie no sale si el CEQ apagó el asistente desde el panel.
-  const PASOS = pasosDelRecorrido(funcionActiva('asistente'));
+  const originales = pasosDelRecorrido(funcionActiva('asistente'));
+  const PASOS = WEB_ESTUDIANTES ? originales.map(pasoParaLaWeb) : originales;
   const p = PASOS[paso] ?? PASOS[0];
   const ultimo = paso === PASOS.length - 1;
   // Misma cápsula que dibuja BarraPestanas (src/lib/barra-flotante.ts).
