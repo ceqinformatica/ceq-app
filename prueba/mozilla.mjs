@@ -11,7 +11,7 @@ let r = esperar('hello'); ws.send(JSON.stringify({ messageType: 'hello', use_web
 r = esperar('register'); ws.send(JSON.stringify({ messageType: 'register', channelID: randomUUID(), key: publica })); const { status, pushEndpoint } = await r;
 console.log('registro', status, new URL(pushEndpoint).host);
 const uid = sql("select id from auth.users where email like 'nora-%' order by created_at desc limit 1");
-sql(`insert into navegadores (endpoint, usuario_id, p256dh, auth, plataforma) values ('${pushEndpoint}', '${uid}', '${e.getPublicKey('base64url')}', '${auth.toString('base64url')}', 'iphone')`);
+sql(`insert into navegadores (endpoint, usuario_id, sesion, p256dh, auth, plataforma) values ('${pushEndpoint}', '${uid}', (select id from auth.sessions where user_id = '${uid}' order by created_at desc limit 1), '${e.getPublicKey('base64url')}', '${auth.toString('base64url')}', 'iphone')`);
 r = esperar('notification');
 sql(`insert into eventos (usuario_id, tipo, titulo, fecha, aviso_minutos) values ('${uid}', 'examen', 'Final de Mozilla', now() + interval '40 minutes', 60)`);
 const { data, headers } = await r; const b = Buffer.from(data, 'base64url');
