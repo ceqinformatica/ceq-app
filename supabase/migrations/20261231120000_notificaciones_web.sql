@@ -129,7 +129,8 @@ begin
     execute 'select vault.update_secret($1, $2)' using vieja, p_privada;
   end if;
   -- Quien se había anotado con otra clave ya no puede recibir: se vuelve a anotar solo al abrir la página.
-  delete from public.navegadores;
+  -- (Con un "where", aunque sean todos: Supabase rechaza un borrado sin condición si entra por la API.)
+  delete from public.navegadores where endpoint is not null;
   insert into public.ajustes_notificaciones_web (id, publica, url) values (true, p_publica, p_url)
     on conflict (id) do update set publica = excluded.publica, url = excluded.url, creada_en = now();
 end;
