@@ -8,7 +8,6 @@ import type { VentanaDb } from '../../lib/tipos-db';
 import { coloresVentana, esColorTema, vigente } from '../../lib/ventanas';
 import { colores, espacio, fondos, radio } from '../../tema';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
-import { Nombre } from '../../components/toque';
 
 const volver = () => volverA('/admin');
 
@@ -60,7 +59,7 @@ export default function VentanasAdmin() {
                       <Insignia texto={e.texto} color={e.color} fondo={e.fondo} />
                       <Insignia texto={FRECUENCIA[v.frecuencia] ?? v.frecuencia} icono="repeat" color={colores.gris} fondo={fondos.grisFondo} />
                     </View>
-                    <Nombre style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{v.titulo}</Nombre>
+                    <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{v.titulo}</Text>
                     {v.cuerpo ? <Text style={[s.filaDetalle, { marginTop: 2 }]} numberOfLines={2}>{v.cuerpo}</Text> : null}
                   </View>
                 </View>

@@ -27,7 +27,6 @@ import { paraReportar, sePuedeReportar } from '../lib/reporte-curie';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { abrirPantalla, volverA } from '../components/Transformacion';
-import { Nombre, Tocable } from '../components/toque';
 import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/ceq');
@@ -407,10 +406,10 @@ function RespuestaCurie({ m, nueva, nota, onListo, onReportar }: { m: Extract<Bu
       )}
       {listo && m.ir && (!m.ir.funcion || funcionActiva(m.ir.funcion as never)) && (
         <Aparecer distancia={6}>
-          <Tocable onPress={() => abrirPantalla(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
+          <Pressable onPress={() => abrirPantalla(m.ir!.ruta as never)} accessibilityRole="button" accessibilityLabel={`Abrir ${m.ir.nombre}`} style={e.ir}>
             <Ionicons name="arrow-forward-circle" size={18} color={colores.blanco} />
-            <Nombre style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Nombre>
-          </Tocable>
+            <Text style={e.irTexto}>{`Abrir ${m.ir.nombre}`}</Text>
+          </Pressable>
         </Aparecer>
       )}
       {listo && m.fuentes && m.fuentes.length > 0 && m.fuentes.map((f, i) => (

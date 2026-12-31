@@ -9,7 +9,6 @@ import { describirCuando } from '../../lib/programacion';
 import type { Carrera } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
-import { Nombre } from '../../components/toque';
 
 const volver = () => volverA('/admin');
 
@@ -51,7 +50,7 @@ export default function HorariosFinalesAdmin() {
                 )}
                 {h.pdf_path ? <Insignia texto="Con PDF" icono="document-attach-outline" color={colores.gris} fondo={fondos.grisFondo} /> : null}
               </View>
-              <Nombre style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{nombre(h.carrera_id)}</Nombre>
+              <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{nombre(h.carrera_id)}</Text>
               <Text style={[s.filaDetalle, { marginTop: 2 }]}>{h.titulo}</Text>
             </Tarjeta>
           ))

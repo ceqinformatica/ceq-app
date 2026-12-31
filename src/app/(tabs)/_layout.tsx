@@ -9,6 +9,7 @@ import { useSesion } from '../../context/SesionProvider';
 import { useTema } from '../../context/TemaProvider';
 import { adelantarFinales } from '../../datos/academico';
 import { adelantarApuntes } from '../../datos/apuntes';
+import { leerCache } from '../../datos/cache';
 import { textoApp } from '../../lib/ajustes-app';
 import { medidasCapsula } from '../../lib/barra-flotante';
 import { zonaHorizontal } from '../../lib/deslizar-pestanas';
@@ -16,6 +17,9 @@ import { fondos } from '../../tema';
 
 /** Las que se ven en la barra, en orden. */
 const CANTIDAD = 5;
+
+/** Las claves con que guardan lo suyo las pantallas que se abren desde las pestañas. */
+const LO_GUARDADO = ['avisos', 'tramites', 'tutorias', 'calendario', 'homologaciones', 'carnet'];
 
 /**
  * Pestañas como páginas una al lado de la otra: se pasa de Inicio a Mi
@@ -31,7 +35,12 @@ export default function TabsLayout() {
   useEffect(() => {
     if (!quien) return;
     // Después de lo primero que pide Inicio.
-    const t = setTimeout(() => { void adelantarApuntes(); void adelantarFinales().catch(() => {}); }, 1500);
+    const t = setTimeout(() => {
+      void adelantarApuntes();
+      void adelantarFinales().catch(() => {});
+      // Lo que ya está guardado en el celular pasa a memoria: así esas pantallas se abren con su contenido puesto.
+      LO_GUARDADO.forEach((clave) => { void leerCache(clave); });
+    }, 1500);
     return () => clearTimeout(t);
   }, [quien]);
   // Abajo, la barra es una cápsula flotante: cada pantalla deja este hueco al final

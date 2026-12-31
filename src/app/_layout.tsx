@@ -13,7 +13,7 @@ import { Bloqueo } from '../components/Bloqueo';
 import { SalidaBloqueo } from '../components/SalidaBloqueo';
 import { Recorrido } from '../components/Recorrido';
 import { movimientoReducido } from '../components/movimiento';
-import { CapaTransformacion, llegaCreciendo, PantallaQueLlega } from '../components/Transformacion';
+import { FrenaToques } from '../components/Transformacion';
 import { animacionDePantalla, apareceEntera } from '../lib/transformacion';
 import { ApareceEntera } from '../components/ApareceEntera';
 import { BotonCurie } from '../components/BotonCurie';
@@ -239,7 +239,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
     {dialogoNotificacion}
     {WEB_ESTUDIANTES && <UltimoToque />}
-    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantalla(route.name, llegaCreciendo(route.params), movimientoReducido()) })} screenLayout={({ route, children }) => <PantallaQueLlega params={route.params}>{WEB_ESTUDIANTES && apareceEntera(route.name) ? <ApareceEntera>{children}</ApareceEntera> : children}</PantallaQueLlega>}>
+    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantalla(route.name, movimientoReducido()) })} screenLayout={WEB_ESTUDIANTES ? ({ route, children }) => (apareceEntera(route.name) ? <ApareceEntera>{children}</ApareceEntera> : <>{children}</>) : undefined}>
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />
       </Stack.Protected>
@@ -250,7 +250,8 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
         <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && conCarrera} redirectTo={inicio}>
-        <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+        {/* Las primeras aparecen de una; si se llega a las pestañas desde otra pantalla (irA), como cualquier otra. */}
+        <Stack.Screen name="(tabs)" options={({ route, navigation }) => ({ animation: navigation.getState().routes[0]?.key === route.key ? 'none' : animacionDePantalla('pestanas', movimientoReducido()) })} />
         <Stack.Screen name="perfil" />
         <Stack.Screen name="cambiar-plan" />
         <Stack.Screen name="agregar-carrera" />
@@ -288,7 +289,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       {/* Enlace del correo "¿Olvidaste tu contraseña?" (con o sin sesión) y Cambiar contraseña. */}
       <Stack.Screen name="auth/restablecer" />
     </Stack>
-    <CapaTransformacion />
+    <FrenaToques />
     </InicioVisible.Provider>
     {/* Ventanitas de bienvenida: la primera vez que la cuenta entra (o al pedirlo desde el perfil). */}
     {conCarrera && <Recorrido />}

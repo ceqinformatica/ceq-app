@@ -11,7 +11,6 @@ import { LLAMADOS_POR_MATERIA } from '../lib/finales';
 import { resumenFinales, type FinalesDeMateria } from '../lib/resumen-finales';
 import { colores, espacio, fondos, fuentes } from '../tema';
 import { abrirPantalla, volverA } from '../components/Transformacion';
-import { Nombre } from '../components/toque';
 
 const volver = () => volverA('/carrera');
 
@@ -70,7 +69,7 @@ export default function FinalesRestantes() {
               <Tarjeta key={f.materiaId} onPress={() => abrirPantalla(`/materia/${f.materiaId}?vista=finales`)} etiqueta={`${f.nombre}: ${f.debeRecursar ? 'hay que recursar' : f.restantes == null ? 'sin calcular' : `${f.restantes} de ${LLAMADOS_POR_MATERIA} finales disponibles`}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
                   <View style={{ flex: 1 }}>
-                    <Nombre style={[s.filaTitulo, { fontSize: 17, color: colores.texto }]}>{f.nombre}</Nombre>
+                    <Text style={[s.filaTitulo, { fontSize: 17, color: colores.texto }]}>{f.nombre}</Text>
                     <Text style={[s.filaDetalle, { marginTop: 2 }]}>{detalle(f)}</Text>
                   </View>
                   {f.esperaNota ? <Insignia texto="Esperás nota" /> : null}
