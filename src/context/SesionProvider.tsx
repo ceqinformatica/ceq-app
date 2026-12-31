@@ -275,6 +275,21 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     };
   }, [abrirConGuardado, cargarPerfil, fijarCuenta]);
 
+  // Versión web: una pestaña dormida puede perderse el aviso de que en otra se cerró la sesión o entró otra cuenta. Al
+  // volver, si lo guardado ya no es de la cuenta que se ve, se carga de nuevo con lo que haya.
+  useEffect(() => {
+    if (!WEB_ESTUDIANTES || MODO_DEMO) return;
+    const mirar = () => {
+      if (document.visibilityState === 'visible' && uidSesion.current && uidGuardado() !== uidSesion.current) window.location.reload();
+    };
+    document.addEventListener('visibilitychange', mirar);
+    window.addEventListener('focus', mirar);
+    return () => {
+      document.removeEventListener('visibilitychange', mirar);
+      window.removeEventListener('focus', mirar);
+    };
+  }, []);
+
   // Vuelve a bloquear si la app estuvo en segundo plano un rato.
   useEffect(() => {
     const sub = AppState.addEventListener('change', async (estado) => {

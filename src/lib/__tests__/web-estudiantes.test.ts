@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCodigoPegado, navegadorDeOtraApp, pasoParaLaWeb, pedidoEnOtroNavegador, vaEnLaPestana } from '../navegador.ts';
+import { avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCodigoPegado, navegadorDeOtraApp, pasoParaLaWeb, pedidoEnOtroNavegador, pestanaReabierta, vaEnLaPestana } from '../navegador.ts';
 import { PASOS_RECORRIDO } from '../recorrido.ts';
 import { textoDelRecordatorio } from '../elegir-finales.ts';
 import { textoGuardado } from '../recordatorio-calendario.ts';
@@ -43,6 +43,19 @@ test('en una computadora la sesión y los datos van en la pestaña; el pedido de
   assert.ok(vaEnLaPestana('ceq.cache.v1.a.inicio', true));
   assert.ok(!vaEnLaPestana('sb-abc-auth-token-code-verifier', true));
   assert.ok(!vaEnLaPestana('sb-abc-auth-token', false));
+});
+
+test('recargar no cierra la sesión temporal; reabrir una pestaña cerrada sí', () => {
+  const salida = 1_800_000_000_000;
+  assert.ok(!pestanaReabierta(String(salida), salida + 40));
+  // Con una red lenta la página vieja se va después de haber empezado a cargar la nueva.
+  assert.ok(!pestanaReabierta(String(salida), salida - 9000));
+  assert.ok(pestanaReabierta(String(salida), salida + 8000));
+  assert.ok(pestanaReabierta(String(salida), salida + 3 * 3600_000));
+  // Se cerró de golpe, o le atrasaron la hora a la computadora.
+  assert.ok(pestanaReabierta(null, salida));
+  assert.ok(pestanaReabierta('x', salida));
+  assert.ok(pestanaReabierta(String(salida), salida - 3600_000));
 });
 
 test('lo que pasa en otra pestaña no mete ni saca una cuenta de esta', () => {
@@ -110,16 +123,16 @@ test('sin internet: guarda solo los archivos de la app, nunca una respuesta de l
     pedidos.push(typeof x === 'string' ? x : x.url);
     if (!hayRed) throw new TypeError('sin red');
     const cuerpo = `red ${ruta(x)}`;
-    return { ok: true, redirected: false, cuerpo, clone: () => ({ cuerpo }) };
+    const tipo = ruta(x) === '/' || ruta(x) === '/js/viejo.js' ? 'text/html; charset=utf-8' : 'text/javascript';
+    return { ok: true, redirected: false, cuerpo, headers: { get: () => tipo }, clone: () => ({ cuerpo }) };
   };
   const cache = {
-    addAll: async (us: { url: string }[]) => { for (const u of us) guardado.set(ruta(u), `red ${ruta(u)}`); },
     match: async (x: string) => (guardado.has(x) ? { cuerpo: guardado.get(x) } : undefined),
     put: async (x: string, r: { cuerpo: string }) => { guardado.set(x, r.cuerpo); },
   };
   class Pedido { url: string; constructor(u: string) { this.url = u; } }
   const self = { location: { origin: 'https://app.dev' }, clients: { claim: async () => {} }, addEventListener: (n: string, f: (e: unknown) => void) => { oyentes[n] = f; } };
-  const codigo = trabajador({ base: '', version: 'v1', archivos: ['/js/a.js', '/js/[id].js', '/letra.ttf'], primero: ['/js/a.js', '/js/[id].js'] });
+  const codigo = trabajador({ base: '', version: 'v1', archivos: ['/js/a.js', '/js/[id].js', '/js/viejo.js', '/letra.ttf'], primero: ['/js/a.js', '/js/[id].js'] });
   new Function('self', 'caches', 'fetch', 'Request', codigo)(self, { open: async () => cache, keys: async () => [], delete: async () => true }, red, Pedido);
   await new Promise<void>((ok) => { oyentes.install({ waitUntil: (p: Promise<unknown>) => void p.then(() => ok()) }); });
   assert.deepEqual([...guardado.keys()], ['/', '/js/a.js', '/js/[id].js']);
@@ -137,6 +150,9 @@ test('sin internet: guarda solo los archivos de la app, nunca una respuesta de l
   assert.equal(await pedir('https://app.dev/auth/callback?code=secreto', 'navigate'), 'red /');
   assert.deepEqual(pedidos, ['/']);
   await pedir('https://app.dev/letra.ttf');
+  // Un archivo que ya no está: contesta la página de inicio, y no se guarda en su lugar.
+  await pedir('https://app.dev/js/viejo.js');
+  assert.ok(!guardado.has('/js/viejo.js'));
   hayRed = false;
   assert.equal(await pedir('https://app.dev/materia/1', 'navigate'), 'red /');
   assert.equal(await pedir('https://app.dev/js/a.js'), 'red /js/a.js');
