@@ -9,6 +9,7 @@ permissions:
 jobs:
   reabrir:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { include: [{ n: chrome, rama: simulador }, { n: firefox, rama: inicio }] } }
     permissions: { contents: write }
     timeout-minutes: 30
     steps:
@@ -42,12 +43,11 @@ jobs:
       - name: Probar
         run: |
           mkdir -p fotos; export DISPLAY=:99; Xvfb :99 -screen 0 1280x900x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:99; openbox > /dev/null 2>&1 & sleep 1; export DISPLAY=:99
-          for n in chrome firefox; do timeout 420 node prueba/reabrir.mjs $n dist-estudiantes nueva; done
-          for n in chrome firefox; do timeout 300 node prueba/reabrir.mjs $n dist-antes anterior; done
+          timeout 480 node prueba/reabrir.mjs ${{ matrix.n }} dist-estudiantes nueva; timeout 480 node prueba/reabrir.mjs ${{ matrix.n }} dist-antes anterior
       - name: Guardar las fotos
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          mkdir -p fotos && tar cz fotos *.txt | openssl smime -encrypt -binary -aes256 -outform DER -out simulador.bin prueba/cert.crt
-          mkdir /tmp/g && mv simulador.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-simulador
+          mkdir -p fotos && tar cz fotos *.txt | openssl smime -encrypt -binary -aes256 -outform DER -out ${{ matrix.rama }}.bin prueba/cert.crt
+          mkdir /tmp/g && mv ${{ matrix.rama }}.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-${{ matrix.rama }}
