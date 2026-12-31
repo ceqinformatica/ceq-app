@@ -15,7 +15,6 @@ import {
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, texto } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { abrirPantalla, volverA } from './Transformacion';
-import { Nombre, Tocable } from './toque';
 
 /** Sin historial (por ejemplo, abierta desde un enlace): vuelve al inicio, que lleva al acceso o a las pestañas. */
 const volver = () => volverA('/');
@@ -121,14 +120,14 @@ function Bloque({ bloque: b, numero }: { bloque: BloqueLegal; numero: string | n
       return (
         <View style={{ gap: espacio.xs }}>
           <Texto>{b.texto}</Texto>
-          <Tocable
+          <Pressable
             onPress={() => abrirPantalla(destino)}
             accessibilityRole="link"
             accessibilityLabel={`Leer la ${b.nombre}`}
             style={({ pressed }) => [est.enlaceFila, pressed && { opacity: 0.6 }]}
           >
-            <Nombre style={est.enlace}>Leer la {b.nombre}</Nombre>
-          </Tocable>
+            <Text style={est.enlace}>Leer la {b.nombre}</Text>
+          </Pressable>
         </View>
       );
     }

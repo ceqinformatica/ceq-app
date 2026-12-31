@@ -6,7 +6,6 @@ import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos,
 import { Segmentado, Insignia, type NombreIcono } from './ui';
 import { FilaTocable } from './FilaTocable';
 import { useAparecer } from './movimiento';
-import { useToque } from './toque';
 
 export type EstadoVisual = EstadoMateria | 'bloqueada';
 
@@ -32,11 +31,9 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
   const c = coloresEstado[estado];
   const modoSeleccion = seleccionada !== undefined;
   const { opacity, translateY } = useAparecer(retraso, 10);
-  const { toque, tocar } = useToque(nombre, est.fichaNombre.fontSize);
   return (
     <FilaTocable
-      refFila={toque.caja}
-      onPress={() => tocar(onPress)}
+      onPress={() => onPress()}
       marcada={seleccionada}
       accessibilityRole={modoSeleccion ? 'checkbox' : 'button'}
       accessibilityState={modoSeleccion ? { checked: seleccionada } : undefined}
@@ -53,7 +50,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
         <Ionicons name={modoSeleccion ? seleccionada?'checkmark':'square-outline':c.icono as NombreIcono} size={20} color={seleccionada?colores.blanco:colores.marino}/>
       </View>
       <View style={{flex:1,gap:3,alignSelf:'center'}}>
-        <Text ref={toque.nombre} style={est.fichaNombre}>{nombre}</Text>
+        <Text style={est.fichaNombre}>{nombre}</Text>
         <Text style={[est.fichaEstado,{color:colores.textoSuave}]}>{[codigo,estado==='bloqueada' && faltan?'Faltan '+faltan:c.nombre].filter(Boolean).join(' - ')}</Text>
       </View>
       {notaFinal!=null && <Text style={{fontFamily:fuentes.bold,fontSize:19,color:colores.marino}}>{nota(notaFinal)}</Text>}

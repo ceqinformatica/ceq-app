@@ -1,4 +1,4 @@
-// Cómo se entra a una materia en Android: la pantalla aparece entera, con un fundido corto y una
+// Cómo se abre una pantalla en Android: la pantalla aparece entera, con un fundido corto y una
 // subida de unos pocos puntos; al volver, lo mismo al revés. La mueve el sistema y no JavaScript, así
 // que no se traba aunque la pantalla todavía se esté armando.
 // Es la animación "fade_from_bottom" de react-native-screens, más corta y con menos recorrido: los

@@ -5,7 +5,6 @@ import { usarDatos } from '../../datos/usarDatos';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
-import { Nombre } from '../../components/toque';
 
 const volver = () => volverA('/admin');
 
@@ -29,7 +28,7 @@ export default function CarrerasAdmin() {
             return (
               <Tarjeta key={c.id} onPress={() => abrirPantalla(`/admin/carrera?id=${c.id}`)} etiqueta={`Editar ${c.nombre}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, flexWrap: 'wrap' }}>
-                  <Nombre style={[s.filaTitulo, { color: colores.marino, flexShrink: 1 }]}>{c.nombre}</Nombre>
+                  <Text style={[s.filaTitulo, { color: colores.marino, flexShrink: 1 }]}>{c.nombre}</Text>
                   {c.sigla ? <Insignia texto={c.sigla} /> : null}
                   {!c.activa && <Insignia texto="Oculta" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />}
                 </View>

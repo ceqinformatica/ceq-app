@@ -8,7 +8,6 @@ import type { MiInvitacionAdmin } from '../lib/tipos-db';
 import { colores, espacio } from '../tema';
 import { s, Tarjeta } from './ui';
 import { abrirPantalla } from './Transformacion';
-import { Nombre } from './toque';
 
 /**
  * Inicio: "Te invitaron a ser admin" cuando la cuenta tiene una invitación
@@ -37,7 +36,7 @@ export function AvisoInvitacionAdmin() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
         <Ionicons name="shield-checkmark-outline" size={24} color={colores.marino} />
         <View style={{ flex: 1 }}>
-          <Nombre style={s.filaTitulo}>Te invitaron a ser admin</Nombre>
+          <Text style={s.filaTitulo}>Te invitaron a ser admin</Text>
           <Text style={s.filaDetalle}>{inv.invitada_por} te invitó a administrar el Portal FCQ. Tocá para responder.</Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color={colores.marino} />

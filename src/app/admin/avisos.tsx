@@ -7,7 +7,6 @@ import type { AvisoDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
-import { Nombre } from '../../components/toque';
 
 const volver = () => volverA('/admin');
 
@@ -43,7 +42,7 @@ export default function AvisosAdmin() {
                   <Insignia texto={e.texto} color={e.color} fondo={e.fondo} />
                   {a.notificar && <Insignia texto="Con notificación" icono="notifications" />}
                 </View>
-                <Nombre style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Nombre>
+                <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Text>
                 <Text style={[s.filaDetalle, { marginTop: 4 }]} numberOfLines={2}>{a.cuerpo}</Text>
               </Tarjeta>
             );

@@ -18,7 +18,6 @@ import { useTema } from '../../context/TemaProvider';
 import { Grilla, useDisposicion } from '../../components/disposicion';
 import { EnlaceGlosario } from '../../components/Glosario';
 import { abrirPantalla } from '../../components/Transformacion';
-import { Nombre } from '../../components/toque';
 import { Despliega } from '../../components/cambio';
 
 async function cargar(planId: string, carreraId?: string | null) {
@@ -115,7 +114,7 @@ export default function Parciales() {
             return (
               <Tarjeta key={materia.id} onPress={() => abrirPantalla(`/materia/${materia.id}`)} etiqueta={`${materia.nombre}: ${firmada ? 'con firma' : faltaLab ? 'falta el laboratorio' : c.nombre}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
-                  <Nombre style={[s.filaTitulo, { flex: 1, fontSize: 18, color: colores.texto }]}>{materia.nombre}</Nombre>
+                  <Text style={[s.filaTitulo, { flex: 1, fontSize: 18, color: colores.texto }]}>{materia.nombre}</Text>
                   <Ionicons name="chevron-forward" size={18} color={colores.textoTenue} />
                 </View>
                 <View style={{flexDirection:'row',alignItems:'center',gap:6,marginTop:8}}>

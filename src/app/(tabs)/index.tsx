@@ -37,7 +37,6 @@ import { useTema } from '../../context/TemaProvider';
 import { AvisoFinalesPublicados } from '../../components/aviso-finales';
 import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type NotasMateria } from '../../lib/como-te-fue';
 import { abrirPantalla } from '../../components/Transformacion';
-import { Nombre, Tocable, useToque } from '../../components/toque';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -292,12 +291,12 @@ export default function Inicio() {
             {datos.firmas.map((m, i) => {
               const c = coloresSemaforo[m.firma ? 'verde' : m.semaforo];
               return (
-                <Tocable key={m.id} onPress={() => abrirPantalla(`/materia/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : m.faltaLab ? 'falta el laboratorio' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
+                <Pressable key={m.id} onPress={() => abrirPantalla(`/materia/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : m.faltaLab ? 'falta el laboratorio' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
                   <View style={[est.semaforo, { backgroundColor: c.texto }]} />
-                  <Nombre style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{m.nombre}</Nombre>
+                  <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{m.nombre}</Text>
                   <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color: c.texto }]}>{m.firma ? 'Llegás a la firma' : m.faltaLab ? 'Falta el laboratorio' : m.teoria != null ? pct(m.teoria) : c.nombre}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colores.textoTenue} />
-                </Tocable>
+                </Pressable>
               );
             })}
           </Tarjeta>
@@ -333,7 +332,7 @@ export default function Inicio() {
             <View style={{ flexDirection: 'row', gap: espacio.m }}>
               <View style={est.avisoIcono}><Ionicons name="megaphone" size={18} color={colores.marino} /></View>
               <View style={{ flex: 1 }}>
-                <Nombre style={s.filaTitulo} numberOfLines={2}>{a.titulo}</Nombre>
+                <Text style={s.filaTitulo} numberOfLines={2}>{a.titulo}</Text>
                 <Text style={[s.filaDetalle, { marginTop: 2 }]} numberOfLines={2}>{a.cuerpo}</Text>
                 <Text style={[s.filaDetalle, { marginTop: 6, color: colores.azul, fontFamily: fuentes.medium }]}>{haceCuanto(a.publicar_en ?? a.created_at)}</Text>
               </View>
@@ -353,11 +352,9 @@ export default function Inicio() {
 function Acceso({ icono, texto, onPress, retraso }: { icono: NombreIcono; texto: string; onPress: () => void; retraso: number }) {
   const { opacity, translateY } = useAparecer(retraso);
   const { escala, onPressIn, onPressOut } = usePresion(0.92);
-  const { toque, tocar } = useToque(texto, est.accesoTexto.fontSize);
   return (
     <PressableAnimado
-      ref={toque.caja}
-      onPress={() => { vibrar(); tocar(onPress); }}
+      onPress={() => { vibrar(); onPress(); }}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       accessibilityRole="button"
@@ -365,7 +362,7 @@ function Acceso({ icono, texto, onPress, retraso }: { icono: NombreIcono; texto:
       style={[est.acceso, { opacity, transform: [{ translateY }, { scale: escala }] }]}
     >
       <View style={{width:51,height:49,borderRadius:17,alignItems:"center",justifyContent:"center",backgroundColor:fondos.superficieBlanca,...sombras.suave}}><Ionicons name={icono} size={24} color={colores.marino} /></View>
-      <Text ref={toque.nombre} style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
+      <Text style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
     </PressableAnimado>
   );
 }

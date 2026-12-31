@@ -21,7 +21,6 @@ import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { useCuenta } from '../../components/useCuenta';
 import { abrirPantalla } from '../../components/Transformacion';
-import { Nombre, Tocable } from '../../components/toque';
 
 /** Los más consultados: se muestran primero en la pestaña "Más". */
 const TRAMITES_DESTACADOS = ['inscripcion-finales', 'certificado-estudios', 'constancia-general', 'matriculacion'];
@@ -90,9 +89,9 @@ export default function Ceq() {
         {carnet.cargando && !carnet.datos ? (
           <Tarjeta><Esqueleto alto={200} /></Tarjeta>
         ) : carnet.datos?.socio ? (
-          <Tocable onPress={() => abrirPantalla('/carnet')} accessibilityRole="button" accessibilityHint="Abre el carnet con el código QR">
+          <Pressable onPress={() => abrirPantalla('/carnet')} accessibilityRole="button" accessibilityHint="Abre el carnet con el código QR">
             <Carnet socio={carnet.datos.socio} />
-          </Tocable>
+          </Pressable>
         ) : !carnet.datos ? (
           <Tarjeta>
             <Text style={s.filaTitulo}>No pudimos consultar tu carnet</Text>
@@ -104,7 +103,7 @@ export default function Ceq() {
             <View style={{ flexDirection: 'row', gap: espacio.m, alignItems: 'center' }}>
               <IconoFila icono="card-outline" />
               <View style={{ flex: 1 }}>
-                <Nombre style={s.filaTitulo}>Todavía no tenés carnet</Nombre>
+                <Text style={s.filaTitulo}>Todavía no tenés carnet</Text>
                 <Text style={s.filaDetalle}>{avisoCarnet()}</Text>
               </View>
             </View>
@@ -121,7 +120,7 @@ export default function Ceq() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
             <Ionicons name="construct" size={22} color={colores.blanco} />
             <View style={{ flex: 1 }}>
-              <Nombre style={[s.filaTitulo, { color: colores.blanco }]}>Panel del CEQ</Nombre>
+              <Text style={[s.filaTitulo, { color: colores.blanco }]}>Panel del CEQ</Text>
               <Text style={[s.filaDetalle, { color: colores.blanco }]}>Publicar avisos y enviar notificaciones</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colores.blanco} />
@@ -152,7 +151,7 @@ export default function Ceq() {
         datos.avisos.map((a) => (
           <Tarjeta key={a.id} onPress={() => abrirPantalla(`/aviso/${a.id}`)} etiqueta={a.titulo}>
             <Text style={est.avisoFecha}>{haceCuanto(a.publicar_en ?? a.created_at)}</Text>
-            <Nombre style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Nombre>
+            <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Text>
             <Text style={[s.filaDetalle, { marginTop: 4 }]} numberOfLines={2}>{a.cuerpo}</Text>
           </Tarjeta>
         ))
@@ -209,10 +208,10 @@ export default function Ceq() {
 
 function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' | 'document-text' | 'chatbubble-ellipses' | 'school'; texto: string; onPress: () => void; deshabilitado?: boolean }) {
   return (
-    <Tocable onPress={onPress} disabled={deshabilitado} accessibilityRole="button" accessibilityLabel={texto} style={({ pressed }) => [est.acceso, pressed && { opacity: 0.8 }, deshabilitado && { opacity: 0.45 }]}>
+    <Pressable onPress={() => onPress()} disabled={deshabilitado} accessibilityRole="button" accessibilityLabel={texto} style={({ pressed }) => [est.acceso, pressed && { opacity: 0.8 }, deshabilitado && { opacity: 0.45 }]}>
       <View style={est.accesoIcono}><Ionicons name={icono} size={22} color={colores.marino} /></View>
-      <Nombre style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Nombre>
-    </Tocable>
+      <Text style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
+    </Pressable>
   );
 }
 

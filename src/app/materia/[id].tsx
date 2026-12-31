@@ -32,7 +32,7 @@ import { cumpleRequisito, requisitosFaltantes, seDesbloquean, type EstadoMateria
 import { colores, coloresEstado, espacio, fondos, fuentes, radio, texto } from '../../tema';
 import { Parte, vibrar } from '../../components/movimiento';
 import { Cambia, Despliega, ESCONDIDO, Filas } from '../../components/cambio';
-import { abrirPantalla, NombreQueLlega, TituloQueLlega, volverA } from '../../components/Transformacion';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 import { useTema } from '../../context/TemaProvider';
 import { esErrorDeRed, textoError } from '../../lib/errores';
 import { confirmarAccion } from '../../lib/confirmar';
@@ -575,7 +575,7 @@ export default function DetalleMateria() {
     }
   };
 
-  if (cargando && !malla) return <Pantalla><BarraSuperior titulo="Materia" onVolver={volver}><NombreQueLlega estilo={[texto.titulo, { color: colores.texto }]} /></BarraSuperior><Cargando /></Pantalla>;
+  if (cargando && !malla) return <Pantalla><BarraSuperior titulo="Materia" onVolver={volver} /><Cargando /></Pantalla>;
   if (!materia || !info) {
     return (
       <Pantalla>
@@ -689,7 +689,7 @@ export default function DetalleMateria() {
     <>
     <Pantalla>
       <BarraSuperior titulo={nombreNivel(materia.semestre)} onVolver={volver} derecha={<BotonGlosario />}>
-        <TituloQueLlega lugar="grande" estilo={[texto.titulo, { color: colores.texto }]}>{materia.nombre}</TituloQueLlega>
+        <Text style={[texto.titulo, { color: colores.texto }]} accessibilityRole="header">{materia.nombre}</Text>
         <Parte>
         <Text style={[s.filaDetalle, { marginTop: 2 }]}>
           {[materia.codigo, materia.horas ? `${materia.horas} horas` : null, materia.creditos ? `${materia.creditos} créditos` : null, materia.tiene_laboratorio ? 'con laboratorio' : null, materia.grupo_optativa_id ? 'optativa' : null].filter(Boolean).join(' - ')}

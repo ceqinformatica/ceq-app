@@ -7,7 +7,6 @@ import { agruparPorCategoria, filtrarTramites } from '../../lib/tramites';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
-import { Nombre } from '../../components/toque';
 
 const volver = () => volverA('/admin');
 
@@ -47,7 +46,7 @@ export default function TramitesAdmin() {
                       <Insignia texto="Oculto" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />
                     </View>
                   )}
-                  <Nombre style={[s.filaTitulo, { color: colores.marino }]}>{t.nombre}</Nombre>
+                  <Text style={[s.filaTitulo, { color: colores.marino }]}>{t.nombre}</Text>
                   {t.plazo ? <Text style={[s.filaDetalle, { marginTop: 4 }]} numberOfLines={1}>{t.plazo}</Text> : null}
                 </Tarjeta>
               ))}
