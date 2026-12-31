@@ -21,7 +21,7 @@ const paginas = new Map(); let orden = null;
 createServer((q, r) => {
   if (q.url === '/sonda.js') { r.setHeader('Content-Type', 'text/javascript'); return r.end(SONDA); }
   if (q.url === '/sonda') { let t = ''; q.on('data', (x) => { t += x; }); q.on('end', () => { const d = JSON.parse(t); paginas.set(d.yo, { ...d, cuando: Date.now() }); r.end(JSON.stringify({ orden })); orden = null; }); return; }
-  if (q.url === '/otra.html') { r.setHeader('Content-Type', 'text/html'); return r.end('<h1>Otra pagina</h1>'); }
+  if (q.url === '/otra.html') { r.setHeader('Content-Type', 'text/html'); return r.end('<h1>Otra pagina</h1><script>setTimeout(() => history.back(), 8000)</script>'); }
   let f = join(carpeta, normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)));
   if (!existsSync(f) || statSync(f).isDirectory()) f = join(carpeta, 'index.html');
   r.setHeader('Content-Type', TIPOS[extname(f)] ?? 'application/octet-stream');
@@ -44,7 +44,7 @@ const conocidas = () => new Set(paginas.keys());
 const ver = (id) => paginas.get(id);
 const hasta = async (id, f, que, seg = 25) => { for (let i = 0; i < seg * 2; i++) { if (f(ver(id))) return; await dormir(500); } throw new Error(`${que}: ${JSON.stringify(ver(id))}`); };
 const enAcceso = (d) => !d.ahora && d.acceso;
-const entrar = async (id) => { await hasta(id, enAcceso, 'no llegó al acceso'); await dormir(2500); orden = 'entrar'; await hasta(id, (d) => d.ahora && !d.acceso, 'no entró'); };
+const entrar = async (id) => { if (Date.now() - ver(id).cuando < 2500 && ver(id).ahora) return; await hasta(id, enAcceso, 'no llegó al acceso'); await dormir(2500); orden = 'entrar'; await hasta(id, (d) => d.ahora && !d.acceso, 'no entró'); };
 let mal = 0; const contar = (d) => `[al cargar: ${d.tipo}, el navegador devolvió la sesión: ${d.sesion ? 'SÍ' : 'no'}, salida hace ${d.salida ? d.carga - Number(d.salida) : '-'} ms, descartada ${d.descartada}, compu ${d.compu}]`;
 const paso = async (n, f) => { try { const d = await f(); console.log('BIEN', cual, etiqueta, n, d ? contar(d) : ''); } catch (e) { mal++; console.log('MAL', cual, etiqueta, n, String(e).slice(0, 700)); try { execFileSync('import', ['-window', 'root', `fotos/${cual}-${mal}.png`]); } catch {} } };
 const afuera = async (id) => { await dormir(5000); await hasta(id, enAcceso, `SIGUE ABIERTA ${contar(ver(id))}`, 6); return ver(id); };
@@ -55,8 +55,8 @@ await abrir(false);
 await paso('entrar', async () => { id = await nueva(new Set()); await entrar(id); });
 if (mal) { console.log('sin entrar no se puede seguir', JSON.stringify(ver(id))); process.exit(1); }
 await paso('recargar no cierra la sesión', async () => { const c = conocidas(); await tecla('ctrl+r'); id = await nueva(c); await dormir(5000); if (enAcceso(ver(id)) || !ver(id).ahora) throw new Error('recargar la cerró ' + contar(ver(id)) + ver(id).texto); return ver(id); });
-await paso('cerrar la pestaña y reabrirla a los 8 segundos', async () => { const c = conocidas(); await cerrarPestana(); await dormir(8000); await tecla('ctrl+shift+t'); id = await nueva(c); return afuera(id); });
-await paso('salir a otra página y volver con Atrás a los 8 segundos', async () => { await entrar(id); const c = conocidas(); orden = 'irse'; await dormir(8000); await tecla('alt+Left'); await dormir(2500); id = await nueva(c, 12); return afuera(id); });
+await paso('cerrar la pestaña y reabrirla a los 8 segundos', async () => { await dormir(18000); const c = conocidas(); await cerrarPestana(); await dormir(8000); await tecla('ctrl+shift+t'); id = await nueva(c); return afuera(id); });
+await paso('salir a otra página y volver con Atrás a los 8 segundos', async () => { await entrar(id); const c = conocidas(); orden = 'irse'; await dormir(5000); if (Date.now() - ver(id).cuando < 2500) throw new Error('no se fue'); await dormir(8000); const otro = [...paginas.values()].filter((d) => !c.has(d.yo)).at(-1); console.log('  volvió', otro ? 'cargando de nuevo' : Date.now() - ver(id).cuando < 2500 ? 'entera, sin cargarse' : 'nada'); if (otro) id = otro.yo; return afuera(id); });
 const relanzar = async (cerrar) => { await entrar(id); await dormir(18000); const c = conocidas(); await cerrar(); await dormir(8000); await abrir(true); id = await nueva(c); return afuera(id); };
 await paso('cerrar el navegador y abrirlo con las ventanas de antes', () => relanzar(async () => { await tecla(cual === 'chrome' ? 'ctrl+shift+w' : 'ctrl+q', 3000); }));
 await paso('se corta de golpe y el navegador restaura', () => relanzar(async () => { execFileSync('pkill', ['-9', '-f', PERFIL]); }));
