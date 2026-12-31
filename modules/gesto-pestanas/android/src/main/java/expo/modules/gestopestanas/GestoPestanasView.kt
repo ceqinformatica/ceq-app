@@ -72,7 +72,8 @@ class GestoPestanasView(context: Context, appContext: AppContext) : ExpoView(con
         velocidad = VelocityTracker.obtain().also { it.addMovement(ev) }
       }
       MotionEvent.ACTION_POINTER_DOWN -> ajeno = true
-      MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
+      // Solo con el dedo apoyado: al levantarlo, React Native ya abrió lo que se tocó, y serían las dos cosas.
+      MotionEvent.ACTION_MOVE -> {
         if (tomado || ajeno) return
         velocidad?.addMovement(ev)
         val i = ev.findPointerIndex(dedo)
@@ -86,7 +87,6 @@ class GestoPestanasView(context: Context, appContext: AppContext) : ExpoView(con
         // Lo que se estaba tocando adentro (un botón, una fila) se suelta sin activarse.
         NativeGestureUtil.notifyNativeGestureStarted(this, ev)
         avisar("empieza", ev)
-        if (ev.actionMasked == MotionEvent.ACTION_UP) soltar(ev)
       }
       MotionEvent.ACTION_CANCEL -> { velocidad?.recycle(); velocidad = null }
     }

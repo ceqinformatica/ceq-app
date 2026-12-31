@@ -86,7 +86,13 @@ const INICIO = ${JSON.stringify(`${base}/`)};
 const ARCHIVOS = new Set(${JSON.stringify(archivos)});
 const PRIMERO = ${JSON.stringify([`${base}/`, ...primero])};
 
-self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRIMERO.map((u) => new Request(u, { cache: 'reload' }))))));
+// Si un archivo ya no está, el servidor contesta con la página de inicio: eso no es el archivo y no se guarda.
+const esPagina = (r) => /text\\/html/.test(r.headers.get('content-type') ?? '');
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => Promise.all(PRIMERO.map(async (u) => {
+  const r = await fetch(new Request(u, { cache: 'reload' }));
+  if (!r.ok || (u !== INICIO && esPagina(r))) throw new Error('falta ' + u);
+  await c.put(u, r);
+})))));
 // Sin apurar a la versión nueva: entra cuando se cierra la app, así nadie queda con la mitad de cada una.
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('portal-fcq-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
@@ -105,7 +111,7 @@ async function archivo(pedido, ruta) {
   const guardado = await cache.match(ruta);
   if (guardado) return guardado;
   const r = await fetch(pedido);
-  if (r.ok) cache.put(ruta, r.clone()).catch(() => {});
+  if (r.ok && !esPagina(r)) cache.put(ruta, r.clone()).catch(() => {});
   return r;
 }
 

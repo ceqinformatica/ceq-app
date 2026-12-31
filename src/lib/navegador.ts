@@ -25,10 +25,25 @@ export function navegadorDeOtraApp(agente: string): string | null {
 const esMitadDeEnlace = (clave: string) => clave.endsWith('-code-verifier');
 
 /**
- * Dónde va cada dato: en una computadora donde no se pidió mantener la sesión, en la memoria de la pestaña, que se
- * borra al cerrarla.
+ * Dónde va cada dato: en una computadora donde no se pidió mantener la sesión, en la memoria de la pestaña. Cerrarla no
+ * alcanza para borrarla: ver `pestanaReabierta`.
  */
 export const vaEnLaPestana = (clave: string, temporal: boolean): boolean => temporal && !esMitadDeEnlace(clave);
+
+/** Cuánto puede pasar entre salir de la página y empezar a cargarla otra vez para que sea una recarga. */
+const MARGEN_RECARGA_MS = 5000;
+/**
+ * ¿La pestaña volvió después de cerrarse? Chrome y Firefox devuelven su memoria al reabrirla (Ctrl+Shift+T) o al
+ * restaurar las ventanas, y en una computadora compartida la reabre otra persona. `salida` es la hora en que se dejó la
+ * página y `carga` la hora en que empezó a cargarse: en una recarga son casi la misma (la salida puede ser un poco
+ * después, si la red tarda). Sin hora de salida (se cortó la luz, se cerró de golpe) cuenta como cerrada.
+ */
+export function pestanaReabierta(salida: string | null, carga: number): boolean {
+  const hora = Number(salida);
+  if (!salida || !Number.isFinite(hora)) return true;
+  const paso = carga - hora;
+  return paso > MARGEN_RECARGA_MS || paso < -60_000;
+}
 
 /** Lo de un PIN: el PIN, sus intentos y la marca de que hay uno (ver pinGuardado). */
 const esDePin = (clave: string) => /^(ceq\.conPin\.)?ceq_pin/.test(clave);

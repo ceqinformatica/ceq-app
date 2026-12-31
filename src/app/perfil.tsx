@@ -329,7 +329,7 @@ export default function Perfil() {
         visible={preguntaSalir}
         icono="log-out-outline"
         titulo="¿Cerrar sesión?"
-        detalle={`Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google.${WEB_ESTUDIANTES ? ' De este navegador se borra todo lo tuyo.' : ''}`}
+        detalle={`Para volver a entrar vas a necesitar tu correo y contraseña, o tu cuenta de Google.${WEB_ESTUDIANTES ? ' Se borra lo que Portal FCQ guardó en este navegador.' : ''}${ES_COMPUTADORA ? ' Si entraste con Google, cerrá también tu cuenta de Google en esta computadora.' : ''}`}
         textoBoton="Cerrar sesión"
         cargando={saliendo}
         onCancelar={() => setPreguntaSalir(false)}

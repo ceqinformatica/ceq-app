@@ -147,10 +147,16 @@ los archivos de la app, nunca datos) y qué puede cargar la página.
 Se publica **solo a mano**: Actions › Publicar web de estudiantes › Run workflow. La
 primera vez hace falta:
 
-1. Un proyecto de Cloudflare Pages llamado `portal-fcq`, y los secretos
-   `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` en el repositorio.
-2. En Supabase, Authentication › URL Configuration › Redirect URLs, sumar
-   `https://portal-fcq.pages.dev/**`. En Google no cambia nada: vuelve a Supabase.
+1. Crear en Cloudflare un proyecto de Pages llamado `portal-fcq` y mirar qué
+   dirección le da: si el nombre estaba tomado le agrega letras, y
+   `portal-fcq.pages.dev` sería de otra persona. Si cambió, corregir `DIRECCION`
+   en el flujo.
+2. En GitHub, un entorno `web-estudiantes` limitado a `main`, con los secretos
+   `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` (ahí, no en el repositorio).
+3. Correr el flujo y abrir la dirección: tiene que ser Portal FCQ.
+4. Recién entonces, en Supabase > Authentication > URL Configuration, sumar
+   `https://portal-fcq.pages.dev/auth/**`. En Google no cambia nada: vuelve a
+   Supabase. Si algún día se borra el proyecto de Cloudflare, sacar antes esa línea.
 
 Va en una dirección propia y no junto al editor porque lo que guarda un navegador
 se comparte entre todas las páginas de una misma dirección.

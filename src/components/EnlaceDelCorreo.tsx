@@ -22,7 +22,7 @@ export function CodigoParaCopiar({ code, flujo, para }: { code: string; flujo?: 
       <Text selectable style={[s.fuerte, { textAlign: 'center', marginBottom: espacio.m }]}>{codigo}</Text>
       <Boton texto={copiado ? 'Código copiado' : 'Copiar código'} icono={copiado ? 'checkmark' : 'copy-outline'} onPress={copiar} />
       <Mensaje texto={error} />
-      <Mensaje tipo="info" texto={`No se lo pases a nadie, ni al CEQ: sirve para ${para}.`} />
+      <Mensaje tipo="info" texto={`No se lo pases a nadie, ni al CEQ: sirve para ${para}. Si no lo pediste vos, no lo uses.`} />
     </View>
   );
 }

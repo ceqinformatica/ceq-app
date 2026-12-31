@@ -122,14 +122,14 @@ function EnviarEnlace({ enviado, espera, ocupado, valido, onPress }: {
   );
 }
 
-/** En una computadora, que puede no ser suya: si no lo pide, la sesión se cierra con la pestaña. */
+/** En una computadora, que puede no ser suya: si no lo pide, la sesión no se mantiene (ver `almacen-web`). */
 function MantenerSesion() {
   const [si, setSi] = useState(() => !sesionTemporal());
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: si }} accessibilityLabel="Mantener la sesión abierta en esta computadora"
       onPress={() => { mantenerSesion(!si); setSi(!si); }} style={est.mantener}>
       <Ionicons name={si ? 'checkbox' : 'square-outline'} size={22} color={azul} />
-      <Text style={[s.filaDetalle, { flex: 1, color: colores.marinoOscuro }]}>Mantener la sesión abierta en esta computadora. No la marques si es compartida.</Text>
+      <Text style={[s.filaDetalle, { flex: 1, color: colores.marinoOscuro }]}>Mantener la sesión abierta en esta computadora. Si es compartida, no lo marques y cerrá la sesión al terminar.</Text>
     </Pressable>
   );
 }

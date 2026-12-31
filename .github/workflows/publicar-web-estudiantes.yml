@@ -6,8 +6,12 @@
 # Va en una dirección propia de Cloudflare Pages, y no junto al editor, porque
 # lo que un navegador guarda se comparte entre todas las páginas de una dirección.
 #
-# Requiere, una sola vez, dos secretos del repositorio:
+# Requiere, una sola vez, el entorno "web-estudiantes" (Settings > Environments), limitado a la rama
+# main, con dos secretos. Van ahí y no en el repositorio, para que ningún otro flujo los lea:
 #   CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN (solo con permiso "Cloudflare Pages: Edit").
+#
+# DIRECCION es la que muestra Cloudflare al crear el proyecto. Si el nombre estaba tomado le agrega
+# letras, y entonces portal-fcq.pages.dev es de otra persona: hay que corregirla acá antes de publicar.
 name: Publicar web de estudiantes
 
 on:
@@ -22,6 +26,7 @@ concurrency:
 
 env:
   PROYECTO: portal-fcq
+  DIRECCION: https://portal-fcq.pages.dev
 
 jobs:
   publicar:
@@ -30,7 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: web-estudiantes
-      url: https://portal-fcq.pages.dev
+      url: ${{ env.DIRECCION }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -47,4 +52,12 @@ jobs:
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4 pages deploy dist-estudiantes --project-name "$PROYECTO" --branch main
+        run: npx --yes wrangler@4.177.0 pages deploy dist-estudiantes --project-name "$PROYECTO" --branch main
+      - name: Comprobar que la dirección muestra lo publicado
+        run: |
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            if curl -sf -H 'Cache-Control: no-cache' "$DIRECCION/sw.js" -o publicado.js && cmp -s publicado.js dist-estudiantes/sw.js; then echo "Es la nuestra: $DIRECCION"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$DIRECCION no muestra lo que se acaba de publicar. Puede ser la página de otra persona: no la cargues en Supabase. Mirá en Cloudflare qué dirección tiene el proyecto."
+          exit 1
