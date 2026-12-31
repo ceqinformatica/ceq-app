@@ -17,4 +17,4 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Comprobar y abrir
-        run: bash scripts/prueba-emulador.sh 52864812481 52879053540
+        run: bash scripts/prueba-emulador.sh 52879053540 52886365964
