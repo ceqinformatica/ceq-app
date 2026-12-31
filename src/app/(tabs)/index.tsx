@@ -23,7 +23,7 @@ import { PreguntaFinSemestre } from '../../components/pregunta-fin-semestre';
 import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
 import { SelectorCarrera } from '../../components/MisCarreras';
-import { leerCache } from '../../datos/cache';
+import { guardarCache, leerCache, leerCacheYa, sellar } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
 import { useHoy } from '../../datos/useHoy';
 import { clasesDeHoy, fechasVigentes } from '../../lib/dia-actual';
@@ -62,6 +62,7 @@ async function armarConGuardado(planId: string | null | undefined) {
 }
 
 async function cargar(planId: string | null | undefined, carreraId: string | null | undefined, finClases?: string | null, guardado?: InicioGuardado) {
+  const sello = sellar();
   const [malla, agenda, avisos, calendario, examenes] = guardado?.fuentes ?? await Promise.all([
     planId ? cargarMalla(planId, carreraId) : Promise.resolve(null),
     cargarAgenda(planId, finClases),
@@ -71,6 +72,8 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
     // "¿Cómo te fue?" también es un extra.
     cargarExamenesRecientes(DIAS_PREGUNTA).catch(() => [] as ExamenPasado[]),
   ]);
+  // La primera vez, la materia que se toca acá se abre con lo que Inicio ya cargó.
+  if (malla && !guardado && !leerCacheYa(`malla:${planId}`)) void guardarCache(`malla:${planId}`, malla, sello);
   let progreso = null;
   let firmas: { id: string; nombre: string; semaforo: keyof typeof coloresSemaforo; /** Con los parciales completos, solo falta la nota de laboratorio. */ faltaLab?: boolean; firma: boolean; teoria: number | null }[] = [];
   const notas = new Map<string, NotasMateria>();
