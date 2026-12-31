@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCodigoPegado, navegadorDeOtraApp, pasoParaLaWeb, pedidoEnOtroNavegador, pestanaReabierta, vaEnLaPestana } from '../navegador.ts';
 import { PASOS_RECORRIDO } from '../recorrido.ts';
@@ -188,4 +189,21 @@ test('al abrir una pantalla, la web hace lo mismo que el sistema en Android, y s
   assert.match(web, /movimientoReducido\(\)/);
   // En cero se vería el fondo vacío: el navegador ya sacó la pantalla anterior.
   assert.match(web, /'0%': \{ opacity: 0\.4,/);
+});
+
+test('en la web para estudiantes cada pantalla se abre sin ir a buscar su archivo; el editor y Android quedan igual', () => {
+  const raiz = join(SRC, '..');
+  const armar = createRequire(join(raiz, 'package.json'))('./app.config.js') as (a: { config: { version: string; plugins: unknown[] } }) => { plugins: unknown[] };
+  const { expo } = JSON.parse(readFileSync(join(raiz, 'app.json'), 'utf8')) as { expo: { version: string; plugins: unknown[] } };
+  const antes = process.env.EXPO_PUBLIC_WEB;
+  try {
+    delete process.env.EXPO_PUBLIC_WEB;
+    assert.deepEqual(armar({ config: expo }).plugins, expo.plugins);
+    process.env.EXPO_PUBLIC_WEB = 'estudiantes';
+    const { plugins } = armar({ config: expo });
+    assert.deepEqual(plugins.filter((p) => JSON.stringify(p).includes('expo-router')), [['expo-router', { asyncRoutes: { web: false } }]]);
+    assert.equal(plugins.length, expo.plugins.length);
+  } finally {
+    if (antes === undefined) delete process.env.EXPO_PUBLIC_WEB; else process.env.EXPO_PUBLIC_WEB = antes;
+  }
 });
