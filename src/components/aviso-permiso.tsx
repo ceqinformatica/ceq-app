@@ -1,7 +1,9 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform } from 'react-native';
-import { alCambiarAvisos } from '../lib/avisos-web';
+import { INSTALACION } from '../lib/app-web';
+import { alCambiarAvisos, situacionDeAvisos } from '../lib/avisos-web';
+import { textoSinAvisos } from '../lib/navegador';
 import { notificacionesBloqueadas, type EstadoRegistro } from '../lib/notificaciones';
 import { ActivarAvisos } from './ActivarAvisos';
 import { WEB_ESTUDIANTES } from '../lib/version-web';
@@ -27,9 +29,9 @@ export function useNotificacionesBloqueadas(): boolean {
   return bloqueadas;
 }
 
-/** Después de guardar algo con aviso: true (o 'web', que se dice distinto) si no va a llegar a este celular. */
-export const sinAviso = (bloqueadas: boolean, permiso: EstadoRegistro | null): boolean | 'web' => (WEB_ESTUDIANTES
-  ? (bloqueadas || permiso === 'error') && 'web'
+/** Después de guardar algo con aviso: true si no va a llegar a este celular. En la web, qué decir en ese caso. */
+export const sinAviso = (bloqueadas: boolean, permiso: EstadoRegistro | null): boolean | string => (WEB_ESTUDIANTES
+  ? (bloqueadas || permiso === 'error') && textoSinAvisos(situacionDeAvisos(), INSTALACION.iphone)
   : bloqueadas || permiso === 'sin_permiso');
 
 /** Aviso con acceso a los ajustes: con el permiso bloqueado no llega ningún recordatorio. En la web, el botón para activarlas o qué falta. */

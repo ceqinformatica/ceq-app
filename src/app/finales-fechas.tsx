@@ -78,7 +78,7 @@ export default function FechasDeFinales() {
   // Sin el permiso del celular no se promete el aviso, como en Inicio.
   const celularBloquea = useNotificacionesBloqueadas();
   // Cómo se entera de un horario nuevo. En la app se lo dijo siempre así; en la web, solo si las tiene activadas.
-  const enterarse = sinAviso(celularBloquea, null) === 'web' ? 'lo ves acá' : 'te llega una notificación';
+  const enterarse = typeof sinAviso(celularBloquea, null) === 'string' ? 'lo ves acá' : 'te llega una notificación';
   // Con el primero que marcás se dice que quedó y cuándo avisa. Después alcanza con ver la marca.
   const yaDicho = useRef(false);
   const manejo = useRendir({

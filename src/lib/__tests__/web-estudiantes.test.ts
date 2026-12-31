@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { avisoDeLaDireccion, avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCodigoPegado, mismaClave, navegadorDeOtraApp, pasoParaLaWeb, pedidoEnOtroNavegador, pestanaReabierta, situacionAvisos, textoAvisos, vaEnLaPestana } from '../navegador.ts';
+import { avisoDeLaDireccion, avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCodigoPegado, mismaClave, navegadorDeOtraApp, pasoParaLaWeb, pedidoEnOtroNavegador, pestanaReabierta, situacionAvisos, textoAvisos, textoSinAvisos, vaEnLaPestana } from '../navegador.ts';
 import { PASOS_RECORRIDO } from '../recorrido.ts';
 import { textoDelRecordatorio } from '../elegir-finales.ts';
 import { textoGuardado } from '../recordatorio-calendario.ts';
@@ -82,10 +82,20 @@ test('el código de un correo abierto en otro navegador: se copia, se pega y vue
 test('la web no promete la huella ni un aviso que no va a llegar', () => {
   // Llegan solo si se activan: el recorrido dice que se activan, no que ya llegan.
   for (const p of PASOS_RECORRIDO.map(pasoParaLaWeb)) assert.doesNotMatch(p.texto.replace('activar las notificaciones', ''), /avisamos|huella|notificaci/i, p.id);
-  for (const t of [textoDelRecordatorio('web', false), textoGuardado('2027-03-01T10:00:00Z', true, Date.parse('2027-02-01'), 'web')]) {
-    assert.match(t, /no tenés activadas las notificaciones/);
-    assert.doesNotMatch(t, /te avisamos/i);
+  // Y tampoco dicen que no llega: puede llegar a otro celular o por la app.
+  for (const situacion of ['computadora', 'falta_inicio', 'sin_activar', 'bloqueados', 'no_puede'] as const) for (const iphone of [true, false]) {
+    const aca = textoSinAvisos(situacion, iphone);
+    for (const t of [textoDelRecordatorio(aca, false), textoGuardado('2027-03-01T10:00:00Z', true, Date.parse('2027-02-01'), aca)]) {
+      assert.ok(t.endsWith(aca));
+      assert.doesNotMatch(t, /te avisamos|sin aviso|no te va a llegar|no llega/i);
+    }
+    // Con los recordatorios apagados en Perfil no llega a ningún lado.
+    assert.match(textoDelRecordatorio(aca, true), /recordatorios apagados/);
+    assert.match(textoGuardado('2027-03-01T10:00:00Z', false, Date.parse('2027-02-01'), aca), /recordatorios apagados/);
   }
+  assert.doesNotMatch(textoSinAvisos('computadora', false), /este celular|Perfil/);
+  assert.match(textoSinAvisos('sin_activar', false), /Si tenés la app/);
+  assert.doesNotMatch(textoSinAvisos('sin_activar', true), /la app/);
 });
 
 test('las notificaciones: cuándo sirve el botón y qué se dice cuando no', () => {
@@ -121,6 +131,18 @@ test('la notificación que abrió la app sale de la dirección, y el resto queda
   assert.deepEqual(avisoDeLaDireccion('?notificacion=/avisos'), { tocada: { ruta: '/avisos', carrera: null }, resto: '' });
   // Lo que no es de una notificación no se toca: el código de un correo tiene que llegar igual.
   assert.deepEqual(avisoDeLaDireccion('?code=abc&carrera=1'), { tocada: null, resto: '?code=abc&carrera=1' });
+});
+
+test('el encargado nuevo entra solo si la página se lo pide', async () => {
+  const oyentes: Record<string, (e: unknown) => void> = {};
+  let entro = 0;
+  const self = { location: { origin: 'https://app.dev' }, skipWaiting: async () => { entro++; }, addEventListener: (n: string, f: (e: unknown) => void) => { oyentes[n] = f; } };
+  new Function('self', trabajador({ base: '', version: 'v2', archivos: [], primero: [] }))(self);
+  const waitUntil = () => {};
+  oyentes.message({ data: { tipo: 'otra cosa' }, waitUntil });
+  assert.equal(entro, 0);
+  oyentes.message({ data: 'ceq.entrar', waitUntil });
+  assert.equal(entro, 1);
 });
 
 test('el encargado: muestra lo que llega y, al tocarlo, abre la pantalla una sola vez', async () => {

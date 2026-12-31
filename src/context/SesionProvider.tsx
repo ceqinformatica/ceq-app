@@ -13,6 +13,7 @@ import { esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
 import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
 import { almacenSeguro } from '../lib/almacenSeguro';
 import { almacenWeb, limpiarNavegador } from '../lib/almacen-web';
+import { soltarNavegador } from '../lib/avisos-web';
 import { avisoDeOtraPestana } from '../lib/navegador';
 import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { borrarPin, comprobarPin, fijarCuentaPin, guardarPin, pinActivo, reiniciarIntentosPin, type ResultadoPin } from '../lib/pinGuardado';
@@ -236,6 +237,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         void borrarTodosLosHistorialesCurie(); // la conversación con Curie no queda en el celular si la sesión se cierra
         olvidarCopiasEnMemoria();
         void vaciarWidget();
+        soltarNavegador();
         limpiarNavegador({ pinDe: null, conservarPin: true });
         // El PIN NO se borra: es de esa cuenta en este celular y se vuelve a
         // pedir cuando entre de nuevo (ver pinGuardado).
