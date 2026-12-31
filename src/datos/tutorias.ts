@@ -159,3 +159,9 @@ export async function tutoriasPorRevisar(): Promise<number> {
   lanzar(error);
   return data ?? 0;
 }
+
+/** Todo lo que muestra la pantalla Tutorías. */
+export async function cargarPantallaTutorias(uid: string) {
+  const [lista, mia, bloqueados] = await Promise.all([cargarTutorias(), cargarMiTutoria(uid), cargarBloqueados()]);
+  return { lista, mia, bloqueados };
+}

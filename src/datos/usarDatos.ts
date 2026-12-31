@@ -27,9 +27,11 @@ export function usarDatos<T>(cargar: () => Promise<T>, deps: unknown[], opciones
   cache?: string | null;
   /** Si no hay nada guardado con esa clave: armar la pantalla con lo que guardaron otras, y de cuándo es. */
   respaldo?: () => Promise<{ valor: T; guardado: number } | null>;
+  /** Si con esa clave no hay nada en memoria: lo mismo, tomado de otra pantalla que ya lo tiene (la lista de donde se abrió). */
+  yaLeido?: () => { valor: T; guardado: number } | null;
 }) {
   // Si otra pantalla ya lo cargó (o lo leyó), se arranca con eso: la pantalla entra con su contenido puesto.
-  const [inicial] = useState(() => (opciones?.cache ? leerCacheYa<T>(opciones.cache) : null));
+  const [inicial] = useState(() => (opciones?.cache ? leerCacheYa<T>(opciones.cache) ?? opciones.yaLeido?.() ?? null : null));
   const [datos, setDatos] = useState<T | null>(inicial?.valor ?? null);
   const [cargando, setCargando] = useState(!inicial);
   const [refrescando, setRefrescando] = useState(false);
