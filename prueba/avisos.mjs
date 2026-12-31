@@ -9,7 +9,7 @@ const hasta = async (que, f, ms = 120000) => { const t = Date.now(); let u; whil
 const correo = `nora-${MOTOR}@ejemplo.com`;
 const u = await admin('/auth/v1/admin/users', { email: correo, password: 'clave-inventada-3', email_confirm: true, user_metadata: { nombre: 'Nora Paredes' } });
 const [plan] = sql("select plan_id||' '||carrera_id from perfiles where plan_id is not null limit 1").split('\n').map((x) => x.split(' '));
-await admin(`/rest/v1/perfiles?id=eq.${u.id}`, { plan_id: plan[0], carrera_id: plan[1] }, 'PATCH');
+await admin(`/rest/v1/perfiles?id=eq.${u.id}`, { nombre: 'Nora Paredes', plan_id: plan[0], carrera_id: plan[1] }, 'PATCH');
 
 let p, c;
 if (MOTOR === 'chrome') {
