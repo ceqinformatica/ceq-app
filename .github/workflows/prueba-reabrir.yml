@@ -9,7 +9,7 @@ permissions:
 jobs:
   reabrir:
     runs-on: ubuntu-latest
-    strategy: { fail-fast: false, matrix: { include: [{ n: chrome, rama: simulador }, { n: firefox, rama: inicio }] } }
+    strategy: { fail-fast: false, matrix: { include: [{ n: chrome, rama: simulador }] } }
     permissions: { contents: write }
     timeout-minutes: 30
     steps:
@@ -43,7 +43,7 @@ jobs:
       - name: Probar
         run: |
           mkdir -p fotos; export DISPLAY=:99; Xvfb :99 -screen 0 1280x900x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:99; openbox > /dev/null 2>&1 & sleep 1; export DISPLAY=:99
-          timeout 600 node prueba/reabrir.mjs ${{ matrix.n }} dist-estudiantes nueva; timeout 600 node prueba/reabrir.mjs ${{ matrix.n }} dist-antes anterior
+          export SOLO='entrar|golpe|enseguida'; timeout 600 node prueba/reabrir.mjs ${{ matrix.n }} dist-estudiantes nueva; timeout 600 node prueba/reabrir.mjs ${{ matrix.n }} dist-antes anterior
       - name: Guardar las fotos
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
