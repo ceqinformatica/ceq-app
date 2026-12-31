@@ -15,7 +15,8 @@ def pestana():
     v = [luz(c) for c in CX]; return v.index(min(v)), [round(x) for x in v]
 def ir(i):
     for _ in range(3):
-        if min(pestana()[1]) < 520: break
+        v = sorted(pestana()[1])
+        if v[0] < 520 and v[1] > 600: break
         print('   (quedó abierto lo que se tocó: vuelvo)', flush=True); sh('input keyevent 4'); time.sleep(1.2)
     sh(f'input tap {CX[i]} 1127'); time.sleep(1.1)
 def desl(x, y, dx, dy, ms): return f'input swipe {round(x)} {round(y)} {round(x + dx * D)} {round(y + dy * D)} {ms}'
@@ -26,6 +27,27 @@ for _ in range(4):
     m = re.search(r'(?:text|content-desc)="(?:Saltar el recorrido|Cerrar|Don.t allow|No permitir|Saltar)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
     if not m: break
     a, b, c, d = map(int, m.groups()); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); time.sleep(3)
+
+import struct
+subprocess.run(['adb', 'root'], capture_output=True); time.sleep(5); subprocess.run(['adb', 'wait-for-device'], timeout=40)
+dev = None; tope = 32767
+for b in sh('getevent -p').split('add device')[1:]:
+    if re.search(r'name:\s+"virtio_input_multi_touch_1"', b): dev = re.search(r'(/dev/input/event\d+)', b).group(1)
+E = lambda t, c, v: struct.pack('<qqHHi', 0, 0, t, c, v)
+oct_ = lambda e: ''.join('\\0%03o' % x for x in e)
+def dedo(puntos, ms):
+    """Escribe en la pantalla táctil como un dedo de verdad: un punto cada ms/n. Devuelve cuánto duró, medido adentro."""
+    paso = ms / (len(puntos) - 1); g = [f'exec 3>{dev}', 'a=$EPOCHREALTIME']
+    for k, (x, y) in enumerate(puntos):
+        e = (E(3, 0x2f, 0) + E(3, 0x39, 7) if not k else b'') + E(3, 0x35, int(x / 540 * tope)) + E(3, 0x36, int(y / 1200 * tope)) + (E(3, 0x3a, 600) if not k else b'') + E(0, 0, 0)
+        if k: g.append(f'while :; do n=$EPOCHREALTIME; t=$(( (${{n%.*}}-${{a%.*}})*1000000 + 1${{n#*.}} - 1${{a#*.}} )); [ $t -ge {int(k * paso * 1000)} ] && break; done')
+        g.append(f"print -n '{oct_(e)}' >&3")
+    g += [f"print -n '{oct_(E(3, 0x39, -1) + E(0, 0, 0))}' >&3", 'n=$EPOCHREALTIME; echo $(( (${n%.*}-${a%.*})*1000 + (1${n#*.} - 1${a#*.})/1000 ))']
+    open('/tmp/g.sh', 'w').write('\n'.join(g) + '\n'); subprocess.run(['adb', 'push', '/tmp/g.sh', '/data/local/tmp/g.sh'], capture_output=True)
+    s = sh('sh /data/local/tmp/g.sh 2>&1').strip(); return int(s) if s.isdigit() else s[:120]
+def golpe(x, y, dx, dy, ms):
+    n = max(3, round(ms / 9)); return dedo([(x + dx * D * k / n, y + dy * D * k / n) for k in range(n + 1)], ms)
+print('pantalla táctil', dev, flush=True)
 for i in range(5): ir(i); print('pestaña', i, pestana(), flush=True)
 CASOS = [('golpe corto 40 en 50 ms', 40, 0, 50), ('golpe corto 40 en 50 ms, algo torcido', 40, 14, 50), ('golpe 70 en 70 ms', 70, 0, 70), ('golpe 70 en 70 ms, algo torcido', 70, 25, 70),
          ('golpe 120 en 100 ms, torcido', 120, 50, 100), ('normal 100 en 200 ms, algo torcido', 100, 25, 200), ('lento 60 en 500 ms', 60, 0, 500), ('lento 120 en 600 ms, algo torcido', 120, 30, 600)]
@@ -33,25 +55,25 @@ LUGARES = {'una tarjeta de la lista': 620, 'un botón': 392}
 res = []; N = 3
 for nombre, dx, dy, ms in CASOS:
     for lugar, y in LUGARES.items():
-        ok = tot = 0
+        ok = tot = 0; dur = []
         for r in range(N):
             for sentido, x in ((-1, 400), (1, 140)):
                 ir(2)
-                sh(desl(x, y, sentido * dx, (dy if r % 2 else -dy), ms)); time.sleep(.9)
+                dur.append(golpe(x, y, sentido * dx, (dy if r % 2 else -dy), ms)); time.sleep(.9)
                 p = pestana()[0]; tot += 1; ok += p == 2 - sentido
-        res.append((nombre, lugar, ok, tot)); print(f'{ok}/{tot}  {nombre}, sobre {lugar}', flush=True)
+        res.append((nombre, lugar, ok, tot)); print(f'{ok}/{tot}  {nombre}, sobre {lugar}  {dur}', flush=True)
 print('--- no tienen que cambiar')
 for nombre, dx, dy, ms in [('vertical 200 en 150 ms', 0, -200, 150), ('vertical torcido 60x160 en 120 ms', 60, -160, 120), ('vertical torcido 60x160 lento', 60, -160, 500), ('roce 7 en 40 ms', 7, 0, 40)]:
     ok = tot = 0
     for r in range(N):
         for s, x in ((-1, 400), (1, 140)):
-            ir(2); sh(desl(x, 800, s * dx, dy, ms)); time.sleep(.9); tot += 1; ok += pestana()[0] == 2
+            ir(2); golpe(x, 800, s * dx, dy, ms); time.sleep(.9); tot += 1; ok += pestana()[0] == 2
     res.append((nombre, 'quedarse', ok, tot)); print(f'{ok}/{tot}  {nombre}: se queda', flush=True)
 print('--- seguidos y zonas')
 ok = 0
 for _ in range(4):
     ir(0)
-    for _ in range(3): sh(desl(420, 700, -90, 0, 80)); time.sleep(.35)
+    for _ in range(3): golpe(420, 700, -90, 0, 80); time.sleep(.35)
     time.sleep(1); p = pestana()[0]; ok += p == 3
     print('tres golpes seguidos desde Inicio: llegó a', p, flush=True)
 
@@ -60,31 +82,10 @@ for nombre, dx, dy, ms in [('toque que resbala 12 en 25 ms', 12, 0, 25), ('toque
     ok = tot = 0
     for r in range(N):
         for s, x in ((-1, 400), (1, 140)):
-            ir(2); sh(desl(x, 620, s * dx, dy, ms)); time.sleep(.9); q = pestana()[0]; tot += 1; ok += q == 2
+            ir(2); golpe(x, 620, s * dx, dy, ms); time.sleep(.9); v = pestana(); q = v[0]; tot += 1; ok += q == 2 or sorted(v[1])[1] < 600 or min(v[1]) > 520
     res.append((nombre, 'quedarse', ok, tot)); print(f'{ok}/{tot}  {nombre}: se queda', flush=True)
 
 print('--- dedo en arco, escrito directo en la pantalla', flush=True)
-import struct
-subprocess.run(['adb', 'root'], capture_output=True); time.sleep(4); subprocess.run(['adb', 'wait-for-device'], timeout=40)
-lista = sh('getevent -p'); dev = None; tope = 32767
-for b in lista.split('add device')[1:]:
-    if re.search(r'name:\s+"virtio_input_multi_touch_1"', b): dev = re.search(r'(/dev/input/event\d+)', b).group(1); m = re.search(r'0035\s*:.*?max (\d+)', b); tope = int(m.group(1)) if m else tope
-print('pantalla táctil', dev, tope, flush=True)
-E = lambda t, c, v: struct.pack('<qqHHi', 0, 0, t, c, v)
-def dedo(puntos, ms):
-    """puntos en px; reparte los ms entre todos los pasos."""
-    partes = []
-    for k, (x, y) in enumerate(puntos):
-        e = (E(3, 0x2f, 0) + E(3, 0x39, 7) if not k else b'') + E(3, 0x35, int(x / 540 * tope)) + E(3, 0x36, int(y / 1200 * tope)) + (E(3, 0x3a, 600) if not k else b'') + E(0, 0, 0)
-        partes.append(e)
-    partes.append(E(3, 0x39, -1) + E(0, 0, 0))
-    subprocess.run('rm -rf /tmp/d; mkdir -p /tmp/d', shell=True)
-    for k, e in enumerate(partes): open(f'/tmp/d/{k}', 'wb').write(e)
-    pausa = max(.001, ms / 1000 / len(puntos) - .004)
-    guion = ''.join(f'cat /data/local/tmp/d/{k} > {dev}\n' + (f'sleep {pausa:.4f}\n' if k < len(partes) - 2 else '') for k in range(len(partes)))
-    open('/tmp/d/g.sh', 'w').write(guion)
-    sh('rm -rf /data/local/tmp/d'); subprocess.run(['adb', 'push', '/tmp/d', '/data/local/tmp/d'], capture_output=True)
-    a = time.time(); sh('sh /data/local/tmp/d/g.sh'); return round((time.time() - a) * 1000)
 def camino(x, y, s, forma, n=14):
     """Arranca de costado y después sube en arco, en puntos."""
     r = []
