@@ -23,6 +23,7 @@ import { SesionProvider, useSesion } from '../context/SesionProvider';
 import { configurarNotificaciones, registrarEsteCelular, carreraDeNotificacion, rutaDeNotificacion } from '../lib/notificaciones';
 import { alTocarAviso } from '../lib/avisos-web';
 import { rutaSegura } from '../lib/programacion';
+import { sesionDelToken } from '../lib/red-sesion';
 import { useAbrirNotificacion } from '../components/abrir-notificacion';
 import { fondos } from '../tema';
 import { useAjustesReglamento } from '../datos/reglamento';
@@ -44,9 +45,10 @@ configurarNotificaciones();
 
 /**
  * Registra el celular para recibir notificaciones cuando hay sesión y
- * carrera, y abre la pantalla de la notificación que se tocó.
+ * carrera, y abre la pantalla de la notificación que se tocó. `quien`: la
+ * cuenta (en la web, también su sesión); si cambia, se registra de nuevo.
  */
-function useNotificaciones(uid: string | null, lista: boolean, abrirRuta: (ruta: string, carreraId: string | null) => unknown) {
+function useNotificaciones(quien: string | null, lista: boolean, abrirRuta: (ruta: string, carreraId: string | null) => unknown) {
   const abrirRutaRef = useRef(abrirRuta);
   useEffect(() => {
     abrirRutaRef.current = abrirRuta;
@@ -55,8 +57,8 @@ function useNotificaciones(uid: string | null, lista: boolean, abrirRuta: (ruta:
   const [reintento, setReintento] = useState(0);
   useEffect(() => {
     // Al cerrar sesión se borra el celular: al volver a entrar hay que registrarlo de nuevo.
-    if (!uid) registrado.current = null;
-    if (!uid || !lista || registrado.current === uid) return;
+    if (!quien) registrado.current = null;
+    if (!quien || !lista || registrado.current === quien) return;
     let activo = true;
     const intentar = () =>
       // Sin cartel de permiso al entrar: se pide al activar un recordatorio o las notificaciones en Perfil (B5).
@@ -65,18 +67,18 @@ function useNotificaciones(uid: string | null, lista: boolean, abrirRuta: (ruta:
         .then((r) => {
           // Solo se da por registrado si el servidor lo confirmó (o si no hay
           // nada que registrar). Si falló, se reintenta al volver a la app.
-          if (activo && r !== 'error') registrado.current = uid;
+          if (activo && r !== 'error') registrado.current = quien;
           return r;
         });
     intentar();
     const sub = AppState.addEventListener('change', (estado) => {
-      if (estado === 'active' && registrado.current !== uid) intentar();
+      if (estado === 'active' && registrado.current !== quien) intentar();
     });
     return () => {
       activo = false;
       sub.remove();
     };
-  }, [uid, lista, reintento]);
+  }, [quien, lista, reintento]);
 
   // Un cierre de sesión que falló a medias (incluso desde el bloqueo) pudo borrar
   // el registro: se olvida y el efecto de arriba vuelve a registrar el celular
@@ -136,7 +138,9 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   // Recién con las pantallas montadas (después del arranque) se puede abrir la de una notificación.
   useAjustesReglamento(vetada ? null : (sesion?.user.id ?? null));
   const { abrir: abrirRuta, dialogo: dialogoNotificacion } = useAbrirNotificacion();
-  useNotificaciones(sesion?.user.id ?? null, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id) && !vetada, abrirRuta);
+  // En la web el navegador queda anotado con su sesión, y cambiar la contraseña abre otra de la misma cuenta (y cierra la anterior): se anota de nuevo.
+  const quienRecibe = sesion && (WEB_ESTUDIANTES ? `${sesion.user.id} ${sesionDelToken(sesion.access_token)}` : sesion.user.id);
+  useNotificaciones(quienRecibe, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id) && !vetada, abrirRuta);
 
   // Sin sesión el Stack se monta debajo del arranque: si después aparece una sesión mientras el arranque sigue
   // (por ejemplo al canjear el enlace de restablecer contraseña), no se desmonta, para no perder la ruta.

@@ -76,7 +76,13 @@ export async function anotarNavegador({ pedirPermiso }: { pedirPermiso: boolean 
   const situacion = situacionDeAvisos();
   if (situacion === 'sin_activar' || situacion === 'bloqueados') return 'sin_permiso';
   if (situacion !== 'activos') return 'no_disponible';
-  return (enCurso ??= anotar().catch(() => 'error' as const).finally(() => { enCurso = null; }));
+  // De a una, y sin reusar la anterior: pudo salir con la sesión de antes.
+  const anterior = enCurso;
+  const esta: Promise<EstadoRegistro> = (async () => {
+    await anterior;
+    return anotar().catch(() => 'error' as const);
+  })().finally(() => { if (enCurso === esta) enCurso = null; });
+  return (enCurso = esta);
 }
 
 async function anotar(): Promise<EstadoRegistro> {

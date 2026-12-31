@@ -6,7 +6,7 @@ import { createClient } from '@supabase/supabase-js';
 import { cuentaAbierta, fijarCuentaAbierta, type Cuenta } from '../cuenta-abierta.ts';
 import { esEscrituraDeArchivo, RPC_QUE_GUARDAN, RPC_SIN_CAMBIOS_VISIBLES } from '../escrituras.ts';
 import { clienteDe, crearFetchDeLaApp } from '../pedidos.ts';
-import { cuentaDelToken, motivoParaNoGuardar } from '../red-sesion.ts';
+import { cuentaDelToken, motivoParaNoGuardar, sesionDelToken } from '../red-sesion.ts';
 
 const token = (uid: string) => `x.${Buffer.from(JSON.stringify({ sub: uid, nombre: 'Peña' })).toString('base64url')}.x`;
 
@@ -71,6 +71,14 @@ test('cada forma de guardar pasa por la barrera: insertar, cambiar, borrar, func
   // Leer sigue igual.
   assert.equal((await cliente.from('avisos').select('*')).error, null);
   assert.equal((await con(cuentaAbierta()).from('eventos').select('*')).error, null);
+});
+
+test('la sesión del token: la misma al renovarla, otra al confirmar la contraseña', () => {
+  const con = (d: object) => `x.${Buffer.from(JSON.stringify(d)).toString('base64url')}.y`;
+  assert.equal(sesionDelToken(con({ sub: 'A', session_id: 's1', exp: 1 })), 's1');
+  assert.equal(sesionDelToken(con({ sub: 'A', session_id: 's1', exp: 2 })), 's1');
+  assert.equal(sesionDelToken(con({ sub: 'Ñandú', session_id: 's2' })), 's2');
+  for (const malo of [null, undefined, '', 'ilegible', con({ sub: 'A' })]) assert.equal(sesionDelToken(malo), null);
 });
 
 test('la barrera mira la cuenta abierta y también el token con el que sale', () => {
