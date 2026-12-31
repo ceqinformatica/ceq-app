@@ -8,7 +8,6 @@ import { useTema } from '../context/TemaProvider';
 import { useSesion } from '../context/SesionProvider';
 import { pedirPermisoAlAbrirAvisos } from '../lib/notificaciones';
 import { abrirPantalla, volverA } from '../components/Transformacion';
-import { Nombre } from '../components/toque';
 
 const volver = () => volverA('/ceq');
 
@@ -34,7 +33,7 @@ export default function Avisos() {
           <Tarjeta key={a.id} onPress={() => abrirPantalla(`/aviso/${a.id}`)} etiqueta={a.titulo}>
             {a.imagen_url ? <Image source={{ uri: a.imagen_url }} style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radio.m, marginBottom: 10, backgroundColor: fondos.tarjeta }} resizeMode="cover" accessibilityIgnoresInvertColors /> : null}
             <Text style={{ fontFamily: fuentes.semibold, fontSize: 11, color: colores.azul, letterSpacing: 0.4, marginBottom: 4, textTransform: 'uppercase' }}>{haceCuanto(a.publicar_en ?? a.created_at)}</Text>
-            <Nombre style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Nombre>
+            <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Text>
             <Text style={[s.filaDetalle, { marginTop: 4 }]} numberOfLines={3}>{a.cuerpo}</Text>
           </Tarjeta>
         ))

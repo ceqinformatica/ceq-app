@@ -6,9 +6,8 @@ import { DURACION_FUNDIDO, DURACION_PANTALLA } from '../lib/transiciones';
 
 /**
  * Movimiento de la app. Un solo lenguaje, corto y con el driver nativo:
- * - Las pestañas y lo que se transforma en su pantalla se mueven como el acceso: lo tocado se estira
- *   y crece, lo que se va se recoge y lo que llega sube por partes (ver Transformacion y Pestanas).
- * - Las demás pantallas entran de costado, ida y vuelta por el mismo camino.
+ * - Las pantallas que se abren aparecen enteras, con un fundido corto (ver Transformacion).
+ * - Las pestañas se mueven como el acceso: lo que se va se recoge y lo que llega sube por partes (ver Pestanas).
  * - Las hojas y ventanas suben y bajan.
  * - Lo que ya viene con su pantalla (o con su hoja) no se anima aparte: solo se funde lo que
  *   aparece después, cuando la pantalla ya está quieta.

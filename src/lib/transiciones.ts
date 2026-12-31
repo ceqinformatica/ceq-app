@@ -1,6 +1,7 @@
 /**
  * El movimiento de la app, en números. Hay un solo lenguaje:
- * - Abrir, volver y cambiar de pestaña: como el acceso, lo que se toca se transforma (lib/transformacion).
+ * - Abrir y volver: la pantalla aparece entera, con un fundido corto y una subida mínima (lib/transformacion).
+ * - Cambiar de pestaña: como el acceso, lo que se va se recoge y lo que llega sube por partes.
  * - Hojas y ventanas: se estiran mientras suben, y lo de adentro llega por partes.
  * - Una pantalla que no salió de un toque (un enlace, cerrar sesión): se funde.
  * - Lo que cambia dentro de una pantalla que ya está: un fundido corto.

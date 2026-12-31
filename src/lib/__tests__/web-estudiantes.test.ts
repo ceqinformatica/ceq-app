@@ -7,6 +7,7 @@ import { avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCo
 import { PASOS_RECORRIDO } from '../recorrido.ts';
 import { textoDelRecordatorio } from '../elegir-finales.ts';
 import { textoGuardado } from '../recordatorio-calendario.ts';
+import { CURVA_ENTERA } from '../transformacion.ts';
 import { encabezados, manifiesto, pagina, politica, trabajador } from '../../../scripts/web-estudiantes.mjs';
 
 const SRC = join(import.meta.dirname, '..', '..');
@@ -174,4 +175,15 @@ test('los datos de la persona pasan por su almacén, no directo a AsyncStorage',
     .map((f) => f.replaceAll('\\', '/'))
     .filter((f) => /\.tsx?$/.test(f) && !f.includes('__tests__') && /import AsyncStorage/.test(leer(f)));
   assert.deepEqual(usan.sort(), [...SOLO_MARCAS, ...NO_ESTAN_EN_LA_WEB, 'lib/almacen-web.ts'].sort());
+});
+
+test('al abrir una pantalla, la web hace lo mismo que el sistema en Android, y solo la web', () => {
+  // Las mismas pantallas (apareceEntera), la misma curva y la misma subida que los recursos de Android.
+  const pila = leer('app/_layout.tsx');
+  assert.match(pila, /screenLayout=\{WEB_ESTUDIANTES \? \(\{ route, children \}\) => \(apareceEntera\(route\.name\) \? <ApareceEntera>\{children\}<\/ApareceEntera> : <>\{children\}<\/>\) : undefined\}/);
+  const plugin = readFileSync(join(SRC, '..', 'plugins', 'entrar-pantalla.js'), 'utf8');
+  assert.ok(plugin.includes(`'ceq_curva_entrar.xml': curva(${CURVA_ENTERA.join(', ')})`));
+  const web = leer('components/ApareceEntera.tsx');
+  assert.ok(plugin.includes('fromYDelta="4%"') && web.includes("translateY(4%)"));
+  assert.match(web, /movimientoReducido\(\)/);
 });

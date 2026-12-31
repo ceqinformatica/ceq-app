@@ -2,7 +2,7 @@ import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { setStatusBarStyle } from 'expo-status-bar';
-import { Children, isValidElement, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { isValidElement, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, Animated, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text,
   TextInput, useWindowDimensions, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
@@ -19,8 +19,7 @@ import { ObjetivoRecorrido } from './ObjetivoRecorrido';
 import { ALTO_BOTON_CURIE, mostrarBotonCurie } from '../lib/curie';
 import { DURACION_FUNDIDO, ESPERA_CARGANDO } from '../lib/transiciones';
 import { Aparecer, Cascada, Entrando, Fuera, NumeroAnimado, Parte, PressableAnimado, Suelo, TituloParte, useAparecer, useParte, useReducido, usePresion, vibrar } from './movimiento';
-import { ConNombre, EnVentana, useToque } from './toque';
-import { abrirPantalla, CuerpoQueSube, Llega, TituloQueLlega } from './Transformacion';
+import { abrirPantalla } from './Transformacion';
 import { useHoja } from './uso-hoja';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras, texto } from '../tema';
 import { Cambia, Despliega } from './cambio';
@@ -132,20 +131,6 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
     transform: [{ translateY: recogido.interpolate({ inputRange: [0, 1], outputRange: [0, 72] }) }],
   } : null;
   const suelo = useRef<ComponentRef<typeof View>>(null);
-  // Una pantalla que se abrió creciendo: la franja ya está puesta y lo de abajo sube. Los hijos de Children.toArray
-  // guardan su lugar, así que nada se vuelve a montar entre "Cargando" y el contenido.
-  let hijos = children;
-  if (!enPestanas && recogido) {
-    const lista = Children.toArray(children);
-    const barraArriba = !cabecera && (primeroFijo || (isValidElement(lista[0]) && lista[0].type === BarraSuperior));
-    const solape = isValidElement<{ compacta?: boolean }>(cabecera) && cabecera.type === CabeceraMarca ? (cabecera.props.compacta ? 24 : 48) : barraArriba ? 20 : 0;
-    hijos = (
-      <>
-        {barraArriba ? lista[0] : null}
-        <CuerpoQueSube solape={solape} llena={!scroll}>{barraArriba ? lista.slice(1) : lista}</CuerpoQueSube>
-      </>
-    );
-  }
   // Se funde como una sola imagen: si no, a través de cada tarjeta semitransparente se le ve la sombra.
   const contenido = (
     <Animated.View
@@ -155,7 +140,7 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
       pointerEvents={seRecoge && cabecera ? 'box-none' : 'auto'}
       style={[s.contenido, ancho, cabecera ? seRecoge ? { paddingTop: 48, marginTop: -48 } : { paddingTop: 0 } : null, estilo, finalLibre, seRecoge]}
     >
-      <Suelo.Provider value={suelo}>{hijos}</Suelo.Provider>
+      <Suelo.Provider value={suelo}>{children}</Suelo.Provider>
     </Animated.View>
   );
   // Con CabeceraMarca, la barra "Portal FCQ" queda fija arriba y el resto se desplaza.
@@ -210,8 +195,6 @@ export function Pantalla({ children, scroll = true, estilo, cabecera, refrescand
   );
 }
 
-const Fija = ({ children, estilo }: { children: ReactNode; estilo?: StyleProp<ViewStyle> }) => <View style={estilo}>{children}</View>;
-
 /**
  * Barra superior "Portal FCQ": logo, nombre y botones (perfil y los de cada pantalla).
  * Pantalla la deja fija arriba cuando la pantalla usa CabeceraMarca.
@@ -219,9 +202,6 @@ const Fija = ({ children, estilo }: { children: ReactNode; estilo?: StyleProp<Vi
 export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPerfil?: boolean }) {
   // Por dónde está la barra y no por la ruta abierta: si no, el ícono de Curie desaparecía de la pestaña al empezar a salir.
   const asistente = useContext(EnPestanas) && funcionActiva('asistente');
-  // En las pestañas la barra queda quieta; en una pantalla que se abrió creciendo llega con lo demás.
-  const CajaBarra = useContext(Llega) ? Parte : Fija;
-  const curie = useToque();
   const insets = useSafeAreaInsets();
   const { anchoMaximo } = useDisposicion();
   const { oscuro } = useTema();
@@ -229,7 +209,7 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
   return (
     <View style={s.cabecera}>
-      <CajaBarra estilo={[s.cabeceraBarra, { paddingTop: insets.top + espacio.s }, ancho]}>
+      <View style={[s.cabeceraBarra, { paddingTop: insets.top + espacio.s }, ancho]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, flexShrink: 1 }}>
           <View style={s.cabeceraLogo}>
             <Image source={logoCeq} style={{ width: 34, height: 34, tintColor: oscuro ? colores.marinoOscuro : undefined }} accessibilityLabel="Logo del CEQ" />
@@ -239,7 +219,7 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
         </View>
         {derecha || !sinPerfil ? (
           <View style={s.cabeceraAcciones}>
-            {asistente && <ObjetivoRecorrido id="curie"><Pressable ref={curie.toque.caja} accessibilityLabel="Preguntale a Curie" accessibilityRole="button" onPress={() => curie.tocar(() => abrirPantalla('/asistente'))} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+            {asistente && <ObjetivoRecorrido id="curie"><Pressable accessibilityLabel="Preguntale a Curie" accessibilityRole="button" onPress={() => abrirPantalla('/asistente')} style={({ pressed }) => ({ width: 48, height: 48, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
               <IconoCurie tamano={30} />
             </Pressable></ObjetivoRecorrido>}
             {derecha}
@@ -247,7 +227,7 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
             {!sinPerfil ? <ObjetivoRecorrido id="perfil"><BotonIcono icono="person-circle" etiqueta="Abrir mi perfil" plano tamano={30} onPress={() => abrirPantalla('/perfil')} /></ObjetivoRecorrido> : null}
           </View>
         ) : null}
-      </CajaBarra>
+      </View>
     </View>
   );
 }
@@ -263,14 +243,13 @@ export function CabeceraMarca({ titulo, sub, children, compacta, sinConexion }: 
   /** Oculta el botón de perfil (pantallas sin sesión, como el alta, o el propio perfil). */
   sinPerfil?: boolean;
 }) {
-  const llega = useContext(Llega);
   const { anchoMaximo } = useDisposicion();
   const ancho = anchoMaximo ? { width: '100%' as const, maxWidth: anchoMaximo, alignSelf: 'center' as const } : null;
   return (
     <View style={{ backgroundColor: fondos.franja }}>
       <View style={[s.cabeceraCuerpo, { paddingBottom: compacta ? 16 : 20 }]}>
         <View style={ancho}>
-          {titulo ? llega ? <TituloQueLlega lugar="marca" estilo={s.cabeceraTitulo}>{titulo}</TituloQueLlega> : <TituloParte estilo={s.cabeceraTitulo}>{titulo}</TituloParte> : null}
+          {titulo ? <TituloParte estilo={s.cabeceraTitulo}>{titulo}</TituloParte> : null}
           <Parte>
           <Aparecer distancia={10}>
             <Cambia clave={sub} justo>{sub ? <Text style={s.cabeceraSub}>{sub}</Text> : null}</Cambia>
@@ -332,9 +311,9 @@ export function BarraSuperior({ titulo, onVolver, derecha, emblema, children }: 
       {emblema ? (
         <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espacio.s }}>
           <Parte baja={-12}>{emblema}</Parte>
-          <TituloQueLlega lugar="barra" estilo={[s.barraTitulo, { flex: 0 }]} caja={{ flexShrink: 1 }} renglones={1}>{titulo}</TituloQueLlega>
+          <View style={{ flexShrink: 1 }}><Text style={[s.barraTitulo, { flex: 0 }]} numberOfLines={1} accessibilityRole="header">{titulo}</Text></View>
         </View>
-      ) : <TituloQueLlega lugar="barra" estilo={[s.barraTitulo, { flex: 0 }]} caja={{ flex: 1 }} renglones={1}>{titulo}</TituloQueLlega>}
+      ) : <View style={{ flex: 1 }}><Text style={[s.barraTitulo, { flex: 0 }]} numberOfLines={1} accessibilityRole="header">{titulo}</Text></View>}
       <Parte baja={-12}>{derecha ?? <View style={{ width: onVolver ? 44 : 40 }} />}</Parte>
     </View>
     {children ? <View style={{ paddingHorizontal: espacio.l + lateral + 4, paddingBottom: espacio.l }}>{children}</View> : null}
@@ -355,7 +334,6 @@ export function Titulo({ children, sub }: { children: ReactNode; sub?: ReactNode
 
 /** Título de bloque, con un ícono opcional y una acción ("Ver todo ›") a la derecha. */
 export function Seccion({ children, accion, estilo, icono }: { children: ReactNode; accion?: { texto: string; onPress: () => void }; estilo?: ViewStyle; icono?: NombreIcono }) {
-  const { toque, tocar } = useToque(accion?.texto.replace(/^\+\s*/, '') ?? '', s.seccionBotonTexto.fontSize, true);
   return (
     <Cascada>
     <Aparecer estilo={[s.seccionFila, estilo]} distancia={8}>
@@ -363,15 +341,14 @@ export function Seccion({ children, accion, estilo, icono }: { children: ReactNo
       <Text style={s.seccionTexto} accessibilityRole="header">{children}</Text>
       {accion && (
         <Pressable
-          ref={toque.caja}
-          onPress={() => tocar(accion.onPress)}
+          onPress={() => accion.onPress()}
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={accion.texto.replace(/^\+\s*/, '')}
           style={({ pressed }) => [s.seccionBoton, pressed && { opacity: 0.6 }]}
         >
           {accion.texto.startsWith('+') && <Ionicons name="add" size={15} color={colores.marino} accessible={false} importantForAccessibility="no" />}
-          <Text ref={toque.nombre} style={s.seccionBotonTexto}>{accion.texto.replace(/^\+\s*/, '')}</Text>
+          <Text style={s.seccionBotonTexto}>{accion.texto.replace(/^\+\s*/, '')}</Text>
         </Pressable>
       )}
     </Aparecer>
@@ -394,14 +371,12 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
   // Se corre y se angosta, pero no se funde por su cuenta: a una tarjeta semitransparente se le ve su propia sombra, gris.
   const parte = useParte();
   const base = [s.tarjeta, variantesTarjeta()[variante], estilo];
-  const { toque, tocar } = useToque();
   // Lo de adentro entra con la tarjeta: si cada fila se fundía por su cuenta, se veía en dos tiempos.
   const contenido = <Entrando durante={retraso + DURACION_FUNDIDO}>{children}</Entrando>;
   if (!onPress) return <Animated.View onLayout={parte.onLayout} style={[...base, { opacity, transform: [{ translateY }, ...parte.transform] }]}>{contenido}</Animated.View>;
   return (
     <PressableAnimado
-      ref={toque.caja}
-      onPress={() => { vibrar(); tocar(onPress); }}
+      onPress={() => { vibrar(); onPress(); }}
       onPressIn={onPressIn}
       onPressOut={onPressOut}
       accessibilityRole="button"
@@ -409,7 +384,7 @@ export function Tarjeta({ children, estilo, variante = 'blanca', onPress, etique
       onLayout={parte.onLayout}
       style={[...base, { opacity, transform: [{ translateY }, ...parte.transform, { scale: escala }] }]}
     >
-      <ConNombre toque={toque}>{contenido}</ConNombre>
+      {contenido}
     </PressableAnimado>
   );
 }
@@ -442,13 +417,12 @@ export function Fila({ icono, colorIcono, fondoIcono, titulo, detalle, derecha, 
   /** Lo que lee el lector de pantalla, si el título solo no alcanza (por ejemplo, con la nota a la derecha). */
   etiqueta?: string;
 }) {
-  const { toque, tocar } = useToque(titulo, s.filaTitulo.fontSize);
   const cuerpo = (
     <>
       {icono && <IconoFila icono={icono} color={colorIcono} fondo={fondoIcono} />}
       <View style={[s.filaCuerpo, !ultima && s.filaLinea]}>
         <View style={{ flex: 1 }}>
-          <Text ref={toque.nombre} style={s.filaTitulo} numberOfLines={2}>{titulo}</Text>
+          <Text style={s.filaTitulo} numberOfLines={2}>{titulo}</Text>
           {detalle ? <Text style={s.filaDetalle} numberOfLines={2}>{detalle}</Text> : null}
         </View>
         {derecha ?? (onPress ? <Ionicons name={abierta == null ? 'chevron-forward' : abierta ? 'chevron-up' : 'chevron-down'} size={16} color={colores.textoTenue} /> : null)}
@@ -461,7 +435,7 @@ export function Fila({ icono, colorIcono, fondoIcono, titulo, detalle, derecha, 
   if (!onPress) return <Aparecer distancia={0}><View style={estilo}>{cuerpo}</View></Aparecer>;
   return (
     <Aparecer distancia={0}>
-      <Pressable ref={toque.caja} onPress={() => tocar(onPress)} accessibilityRole="button" accessibilityLabel={etiqueta ?? titulo} accessibilityState={abierta == null ? undefined : { expanded: abierta }} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
+      <Pressable onPress={() => onPress()} accessibilityRole="button" accessibilityLabel={etiqueta ?? titulo} accessibilityState={abierta == null ? undefined : { expanded: abierta }} style={({ pressed }) => [estilo, pressed && { opacity: 0.55 }]}>
         {cuerpo}
       </Pressable>
     </Aparecer>
@@ -486,15 +460,13 @@ export function Boton({
   const v = variantesBoton()[variante];
   const { escala, onPressIn, onPressOut } = usePresion(0.97);
   const [presionado, setPresionado] = useState(false);
-  const { toque, tocar } = useToque(etiqueta, compacto ? 15 : s.botonTexto.fontSize, true);
   return (
     <PressableAnimado
-      ref={toque.caja}
       accessibilityRole="button"
       accessibilityLabel={etiquetaLector ?? etiqueta}
       accessibilityState={{ disabled: inactivo, busy: cargando, expanded: expandido }}
       hitSlop={compacto ? 6 : undefined}
-      onPress={() => { vibrar(); tocar(onPress); }}
+      onPress={() => { vibrar(); onPress(); }}
       onPressIn={() => { setPresionado(true); onPressIn(); }}
       onPressOut={() => { setPresionado(false); onPressOut(); }}
       disabled={inactivo}
@@ -512,7 +484,7 @@ export function Boton({
       ) : (
         <View style={{ flexDirection: 'row', alignItems: 'center', maxWidth: '100%', gap: espacio.s }}>
           {icono && <Ionicons name={icono} size={compacto ? 17 : 19} color={v.color} />}
-          <Text ref={toque.nombre} style={[s.botonTexto, { flexShrink: 1, textAlign: 'center' }, compacto && { fontSize: 15 }, { color: v.color }]}>{etiqueta}</Text>
+          <Text style={[s.botonTexto, { flexShrink: 1, textAlign: 'center' }, compacto && { fontSize: 15 }, { color: v.color }]}>{etiqueta}</Text>
         </View>
       )}
     </PressableAnimado>
@@ -535,11 +507,9 @@ export function BotonIcono({ icono, etiqueta, onPress, claro, plano, tamano = 22
   /** Sin fondo, ícono marino (para la pastilla de la cabecera). */
   plano?: boolean; tamano?: number;
 }) {
-  const { toque, tocar } = useToque();
   return (
     <Pressable
-      ref={toque.caja}
-      onPress={() => tocar(onPress)}
+      onPress={() => onPress()}
       disabled={deshabilitado}
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
@@ -554,12 +524,11 @@ export function BotonIcono({ icono, etiqueta, onPress, claro, plano, tamano = 22
 
 /** Botón flotante para agregar. */
 export function BotonFlotante({ icono = 'add', etiqueta, onPress }: { icono?: NombreIcono; etiqueta: string; onPress: () => void }) {
-  const { toque, tocar } = useToque(etiqueta, s.flotanteTexto.fontSize, true);
   return (
     <LugarFlotante>
-      <Pressable ref={toque.caja} onPress={() => tocar(onPress)} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}>
+      <Pressable onPress={() => onPress()} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}>
         <Ionicons name={icono} size={22} color={colores.blanco} />
-        <Text ref={toque.nombre} style={s.flotanteTexto}>{etiqueta}</Text>
+        <Text style={s.flotanteTexto}>{etiqueta}</Text>
       </Pressable>
     </LugarFlotante>
   );
@@ -830,7 +799,7 @@ export function EstadoVacio({ icono, titulo, texto: t, accion }: { icono: Nombre
       </View>
       <Text style={s.vacioTitulo}>{titulo}</Text>
       {t ? <Text style={s.vacioTexto}>{t}</Text> : null}
-      {accion && <Boton texto={accion.texto} onPress={accion.onPress} cargando={accion.cargando} variante="secundario" compacto estilo={{ marginTop: espacio.l, alignSelf: 'center' }} />}
+      {accion && <Boton texto={accion.texto} onPress={() => accion.onPress()} cargando={accion.cargando} variante="secundario" compacto estilo={{ marginTop: espacio.l, alignSelf: 'center' }} />}
     </Aparecer>
   );
 }
@@ -906,8 +875,6 @@ export function Hoja({ visible, titulo, onCerrar, children, pie, paso }: { visib
       opacity: progreso.interpolate({ inputRange: [0, 0.01], outputRange: [0, 1], extrapolate: 'clamp' }) };
   if (!montado) return null;
   return (
-    <EnVentana.Provider value>
-    <Llega.Provider value={null}>
     <Fuera.Provider value={partes}>
     <Modal
       visible
@@ -946,8 +913,6 @@ export function Hoja({ visible, titulo, onCerrar, children, pie, paso }: { visib
       </View>
     </Modal>
     </Fuera.Provider>
-    </Llega.Provider>
-    </EnVentana.Provider>
   );
 }
 

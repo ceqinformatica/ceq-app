@@ -9,7 +9,6 @@ import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { useCuenta } from '../../components/useCuenta';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
-import { Nombre } from '../../components/toque';
 
 const volver = () => volverA('/admin');
 
@@ -83,7 +82,7 @@ export default function AsistenteAdmin() {
                 <Insignia texto={d.categoria} />
                 {!d.publicado && <Insignia texto="Oculto" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />}
               </View>
-              <Nombre style={[s.filaTitulo, { color: colores.marino }]}>{d.titulo}</Nombre>
+              <Text style={[s.filaTitulo, { color: colores.marino }]}>{d.titulo}</Text>
             </Tarjeta>
           ))
         )}

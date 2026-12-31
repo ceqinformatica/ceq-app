@@ -9,7 +9,6 @@ import { estadoCarnet, formatearCi, textoVencimiento } from '../../lib/carnet';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { abrirPantalla, volverA } from '../../components/Transformacion';
-import { Nombre } from '../../components/toque';
 import { Cambia } from '../../components/cambio';
 
 const volver = () => volverA('/admin');
@@ -116,7 +115,7 @@ export default function SociosAdmin() {
             return (
               <Tarjeta key={x.id} onPress={() => abrirPantalla(`/admin/socio?id=${x.id}`)} etiqueta={`Editar a ${x.nombre}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
-                  <Nombre style={[s.filaTitulo, { flex: 1, color: colores.marino }]} numberOfLines={1}>{x.nombre}</Nombre>
+                  <Text style={[s.filaTitulo, { flex: 1, color: colores.marino }]} numberOfLines={1}>{x.nombre}</Text>
                   <Insignia texto={i.texto} color={i.color} fondo={i.fondo} />
                 </View>
                 <Text style={[s.filaDetalle, { marginTop: 4 }]}>

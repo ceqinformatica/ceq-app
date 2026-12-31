@@ -4,7 +4,7 @@ import { CURVA_ENTERA, DURACION_ENTERA } from '../lib/transformacion';
 import { movimientoReducido } from './movimiento';
 
 /**
- * Versión web: entrar a una materia. En Android la mueve el sistema (plugins/entrar-materia); el navegador no anima las
+ * Versión web: abrir una pantalla. En Android la mueve el sistema (plugins/entrar-pantalla); el navegador no anima las
  * pantallas, así que acá se hace con una animación de estilos: el mismo fundido corto y la misma subida mínima.
  * Al terminar no queda nada puesto. Volver es directo: la pantalla que se va ya no está para fundirla.
  */
