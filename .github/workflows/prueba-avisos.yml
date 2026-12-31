@@ -34,10 +34,13 @@ jobs:
         run: |
           export EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY="$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"
           npm run web:estudiantes
+          # La publicada hoy: quien ya la abrió pasa de esa a la nueva.
+          git fetch -q --depth 1 origin f38371b855c7983733f768382c70bb6ac063df53 && git worktree add -q /tmp/viejo FETCH_HEAD && cp -al node_modules /tmp/viejo/node_modules
+          (cd /tmp/viejo && npm run web:estudiantes > /tmp/viejo.txt 2>&1 || { tail -20 /tmp/viejo.txt; exit 1; }) && mv /tmp/viejo/dist-estudiantes dist-viejo && ln -sfn dist-estudiantes sirve
       - name: Servir y crear la cuenta
         run: |
           ln -s /tmp/pw/node_modules prueba/node_modules
-          nohup node prueba/servir.mjs dist-estudiantes 8080 > /tmp/s.txt 2>&1 &
+          nohup node prueba/servir.mjs sirve 8080 > /tmp/s.txt 2>&1 &
           sleep 1; supabase status -o env | grep -E '^(API_URL|SERVICE_ROLE_KEY)=' | tr -d '"' >> $GITHUB_ENV
           docker ps --format '{{.Names}} {{.Status}}'
       - name: Cuentas
