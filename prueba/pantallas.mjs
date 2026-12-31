@@ -52,6 +52,25 @@ await paso('entrar a una materia y volver', async () => {
   await tocar(p, 'Parciales y firma'); await p.waitForTimeout(900);
   await p.goBack(); await p.waitForTimeout(1200); anotar(p.url()); await foto(p, 'materia-volver' + (oscuro ? '-oscuro' : '')); if (!p.url().includes('/carrera')) throw new Error('no volvió a Mi carrera');
 });
+await paso('todas las pantallas se abren enteras', async () => {
+  const visible = async (n) => { for (const x of await p.getByRole('button', { name: n }).all()) if (await x.isVisible()) return x; return null; };
+  const mal = [];
+  for (const [desde, n, ruta] of [['/ceq', /^Tutorías/, '/tutorias'], ['/ceq', /^Avisos/, '/avisos'], ['/ceq', /^Trámites|Ver todos los trámites/, '/tramites'], ['/ceq', /Mostrar mi código QR|Abre el carnet/, '/carnet'], ['/', /perfil/i, '/perfil'], ['/carrera', /Estadísticas/, '/estadisticas'], ['/agenda', /Calendario/, '/calendario'], ['/', /Curie/, '/asistente']]) {
+    await p.goto(URL_APP + desde); await p.waitForTimeout(2800);
+    const x = await visible(n); if (!x) { anotar(ruta, 'sin botón a la vista en', desde); mal.push(ruta + ' sin botón'); continue; }
+    await x.scrollIntoViewIfNeeded(); const largo = await p.evaluate(() => history.length);
+    await p.evaluate(() => { window.__c = []; const mirar = () => { for (const a of document.getAnimations()) { const e = a.effect?.target; if (e && a.animationName) { const s = getComputedStyle(e); if (s.transform !== 'none' || s.opacity !== '1') window.__c.push([Math.round(performance.now()), Number(s.opacity).toFixed(2), s.transform]); } } window.__q = requestAnimationFrame(mirar); }; mirar(); });
+    await x.tap(); await x.tap({ timeout: 300, force: true }).catch(() => {}); await p.waitForTimeout(1600);
+    const r = await p.evaluate(() => { cancelAnimationFrame(window.__q); return { cuadros: window.__c, historia: history.length, sobra: document.documentElement.scrollHeight - innerHeight }; });
+    const ok = p.url().includes(ruta) && r.historia === largo + 1 && r.cuadros.length > 0 && r.sobra <= 0;
+    anotar(ruta, ok ? 'bien' : 'MAL', p.url(), 'historia +' + (r.historia - largo), 'cuadros', r.cuadros.length, 'dura', r.cuadros.length ? r.cuadros.at(-1)[0] - r.cuadros[0][0] : 0, 'sobra', r.sobra, JSON.stringify(r.cuadros.slice(0, 3)));
+    await foto(p, 'abre' + ruta.replace('/', '-') + (oscuro ? '-oscuro' : ''));
+    if (!ok) mal.push(ruta);
+    await p.goBack(); await p.waitForTimeout(900);
+    if (new URL(p.url()).pathname !== desde) mal.push(`${ruta} no volvió: ${p.url()}`);
+  }
+  if (mal.length) throw new Error(mal.join(', '));
+});
 await paso('pregunta a Curie', async () => {
   const q = await nuevo('Curie', { storageState: estado, colorScheme: oscuro ? 'dark' : 'light', serviceWorkers: 'block' });
   await q.p.route('**/functions/v1/preguntar-reglamento', (r) => (r.request().method() === 'OPTIONS' ? r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } }) : r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { estado: 'ok', modo: 'ia', respuesta: 'Para tener derecho a examen final necesitás el promedio mínimo en los parciales y la asistencia exigida [1].', fuentes: [{ n: 1, titulo: 'Régimen Académico FCQ', url: 'https://www.qui.una.py/', texto: 'Habilitación a examen final, Art. 43.' }] } })));
