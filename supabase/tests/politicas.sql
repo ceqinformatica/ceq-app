@@ -3411,6 +3411,17 @@ insert into auth.sessions (id, user_id, not_after) values ('00000000-0000-0000-0
 select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a2');
 select pg_temp.debe_fallar('ni con una vencida', $$select pg_temp.registrar('fcm.googleapis.com', 'fcm/send/juan', 'android')$$);
 reset role; select set_config('request.jwt.claim.sub', '', false);
+-- Cambiar la contraseña abre otra sesión de la misma cuenta y cierra la anterior: la página se anota con la nueva y sigue.
+insert into auth.sessions (id, user_id) values ('00000000-0000-0000-0000-0000000005b1', '00000000-0000-0000-0000-0000000009a1');
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a1', '00000000-0000-0000-0000-0000000005b1');
+select pg_temp.registrar('web.push.apple.com', 'juan', 'iphone');
+reset role; select set_config('request.jwt.claim.sub', '', false);
+delete from auth.sessions where id = '00000000-0000-0000-0000-0000000005a1';
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, creada_por) values ('recordatorio', 'Con clave nueva', 'x', '00000000-0000-0000-0000-0000000009a1', null);
+select public.procesar_notificaciones();
+select public.mandar_notificaciones_web();
+select pg_temp.debe_ser('con la contraseña cambiada sigue llegando donde se anotó de nuevo', (select count(*) from public.envios_web e join public.notificaciones n on n.id = e.notificacion_id where n.titulo = 'Con clave nueva' and e.endpoint like '%apple.com/juan'), 1);
+insert into auth.sessions (id, user_id) values ('00000000-0000-0000-0000-0000000005a1', '00000000-0000-0000-0000-0000000009a1');
 -- Lo del panel no va a la página, que no lo tiene.
 insert into public.notificaciones (tipo, titulo, cuerpo, ruta, usuario_id, creada_por) values ('mensaje', 'Miralo en el panel', 'x', '/admin/vetos', '00000000-0000-0000-0000-0000000009a1', null);
 select public.procesar_notificaciones();
