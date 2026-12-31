@@ -165,6 +165,7 @@ else:
         en(AGE); ver('68-clase', r'^Qu.mica Anal.tica I', boton=True)
         en(AGE); solo('69-fechas', r'^Fechas$'); ver('70-evento', r'^Segundo parcial', boton=True)
         en(MAS); ver('71-tutorias', r'^Tutor.as$', y(solo, '72-virtual', r'^Virtual$'), y(ver, '73-tutor', r'^Luc.a', boton=True), boton=True)
+        en(MAS); ver('77-carnet', r'^Mostrar mi c.digo QR', y(solo, '78-carnet-a-sugerencias', r'^Preguntar al CEQ$'), boton=True)
         en(INI); solo('74-pestana-carrera', r'^Mi carrera$', ultimo=True); solo('75-pestana-agenda', r'^Agenda$', ultimo=True); solo('76-pestana-inicio', r'^Inicio$', ultimo=True)
     else:
         en(INI)
