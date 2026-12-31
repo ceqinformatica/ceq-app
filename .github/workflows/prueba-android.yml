@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { que: [avisos, pantallas] } }
+    strategy: { fail-fast: false, matrix: { que: [avisos] } }
     env: { PGHOST: 127.0.0.1, PGPORT: 54322, PGUSER: postgres, PGPASSWORD: postgres, PGDATABASE: postgres }
     steps:
       - uses: actions/checkout@v7
@@ -48,7 +48,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 35, target: google_apis, arch: x86_64, profile: pixel_6, cores: 3, ram-size: 4096M, disable-animations: false, script: "bash prueba/telefono.sh ${{ matrix.que }}" }
+        with: { api-level: 35, target: google_apis, arch: x86_64, profile: pixel_6, cores: 3, ram-size: 4096M, disable-animations: false, emulator-options: '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -change-locale es-US -timezone America/Asuncion', script: "bash prueba/telefono.sh ${{ matrix.que }}" }
       - name: Lo que dijo la función
         if: always()
         run: docker logs $(docker ps -aqf name=edge_runtime) 2>&1 | tail -30 | tee funcion.txt

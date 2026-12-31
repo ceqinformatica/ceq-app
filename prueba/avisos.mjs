@@ -21,7 +21,7 @@ if (MOTOR === 'chrome') {
 const notas = () => p.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => ({ t: n.title, c: n.body, tag: n.tag, d: n.data })));
 const enPantalla = () => adb('shell', 'dumpsys', 'notification', '--noredact').toString();
 const captura = (n) => writeFileSync(`${process.env.DIR}/telefono-${n}.png`, adb('exec-out', 'screencap', '-p'));
-const arbol = () => { adb('shell', 'uiautomator', 'dump', '/sdcard/v.xml'); return adb('exec-out', 'cat', '/sdcard/v.xml').toString(); };
+const arbol = () => { adb('shell', 'rm', '-f', '/sdcard/v.xml'); anotar(adb('shell', 'uiautomator', 'dump', '/sdcard/v.xml').toString().trim()); return adb('exec-out', 'cat', '/sdcard/v.xml').toString(); };
 const tocarEnElTelefono = (re) => { for (const m of arbol().matchAll(/<node [^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)) if (re.test(m[1])) { adb('shell', 'input', 'tap', String((+m[2] + +m[4]) >> 1), String((+m[3] + +m[5]) >> 1)); return m[1]; } return null; };
 
 const entrar = async () => {
@@ -46,8 +46,10 @@ await paso('el botón en Avisos y en Perfil', async () => {
 });
 await paso('activarlas', async () => {
   if (MOTOR === 'chrome') await c.grantPermissions(['notifications'], { origin: URL_APP });
+  // Quieta: con la rueda girando, uiautomator nunca encuentra la pantalla lista para leerla.
+  if (MOTOR === 'android') await p.evaluate(() => { const e = document.createElement('style'); e.textContent = '*{animation:none!important;transition:none!important}'; document.head.append(e); });
   await tocar(p, 'Activar notificaciones en este celular');
-  if (MOTOR === 'android') for (let i = 0; i < 6; i++) { await dormir(2500); captura(`permiso-${i}`); const t = tocarEnElTelefono(/^(Allow|Permitir|Continue|Continuar)$/i); anotar('toqué', t); if (!t && i > 1) break; }
+  if (MOTOR === 'android') for (let i = 0; i < 6; i++) { await dormir(2500); captura(`permiso-${i}`); const t = tocarEnElTelefono(/^(Allow|Permitir|Continue|Continuar)$/i); anotar('toqué', t ?? 'nada'); if (!t && i > 1) break; }
   await hasta('quedó anotado', async () => estado()); anotar(estado(), await p.evaluate(() => Notification.permission));
   await p.waitForTimeout(1500); await foto(p, 'perfil-activadas'); const t = await hojear(p); if (/Activar notificaciones en|No pudimos/.test(t)) throw new Error(t);
 });
