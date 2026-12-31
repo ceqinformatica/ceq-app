@@ -91,7 +91,7 @@ export function PanelFunciones({ ajustes, onCambio }: { ajustes: AjustesApp; onC
   const ordenables = orden.filter((id) => (ORDENABLES as readonly string[]).includes(id));
   return (
     <ScrollView contentContainerStyle={est.contenido}>
-      <Text style={est.ayuda}>Apagar una función solo oculta su acceso en la pestaña "Más": no borra datos y se puede volver a prender.</Text>
+      <Text style={est.ayuda}>Apagar una función solo oculta sus accesos en la app: no borra datos y se puede volver a prender.</Text>
       {orden.map((id) => {
         const f = FUNCIONES.find((x) => x.id === id)!;
         const i = ordenables.indexOf(id);

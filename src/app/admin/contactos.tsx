@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Text } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -8,13 +7,16 @@ import { BUZON_FACULTAD, datosContactos, nombresDeSeccion, seccionesDe, fijarCon
 import { textoError } from '../../lib/errores';
 import { espacio, fuentes } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 const VACIO: Contacto = { grupo: 'repres', seccion: '', nombre: '', cargo: '', correo: '', telefono: '', enlace: '' };
 
 type Edicion = { tipo: 'buzon'; url: string } | { tipo: 'contacto'; indice: number | null; c: Contacto };
 
 export default function ContactosAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error: errorCarga, recargar } = usarDatos(async () => {
     const filas = await cargarTextosAdmin();
@@ -30,7 +32,7 @@ export default function ContactosAdmin() {
     setGuardando(true);
     setError(null);
     try {
-      await guardarTextoApp('contactos', valorGuardable(nuevo));
+      await guardarTextoApp(miCuenta, 'contactos', valorGuardable(nuevo));
       fijarContactos(valorGuardable(nuevo)); // aunque falle la relectura, la lista en pantalla es la guardada
       setEdicion(null);
       setConfirmarQuitar(false);
@@ -107,7 +109,7 @@ export default function ContactosAdmin() {
                 {!!sec.titulo && <Text style={[s.filaDetalle, { fontFamily: fuentes.bold, marginBottom: espacio.xs }]} accessibilityRole="header">{sec.titulo}</Text>}
                 <Tarjeta estilo={{ paddingVertical: espacio.xs, marginBottom: espacio.s }}>
                   {sec.contactos.map((c, k) => (
-                    <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono, c.enlace].filter(Boolean).join(' · ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === sec.contactos.length - 1} />
+                    <Fila key={`${c.nombre}-${k}`} icono={g === 'repres' ? 'people-outline' : 'person-circle-outline'} titulo={c.nombre} detalle={[c.cargo, c.correo, c.telefono, c.enlace].filter(Boolean).join(', ')} onPress={() => abrir({ tipo: 'contacto', indice: lista.indexOf(c), c: { ...c } })} ultima={k === sec.contactos.length - 1} />
                   ))}
                 </Tarjeta>
               </Fragment>
@@ -126,7 +128,7 @@ export default function ContactosAdmin() {
             if (!confirmarVolver) return setConfirmarVolver(true);
             setGuardando(true);
             setError(null);
-            try { await guardarTextoApp('contactos', null); fijarContactos(null); setConfirmarVolver(false); recargar(); } catch (e) { setError(textoError(e, 'No se pudo guardar.')); } finally { setGuardando(false); }
+            try { await guardarTextoApp(miCuenta, 'contactos', null); fijarContactos(null); setConfirmarVolver(false); recargar(); } catch (e) { setError(textoError(e, 'No se pudo guardar.')); } finally { setGuardando(false); }
           }} />
         </>
       )}

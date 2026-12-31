@@ -25,9 +25,20 @@ test('deja afuera lo que no es firmada, lo que no es de tu plan y lo que ya est�
     f('C', null, 'firmada', '2026-12-14', 1),
     f('D', 'd', null, '2026-12-14', 1),
     f('E', 'e', 'firmada', '2026-12-14', 1),
-    f('E', 'e', 'firmada', '2026-12-20', 2),
-  ], (x) => x.materia === 'E' && x.llamado === 1, 3, AHORA);
-  assert.deepEqual(r.map((a) => [a.materia, a.fechas.length]), [['E', 1]]);
+    f('F', 'f', 'firmada', '2026-12-20', 2),
+  ], (x) => x.materia === 'E', 3, AHORA);
+  assert.deepEqual(r.map((a) => [a.materia, a.fechas.length]), [['F', 1]]);
+});
+
+test('con un llamado elegido no insiste con los otros, hasta que ese pasa', () => {
+  const lista = [f('E', 'e', 'firmada', '2026-12-14', 1), f('E', 'e', 'firmada', '2026-12-20', 2)];
+  const primero = (x: { llamado: number }) => x.llamado === 1;
+  assert.equal(avisosDeFinales(lista, primero, 3, AHORA).length, 0);
+  // También si eligió el segundo y el primero sigue libre.
+  assert.equal(avisosDeFinales(lista, (x) => x.llamado === 2, 3, AHORA).length, 0);
+  // Pasó el que eligió y la materia sigue firmada: queda el segundo llamado.
+  const despues = new Date(Date.UTC(2026, 11, 15, 9 + 3, 0));
+  assert.deepEqual(avisosDeFinales(lista, primero, 3, despues).map((a) => a.fechas.map((x) => x.llamado)), [[2]]);
 });
 
 test('a lo sumo tres materias', () => {
@@ -67,4 +78,37 @@ test('no avisa de una materia en la que ya no le quedan llamados (tiene que recu
     f('Rinde', 'x', 'firmada', '2026-12-15', 1),
   ], () => false, 3, AHORA);
   assert.deepEqual(r.map((a) => a.materia), ['Rinde']);
+});
+
+test('un final de tu agenda al que le cambiaron la fecha se avisa siempre, aunque haya otro llamado agendado', () => {
+  const era = { fecha: '2026-12-14', hora: '08:00' };
+  const lista = [
+    { ...f('E', 'e', 'firmada', '2026-12-12', 1), cambio: era },
+    f('E', 'e', 'firmada', '2026-12-20', 2),
+    f('E', 'e', 'firmada', '2026-12-27', 3),
+    ...['a', 'b', 'c', 'd'].map((m) => f(m, m, 'firmada', '2026-12-10', 1)),
+  ];
+  // Tiene el 2.º en la agenda. Va primero y trae solo el llamado que cambió; el 3.º no se ofrece.
+  const r = avisosDeFinales(lista, (x) => x.materia === 'E' && x.llamado === 2, 3, AHORA);
+  assert.deepEqual(r.map((a) => [a.materia, a.cambio, a.fechas.map((x) => x.llamado)]), [['E', true, [1]], ['a', false, [1]], ['b', false, [1]]]);
+  // Con el único que tenía también.
+  assert.deepEqual(avisosDeFinales(lista, () => false, 3, AHORA)[0].fechas.map((x) => x.llamado), [1]);
+  // Haber ocultado antes ese llamado con esa misma fecha no tapa el cambio; ocultar el cambio, sí.
+  const antes = new Set(clavesDeAviso({ materiaId: 'e', fechas: [f('E', 'e', 'firmada', '2026-12-12', 1)] }));
+  assert.equal(avisosDeFinales(lista, () => false, 3, AHORA, antes)[0].cambio, true);
+  assert.equal(avisosDeFinales(lista, () => false, 3, AHORA, new Set(clavesDeAviso(r[0]))).some((a) => a.cambio), false);
+});
+
+test('los cambios van todos, aunque pasen el tope, y también si todavía la cursa', () => {
+  const cambio = { fecha: '2026-12-13', hora: null };
+  const lista = ['a', 'b', 'c', 'd'].map((m) => ({ ...f(m, m, m === 'd' ? 'cursando' : 'firmada', '2026-12-14', 1), cambio }));
+  assert.equal(avisosDeFinales([...lista, f('x', 'x', 'firmada', '2026-12-10', 1)], () => false, 3, AHORA).length, 4);
+  assert.equal(avisosDeFinales([{ ...lista[0], estado: 'aprobada' }], () => false, 3, AHORA).length, 0);
+});
+
+test('un final sin hora vale hasta la noche: no ofrece el llamado siguiente antes de rendir', () => {
+  const mediodia = new Date(Date.UTC(2026, 11, 14, 12 + 3, 0));
+  const lista = [f('A', 'a', 'firmada', '2026-12-14', 1), f('A', 'a', 'firmada', '2026-12-20', 2)];
+  assert.equal(avisosDeFinales(lista, (x) => x.llamado === 1, 3, mediodia).length, 0);
+  assert.equal(avisosDeFinales(lista, (x) => x.llamado === 1, 3, new Date(Date.UTC(2026, 11, 15, 3, 0))).length, 1);
 });

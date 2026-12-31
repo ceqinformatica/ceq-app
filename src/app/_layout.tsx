@@ -1,6 +1,6 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, useFonts } from '@expo-google-fonts/inter';
 import * as Notifications from 'expo-notifications';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
@@ -12,12 +12,15 @@ import { EntradaPortal, InicioVisible } from '../components/EntradaPortal';
 import { Bloqueo } from '../components/Bloqueo';
 import { SalidaBloqueo } from '../components/SalidaBloqueo';
 import { Recorrido } from '../components/Recorrido';
-import { animacionDePantallas, useReducido } from '../components/movimiento';
+import { movimientoReducido } from '../components/movimiento';
+import { FrenaToques } from '../components/Transformacion';
+import { animacionDePantalla } from '../lib/transformacion';
 import { BotonCurie } from '../components/BotonCurie';
 import { Arranque, ArranqueActivo } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
-import { configurarNotificaciones, registrarEsteCelular, rutaDeNotificacion } from '../lib/notificaciones';
+import { configurarNotificaciones, registrarEsteCelular, carreraDeNotificacion, rutaDeNotificacion } from '../lib/notificaciones';
+import { useAbrirNotificacion } from '../components/abrir-notificacion';
 import { fondos } from '../tema';
 import { useAjustesReglamento } from '../datos/reglamento';
 import { RecorridoProvider } from '../context/RecorridoProvider';
@@ -37,7 +40,11 @@ configurarNotificaciones();
  * Registra el celular para recibir notificaciones cuando hay sesión y
  * carrera, y abre la pantalla de la notificación que se tocó.
  */
-function useNotificaciones(uid: string | null, lista: boolean) {
+function useNotificaciones(uid: string | null, lista: boolean, abrirRuta: (ruta: string, carreraId: string | null) => unknown) {
+  const abrirRutaRef = useRef(abrirRuta);
+  useEffect(() => {
+    abrirRutaRef.current = abrirRuta;
+  }, [abrirRuta]);
   const registrado = useRef<string | null>(null);
   const [reintento, setReintento] = useState(0);
   useEffect(() => {
@@ -81,7 +88,7 @@ function useNotificaciones(uid: string | null, lista: boolean) {
     if (!lista || Platform.OS === 'web') return;
     const abrir = (r: Notifications.NotificationResponse | null) => {
       const ruta = rutaDeNotificacion(r);
-      if (ruta) router.push(ruta as never);
+      if (ruta) void abrirRutaRef.current(ruta, carreraDeNotificacion(r));
       // Para no volver a abrirla en el próximo arranque.
       if (r) Notifications.clearLastNotificationResponse();
     };
@@ -94,7 +101,6 @@ function useNotificaciones(uid: string | null, lista: boolean) {
 
 function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   const { fijarSoloClaro } = useTema();
-  const reducido = useReducido();
   const versionPrevia = useVersionPrevia();
   const { cargando, sesion, perfil, perfilPendiente, errorPerfil, bloqueado, recargarPerfil } = useSesion();
   // Acceso (sin sesión) y bloqueo van siempre en claro, como la maqueta. Antes de dibujar, para que no parpadee.
@@ -107,9 +113,12 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     const t = setTimeout(() => setArranqueVisto(true), DURACION_ARRANQUE);
     return () => clearTimeout(t);
   }, []);
+  // El CEQ vetó la cuenta: solo ve el motivo y la apelación (la base le corta todo lo demás). Un admin nunca está vetado.
+  const vetada = perfil?.vetado === true && perfil.rol !== 'admin';
   // Recién con las pantallas montadas (después del arranque) se puede abrir la de una notificación.
-  useAjustesReglamento(sesion?.user.id ?? null);
-  useNotificaciones(sesion?.user.id ?? null, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id));
+  useAjustesReglamento(vetada ? null : (sesion?.user.id ?? null));
+  const { abrir: abrirRuta, dialogo: dialogoNotificacion } = useAbrirNotificacion();
+  useNotificaciones(sesion?.user.id ?? null, recursosListos && !cargando && arranqueVisto && !bloqueado && Boolean(perfil?.plan_id) && !vetada, abrirRuta);
 
   // Sin sesión el Stack se monta debajo del arranque: si después aparece una sesión mientras el arranque sigue
   // (por ejemplo al canjear el enlace de restablecer contraseña), no se desmonta, para no perder la ruta.
@@ -150,6 +159,17 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       setRevelando(true);
     }
   }, [cargando, recursosListos, sesion, bloqueado, errorPerfil, perfilPendiente]);
+
+  // Al terminar de elegir la carrera por primera vez, a Inicio se entra igual que desde el acceso.
+  const eligiendo = Boolean(sesion && !bloqueado && perfil && !perfilPendiente && !perfil.plan_id);
+  const eligio = useRef(false);
+  useLayoutEffect(() => {
+    if (eligio.current && !eligiendo && sesion && !bloqueado && perfil?.plan_id) {
+      setInicioVisible(false);
+      setRevelando(true);
+    }
+    eligio.current = eligiendo;
+  }, [eligiendo, sesion, bloqueado, perfil?.plan_id]);
 
   // Una notificación o enlace puede abrir otra ruta sin montar Inicio.
   useEffect(() => {
@@ -199,28 +219,35 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       </View>
     );
   }
-  const conCarrera = Boolean(perfil?.plan_id) && !soloEditorWeb;
+  const conCarrera = Boolean(perfil?.plan_id) && !soloEditorWeb && !vetada;
   const esAdmin = perfil?.rol === 'admin' && (conCarrera || soloEditorWeb);
   // Adónde ir cuando la pantalla abierta queda prohibida (p. ej. al iniciar
   // sesión). Sin esto, expo-router elige la primera pantalla libre, que podía
   // ser auth/pin, y quedaba en blanco.
-  const inicio = !sesion ? '/login' : soloEditorWeb ? '/admin/editor' : conCarrera ? '/' : '/onboarding';
+  const inicio = !sesion ? '/login' : vetada && !soloEditorWeb ? '/vetada' : soloEditorWeb ? '/admin/editor' : conCarrera ? '/' : '/onboarding';
   return (
     <ArranqueActivo.Provider value={!arranqueVisto}>
     <InicioVisible.Provider value={revelando ? mostrarInicio : undefined}>
-    <Stack key={versionPrevia} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantallas(reducido) }}>
+    {dialogoNotificacion}
+    <Stack key={versionPrevia} screenOptions={({ route }) => ({ headerShown: false, contentStyle: { backgroundColor: fondos.fondo }, animation: animacionDePantalla(route.name, movimientoReducido()) })}>
       <Stack.Protected guard={!sesion} redirectTo={inicio}>
         <Stack.Screen name="login" />
       </Stack.Protected>
-      <Stack.Protected guard={Boolean(sesion) && !conCarrera && !soloEditorWeb} redirectTo={inicio}>
+      <Stack.Protected guard={Boolean(sesion) && vetada && !soloEditorWeb} redirectTo={inicio}>
+        <Stack.Screen name="vetada" options={{ animation: 'none' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={Boolean(sesion) && !conCarrera && !soloEditorWeb && !vetada} redirectTo={inicio}>
         <Stack.Screen name="onboarding" options={{ animation: 'none' }} />
       </Stack.Protected>
       <Stack.Protected guard={Boolean(sesion) && conCarrera} redirectTo={inicio}>
-        <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+        {/* Las primeras aparecen de una; si se llega a las pestañas desde otra pantalla (irA), como cualquier otra. */}
+        <Stack.Screen name="(tabs)" options={({ route, navigation }) => ({ animation: navigation.getState().routes[0]?.key === route.key ? 'none' : animacionDePantalla('pestanas', movimientoReducido()) })} />
         <Stack.Screen name="perfil" />
         <Stack.Screen name="cambiar-plan" />
+        <Stack.Screen name="agregar-carrera" />
         <Stack.Screen name="pin" />
         <Stack.Screen name="materia/[id]" />
+        <Stack.Screen name="apuntes/[id]" />
         <Stack.Screen name="firma/[id]" />
         <Stack.Screen name="extracto" />
         <Stack.Screen name="estadisticas" />
@@ -232,6 +259,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
         <Stack.Screen name="aviso/[id]" />
         <Stack.Screen name="tramites" />
         <Stack.Screen name="contactos" />
+        <Stack.Screen name="tutorias" />
         <Stack.Screen name="asistente" />
         <Stack.Screen name="calendario" />
         <Stack.Screen name="tramite/[id]" />
@@ -251,6 +279,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       {/* Enlace del correo "¿Olvidaste tu contraseña?" (con o sin sesión) y Cambiar contraseña. */}
       <Stack.Screen name="auth/restablecer" />
     </Stack>
+    <FrenaToques />
     </InicioVisible.Provider>
     {/* Ventanitas de bienvenida: la primera vez que la cuenta entra (o al pedirlo desde el perfil). */}
     {conCarrera && <Recorrido />}

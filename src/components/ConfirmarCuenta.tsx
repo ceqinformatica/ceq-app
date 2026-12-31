@@ -10,6 +10,7 @@ import { correoValido, metodosDeCuenta, mismoCorreo } from '../lib/recuperacion'
 import { colores, crearEstilos, espacio, fondos, fuentes } from '../tema';
 import { Boton, Campo, Mensaje, s } from './ui';
 import { CORREO_CONTACTO } from '../lib/legal';
+import { useCuenta } from './useCuenta';
 
 /**
  * "Olvidé mi PIN": la persona confirma que es la dueña de la cuenta (con la
@@ -21,6 +22,7 @@ import { CORREO_CONTACTO } from '../lib/legal';
  * podría tocarlas. El enlace del correo solo sirve en este mismo celular.
  */
 export function ConfirmarCuenta({ onConfirmado, onCancelar }: { onConfirmado: () => void; onCancelar: () => void }) {
+  const miCuenta = useCuenta();
   const { sesion } = useSesion();
   const metodos = MODO_DEMO ? { clave: true, correo: demo.correo } : metodosDeCuenta(sesion?.user);
   const [huella, setHuella] = useState<string | null>(null);
@@ -218,7 +220,7 @@ export function ConfirmarCuenta({ onConfirmado, onCancelar }: { onConfirmado: ()
 
       <Boton texto="Volver al PIN" variante="fantasma" onPress={onCancelar} deshabilitado={cargando != null && cargando !== 'enlace'} estilo={{ marginTop: espacio.s }} />
       <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.m }]}>¿Tampoco podés entrar a tu cuenta?</Text>
-      <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={async () => setError(await salir())} />
+      <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={async () => setError(await salir(miCuenta))} />
     </View>
   );
 }

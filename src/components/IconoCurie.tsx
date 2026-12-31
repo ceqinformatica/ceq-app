@@ -42,7 +42,7 @@ export function IconoCurie({ tamano = 26 }: { tamano?: number }) {
   );
 }
 
-/** reposo: pulso leve del núcleo · esperando: giro de los segmentos · respuesta: iluminación sucesiva (una vez). */
+/** reposo: pulso leve del núcleo; esperando: giro de los segmentos; respuesta: iluminación sucesiva (una vez). */
 export type EstadoCurie = 'reposo' | 'esperando' | 'respuesta';
 
 const nativo = Platform.OS !== 'web';

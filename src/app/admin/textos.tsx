@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -8,12 +7,15 @@ import { textoError } from '../../lib/errores';
 import { avisoCarnet, glosario, hayAvisoCarnetPropio, hayGlosarioPropio, terminosQueFaltan, validarAvisoCarnet, hayTextoDePaso, fijarTextos, pasosRecorrido, recorridoPropioGuardado, validarPaso, validarTermino, type TerminoGlosario, type TextoPaso } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 type Edicion = { tipo: 'carnet'; texto: string } | { tipo: 'termino'; indice: number | null; t: TerminoGlosario } | { tipo: 'paso'; id: string; t: TextoPaso };
 
 export default function TextosAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error: errorCarga, recargar } = usarDatos(async () => {
     const filas = await cargarTextosAdmin();
@@ -32,7 +34,7 @@ export default function TextosAdmin() {
     setGuardando(true);
     setError(null);
     try {
-      await guardarTextoApp('glosario', lista ? [...lista] : null);
+      await guardarTextoApp(miCuenta, 'glosario', lista ? [...lista] : null);
       setEdicion(null);
       recargar();
     } catch (e) {
@@ -50,7 +52,7 @@ export default function TextosAdmin() {
       const nuevo = { ...actual };
       if (t) nuevo[id] = t;
       else delete nuevo[id];
-      await guardarTextoApp('recorrido', Object.keys(nuevo).length ? nuevo : null);
+      await guardarTextoApp(miCuenta, 'recorrido', Object.keys(nuevo).length ? nuevo : null);
       setEdicion(null);
       recargar();
     } catch (e) {
@@ -64,7 +66,7 @@ export default function TextosAdmin() {
     setGuardando(true);
     setError(null);
     try {
-      await guardarTextoApp('carnet', texto == null ? null : { aviso: texto });
+      await guardarTextoApp(miCuenta, 'carnet', texto == null ? null : { aviso: texto });
       setEdicion(null);
       recargar();
     } catch (e) {

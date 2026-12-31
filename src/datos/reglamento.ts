@@ -9,10 +9,11 @@ import { ajustes, deFila, fijarAjustes, type AjustesReglamento } from '../lib/aj
 import { camposQueCambiaron, valoresDeReglamento, type CambioAdmin } from '../lib/historial';
 import { fijarTextos } from '../lib/textos-app';
 import { lanzar } from '../lib/errores';
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { ReglamentoAjustesDb, TextoAppDb } from '../lib/tipos-db';
-import { guardarCache, leerCache } from './cache';
+import { guardarCache, leerCache, sellar } from './cache';
 import { esperar, MODO_DEMO } from './demo';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 const CLAVE = 'reglamento-ajustes';
 const CLAVE_TEXTOS = 'textos-app';
@@ -20,11 +21,12 @@ const CLAVE_TEXTOS = 'textos-app';
 /** Lee de Supabase (y guarda). Si falla, queda lo que ya había (guardado o el del reglamento). */
 export async function actualizarAjustes(): Promise<AjustesReglamento> {
   if (MODO_DEMO) return ajustes();
+  const sello = sellar();
   try {
     const { data, error } = await supabase.from('reglamento_ajustes').select('*').eq('id', true).maybeSingle();
     lanzar(error);
     if (data) {
-      guardarCache(CLAVE, data);
+      guardarCache(CLAVE, data, sello);
       deFila(data as ReglamentoAjustesDb);
     }
   } catch {
@@ -34,7 +36,7 @@ export async function actualizarAjustes(): Promise<AjustesReglamento> {
     const { data, error } = await supabase.from('textos_app').select('clave, valor');
     lanzar(error);
     if (data) {
-      guardarCache(CLAVE_TEXTOS, data);
+      guardarCache(CLAVE_TEXTOS, data, sello);
       fijarTextos(data);
     }
   } catch {
@@ -76,13 +78,13 @@ export async function cargarAjustesAdmin(): Promise<AjustesReglamento> {
   return data ? deFila(data as ReglamentoAjustesDb) : fijarAjustes(null);
 }
 
-export async function guardarAjustesAdmin(a: AjustesReglamento): Promise<void> {
+export async function guardarAjustesAdmin(miCuenta: Cuenta, a: AjustesReglamento): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
     fijarAjustes(a);
     return;
   }
-  const { error } = await supabase.from('reglamento_ajustes').upsert({
+  const { error } = await conCuenta(miCuenta).from('reglamento_ajustes').upsert({
     id: true, recuperacion_desde: a.recuperacionDesde, recuperacion_minimo: a.recuperacionMinimo, pg_minimo_recuperado: a.pgMinimoRecuperado,
     final_minimo: a.finalMinimo, peso_firma: a.pesoFirma, peso_final: a.pesoFinal,
     nota_2_desde: a.notaDos, nota_3_desde: a.notaTres, nota_4_desde: a.notaCuatro, nota_5_desde: a.notaCinco,
@@ -107,7 +109,7 @@ export async function cargarTextosAdmin(): Promise<{ clave: string; valor: unkno
 }
 
 /** Guarda un texto (valor null = volver al original de la app) y lo aplica ya en este celular. */
-export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'recorrido_pasos' | 'carnet' | 'contactos' | 'ajustes', valor: unknown | null): Promise<void> {
+export async function guardarTextoApp(miCuenta: Cuenta, clave: 'glosario' | 'recorrido' | 'recorrido_pasos' | 'carnet' | 'contactos' | 'ajustes', valor: unknown | null): Promise<void> {
   if (MODO_DEMO) {
     await esperar(120);
     if (valor == null) textosDemo.delete(clave);
@@ -116,8 +118,8 @@ export async function guardarTextoApp(clave: 'glosario' | 'recorrido' | 'recorri
     return;
   }
   const { data: escritas, error } = valor == null
-    ? await supabase.from('textos_app').delete().eq('clave', clave).select('clave')
-    : await supabase.from('textos_app').upsert({ clave, valor: valor as never }).select('clave');
+    ? await conCuenta(miCuenta).from('textos_app').delete().eq('clave', clave).select('clave')
+    : await conCuenta(miCuenta).from('textos_app').upsert({ clave, valor: valor as never }).select('clave');
   lanzar(error);
   // La seguridad de la base puede filtrar la escritura sin dar error (por ejemplo, el recorrido solo lo cambia el admin original).
   if (valor != null && !escritas?.length) throw new Error('No se pudo guardar: tu cuenta no tiene permiso para cambiar esto.');
@@ -153,19 +155,19 @@ export async function cargarHistorial(limite = 100): Promise<(CambioAdmin & { au
 }
 
 /** Vuelve a poner lo que había antes de un cambio (solo se llama con el último de su clave). Queda en el historial. */
-export async function deshacerCambio(c: CambioAdmin): Promise<void> {
+export async function deshacerCambio(miCuenta: Cuenta, c: CambioAdmin): Promise<void> {
   // Por si otro admin guardó mientras tanto: volver atrás pisaría su cambio.
   const { data: nuevos, error: errorNuevos } = await supabase.from('cambios_admin').select('id').eq('tabla', c.tabla).eq('clave', c.clave).gt('id', c.id).limit(1);
   lanzar(errorNuevos);
   if (nuevos?.length) throw new Error('Hubo un cambio más nuevo mientras mirabas. Volvé a abrir el historial.');
   if (c.tabla === 'textos_app') {
-    await guardarTextoApp(c.clave as Parameters<typeof guardarTextoApp>[0], c.antes ?? null);
+    await guardarTextoApp(miCuenta, c.clave as Parameters<typeof guardarTextoApp>[1], c.antes ?? null);
     return;
   }
   const valores = valoresDeReglamento(c.antes, camposQueCambiaron(c.antes, c.despues));
   if (!valores) throw new Error('No hay valores anteriores para volver.');
   // UPDATE y no upsert: el upsert completa lo que falta con valores por defecto y choca con la escala guardada.
-  const { data, error } = await supabase.from('reglamento_ajustes').update(valores as never).eq('id', true).select('id');
+  const { data, error } = await conCuenta(miCuenta).from('reglamento_ajustes').update(valores as never).eq('id', true).select('id');
   lanzar(error);
   if (!data?.length) throw new Error('No se pudo volver atrás: no se encontró el reglamento.');
   await actualizarAjustes();

@@ -1,5 +1,4 @@
 import { funcionActiva } from '../lib/ajustes-app';
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Campo, Cargando, Chip, EstadoVacio, Fila, Mensaje, Pantalla, Seccion, Tarjeta } from '../components/ui';
@@ -8,8 +7,10 @@ import { usarDatos } from '../datos/usarDatos';
 import { agruparPorCategoria, filtrarTramites } from '../lib/tramites';
 import { espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { abrirPantalla, volverA, irA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 export default function Tramites() {
   useTema();
@@ -40,12 +41,13 @@ export default function Tramites() {
         </ScrollView>
       )}
 
+      <Cambia clave={categoria}>
       {cargando && !datos ? (
         <Cargando />
       ) : !datos?.length ? (
         <EstadoVacio icono="document-text-outline" titulo={error ? 'No pudimos cargar los trámites' : 'Todavía no hay trámites cargados'} texto={error ?? undefined} />
       ) : !grupos.length ? (
-        <EstadoVacio icono="search-outline" titulo="No encontramos ese trámite" texto={funcionActiva('sugerencias') ? 'Probá con otra palabra o mandanos tu consulta al CEQ.' : 'Probá con otra palabra.'} accion={funcionActiva('sugerencias') ? { texto: 'Ir a Sugerencias', onPress: () => router.navigate({ pathname: '/ceq', params: { sugerir: '1' } }) } : undefined} />
+        <EstadoVacio icono="search-outline" titulo="No encontramos ese trámite" texto={funcionActiva('sugerencias') ? 'Probá con otra palabra o mandanos tu consulta al CEQ.' : 'Probá con otra palabra.'} accion={funcionActiva('sugerencias') ? { texto: 'Ir a Sugerencias', onPress: () => irA({ pathname: '/ceq', params: { sugerir: '1' } }, 'navigate') } : undefined} />
       ) : (
         grupos.map((g) => (
           <View key={`${categoria ?? 'todos'}|${g.categoria}`}>
@@ -57,7 +59,7 @@ export default function Tramites() {
                   icono="document-text-outline"
                   titulo={t.nombre}
                   detalle={t.descripcion ?? undefined}
-                  onPress={() => router.push(`/tramite/${t.id}`)}
+                  onPress={() => abrirPantalla(`/tramite/${t.id}`)}
                   ultima={i === g.tramites.length - 1}
                 />
               ))}
@@ -65,6 +67,7 @@ export default function Tramites() {
           </View>
         ))
       )}
+      </Cambia>
 
       <Mensaje
         tipo="info"

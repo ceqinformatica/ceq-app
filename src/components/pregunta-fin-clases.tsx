@@ -4,6 +4,7 @@ import { Boton, Hoja, s } from './ui';
 import { contarClasesDe, quitarMateriaDelHorario } from '../datos/agenda';
 import { espacio } from '../tema';
 import { textoError } from '../lib/errores';
+import { useCuenta } from './useCuenta';
 
 /** Cuántas clases de la materia hay en la agenda (0 si no se pudo saber). */
 export const clasesEnAgendaDe = (materiaId: string) => contarClasesDe(materiaId).catch(() => 0);
@@ -21,11 +22,12 @@ export function PreguntaFinClases({ materiaId, nombre, clases, onCerrar, onQuita
   onQuitada?: () => void;
   onError?: (texto: string) => void;
 }) {
+  const miCuenta = useCuenta();
   const [quitando, setQuitando] = useState(false);
   const quitar = async () => {
     setQuitando(true);
     try {
-      await quitarMateriaDelHorario(materiaId);
+      await quitarMateriaDelHorario(miCuenta, materiaId);
       onCerrar();
       onQuitada?.();
     } catch (e) {

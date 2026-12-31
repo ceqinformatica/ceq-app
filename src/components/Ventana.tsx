@@ -4,20 +4,22 @@
  * `VentanasDelCeq` decide cuál mostrar y cuándo.
  */
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, usePathname } from 'expo-router';
+import { usePathname } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRecorrido } from '../context/RecorridoProvider';
 import { useSesion } from '../context/SesionProvider';
+import { cargarMisCarreras } from '../datos/mis-carreras';
 import { cargarVentanasParaMi, guardarVistas, leerVistas } from '../datos/ventanas';
 import type { VentanaDb } from '../lib/tipos-db';
 import { cierraTocandoAfuera, coloresVentana, elegirVentana, esColorTema, marcarVista, type Vistas } from '../lib/ventanas';
 import { useTema } from '../context/TemaProvider';
-import { useEntradaFlotante } from './movimiento';
+import { estirarVentana, useEntradaFlotante } from './movimiento';
 import { espacio, fuentes, radio, sombras } from '../tema';
 import type { NombreIcono } from './ui';
+import { abrirPantalla } from './Transformacion';
 
 type Dibujo = Pick<VentanaDb, 'titulo' | 'cuerpo' | 'imagen_url' | 'icono' | 'boton_texto' | 'boton_destino' | 'color' | 'forma' | 'alineacion' | 'cerrable'>;
 
@@ -86,7 +88,7 @@ export function TarjetaVentana({ v, onBoton, onCerrar, anchoMaximo = 420, oscuro
 export function abrirDestino(destino: string | null) {
   if (!destino) return;
   if (destino.startsWith('https://')) WebBrowser.openBrowserAsync(destino).catch(() => {});
-  else router.push(destino as never);
+  else abrirPantalla(destino as never);
 }
 
 /** Muestra (sobre todas las pestañas) la ventana que toque, una a la vez. */
@@ -100,6 +102,8 @@ export function VentanasDelCeq() {
   const enInicio = ruta === '/' || ruta === '/index';
   const [lista, setLista] = useState<VentanaDb[]>([]);
   const [vistas, setVistas] = useState<Vistas | null>(null);
+  // Las carreras de la persona (a la vista y de su lista); si no se pueden leer, solo la del perfil.
+  const [carreras, setCarreras] = useState<string[]>([]);
   const [actual, setActual] = useState<VentanaDb | null>(null);
   const [cerrando, setCerrando] = useState(false);
   const luego = useRef<(() => void) | null>(null);
@@ -110,26 +114,58 @@ export function VentanasDelCeq() {
   const { width, height } = useWindowDimensions();
   const { montado, progreso } = useEntradaFlotante(Boolean(actual) && !recorrido && !cerrando);
 
+  // Las carreras de la persona: primero la del perfil...
+  useEffect(() => {
+    setCarreras(perfil?.carrera_id ? [perfil.carrera_id] : []);
+  }, [uid, perfil?.carrera_id]);
+
+  // ...y después, sumadas las de su lista. Al volver a una pantalla se lee de nuevo (por si agregó o quitó una).
+  // Si la lectura falla (sin conexión, o la migración sin aplicar) queda lo que ya había.
+  useEffect(() => {
+    if (!uid || !perfil) return;
+    let activo = true;
+    cargarMisCarreras(perfil).then(
+      (r) => {
+        if (!activo) return;
+        const nueva = [...new Set([...(perfil.carrera_id ? [perfil.carrera_id] : []), ...r.lista.map((c) => c.carreraId)])].sort();
+        setCarreras((ant) => (ant.slice().sort().join('|') === nueva.join('|') ? ant : nueva));
+      },
+      () => undefined,
+    );
+    return () => {
+      activo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, perfil?.carrera_id, perfil?.plan_id, ruta]);
+
+  // Lo que ya vio esta cuenta se lee una vez por cuenta.
   useEffect(() => {
     if (!uid) return;
     let activo = true;
-    Promise.all([cargarVentanasParaMi().catch(() => [] as VentanaDb[]), leerVistas(uid)]).then(([l, v]) => {
-      if (!activo) return;
-      setLista(l);
-      setVistas(v);
-    });
+    leerVistas(uid).then((v) => activo && setVistas(v), () => undefined);
     return () => {
       activo = false;
     };
   }, [uid]);
 
+  // Las ventanas se piden de nuevo al sumar una carrera. Si falla, se conservan las que ya estaban.
+  useEffect(() => {
+    if (!uid) return;
+    let activo = true;
+    cargarVentanasParaMi().then((l) => activo && setLista(l), () => undefined);
+    return () => {
+      activo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid, carreras.join('|')]);
+
   useEffect(() => {
     if (actual || recorrido || !vistas || !lista.length) return;
     // Un momento después de llegar a la pantalla (y después de que el
     // recorrido de bienvenida decida si se abre), para no tapar nada.
-    const t = setTimeout(() => setActual(elegirVentana(lista, vistas, new Date(), enEstaSesion.current, enInicio, perfil?.carrera_id)), 1500);
+    const t = setTimeout(() => setActual(elegirVentana(lista, vistas, new Date(), enEstaSesion.current, enInicio, carreras)), 1500);
     return () => clearTimeout(t);
-  }, [lista, vistas, enInicio, actual, recorrido, perfil?.carrera_id]);
+  }, [lista, vistas, enInicio, actual, recorrido, carreras]);
 
   useLayoutEffect(() => {
     if (actual && montado) aparecio.current = Date.now();
@@ -165,12 +201,12 @@ export function VentanasDelCeq() {
   const abajo = v.forma === 'abajo';
   const c = coloresVentana(v.color, oscuro);
   const opacidad = progreso.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
-  // Al centro: crece un poco y sube. Desde abajo: sube desde el borde. Pantalla completa: se funde.
+  // Al centro: se estira a lo ancho mientras sube. Desde abajo: sube desde el borde. Pantalla completa: se funde.
   const movimiento = abajo
-    ? [{ translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [height, 0] }) }]
+    ? [{ translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [height, 0], extrapolate: 'clamp' }) }]
     : pantalla
-      ? [{ scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1] }) }]
-      : [{ translateY: progreso.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }, { scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1] }) }];
+      ? [{ scale: progreso.interpolate({ inputRange: [0, 1], outputRange: [1.04, 1], extrapolate: 'clamp' }) }]
+      : estirarVentana(progreso);
   return (
     <Modal
       visible

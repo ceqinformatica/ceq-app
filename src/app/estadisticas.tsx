@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, Text, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
 import { nombreNivel } from '../components/academico';
@@ -14,8 +13,11 @@ import { esSeminario } from '../lib/progreso';
 import { calcularEstadisticas, optativasDeMas, textoFaltanOptativas } from '../lib/estadisticas';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { useCuenta } from '../components/useCuenta';
+import { abrirPantalla, volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
+const volver = () => volverA('/carrera');
 
 const UNIDAD: Record<string, string> = { creditos: 'créditos', horas: 'horas' };
 /** Promedio siempre con dos decimales: "4,00". */
@@ -31,6 +33,7 @@ const colorNota = (n: number | null) => (n == null ? colores.textoTenue : n >= 4
 const fondoNota = (n: number | null) => (n == null ? fondos.gris : n >= 4 ? fondos.verde : n >= 3 ? fondos.azul : n >= 2 ? fondos.amarillo : fondos.rojo);
 
 export default function Estadisticas() {
+  const miCuenta = useCuenta();
   useTema();
   const { perfil } = useSesion();
   const planId = perfil?.plan_id ?? '';
@@ -118,6 +121,7 @@ export default function Estadisticas() {
         </Tarjeta>
         <Tarjeta variante="marino" estilo={est.celda}>
           <Text style={[s.etiqueta, { color: colores.blanco }]}>Promedio general</Text>
+          <Cambia clave={verConAplazos} justo>
           <Text style={est.promedio} accessibilityLabel={`Promedio general ${!hayAplazos ? '' : verConAplazos ? 'con aplazos ' : 'sin aplazos '}${prom2(general)}`}>{prom2(general)}</Text>
           <Text style={[s.filaDetalle, { color: colores.blanco }]}>
             {general == null
@@ -125,8 +129,9 @@ export default function Estadisticas() {
               : [
                   !hayAplazos ? 'Sin aplazos' : verConAplazos ? `Incluye ${e.aplazos} ${e.aplazos === 1 ? 'aplazo' : 'aplazos'}` : 'No cuenta los aplazos',
                   ponderado != null ? `${prom2(ponderado)} ponderado por ${unidad}` : null,
-                ].filter(Boolean).join(' · ')}
+                ].filter(Boolean).join('\n')}
           </Text>
+          </Cambia>
           {e.aplazos > 0 && (
             <View style={{ marginTop: espacio.m }}>
               <Segmentado
@@ -195,7 +200,7 @@ export default function Estadisticas() {
                       setBorrando(true);
                       setErrorAplazos(null);
                       try {
-                        await borrarResultadoFinal(f.materia_id, f);
+                        await borrarResultadoFinal(miCuenta, f.materia_id, f);
                         setABorrar(null);
                         await cargarLista();
                         recargar();
@@ -216,7 +221,7 @@ export default function Estadisticas() {
         <View style={{ height: espacio.l }} />
       </Hoja>
 
-      <Boton texto="Ver cuántos finales me quedan por materia" variante="secundario" icono="school-outline" onPress={() => router.push('/finales-restantes')} estilo={{ marginTop: espacio.m }} />
+      <Boton texto="Ver cuántos finales me quedan por materia" variante="secundario" icono="school-outline" onPress={() => abrirPantalla('/finales-restantes')} estilo={{ marginTop: espacio.m }} />
 
       <Seccion>Cuánto te falta</Seccion>
       <Tarjeta variante="celeste">
@@ -309,7 +314,7 @@ export default function Estadisticas() {
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <Text style={[s.filaTitulo, { color: colores.marino }]}>{nombreNivel(n.nivel)}</Text>
               <Text style={s.filaDetalle}>
-                {n.aprobadas}/{n.total} aprobadas{(verConAplazos ? n.promedioConAplazos : n.promedio) != null ? ' · promedio ' : ''}
+                {n.aprobadas}/{n.total} aprobadas{(verConAplazos ? n.promedioConAplazos : n.promedio) != null ? ', promedio ' : ''}
                 {(verConAplazos ? n.promedioConAplazos : n.promedio) != null && <Text style={{ fontFamily: fuentes.semibold, color: colorNota(verConAplazos ? n.promedioConAplazos : n.promedio) }}>{prom2(verConAplazos ? n.promedioConAplazos : n.promedio)}</Text>}
               </Text>
             </View>
@@ -322,7 +327,7 @@ export default function Estadisticas() {
               <Text style={[s.filaTitulo, { color: colores.marino }]}>Optativas</Text>
               <Text style={s.filaDetalle}>
                 {e.optativas.total > 0 ? `${e.optativas.aprobadas}/${e.optativas.total} aprobadas` : 'Sin mínimo en tu plan'}
-                {optProm != null ? ' · promedio ' : ''}
+                {optProm != null ? ', promedio ' : ''}
                 {optProm != null && <Text style={{ fontFamily: fuentes.semibold, color: colorNota(optProm) }}>{prom2(optProm)}</Text>}
               </Text>
             </View>

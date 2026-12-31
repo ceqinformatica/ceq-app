@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, Text, View } from 'react-native';
@@ -13,8 +12,10 @@ import { textoError } from '../../lib/errores';
 import { aRevisar, marcasLocalesParaSubir, MATERIAS_A_REVISAR, ordenarParaRevisar, textoRevisada, textoValidada, type MarcaRevision, type MateriaARevisar } from '../../lib/revision-materias';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 /** Donde quedaban las marcas cuando eran solo de este celular: se suben una vez y se borra. */
 const CLAVE = 'ceq.revision2018.v1';
 
@@ -22,6 +23,7 @@ interface Item { materiaId: string; planId: string; carrera: string; nombre: str
 
 /** Materias del plan 2018 con laboratorio dudoso (auditoría 4/12): se abren, se corrigen y se marcan como revisadas. */
 export default function RevisionMaterias() {
+  const miCuenta = useCuenta();
   useTema();
   const { sesion } = useSesion();
   const yo = sesion?.user.id ?? null;
@@ -68,14 +70,14 @@ export default function RevisionMaterias() {
       try { locales = JSON.parse(v); } catch { /* sin marcas legibles */ }
       const ids = marcasLocalesParaSubir(locales, new Set(datos.revisiones.keys()), new Set(datos.items.map((i) => i.materiaId)));
       if (ids.length) {
-        await marcarRevisadas(ids);
+        await marcarRevisadas(miCuenta, ids);
         setDatos((d) => (d ? { ...d, revisiones: new Map([...d.revisiones, ...ids.filter((id) => !d.revisiones.has(id)).map((id): [string, MarcaRevision] => [id, { materiaId: id, porId: yo, porNombre: null, en: new Date().toISOString() }])]) } : d));
       }
       await AsyncStorage.removeItem(CLAVE);
     }).catch(() => {
       // Si no se pudo subir, queda guardado y se reintenta la próxima vez que se abra.
     });
-  }, [datos, yo, setDatos]);
+  }, [datos, yo, setDatos, miCuenta]);
 
   const alternar = useCallback(async (id: string) => {
     if (!datos || datos.errorRevisiones || enCaminoRef.current.has(id)) return;
@@ -87,8 +89,8 @@ export default function RevisionMaterias() {
     setEnCamino(new Set(enCaminoRef.current));
     ponerMarca(id, antes ? null : { materiaId: id, porId: yo, porNombre: null, en: new Date().toISOString() });
     try {
-      if (antes) await desmarcarRevisada(id);
-      else await marcarRevisadas([id]);
+      if (antes) await desmarcarRevisada(miCuenta, id);
+      else await marcarRevisadas(miCuenta, [id]);
     } catch (e) {
       ponerMarca(id, antes);
       setErrorMarca(textoError(e, antes ? 'No se pudo desmarcar.' : 'No se pudo marcar.'));
@@ -96,7 +98,7 @@ export default function RevisionMaterias() {
       enCaminoRef.current.delete(id);
       setEnCamino(new Set(enCaminoRef.current));
     }
-  }, [datos, yo, ponerMarca]);
+  }, [datos, yo, ponerMarca, miCuenta]);
 
   // "Confirmada con la Secretaría" va aparte de "Revisada": la marca solo dice que un admin ya la miró.
   const cambiarValidada = useCallback(async (id: string) => {
@@ -107,7 +109,7 @@ export default function RevisionMaterias() {
     setEnCamino(new Set(enCaminoRef.current));
     ponerMarca(id, { ...antes, validada: antes.validada ? null : { porId: yo, porNombre: null, en: new Date().toISOString() } });
     try {
-      await validarSecretaria(id, !antes.validada);
+      await validarSecretaria(miCuenta, id, !antes.validada);
     } catch (e) {
       ponerMarca(id, antes);
       setErrorMarca(textoError(e, 'No se pudo anotar la confirmación.'));
@@ -115,7 +117,7 @@ export default function RevisionMaterias() {
       enCaminoRef.current.delete(id);
       setEnCamino(new Set(enCaminoRef.current));
     }
-  }, [datos, yo, ponerMarca]);
+  }, [datos, yo, ponerMarca, miCuenta]);
   // Poner o quitar la confirmación la ven todos los admins: se pregunta antes.
   const alternarValidada = (i: Item) => {
     const ya = Boolean(datos?.revisiones.get(i.materiaId)?.validada);
@@ -175,7 +177,7 @@ export default function RevisionMaterias() {
                       <Ionicons name={hechas.has(i.materiaId) ? 'checkbox' : 'square-outline'} size={26} color={hechas.has(i.materiaId) ? colores.verde : colores.textoSuave} />
                     </Pressable>
                   }
-                  onPress={() => router.push(`/admin/materia?id=${i.materiaId}&plan=${i.planId}`)}
+                  onPress={() => abrirPantalla(`/admin/materia?id=${i.materiaId}&plan=${i.planId}`)}
                   ultima={k === arr.length - 1 && !(datos?.conValidacion && hechas.has(i.materiaId))}
                 />
                 {datos?.conValidacion && hechas.has(i.materiaId) ? (

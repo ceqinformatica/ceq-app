@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Chip, EstadoVacio, Insignia, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../components/ui';
@@ -8,8 +7,10 @@ import { usarDatos } from '../datos/usarDatos';
 import { agruparHomologaciones, carrerasConDatos, etiquetaNivel, nombreCarrera, soloTipo, tituloGrupo, TIPOS_HOMOLOGACION, type TipoHomologacion } from '../lib/homologaciones';
 import { colores, espacio, fondos } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { abrirPantalla, volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 export default function Homologaciones() {
   useTema();
@@ -40,6 +41,7 @@ export default function Homologaciones() {
         estilo={{ marginBottom: espacio.m }}
       />
 
+      <Cambia clave={`${tipo}|${carrera ?? ''}`}>
       <Tarjeta variante="celeste" estilo={{ marginBottom: espacio.l }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.s }}>
           <Ionicons name={info.icono} size={20} color={colores.marino} />
@@ -48,9 +50,9 @@ export default function Homologaciones() {
         <Text style={s.filaDetalle}>{info.quees}</Text>
         <Text style={[s.filaDetalle, { marginTop: espacio.s }]}>{info.comoSeResuelve}</Text>
         <View style={{ marginTop: espacio.m, gap: espacio.s }}>
-          <Boton texto={`Cómo se pide la ${info.titulo.toLowerCase()}`} icono="document-text-outline" variante="secundario" compacto onPress={() => router.push(`/tramite/clave:${info.tramite}`)} />
+          <Boton texto={`Cómo se pide la ${info.titulo.toLowerCase()}`} icono="document-text-outline" variante="secundario" compacto onPress={() => abrirPantalla(`/tramite/clave:${info.tramite}`)} />
           {tipo === 'homologacion' && (
-            <Boton texto="Calcular qué me reconocen si me cambio de plan" variante="suave" icono="calculator-outline" compacto onPress={() => router.push('/cambio-plan')} />
+            <Boton texto="Calcular qué me reconocen si me cambio de plan" variante="suave" icono="calculator-outline" compacto onPress={() => abrirPantalla('/cambio-plan')} />
           )}
         </View>
       </Tarjeta>
@@ -121,6 +123,7 @@ export default function Homologaciones() {
         />
       )}
       <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{`Fuente de esta definición: ${info.fuente}.`}</Text>
+      </Cambia>
       <View style={{ height: espacio.xl }} />
     </Pantalla>
   );

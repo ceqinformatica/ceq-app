@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Boton, Campo, Cargando, Chip, EstadoVacio, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
@@ -9,8 +8,10 @@ import { buscarEnTabla, calcularCambioPlan, paresDisponibles } from '../lib/camb
 import { carrerasConDatos, nombreCarrera, soloHomologaciones } from '../lib/homologaciones';
 import { colores, espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/homologaciones'));
+const volver = () => volverA('/homologaciones');
 
 export default function CambioDePlan() {
   useTema();
@@ -91,6 +92,7 @@ export default function CambioDePlan() {
               {pares.map((p) => <Chip key={`${p.origen}>${p.destino}`} texto={`Plan ${p.origen} a ${p.destino}`} elegido={par?.origen === p.origen && par?.destino === p.destino} onPress={() => setParElegido(`${p.origen}>${p.destino}`)} />)}
             </ScrollView>
           )}
+          <Cambia clave={`${carrera ?? ''}|${par?.origen ?? ''}|${par?.destino ?? ''}`}>
           {carrera && !hay2026 && (
             <Mensaje tipo="info" texto="Del plan 2018 al 2026 todavía no hay una equivalencia oficial publicada para esta carrera, así que no se puede calcular. Consultá en Secretaría Académica." />
           )}
@@ -160,7 +162,7 @@ export default function CambioDePlan() {
                     <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
                       {resultado.habilitadas.map((m, i) => (
                         <View key={m.id} style={{ paddingVertical: espacio.m, borderBottomWidth: i === resultado.habilitadas.length - 1 ? 0 : 1, borderBottomColor: colores.linea }}>
-                          <Text style={s.filaDetalle}>{`Nivel ${m.semestre}${m.optativa ? ' · Optativa' : ''}`}</Text>
+                          <Text style={s.filaDetalle}>{`Nivel ${m.semestre}${m.optativa ? ' - Optativa' : ''}`}</Text>
                           <Text style={[s.filaTitulo, { color: colores.marino }]}>{m.nombre}</Text>
                         </View>
                       ))}
@@ -191,6 +193,7 @@ export default function CambioDePlan() {
               )}
             </>
           )}
+          </Cambia>
         </>
       )}
       <View style={{ height: espacio.xl }} />

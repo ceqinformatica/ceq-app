@@ -52,7 +52,7 @@ export function diasEntre(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 }
 
-const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+export const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 const partes = (iso: string) => {
@@ -109,6 +109,12 @@ export interface MesCalendario {
   eventos: EventoCalendario[];
 }
 
+/** "Diciembre 2026" a partir de "2026-12". */
+export function tituloMes(clave: string): string {
+  const { a, m } = partes(`${clave}-01`);
+  return `${MESES[m - 1].charAt(0).toUpperCase()}${MESES[m - 1].slice(1)} ${a}`;
+}
+
 /** Agrupa por el mes en que empieza cada actividad, en orden. */
 export function porMes(eventos: EventoCalendario[]): MesCalendario[] {
   const grupos = new Map<string, EventoCalendario[]>();
@@ -116,10 +122,7 @@ export function porMes(eventos: EventoCalendario[]): MesCalendario[] {
     const k = e.desde.slice(0, 7);
     grupos.set(k, [...(grupos.get(k) ?? []), e]);
   }
-  return [...grupos.entries()].map(([k, ev]) => {
-    const { a, m } = partes(`${k}-01`);
-    return { clave: k, titulo: `${MESES[m - 1].charAt(0).toUpperCase()}${MESES[m - 1].slice(1)} ${a}`, eventos: ev };
-  });
+  return [...grupos.entries()].map(([k, ev]) => ({ clave: k, titulo: tituloMes(k), eventos: ev }));
 }
 
 /** Feriados y asuetos: los días en que no hay clases. Valen para todas las carreras (el calendario no distingue carrera). */
@@ -172,6 +175,12 @@ export function textoSemanaLibre(eventos: readonly EventoCalendario[], dias: rea
 export function filtrar(eventos: EventoCalendario[], hoy: string, categoria: CategoriaCalendario | null, verPasadas: boolean): EventoCalendario[] {
   return eventos.filter((e) => (categoria == null || e.categoria === categoria) && (verPasadas || momento(e, hoy) !== 'pasado'));
 }
+
+/**
+ * Qué va en "Hasta" al editar una fecha: vacío si es de un solo día. Con el mismo día escrito, al
+ * mover solo "Desde" un feriado quedaba de varios días.
+ */
+export const hastaParaEditar = (e: Pick<EventoCalendario, 'desde' | 'hasta'>): string => (e.hasta === e.desde ? '' : e.hasta);
 
 /** Revisa una fila antes de guardarla. Devuelve el problema o null. */
 export function problemaEvento(e: { titulo: string; desde: string; hasta: string }): string | null {

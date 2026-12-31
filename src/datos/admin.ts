@@ -3,12 +3,14 @@
  * cuenta no es admin, Supabase rechaza las escrituras aunque alguien
  * llegue a estas pantallas.
  */
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { ContenidoAviso } from '../lib/aviso-formato';
 import type { AvisoDb, Carrera, EncuestaDb, EstudianteRegistrado, InvitacionAdmin, MiInvitacionAdmin, NotificacionDb, PendientesPanel, ResumenAdmin, SugerenciaDb } from '../lib/tipos-db';
 import { normalizarCorreo } from '../lib/invitaciones-admin';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import { avisoSinPunto } from '../lib/separadores';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 export async function cargarResumen(): Promise<ResumenAdmin> {
   if (MODO_DEMO) {
@@ -58,7 +60,7 @@ export async function cargarAvisosAdmin(): Promise<AvisoDb[]> {
   }
   const { data, error } = await supabase.from('avisos').select('*').order('publicar_en', { ascending: false }).limit(100);
   lanzar(error);
-  return data ?? [];
+  return (data ?? []).map(avisoSinPunto);
 }
 
 export interface AvisoNuevo {
@@ -81,7 +83,7 @@ function errorFormato(error: { message: string } | null) {
   return error;
 }
 
-export async function guardarAviso(id: string | null, aviso: AvisoNuevo): Promise<string> {
+export async function guardarAviso(miCuenta: Cuenta, id: string | null, aviso: AvisoNuevo): Promise<string> {
   if (MODO_DEMO) {
     await esperar(300);
     if (id) {
@@ -93,27 +95,27 @@ export async function guardarAviso(id: string | null, aviso: AvisoNuevo): Promis
     return nuevo.id;
   }
   if (id) {
-    const { data, error } = await supabase.from('avisos').update(aviso).eq('id', id).select('id');
+    const { data, error } = await conCuenta(miCuenta).from('avisos').update(aviso).eq('id', id).select('id');
     lanzar(errorFormato(error));
     // Si otro admin lo borró, la base no da error pero no cambia nada: no se hace como si se hubiera guardado.
     if (!data?.length) throw new Error('Este aviso ya no existe: otro administrador lo borró. Volvé a la lista.');
-    void liberarFotosSinUso();
+    void liberarFotosSinUso(miCuenta);
     return id;
   }
-  const { data, error } = await supabase.from('avisos').insert(aviso).select('id').single();
+  const { data, error } = await conCuenta(miCuenta).from('avisos').insert(aviso).select('id').single();
   lanzar(errorFormato(error));
-  void liberarFotosSinUso();
+  void liberarFotosSinUso(miCuenta);
   return data!.id;
 }
 
-export async function borrarAviso(id: string) {
+export async function borrarAviso(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.avisos = db.avisos.filter((a) => a.id !== id);
     return;
   }
-  const { error } = await supabase.from('avisos').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('avisos').delete().eq('id', id);
   lanzar(error);
-  void liberarFotosSinUso();
+  void liberarFotosSinUso(miCuenta);
 }
 
 /**
@@ -122,12 +124,12 @@ export async function borrarAviso(id: string) {
  * programado u oculto) y llevan 7 días o más sin uso (así no se toca una foto que otro admin está por guardar).
  * Es una limpieza de segundo plano: si falla, no molesta a quien guarda.
  */
-export async function liberarFotosSinUso(): Promise<number> {
+export async function liberarFotosSinUso(miCuenta: Cuenta): Promise<number> {
   if (MODO_DEMO) return 0;
   try {
     const { data, error } = await supabase.rpc('fotos_aviso_sin_uso');
     if (error || !data?.length) return 0;
-    const { error: e2 } = await supabase.storage.from('avisos').remove(data as string[]);
+    const { error: e2 } = await conCuenta(miCuenta).storage.from('avisos').remove(data as string[]);
     return e2 ? 0 : data.length;
   } catch {
     return 0;
@@ -155,14 +157,14 @@ export async function cargarNotificaciones(): Promise<NotificacionDb[]> {
 }
 
 /** Saca del panel el historial (ids = una por una; sin ids = todo lo que ya salió). No afecta lo que ya llegó a los celulares. */
-export async function borrarHistorialNotificaciones(ids?: string[]): Promise<number> {
+export async function borrarHistorialNotificaciones(miCuenta: Cuenta, ids?: string[]): Promise<number> {
   if (MODO_DEMO) {
     await esperar(200);
     const antes = db.notificaciones.length;
     db.notificaciones = db.notificaciones.filter((n) => n.estado === 'pendiente' || (ids && !ids.includes(n.id)));
     return antes - db.notificaciones.length;
   }
-  const { data, error } = await supabase.rpc('borrar_historial_notificaciones', { p_ids: ids ?? null });
+  const { data, error } = await conCuenta(miCuenta).rpc('borrar_historial_notificaciones', { p_ids: ids ?? null });
   if (error) {
     if (error.code === 'PGRST202' || /Could not find the function/i.test(error.message)) throw new Error('Falta activar esta función en la base de datos. Avisale a quien administra la app.');
     lanzar(error);
@@ -170,7 +172,7 @@ export async function borrarHistorialNotificaciones(ids?: string[]): Promise<num
   return data ?? 0;
 }
 
-export async function programarNotificacion(n: { titulo: string; cuerpo: string; programada_para: string; carrera_id: string | null; ruta: string | null }) {
+export async function programarNotificacion(miCuenta: Cuenta, n: { titulo: string; cuerpo: string; programada_para: string; carrera_id: string | null; ruta: string | null }) {
   if (MODO_DEMO) {
     await esperar(300);
     db.notificaciones.unshift({
@@ -179,16 +181,16 @@ export async function programarNotificacion(n: { titulo: string; cuerpo: string;
     });
     return;
   }
-  const { error } = await supabase.from('notificaciones').insert({ tipo: 'mensaje', ...n });
+  const { error } = await conCuenta(miCuenta).from('notificaciones').insert({ tipo: 'mensaje', ...n });
   lanzar(error);
 }
 
-export async function cancelarNotificacion(id: string) {
+export async function cancelarNotificacion(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.notificaciones = db.notificaciones.map((n) => (n.id === id ? { ...n, estado: 'cancelada' } : n));
     return;
   }
-  const { error } = await supabase.from('notificaciones').update({ estado: 'cancelada' }).eq('id', id).eq('estado', 'pendiente');
+  const { error } = await conCuenta(miCuenta).from('notificaciones').update({ estado: 'cancelada' }).eq('id', id).eq('estado', 'pendiente');
   lanzar(error);
 }
 
@@ -224,7 +226,7 @@ export async function cargarEncuestasAdmin(): Promise<EncuestaAdmin[]> {
   });
 }
 
-export async function crearEncuesta(pregunta: string, opciones: string[], cierraEn: string | null, resultadosPublicos = true) {
+export async function crearEncuesta(miCuenta: Cuenta, pregunta: string, opciones: string[], cierraEn: string | null, resultadosPublicos = true) {
   if (MODO_DEMO) {
     await esperar(300);
     const id = idDemo();
@@ -232,41 +234,41 @@ export async function crearEncuesta(pregunta: string, opciones: string[], cierra
     opciones.forEach((texto, orden) => db.opciones.push({ id: idDemo(), encuesta_id: id, texto, orden }));
     return;
   }
-  const { data, error } = await supabase.from('encuestas').insert({ pregunta, cierra_en: cierraEn, resultados_publicos: resultadosPublicos }).select('id').single();
+  const { data, error } = await conCuenta(miCuenta).from('encuestas').insert({ pregunta, cierra_en: cierraEn, resultados_publicos: resultadosPublicos }).select('id').single();
   lanzar(error);
-  const { error: e2 } = await supabase.from('opciones_encuesta').insert(opciones.map((texto, orden) => ({ encuesta_id: data!.id, texto, orden })));
+  const { error: e2 } = await conCuenta(miCuenta).from('opciones_encuesta').insert(opciones.map((texto, orden) => ({ encuesta_id: data!.id, texto, orden })));
   if (e2) {
     // Sin opciones la encuesta no sirve: se deshace.
-    await supabase.from('encuestas').delete().eq('id', data!.id);
+    await conCuenta(miCuenta).from('encuestas').delete().eq('id', data!.id);
     lanzar(e2);
   }
 }
 
-export async function cambiarEncuesta(id: string, abierta: boolean) {
+export async function cambiarEncuesta(miCuenta: Cuenta, id: string, abierta: boolean) {
   if (MODO_DEMO) {
     db.encuestas = db.encuestas.map((e) => (e.id === id ? { ...e, abierta } : e));
     return;
   }
-  const { error } = await supabase.from('encuestas').update({ abierta }).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('encuestas').update({ abierta }).eq('id', id);
   lanzar(error);
 }
 
 /** Cambia si quien vota ve los porcentajes o si son solo para la administración. */
-export async function cambiarVisibilidadEncuesta(id: string, resultadosPublicos: boolean) {
+export async function cambiarVisibilidadEncuesta(miCuenta: Cuenta, id: string, resultadosPublicos: boolean) {
   if (MODO_DEMO) {
     db.encuestas = db.encuestas.map((e) => (e.id === id ? { ...e, resultados_publicos: resultadosPublicos } : e));
     return;
   }
-  const { error } = await supabase.from('encuestas').update({ resultados_publicos: resultadosPublicos }).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('encuestas').update({ resultados_publicos: resultadosPublicos }).eq('id', id);
   lanzar(error);
 }
 
-export async function borrarEncuesta(id: string) {
+export async function borrarEncuesta(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.encuestas = db.encuestas.filter((e) => e.id !== id);
     return;
   }
-  const { error } = await supabase.from('encuestas').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('encuestas').delete().eq('id', id);
   lanzar(error);
 }
 
@@ -282,12 +284,12 @@ export async function cargarSugerenciasAdmin(): Promise<SugerenciaDb[]> {
   return data ?? [];
 }
 
-export async function responderSugerencia(id: string, estado: SugerenciaDb['estado'], respuesta: string | null) {
+export async function responderSugerencia(miCuenta: Cuenta, id: string, estado: SugerenciaDb['estado'], respuesta: string | null) {
   if (MODO_DEMO) {
     db.sugerencias = db.sugerencias.map((s) => (s.id === id ? { ...s, estado, respuesta } : s));
     return;
   }
-  const { error } = await supabase.from('sugerencias').update({ estado, respuesta }).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('sugerencias').update({ estado, respuesta }).eq('id', id);
   lanzar(error);
 }
 
@@ -330,12 +332,12 @@ export async function cargarAdminsOriginales(): Promise<{ soyOriginal: boolean; 
 
 /** Da o quita el rol de administración o de validación de carnets. Solo admin; no sirve para el rol propio, y
  * quitarle el rol a otro admin solo lo puede un admin original. */
-export async function cambiarRol(usuarioId: string, rol: 'estudiante' | 'validador' | 'admin'): Promise<void> {
+export async function cambiarRol(miCuenta: Cuenta, usuarioId: string, rol: 'estudiante' | 'validador' | 'admin'): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
     return; // En la demo no se guarda: no hay base.
   }
-  const { error } = await supabase.rpc('cambiar_rol', { p_usuario: usuarioId, p_rol: rol });
+  const { error } = await conCuenta(miCuenta).rpc('cambiar_rol', { p_usuario: usuarioId, p_rol: rol });
   lanzar(error);
 }
 
@@ -358,7 +360,7 @@ export async function cargarInvitacionesAdmin(): Promise<InvitacionAdmin[]> {
 }
 
 /** Invita a un correo a ser admin: le llega un correo con el link y, si ya tiene cuenta, una notificación. */
-export async function invitarAdmin(correo: string): Promise<void> {
+export async function invitarAdmin(miCuenta: Cuenta, correo: string): Promise<void> {
   const email = normalizarCorreo(correo);
   if (MODO_DEMO) {
     await esperar(200);
@@ -373,29 +375,29 @@ export async function invitarAdmin(correo: string): Promise<void> {
     });
     return;
   }
-  const { error } = await supabase.rpc('invitar_admin', { p_email: email });
+  const { error } = await conCuenta(miCuenta).rpc('invitar_admin', { p_email: email });
   lanzar(error);
 }
 
-export async function reenviarInvitacionAdmin(id: string): Promise<void> {
+export async function reenviarInvitacionAdmin(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
     const i = invitacionesDemo.find((x) => x.id === id);
     if (i) Object.assign(i, { estado: 'pendiente', envios: i.envios + 1, ultimo_envio: new Date().toISOString(), vence_en: new Date(Date.now() + 7 * 86400000).toISOString() });
     return;
   }
-  const { error } = await supabase.rpc('reenviar_invitacion_admin', { p_id: id });
+  const { error } = await conCuenta(miCuenta).rpc('reenviar_invitacion_admin', { p_id: id });
   lanzar(error);
 }
 
-export async function revocarInvitacionAdmin(id: string): Promise<void> {
+export async function revocarInvitacionAdmin(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
     const i = invitacionesDemo.find((x) => x.id === id);
     if (i) Object.assign(i, { estado: 'revocada', respondida_en: new Date().toISOString() });
     return;
   }
-  const { error } = await supabase.rpc('revocar_invitacion_admin', { p_id: id });
+  const { error } = await conCuenta(miCuenta).rpc('revocar_invitacion_admin', { p_id: id });
   lanzar(error);
 }
 
@@ -415,11 +417,11 @@ export async function buscarMiInvitacionAdmin(): Promise<MiInvitacionAdmin | nul
   return ((data as MiInvitacionAdmin[] | null) ?? [])[0] ?? null;
 }
 
-export async function responderInvitacionAdmin(id: string, acepta: boolean): Promise<void> {
+export async function responderInvitacionAdmin(miCuenta: Cuenta, id: string, acepta: boolean): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
     return;
   }
-  const { error } = await supabase.rpc('responder_invitacion_admin', { p_id: id, p_acepta: acepta });
+  const { error } = await conCuenta(miCuenta).rpc('responder_invitacion_admin', { p_id: id, p_acepta: acepta });
   lanzar(error);
 }

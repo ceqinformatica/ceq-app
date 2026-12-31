@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, BotonFlotante, Cargando, EstadoVacio, Insignia, Mensaje, Pantalla, s, Tarjeta } from '../../components/ui';
@@ -9,8 +8,9 @@ import { usarDatos } from '../../datos/usarDatos';
 import { describirCuando } from '../../lib/programacion';
 import type { Carrera } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 /** Horarios de finales cargados: publicados y borradores. */
 export default function HorariosFinalesAdmin() {
@@ -37,14 +37,14 @@ export default function HorariosFinalesAdmin() {
             icono="document-text-outline"
             titulo={error ? 'No pudimos cargar los horarios' : 'Todavía no hay horarios cargados'}
             texto={error ?? 'Cuando salga el anteproyecto de finales, subí el PDF de cada carrera.'}
-            accion={{ texto: 'Subir PDF', onPress: () => router.push('/admin/horario-finales') }}
+            accion={{ texto: 'Subir PDF', onPress: () => abrirPantalla('/admin/horario-finales') }}
           />
         ) : (
           datos.map((h) => (
-            <Tarjeta key={h.id} onPress={() => router.push(`/admin/horario-finales?id=${h.id}`)} etiqueta={`Abrir ${h.titulo}`}>
+            <Tarjeta key={h.id} onPress={() => abrirPantalla(`/admin/horario-finales?id=${h.id}`)} etiqueta={`Abrir ${h.titulo}`}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.s }}>
                 {h.publicado ? (
-                  <Insignia texto={`Publicado · ${describirCuando(h.publicado_en ?? h.updated_at)}`} icono="eye-outline" />
+                  <Insignia texto={`Publicado - ${describirCuando(h.publicado_en ?? h.updated_at)}`} icono="eye-outline" />
                 ) : (
                   <Insignia texto="Borrador: no lo ven los estudiantes" color={colores.gris} fondo={fondos.grisFondo} icono="create-outline" />
                 )}
@@ -57,7 +57,7 @@ export default function HorariosFinalesAdmin() {
         )}
         <View style={{ height: 72 }} />
       </Pantalla>
-      <BotonFlotante icono="cloud-upload-outline" etiqueta="Subir PDF" onPress={() => router.push('/admin/horario-finales')} />
+      <BotonFlotante icono="cloud-upload-outline" etiqueta="Subir PDF" onPress={() => abrirPantalla('/admin/horario-finales')} />
     </View>
   );
 }

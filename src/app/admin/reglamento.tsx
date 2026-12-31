@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Mensaje, Pantalla, s, Seccion } from '../../components/ui';
@@ -7,10 +6,13 @@ import { AJUSTES_POR_DEFECTO, formularioDeAjustes, validarAjustes, type Formular
 import { textoError } from '../../lib/errores';
 import { espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 export default function ReglamentoAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const [f, setF] = useState<FormularioAjustes | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -34,7 +36,7 @@ export default function ReglamentoAdmin() {
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      await guardarAjustesAdmin(r.ajustes);
+      await guardarAjustesAdmin(miCuenta, r.ajustes);
       setOk(true);
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -51,10 +53,10 @@ export default function ReglamentoAdmin() {
       </Text>
       <Seccion>Recuperatorio (Art. 46)</Seccion>
       {campo('recuperacionDesde', 'Teoría desde', 'Con la teoría entre este valor y el mínimo se puede rendir el recuperatorio.')}
-      {campo('recuperacionMinimo', 'Nota mínima del recuperatorio', 'Con esta nota o más reemplaza al parcial más bajo.')}
+      {campo('recuperacionMinimo', 'Porcentaje mínimo del recuperatorio', 'Con ese porcentaje o más reemplaza al parcial más bajo.')}
       {campo('pgMinimoRecuperado', 'PG mínimo tras recuperar', 'Después del recuperatorio alcanza con un promedio general de este valor.')}
       <Seccion>Final (Art. 57)</Seccion>
-      {campo('finalMinimo', 'Nota mínima del final', 'Con menos el final es aplazo.')}
+      {campo('finalMinimo', 'Porcentaje mínimo del final', 'Con menos el final es aplazo.')}
       {campo('pesoFirma', 'Peso de la firma', 'Calificación = peso de la firma × PG + peso del final × final.')}
       {campo('pesoFinal', 'Peso del final', 'Los dos pesos tienen que sumar 100.')}
       <Seccion>Escala de notas (Art. 58)</Seccion>

@@ -26,3 +26,28 @@ export function saleSinSesion(url: string, autorizacion: string | null | undefin
   if (!haySesion || !/\/(?:rest|storage|functions)\/v1\//.test(url)) return false;
   return !autorizacion || autorizacion === `Bearer ${clavePublica}`;
 }
+
+/** ¿Es un pedido a la base? (Con `esEscritura` en falso, uno que solo lee.) */
+export const esLecturaDeDatos = (url: string) => /\/rest\/v1\//.test(url);
+
+/** De quién es la sesión con la que sale el pedido (el `sub` del token). null si no se puede leer. */
+export function cuentaDelToken(autorizacion: string | null | undefined): string | null {
+  try {
+    const datos = (autorizacion ?? '').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { sub } = JSON.parse(atob(datos)) as { sub?: unknown };
+    return typeof sub === 'string' ? sub : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * La barrera de los guardados: por qué este no puede salir, o null si puede. `empezo`: la cuenta con la que
+ * empezó (null: nadie la puso). Se mira también el token, que es con lo que decide el servidor.
+ */
+export function motivoParaNoGuardar(empezo: string | null, abierta: string | null, autorizacion: string | null | undefined): string | null {
+  if (!empezo) return 'Este guardado no dice de qué cuenta es: usá conCuenta.';
+  const delToken = cuentaDelToken(autorizacion);
+  if (empezo !== abierta || (delToken !== null && delToken !== empezo)) return 'Se cambió de cuenta antes de terminar de guardar.';
+  return null;
+}

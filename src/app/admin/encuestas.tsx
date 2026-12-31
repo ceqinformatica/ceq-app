@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { CampoFechaHora, hoy } from '../../components/fecha';
@@ -10,8 +9,10 @@ import { describirCuando, leerFechaHora } from '../../lib/programacion';
 import { colores, espacio, fondos, fuentes } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 export default function EncuestasAdmin() {
   useTema();
@@ -48,6 +49,7 @@ export default function EncuestasAdmin() {
 }
 
 function Encuesta({ e, onCambio }: { e: EncuestaAdmin; onCambio: () => void }) {
+  const miCuenta = useCuenta();
   const [ocupado, setOcupado] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +85,7 @@ function Encuesta({ e, onCambio }: { e: EncuestaAdmin; onCambio: () => void }) {
           </View>
           <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino, marginBottom: espacio.m }]}>{e.pregunta}</Text>
         </View>
-        <BotonIcono icono={confirmar ? 'trash' : 'trash-outline'} etiqueta={confirmar ? 'Confirmar borrar encuesta' : 'Borrar encuesta'} tamano={18} onPress={() => (confirmar ? hacer(() => borrarEncuesta(e.id)) : setConfirmar(true))} />
+        <BotonIcono icono={confirmar ? 'trash' : 'trash-outline'} etiqueta={confirmar ? 'Confirmar borrar encuesta' : 'Borrar encuesta'} tamano={18} onPress={() => (confirmar ? hacer(() => borrarEncuesta(miCuenta, e.id)) : setConfirmar(true))} />
       </View>
       {e.opciones.map((o) => {
         const porc = e.total ? Math.round((o.votos / e.total) * 100) : 0;
@@ -91,7 +93,7 @@ function Encuesta({ e, onCambio }: { e: EncuestaAdmin; onCambio: () => void }) {
           <View key={o.id} style={{ marginBottom: espacio.m }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 2, gap: espacio.s }}>
               <Text style={[s.cuerpo, { flex: 1 }]}>{o.texto}</Text>
-              <Text style={[s.cuerpo, { fontFamily: fuentes.semibold, color: colores.marino }]}>{o.votos} · {porc} %</Text>
+              <Text style={[s.cuerpo, { fontFamily: fuentes.semibold, color: colores.marino }]}>{o.votos} ({porc} %)</Text>
             </View>
             <BarraProgreso valor={porc} fondo={fondos.lineaSuave} />
           </View>
@@ -108,7 +110,7 @@ function Encuesta({ e, onCambio }: { e: EncuestaAdmin; onCambio: () => void }) {
           variante="secundario"
           compacto
           icono={e.abierta ? 'lock-closed-outline' : 'lock-open-outline'}
-          onPress={() => hacer(() => cambiarEncuesta(e.id, !e.abierta))}
+          onPress={() => hacer(() => cambiarEncuesta(miCuenta, e.id, !e.abierta))}
           cargando={ocupado}
         />
         <Boton
@@ -116,7 +118,7 @@ function Encuesta({ e, onCambio }: { e: EncuestaAdmin; onCambio: () => void }) {
           variante="fantasma"
           compacto
           icono={e.resultados_publicos === false ? 'eye-outline' : 'eye-off-outline'}
-          onPress={() => hacer(() => cambiarVisibilidadEncuesta(e.id, e.resultados_publicos === false))}
+          onPress={() => hacer(() => cambiarVisibilidadEncuesta(miCuenta, e.id, e.resultados_publicos === false))}
           deshabilitado={ocupado}
         />
       </View>
@@ -125,6 +127,7 @@ function Encuesta({ e, onCambio }: { e: EncuestaAdmin; onCambio: () => void }) {
 }
 
 function Formulario({ visible, onCerrar, onListo }: { visible: boolean; onCerrar: () => void; onListo: (t: string) => void }) {
+  const miCuenta = useCuenta();
   const [pregunta, setPregunta] = useState('');
   const [opciones, setOpciones] = useState(['', '']);
   const [cierreFecha, setCierreFecha] = useState('');
@@ -148,9 +151,9 @@ function Formulario({ visible, onCerrar, onListo }: { visible: boolean; onCerrar
     }
     setGuardando(true);
     try {
-      await crearEncuesta(p, ops, cierra, visibilidad === 'visibles');
+      await crearEncuesta(miCuenta, p, ops, cierra, visibilidad === 'visibles');
       if (notificar) {
-        await programarNotificacion({ titulo: 'Nueva encuesta del CEQ', cuerpo: p.slice(0, 180), programada_para: new Date().toISOString(), carrera_id: null, ruta: '/ceq' });
+        await programarNotificacion(miCuenta, { titulo: 'Nueva encuesta del CEQ', cuerpo: p.slice(0, 180), programada_para: new Date().toISOString(), carrera_id: null, ruta: '/ceq' });
       }
       setPregunta('');
       setOpciones(['', '']);

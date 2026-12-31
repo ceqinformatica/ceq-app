@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { partirEnlaces } from '../../lib/enlaces';
 import { leerContenido } from '../../lib/aviso-formato';
@@ -6,16 +6,22 @@ import { AvisoContenido } from '../../components/AvisoContenido';
 import { Image, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Cargando, EstadoVacio, Pantalla, s } from '../../components/ui';
 import { cargarAviso, haceCuanto } from '../../datos/ceq';
+import { deLaListaYa } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
+import type { AvisoDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos, fuentes, radio, texto } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/avisos'));
+const volver = () => volverA('/avisos');
 
 export default function Aviso() {
   useTema();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { datos: aviso, cargando, refrescando, error, sinConexion, recargar } = usarDatos(() => cargarAviso(id ?? ''), [id], { cache: `aviso:${id}` });
+  const { datos: aviso, cargando, refrescando, error, sinConexion, recargar } = usarDatos(() => cargarAviso(id ?? ''), [id], {
+    cache: `aviso:${id}`,
+    yaLeido: () => deLaListaYa<AvisoDb>('avisos', (a) => a.id === id),
+  });
   const formato = aviso ? leerContenido(aviso.contenido) : null;
   return (
     <Pantalla>

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -9,8 +9,10 @@ import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { confirmarAccion } from '../../lib/confirmar';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/socios'));
+const volver = () => volverA('/admin/socios');
 
 const vacio = (): FormularioSocio => ({
   nombre: '', ci: '', numero_socio: '', vigente_hasta: opcionesVigencia()[0].valor, usuario_id: null, pagado_en: hoyPy(), observacion: '', activo: true,
@@ -18,6 +20,7 @@ const vacio = (): FormularioSocio => ({
 
 /** Alta o edición de un socio que ya pagó la cuota. */
 export default function EditarSocio() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -72,7 +75,7 @@ export default function EditarSocio() {
 
   const elegir = (e: EstudianteEncontrado) => {
     setF((x) => ({ ...x, usuario_id: e.id, nombre: x.nombre || e.nombre || '', ci: x.ci || e.ci || '' }));
-    setCuenta([e.nombre, e.correo].filter(Boolean).join(' · '));
+    setCuenta([e.nombre, e.correo].filter(Boolean).join(' - '));
     setBusqueda('');
     setResultados(null);
   };
@@ -83,7 +86,7 @@ export default function EditarSocio() {
     if (problema) return setError(problema);
     setGuardando(true);
     try {
-      await guardarSocio(id ?? null, f);
+      await guardarSocio(miCuenta, id ?? null, f);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -96,7 +99,7 @@ export default function EditarSocio() {
     if (!id) return;
     setError(null);
     try {
-      await renovarCodigo(id);
+      await renovarCodigo(miCuenta, id);
       setAviso('Listo: el QR anterior de este socio ya no sirve. Su app muestra el nuevo al abrir el carnet.');
     } catch (e) {
       setError(textoError(e, 'No se pudo cambiar el código.'));
@@ -148,7 +151,7 @@ export default function EditarSocio() {
                     key={e.id}
                     icono="person-outline"
                     titulo={e.nombre ?? 'Sin nombre'}
-                    detalle={[e.correo, e.ci ? `C.I. ${formatearCi(e.ci)}` : null, e.carrera].filter(Boolean).join(' · ')}
+                    detalle={[e.correo, e.ci ? `C.I. ${formatearCi(e.ci)}` : null, e.carrera].filter(Boolean).join(', ')}
                     onPress={() => elegir(e)}
                     ultima={i === resultados.length - 1}
                   />

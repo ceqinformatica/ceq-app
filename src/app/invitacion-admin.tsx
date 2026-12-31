@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, Cargando, EstadoVacio, Mensaje, Pantalla, s, Tarjeta } from '../components/ui';
@@ -11,8 +10,10 @@ import { confirmarAccion } from '../lib/confirmar';
 import { textoError } from '../lib/errores';
 import { textoVencimiento } from '../lib/invitaciones-admin';
 import { colores, espacio, fondos } from '../tema';
+import { useCuenta } from '../components/useCuenta';
+import { volverA, abrirPantalla, irA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const volver = () => volverA('/');
 
 async function cargar(yaAdmin: boolean) {
   return { inv: yaAdmin ? null : await buscarMiInvitacionAdmin(), ahora: Date.now() };
@@ -24,6 +25,7 @@ async function cargar(yaAdmin: boolean) {
  * correo (confirmado) al que se mandó la invitación.
  */
 export default function InvitacionAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { sesion, perfil, recargarPerfil } = useSesion();
   const yaAdmin = perfil?.rol === 'admin';
@@ -35,7 +37,7 @@ export default function InvitacionAdmin() {
   // Al panel recién cuando el perfil ya trae el rol nuevo: antes, la pantalla
   // del panel está cerrada para esta cuenta y volvería a Inicio.
   useEffect(() => {
-    if (aceptada && yaAdmin) router.replace('/admin');
+    if (aceptada && yaAdmin) abrirPantalla('/admin', true);
   }, [aceptada, yaAdmin]);
   const inv = datos?.inv ?? null;
 
@@ -44,7 +46,7 @@ export default function InvitacionAdmin() {
     setOcupado(acepta ? 'aceptar' : 'rechazar');
     setErrorAccion(null);
     try {
-      await responderInvitacionAdmin(inv.id, acepta);
+      await responderInvitacionAdmin(miCuenta, inv.id, acepta);
       if (acepta) {
         setAceptada(true);
         await recargarPerfil();
@@ -63,7 +65,7 @@ export default function InvitacionAdmin() {
   if (yaAdmin) {
     cuerpo = (
       <Tarjeta>
-        <EstadoVacio icono="shield-checkmark-outline" titulo="Ya sos admin" texto="Tu cuenta ya tiene acceso al panel del CEQ." accion={{ texto: 'Ir al panel', onPress: () => router.replace('/admin') }} />
+        <EstadoVacio icono="shield-checkmark-outline" titulo="Ya sos admin" texto="Tu cuenta ya tiene acceso al panel del CEQ." accion={{ texto: 'Ir al panel', onPress: () => abrirPantalla('/admin', true) }} />
       </Tarjeta>
     );
   } else if (aceptada) {
@@ -76,7 +78,7 @@ export default function InvitacionAdmin() {
   } else if (rechazada) {
     cuerpo = (
       <Tarjeta>
-        <EstadoVacio icono="checkmark-circle-outline" titulo="Rechazaste la invitación" texto="Tu cuenta sigue igual. Si cambiás de idea, pedile a un admin que te invite de nuevo." accion={{ texto: 'Volver al inicio', onPress: () => router.replace('/') }} />
+        <EstadoVacio icono="checkmark-circle-outline" titulo="Rechazaste la invitación" texto="Tu cuenta sigue igual. Si cambiás de idea, pedile a un admin que te invite de nuevo." accion={{ texto: 'Volver al inicio', onPress: () => irA('/') }} />
       </Tarjeta>
     );
   } else if (cargando && !datos) {

@@ -1,0 +1,189 @@
+# Las mismas, con teclas vecinas, letras de menos o dadas vuelta al azar: "artículo o trámite|mal escrita|bien escrita".
+Art. 51|Que pasa si fatlo a un final?|Que pasa si falto a un final?
+Art. 51|no pude ir al final, que hagi|no pude ir al final, que hago
+Art. 51|puedo justuficar mi falta a un final|puedo justificar mi falta a un final
+Art. 51|me enferme el dia del examen finsl|me enferme el dia del examen final
+Art. 40|cuantas vecea puedo faltar a un parcial|cuantas veces puedo faltar a un parcial
+Art. 41|cuando se rihde la reguarizacion|cuando se rinde la regularizacion
+Art. 46|quienes pueden dar el recupetatorio|quienes pueden dar el recuperatorio
+Art. 46|que notq necesito en el recu|que nota necesito en el recu
+Art. 46|que paaa si falto al recuperatorio|que pasa si falto al recuperatorio
+Art. 43|que necesito pafa etner la firma|que necesito para tener la firma
+Art. 43|cuanto de asistsncia necesito|cuanto de asistencia necesito
+Art. 43|que nexesito par renfir el final|que necesito para rendir el final
+Art. (49|50)|cuajto dura la frma|cuanto dura la firma
+Art. (49|50)|cuado vejce mi firka|cuando vence mi firma
+Art. 45|que pasa si no saco la forma|que pasa si no saco la firma
+Art. 62|cuantas veces pueo renidr un funal|cuantas veces puedo rendir un final
+Art. 52|cuanos llamados hay por sejestre|cuantos llamados hay por semestre
+Art. 52|cuantas fechas de finzl hay|cuantas fechas de final hay
+Art. 58|con que nita apruebo|con que nota apruebo
+Art. (57|58)|cpmo se calcula la nota finao|como se calcula la nota final
+Art. 59|cmoo pidp revision de mi examen|como pido revision de mi examen
+Art. 59|hasts ucando puedo recamar la nkta del final|hasta cuando puedo reclamar la nota del final
+Art. 38|cuango tardam en entrevar las nitas del parcial|cuanto tardan en entregar las notas del parcial
+Art. 42|puedi uear el celular en el examen|puedo usar el celular en el examen
+Art. (42|63)|que pasa si me cpoio en un examen|que pasa si me copio en un examen
+Art. 32|que pas si llrgo tarde a clase|que pasa si llego tarde a clase
+Art. (47|48)|puedo mejodar mi promedio de parciales|puedo mejorar mi promedio de parciales
+Art. 65|puedo pedir que otro profd me tome el examen|puedo pedir que otro profe me tome el examen
+Art. 35|cuantos parciales hay por materja|cuantos parciales hay por materia
+trámites: Matriculación e insc|coml me inscribo a las matedias|como me inscribo a las materias
+trámites: Inscripción a exámenes finales|cojo me anoto para un final|como me anoto para un final
+trámites: Desmatricularte|comk me doy de baha de una mqteria|como me doy de baja de una materia
+trámites: Desmatricularte|cmoo me desmatriculo|como me desmatriculo
+trámites: Convalidación|vdngo de otra unviersidad, me reconocen las materias|vengo de otra universidad, me reconocen las materias
+trámites: Mesa examinadora|ckmo pido una meda especia|como pido una mesa especial
+trámites: Título|cmoo swco mi titlo|como saco mi titulo
+trámites: Certificado de estudios|como ipdo mi certificado de notas|como pido mi certificado de notas
+trámites: Constancia|neceskto una constancia de alumni regular|necesito una constancia de alumno regular
+trámites: Cambio de carrera|ckmo me cambio de carrsra|como me cambio de carrera
+trámites: Matriculación simult|puwdo hacer dos czrreras a la vez|puedo hacer dos carreras a la vez
+Art. 51|que pasq si no me presebto a erndir|que pasa si no me presento a rendir
+Art. 51|falte al finak, pierro la oportunidad?|falte al final, pierdo la oportunidad?
+Art. 51|sirve un certificado mesico psra el final|sirve un certificado medico para el final
+Art. 40|faltr a dos parciales, que hago|falte a dos parciales, que hago
+Art. 41|fate a un parcial, como lo recupero|falte a un parcial, como lo recupero
+Art. 46|parq que sirve el recuperatorio|para que sirve el recuperatorio
+Art. 46|tsngo 40 de promedio, pudeo recuperar|tengo 40 de promedio, puedo recuperar
+Art. 43|con cuanto firmo una materiq|con cuanto firmo una materia
+Art. 43|que pormedio necesito para firmar|que promedio necesito para firmar
+Art. 43|cuantaw fañtas puedo tener a ckase|cuantas faltas puedo tener a clase
+Art. (49|50)|hwsta cyando me sirve la firma|hasta cuando me sirve la firma
+Art. (49|50)|cuantos semestres vaoe la habilitacion|cuantos semestres vale la habilitacion
+Art. 45|no firme la mqteria, tengl que cursar de nuevp?|no firme la materia, tengo que cursar de nuevo?
+Art. 62|tejgo trs aplazos, que hago|tengo tres aplazos, que hago
+Art. 62|me bocharon ttes veves en el final|me bocharon tres veces en el final
+Art. 52|cuantas opirtunidades tengo para rendir|cuantas oportunidades tengo para rendir
+Art. 58|cuql es la escala de ntas|cual es la escala de notas
+Art. 58|con cuqnto se aprheba una materia|con cuanto se aprueba una materia
+Art. 57|cuanto vale el finak en la nota|cuanto vale el final en la nota
+Art. 59|quiero ver mi examen cotregido|quiero ver mi examen corregido
+Art. 57|cuajdo salen las notas del final|cuando salen las notas del final
+Art. 42|se puese uzar calculadora en el parcila|se puede usar calculadora en el parcial
+Art. (42|63)|me encohtraron con un macheye|me encontraron con un machete
+Art. 32|cuanto edperan al prife si llega tatde|cuanto esperan al profe si llega tarde
+Art. 31|falre a una practica, la puedo recuperar|falte a una practica, la puedo recuperar
+Art. (47|48)|quidro subir mi promedio|quiero subir mi promedio
+Art. (65|66)|el peofe me tiene bronca, puedo cambiar de meea|el profe me tiene bronca, puedo cambiar de mesa
+trámites: Matriculación e insc|hssta cuando me puedo matricular|hasta cuando me puedo matricular
+trámites: Inscripción a exámenes finales|hasta cuando me aoto al fonal|hasta cuando me anoto al final
+trámites: Desmatricularte|quiero dehar una materia|quiero dejar una materia
+trámites: Homologación|me sirbe la materia que aprobe en otrs carrera|me sirve la materia que aprobe en otra carrera
+trámites: Convalidación|queiro convalodar materias|quiero convalidar materias
+trámites: Mesa examinadora|puedo rendif en el semestre opueso|puedo rendir en el semestre opuesto
+trámites: Título|que nrcesito para recibir el diploma|que necesito para recibir el diploma
+(trámites: Exoneración|Arancel Cero|Beca)|no tengo platz para pagar la matricula|no tengo plata para pagar la matricula
+trámites: Certificado de estudios|donde pdio mi historiak de notss|donde pido mi historial de notas
+trámites: Constancia|me piden un appel que diba que esrudio aca|me piden un papel que diga que estudio aca
+trámites: Cambio de carrera|quieo pasarme a farmacia|quiero pasarme a farmacia
+trámites: Cambio de plan|como me paso al pñan nuev|como me paso al plan nuevo
+trámites: Agregar|qiuero sumar una maetria mas|quiero sumar una materia mas
+trámites: Ayudante|ocmo hago para ser ayudante|como hago para ser ayudante
+trámites: Justificar|tego que justifiacr una falta a clases|tengo que justificar una falta a clases
+Art. 51|se me pwso la fecha del fnal, que havo ahira|se me paso la fecha del final, que hago ahora
+Art. 51|que consecuenxia tuene faltzr al examrn|que consecuencia tiene faltar al examen
+Art. 51|tengo certificado meidco, me tomaj otro dia el final?|tengo certificado medico, me toman otro dia el final?
+Art. 41|no rendi el parcjal porque estaba enrerma|no rendi el parcial porque estaba enferma
+Art. 41|si no rindo un aprcial me ponen cero|si no rindo un parcial me ponen cero
+Art. 46|el recuperztorio reemplaza la notw mas bjaa|el recuperatorio reemplaza la nota mas baja
+Art. 43|requisitks para poder reneir final|requisitos para poder rendir final
+Art. 43|que pocrentaje de asietencia piden|que porcentaje de asistencia piden
+Art. 43|si debp cultas pueeo rendir|si debo cuotas puedo rendir
+Art. (49|50)|tengo la firma de hzce un año, todabia sirvs|tengo la firma de hace un año, todavia sirve
+Art. 45|quede lkbre, que pwsa|quede libre, que pasa
+Art. 62|desaprobe el final tees vexes|desaprobe el final tres veces
+Art. 62|cjando tengp que rscursar una materia|cuando tengo que recursar una materia
+Art. 52|cuantas meszs de final hay|cuantas mesas de final hay
+Art. 52|queines toman el exaemn final|quienes toman el examen final
+Art. 58|72 por cientk que nota es|72 por ciento que nota es
+Art. 57|como se saca el promsdio final con los parciales|como se saca el promedio final con los parciales
+Art. 59|creo que me corrigieron mal el exaken|creo que me corrigieron mal el examen
+Art. 38|el profe no entrega las notas del parciwl|el profe no entrega las notas del parcial
+Art. 42|me pueden sacar el examen por el telefonl|me pueden sacar el examen por el telefono
+Art. 63|que sancion hay por plagii|que sancion hay por plagio
+Art. 32|cuantoz minutos de toerancia hay|cuantos minutos de tolerancia hay
+Art. 31|eprdi un laboratorio, se puwde reponer|perdi un laboratorio, se puede reponer
+Art. 47|como rdnuncio a mi promedio|como renuncio a mi promedio
+Art. 65|cojo recuso a un profesor|como recuso a un profesor
+Art. 55|pjedo irme del examen sin entrehar|puedo irme del examen sin entregar
+Art. 68|qyien me ayuda a presentar una not al consejo|quien me ayuda a presentar una nota al consejo
+trámites: Matriculación e insc|que papeles piden pafa matricularde|que papeles piden para matricularse
+trámites: Inscripción a exámenes finales|dlnde me imscribo para rencir|donde me inscribo para rendir
+trámites: Desmatricularte|hzsta cuajdo puedo dar de bana una materia|hasta cuando puedo dar de baja una materia
+trámites: Homologación|ckmo homologo materiss|como homologo materias
+trámites: Convalidación|estudie en otra facultad y qiiero paxar mis materias|estudie en otra facultad y quiero pasar mis materias
+trámites: Mesa examinadora|quiero que abran una mes estraordinaria|quiero que abran una mesa extraordinaria
+trámites: Título|cyanto tard el tjtulo|cuanto tarda el titulo
+trámites: Carnet de biblioteca|puedo lelvarme librow a mi casa|puedo llevarme libros a mi casa
+(trámites: Exoneración|Arancel Cero)|com es la gratuidad|como es la gratuidad
+trámites: Beca|como pio la beca del rectorado|como pido la beca del rectorado
+trámites: Certificado de estudios|necesito mi analitick|necesito mi analitico
+trámites: Constancia|com pido una constancia de esthdiante|como pido una constancia de estudiante
+trámites: Cambio de carrera|se puede cambiar de cartera|se puede cambiar de carrera
+trámites: Matriculación simult|estoy en quiimca industrjal y quiedo hacwr farmacia tambien|estoy en quimica industrial y quiero hacer farmacia tambien
+trámites: Correo inst|no puedo entrar al mail de la fcaultad|no puedo entrar al mail de la facultad
+trámites: Justificar|falte a claee por enfermedad comi justifco|falte a clase por enfermedad como justifico
+trámites: Programas|necesito el program de una materia|necesito el programa de una materia
+trámites: Prórroga|deje la carrera hzce años, puedo voñver|deje la carrera hace años, puedo volver
+Art. 51|no llegue al fianl por el pado de colectivos|no llegue al final por el paro de colectivos
+Art. 51|que pzsa cuaneo uno no se presdnta a la mesa|que pasa cuando uno no se presenta a la mesa
+Art. 40|ya fzlte a un parcial, puedo faltaf a otro|ya falte a un parcial, puedo faltar a otro
+Art. 46|con cuanto apuebo el recupefatorio|con cuanto apruebo el recuperatorio
+Art. 46|con 28 de promedio me dejan dar reculeratorio|con 28 de promedio me dejan dar recuperatorio
+Art. 43|como consivo la fiema de una materi|como consigo la firma de una materia
+Art. 43|me falra una practifa de laboratorio, puedo erndir igual|me falta una practica de laboratorio, puedo rendir igual
+Art. (49|50)|cuanto itempo tengo para rendir despues de firmar|cuanto tiempo tengo para rendir despues de firmar
+Art. 62|a la tercera que repruebo que pasz|a la tercera que repruebo que pasa
+Art. 58|cual es la nota mnima pars paszr|cual es la nota minima para pasar
+Art. 57|cuanto pesan los parxiales en la nota final|cuanto pesan los parciales en la nota final
+Art. 59|cuantos dias tengo paar pedir la ervision|cuantos dias tengo para pedir la revision
+Art. 38|en cuanyos dias enteegan los resultados del parcial|en cuantos dias entregan los resultados del parcial
+Art. 42|puedl tener la notbeook en el examen|puedo tener la notebook en el examen
+Art. (42|63)|que haden si te agardan copiando|que hacen si te agarran copiando
+Art. 32|loueve, puedo llegae mas taede al labortorio|llueve, puedo llegar mas tarde al laboratorio
+Art. (47|48)|quiero volvrr a cursae pata tener mejor promedio|quiero volver a cursar para tener mejor promedio
+Art. 65|que hayo si un profe del tribunal es mi parirnte|que hago si un profe del tribunal es mi pariente
+Art. 55|si empiezl el examen puedo arreñentirme|si empiezo el examen puedo arrepentirme
+Art. 34|el examen puede ser orao|el examen puede ser oral
+trámites: Desmatricularte|me qjiero salir de una maferia|me quiero salir de una materia
+trámites: Homologación|que materias me hmoologan si me camibo|que materias me homologan si me cambio
+trámites: Traslado desde otra|quieri pasarme de la catllica a la una|quiero pasarme de la catolica a la una
+trámites: Título|ya twrmine, como tramito el titulo|ya termine, como tramito el titulo
+trámites: Carnet de biblioteca|cuanto chesta el carnet|cuanto cuesta el carnet
+trámites: Constancia|constanci paea el teabajo|constancia para el trabajo
+trámites: Cambio de plan|me conviene cambiar al pln 2026|me conviene cambiar al plan 2026
+trámites: Agregar|puedo agregar otra materia dsepues de matricularme|puedo agregar otra materia despues de matricularme
+trámites: Ayudante|que pidsn paar ser auxiliar de catedra|que piden para ser auxiliar de catedra
+trámites: Verificación de firma|ckmo verifico que me salio la furma|como verifico que me salio la firma
+trámites: Pago de aranceles|como pago la ucota|como pago la cuota
+trámites: Fotocopia|necesito copia de mis documenots|necesito copia de mis documentos
+Art. 51|me dormi y no redi el final|me dormi y no rendi el final
+Art. 51|falte al examen funal con juxtificativo|falte al examen final con justificativo
+Art. 40|cuantas inasistenckas a parciales se permitdn|cuantas inasistencias a parciales se permiten
+Art. 41|dohde me anoto para rwgularizar un parcial|donde me anoto para regularizar un parcial
+Art. 46|ciando se rjnde el recpueratorio|cuando se rinde el recuperatorio
+Art. 46|hay que haer dsdo todos los parciales para el recu|hay que haber dado todos los parciales para el recu
+Art. 43|falfo mucho a clases, pued perder el ddrecho a finwl|falto mucho a clases, puedo perder el derecho a final
+Art. 43|con que promedio se habiluta el final|con que promedio se habilita el final
+Art. (49|50)|la frima del semestre pasado sigud valiendo|la firma del semestre pasado sigue valiendo
+Art. 45|no llgeue al promrdio, que hago|no llegue al promedio, que hago
+Art. 52|cuantas convocatorias de finwles hay|cuantas convocatorias de finales hay
+Art. 57|el ifnal vael mas que los parfiales|el final vale mas que los parciales
+Art. 59|quiero reclajar la correccoin de mi final|quiero reclamar la correccion de mi final
+Art. 38|cuajto pueden deorar las notas de un parcial|cuanto pueden demorar las notas de un parcial
+Art. 42|puedo lkevar calculadora al final|puedo llevar calculadora al final
+Art. 32|hasts que hoa phedo entrar a clsse|hasta que hora puedo entrar a clase
+Art. (47|48)|puedo renundiar dos veces al proedio|puedo renunciar dos veces al promedio
+Art. (65|66)|no quiero que ese ptofesor me evalue|no quiero que ese profesor me evalue
+trámites: Matriculación e insc|coom es la inscripcion a materias|como es la inscripcion a materias
+trámites: Desmatricularte|como baandono una materia|como abandono una materia
+trámites: Homologación|puedl homooogar materias|puedo homologar materias
+trámites: Mesa examinadora|pedri mesa en semdstre opuewto|pedir mesa en semestre opuesto
+trámites: Cambio de carrera|quiero cambiarme a nutricoon|quiero cambiarme a nutricion
+trámites: Agregar|me olvide de una materia en la matricula, la puexo agregar|me olvide de una materia en la matricula, la puedo agregar
+trámites: Beca|quirn da las becas|quien da las becas
+trámites: Correo inst|como activo mi cudnta una.py|como activo mi cuenta una.py
+trámites: Prórroga|se me vencio el poazo pqra terminwr la carrra|se me vencio el plazo para terminar la carrera
+trámites: Pago de aranceles|donre se pagwn los aranceles|donde se pagan los aranceles
+Art. 51|Que pasa si fañto a in ginal?|Que pasa si falto a un final?

@@ -95,10 +95,12 @@ export function vigente(v: Pick<VentanaDb, 'activa' | 'desde' | 'hasta'>, ahora:
  * La ventana que hay que mostrar ahora (o null): la de mayor prioridad y,
  * a igual prioridad, la más nueva. `enInicio`: el estudiante está en Inicio.
  */
-export function elegirVentana(lista: VentanaDb[], vistas: Vistas, ahora: Date, enEstaSesion: Set<string>, enInicio: boolean, carreraId?: string | null): VentanaDb | null {
+export function elegirVentana(lista: VentanaDb[], vistas: Vistas, ahora: Date, enEstaSesion: Set<string>, enInicio: boolean, carreras?: string | string[] | null): VentanaDb | null {
+  // Una persona con varias carreras ve las ventanas de todas (la política de la base ya entrega solo las suyas).
+  const mias = Array.isArray(carreras) ? carreras : carreras ? [carreras] : [];
   const candidatas = lista
     .filter((v) => vigente(v, ahora))
-    .filter((v) => !v.carrera_id || v.carrera_id === carreraId)
+    .filter((v) => !v.carrera_id || mias.includes(v.carrera_id))
     .filter((v) => v.donde === 'todas' || enInicio)
     .filter((v) => tocaMostrar(v, vistas, ahora, enEstaSesion))
     .sort((a, b) => b.prioridad - a.prioridad || b.desde.localeCompare(a.desde));

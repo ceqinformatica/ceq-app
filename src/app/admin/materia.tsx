@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { FormRegla, Interruptor } from '../../components/admin-catalogo';
@@ -12,11 +12,14 @@ import {
 import { textoError } from '../../lib/errores';
 import { colores, espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
+import { Despliega } from '../../components/cambio';
 
 export default function EditarMateria() {
   useTema();
   const { id, plan: planId } = useLocalSearchParams<{ id?: string; plan?: string }>();
-  const volver = () => (router.canGoBack() ? router.back() : router.replace(planId ? `/admin/plan?id=${planId}` : '/admin/carreras'));
+  const volver = () => volverA(planId ? `/admin/plan?id=${planId}` : '/admin/carreras');
   const { datos, cargando, error } = usarDatos<PlanAdmin | null>(() => (planId ? cargarPlanAdmin(planId) : Promise.resolve(null)), [planId]);
   if (cargando && !datos) return <Pantalla><BarraSuperior titulo="Materia" onVolver={volver} /><Cargando /></Pantalla>;
   if (!datos) return <Pantalla><BarraSuperior titulo="Materia" onVolver={volver} /><Mensaje texto={error ?? 'No encontramos el plan de esta materia.'} /></Pantalla>;
@@ -24,6 +27,7 @@ export default function EditarMateria() {
 }
 
 function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null; volver: () => void }) {
+  const miCuenta = useCuenta();
   const materia = useMemo(() => datos.materias.find((m) => m.id === id) ?? null, [datos, id]);
   const reglaPlan = datos.reglas.find((r) => r.materia_id == null) ?? null;
   const reglaPropia = datos.reglas.find((r) => r.materia_id === id) ?? null;
@@ -71,7 +75,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
     }
     setGuardando(true);
     try {
-      await guardarMateria(id, m.materia, cor, regla);
+      await guardarMateria(miCuenta, id, m.materia, cor, regla);
       volver();
     } catch (e) {
       setMsg(textoError(e, 'No se pudo guardar.'));
@@ -85,7 +89,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
     if (!confirmar) return setConfirmar(true);
     setGuardando(true);
     try {
-      await borrarMateria(id);
+      await borrarMateria(miCuenta, id);
       volver();
     } catch (e) {
       setMsg(textoError(e, 'No se pudo borrar.'));
@@ -98,7 +102,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
     <View style={{ flex: 1 }}>
       <Pantalla>
         <BarraSuperior titulo={materia ? 'Editar materia' : 'Nueva materia'} onVolver={volver} />
-        <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{datos.carrera?.nombre} · {datos.plan.nombre}</Text>
+        <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>{datos.carrera?.nombre} - {datos.plan.nombre}</Text>
 
         <Campo etiqueta="Nombre" value={f.nombre} onChangeText={cambiar('nombre')} placeholder="Ej.: Termodinámica II" />
         <View style={{ flexDirection: 'row', gap: espacio.m }}>
@@ -120,7 +124,7 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
             valor={f.tieneLab}
             onCambio={(v) => { setLabManual(true); cambiar('tieneLab')(v); }}
             titulo="Tiene laboratorio"
-            detalle="Si lo apagás, la materia no muestra laboratorio ni pide su nota. La resolución de problemas (RP) cuenta como parte de la teoría."
+            detalle="Si lo apagás, la materia no muestra laboratorio ni pide su porcentaje. La resolución de problemas (RP) cuenta como parte de la teoría."
           />
         </Tarjeta>
 
@@ -162,12 +166,12 @@ function Formulario({ datos, id, volver }: { datos: PlanAdmin; id: string | null
             valor={!propia}
             onCambio={(v) => setPropia(!v)}
             titulo="Usar la regla del plan"
-            detalle={reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} % · asistencia ${reglaPlan.minimo_asistencia} %` : 'La del reglamento: teoría 50 %, práctica 60 %, asistencia 60 %.'}
+            detalle={reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} %, asistencia ${reglaPlan.minimo_asistencia} %` : 'La del reglamento: teoría 50 %, práctica 60 %, asistencia 60 %.'}
           />
         </Tarjeta>
-        {propia && <FormRegla f={fr} onCambio={setFr} conLab={f.tieneLab} />}
+        <Despliega abierto={propia}>{propia && <FormRegla f={fr} onCambio={setFr} conLab={f.tieneLab} />}</Despliega>
 
-        <Campo etiqueta="Nota (opcional)" value={f.notas} onChangeText={cambiar('notas')} multiline placeholder="Por ejemplo: la cátedra cuenta distinto." ayuda="La puede ver cualquier estudiante: no escribas datos privados." />
+        <Campo etiqueta="Aclaración (opcional)" value={f.notas} onChangeText={cambiar('notas')} multiline placeholder="Por ejemplo: la cátedra cuenta distinto." ayuda="La puede ver cualquier estudiante: no escribas datos privados." />
         <Mensaje texto={msg} />
         <Boton texto="Guardar materia" icono="checkmark" onPress={guardar} cargando={guardando} />
         {materia && (

@@ -4,6 +4,7 @@ import { Image, ScrollView, Text, View, type ScrollViewInstance } from 'react-na
 import type { Zona } from '../lib/ocr/documento';
 import { colores, espacio, fondos, radio } from '../tema';
 import { Boton } from './ui';
+import { Despliega } from './cambio';
 
 /** Página leída con OCR, con su copia chica para mostrar recortes. */
 export interface PaginaVista {
@@ -70,7 +71,7 @@ export function RecorteOcr({ paginas, zona, titulo = 'Así está en el PDF' }: {
       {ancho > 0 && (
         <Boton texto={entera ? 'Ocultar la página' : `Ver la página ${zona.pagina + 1} entera`} icono={entera ? 'contract-outline' : 'expand-outline'} variante="suave" compacto onPress={() => setEntera((v) => !v)} expandido={entera} estilo={{ marginTop: espacio.xs, alignSelf: 'flex-start' }} />
       )}
-      {entera && ancho > 0 && <PaginaEntera pagina={pagina} zona={zona} escala={k} alto={Math.min(460, pagina.alto * k)} />}
+      <Despliega abierto={entera && ancho > 0}>{entera && ancho > 0 && <PaginaEntera pagina={pagina} zona={zona} escala={k} alto={Math.min(460, pagina.alto * k)} />}</Despliega>
     </View>
   );
 }
@@ -107,11 +108,11 @@ function PaginaEntera({ pagina, zona, escala, alto }: { pagina: PaginaVista; zon
 }
 
 /** Una cosa para revisar: el motivo, la página del PDF donde está y lo que haga falta para corregirla. */
-export function ItemRevision({ motivo, pagina, ultima, children }: { motivo: string; pagina?: number | null; ultima: boolean; children: ReactNode }) {
+export function ItemRevision({ motivo, pagina, ultima, suave, children }: { motivo: string; pagina?: number | null; ultima: boolean; /** Solo un aviso: sin el rojo de lo que falta. */ suave?: boolean; children: ReactNode }) {
   return (
     <View style={{ paddingVertical: espacio.s, borderBottomWidth: ultima ? 0 : 1, borderBottomColor: colores.linea }}>
       <View style={{ flexDirection: 'row', gap: espacio.s, alignItems: 'flex-start' }}>
-        <Ionicons name="alert-circle" size={16} color={colores.rojo} style={{ marginTop: 2 }} />
+        <Ionicons name={suave ? 'information-circle' : 'alert-circle'} size={16} color={suave ? colores.marino : colores.rojo} style={{ marginTop: 2 }} />
         <Text style={{ flex: 1, fontSize: 14, lineHeight: 20, color: colores.texto }}>{motivo}</Text>
         {pagina != null ? (
           <View style={{ paddingHorizontal: espacio.s, paddingVertical: 2, borderRadius: radio.pill, backgroundColor: fondos.grisFondo }}>

@@ -501,7 +501,7 @@ export default function Login() {
         {m !== 'recuperar' && (
           <Pressable accessibilityRole="button" disabled={ocupado} style={est.alternar}
             onPress={() => cambiarModo(m === 'entrar' ? 'registro' : 'entrar')}>
-            <Text style={est.enlace}>{m === 'entrar' ? 'Crear cuenta' : 'Ya tengo cuenta · Iniciar sesión'}</Text>
+            <Text style={est.enlace}>{m === 'entrar' ? 'Crear cuenta' : 'Ya tengo cuenta - Iniciar sesión'}</Text>
           </Pressable>
         )}
       </View>

@@ -9,12 +9,13 @@ export type MensajeGuardadoCharla = MensajeCharla & { automatica?: boolean; conD
 export const TITULO_DATOS_PERSONALES = 'Tus datos en la app';
 
 /**
- * Qué mensajes de la charla pueden viajar a la IA: las preguntas de la persona y las respuestas de la IA que NO usaron sus datos
- * académicos. Lo que Curie arma en el celular (materias, clases, exámenes) no sale de él. Los chats guardados antes de la marca
- * `conDatos` se reconocen porque citan "Tus datos en la app".
+ * Qué mensajes de la charla pueden viajar a la IA: sus respuestas que NO usaron datos académicos, y las preguntas que ella
+ * contestó así. Lo que Curie arma en el celular (materias, clases, exámenes) no sale de él, y tampoco la pregunta: "¿qué nota saqué
+ * en Física II?" también es de la persona. Los chats guardados antes de la marca `conDatos` se reconocen porque citan "Tus datos en la app".
  */
 export function mensajesParaIa<T extends MensajeGuardadoCharla>(mensajes: T[]): T[] {
-  return mensajes.filter((m) => m.de === 'yo' || (m.automatica === true && m.conDatos !== true && !(m.fuentes ?? []).some((f) => f.titulo === TITULO_DATOS_PERSONALES)));
+  const deLaIa = (m: T | undefined) => m?.de === 'bot' && m.automatica === true && m.conDatos !== true && !(m.fuentes ?? []).some((f) => f.titulo === TITULO_DATOS_PERSONALES);
+  return mensajes.filter((m, i) => deLaIa(m.de === 'yo' ? mensajes[i + 1] : m));
 }
 export type TurnoCharla = { de: 'yo' | 'curie'; texto: string };
 
@@ -26,11 +27,14 @@ export const MAX_LARGO_TURNO = 300;
 
 const sinCitas = (t: string) => t.replace(/\[\s*\d+(?:\s*[,-]\s*\d+)*\s*\]/g, '').replace(/\s+/g, ' ').trim();
 
+/** "Entendí: …" es para la persona: a la IA le ocuparía el lugar de la respuesta. */
+const sinEntendi = (t: string) => t.replace(/^Entendí: "[^\n]*"\n\n/, '');
+
 /** Los últimos mensajes de la charla (antes de la pregunta que se está enviando), sin avisos ni errores. Quien llama decide qué mensajes entran (no entra lo que Curie arma con datos del celular). */
 export function historialParaIa(mensajes: MensajeCharla[]): TurnoCharla[] {
   return mensajes
     .filter((m) => !m.aviso)
-    .map((m): TurnoCharla => ({ de: m.de === 'yo' ? 'yo' : 'curie', texto: recortar(sinCitas(m.texto), MAX_LARGO_TURNO) }))
+    .map((m): TurnoCharla => ({ de: m.de === 'yo' ? 'yo' : 'curie', texto: recortar(sinCitas(m.de === 'yo' ? m.texto : sinEntendi(m.texto)), MAX_LARGO_TURNO) }))
     .filter((t) => t.texto.length > 0)
     .slice(-MAX_TURNOS_CHARLA);
 }

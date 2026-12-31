@@ -1,0 +1,55 @@
+```
+PORTAL FCQ - CLASES - V1
+Carrera: Nutrición
+Plan: 2018
+Período: 2do. Semestre - Año 2026
+materia | nivel | sección | día | desde | hasta | tipo | aula
+Comunicación Oral y Escrita | 2 | - | jueves | 13:30 | 15:30 | teoría | -
+Comunicación Oral y Escrita | 2 | - | viernes | 11:00 | 12:00 | teoría | -
+Química Aplicada | 2 | - | lunes | 15:00 | 17:00 | teoría | -
+Química Aplicada | 2 | - | martes | 16:00 | 19:00 | - | -
+Química Aplicada | 2 | - | jueves | 08:00 | 10:00 | teoría | -
+Alimentación y Cultura | 2 | - | viernes | 09:00 | 11:00 | teoría | -
+Microbiología Alimentaria | 2 | - | miércoles | 12:00 | 15:00 | teoría | -
+Microbiología Alimentaria | 2 | - | jueves | 10:00 | 12:00 | - | -
+Fisiología Humana | 2 | - | martes | 13:00 | 15:00 | - | -
+Fisiología Humana | 2 | - | viernes | 13:00 | 18:00 | teoría | -
+Ética | 2 | - | lunes | 17:00 | 19:00 | teoría | -
+Bromatología y Tecnología de Alimentos | 4 | - | lunes | 09:00 | 12:00 | teoría | -
+Bromatología y Tecnología de Alimentos | 4 | - | martes | 15:00 | 17:00 | - | -
+Técnica Culinaria | 4 | - | jueves | 16:00 | 19:00 | teoría | -
+Técnica Culinaria | 4 | - | viernes | 13:00 | 17:00 | - | -
+Administración y Economía | 4 | - | miércoles | 13:00 | 15:00 | teoría | -
+Evaluación Nutricional | 4 | - | miércoles | 15:00 | 18:00 | teoría | -
+Evaluación Nutricional | 4 | - | jueves | 13:00 | 16:00 | - | -
+Educación Nutricional | 4 | - | lunes | 13:00 | 16:00 | teoría | -
+Educación Nutricional | 4 | - | miércoles | 09:00 | 12:00 | - | -
+Sistema de Intercambio (Opt. I) | 4 | - | martes | 09:00 | 12:00 | teoría | -
+Farmacología Aplicada a la Nutrición | 6 | - | jueves | 18:00 | 20:00 | teoría | -
+Farmacología Aplicada a la Nutrición | 6 | - | jueves | 12:00 | 14:00 | - | -
+Metodología de la Investigación II | 6 | - | jueves | 14:30 | 17:30 | teoría | -
+Metodología de la Investigación II | 6 | - | viernes | 08:00 | 10:00 | - | -
+Dietoterapia Pediátrica | 6 | - | lunes | 15:00 | 18:00 | teoría | -
+Dietoterapia Pediátrica | 6 | - | lunes | 13:00 | 15:00 | - | -
+Epidemiología Nutricional | 6 | - | martes | 16:00 | 19:00 | teoría | -
+Bioestadística Aplicada | 6 | - | lunes | 10:00 | 12:00 | teoría | -
+Bioestadística Aplicada | 6 | - | viernes | 10:00 | 12:00 | - | -
+Dietoterapia del Adulto I | 6 | - | martes | 13:00 | 16:00 | - | -
+Dietoterapia del Adulto I | 6 | - | miércoles | 16:00 | 20:00 | teoría | -
+Dietoterapia del Adulto I | 6 | - | miércoles | 13:00 | 16:00 | - | -
+Terapia Nutricional | 8 | - | jueves | 14:00 | 16:00 | - | -
+Terapia Nutricional | 8 | - | viernes | 09:00 | 12:00 | teoría | -
+Nutrición del Adulto Mayor (Optativa III) | 8 | - | jueves | 16:00 | 19:00 | teoría | -
+Redaccion Cientifica (Optativa IV) | 8 | - | lunes | 14:00 | 17:00 | teoría | -
+Práctica Profesional Área Servicio de Alimentación | 8 | - | lunes | 07:00 | 13:00 | - | -
+Práctica Profesional Área Servicio de Alimentación | 8 | - | martes | 07:00 | 13:00 | - | -
+Práctica Profesional Área Servicio de Alimentación | 8 | - | miércoles | 07:00 | 13:00 | - | -
+Práctica Profesional Área Servicio de Alimentación | 8 | - | viernes | 14:00 | 16:00 | teoría | -
+Práctica Profesional Área Clínica - Hospitalaria | 10 | - | lunes | 13:00 | 18:00 | - | -
+Práctica Profesional Área Clínica - Hospitalaria | 10 | - | martes | 13:00 | 17:00 | - | -
+Práctica Profesional Área Clínica - Hospitalaria | 10 | - | miércoles | 13:00 | 18:00 | - | -
+Práctica Profesional Área Clínica - Hospitalaria | 10 | - | jueves | 16:00 | 18:00 | teoría | -
+Práctica Profesional Área Clínica - Hospitalaria | 10 | - | viernes | 13:00 | 17:00 | - | -
+Trabajo de Grado | 10 | - | jueves | 13:00 | 16:00 | teoría | -
+FIN
+```

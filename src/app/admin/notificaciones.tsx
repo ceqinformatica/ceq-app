@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { cuandoAhora, estadoNotificacion, resolverCuando, SelectorCarrera, SelectorCuando, VistaPrevia, type Cuando } from '../../components/admin';
@@ -10,8 +10,10 @@ import type { Carrera, NotificacionDb } from '../../lib/tipos-db';
 import { espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 /** Pantalla que abre la notificación al tocarla. */
 const DESTINOS = [
@@ -27,6 +29,7 @@ const DESTINOS = [
 const TIPOS: Record<string, string> = { aviso: 'Aviso', mensaje: 'Mensaje', recordatorio: 'Fecha oficial' };
 
 export default function NotificacionesAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { nueva } = useLocalSearchParams<{ nueva?: string }>();
   const { datos, cargando, error, refrescando, recargar } = usarDatos(cargarNotificaciones, []);
@@ -48,7 +51,7 @@ export default function NotificacionesAdmin() {
   const cancelar = async (n: NotificacionDb) => {
     setCancelando(n.id);
     try {
-      await cancelarNotificacion(n.id);
+      await cancelarNotificacion(miCuenta, n.id);
       await recargar();
     } catch (e) {
       setAviso(textoError(e, 'No se pudo cancelar.'));
@@ -62,7 +65,7 @@ export default function NotificacionesAdmin() {
     setBorrando(true);
     setErrorBorrar(null);
     try {
-      await borrarHistorialNotificaciones(borrar.ids);
+      await borrarHistorialNotificaciones(miCuenta, borrar.ids);
       setBorrar(null);
       setAviso(borrar.ids ? 'Listo: la sacamos del historial.' : 'Listo: el historial quedó vacío.');
       await recargar();
@@ -154,6 +157,7 @@ function Item({ n, children }: { n: NotificacionDb; children?: React.ReactNode }
 }
 
 function Formulario({ visible, carreras, onCerrar, onListo }: { visible: boolean; carreras: Carrera[]; onCerrar: () => void; onListo: (texto: string) => void }) {
+  const miCuenta = useCuenta();
   const [titulo, setTitulo] = useState('');
   const [cuerpo, setCuerpo] = useState('');
   const [carrera, setCarrera] = useState<string | null>(null);
@@ -183,7 +187,7 @@ function Formulario({ visible, carreras, onCerrar, onListo }: { visible: boolean
     if (cuando.modo === 'ahora' && !confirmar) return setConfirmar(true);
     setEnviando(true);
     try {
-      await programarNotificacion({ titulo: titulo.trim(), cuerpo: cuerpo.trim(), programada_para: r.fecha.toISOString(), carrera_id: carrera, ruta });
+      await programarNotificacion(miCuenta, { titulo: titulo.trim(), cuerpo: cuerpo.trim(), programada_para: r.fecha.toISOString(), carrera_id: carrera, ruta });
       limpiar();
       onListo(cuando.modo === 'ahora' ? 'Listo: sale en menos de un minuto.' : 'Listo: quedó programada.');
     } catch (err) {

@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Cargando, Chip, EstadoVacio, Mensaje, Pantalla, s, Tarjeta } from '../../components/ui';
@@ -9,8 +8,10 @@ import type { SocioDb, SolicitudCarnetDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos, radio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 const MOTIVOS = ['La foto no se lee', 'Los datos no coinciden con la foto', 'No figura como socio pago', 'Carnet vencido'];
 
@@ -45,6 +46,7 @@ export default function SolicitudesCarnet() {
 }
 
 function Solicitud({ sol, onListo }: { sol: SolicitudCarnetDb; onListo: () => void }) {
+  const miCuenta = useCuenta();
   const [foto, setFoto] = useState<string | null>(null);
   const [grande, setGrande] = useState(false);
   const [rechazando, setRechazando] = useState(false);
@@ -111,13 +113,13 @@ function Solicitud({ sol, onListo }: { sol: SolicitudCarnetDb; onListo: () => vo
             {MOTIVOS.map((m) => <Chip key={m} texto={m} elegido={motivo === m} onPress={() => setMotivo(m)} />)}
           </View>
           <View style={{ flexDirection: 'row', gap: espacio.s }}>
-            <Boton texto="Rechazar" variante="peligro" onPress={() => hacer(() => rechazarSolicitud(sol.id, motivo ?? ''))} cargando={ocupado} deshabilitado={!motivo} compacto estilo={{ flex: 1 }} />
+            <Boton texto="Rechazar" variante="peligro" onPress={() => hacer(() => rechazarSolicitud(miCuenta, sol.id, motivo ?? ''))} cargando={ocupado} deshabilitado={!motivo} compacto estilo={{ flex: 1 }} />
             <Boton texto="Cancelar" variante="fantasma" onPress={() => setRechazando(false)} compacto estilo={{ flex: 1 }} />
           </View>
         </>
       ) : (
         <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.m }}>
-          <Boton texto="Aprobar" icono="checkmark" onPress={() => hacer(() => aprobarSolicitud(sol.id, sol.created_at))} cargando={ocupado} deshabilitado={vencida} compacto estilo={{ flex: 1 }} />
+          <Boton texto="Aprobar" icono="checkmark" onPress={() => hacer(() => aprobarSolicitud(miCuenta, sol.id, sol.created_at))} cargando={ocupado} deshabilitado={vencida} compacto estilo={{ flex: 1 }} />
           <Boton texto="Rechazar" variante="secundario" onPress={() => setRechazando(true)} deshabilitado={ocupado} compacto estilo={{ flex: 1 }} />
         </View>
       )}

@@ -1,8 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SystemUI from 'expo-system-ui';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Appearance, Easing, Platform, StyleSheet, View, useColorScheme } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Animated, Appearance, Easing, Platform, StyleSheet, View, useColorScheme } from 'react-native';
+import { movimientoReducido } from '../components/movimiento';
+import { crearCambioDeTema } from '../lib/cambio-tema';
 import { ES_PREVIA } from '../lib/es-previa';
+import { borrarFoto, sacarFotoDe } from '../components/foto-pantalla';
 import { fijarEsquema, fondos, type Esquema } from '../tema';
 
 /** Lo que elige la persona en Perfil: seguir al celular o forzar un tema. */
@@ -26,6 +29,9 @@ const TemaContexto = createContext<ValorTema>({
   cambiarPreferencia: () => {},
   fijarSoloClaro: () => {},
 });
+
+/** Aparte del tema: al tocar el interruptor se vuelve a dibujar solo él, no todas las pantallas. */
+const InterruptorContexto = createContext(false);
 
 function esPreferencia(v: unknown): v is PreferenciaTema {
   return v === 'sistema' || v === 'claro' || v === 'oscuro';
@@ -67,48 +73,30 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
   const [soloClaro, setSoloClaro] = useState(false);
   const elegido: Esquema = preferencia === 'sistema' ? (sistema === 'dark' ? 'oscuro' : 'claro') : preferencia;
   const esquema: Esquema = soloClaro ? 'claro' : elegido;
-  // Entrar o salir del acceso cambia el tema sin el fundido (si no, se vería un velo oscuro al abrir la app).
-  const previoSoloClaro = useRef(soloClaro);
-  const cambioAcceso = previoSoloClaro.current !== soloClaro;
-
-  // Transición al cambiar de tema: un velo del color de fondo anterior se
-  // desvanece sobre la app ya dibujada con el tema nuevo (fundido suave).
-  const anterior = useRef<{ esquema: Esquema; fondo: string } | null>(null);
-  const velo = useRef(new Animated.Value(0)).current;
-  const [colorVelo, setColorVelo] = useState<string | null>(null);
-  // En el primer cuadro con el tema nuevo el efecto todavía no corrió: el velo ya tiene que taparlo.
-  const cambiando = !cambioAcceso && anterior.current != null && anterior.current.esquema !== esquema;
-  if (cambiando) velo.setValue(1);
-  const colorMostrado = colorVelo ?? (cambiando ? anterior.current!.fondo : null);
-
   // Se fija durante el render para que los hijos ya se dibujen con el tema nuevo.
   fijarEsquema(esquema);
 
-  useEffect(() => {
-    const previo = anterior.current;
-    anterior.current = { esquema, fondo: fondos.fondo };
-    const porAcceso = previoSoloClaro.current !== soloClaro;
-    previoSoloClaro.current = soloClaro;
-    if (porAcceso) {
-      // Si había un fundido en curso, se corta para que el velo no quede tapando el acceso.
-      velo.setValue(0);
-      setColorVelo(null);
-      return;
-    }
-    if (!previo || previo.esquema === esquema) return;
-    let vivo = true;
-    setColorVelo(previo.fondo);
-    velo.setValue(1);
-    AccessibilityInfo.isReduceMotionEnabled?.()
-      .catch(() => false)
-      .then((reducido) => {
-        if (!vivo) return;
-        if (reducido) { velo.setValue(0); setColorVelo(null); return; }
-        Animated.timing(velo, { toValue: 0, duration: 250, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' })
-          .start(({ finished }) => { if (finished && vivo) setColorVelo(null); });
-      });
-    return () => { vivo = false; };
-  }, [esquema, soloClaro, velo]);
+  // Al elegir otro tema en Perfil, la pantalla de antes queda como una foto encima y se desvanece sobre la nueva.
+  // (Antes se tapaba todo con un color liso: el contenido desaparecía un instante y parpadeaba.)
+  const raiz = useRef<ComponentRef<typeof View>>(null);
+  const [foto, setFoto] = useState<string | null>(null);
+  const velo = useRef(new Animated.Value(0)).current;
+  /** Lo que se acaba de tocar, mientras el tema todavía no cambió: el interruptor lo muestra desde el toque. */
+  const [tocado, setTocado] = useState<PreferenciaTema | null>(null);
+  const [cambio] = useState(() => crearCambioDeTema<PreferenciaTema>({
+    sacar: () => sacarFotoDe(raiz),
+    borrar: borrarFoto,
+    mostrar: (uri) => {
+      if (uri) velo.setValue(1);
+      setFoto(uri);
+    },
+    aplicar: (p) => {
+      setTocado(null);
+      setPreferencia(p);
+      // La vista previa del editor comparte almacenamiento con el editor: su tema no se guarda.
+      if (!ES_PREVIA) AsyncStorage.setItem(CLAVE, p).catch(() => {});
+    },
+  }));
 
   useEffect(() => {
     // Color de la ventana detrás de la app (se ve al rotar o abrir el teclado).
@@ -116,10 +104,17 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
   }, [esquema]);
 
   const cambiarPreferencia = useCallback((p: PreferenciaTema) => {
-    setPreferencia(p);
-    // La vista previa del editor comparte almacenamiento con el editor: su tema no se guarda.
-    if (!ES_PREVIA) AsyncStorage.setItem(CLAVE, p).catch(() => {});
-  }, []);
+    setTocado(p);
+    cambio.pedir(p, p === esquema || movimientoReducido());
+  }, [cambio, esquema]);
+
+  /** La foto ya se ve: recién ahí se cambia el tema debajo y se la desvanece. */
+  const fotoLista = (uri: string) => {
+    if (!cambio.lista(uri)) return;
+    requestAnimationFrame(() => {
+      Animated.timing(velo, { toValue: 0, duration: 260, easing: Easing.out(Easing.quad), useNativeDriver: Platform.OS !== 'web' }).start(() => cambio.quitar(uri));
+    });
+  };
 
   const fijarSoloClaro = useCallback((activo: boolean) => setSoloClaro(activo), []);
 
@@ -127,14 +122,25 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
     () => ({ esquema, oscuro: esquema === 'oscuro', preferencia, cambiarPreferencia, fijarSoloClaro }),
     [esquema, preferencia, cambiarPreferencia, fijarSoloClaro],
   );
+  // "El del celular" no se sabe cuál es hasta que se aplica: mientras tanto queda el que estaba.
+  const interruptor = tocado === null || tocado === 'sistema' ? valor.oscuro : tocado === 'oscuro';
   return (
     <TemaContexto.Provider value={valor}>
-      <View style={{ flex: 1 }}>
-        {children}
-        {colorMostrado ? (
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colorMostrado, opacity: velo }]} />
-        ) : null}
-      </View>
+      <InterruptorContexto.Provider value={interruptor}>
+        <View ref={raiz} collapsable={false} style={{ flex: 1, backgroundColor: fondos.fondo }}>
+          {children}
+          {foto ? (
+            <Animated.Image
+              source={{ uri: foto }}
+              fadeDuration={0}
+              onLoad={() => fotoLista(foto)}
+              onError={() => cambio.fallo(foto)}
+              accessible={false}
+              style={[StyleSheet.absoluteFill, { opacity: velo }]}
+            />
+          ) : null}
+        </View>
+      </InterruptorContexto.Provider>
     </TemaContexto.Provider>
   );
 }
@@ -146,3 +152,6 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
 export function useTema() {
   return useContext(TemaContexto);
 }
+
+/** Cómo va el interruptor de Modo oscuro: lo elegido desde el toque, aunque el tema cambie un instante después. */
+export const useInterruptorOscuro = () => useContext(InterruptorContexto);

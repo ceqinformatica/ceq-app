@@ -13,11 +13,14 @@ import { useSesion } from '../../context/SesionProvider';
 import { cargarAvisos, cargarEncuestas, cargarMisSugerencias, haceCuanto, cargarSocio, enviarSugerencia, votar, type EncuestaConResultados } from '../../datos/ceq';
 import { detalleSugerencias, respondidas, respuestaVisible, TEXTO_ESTADO_SUGERENCIA } from '../../lib/sugerencias';
 import type { SugerenciaDb } from '../../lib/tipos-db';
+import { leerCache } from '../../datos/cache';
 import { cargarTramites } from '../../datos/tramites';
 import { usarDatos } from '../../datos/usarDatos';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla } from '../../components/Transformacion';
 
 /** Los más consultados: se muestran primero en la pestaña "Más". */
 const TRAMITES_DESTACADOS = ['inscripcion-finales', 'certificado-estudios', 'constancia-general', 'matriculacion'];
@@ -49,7 +52,14 @@ export default function Ceq() {
   const { sesion, perfil } = useSesion();
   const uid = sesion?.user.id ?? '';
   const { datos, cargando, error, refrescando, recargar: recargarResto, setDatos, sinConexion } = usarDatos(() => cargar(uid), [uid], { cache: 'ceq' });
-  const carnet = usarDatos(() => cargarCarnet(uid), [uid], { cache: 'ceq-carnet' });
+  const carnet = usarDatos(() => cargarCarnet(uid), [uid], {
+    cache: 'ceq-carnet',
+    // La primera vez acá sin señal: el que guardó la pantalla del carnet.
+    respaldo: async () => {
+      const g = await leerCache<Awaited<ReturnType<typeof cargarSocio>>>('carnet');
+      return g && { valor: { socio: g.valor }, guardado: g.guardado };
+    },
+  });
   const misSugerencias = usarDatos(() => cargarMisSugerencias(uid), [uid], { cache: 'ceq-mis-sugerencias' });
   const recargar = () => {
     carnet.recargar();
@@ -71,7 +81,7 @@ export default function Ceq() {
 
   return (
     <Pantalla
-      cabecera={<CabeceraMarca titulo={textoApp('ceq.titulo')} sub={textoApp('ceq.subtitulo')} derecha={<BotonIcono icono="megaphone-outline" etiqueta="Ver avisos" plano onPress={() => router.push('/avisos')} />} sinConexion={sinConexion && datos ? error : null} />}
+      cabecera={<CabeceraMarca titulo={textoApp('ceq.titulo')} sub={textoApp('ceq.subtitulo')} derecha={<BotonIcono icono="megaphone-outline" etiqueta="Ver avisos" plano onPress={() => abrirPantalla('/avisos')} />} sinConexion={sinConexion && datos ? error : null} />}
       refrescando={refrescando}
       onRefrescar={recargar}
     >
@@ -79,7 +89,7 @@ export default function Ceq() {
         {carnet.cargando && !carnet.datos ? (
           <Tarjeta><Esqueleto alto={200} /></Tarjeta>
         ) : carnet.datos?.socio ? (
-          <Pressable onPress={() => router.push('/carnet')} accessibilityRole="button" accessibilityHint="Abre el carnet con el código QR">
+          <Pressable onPress={() => abrirPantalla('/carnet')} accessibilityRole="button" accessibilityHint="Abre el carnet con el código QR">
             <Carnet socio={carnet.datos.socio} />
           </Pressable>
         ) : !carnet.datos ? (
@@ -89,7 +99,7 @@ export default function Ceq() {
             <Boton texto="Reintentar" variante="fantasma" compacto icono="refresh" onPress={() => carnet.recargar()} estilo={{ marginTop: espacio.s }} />
           </Tarjeta>
         ) : (
-          <Tarjeta onPress={() => router.push('/carnet')} etiqueta="Cómo obtener el carnet de socio">
+          <Tarjeta onPress={() => abrirPantalla('/carnet')} etiqueta="Cómo obtener el carnet de socio">
             <View style={{ flexDirection: 'row', gap: espacio.m, alignItems: 'center' }}>
               <IconoFila icono="card-outline" />
               <View style={{ flex: 1 }}>
@@ -101,11 +111,12 @@ export default function Ceq() {
         )}
       </View>
 
-      {carnet.datos?.socio && <Boton variante="suave" texto="Mostrar mi código QR" icono="qr-code-outline" onPress={()=>router.push('/carnet')} />}
+      {/* También mientras carga o si no se pudo consultar: el carnet puede estar guardado en el celular. */}
+      {(!carnet.datos || carnet.datos.socio) && <Boton variante="suave" texto="Mostrar mi código QR" icono="qr-code-outline" onPress={()=>abrirPantalla('/carnet')} />}
       {error && !datos && <Mensaje texto={error} />}
 
       {perfil?.rol === 'admin' && (
-        <Tarjeta variante="marino" onPress={() => router.push('/admin')} etiqueta="Abrir el panel del CEQ" estilo={{ marginTop: espacio.m }}>
+        <Tarjeta variante="marino" onPress={() => abrirPantalla('/admin')} etiqueta="Abrir el panel del CEQ" estilo={{ marginTop: espacio.m }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.m }}>
             <Ionicons name="construct" size={22} color={colores.blanco} />
             <View style={{ flex: 1 }}>
@@ -119,25 +130,26 @@ export default function Ceq() {
 
       <Seccion>{textoApp('ceq.servicios')}</Seccion>
       <View style={est.accesos}>
-        <Acceso icono="megaphone" texto="Avisos" onPress={() => router.push('/avisos')} />
-        {funcionActiva('tramites') && <Acceso icono="document-text" texto="Trámites" onPress={() => router.push('/tramites')} />}
+        <Acceso icono="megaphone" texto="Avisos" onPress={() => abrirPantalla('/avisos')} />
+        {funcionActiva('tramites') && <Acceso icono="document-text" texto="Trámites" onPress={() => abrirPantalla('/tramites')} />}
         {funcionActiva('sugerencias') && <Acceso icono="chatbubble-ellipses" texto="Sugerencias" onPress={() => setSugerir(true)} />}
-        <Acceso icono="card" texto="Carnet" onPress={() => router.push('/carnet')} />
+        {/* El carnet ya está grande arriba: acá no se repite. */}
+        {funcionActiva('tutorias') && <Acceso icono="school" texto="Tutorías" onPress={() => abrirPantalla('/tutorias')} />}
       </View>
       {servicios.length > 0 && (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {servicios.map((f, i) => (
-            <Fila key={f.id} icono={f.icono} titulo={f.titulo} detalle={f.detalle} onPress={() => router.push(f.ruta)} ultima={i === servicios.length - 1} />
+            <Fila key={f.id} icono={f.icono} titulo={f.titulo} detalle={f.detalle} onPress={() => abrirPantalla(f.ruta)} ultima={i === servicios.length - 1} />
           ))}
         </Tarjeta>
       )}
 
-      <Seccion icono="newspaper-outline" accion={{ texto: 'Ver todos', onPress: () => router.push('/avisos') }}>{textoApp('ceq.avisos')}</Seccion>
+      <Seccion icono="newspaper-outline" accion={{ texto: 'Ver todos', onPress: () => abrirPantalla('/avisos') }}>{textoApp('ceq.avisos')}</Seccion>
       {cargando && !datos ? (
         <Tarjeta><Esqueleto alto={14} ancho="70%" /><Esqueleto alto={12} estilo={{ marginTop: 10 }} /></Tarjeta>
       ) : datos?.avisos.length ? (
         datos.avisos.map((a) => (
-          <Tarjeta key={a.id} onPress={() => router.push(`/aviso/${a.id}`)} etiqueta={a.titulo}>
+          <Tarjeta key={a.id} onPress={() => abrirPantalla(`/aviso/${a.id}`)} etiqueta={a.titulo}>
             <Text style={est.avisoFecha}>{haceCuanto(a.publicar_en ?? a.created_at)}</Text>
             <Text style={[s.filaTitulo, { fontSize: 16, color: colores.marino }]}>{a.titulo}</Text>
             <Text style={[s.filaDetalle, { marginTop: 4 }]} numberOfLines={2}>{a.cuerpo}</Text>
@@ -153,10 +165,10 @@ export default function Ceq() {
 
       {funcionActiva('tramites') && !!datos?.tramites.length && (
         <>
-          <Seccion icono="document-text-outline" accion={{ texto: `Ver los ${datos.totalTramites}`, onPress: () => router.push('/tramites') }}>{textoApp('ceq.tramites')}</Seccion>
+          <Seccion icono="document-text-outline" accion={{ texto: `Ver los ${datos.totalTramites}`, onPress: () => abrirPantalla('/tramites') }}>{textoApp('ceq.tramites')}</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {datos.tramites.map((t, i) => (
-              <Fila key={t.id} icono="document-text-outline" titulo={t.nombre} detalle={t.descripcion ?? undefined} onPress={() => router.push(`/tramite/${t.id}`)} ultima={i === datos.tramites.length - 1} />
+              <Fila key={t.id} icono="document-text-outline" titulo={t.nombre} detalle={t.descripcion ?? undefined} onPress={() => abrirPantalla(`/tramite/${t.id}`)} ultima={i === datos.tramites.length - 1} />
             ))}
           </Tarjeta>
         </>
@@ -194,9 +206,9 @@ export default function Ceq() {
   );
 }
 
-function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' | 'document-text' | 'chatbubble-ellipses' | 'card'; texto: string; onPress: () => void; deshabilitado?: boolean }) {
+function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' | 'document-text' | 'chatbubble-ellipses' | 'school'; texto: string; onPress: () => void; deshabilitado?: boolean }) {
   return (
-    <Pressable onPress={onPress} disabled={deshabilitado} accessibilityRole="button" accessibilityLabel={texto} style={({ pressed }) => [est.acceso, pressed && { opacity: 0.8 }, deshabilitado && { opacity: 0.45 }]}>
+    <Pressable onPress={() => onPress()} disabled={deshabilitado} accessibilityRole="button" accessibilityLabel={texto} style={({ pressed }) => [est.acceso, pressed && { opacity: 0.8 }, deshabilitado && { opacity: 0.45 }]}>
       <View style={est.accesoIcono}><Ionicons name={icono} size={22} color={colores.marino} /></View>
       <Text style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
     </Pressable>
@@ -204,6 +216,7 @@ function Acceso({ icono, texto, onPress, deshabilitado }: { icono: 'megaphone' |
 }
 
 function Encuesta({ encuesta, onVotado }: { encuesta: EncuestaConResultados; onVotado: (e: EncuestaConResultados) => void }) {
+  const miCuenta = useCuenta();
   const [elegida, setElegida] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -217,7 +230,7 @@ function Encuesta({ encuesta, onVotado }: { encuesta: EncuestaConResultados; onV
     setEnviando(true);
     setError(null);
     try {
-      await votar(encuesta.id, elegida);
+      await votar(miCuenta, encuesta.id, elegida);
       onVotado({ ...encuesta, yaVote: true, total: encuesta.total + 1, opciones: encuesta.opciones.map((o) => (o.id === elegida ? { ...o, votos: o.votos + 1 } : o)) });
     } catch (e) {
       setError(textoError(e, 'No se pudo votar.'));
@@ -263,7 +276,7 @@ function Encuesta({ encuesta, onVotado }: { encuesta: EncuestaConResultados; onV
           );
         })}
         {mostrarResultados ? (
-          <Text style={s.filaDetalle}>{encuesta.total} {encuesta.total === 1 ? 'voto' : 'votos'} · Ya votaste</Text>
+          <Text style={s.filaDetalle}>{encuesta.total} {encuesta.total === 1 ? 'voto' : 'votos'}. Ya votaste</Text>
         ) : encuesta.yaVote ? null : (
           <>
             {privada && <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Los resultados son privados: solo los ve el CEQ.</Text>}
@@ -285,7 +298,7 @@ function HojaMisSugerencias({ visible, lista, onCerrar }: { visible: boolean; li
       {lista.map((x) => (
         <Tarjeta key={x.id} estilo={{ marginBottom: espacio.s }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, marginBottom: espacio.xs }}>
-            <Text style={[est.avisoFecha, { flex: 1, marginBottom: 0 }]}>{[x.categoria, haceCuanto(x.created_at)].filter(Boolean).join(' · ')}</Text>
+            <Text style={[est.avisoFecha, { flex: 1, marginBottom: 0 }]}>{[x.categoria, haceCuanto(x.created_at)].filter(Boolean).join(' - ')}</Text>
             <Insignia texto={TEXTO_ESTADO_SUGERENCIA[x.estado]} color={x.estado === 'respondida' ? colores.verde : colores.marino} fondo={x.estado === 'respondida' ? fondos.verdeFondo : fondos.tarjeta} />
           </View>
           <Text style={s.cuerpo}>{x.texto}</Text>
@@ -303,6 +316,7 @@ function HojaMisSugerencias({ visible, lista, onCerrar }: { visible: boolean; li
 }
 
 function FormSugerencia({ visible, onCerrar, onEnviada }: { visible: boolean; onCerrar: () => void; onEnviada?: () => void }) {
+  const miCuenta = useCuenta();
   const [categoria, setCategoria] = useState(CATEGORIAS[0]);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -312,7 +326,7 @@ function FormSugerencia({ visible, onCerrar, onEnviada }: { visible: boolean; on
     setEnviando(true);
     setEstado(null);
     try {
-      await enviarSugerencia(categoria, texto.trim());
+      await enviarSugerencia(miCuenta, categoria, texto.trim());
       setTexto('');
       setEstado({ tipo: 'exito', texto: '¡Gracias! El CEQ recibió tu sugerencia. La respuesta te va a aparecer en "Mis sugerencias".' });
       onEnviada?.();

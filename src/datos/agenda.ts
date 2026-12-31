@@ -1,20 +1,28 @@
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../lib/tipos-db';
 import { periodoDe } from '../lib/finales';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
 import { claveRecordatorio } from '../lib/recordatorio-calendario';
 import { hoyPy } from '../lib/calendario';
-import { semestreTerminado } from '../lib/fin-semestre';
-import { clasesDelPlan, sigueAvisado, sinMateriasAprobadas } from '../lib/horario';
+import { desdeElDiaSiguiente, horarioDelSemestreTerminado, semestreTerminado } from '../lib/fin-semestre';
+import { clasesDelPlan, materiasQueCuentan, sigueAvisado, sinMateriasAprobadas } from '../lib/horario';
 import type { ExamenPasado } from '../lib/como-te-fue';
+import { DIAS_ENTREGADAS, separarEntregas } from '../lib/entregas';
+import { planesDeMiLista } from './mis-carreras';
 import { actualizarWidget, generacionWidget } from './widget';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 export interface Agenda {
   horario: HorarioDb[];
-  /** Solo las del plan de ahora (o con título propio): para Inicio, el widget y los choques. */
+  /** Las de todas las carreras de tu lista (o con título propio): para Inicio, el widget, Curie y los choques. */
   horarioDelPlan: HorarioDb[];
+  /** De hoy en adelante, sin las entregas hechas: lo que ven Agenda, Inicio, el widget y Curie como pendiente. */
   eventos: EventoDb[];
+  /** Entregas que ya marcó como hechas. Una copia guardada de antes no las tiene. */
+  entregadas?: EventoDb[];
+  /** Materias de tus otras carreras con clases en el horario: id → nombre, sin la carrera al lado. */
+  deOtrasCarreras?: Map<string, string>;
   /** id de materia → nombre, para mostrar. */
   nombres: Map<string, string>;
   /** Materias del plan, en orden de la malla (para elegir cuáles cursás). */
@@ -38,13 +46,16 @@ export interface MateriaAgenda {
  */
 /**
  * Todas las fechas futuras del estudiante, por páginas: antes se cortaba en
- * 100 sin aviso y las siguientes no aparecían.
+ * 100 sin aviso y las siguientes no aparecían. Las entregas vienen también de
+ * los últimos días, para la lista de entregadas.
  */
-async function eventosFuturos(desdeIso: string): Promise<{ data: EventoDb[]; error: { message: string } | null }> {
+async function eventosFuturos(desdeIso: string, entregasDesdeIso: string): Promise<{ data: EventoDb[]; error: { message: string } | null }> {
   const pagina = 500;
   const todas: EventoDb[] = [];
   for (let desde = 0; ; desde += pagina) {
-    const { data, error } = await supabase.from('eventos').select('*').not('usuario_id', 'is', null).gte('fecha', desdeIso)
+    const { data, error } = await supabase.from('eventos').select('*').not('usuario_id', 'is', null)
+      // Las fechas van entre comillas por los puntos.
+      .or(`fecha.gte."${desdeIso}",and(tipo.eq.entrega,fecha.gte."${entregasDesdeIso}")`)
       .order('fecha').order('id').range(desde, desde + pagina - 1);
     if (error) return { data: todas, error };
     todas.push(...((data ?? []) as EventoDb[]));
@@ -91,6 +102,8 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   const generacion = generacionWidget();
   const desde = new Date();
   desde.setHours(0, 0, 0, 0);
+  const entregasDesde = new Date(desde);
+  entregasDesde.setDate(entregasDesde.getDate() - DIAS_ENTREGADAS);
   let horario: HorarioDb[];
   let eventos: EventoDb[];
   type Fila = { id: string; nombre: string; semestre: number; grupo_optativa_id: string | null; orden: number };
@@ -99,13 +112,13 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   if (MODO_DEMO) {
     await esperar();
     horario = [...db.horario];
-    eventos = db.eventos.filter((e) => e.usuario_id != null && new Date(e.fecha) >= desde);
+    eventos = db.eventos.filter((e) => e.usuario_id != null && new Date(e.fecha) >= (e.tipo === 'entrega' ? entregasDesde : desde));
     filas = db.materias;
     estados = db.estados;
   } else {
     const [rH, rE, rM, rS] = await Promise.all([
       supabase.from('horario').select('*').order('dia_semana').order('hora_inicio'),
-      eventosFuturos(desde.toISOString()),
+      eventosFuturos(desde.toISOString(), entregasDesde.toISOString()),
       planId
         ? supabase.from('materias').select('id, nombre, semestre, grupo_optativa_id, orden').eq('plan_id', planId)
         : Promise.resolve({ data: [], error: null }),
@@ -118,6 +131,7 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
     estados = (rS.data ?? []) as typeof estados;
   }
   eventos.sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const { pendientes, entregadas } = separarEntregas(eventos);
   // Pasado el fin del semestre el horario queda vacío (la base lo borra de noche).
   if (semestreTerminado(finClases, hoyPy())) horario = [];
   // Una materia aprobada ya no se cursa: sus clases no figuran en la agenda.
@@ -126,17 +140,25 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   const materias = [...filas]
     .sort((a, b) => a.semestre - b.semestre || a.orden - b.orden)
     .map((m) => ({ id: m.id, nombre: m.nombre, semestre: m.semestre, optativa: m.grupo_optativa_id != null }));
-  // La agenda es de la persona, no del plan: si cambió de carrera o plan, sus clases y
-  // fechas siguen. Se muestran con su nombre y su carrera, no como "Clase" (auditoría de Codex, S3).
+  // La agenda es de la persona, no del plan: si lleva otra carrera, o cambió de carrera o plan, sus
+  // clases y fechas siguen. Se muestran con su nombre y su carrera, no como "Clase" (auditoría de Codex, S3).
   const delPlan = new Set(materias.map((m) => m.id));
-  const ajenas = [...new Set([...horario, ...eventos].map((x) => x.materia_id).filter((id): id is string => !!id && !delPlan.has(id)))];
-  const nombresAjenos = ajenas.length && !MODO_DEMO ? await nombresDeOtroPlan(ajenas) : new Map<string, string>();
+  const ajenas = [...new Set([...horario, ...pendientes, ...entregadas].map((x) => x.materia_id).filter((id): id is string => !!id && !delPlan.has(id)))];
+  const conClase = new Set(horario.map((h) => h.materia_id));
+  const [deOtros, planesMios] = MODO_DEMO || !ajenas.length ? [SIN_OTROS, null] : await Promise.all([
+    materiasDeOtroPlan(ajenas, planId),
+    // La lista de carreras solo importa si hay clases de otro plan.
+    planId && ajenas.some((id) => conClase.has(id)) ? planesDeMiLista() : null,
+  ]);
+  const cuentan = materiasQueCuentan(delPlan, deOtros.materias, planesMios && new Set([...planesMios, ...(planId ? [planId] : [])]));
   const agenda: Agenda = {
     horario,
     // Sin plan elegido no hay con qué comparar: cuentan todas.
-    horarioDelPlan: planId ? clasesDelPlan(horario, delPlan) : horario,
-    eventos,
-    nombres: new Map([...nombresAjenos, ...materias.map((m) => [m.id, m.nombre] as const)]),
+    horarioDelPlan: planId ? clasesDelPlan(horario, cuentan) : horario,
+    eventos: pendientes,
+    entregadas,
+    deOtrasCarreras: new Map(deOtros.materias.flatMap((m) => (m.nombre && cuentan.has(m.id) ? [[m.id, m.nombre] as const] : []))),
+    nombres: new Map([...deOtros.nombres, ...materias.map((m) => [m.id, m.nombre] as const)]),
     materias,
     estados: new Map(estados.filter((e) => e.estado !== 'pendiente').map((e) => [e.materia_id, e.estado])),
     terminadasEsteSemestre: new Set(estados
@@ -148,51 +170,59 @@ export async function cargarAgenda(planId: string | null | undefined, finClases?
   return agenda;
 }
 
+interface DeOtroPlan { nombres: Map<string, string>; materias: { id: string; plan_id: string; nombre?: string }[] }
+const SIN_OTROS: DeOtroPlan = { nombres: new Map(), materias: [] };
+
 /**
- * Nombres de materias de otro plan (de una carrera o plan anterior), con su
- * carrera: "Física (Bioquímica)". Si algo falla, no se nombran y la agenda
- * carga igual.
+ * Materias de otro plan (de otra carrera tuya, o de una carrera o plan anterior): de qué plan es cada una
+ * y su nombre con la carrera, "Física (Bioquímica)". Si es otro plan de la carrera que estás viendo, va el
+ * plan: "Física (Plan 2018)". Si algo falla, no se nombran y la agenda carga igual.
  */
-async function nombresDeOtroPlan(ids: string[]): Promise<Map<string, string>> {
+async function materiasDeOtroPlan(ids: string[], planActual: string | null | undefined): Promise<DeOtroPlan> {
   try {
     const rM = await supabase.from('materias').select('id, nombre, plan_id').in('id', ids);
-    if (rM.error) return new Map();
+    // Sin saber de qué plan son no se esconden: van como si fueran de una carrera de la lista.
+    if (rM.error) return { nombres: new Map(), materias: ids.map((id) => ({ id, plan_id: planActual ?? '' })) };
     const mats = (rM.data ?? []) as { id: string; nombre: string; plan_id: string }[];
-    const planIds = [...new Set(mats.map((m) => m.plan_id))];
-    const rP = planIds.length ? await supabase.from('planes').select('id, carrera_id').in('id', planIds) : { data: [], error: null };
-    const planes = (rP.error ? [] : rP.data ?? []) as { id: string; carrera_id: string }[];
+    const planIds = [...new Set([...mats.map((m) => m.plan_id), ...(planActual ? [planActual] : [])])];
+    const rP = planIds.length ? await supabase.from('planes').select('id, carrera_id, nombre').in('id', planIds) : { data: [], error: null };
+    const planes = (rP.error ? [] : rP.data ?? []) as { id: string; carrera_id: string; nombre: string }[];
+    const carreraActual = planes.find((p) => p.id === planActual)?.carrera_id;
     const carreraIds = [...new Set(planes.map((p) => p.carrera_id))];
     const rC = carreraIds.length ? await supabase.from('carreras').select('id, nombre').in('id', carreraIds) : { data: [], error: null };
     const carreras = new Map(((rC.error ? [] : rC.data ?? []) as { id: string; nombre: string }[]).map((c) => [c.id, c.nombre]));
-    const carreraDePlan = new Map(planes.map((p) => [p.id, carreras.get(p.carrera_id) ?? null]));
-    return new Map(mats.map((m) => {
-      const carrera = carreraDePlan.get(m.plan_id);
-      return [m.id, carrera ? `${m.nombre} (${carrera})` : m.nombre];
-    }));
+    const deDonde = new Map(planes.map((p) => [p.id, p.carrera_id === carreraActual ? p.nombre : carreras.get(p.carrera_id) ?? null]));
+    return {
+      materias: mats,
+      nombres: new Map(mats.map((m) => {
+        const cual = deDonde.get(m.plan_id);
+        return [m.id, cual ? `${m.nombre} (${cual})` : m.nombre];
+      })),
+    };
   } catch {
-    return new Map();
+    return { nombres: new Map(), materias: ids.map((id) => ({ id, plan_id: planActual ?? '' })) };
   }
 }
 
 export type NuevaClase = Pick<HorarioDb, 'materia_id' | 'titulo' | 'dia_semana' | 'hora_inicio' | 'hora_fin' | 'aula' | 'tipo_clase' | 'aviso_minutos'>;
 
 /** Agrega la misma clase en uno o varios días (p. ej. lunes y miércoles). */
-export async function crearClases(clases: NuevaClase[]) {
+export async function crearClases(miCuenta: Cuenta, clases: NuevaClase[]) {
   if (clases.length === 0) return;
   if (MODO_DEMO) {
-    db.horario.push(...clases.map((c) => ({ ...c, id: idDemo(), usuario_id: UID_DEMO, avisado_el: null })));
+    db.horario.push(...clases.map((c) => ({ ...c, id: idDemo(), usuario_id: UID_DEMO, avisado_el: null, cambiada_el: new Date().toISOString() })));
     return;
   }
-  const { error } = await supabase.from('horario').insert(clases);
+  const { error } = await conCuenta(miCuenta).from('horario').insert(clases);
   lanzar(error);
 }
 
-export async function actualizarClase(id: string, cambios: NuevaClase) {
+export async function actualizarClase(miCuenta: Cuenta, id: string, cambios: NuevaClase) {
   if (MODO_DEMO) {
     db.horario = db.horario.map((h) => (h.id === id ? { ...h, ...cambios } : h));
     return;
   }
-  const { error } = await supabase.from('horario').update(cambios).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('horario').update(cambios).eq('id', id);
   lanzar(error);
 }
 
@@ -205,32 +235,69 @@ export async function contarClasesDe(materiaId: string): Promise<number> {
 }
 
 /** Saca de tu horario todas las clases de una materia (las fechas de exámenes quedan). */
-export async function quitarMateriaDelHorario(materiaId: string) {
+export async function quitarMateriaDelHorario(miCuenta: Cuenta, materiaId: string) {
   if (MODO_DEMO) {
     db.horario = db.horario.filter((h) => h.materia_id !== materiaId);
     return;
   }
-  const { error } = await supabase.from('horario').delete().eq('materia_id', materiaId);
+  const { error } = await conCuenta(miCuenta).from('horario').delete().eq('materia_id', materiaId);
   lanzar(error);
 }
 
-export async function borrarClase(id: string) {
+/** Filtro de la base: clases sin fecha (de antes de guardarla) o de hasta ese día. La fecha va entre comillas por los puntos. */
+const filtroDeAntes = (fin: string) => `cambiada_el.is.null,cambiada_el.lt."${desdeElDiaSiguiente(fin)}"`;
+
+/** Tus clases del semestre que terminó en `fin`: las que no se cargaron ni cambiaron después de ese día. */
+export async function clasesDelSemestreTerminado(uid: string, fin: string): Promise<HorarioDb[]> {
+  if (MODO_DEMO) return db.horario.filter((h) => horarioDelSemestreTerminado([h], fin));
+  const { data, error } = await supabase.from('horario').select('*').eq('usuario_id', uid)
+    .or(filtroDeAntes(fin));
+  lanzar(error);
+  return data ?? [];
+}
+
+/**
+ * Saca del horario las clases del semestre que terminó (las fechas de exámenes quedan). El filtro va en la base: aunque
+ * esta pantalla esté atrasada, una clase del horario nuevo cargada en otro celular no se borra.
+ */
+export async function vaciarHorarioTerminado(miCuenta: Cuenta, uid: string, fin: string): Promise<void> {
+  if (MODO_DEMO) {
+    db.horario = db.horario.filter((h) => !horarioDelSemestreTerminado([h], fin));
+    return;
+  }
+  const { error } = await conCuenta(miCuenta).from('horario').delete().eq('usuario_id', uid)
+    .or(filtroDeAntes(fin));
+  lanzar(error);
+}
+
+/** Devuelve clases recién sacadas, con su mismo id: si se corta y se reintenta, no se repiten ni vuelven a avisar. */
+export async function devolverClases(miCuenta: Cuenta, clases: HorarioDb[]): Promise<void> {
+  if (MODO_DEMO) {
+    const estan = new Set(db.horario.map((h) => h.id));
+    db.horario.push(...clases.filter((c) => !estan.has(c.id)));
+    return;
+  }
+  const { error } = await conCuenta(miCuenta).from('horario').upsert(clases, { onConflict: 'id', ignoreDuplicates: true });
+  lanzar(error);
+}
+
+export async function borrarClase(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.horario = db.horario.filter((h) => h.id !== id);
     return;
   }
-  const { error } = await supabase.from('horario').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('horario').delete().eq('id', id);
   lanzar(error);
 }
 
 export type DatosEvento = { titulo: string; tipo: TipoEvento; fecha: string; materia_id: string | null; aviso_minutos?: number };
 
-export async function crearEvento(uid: string, e: DatosEvento) {
+export async function crearEvento(miCuenta: Cuenta, uid: string, e: DatosEvento) {
   if (MODO_DEMO) {
-    db.eventos.push({ aviso_minutos: 1440, ...e, id: idDemo(), usuario_id: UID_DEMO, plan_id: null, notificado: false, created_at: new Date().toISOString() });
+    db.eventos.push({ aviso_minutos: 1440, entregado_el: null, ...e, id: idDemo(), usuario_id: UID_DEMO, plan_id: null, notificado: false, created_at: new Date().toISOString() });
     return;
   }
-  const { error } = await supabase.from('eventos').insert({ ...e, usuario_id: uid });
+  const { error } = await conCuenta(miCuenta).from('eventos').insert({ ...e, usuario_id: uid });
   lanzar(error);
 }
 
@@ -257,31 +324,45 @@ export async function existeRecordatorio(titulo: string, fechaIso: string): Prom
 }
 
 /** Cambia una fecha propia. Si la pasa a otra fecha futura (o el aviso a un momento que no pasó), la base vuelve a programar el recordatorio. */
-export async function actualizarEvento(id: string, cambios: DatosEvento) {
+export async function actualizarEvento(miCuenta: Cuenta, id: string, cambios: DatosEvento) {
   if (MODO_DEMO) {
     db.eventos = db.eventos.map((e) => {
       if (e.id !== id) return e;
-      const nuevo = { ...e, ...cambios };
+      const nuevo = { ...e, ...cambios, entregado_el: cambios.tipo === 'entrega' ? e.entregado_el ?? null : null };
       return { ...nuevo, notificado: sigueAvisado(e, nuevo) };
     });
     return;
   }
-  const { error } = await supabase.from('eventos').update(cambios).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('eventos').update(cambios).eq('id', id);
   lanzar(error);
 }
 
-export async function borrarEvento(id: string) {
+/** Marca una entrega como hecha, o la vuelve a dejar pendiente. El día lo pone la base. */
+export async function marcarEntregada(miCuenta: Cuenta, id: string, hecha: boolean) {
+  const entregado_el = hecha ? new Date().toISOString() : null;
+  if (MODO_DEMO) {
+    db.eventos = db.eventos.map((e) => (e.id === id ? { ...e, entregado_el } : e));
+    return;
+  }
+  const { data, error } = await conCuenta(miCuenta).from('eventos').update({ entregado_el }).eq('id', id).select('id');
+  lanzar(error);
+  if (!data?.length) throw new Error('Esta fecha ya no está en tu agenda. Actualizá la pantalla.');
+}
+
+export async function borrarEvento(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.eventos = db.eventos.filter((e) => e.id !== id);
     return;
   }
-  const { error } = await supabase.from('eventos').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('eventos').delete().eq('id', id);
   lanzar(error);
 }
 
 /* ------------------------------------------------------------------ */
 /* Fechas en castellano                                                */
 /* ------------------------------------------------------------------ */
+
+export { cuentaRegresiva, diasHasta } from '../lib/dia-actual';
 
 export const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export const DIAS_CORTOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -312,26 +393,6 @@ export function horaDe(iso: string) {
   if (sinHora(iso)) return '';
   const f = new Date(iso);
   return `${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;
-}
-
-/** "Hoy", "Mañana", "En 5 días". */
-export function cuentaRegresiva(iso: string) {
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const f = new Date(iso);
-  f.setHours(0, 0, 0, 0);
-  const dias = Math.round((f.getTime() - hoy.getTime()) / 86400000);
-  if (dias <= 0) return 'Hoy';
-  if (dias === 1) return 'Mañana';
-  return `En ${dias} días`;
-}
-
-export function diasHasta(iso: string) {
-  const hoy = new Date();
-  hoy.setHours(0, 0, 0, 0);
-  const f = new Date(iso);
-  f.setHours(0, 0, 0, 0);
-  return Math.round((f.getTime() - hoy.getTime()) / 86400000);
 }
 
 export function partesFecha(iso: string) {

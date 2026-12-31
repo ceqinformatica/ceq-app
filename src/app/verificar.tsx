@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, EstadoVacio, Mensaje, Pantalla, s, Tarjeta } from '../components/ui';
@@ -11,8 +10,9 @@ import type { VerificacionCarnet } from '../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const volver = () => volverA('/');
 
 /**
  * Verificar el carnet de un socio: se escanea el QR con la cámara o se

@@ -1,34 +1,42 @@
-import { textoApp } from '../../lib/ajustes-app';
+import { funcionActiva, textoApp } from '../../lib/ajustes-app';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
-import { pct, semaforoVisible } from '../../components/academico';
+import { pct } from '../../components/academico';
 import { Columnas } from '../../components/disposicion';
-import { Aparecer, PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
+import { FilaClase } from '../../components/fila-clase';
+import { PressableAnimado, useAparecer, usePresion, vibrar } from '../../components/movimiento';
 import { EscalaCarrera } from '../../components/graficos';
 import { Boton, CabeceraMarca, EstadoVacio, Esqueleto, Pantalla, s, Seccion, Tarjeta, type NombreIcono } from '../../components/ui';
 import { InicioVisible } from '../../components/EntradaPortal';
 import { useSesion } from '../../context/SesionProvider';
-import { aAsistencia, cargarFirmas, cargarMalla, REGLA_POR_DEFECTO, reglaDe, usaLaboratorio, type Malla } from '../../datos/academico';
-import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diaSemanaHoy, diasHasta, fechaCorta, hora, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
+import { cargarFirmas, cargarMalla, leerFirma, REGLA_POR_DEFECTO, reglaDe, type Malla } from '../../datos/academico';
+import { cargarAgenda, cargarExamenesRecientes, cuentaRegresiva, diasHasta, fechaCorta, horaDe, partesFecha, type Agenda } from '../../datos/agenda';
 import { cargarAvisos, haceCuanto } from '../../datos/ceq';
 import { cargarCalendario } from '../../datos/calendario';
-import { destacados, diaLibre, hoyPy, soloDiasLibres, textoDiaLibre, type EventoCalendario } from '../../lib/calendario';
+import { destacados, diaLibre, hoyPy, textoDiaLibre, type EventoCalendario } from '../../lib/calendario';
 import { FilaCalendario } from '../../components/calendario';
+import { TarjetaAvanceSemestre } from '../../components/avance-semestre';
+import { PreguntaFinSemestre } from '../../components/pregunta-fin-semestre';
 import { AvisoInvitacionAdmin } from '../../components/aviso-invitacion-admin';
 import { Fila } from '../../components/ui';
-import { leerCache } from '../../datos/cache';
+import { SelectorCarrera } from '../../components/MisCarreras';
+import { guardarCache, leerCache, leerCacheYa, sellar } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
-import { evaluarFirma } from '../../lib/firma';
+import { useHoy } from '../../datos/useHoy';
+import { clasesDeHoy, fechasVigentes } from '../../lib/dia-actual';
+import { renglonesDelTitulo } from '../../lib/elegir-finales';
+import { avanceSemestre } from '../../lib/avance-semestre';
+import { clasesTerminadas } from '../../lib/fin-semestre';
 import { calcularProgreso, esSeminario, materiasContadas, sinHistorial } from '../../lib/progreso';
 import { colores, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import type { AvisoDb } from '../../lib/tipos-db';
 import { useTema } from '../../context/TemaProvider';
 import { AvisoFinalesPublicados } from '../../components/aviso-finales';
-import { infoTipoClase, nombreConTipo } from '../../lib/tipo-clase';
 import { agregarVisto, DIAS_PREGUNTA, preguntasDeNota, type ExamenPasado, type NotasMateria } from '../../lib/como-te-fue';
+import { abrirPantalla } from '../../components/Transformacion';
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -49,12 +57,12 @@ async function armarConGuardado(planId: string | null | undefined) {
     leerCache<EventoCalendario[]>('calendario'),
   ]);
   if (!malla || !agenda) return null;
-  const vigente = { ...agenda.valor, eventos: agenda.valor.eventos.filter((e) => diasHasta(e.fecha) >= 0) };
-  const valor = await cargar(planId, null, null, { fuentes: [malla.valor, vigente, (avisos?.valor ?? []).slice(0, 2), calendario?.valor ?? [], []] });
+  const valor = await cargar(planId, null, null, { fuentes: [malla.valor, agenda.valor, (avisos?.valor ?? []).slice(0, 2), calendario?.valor ?? [], []] });
   return { valor: { ...valor, faltanAvisos: !avisos }, guardado: Math.min(malla.guardado, agenda.guardado) };
 }
 
 async function cargar(planId: string | null | undefined, carreraId: string | null | undefined, finClases?: string | null, guardado?: InicioGuardado) {
+  const sello = sellar();
   const [malla, agenda, avisos, calendario, examenes] = guardado?.fuentes ?? await Promise.all([
     planId ? cargarMalla(planId, carreraId) : Promise.resolve(null),
     cargarAgenda(planId, finClases),
@@ -64,8 +72,10 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
     // "¿Cómo te fue?" también es un extra.
     cargarExamenesRecientes(DIAS_PREGUNTA).catch(() => [] as ExamenPasado[]),
   ]);
+  // La primera vez, la materia que se toca acá se abre con lo que Inicio ya cargó.
+  if (malla && !guardado && !leerCacheYa(`malla:${planId}`)) void guardarCache(`malla:${planId}`, malla, sello);
   let progreso = null;
-  let firmas: { id: string; nombre: string; semaforo: keyof typeof coloresSemaforo; firma: boolean; teoria: number | null }[] = [];
+  let firmas: { id: string; nombre: string; semaforo: keyof typeof coloresSemaforo; /** Con los parciales completos, solo falta la nota de laboratorio. */ faltaLab?: boolean; firma: boolean; teoria: number | null }[] = [];
   const notas = new Map<string, NotasMateria>();
   if (malla) {
     // sinHistorial: todavía no cargó ninguna materia (Inicio muestra los primeros pasos).
@@ -81,14 +91,15 @@ async function cargar(planId: string | null | undefined, carreraId: string | nul
         pendientes: d.evaluacionesDb.filter((e) => !e.rendida && !e.falto).length,
         rendidas: d.evaluacionesDb.filter((e) => e.rendida).length,
       });
-      const r = evaluarFirma({ regla: reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, recuperado: d.recuperado, soloLaboratorio: d.soloLaboratorio, tieneLaboratorio: usaLaboratorio(d.evaluacionesDb, m.tiene_laboratorio), evaluaciones: d.evaluaciones, asistencia: aAsistencia(d.asistencia), asistenciaLab: aAsistencia(d.asistenciaLab) });
-      return { id: m.id, nombre: m.nombre, semaforo: semaforoVisible(r), firma: r.firma, teoria: r.teoria.noAplica ? r.laboratorio?.actual ?? null : r.teoria.actual };
+      const { r, semaforo, faltaLab, llega } = leerFirma(d, reglaDe(malla.reglas, m.id) ?? REGLA_POR_DEFECTO, { tieneLaboratorio: m.tiene_laboratorio, estado: malla.estados.get(m.id)?.estado, semestreOpuesto: malla.estados.get(m.id)?.semestreOpuesto });
+      return { id: m.id, nombre: m.nombre, semaforo, faltaLab, firma: llega, teoria: r.teoria.noAplica ? r.laboratorio?.actual ?? null : r.teoria.actual };
     });
   }
-  const hoy = diaSemanaHoy();
   // Firmas guardadas que las notas no respaldan: la app las muestra como cursando (N-B9).
   const firmasSinRespaldo = malla ? [...malla.estados].filter(([, e]) => e.avisoFirmaSinRespaldo).map(([id]) => id) : [];
-  return { progreso, firmas, firmasSinRespaldo, facultad: destacados(calendario, hoyPy(), 3), diasLibres: soloDiasLibres(calendario), clasesHoy: agenda.horarioDelPlan.filter((h) => h.dia_semana === hoy), eventos: agenda.eventos.slice(0, 3), nombres: agenda.nombres, avisos, examenes, notas };
+  // Una copia de la Agenda de antes del 18/12 no tiene horarioDelPlan.
+  // El horario, las fechas y el calendario van enteros: qué toca hoy se elige al mostrarlo, no acá.
+  return { progreso, firmas, firmasSinRespaldo, calendario, horario: agenda.horarioDelPlan ?? agenda.horario ?? [], eventos: agenda.eventos.slice(0, 40), nombres: agenda.nombres, avisos, examenes, notas };
 }
 
 type DatosInicio = Awaited<ReturnType<typeof cargar>> & { /** Se armó con lo guardado y no había avisos guardados. */ faltanAvisos?: boolean };
@@ -98,10 +109,17 @@ export default function Inicio() {
   useTema();
   const { perfil, sesion } = useSesion();
   const { vistos, marcarVisto } = useExamenesVistos(sesion?.user.id);
-  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos<DatosInicio>(() => cargar(perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases], { cache: `inicio:${perfil?.plan_id}`, respaldo: () => armarConGuardado(perfil?.plan_id) });
+  // Si cambia el día con Inicio abierto (medianoche o volver a la app a la mañana), se recarga.
+  const hoy = useHoy();
+  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos<DatosInicio>(() => cargar(perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.carrera_id, perfil?.fin_clases, hoy], { cache: `inicio2:${perfil?.plan_id}`, respaldo: () => armarConGuardado(perfil?.plan_id) });
   const preguntas = useMemo(() => (datos && vistos ? preguntasDeNota(datos.examenes ?? [], datos.notas ?? new Map(), vistos) : []), [datos, vistos]);
   // Se calcula al mostrarlo: con lo guardado de ayer, sin internet, no tiene que decir el feriado de ayer.
-  const libreHoy = diaLibre(datos?.diasLibres ?? [], hoyPy());
+  const libreHoy = diaLibre(datos?.calendario ?? [], hoyPy());
+  // Lo mismo con las clases, las fechas y lo de la facultad: nunca lo del día en que se guardó.
+  const clasesHoy = clasesDeHoy(datos?.horario ?? [], perfil?.fin_clases);
+  const eventos = fechasVigentes(datos?.eventos ?? []).slice(0, 3);
+  const facultad = destacados(datos?.calendario ?? [], hoyPy(), 3);
+  const avance = avanceSemestre(datos?.calendario ?? [], hoyPy(), perfil?.fin_clases);
   const primerNombre = perfil?.nombre?.split(' ')[0];
   const f = new Date();
   const fecha = `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()]}`;
@@ -115,6 +133,7 @@ export default function Inicio() {
           sub={fecha.charAt(0).toUpperCase() + fecha.slice(1)}
           sinConexion={sinConexion && datos ? error : null}
         >
+          <SelectorCarrera />
           <Pressable onLayout={mostrarInicio} accessibilityRole="button" onPress={()=>router.navigate('/carrera')} style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:10,marginTop:14,opacity:pressed ? .72 : 1})}>
             <View style={{flex:1}}>
               <Text style={{fontFamily:fuentes.semibold,color:colores.marinoOscuro,fontSize:13,letterSpacing:.35}}>Avance de carrera</Text>
@@ -138,17 +157,29 @@ export default function Inicio() {
         <Acceso icono="layers-outline" texto="Malla" retraso={0} onPress={() => router.navigate({ pathname: '/carrera', params: { ver: 'materias' } })} />
         <Acceso icono="calculator-outline" texto="Firma" retraso={45} onPress={() => router.navigate('/firma')} />
         <Acceso icono="calendar-outline" texto="Agenda" retraso={90} onPress={() => router.navigate('/agenda')} />
-        <Acceso icono="card-outline" texto="Carnet" retraso={135} onPress={() => router.push('/carnet')} />
+        {funcionActiva('tutorias') && <Acceso icono="school-outline" texto="Tutorías" retraso={135} onPress={() => abrirPantalla('/tutorias')} />}
       </View>
       {/* Invitación para ser admin (si la cuenta tiene una vigente) */}
       <AvisoInvitacionAdmin />
+
+      {/* Terminaron las clases en el calendario y el horario sigue cargado. Quien eligió una fecha ya contestó. */}
+      <PreguntaFinSemestre
+        uid={sesion?.user.id}
+        terminaron={datos && perfil && !sinConexion && !perfil.fin_clases ? clasesTerminadas(datos.calendario, hoyPy()) : null}
+        horario={datos?.horario ?? []}
+        hoy={hoy}
+        onCambio={recargar}
+      />
+
+      {/* En qué semana de clases va el semestre. En vacaciones, o sin las fechas del calendario, no aparece. */}
+      {avance && <TarjetaAvanceSemestre avance={avance} />}
 
       {/* Primeros pasos: todavía no cargó ninguna materia */}
       {datos?.progreso?.sinHistorial && (
         <Tarjeta estilo={{ marginTop: espacio.m, paddingVertical: espacio.xs }}>
           <Text style={[s.filaTitulo, { paddingTop: espacio.m }]} accessibilityRole="header">Empezá cargando tu historial</Text>
           <Text style={[s.filaDetalle, { marginBottom: espacio.xs }]}>Así calculamos tu avance, tu promedio y qué materias podés cursar.</Text>
-          <Fila icono="document-text-outline" titulo="Importar extracto del EALU" detalle="Cargá de una vez lo que ya aprobaste" onPress={() => router.push('/extracto')} />
+          <Fila icono="document-text-outline" titulo="Importar extracto del EALU" detalle="Cargá de una vez lo que ya aprobaste" onPress={() => abrirPantalla('/extracto')} />
           <Fila icono="book-outline" titulo="Marcar las que curso" onPress={() => router.navigate({ pathname: '/carrera', params: { marcar: 'cursando' } })} ultima />
         </Tarjeta>
       )}
@@ -165,31 +196,17 @@ export default function Inicio() {
       <Seccion icono="calendar-outline" accion={{ texto: 'Horario', onPress: () => router.navigate('/agenda') }}>{textoApp('inicio.hoy')}</Seccion>
       {cargando && !datos ? (
         <Esqueleto alto={84} estilo={{ borderRadius: radio.l }} />
-      ) : datos?.clasesHoy.length && !libreHoy ? (
+      ) : datos && clasesHoy.length && !libreHoy ? (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-          {datos.clasesHoy.map((h, i) => (
-            <Pressable
+          {clasesHoy.map((h, i) => (
+            <FilaClase
               key={h.id}
+              nombre={h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}
+              clase={h}
+              retraso={180 + Math.min(i, 3) * 60}
+              ultima={i === clasesHoy.length - 1}
               onPress={() => router.navigate(`/agenda?clase=${h.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`${nombreConTipo(h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase', h.tipo_clase)}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}. Ver detalle`}
-              style={({ pressed }) => pressed && { opacity: 0.85 }}
-            >
-              <Aparecer retraso={180 + Math.min(i, 3) * 60} distancia={6} estilo={[est.clase, i < datos.clasesHoy.length - 1 && s.filaLinea]}>
-                <View style={est.horas}>
-                  <Text style={est.claseHora}>{hora(h.hora_inicio)}</Text>
-                  <Text style={est.claseAula}>{hora(h.hora_fin)}</Text>
-                </View>
-                <View style={est.separadorHora} />
-                <View style={{ flex: 1 }}>
-                  <Text style={est.claseNombre}>{h.titulo || (h.materia_id && datos.nombres.get(h.materia_id)) || 'Clase'}</Text>
-                  {(infoTipoClase(h.tipo_clase) || h.aula) && (
-                    <Text style={est.claseAula}>{[infoTipoClase(h.tipo_clase)?.texto, h.aula].filter(Boolean).join(' · ')}</Text>
-                  )}
-                </View>
-                <Ionicons name="chevron-forward" size={17} color={colores.marino} />
-              </Aparecer>
-            </Pressable>
+            />
           ))}
         </Tarjeta>
       ) : (
@@ -209,15 +226,15 @@ export default function Inicio() {
             {preguntas.map((p, i) => (
               <View key={p.eventoId} style={[{ paddingVertical: espacio.m }, i < preguntas.length - 1 && s.filaLinea]}>
                 <Text style={s.filaTitulo} numberOfLines={2}>{p.titulo} de {p.materia}</Text>
-                <Text style={s.filaDetalle}>Fue {p.hace}. Cargá la nota para que tu firma esté al día.</Text>
+                <Text style={s.filaDetalle}>Fue {p.hace}. Cargá cuánto sacaste para que tu firma esté al día.</Text>
                 <View style={{ flexDirection: 'row', gap: espacio.s, marginTop: espacio.s }}>
                   <Boton
-                    texto="Cargar nota"
+                    texto="Cargar puntaje"
                     icono="create-outline"
                     compacto
-                    onPress={() => router.push({ pathname: '/materia/[id]', params: { id: p.materiaId, nota: p.titulo } })}
+                    onPress={() => abrirPantalla({ pathname: '/materia/[id]', params: { id: p.materiaId, nota: p.titulo } })}
                   />
-                  <Boton texto="Ya la cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
+                  <Boton texto="Ya lo cargué" variante="secundario" compacto onPress={() => marcarVisto(p.eventoId)} />
                 </View>
               </View>
             ))}
@@ -230,8 +247,8 @@ export default function Inicio() {
       <Tarjeta estilo={{ paddingVertical: espacio.s }}>
         {cargando && !datos ? (
           <Esqueleto alto={40} />
-        ) : datos?.eventos.length ? (
-          datos.eventos.map((e, i) => {
+        ) : datos && eventos.length ? (
+          eventos.map((e, i) => {
             const { dia, mes } = partesFecha(e.fecha);
             const urgente = diasHasta(e.fecha) <= 3;
             return (
@@ -240,16 +257,16 @@ export default function Inicio() {
                 onPress={() => router.navigate(`/agenda?evento=${e.id}`)}
                 accessibilityRole="button"
                 accessibilityLabel={`${[e.titulo, e.materia_id ? datos.nombres.get(e.materia_id) : null, fechaCorta(e.fecha), horaDe(e.fecha) ? `a las ${horaDe(e.fecha)}` : null, cuentaRegresiva(e.fecha)].filter(Boolean).join(', ')}. Ver detalle`}
-                style={({ pressed }) => [est.evento, i < datos.eventos.length - 1 && s.filaLinea, pressed && { opacity: 0.85 }]}
+                style={({ pressed }) => [est.evento, i < eventos.length - 1 && s.filaLinea, pressed && { opacity: 0.85 }]}
               >
                 <View style={[est.fechaCaja, urgente && { backgroundColor: fondos.marino }]}>
                   <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
                   <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
+                  <Text style={s.filaTitulo} numberOfLines={renglonesDelTitulo(e.titulo)}>{e.titulo}</Text>
                   <Text style={s.filaDetalle} numberOfLines={1}>
-                    {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(' · ')}
+                    {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(', ')}
                   </Text>
                 </View>
                 <Text style={[est.cuenta, urgente && { color: colores.amarillo }]}>{cuentaRegresiva(e.fecha)}</Text>
@@ -277,10 +294,10 @@ export default function Inicio() {
             {datos.firmas.map((m, i) => {
               const c = coloresSemaforo[m.firma ? 'verde' : m.semaforo];
               return (
-                <Pressable key={m.id} onPress={() => router.push(`/materia/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
+                <Pressable key={m.id} onPress={() => abrirPantalla(`/materia/${m.id}`)} accessibilityRole="button" accessibilityLabel={`${m.nombre}: ${m.firma ? 'llegás a la firma' : m.faltaLab ? 'falta el laboratorio' : c.nombre}`} style={[est.firma, i < datos.firmas.length - 1 && s.filaLinea]}>
                   <View style={[est.semaforo, { backgroundColor: c.texto }]} />
                   <Text style={[s.filaTitulo, { flex: 1 }]} numberOfLines={1}>{m.nombre}</Text>
-                  <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color: c.texto }]}>{m.firma ? 'Llegás a la firma' : m.teoria != null ? pct(m.teoria) : c.nombre}</Text>
+                  <Text style={[s.filaDetalle, { fontFamily: fuentes.semibold, color: c.texto }]}>{m.firma ? 'Llegás a la firma' : m.faltaLab ? 'Falta el laboratorio' : m.teoria != null ? pct(m.teoria) : c.nombre}</Text>
                   <Ionicons name="chevron-forward" size={16} color={colores.textoTenue} />
                 </Pressable>
               );
@@ -293,28 +310,28 @@ export default function Inicio() {
       <AvisoFinalesPublicados onAgregado={recargar} noFirmadas={datos?.firmasSinRespaldo} />
 
       {/* Calendario de la facultad */}
-      {!!datos?.facultad?.length && (
+      {facultad.length > 0 && (
         <>
-          <Seccion icono="school-outline" accion={{ texto: 'Calendario', onPress: () => router.push('/calendario') }}>{textoApp('inicio.facultad')}</Seccion>
+          <Seccion icono="school-outline" accion={{ texto: 'Calendario', onPress: () => abrirPantalla('/calendario') }}>{textoApp('inicio.facultad')}</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
-            {datos.facultad.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoyPy()} ultima={i === datos.facultad.length - 1} />)}
+            {facultad.map((e, i) => <FilaCalendario key={e.id} e={e} hoy={hoyPy()} ultima={i === facultad.length - 1} />)}
           </Tarjeta>
-          {datos.facultad.some((e) => /ex[aá]menes finales|per[ií]odo de finales/i.test(e.titulo)) && (
+          {facultad.some((e) => /ex[aá]menes finales|per[ií]odo de finales/i.test(e.titulo)) && (
             <>
               <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Esto es el período general de la facultad. La fecha de tu materia está en Fechas de finales.</Text>
-              <Boton texto="Ver la fecha de mi materia" icono="calendar-outline" variante="suave" compacto onPress={() => router.push('/finales-fechas')} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.s }} />
+              <Boton texto="Ver la fecha de mi materia" icono="calendar-outline" variante="suave" compacto onPress={() => abrirPantalla('/finales-fechas')} estilo={{ alignSelf: 'flex-start', marginBottom: espacio.s }} />
             </>
           )}
         </>
       )}
 
       {/* Avisos */}
-      <Seccion icono="megaphone-outline" accion={{ texto: 'Ver todos', onPress: () => router.push('/avisos') }}>{textoApp('inicio.avisos')}</Seccion>
+      <Seccion icono="megaphone-outline" accion={{ texto: 'Ver todos', onPress: () => abrirPantalla('/avisos') }}>{textoApp('inicio.avisos')}</Seccion>
       {cargando && !datos ? (
         <Tarjeta><Esqueleto alto={14} ancho="60%" /><Esqueleto alto={12} estilo={{ marginTop: 10 }} /></Tarjeta>
       ) : datos?.avisos.length ? (
         datos.avisos.map((a) => (
-          <Tarjeta key={a.id} onPress={() => router.push(`/aviso/${a.id}`)} etiqueta={a.titulo}>
+          <Tarjeta key={a.id} onPress={() => abrirPantalla(`/aviso/${a.id}`)} etiqueta={a.titulo}>
             <View style={{ flexDirection: 'row', gap: espacio.m }}>
               <View style={est.avisoIcono}><Ionicons name="megaphone" size={18} color={colores.marino} /></View>
               <View style={{ flex: 1 }}>
@@ -348,7 +365,7 @@ function Acceso({ icono, texto, onPress, retraso }: { icono: NombreIcono; texto:
       style={[est.acceso, { opacity, transform: [{ translateY }, { scale: escala }] }]}
     >
       <View style={{width:51,height:49,borderRadius:17,alignItems:"center",justifyContent:"center",backgroundColor:fondos.superficieBlanca,...sombras.suave}}><Ionicons name={icono} size={24} color={colores.marino} /></View>
-      <Text style={est.accesoTexto}>{texto}</Text>
+      <Text style={est.accesoTexto} numberOfLines={1} adjustsFontSizeToFit>{texto}</Text>
     </PressableAnimado>
   );
 }
@@ -357,12 +374,7 @@ const est = crearEstilos(() => ({
   accesos: { flexDirection:'row',marginTop:-30,marginBottom:14,gap:6 },
   acceso: { flex:1,alignItems:'center',justifyContent:'center',gap:7 },
   accesoTexto: { fontFamily:fuentes.semibold,fontSize:13,color:colores.texto },
-  clase: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.m },
-  horas: { alignItems: 'center', gap: 2 },
-  separadorHora: { width: 3, borderRadius: 3, height: 36, backgroundColor: fondos.celesteMarca },
-  claseHora: { fontFamily: fuentes.bold, fontSize: 16, color: colores.marino },
   claseNombre: { fontFamily: fuentes.bold, fontSize: 17, lineHeight: 22, color: colores.texto },
-  claseAula: { fontFamily: fuentes.regular, fontSize: 12.5, color: colores.textoSuave },
   evento: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, paddingVertical: espacio.s + 2 },
   fechaCaja: { width: 46, height: 48, borderRadius: 10, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },
   fechaDia: { fontFamily: fuentes.bold, fontSize: 17, lineHeight: 20, color: colores.marino },

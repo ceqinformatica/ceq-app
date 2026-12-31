@@ -5,13 +5,14 @@ import { soloDiasLibres, type EventoCalendario } from '../lib/calendario';
 import { CLAVE_WIDGET, CLAVE_WIDGET_LIBRES, type InstantaneaWidget } from '../lib/widget-datos';
 import { HORA_SIN_ESPECIFICAR } from './agenda';
 import type { Agenda } from './agenda';
+import { turnoDeCuenta } from '../lib/cuenta-abierta';
 import { MODO_DEMO } from './demo';
 
-/** Sube al cerrar sesión: una carga que empezó antes no puede volver a guardar la cuenta anterior. */
+/** Sube al cerrar sesión (y con el cambio de cuenta): una carga que empezó antes no puede volver a guardar la cuenta anterior. */
 let generacion = 0;
 
 /** Para tomarla ANTES de pedir los datos: si después cambia, la carga es de una sesión que ya se cerró. */
-export const generacionWidget = () => generacion;
+export const generacionWidget = () => generacion + turnoDeCuenta();
 
 const hhmm = (t: string) => t.slice(0, 5);
 
@@ -50,11 +51,11 @@ async function redibujar() {
 /** Deja al día el widget del celular con la agenda que se acaba de cargar. Nunca rompe la pantalla. */
 export async function actualizarWidget(agenda: Agenda, gen: number) {
   if (Platform.OS !== 'android' || MODO_DEMO) return;
-  if (gen !== generacion) return;
+  if (gen !== generacionWidget()) return;
   try {
     await AsyncStorage.setItem(CLAVE_WIDGET, JSON.stringify(instantaneaDe(agenda)));
     // Se cerró sesión mientras se guardaba: se saca lo que quedó.
-    if (gen !== generacion) {
+    if (gen !== generacionWidget()) {
       await AsyncStorage.removeItem(CLAVE_WIDGET);
       return;
     }
@@ -71,13 +72,13 @@ export async function actualizarWidget(agenda: Agenda, gen: number) {
 export async function guardarDiasLibresWidget(calendario: readonly EventoCalendario[], gen: number) {
   if (Platform.OS !== 'android' || MODO_DEMO) return;
   // Un calendario sin ninguna fecha es una lectura fallida, no un año sin feriados: queda lo de antes.
-  if (gen !== generacion || calendario.length === 0) return;
+  if (gen !== generacionWidget() || calendario.length === 0) return;
   try {
     const texto = JSON.stringify(soloDiasLibres(calendario));
     if (texto === (await AsyncStorage.getItem(CLAVE_WIDGET_LIBRES))) return;
-    if (gen !== generacion) return;
+    if (gen !== generacionWidget()) return;
     await AsyncStorage.setItem(CLAVE_WIDGET_LIBRES, texto);
-    if (gen !== generacion) {
+    if (gen !== generacionWidget()) {
       await AsyncStorage.removeItem(CLAVE_WIDGET_LIBRES);
       return;
     }

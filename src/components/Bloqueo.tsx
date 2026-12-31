@@ -14,6 +14,7 @@ import { ConfirmarCuenta } from './ConfirmarCuenta';
 import { TecladoPin } from './TecladoPin';
 import { LogoAcceso } from './LogoAcceso';
 import { Boton, Mensaje } from './ui';
+import { useCuenta } from './useCuenta';
 
 /**
  * sinBio: la huella está activa pero el celular ya no tiene huella ni bloqueo de pantalla (N-C2).
@@ -25,6 +26,7 @@ interface Metodos { bio: boolean; nombreBio: string; largo: number | null; sinBi
 type Vista = 'pin' | 'recuperar' | 'nuevo' | 'confirmar';
 
 export function Bloqueo() {
+  const miCuenta = useCuenta();
   const { desbloquear, desbloquearConPin, abrirConPinNuevo } = useSesion();
   const [vista, setVista] = useState<Vista>('pin');
   const [pinNuevo, setPinNuevo] = useState('');
@@ -239,7 +241,7 @@ export function Bloqueo() {
           {conPinActivo && !bloqueoTotal && (
             <Boton texto="¿Olvidaste tu PIN?" icono="key-outline" variante="suave" compacto estilo={{ alignSelf: 'center', marginTop: espacio.s }} onPress={() => { setError(null); setVista('recuperar'); }} />
           )}
-          <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" onPress={async () => setError(await salir())} />
+          <Boton texto="Cerrar sesión" icono="log-out-outline" variante="suave" onPress={async () => setError(await salir(miCuenta))} />
         </View>
   );
 

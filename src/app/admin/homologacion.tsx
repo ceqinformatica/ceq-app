@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Mensaje, Pantalla, s, Segmentado, Seccion, Tarjeta } from '../../components/ui';
@@ -7,10 +7,13 @@ import { aFormulario, CARRERAS_FCQ, FUENTE_OFICIAL_2008_2018, LIMITE_MATERIA_HOM
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/homologaciones'));
+const volver = () => volverA('/admin/homologaciones');
 
 export default function EditarHomologacion() {
+  const miCuenta = useCuenta();
   useTema();
   const { id, carrera, tipo: tipoParam } = useLocalSearchParams<{ id?: string; carrera?: string; tipo?: string }>();
   const tipoInicial: TipoHomologacion = tipoParam === 'convalidacion' ? 'convalidacion' : 'homologacion';
@@ -47,7 +50,7 @@ export default function EditarHomologacion() {
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      await guardarHomologacion(id ?? null, r.fila, visible);
+      await guardarHomologacion(miCuenta, id ?? null, r.fila, visible);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -64,7 +67,7 @@ export default function EditarHomologacion() {
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando(true);
     try {
-      await borrarHomologacion(id);
+      await borrarHomologacion(miCuenta, id);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));
@@ -142,7 +145,7 @@ export default function EditarHomologacion() {
       <Campo etiqueta="Aclaración para el estudiante" value={f.nota} onChangeText={cambiar('nota')} maxLength={LIMITE_NOTA_HOMOLOGACION} multiline placeholder="Ej.: Solo si aprobaste también el laboratorio." />
 
       <Seccion>De dónde sale</Seccion>
-      <Campo etiqueta="Fuente" value={f.fuente} onChangeText={cambiar('fuente')} maxLength={200} placeholder={FUENTE_OFICIAL_2008_2018} ayuda="Resolución o nota de Secretaría Académica. Tiene que ser una fuente oficial." />
+      <Campo etiqueta="Fuente" value={f.fuente} onChangeText={cambiar('fuente')} maxLength={200} placeholder={FUENTE_OFICIAL_2008_2018} ayuda="Resolución o carta de Secretaría Académica. Tiene que ser una fuente oficial." />
 
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
         <Fila

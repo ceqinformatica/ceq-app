@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Dato, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
@@ -11,8 +10,11 @@ import { describirCuando } from '../../lib/programacion';
 import type { EstudianteRegistrado } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 type Filtro = 'todos' | 'nuevos' | 'sin_carrera' | 'socios' | 'equipo';
 
@@ -99,6 +101,7 @@ export default function EstudiantesAdmin() {
         />
         <View style={{ height: espacio.m }} />
         <Mensaje texto={datos ? error : null} />
+        <Cambia clave={filtro}>
         {cargando && !datos ? (
           <Cargando />
         ) : !todos.length ? (
@@ -121,7 +124,7 @@ export default function EstudiantesAdmin() {
                   key={e.id}
                   icono={e.rol === 'admin' ? 'shield-checkmark-outline' : e.rol === 'validador' ? 'qr-code-outline' : 'person-outline'}
                   titulo={nombreDe(e)}
-                  detalle={[e.carrera ?? 'Sin carrera elegida', `desde el ${fecha(e.registrado_en)}`].join(' · ')}
+                  detalle={[e.carrera ?? 'Sin carrera elegida', `desde el ${fecha(e.registrado_en)}`].join(' - ')}
                   derecha={e.socio_vigente ? <Insignia texto="Socio" color={colores.verde} fondo={fondos.verdeFondo} /> : undefined}
                   onPress={() => setElegido(e)}
                   ultima={i === arr.length - 1}
@@ -133,6 +136,7 @@ export default function EstudiantesAdmin() {
             )}
           </>
         )}
+        </Cambia>
         <View style={{ height: espacio.xl }} />
       </Pantalla>
       <Detalle e={elegido} puedeQuitarAdmin={!!datos?.soyOriginal} onCerrar={() => setElegido(null)} onRolCambiado={() => { setElegido(null); recargar(); }} />
@@ -143,6 +147,7 @@ export default function EstudiantesAdmin() {
 const ROLES: Record<EstudianteRegistrado['rol'], string> = { estudiante: 'Estudiante', validador: 'Valida carnets', admin: 'Administración' };
 
 function Detalle({ e, puedeQuitarAdmin, onCerrar, onRolCambiado }: { e: EstudianteRegistrado | null; puedeQuitarAdmin: boolean; onCerrar: () => void; onRolCambiado: () => void }) {
+  const miCuenta = useCuenta();
   const { sesion } = useSesion();
   const [rol, setRol] = useState<EstudianteRegistrado['rol']>('estudiante');
   const [guardando, setGuardando] = useState(false);
@@ -160,7 +165,7 @@ function Detalle({ e, puedeQuitarAdmin, onCerrar, onRolCambiado }: { e: Estudian
     setGuardando(true);
     setError(null);
     try {
-      await cambiarRol(e.id, rol);
+      await cambiarRol(miCuenta, e.id, rol);
       onRolCambiado();
     } catch (x) {
       setError(textoError(x, 'No se pudo cambiar el rol.'));

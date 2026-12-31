@@ -9,10 +9,13 @@ import { textoError } from '../../lib/errores';
 import type { Plan } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/carreras'));
+const volver = () => volverA('/admin/carreras');
 
 export default function EditarCarrera() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -43,7 +46,7 @@ export default function EditarCarrera() {
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      const nuevoId = await guardarCarrera(id ?? null, r.carrera);
+      const nuevoId = await guardarCarrera(miCuenta, id ?? null, r.carrera);
       if (editando) volver();
       else router.replace(`/admin/carrera?id=${nuevoId}`);
     } catch (e) {
@@ -58,7 +61,7 @@ export default function EditarCarrera() {
     if (!confirmar) return setConfirmar(true);
     setGuardando(true);
     try {
-      await borrarCarrera(id);
+      await borrarCarrera(miCuenta, id);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));
@@ -90,7 +93,7 @@ export default function EditarCarrera() {
 
       {editando && (
         <>
-          <Seccion accion={{ texto: '+ Nuevo plan', onPress: () => router.push(`/admin/plan?carrera=${id}`) }}>Planes</Seccion>
+          <Seccion accion={{ texto: '+ Nuevo plan', onPress: () => abrirPantalla(`/admin/plan?carrera=${id}`) }}>Planes</Seccion>
           {planes.length === 0 ? (
             <Text style={s.filaDetalle}>Todavía no tiene planes.</Text>
           ) : (
@@ -100,9 +103,9 @@ export default function EditarCarrera() {
                   key={p.id}
                   icono="layers-outline"
                   titulo={p.nombre}
-                  detalle={`${p.anio ?? 'sin año'}${p.vigente ? '' : ' · oculto'}`}
+                  detalle={`${p.anio ?? 'sin año'}${p.vigente ? '' : ' - oculto'}`}
                   derecha={p.vigente ? undefined : <Insignia texto="Oculto" color={colores.gris} fondo={fondos.grisFondo} />}
-                  onPress={() => router.push(`/admin/plan?id=${p.id}`)}
+                  onPress={() => abrirPantalla(`/admin/plan?id=${p.id}`)}
                   ultima={i === planes.length - 1}
                 />
               ))}

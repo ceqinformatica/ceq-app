@@ -2,7 +2,6 @@ import { funcionActiva } from '../lib/ajustes-app';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../lib/selector-propio';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -13,15 +12,17 @@ import { cargarSocio } from '../datos/ceq';
 import { db, MODO_DEMO } from '../datos/demo';
 import { cargarMiSolicitud, renovarCodigo, subirFoto, urlFoto } from '../datos/socios';
 import { usarDatos } from '../datos/usarDatos';
-import { guardarCache, leerCache } from '../datos/cache';
+import { guardarCache, leerCache, sellar } from '../datos/cache';
 import { contenidoQr, estadoCarnet, fechaCorta, porVencer, valeHasta } from '../lib/carnet';
 import { avisoCarnet } from '../lib/textos-app';
 import { supabase } from '../lib/supabase';
 import { colores, espacio, fondos, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
+import { useCuenta } from '../components/useCuenta';
+import { abrirPantalla, volverA, irA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 /** Hora que corre en vivo: referencia visual (la validez la da el QR). */
 function useHora() {
@@ -35,6 +36,7 @@ function useHora() {
 
 /** Carnet a pantalla completa con el QR, para mostrar en la puerta o en comercios. */
 export default function PantallaCarnet() {
+  const miCuenta = useCuenta();
   useTema();
   const { sesion, perfil } = useSesion();
   const { datos: socio, cargando, refrescando, error, recargar, setDatos } = usarDatos(() => cargarSocio(sesion?.user.id ?? ''), [sesion?.user.id], { cache: 'carnet' });
@@ -54,10 +56,11 @@ export default function PantallaCarnet() {
       // conexión se usa el nombre guardado la última vez, así el frente no
       // sale sin carrera (N-C7). Se vuelve a pedir cuando se recarga el carnet.
       const clave = `carrera-nombre:${perfil.carrera_id}`;
+      const sello = sellar();
       supabase.from('carreras').select('nombre').eq('id', perfil.carrera_id).maybeSingle().then(async ({ data, error: e }) => {
         if (!e && data?.nombre) {
           setCarrera(data.nombre);
-          void guardarCache(clave, data.nombre);
+          void guardarCache(clave, data.nombre, sello);
         } else {
           setCarrera((await leerCache<string>(clave))?.valor ?? null);
         }
@@ -85,7 +88,7 @@ export default function PantallaCarnet() {
     }
     setOcupado('foto');
     try {
-      const path = await subirFoto(socio, a.uri, a.mimeType);
+      const path = await subirFoto(miCuenta, socio, a.uri, a.mimeType);
       setDatos({ ...socio, foto_path: path });
       setMensaje({ texto: 'Listo, tu foto ya está en el carnet.', tipo: 'exito' });
     } catch (e) {
@@ -100,7 +103,7 @@ export default function PantallaCarnet() {
     setConfirmarQr(false);
     setOcupado('qr');
     try {
-      const codigo = await renovarCodigo(socio.id);
+      const codigo = await renovarCodigo(miCuenta, socio.id);
       setDatos({ ...socio, codigo_qr: codigo });
       setMensaje({ texto: 'Tu QR es nuevo. El anterior y cualquier captura ya no sirven.', tipo: 'exito' });
     } catch (e) {
@@ -125,7 +128,7 @@ export default function PantallaCarnet() {
           {estado === 'vigente' && <Text style={[s.filaDetalle, { textAlign: 'center', marginTop: espacio.s }]}>Tocá el código QR para verlo más grande.</Text>}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: espacio.m }} accessibilityLabel={`Hora actual ${hora}`}>
             <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: estado === 'vigente' ? fondos.celesteMarca : fondos.rojo }} />
-            <Text style={[s.filaDetalle, { fontVariant: ['tabular-nums'] }]}>En vivo · {hora}</Text>
+            <Text style={[s.filaDetalle, { fontVariant: ['tabular-nums'] }]}>En vivo: {hora}</Text>
           </View>
 
           {estado === 'vencido' && <Renovacion uid={sesion?.user.id ?? ''} />}
@@ -193,7 +196,7 @@ function Renovacion({ uid, hasta }: { uid: string; hasta?: string }) {
   return (
     <>
       <Mensaje tipo={hasta ? 'info' : undefined} texto={sol?.estado === 'rechazada' ? `${situacion} y el CEQ no pudo validar el renovado${sol.motivo ? `: ${sol.motivo}` : '.'}` : `${situacion}. Si ya lo renovaste en la sede, validá el carnet nuevo con una foto.`} />
-      <Boton texto="Validar mi carnet renovado" icono="camera" variante="secundario" onPress={() => router.push('/carnet-validar')} />
+      <Boton texto="Validar mi carnet renovado" icono="camera" variante="secundario" onPress={() => abrirPantalla('/carnet-validar')} />
     </>
   );
 }
@@ -212,7 +215,7 @@ export function SinCarnet({ uid }: { uid: string }) {
     return (
       <>
         <EstadoVacio icono="hourglass-outline" titulo="Tu carnet está en revisión" texto="El CEQ está revisando la foto de tu carnet. Cuando lo aprueben, el carnet digital aparece acá solo." />
-        <Boton texto="Volver a enviar la foto" variante="fantasma" icono="camera-outline" onPress={() => router.push('/carnet-validar')} />
+        <Boton texto="Volver a enviar la foto" variante="fantasma" icono="camera-outline" onPress={() => abrirPantalla('/carnet-validar')} />
       </>
     );
   }
@@ -223,7 +226,7 @@ export function SinCarnet({ uid }: { uid: string }) {
       {sol?.estado === 'rechazada' && (
         <Mensaje texto={`El CEQ no pudo validar tu carnet${sol.motivo ? `: ${sol.motivo}` : '.'} Podés enviarlo de nuevo.`} />
       )}
-      <Boton texto="Ya tengo el carnet físico: validarlo" icono="camera" onPress={() => router.push('/carnet-validar')} />
+      <Boton texto="Ya tengo el carnet físico: validarlo" icono="camera" onPress={() => abrirPantalla('/carnet-validar')} />
       <Tarjeta estilo={{ marginTop: espacio.l }}>
         <Text style={s.filaTitulo}>¿Todavía no lo tenés?</Text>
         {[
@@ -235,7 +238,7 @@ export function SinCarnet({ uid }: { uid: string }) {
             <Text style={[s.filaDetalle, { flex: 1 }]}>{t}</Text>
           </View>
         ))}
-        {funcionActiva('sugerencias') && <Boton texto="Preguntar al CEQ" variante="fantasma" compacto icono="chatbubbles-outline" onPress={() => router.navigate({ pathname: '/ceq', params: { sugerir: '1' } })} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />}
+        {funcionActiva('sugerencias') && <Boton texto="Preguntar al CEQ" variante="fantasma" compacto icono="chatbubbles-outline" onPress={() => irA({ pathname: '/ceq', params: { sugerir: '1' } }, 'navigate')} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />}
       </Tarjeta>
     </>
   );

@@ -36,11 +36,11 @@ export function muestraDeshacerRecursada(actual: { puedeDeshacerRecursada?: bool
 }
 
 /**
- * Pestaña de Parciales según el estado guardado: una materia cursando se ve
- * como "cursando" (así Deshacer y los avisos no cambian al ir y volver de Finales).
+ * "Parciales y firma" según el estado guardado: una materia pendiente o cursando se ve
+ * como tal (así Deshacer y los avisos no cambian al ir y volver de "Final").
  */
-export const vistaDeParciales = (estado: EstadoMateria | null | undefined): 'cursando' | 'firmada' =>
-  estado === 'cursando' ? 'cursando' : 'firmada';
+export const vistaDeParciales = (estado: EstadoMateria | null | undefined): 'pendiente' | 'cursando' | 'firmada' =>
+  estado === 'firmada' || estado === 'aprobada' ? 'firmada' : estado ?? 'pendiente';
 
 /**
  * Qué se pierde al sacar una materia de Aprobada (a Pendiente o a Cursando),
@@ -67,4 +67,15 @@ export function textoAlDejarAprobada(p: {
   if (p.nuevo === 'pendiente' && p.conFirma) partes.push('También se borra tu firma (el % y el semestre en que firmaste).');
   if (p.nuevo === 'cursando' && p.conFirma) partes.push('También se borra el semestre en que firmaste.');
   return partes.join(' ');
+}
+
+/**
+ * Qué parte se ve cuando cambia el estado guardado. Si la persona está en "Final" y la materia pasa a firmada
+ * (escribió ahí su porcentaje), se queda en "Final": lo que quería ver es cuánto necesita.
+ */
+export function vistaAlCambiarEstado(p: { antes: EstadoMateria | 'finales'; estado: EstadoMateria; seminario: boolean; irAFinales: boolean; vieneAPonerNota: boolean }): EstadoMateria | 'finales' {
+  if (p.seminario) return p.estado;
+  if (p.irAFinales || (p.antes === 'finales' && p.estado === 'firmada')) return 'finales';
+  if (p.estado === 'aprobada') return p.vieneAPonerNota ? 'firmada' : 'finales';
+  return p.estado;
 }

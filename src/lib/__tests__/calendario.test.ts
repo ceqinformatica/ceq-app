@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CALENDARIO_FCQ_2026 } from '../../datos/calendario-fcq.ts';
-import { CATEGORIAS_CALENDARIO, cuando, destacados, diaLibre, filtrar, hoyPy, isoDeFecha, momento, porMes, problemaEvento, rango, soloDiasLibres, textoDiaLibre, textoSemanaLibre, type EventoCalendario } from '../calendario.ts';
+import { CATEGORIAS_CALENDARIO, cuando, destacados, diaLibre, filtrar, hastaParaEditar, hoyPy, isoDeFecha, momento, porMes, problemaEvento, rango, soloDiasLibres, textoDiaLibre, textoSemanaLibre, type EventoCalendario } from '../calendario.ts';
 import { sqlAgregarCalendario } from '../../../scripts/seed-calendario.ts';
 
 const ev = (id: string, desde: string, hasta = desde, categoria: EventoCalendario['categoria'] = 'examenes'): EventoCalendario =>
@@ -54,6 +54,18 @@ test('validación de una fila', () => {
   assert.equal(problemaEvento({ titulo: 'Finales', desde: '2026-12-01', hasta: '2026-12-05' }), null);
   assert.match(problemaEvento({ titulo: 'Fi', desde: '2026-12-01', hasta: '2026-12-05' })!, /3 letras/);
   assert.match(problemaEvento({ titulo: 'Finales', desde: '2026-12-05', hasta: '2026-12-01' })!, /antes/);
+});
+
+test('mover un feriado de un día en el panel lo deja de un día', () => {
+  const feriado = ev('Batalla de Boquerón', '2027-09-29', '2027-09-29', 'feriado');
+  // Como lo guarda el panel: sin "Hasta", termina el mismo día en que empieza.
+  const guardar = (desde: string, hasta: string) => ({ ...feriado, desde, hasta: hasta || desde });
+  const adelantado = guardar('2027-09-27', hastaParaEditar(feriado));
+  assert.equal(rango(adelantado.desde, adelantado.hasta), '27 sep');
+  assert.equal(diaLibre([adelantado], '2027-09-28'), null);
+  assert.equal(problemaEvento(guardar('2027-10-04', hastaParaEditar(feriado))), null, 'atrasarlo tampoco da error');
+  // Lo que dura varios días conserva su fin.
+  assert.equal(hastaParaEditar({ desde: '2027-03-25', hasta: '2027-03-26' }), '2027-03-26');
 });
 
 test('la carga 2026 es coherente', () => {

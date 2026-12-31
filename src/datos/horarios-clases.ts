@@ -3,12 +3,15 @@
  * las clases que leyó la app y lo publica; los estudiantes cargan las de
  * sus materias a la agenda.
  */
-import { supabase } from '../lib/supabase';
-import { lanzar } from '../lib/errores';
+import { reemplazarPdf } from '../lib/reemplazar-pdf';
+import { conCuenta, supabase } from '../lib/supabase';
+import { lanzar, textoError } from '../lib/errores';
 import type { TipoClase } from '../lib/tipo-clase';
 import type { ClaseOficialDb, HorarioClasesDb } from '../lib/tipos-db';
 import { elegirHorarioPublicado } from '../lib/clases-oficiales';
+import { conTituloSinPunto } from '../lib/separadores';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 const BUCKET = 'horarios-clases';
 
@@ -36,7 +39,7 @@ export async function cargarHorariosClasesAdmin(): Promise<HorarioClasesDb[]> {
   }
   const { data, error } = await supabase.from('horarios_clases').select('*').order('created_at', { ascending: false }).limit(100);
   lanzar(error);
-  return data ?? [];
+  return (data ?? []).map(conTituloSinPunto);
 }
 
 export async function cargarHorarioClases(id: string): Promise<{ horario: HorarioClasesDb; clases: ClaseOficialDb[] } | null> {
@@ -51,7 +54,7 @@ export async function cargarHorarioClases(id: string): Promise<{ horario: Horari
   ]);
   lanzar(rH.error);
   lanzar(rC.error);
-  return rH.data ? { horario: rH.data, clases: rC.data ?? [] } : null;
+  return rH.data ? { horario: conTituloSinPunto(rH.data), clases: rC.data ?? [] } : null;
 }
 
 const paraGuardar = (c: ClaseEditable) => ({
@@ -66,7 +69,7 @@ const paraGuardar = (c: ClaseEditable) => ({
 });
 
 /** Crea el horario (borrador) con su PDF y sus clases. */
-export async function crearHorarioClases(carreraId: string, planAnio: number | null, titulo: string, pdf: Uint8Array | null, clases: ClaseEditable[]): Promise<string> {
+export async function crearHorarioClases(miCuenta: Cuenta, carreraId: string, planAnio: number | null, titulo: string, pdf: Uint8Array | null, clases: ClaseEditable[]): Promise<string> {
   if (MODO_DEMO) {
     await esperar(400);
     const id = idDemo();
@@ -79,25 +82,25 @@ export async function crearHorarioClases(carreraId: string, planAnio: number | n
   if (pdf) {
     path = `${carreraId}/${Date.now()}.pdf`;
     const cuerpo = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
-    const { error } = await supabase.storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false });
+    const { error } = await conCuenta(miCuenta).storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false });
     lanzar(error);
   }
-  const { data, error } = await supabase.from('horarios_clases').insert({ carrera_id: carreraId, plan_anio: planAnio, titulo: titulo.trim(), pdf_path: path }).select('id').single();
+  const { data, error } = await conCuenta(miCuenta).from('horarios_clases').insert({ carrera_id: carreraId, plan_anio: planAnio, titulo: titulo.trim(), pdf_path: path }).select('id').single();
   if (error) {
-    if (path) await supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
+    if (path) await conCuenta(miCuenta).storage.from(BUCKET).remove([path]).catch(() => undefined);
     lanzar(error);
   }
   try {
-    await guardarClasesOficiales(data!.id, clases);
+    await guardarClasesOficiales(miCuenta, data!.id, clases);
   } catch (e) {
-    await supabase.from('horarios_clases').delete().eq('id', data!.id);
-    if (path) await supabase.storage.from(BUCKET).remove([path]).catch(() => undefined);
+    await conCuenta(miCuenta).from('horarios_clases').delete().eq('id', data!.id);
+    if (path) await conCuenta(miCuenta).storage.from(BUCKET).remove([path]).catch(() => undefined);
     throw e;
   }
   return data!.id;
 }
 
-export async function guardarClasesOficiales(horarioId: string, clases: ClaseEditable[]) {
+export async function guardarClasesOficiales(miCuenta: Cuenta, horarioId: string, clases: ClaseEditable[]) {
   if (MODO_DEMO) {
     await esperar(300);
     const ahora = new Date().toISOString();
@@ -105,48 +108,74 @@ export async function guardarClasesOficiales(horarioId: string, clases: ClaseEdi
     db.clasesOficiales.push(...clases.map((c) => ({ ...paraGuardar(c), hora_inicio: c.hora_inicio.slice(0, 5) + ':00', hora_fin: c.hora_fin.slice(0, 5) + ':00', id: idDemo(), horario_id: horarioId, created_at: ahora })));
     return;
   }
-  const { error } = await supabase.rpc('guardar_clases_oficiales', { p_horario: horarioId, p_clases: clases.map(paraGuardar) });
+  const { error } = await conCuenta(miCuenta).rpc('guardar_clases_oficiales', { p_horario: horarioId, p_clases: clases.map(paraGuardar) });
   lanzar(error);
 }
 
-export async function actualizarHorarioClases(id: string, cambios: { titulo: string; plan_anio: number | null }) {
+/** Pone (o cambia) el PDF original de un horario ya guardado. Devuelve dónde quedó. */
+export async function cambiarPdfHorarioClases(miCuenta: Cuenta, h: Pick<HorarioClasesDb, 'id' | 'pdf_path'>, carreraId: string, pdf: Uint8Array): Promise<string | null> {
+  if (MODO_DEMO) {
+    await esperar(300);
+    return null;
+  }
+  const path = `${carreraId}/${Date.now()}.pdf`;
+  const cuerpo = pdf.buffer.slice(pdf.byteOffset, pdf.byteOffset + pdf.byteLength) as ArrayBuffer;
+  return reemplazarPdf({
+    nuevo: path,
+    anterior: h.pdf_path,
+    subir: async () => lanzar((await conCuenta(miCuenta).storage.from(BUCKET).upload(path, cuerpo, { contentType: 'application/pdf', upsert: false })).error),
+    guardar: async () => {
+      const { error } = await conCuenta(miCuenta).from('horarios_clases').update({ pdf_path: path }).eq('id', h.id);
+      // El código dice que contestó la base (si se corta la red no hay).
+      if (error) throw Object.assign(new Error(textoError(error)), { code: error.code });
+    },
+    leer: async () => {
+      const { data, error } = await supabase.from('horarios_clases').select('pdf_path').eq('id', h.id).single();
+      lanzar(error);
+      return data!.pdf_path;
+    },
+    borrar: (ruta) => conCuenta(miCuenta).storage.from(BUCKET).remove([ruta]),
+  });
+}
+
+export async function actualizarHorarioClases(miCuenta: Cuenta, id: string, cambios: { titulo: string; plan_anio: number | null }) {
   if (MODO_DEMO) {
     db.horariosClases = db.horariosClases.map((h) => (h.id === id ? { ...h, ...cambios } : h));
     return;
   }
-  const { error } = await supabase.from('horarios_clases').update({ titulo: cambios.titulo.trim(), plan_anio: cambios.plan_anio }).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('horarios_clases').update({ titulo: cambios.titulo.trim(), plan_anio: cambios.plan_anio }).eq('id', id);
   lanzar(error);
 }
 
-export async function publicarHorarioClases(id: string, notificar: boolean): Promise<number> {
+export async function publicarHorarioClases(miCuenta: Cuenta, id: string, notificar: boolean): Promise<number> {
   if (MODO_DEMO) {
     await esperar(300);
     db.horariosClases = db.horariosClases.map((h) => (h.id === id ? { ...h, publicado: true, publicado_en: h.publicado_en ?? new Date().toISOString(), avisado_en: h.avisado_en ?? (notificar ? new Date().toISOString() : null) } : h));
     return db.clasesOficiales.filter((c) => c.horario_id === id).length;
   }
-  const { data, error } = await supabase.rpc('publicar_horario_clases', { p_id: id, p_notificar: notificar });
+  const { data, error } = await conCuenta(miCuenta).rpc('publicar_horario_clases', { p_id: id, p_notificar: notificar });
   lanzar(error);
   return data as number;
 }
 
-export async function ocultarHorarioClases(id: string) {
+export async function ocultarHorarioClases(miCuenta: Cuenta, id: string) {
   if (MODO_DEMO) {
     db.horariosClases = db.horariosClases.map((h) => (h.id === id ? { ...h, publicado: false } : h));
     return;
   }
-  const { error } = await supabase.from('horarios_clases').update({ publicado: false }).eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('horarios_clases').update({ publicado: false }).eq('id', id);
   lanzar(error);
 }
 
-export async function borrarHorarioClases(h: HorarioClasesDb) {
+export async function borrarHorarioClases(miCuenta: Cuenta, h: HorarioClasesDb) {
   if (MODO_DEMO) {
     db.horariosClases = db.horariosClases.filter((x) => x.id !== h.id);
     db.clasesOficiales = db.clasesOficiales.filter((x) => x.horario_id !== h.id);
     return;
   }
-  const { error } = await supabase.from('horarios_clases').delete().eq('id', h.id);
+  const { error } = await conCuenta(miCuenta).from('horarios_clases').delete().eq('id', h.id);
   lanzar(error);
-  if (h.pdf_path) await supabase.storage.from(BUCKET).remove([h.pdf_path]).catch(() => undefined);
+  if (h.pdf_path) await conCuenta(miCuenta).storage.from(BUCKET).remove([h.pdf_path]).catch(() => undefined);
 }
 
 /** Enlace temporal (1 hora) al PDF original. */
@@ -189,7 +218,7 @@ export async function cargarHorarioClasesPublicado(
     lanzar(rH.error);
   }
   lanzar(rPlan.error);
-  const elegido = elegirHorarioPublicado(rH.data ?? [], rPlan.data?.anio ?? null);
+  const elegido = elegirHorarioPublicado((rH.data ?? []).map(conTituloSinPunto), rPlan.data?.anio ?? null);
   if (!elegido) return null;
   const { data: clases, error: e2 } = await supabase.from('clases_oficiales').select('*').eq('horario_id', elegido.horario.id).order('dia_semana').order('hora_inicio');
   lanzar(e2);

@@ -1,16 +1,18 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { CampoFechaHora } from '../../components/fecha';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Mensaje, Pantalla, s } from '../../components/ui';
 import { useTema } from '../../context/TemaProvider';
 import { borrarFechaCalendario, cargarFechaCalendario, guardarFechaCalendario, type FormularioFecha } from '../../datos/calendario';
-import { CATEGORIAS_CALENDARIO, NOMBRE_CATEGORIA, problemaEvento } from '../../lib/calendario';
+import { CATEGORIAS_CALENDARIO, hastaParaEditar, NOMBRE_CATEGORIA, problemaEvento } from '../../lib/calendario';
 import { isoDeTexto } from '../../lib/carnet';
 import { textoError } from '../../lib/errores';
 import { espacio } from '../../tema';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/calendario'));
+const volver = () => volverA('/admin/calendario');
 
 /** "2026-11-23" → "23/11/2026" (lo que usa el selector de fecha). */
 const aTexto = (iso: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
@@ -22,6 +24,7 @@ const SEMESTRES: { valor: 1 | 2 | null; texto: string }[] = [
 ];
 
 export default function EditarFecha() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -45,7 +48,7 @@ export default function EditarFecha() {
         setCategoria(e.categoria);
         setSemestre(e.semestre === 1 || e.semestre === 2 ? e.semestre : null);
         setDesde(aTexto(e.desde));
-        setHasta(aTexto(e.hasta));
+        setHasta(aTexto(hastaParaEditar(e)));
         setDetalle(e.detalle ?? '');
       })
       .catch((e) => setError(textoError(e, 'No se pudo cargar la fecha.')))
@@ -61,7 +64,7 @@ export default function EditarFecha() {
     if (problema) return setError(problema);
     setGuardando(true);
     try {
-      await guardarFechaCalendario(id ?? null, { titulo, categoria, semestre, desde: d, hasta: h, detalle });
+      await guardarFechaCalendario(miCuenta, id ?? null, { titulo, categoria, semestre, desde: d, hasta: h, detalle });
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -75,7 +78,7 @@ export default function EditarFecha() {
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando(true);
     try {
-      await borrarFechaCalendario(id);
+      await borrarFechaCalendario(miCuenta, id);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));
@@ -114,7 +117,7 @@ export default function EditarFecha() {
       </View>
       <Text style={[s.filaDetalle, { marginTop: -espacio.s, marginBottom: espacio.m }]}>Si es un solo día, dejá "Hasta" vacío.</Text>
 
-      <Campo etiqueta="Nota (opcional)" value={detalle} onChangeText={setDetalle} multiline maxLength={500} placeholder="Ej.: Hasta las 18:00. Se hace por el sistema de la facultad." />
+      <Campo etiqueta="Aclaración (opcional)" value={detalle} onChangeText={setDetalle} multiline maxLength={500} placeholder="Ej.: Hasta las 18:00. Se hace por el sistema de la facultad." />
 
       <Mensaje texto={error} />
       <Boton texto={editando ? 'Guardar cambios' : 'Agregar fecha'} icono="checkmark" onPress={guardar} cargando={guardando} />

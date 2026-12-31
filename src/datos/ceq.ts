@@ -1,8 +1,10 @@
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { AvisoDb, EncuestaDb, SocioDb, SugerenciaDb } from '../lib/tipos-db';
 import { esTopeSugerencias, ordenarSugerencias, TOPE_SUGERENCIAS } from '../lib/sugerencias';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar } from '../lib/errores';
+import { avisoSinPunto } from '../lib/separadores';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 export async function cargarAvisos(limite = 30): Promise<AvisoDb[]> {
   if (MODO_DEMO) {
@@ -19,14 +21,14 @@ export async function cargarAvisos(limite = 30): Promise<AvisoDb[]> {
     .order('publicar_en', { ascending: false })
     .limit(limite);
   lanzar(error);
-  return data ?? [];
+  return (data ?? []).map(avisoSinPunto);
 }
 
 export async function cargarAviso(id: string): Promise<AvisoDb | null> {
   if (MODO_DEMO) return db.avisos.find((a) => a.id === id) ?? null;
   const { data, error } = await supabase.from('avisos').select('*').eq('id', id).maybeSingle();
   lanzar(error);
-  return data;
+  return data && avisoSinPunto(data);
 }
 
 export async function cargarSocio(uid: string): Promise<SocioDb | null> {
@@ -46,13 +48,13 @@ export async function cargarSocio(uid: string): Promise<SocioDb | null> {
 }
 
 /** Con `id`, volver a mandar lo mismo no lo guarda dos veces. */
-export async function enviarSugerencia(categoria: string, texto: string, id?: string) {
+export async function enviarSugerencia(miCuenta: Cuenta, categoria: string, texto: string, id?: string) {
   if (MODO_DEMO) {
     await esperar(300);
     db.sugerencias.push({ id: id ?? idDemo(), usuario_id: UID_DEMO, categoria, texto, estado: 'recibida', respuesta: null, created_at: new Date().toISOString() });
     return;
   }
-  const { error } = await supabase.from('sugerencias').insert({ categoria, texto, ...(id ? { id } : {}) });
+  const { error } = await conCuenta(miCuenta).from('sugerencias').insert({ categoria, texto, ...(id ? { id } : {}) });
   if (id && error?.code === '23505') return; // ya había llegado
   if (esTopeSugerencias(error?.message)) {
     // La base mira el tope antes que el id: si este mismo envío era el último del día y ya estaba guardado, llegó.
@@ -110,7 +112,7 @@ export async function cargarEncuestas(uid: string): Promise<EncuestaConResultado
   });
 }
 
-export async function votar(encuestaId: string, opcionId: string) {
+export async function votar(miCuenta: Cuenta, encuestaId: string, opcionId: string) {
   if (MODO_DEMO) {
     await esperar(250);
     if (db.yaVote.has(encuestaId)) throw new Error('Ya votaste en esta encuesta');
@@ -118,7 +120,7 @@ export async function votar(encuestaId: string, opcionId: string) {
     db.votos[opcionId] = (db.votos[opcionId] ?? 0) + 1;
     return;
   }
-  const { error } = await supabase.rpc('votar', { p_encuesta: encuestaId, p_opcion: opcionId });
+  const { error } = await conCuenta(miCuenta).rpc('votar', { p_encuesta: encuestaId, p_opcion: opcionId });
   lanzar(error);
 }
 

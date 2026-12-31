@@ -25,6 +25,18 @@ exception
   when others then null;
 end $$;
 
+-- Igual, pero el error tiene que decir eso y no otra cosa.
+create or replace function pg_temp.debe_fallar_con(nombre text, consulta text, parte text) returns void language plpgsql as $$
+declare m text;
+begin
+  begin
+    execute consulta;
+  exception when others then m := sqlerrm;
+  end;
+  if m is null then raise exception 'FALLÓ: % (se esperaba un error y no lo hubo)', nombre; end if;
+  if position(parte in m) = 0 then raise exception 'FALLÓ: % (se esperaba "%" y dio: %)', nombre, parte, m; end if;
+end $$;
+
 create or replace function pg_temp.debe_ser(nombre text, obtenido bigint, esperado bigint) returns void language plpgsql as $$
 begin
   if obtenido is distinct from esperado then
@@ -281,6 +293,9 @@ alter table public.avisos enable trigger avisos_notificar;
 -- para que lo que sigue pruebe la versión que corre en producción.
 \ir ../migrations/20261213010000_recordatorios_y_limites.sql
 \ir ../migrations/20261214010000_avisos_y_celulares.sql
+-- La anterior vuelve a dejar deshacer_recursada como era: esta la pone al día.
+\ir ../migrations/20261231010000_recursar_teoria_y_practica.sql
+\ir ../migrations/20261231030000_entregas_con_tilde.sql
 update public.avisos set titulo = 'Aviso viejo (corregido)' where id = '60000000-0000-0000-0000-0000000000ff';
 select pg_temp.debe_ser('editar un aviso viejo no lo notifica',
   (select count(*) from public.notificaciones where aviso_id = '60000000-0000-0000-0000-0000000000ff' and estado = 'pendiente'), 0);
@@ -701,6 +716,57 @@ reset role;
 select pg_temp.debe_fallar('sin sesión no se recursa',
   $$set local role anon; select public.recursar_materia('30000000-0000-0000-0000-000000000002')$$);
 
+-- Con 3 aplazos se cursa de nuevo teoría y práctica (Art. 62): también se va el laboratorio, y Deshacer lo devuelve.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into public.asistencias (materia_id, componente, clases_dictadas, clases_asistidas) values ('30000000-0000-0000-0000-000000000002', 'laboratorio', 5, 5);
+select public.recursar_materia('30000000-0000-0000-0000-000000000002', true);
+select pg_temp.debe_ser('recursar teoría y práctica no deja ninguna nota ni asistencia',
+  (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002')
+  + (select count(*) from public.asistencias where materia_id = '30000000-0000-0000-0000-000000000002'), 0);
+-- El laboratorio nuevo es un dato de la cursada nueva: no se deshace encima.
+insert into public.evaluaciones (materia_id, nombre, componente, ponderacion, porcentaje) values ('30000000-0000-0000-0000-000000000002', 'Lab nuevo', 'laboratorio', 1, 90);
+select pg_temp.debe_fallar('no se deshace con un laboratorio nuevo', $$select public.deshacer_recursada('30000000-0000-0000-0000-000000000002')$$);
+delete from public.evaluaciones where nombre = 'Lab nuevo';
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('deshacer devuelve parciales y laboratorio',
+  (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and (nombre, porcentaje) in (('1P', 55), ('2P', 60), ('Lab', 80))), 3);
+select pg_temp.debe_ser('deshacer devuelve las dos asistencias',
+  (select count(*) from public.asistencias where materia_id = '30000000-0000-0000-0000-000000000002' and (componente, clases_asistidas) in (('teoria', 18), ('laboratorio', 5))), 2);
+select pg_temp.debe_ser('deshacer devuelve la firma y los finales',
+  (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'firmada' and promedio_firma = 65)
+  + (select count(*) from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000002' and not cursada_anterior), 4);
+-- La vuelve a cursar y tampoco llega: con parciales nuevos lo puede marcar otra vez, en normal o en opuesto.
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+insert into public.evaluaciones (materia_id, nombre, ponderacion, porcentaje) values ('30000000-0000-0000-0000-000000000002', 'Segunda vuelta', 1, 20);
+select public.recursar_materia('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('se puede volver a cursar una segunda vez', (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'teoria'), 0);
+select pg_temp.debe_fallar('pero no dos veces sin nada nuevo', $$select public.recursar_materia('30000000-0000-0000-0000-000000000002')$$);
+select pg_temp.debe_fallar('ni pasar al opuesto sin nada nuevo', $$select public.cursar_semestre_opuesto('30000000-0000-0000-0000-000000000002')$$);
+insert into public.evaluaciones (materia_id, nombre, ponderacion, porcentaje) values ('30000000-0000-0000-0000-000000000002', 'Tercera vuelta', 1, 20);
+select public.cursar_semestre_opuesto('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('después de recursar puede tomar el opuesto',
+  (select count(*) from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and semestre_opuesto and estado = 'cursando'), 1);
+select pg_temp.debe_ser('y el laboratorio sigue', (select count(*) from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002' and componente = 'laboratorio'), 1);
+select public.deshacer_recursada('30000000-0000-0000-0000-000000000002');
+select pg_temp.debe_ser('deshacer el opuesto devuelve ese parcial', (select count(*) from public.evaluaciones where nombre = 'Tercera vuelta'), 1);
+delete from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.evaluaciones where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.asistencias where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002';
+-- Un final importado y aprobado no pasa a "cuando cursaste antes"; un aplazo importado sí.
+insert into public.examenes_finales (materia_id, nota, fecha, origen, nota_extracto) values ('30000000-0000-0000-0000-000000000002', 4, '2025-12-01', 'extracto', 4), ('30000000-0000-0000-0000-000000000002', 1, '2025-07-01', 'extracto', 1);
+select pg_temp.debe_fallar('un aprobado importado no pasa a una cursada anterior',
+  $$select public.guardar_final('30000000-0000-0000-0000-000000000002', (select id from public.examenes_finales where nota = 4), 1, '{"cursada_anterior":true}'::jsonb)$$);
+select pg_temp.debe_ser('la materia sigue aprobada', (select nota_final::int from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002' and estado = 'aprobada'), 4);
+select public.guardar_final('30000000-0000-0000-0000-000000000002', (select id from public.examenes_finales where nota = 1), 1, '{"cursada_anterior":true}'::jsonb);
+select pg_temp.debe_ser('el aplazo sí pasó', (select count(*) from public.examenes_finales where cursada_anterior and nota = 1), 1);
+delete from public.examenes_finales where materia_id = '30000000-0000-0000-0000-000000000002';
+delete from public.materias_estudiante where materia_id = '30000000-0000-0000-0000-000000000002';
+reset role;
+select pg_temp.debe_fallar('sin sesión no se recursa con laboratorio', $$set local role anon; select public.recursar_materia('30000000-0000-0000-0000-000000000002', true)$$);
+select pg_temp.debe_ser('el resumen de Curie nombra el Art. 62 una sola vez',
+  (select count(*) from regexp_matches((select string_agg(texto, '') from public.asistente_documentos), 'pierde el semestre opuesto', 'g')), 1);
+
 -- Recordatorios antes de clase ----------------------------------------
 -- Horas de Paraguay: lunes 23/11/2026.
 create or replace function pg_temp.py(t text) returns timestamptz language sql as $$
@@ -1027,6 +1093,34 @@ select pg_temp.debe_ser('al día siguiente se borra todo su horario',
 select pg_temp.debe_ser('y la fecha queda en blanco para el próximo semestre',
   (select count(*) from public.perfiles where fin_clases is not null), 0);
 drop table clases_beto;
+
+-- De qué semestre es cada clase del horario (cambiada_el) ---------------
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+insert into public.horario (id, titulo, dia_semana, hora_inicio, hora_fin, avisado_el, cambiada_el) values
+  ('7a000000-0000-0000-0000-000000000001', 'Clase de prueba', 1, '07:00', '08:00', '2026-12-28', '2020-01-01');
+select pg_temp.debe_ser('la fecha la pone la base, no quien carga la clase',
+  (select count(*) from public.horario where titulo = 'Clase de prueba' and cambiada_el > now() - interval '1 minute'), 1);
+select pg_temp.debe_fallar('Beto no cambia esa fecha', $$update public.horario set cambiada_el = null where titulo = 'Clase de prueba'$$);
+reset role;
+alter table public.horario disable trigger fechar_clase;
+update public.horario set cambiada_el = null where titulo = 'Clase de prueba';
+alter table public.horario enable trigger fechar_clase;
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update public.horario set aviso_minutos = 15, aula = null, hora_inicio = '07:00' where titulo = 'Clase de prueba';
+reset role;
+update public.horario set avisado_el = '2027-01-04' where titulo = 'Clase de prueba';
+select pg_temp.debe_ser('cambiar el aviso o avisar no la hace nueva',
+  (select count(*) from public.horario where titulo = 'Clase de prueba' and cambiada_el is null), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+update public.horario set hora_inicio = '07:30' where titulo = 'Clase de prueba';
+select pg_temp.debe_ser('cambiarle la hora, sí',
+  (select count(*) from public.horario where titulo = 'Clase de prueba' and cambiada_el is not null), 1);
+insert into public.horario (id, usuario_id, titulo, dia_semana, hora_inicio, hora_fin) values
+  ('7a000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'Repetida', 1, '07:00', '08:00') on conflict (id) do nothing;
+select pg_temp.debe_ser('devolver dos veces la misma clase no la repite',
+  (select count(*) from public.horario where titulo in ('Clase de prueba', 'Repetida')), 1);
+delete from public.horario where titulo = 'Clase de prueba';
+reset role;
 
 -- Lista de estudiantes y encuestas privadas --------------------------
 reset role;
@@ -2264,6 +2358,897 @@ select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
 select pg_temp.debe_ser('sin nadie usándola, la carrera entera se borra', pg_temp.filas($q$delete from public.carreras where id = '10000000-0000-0000-0000-00000000caf5'$q$), 1);
 reset role;
 delete from public.socios where id = '70000000-0000-0000-0000-00000000caf5';
+
+-- Entregas con tilde -------------------------------------------------
+reset role;
+delete from public.notificaciones; delete from public.eventos;
+insert into public.eventos (id, usuario_id, titulo, tipo, fecha, aviso_minutos) values
+  ('70000000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-00000000000a', 'Informe hecho', 'entrega', now() + interval '3 hours', 1440),
+  ('70000000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-00000000000a', 'Informe pendiente', 'entrega', now() + interval '4 hours', 1440),
+  ('70000000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-00000000000a', 'Parcial', 'examen', now() + interval '5 days', 1440),
+  ('70000000-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-00000000000b', 'Informe de Beto', 'entrega', now() + interval '5 days', 1440);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana marca su entrega', pg_temp.filas($q$update public.eventos set entregado_el = '2001-01-01' where id = '70000000-0000-0000-0000-0000000000e1'$q$), 1);
+select pg_temp.debe_ser('el momento lo pone la base, no el celular',
+  (select count(*) from public.eventos where id = '70000000-0000-0000-0000-0000000000e1' and entregado_el > now() - interval '1 minute'), 1);
+select pg_temp.debe_ser('Ana no marca la entrega de Beto', pg_temp.filas($q$update public.eventos set entregado_el = now() where id = '70000000-0000-0000-0000-0000000000e4'$q$), 0);
+update public.eventos set entregado_el = now() where id = '70000000-0000-0000-0000-0000000000e3';
+select pg_temp.debe_ser('un examen no se marca como entregado', (select count(*) from public.eventos where id = '70000000-0000-0000-0000-0000000000e3' and entregado_el is null), 1);
+select pg_temp.debe_fallar('marcar no abre la columna del cartero', $$update public.eventos set entregado_el = now(), notificado = true where id = '70000000-0000-0000-0000-0000000000e1'$$);
+reset role;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('una entrega hecha no manda recordatorio', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e1'), 0);
+select pg_temp.debe_ser('la pendiente sí', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e2'), 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.eventos set entregado_el = null where id = '70000000-0000-0000-0000-0000000000e1';
+reset role;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('con Deshacer vuelve a avisar', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e1'), 1);
+-- Se marcó con el recordatorio todavía en la cola.
+update public.notificaciones set estado = 'pendiente', programada_para = now() where evento_id = '70000000-0000-0000-0000-0000000000e2';
+update public.eventos set entregado_el = now() where id = '70000000-0000-0000-0000-0000000000e2';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el recordatorio que estaba en la cola no sale', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e2'), 0);
+-- Pasa a ser un examen: la marca se va y el recordatorio vuelve.
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+update public.eventos set tipo = 'examen' where id = '70000000-0000-0000-0000-0000000000e2';
+select pg_temp.debe_ser('al cambiar el tipo se borra la marca', (select count(*) from public.eventos where id = '70000000-0000-0000-0000-0000000000e2' and entregado_el is null), 1);
+reset role;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('y vuelve a avisar', (select count(*) from public.notificaciones where evento_id = '70000000-0000-0000-0000-0000000000e2'), 1);
+delete from public.notificaciones; delete from public.eventos;
+
+-- Apuntes y enlaces por materia --------------------------------------
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee apuntes', 'select * from public.apuntes_materia');
+reset role;
+insert into public.materias (id, plan_id, nombre, semestre) values ('30000000-0000-0000-0000-0000000000a1', '20000000-0000-0000-0000-000000000001', 'Solo con apuntes', 1);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'De Beto', 'Privado de Beto');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+insert into public.apuntes_materia (id, materia_id, tipo, titulo, url) values
+  ('80000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-0000000000a1', 'enlace', 'Carpeta de Drive', 'https://drive.google.com/drive/folders/abc?usp=sharing');
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'Para el laboratorio', 'Llevar guardapolvo.');
+select pg_temp.debe_ser('Ana ve solo sus apuntes', (select count(*) from public.apuntes_materia), 2);
+select pg_temp.debe_ser('y quedan a su nombre', (select count(*) from public.apuntes_materia where usuario_id = auth.uid()), 2);
+select pg_temp.debe_ser('Ana no edita los de Beto', pg_temp.filas($q$update public.apuntes_materia set titulo = 'x' where titulo = 'De Beto'$q$), 0);
+select pg_temp.debe_ser('Ana no borra los de Beto', pg_temp.filas($q$delete from public.apuntes_materia where titulo = 'De Beto'$q$), 0);
+select pg_temp.debe_fallar('Ana no crea apuntes a nombre de Beto',
+  $$insert into public.apuntes_materia (usuario_id, materia_id, tipo, titulo, texto) values ('00000000-0000-0000-0000-00000000000b', '30000000-0000-0000-0000-000000000001', 'nota', 'x', 'x')$$);
+select pg_temp.debe_fallar('Ana no le pasa un apunte a Beto', $$update public.apuntes_materia set usuario_id = '00000000-0000-0000-0000-00000000000b'$$);
+select pg_temp.debe_ser('Ana edita el suyo', pg_temp.filas($q$update public.apuntes_materia set titulo = 'Drive', url = 'https://classroom.google.com' where id = '80000000-0000-0000-0000-0000000000a1'$q$), 1);
+do $enlaces$
+declare u text; m text;
+begin
+  foreach u in array array['http://drive.google.com', 'javascript:alert(1)', 'https://', 'https://sinpunto', 'https://google.com@otro.com', 'https://a.com/con espacio', 'intent://x.com', 'https:\\x.com', 'HTTPS//x.com', ' https://x.com', 'https://x.com' || chr(10) || 'javascript:1'] loop
+    m := null;
+    begin
+      insert into public.apuntes_materia (materia_id, tipo, titulo, url) values ('30000000-0000-0000-0000-000000000001', 'enlace', 'x', u);
+    exception when check_violation then m := 'bien';
+    end;
+    if m is null then raise exception 'FALLÓ: entró el enlace %', u; end if;
+  end loop;
+end $enlaces$;
+select pg_temp.debe_fallar('una nota no lleva enlace', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto, url) values ('30000000-0000-0000-0000-000000000001', 'nota', 'x', 'x', 'https://a.com')$$);
+select pg_temp.debe_fallar('una nota no va vacía', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'x', '  ')$$);
+select pg_temp.debe_fallar('un enlace no va sin dirección', $$insert into public.apuntes_materia (materia_id, tipo, titulo) values ('30000000-0000-0000-0000-000000000001', 'enlace', 'x')$$);
+select pg_temp.debe_fallar('un apunte no va sin título', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', ' ', 'x')$$);
+select pg_temp.debe_fallar('nota gigante', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'x', repeat('x', 1001))$$);
+select pg_temp.debe_fallar_con('más de 25 en una materia', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 25)$$, 'máximo de 25');
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) select '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x' from generate_series(1, 23);
+insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000025', '30000000-0000-0000-0000-000000000001', 'nota', 'El 25', 'x');
+do $reintento$
+declare m text := 'entró';
+begin
+  begin
+    insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-000000000025', '30000000-0000-0000-0000-000000000001', 'nota', 'El 25', 'x');
+  exception when unique_violation then m := 'repetido'; when others then m := sqlerrm;
+  end;
+  if m <> 'repetido' then raise exception 'FALLÓ: reintentar el apunte 25 tiene que dar repetido, dio: %', m; end if;
+end $reintento$;
+select pg_temp.debe_ser('y sigue habiendo 25', (select count(*) from public.apuntes_materia where materia_id = '30000000-0000-0000-0000-000000000001'), 25);
+select pg_temp.debe_fallar_con('el 26 no entra', $$insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x')$$, 'máximo de 25');
+select pg_temp.debe_fallar_con('ni con el id de un apunte de otra materia', $$insert into public.apuntes_materia (id, materia_id, tipo, titulo, texto) values ('80000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-000000000001', 'nota', 'n', 'x')$$, 'máximo de 25');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('la administración no lee apuntes', (select count(*) from public.apuntes_materia), 0);
+select pg_temp.debe_ser('el panel cuenta a quien solo tiene apuntes', public.materia_en_uso('30000000-0000-0000-0000-0000000000a1'), 1);
+select pg_temp.debe_fallar('no se borra una materia con apuntes', $$delete from public.materias where id = '30000000-0000-0000-0000-0000000000a1'$$);
+reset role;
+-- Eliminar la cuenta se lleva sus apuntes.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a9', 'apuntes@ejemplo.com');
+select pg_temp.como('00000000-0000-0000-0000-0000000000a9');
+insert into public.apuntes_materia (materia_id, tipo, titulo, texto) values ('30000000-0000-0000-0000-0000000000a1', 'nota', 'x', 'x');
+select public.eliminar_mi_cuenta();
+reset role;
+select pg_temp.debe_ser('eliminar la cuenta borra sus apuntes', (select count(*) from public.apuntes_materia where usuario_id = '00000000-0000-0000-0000-0000000000a9'), 0);
+delete from public.apuntes_materia;
+delete from public.materias where id = '30000000-0000-0000-0000-0000000000a1';
+
+-- Varias carreras por estudiante ---------------------------------------
+insert into public.carreras (id, nombre, semestres) values ('10000000-0000-0000-0000-0000000c0001', 'Carrera de varias', 8);
+insert into public.planes (id, carrera_id, nombre) values
+  ('20000000-0000-0000-0000-0000000c0001', '10000000-0000-0000-0000-0000000c0001', 'V1'),
+  ('20000000-0000-0000-0000-0000000c0002', '10000000-0000-0000-0000-0000000c0001', 'V2'),
+  ('20000000-0000-0000-0000-0000000c0003', '10000000-0000-0000-0000-0000000c0001', 'V3'),
+  ('20000000-0000-0000-0000-0000000c0004', '10000000-0000-0000-0000-0000000c0001', 'V4'),
+  ('20000000-0000-0000-0000-0000000c0005', '10000000-0000-0000-0000-0000000c0001', 'V5'),
+  ('20000000-0000-0000-0000-0000000c0006', '10000000-0000-0000-0000-0000000c0001', 'V6');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('Ana carga una carrera', pg_temp.filas($q$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 2021)$q$), 1);
+select pg_temp.debe_fallar('Ana no carga carreras a nombre de Beto', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values ('00000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0002')$$);
+select pg_temp.debe_fallar('el plan tiene que ser de la carrera', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values (auth.uid(), '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-0000000c0002')$$);
+select pg_temp.debe_fallar('año de ingreso fuera de rango', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0002', 1850)$$);
+select pg_temp.debe_fallar('el mismo plan no se carga dos veces', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001')$$);
+select pg_temp.debe_ser('Ana llega a 5 carreras', pg_temp.filas($q$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) select auth.uid(), '10000000-0000-0000-0000-0000000c0001', id from public.planes where id between '20000000-0000-0000-0000-0000000c0002' and '20000000-0000-0000-0000-0000000c0005'$q$), 4);
+select pg_temp.debe_fallar('la 6.ª carrera no entra', $$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0006')$$);
+select pg_temp.debe_ser('repetir el guardado con 5 carreras no falla', pg_temp.filas($q$insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 2022) on conflict (usuario_id, plan_id) do update set anio_ingreso = excluded.anio_ingreso$q$), 1);
+select pg_temp.debe_ser('Ana ve sus 5 carreras', (select count(*) from public.carreras_estudiante), 5);
+select pg_temp.como('00000000-0000-0000-0000-00000000000b');
+select pg_temp.debe_ser('Beto no ve las de Ana', (select count(*) from public.carreras_estudiante), 0);
+select pg_temp.debe_ser('Beto no edita las de Ana', pg_temp.filas($q$update public.carreras_estudiante set anio_ingreso = 2000$q$), 0);
+select pg_temp.debe_ser('Beto no borra las de Ana', pg_temp.filas($q$delete from public.carreras_estudiante$q$), 0);
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee las carreras de nadie', 'select * from public.carreras_estudiante');
+reset role;
+
+-- Las migraciones de arriba repusieron versiones viejas: se vuelve a dejar la vigente.
+\ir ../migrations/20261231060000_avisos_de_todas_las_carreras.sql
+\ir ../migrations/20261231090000_lista_sigue_al_cambio_de_plan.sql
+\ir ../migrations/20261231100000_recordatorios_en_lote.sql
+-- Avisos de todas las carreras de la lista: Dani tiene a la vista Química y en su lista la carrera de varias.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000c0d01', 'dani@ejemplo.com', '{"full_name":"Dani"}'),
+  ('00000000-0000-0000-0000-0000000c0e01', 'eli@ejemplo.com', '{"full_name":"Eli"}');
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-000000000001', plan_id = '20000000-0000-0000-0000-000000000001' where id = '00000000-0000-0000-0000-0000000c0d01';
+insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values
+  ('00000000-0000-0000-0000-0000000c0d01', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001'),
+  ('00000000-0000-0000-0000-0000000c0d01', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001');
+insert into public.carreras (id, nombre, semestres) values ('10000000-0000-0000-0000-0000000c0009', 'Carrera ajena', 8);
+insert into public.avisos (id, titulo, cuerpo, publicado, carrera_id) values
+  ('60000000-0000-0000-0000-0000000c0001', 'Solo carrera de varias', 'x', true, '10000000-0000-0000-0000-0000000c0001'),
+  ('60000000-0000-0000-0000-0000000c0002', 'Solo Química', 'x', true, '10000000-0000-0000-0000-000000000001'),
+  ('60000000-0000-0000-0000-0000000c0003', 'Solo otra carrera', 'x', true, '10000000-0000-0000-0000-0000000c0009');
+select pg_temp.como('00000000-0000-0000-0000-0000000c0d01');
+select pg_temp.debe_ser('Dani ve el aviso de la carrera de su lista', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0001'), 1);
+select pg_temp.debe_ser('Dani ve el aviso de la carrera que tiene a la vista', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0002'), 1);
+select pg_temp.debe_ser('Dani no ve el aviso de una carrera que no tiene', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0003'), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000c0e01');
+select pg_temp.debe_ser('Eli no ve avisos de carreras que no tiene', (select count(*) from public.avisos where id in ('60000000-0000-0000-0000-0000000c0001', '60000000-0000-0000-0000-0000000c0002', '60000000-0000-0000-0000-0000000c0003')), 0);
+reset role;
+insert into public.ventanas (id, titulo, carrera_id) values ('80000000-0000-0000-0000-0000000c0001', 'Ventana carrera de varias', '10000000-0000-0000-0000-0000000c0001');
+insert into public.dispositivos (token, usuario_id, plataforma) values ('ExponentPushToken[c0d01abcdefgh]', '00000000-0000-0000-0000-0000000c0d01', 'android');
+select pg_temp.como('00000000-0000-0000-0000-0000000c0d01');
+select pg_temp.debe_ser('Dani ve la ventana de la carrera de su lista', (select count(*) from public.ventanas where id = '80000000-0000-0000-0000-0000000c0001'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000c0e01');
+select pg_temp.debe_ser('Eli no ve la ventana de una carrera que no tiene', (select count(*) from public.ventanas where id = '80000000-0000-0000-0000-0000000c0001'), 0);
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select pg_temp.debe_ser('el panel cuenta los celulares de quien la tiene en su lista', public.alcance_notificacion('10000000-0000-0000-0000-0000000c0001'), 1);
+reset role;
+delete from public.ventanas where id = '80000000-0000-0000-0000-0000000c0001';
+-- Se manda de verdad: que lo dirigido a la carrera de su lista llegue al celular de Dani, y a nadie que no la tenga.
+insert into public.dispositivos (token, usuario_id, plataforma) values ('ExponentPushToken[c0e01abcdefgh]', '00000000-0000-0000-0000-0000000c0e01', 'android');
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into public.horarios_finales (id, carrera_id, titulo) values
+  ('90000000-0000-0000-0000-0000000c0001', '10000000-0000-0000-0000-0000000c0001', 'Finales de varias'),
+  ('90000000-0000-0000-0000-0000000c0009', '10000000-0000-0000-0000-0000000c0009', 'Finales ajenos');
+insert into public.fechas_finales (horario_id, materia, llamado, fecha) values
+  ('90000000-0000-0000-0000-0000000c0001', 'Materia de varias', 1, '2027-02-01'),
+  ('90000000-0000-0000-0000-0000000c0009', 'Materia ajena', 1, '2027-02-01');
+select pg_temp.como('00000000-0000-0000-0000-00000000000a');
+select public.publicar_horario_finales('90000000-0000-0000-0000-0000000c0001');
+select public.publicar_horario_finales('90000000-0000-0000-0000-0000000c0009');
+reset role;
+insert into public.notificaciones (tipo, titulo, cuerpo, ruta, plan_id, programada_para) values
+  ('mensaje', 'Para el plan V1', 'x', '/avisos', '20000000-0000-0000-0000-0000000c0001', now()),
+  ('mensaje', 'Para el plan V2', 'x', '/avisos', '20000000-0000-0000-0000-0000000c0002', now());
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('los finales de la carrera de su lista le llegan a Dani, con la carrera para abrirla',
+  (select count(*) from net.pedidos where body::text like '%c0d01abcdefgh%' and body -> 0 ->> 'body' like '%Finales de varias%'
+     and body -> 0 -> 'data' = '{"ruta": "/finales-fechas", "carrera": "10000000-0000-0000-0000-0000000c0001"}'), 1);
+select pg_temp.debe_ser('los de una carrera que no tiene, no', (select count(*) from net.pedidos where body::text like '%Finales ajenos%'), 0);
+select pg_temp.debe_ser('lo dirigido al plan de su lista también le llega', (select count(*) from net.pedidos where body::text like '%c0d01abcdefgh%' and body -> 0 ->> 'title' = 'Para el plan V1'), 1);
+select pg_temp.debe_ser('lo de otro plan de esa carrera, no', (select count(*) from net.pedidos where body -> 0 ->> 'title' = 'Para el plan V2'), 0);
+select pg_temp.debe_ser('a Eli no le llega nada de esas carreras', (select count(*) from net.pedidos where body::text like '%c0e01abcdefgh%'), 0);
+-- El reenvío de un lote rechazado también dice la carrera.
+insert into net._http_response (id, status_code, content)
+  select id, 400, '{"errors":[{"code":"PUSH_TOO_MANY_EXPERIENCE_IDS","details":{"@ceq-una/ceq-app":["ExponentPushToken[c0d01abcdefgh]"]}}]}' from net.pedidos where body::text like '%Finales de varias%';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('el reenvío de un lote rechazado también dice la carrera',
+  (select count(*) from net.pedidos where body -> 0 -> 'data' ->> 'carrera' = '10000000-0000-0000-0000-0000000c0001'), 2);
+
+-- Recordatorio de una clase de la otra carrera (un lunes lejano: el de una clase que ya pasó no sale): llega con la carrera en la lista y no llega sin ella.
+insert into public.materias (id, plan_id, nombre, semestre) values ('30000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 'Materia de varias', 1);
+insert into public.horario (usuario_id, materia_id, dia_semana, hora_inicio, hora_fin, aviso_minutos) values
+  ('00000000-0000-0000-0000-0000000c0d01', '30000000-0000-0000-0000-0000000c0001', 1, '08:00', '10:00', 30);
+select pg_temp.debe_ser('la clase de la otra carrera se avisa', public.encolar_recordatorios_clases(pg_temp.py('2060-03-08 07:40')), 1);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('y el recordatorio le llega a Dani', (select count(*) from net.pedidos where body::text like '%c0d01abcdefgh%' and body -> 0 ->> 'title' = 'Materia de varias'), 1);
+delete from public.carreras_estudiante where usuario_id = '00000000-0000-0000-0000-0000000c0d01' and plan_id = '20000000-0000-0000-0000-0000000c0001';
+select pg_temp.debe_ser('sin la carrera en la lista esa clase no se avisa', public.encolar_recordatorios_clases(pg_temp.py('2060-03-15 07:40')), 0);
+insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id) values ('00000000-0000-0000-0000-0000000c0d01', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001');
+
+-- La lista sigue al perfil, aunque el cambio venga de la app 0.1.296, que solo toca perfiles.
+create or replace function pg_temp.lista_de(u uuid) returns text language sql as $$
+  select coalesce(string_agg(pl.nombre, ',' order by pl.nombre), '') from public.carreras_estudiante ce join public.planes pl on pl.id = ce.plan_id where ce.usuario_id = u
+$$;
+grant execute on all functions in schema pg_temp to anon, authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000c0d01');
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-0000000c0001', plan_id = '20000000-0000-0000-0000-0000000c0001' where id = auth.uid();
+select pg_temp.debe_ser('pasar a otra carrera de la lista no saca ninguna', (select count(*) from public.carreras_estudiante), 2);
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-0000000c0001', plan_id = '20000000-0000-0000-0000-0000000c0002' where id = auth.uid();
+select pg_temp.debe_ser('cambiar a un plan que no estaba reemplaza al de antes', (pg_temp.lista_de(auth.uid()) like '%V2%' and pg_temp.lista_de(auth.uid()) not like '%V1%')::int, 1);
+select pg_temp.debe_ser('y la otra carrera sigue en la lista', (select count(*) from public.carreras_estudiante where plan_id = '20000000-0000-0000-0000-000000000001'), 1);
+select pg_temp.debe_ser('siguen siendo dos', (select count(*) from public.carreras_estudiante), 2);
+-- El arreglo de la app nueva (guardar la lista después del perfil) no la duplica.
+insert into public.carreras_estudiante (usuario_id, carrera_id, plan_id, anio_ingreso) values (auth.uid(), '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0002', 2020)
+  on conflict (usuario_id, plan_id) do update set anio_ingreso = excluded.anio_ingreso;
+select pg_temp.debe_ser('la app nueva guarda la lista después y no la repite', (select count(*) from public.carreras_estudiante), 2);
+update public.perfiles set nombre = 'Dani D' where id = auth.uid();
+select pg_temp.debe_ser('guardar otra cosa del perfil no toca la lista', (select count(*) from public.carreras_estudiante), 2);
+select pg_temp.debe_ser('después de cambiar de plan no se ve el aviso del CEQ de una carrera que no tiene', (select count(*) from public.avisos where id = '60000000-0000-0000-0000-0000000c0003'), 0);
+select pg_temp.debe_fallar('la función de la lista no se llama a mano', 'select public.lista_sigue_al_perfil()');
+select pg_temp.como('00000000-0000-0000-0000-0000000c0e01');
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-0000000c0001', plan_id = '20000000-0000-0000-0000-0000000c0001' where id = auth.uid();
+update public.perfiles set carrera_id = '10000000-0000-0000-0000-0000000c0001', plan_id = '20000000-0000-0000-0000-0000000c0003' where id = auth.uid();
+select pg_temp.debe_ser('quien no tiene lista sigue sin lista', (select count(*) from public.carreras_estudiante), 0);
+reset role;
+select pg_temp.debe_ser('el cambio de Eli no toca la lista de Dani', (select count(*) from public.carreras_estudiante where usuario_id = '00000000-0000-0000-0000-0000000c0d01'), 2);
+delete from public.horarios_finales where id in ('90000000-0000-0000-0000-0000000c0001', '90000000-0000-0000-0000-0000000c0009');
+delete from public.dispositivos where token in ('ExponentPushToken[c0d01abcdefgh]', 'ExponentPushToken[c0e01abcdefgh]');
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+delete from public.avisos where id in ('60000000-0000-0000-0000-0000000c0001', '60000000-0000-0000-0000-0000000c0002', '60000000-0000-0000-0000-0000000c0003');
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000c0d01', '00000000-0000-0000-0000-0000000c0e01');
+delete from public.carreras where id in ('10000000-0000-0000-0000-0000000c0001', '10000000-0000-0000-0000-0000000c0009');
+
+-- Recordatorios en lote (A2, 30/12/2026) -----------------------------
+select pg_temp.como(null); reset role;
+-- 230 personas con clase a la misma hora: salen en una pasada, en pedidos de hasta 100, cada una con lo suyo.
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into auth.users (id, email)
+  select ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid, 'lote' || g || '@ejemplo.com' from generate_series(1, 230) g;
+insert into public.dispositivos (token, usuario_id)
+  select 'ExponentPushToken[lote' || lpad(g::text, 6, '0') || 'x]', ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 230) g;
+-- La persona 100 tiene 3 celulares: no se parten entre dos pedidos.
+insert into public.dispositivos (token, usuario_id)
+  select 'ExponentPushToken[lote000100' || k || ']', '00000000-0000-0000-0002-000000000100' from generate_series(1, 2) k;
+insert into public.horario (usuario_id, titulo, dia_semana, hora_inicio, hora_fin, aula, aviso_minutos)
+  select ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid, 'Clase de ' || g, 1, '07:30', '09:30', 'Aula ' || g, 10 from generate_series(1, 230) g;
+select pg_temp.debe_ser('se encolan las 230 clases', public.encolar_recordatorios_clases(pg_temp.py('2060-03-08 07:20')), 230);
+select pg_temp.debe_ser('con la hora en que empieza', (select count(*) from public.notificaciones where vence_en = pg_temp.py('2060-03-08 07:30')), 230);
+select pg_temp.debe_ser('los 230 salen en una sola pasada', public.procesar_notificaciones(), 230);
+select pg_temp.debe_ser('en 3 pedidos', (select count(*) from net.pedidos), 3);
+select pg_temp.debe_ser('ninguno pasa de 100 mensajes', ((select max(jsonb_array_length(body)) from net.pedidos) <= 100)::int, 1);
+select pg_temp.debe_ser('cada celular recibe uno solo', (select count(*) from (select m ->> 'to' from net.pedidos, jsonb_array_elements(body) m group by 1 having count(*) > 1) x), 0);
+select pg_temp.debe_ser('y son los 232 celulares', (select count(*) from net.pedidos, jsonb_array_elements(body) m), 232);
+select pg_temp.debe_ser('a nadie le llega la clase de otro',
+  (select count(*) from net.pedidos, jsonb_array_elements(body) m join public.dispositivos d on d.token = m ->> 'to'
+    where m ->> 'title' <> 'Clase de ' || ltrim(right(d.usuario_id::text, 12), '0') or m ->> 'body' not like '%Aula ' || ltrim(right(d.usuario_id::text, 12), '0') || '.'), 0);
+select pg_temp.debe_ser('los 3 celulares de una persona van en el mismo pedido', (select count(*) from net.pedidos where body::text like '%lote000100%'), 1);
+select pg_temp.debe_ser('después de empezar la clase no se entrega', (select count(*) from net.pedidos, jsonb_array_elements(body) m where (m ->> 'ttl')::int > 0), 232);
+select pg_temp.debe_ser('otra pasada no repite ninguno', public.procesar_notificaciones(), 0);
+
+-- Un pedido con respuesta buena, uno que Expo rechaza por exceso y uno cortado por tiempo.
+create temp table lotes as select id, row_number() over (order by id) as nro, body from net.pedidos;
+insert into net._http_response (id, status_code, content)
+  select id, 200, (select jsonb_build_object('data', jsonb_agg(case when o = 2 then '{"status":"error","details":{"error":"DeviceNotRegistered"}}'::jsonb else '{"status":"ok"}' end order by o))
+                   from generate_series(1, jsonb_array_length(body)) o)::text from lotes where nro = 1;
+insert into net._http_response (id, status_code, content) select id, 429, '{"errors":[{"code":"TOO_MANY_REQUESTS"}]}' from lotes where nro = 2;
+-- Como lo guarda pg_net 0.14: al cortarse por tiempo solo llena el mensaje y deja timed_out vacío.
+alter table net._http_response add column timed_out boolean, add column error_msg text;
+insert into net._http_response (id, error_msg) select id, 'Timeout of 10000 ms reached. Total time: 10001.2 ms (DNS time: 1.2 ms, TCP/SSL handshake time: 30.1 ms, HTTP Request/Response time: 9969.9 ms)' from lotes where nro = 3;
+create temp table baja as select body -> 1 ->> 'to' as token from lotes where nro = 1;
+select pg_temp.debe_ser('la pasada siguiente revisa las respuestas', public.procesar_notificaciones(), 0);
+select pg_temp.debe_ser('se da de baja solo el celular que Expo dijo, el del mismo lugar',
+  (select count(*) from baja where exists (select 1 from public.dispositivos d where d.token = baja.token)) + (select 232 - 1 - count(*) from public.dispositivos where token like '%[lote%'), 0);
+select pg_temp.debe_ser('los del pedido rechazado vuelven a la cola', (select count(*) from public.notificaciones where estado = 'pendiente' and intentos = 1),
+  (select count(distinct m ->> 'title') from lotes, jsonb_array_elements(body) m where nro = 2));
+select pg_temp.debe_ser('los del cortado por tiempo no se repiten', (select count(*) from public.notificaciones where estado = 'error'),
+  (select count(distinct m ->> 'title') from lotes, jsonb_array_elements(body) m where nro = 3));
+delete from net.pedidos;
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('salen otra vez los rechazados y nadie más', (select count(*) from net.pedidos p, jsonb_array_elements(p.body) m
+  where not exists (select 1 from lotes, jsonb_array_elements(body) v where nro = 2 and v ->> 'to' = m ->> 'to')), 0);
+select pg_temp.debe_ser('todos los rechazados', (select sum(jsonb_array_length(body)) from net.pedidos), (select jsonb_array_length(body) from lotes where nro = 2));
+
+-- Rechazo por el contenido: van de a uno y solo el malo queda en error. Nunca más de 3 intentos.
+insert into net._http_response (id, status_code, content) select id, 400, '{"errors":[{"code":"VALIDATION_ERROR"}]}' from net.pedidos;
+delete from net.pedidos;
+select public.procesar_notificaciones(); select public.procesar_notificaciones();
+select pg_temp.debe_ser('después de un rechazo por el contenido van de a uno', (select count(*) from net.pedidos where jsonb_array_length(body) > 3), 0);
+insert into net._http_response (id, status_code, content)
+  select id, case when id = (select min(id) from net.pedidos) then 400 else 200 end, '{"data":[{"status":"ok"}]}' from net.pedidos;
+create temp table antes as select count(*) as n from public.notificaciones where estado = 'error';
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('queda en error solo el malo', (select count(*) from public.notificaciones where estado = 'error') - (select n from antes), 1);
+select pg_temp.debe_ser('y no queda ninguno esperando', (select count(*) from public.notificaciones where estado = 'pendiente'), 0);
+-- Expo caído: 3 intentos y se termina.
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id) values ('recordatorio', 'Parcial', 'x', '00000000-0000-0000-0002-000000000005');
+do $$ begin for i in 1 .. 6 loop
+  perform public.procesar_notificaciones();
+  insert into net._http_response (id, status_code, content) select id, 503, '<html>no es json</html>' from net.pedidos p where not exists (select 1 from net._http_response h where h.id = p.id);
+  -- Revisa la respuesta de esta vuelta sin mandar: lo que vuelve a la cola sale en la próxima.
+  perform public.revisar_envios_personales();
+end loop; end $$;
+select pg_temp.debe_ser('con Expo caído prueba 3 veces y no más', (select count(*) from net.pedidos), 3);
+select pg_temp.debe_ser('y queda en error', (select count(*) from public.notificaciones where estado = 'error'), 1);
+
+-- Sin respuesta: se repite solo si el mensaje dice que no llegó a conectar.
+create temp table sin_respuesta (nro int, timed_out boolean, error_msg text, pedidos int);
+insert into sin_respuesta values
+  (11, null, 'Timeout of 10000 ms reached. Total time: 10001.2 ms', 1), (12, true, 'Timeout was reached', 1),
+  (13, null, 'Failure when receiving data from the peer', 1), (14, null, 'Server returned nothing (no headers, no data)', 1), (15, null, null, 1),
+  (16, null, 'Couldn''t connect to server', 3), (17, false, 'Could not connect to server', 3),
+  (18, null, 'Couldn''t resolve host name', 3), (19, false, 'Could not resolve hostname', 3);
+do $$ declare c record; n int; e text; begin
+  for c in select * from sin_respuesta loop
+    delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+    insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id) values ('recordatorio', 'Parcial', 'x', '00000000-0000-0000-0002-000000000005');
+    for i in 1 .. 5 loop
+      perform public.procesar_notificaciones();
+      insert into net._http_response (id, timed_out, error_msg) select id, c.timed_out, c.error_msg from net.pedidos p where not exists (select 1 from net._http_response h where h.id = p.id);
+      perform public.revisar_envios_personales();
+    end loop;
+    select count(*) into n from net.pedidos;
+    select estado into e from public.notificaciones;
+    perform pg_temp.debe_ser('sin respuesta, "' || coalesce(c.error_msg, 'sin mensaje') || '"', n, c.pedidos);
+    perform pg_temp.debe_ser('y termina en error', (e = 'error')::int, 1);
+  end loop;
+end $$;
+drop table sin_respuesta;
+
+-- Una clase que ya empezó no se avisa; una fecha sin vencimiento sale igual.
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, vence_en, programada_para) values
+  ('recordatorio', 'Clase empezada', 'x', '00000000-0000-0000-0002-000000000005', now() - interval '1 second', now() - interval '10 minutes'),
+  ('recordatorio', 'Clase por empezar', 'x', '00000000-0000-0000-0002-000000000006', now() + interval '5 minutes', now() - interval '10 minutes'),
+  ('recordatorio', 'Parcial', 'x', '00000000-0000-0000-0002-000000000007', null, now() - interval '10 minutes');
+select pg_temp.debe_ser('salen la que falta empezar y el parcial', public.procesar_notificaciones(), 2);
+select pg_temp.debe_ser('la empezada no sale', (select count(*) from net.pedidos where body::text like '%Clase empezada%'), 0);
+select pg_temp.debe_ser('el tiempo de entrega es hasta que empieza', (select count(*) from net.pedidos, jsonb_array_elements(body) m where m ->> 'title' = 'Clase por empezar' and (m ->> 'ttl')::int between 200 and 300), 1);
+select pg_temp.debe_ser('un parcial no lleva tiempo de entrega', (select count(*) from net.pedidos, jsonb_array_elements(body) m where m ->> 'title' = 'Parcial' and not m ? 'ttl'), 1);
+-- Un lote con celulares de otra app: se borran esos y el resto sale.
+insert into net._http_response (id, status_code, content)
+  select id, 400, '{"errors":[{"code":"PUSH_TOO_MANY_EXPERIENCE_IDS","details":{"@ceq-una/ceq-app":["ExponentPushToken[lote000006x]"],"@otro/app":["ExponentPushToken[lote000007x]"]}}]}' from net.pedidos;
+delete from net.pedidos;
+select public.procesar_notificaciones(); select public.procesar_notificaciones();
+select pg_temp.debe_ser('el del CEQ sale de nuevo', (select count(*) from net.pedidos where body::text like '%lote000006x%'), 1);
+select pg_temp.debe_ser('el de otra app se borra', (select count(*) from public.dispositivos where token = 'ExponentPushToken[lote000007x]'), 0);
+-- El orden de los turnos no cambia: 700 de una cuenta no atrasan a otra.
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, programada_para)
+  select 'recordatorio', 'Viejo ' || g, 'x', '00000000-0000-0000-0002-000000000008', now() - interval '1 hour' from generate_series(1, 700) g;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id) values ('recordatorio', 'El de otra', 'x', '00000000-0000-0000-0002-000000000009');
+select pg_temp.debe_ser('hasta 500 por pasada', public.procesar_notificaciones(), 500);
+select pg_temp.debe_ser('y el de la otra cuenta entre ellos', (select count(*) from net.pedidos where body::text like '%El de otra%'), 1);
+-- 40 personas con 3 celulares: 99 y 21, nunca 102.
+delete from public.notificaciones; delete from public.envios_push; delete from net.pedidos; delete from public.dispositivos where token like '%[lote%';
+insert into public.dispositivos (token, usuario_id)
+  select 'ExponentPushToken[lote' || lpad(g::text, 6, '0') || 'k' || k || ']', ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 40) g, generate_series(1, 3) k;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id)
+  select 'recordatorio', 'Parcial', 'x', ('00000000-0000-0000-0002-' || lpad(g::text, 12, '0'))::uuid from generate_series(1, 40) g;
+select pg_temp.debe_ser('salen las 40', public.procesar_notificaciones(), 40);
+select pg_temp.debe_ser('el pedido más grande lleva 99', (select max(jsonb_array_length(body)) from net.pedidos), 99);
+select pg_temp.debe_ser('y entre todos, los 120 celulares', (select sum(jsonb_array_length(body)) from net.pedidos), 120);
+select pg_temp.como('00000000-0000-0000-0002-000000000009');
+select pg_temp.debe_fallar('nadie manda lotes desde la app', $$select public.mandar_lote_personal('{}', '{}', '[]')$$);
+select pg_temp.debe_fallar('ni devuelve avisos a la cola', $$select public.devolver_a_la_cola('{}', false)$$);
+select pg_temp.debe_fallar('ni manda los personales', 'select public.enviar_notificaciones_personales()');
+select pg_temp.debe_fallar('ni revisa los envíos', 'select public.revisar_envios_personales()');
+reset role;
+alter table net._http_response drop column timed_out, drop column error_msg;
+drop table lotes; drop table baja; drop table antes;
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos;
+delete from auth.users where email like 'lote%@ejemplo.com';
+
+-- Tutorías ------------------------------------------------------------
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000007a1', 'tuti1@ejemplo.com', '{"full_name":"Tuti Uno"}'),
+  ('00000000-0000-0000-0000-0000000007a2', 'tuti2@ejemplo.com', '{"full_name":"Tuti Dos"}'),
+  ('00000000-0000-0000-0000-0000000007a3', 'tuti3@ejemplo.com', '{"full_name":"Tuti Tres"}'),
+  ('00000000-0000-0000-0000-0000000007a4', 'tuti4@ejemplo.com', '{"full_name":"Tuti Cuatro"}');
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no lee la vista de tutorías', 'select * from public.tutorias_publicas');
+select pg_temp.debe_fallar('anon no lee tutorías', 'select * from public.tutorias');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a1');
+select pg_temp.debe_fallar('materia de una letra', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['a'], 'virtual', '595981123456')$$);
+select pg_temp.debe_fallar('materia nula', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array[null]::text[], 'virtual', '595981123456')$$);
+select pg_temp.debe_fallar('materia nula entre otras', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['Física I', null], 'virtual', '595981123456')$$);
+select pg_temp.debe_fallar('más de 8 materias', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['m1','m2','m3','m4','m5','m6','m7','m8','m9'], 'virtual', '595981123456')$$);
+select pg_temp.debe_fallar('whatsapp que no es celular paraguayo', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['Física I'], 'virtual', '5952123456')$$);
+select pg_temp.debe_fallar('modalidad rara', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['Física I'], 'por carta', '595981123456')$$);
+-- Intenta saltearse la moderación: la base la ignora.
+insert into public.tutorias (nombre, materias, modalidad, whatsapp, descripcion, moderacion, pausada)
+  values ('  Tuti Uno ', array['Física I', ' física  i ', 'Cálculo'], 'virtual', '595981123456', 'Clases por videollamada', 'quitada', true);
+select pg_temp.debe_ser('la publicación sale directo y se limpia', (select count(*) from public.tutorias where moderacion = 'aprobada' and not pausada and nombre = 'Tuti Uno' and cardinality(materias) = 2), 1);
+select pg_temp.debe_fallar('una sola publicación por persona', $$insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Tuti Uno', array['Química'], 'virtual', '595981123456')$$);
+update public.tutorias set moderacion = 'quitada', motivo_quitada = 'hackeo' where usuario_id = auth.uid();
+select pg_temp.debe_ser('nadie se cambia su propia moderación', (select count(*) from public.tutorias where moderacion = 'aprobada' and motivo_quitada is null), 1);
+select pg_temp.debe_ser('veo la mía en la vista, marcada como mía', (select count(*) from public.tutorias_publicas where es_mia), 1);
+reset role;
+
+select pg_temp.como('00000000-0000-0000-0000-0000000007a2');
+select pg_temp.debe_ser('otra persona ve la publicación en la vista', (select count(*) from public.tutorias_publicas where nombre = 'Tuti Uno' and not es_mia), 1);
+select pg_temp.debe_ser('pero no lee la tabla (ahí está el id de la persona)', (select count(*) from public.tutorias), 0);
+select pg_temp.debe_ser('no puede cambiar la ajena', pg_temp.filas($q$update public.tutorias set nombre = 'Hackeada'$q$), 0);
+select pg_temp.debe_ser('no puede borrar la ajena', pg_temp.filas($q$delete from public.tutorias$q$), 0);
+select pg_temp.debe_fallar('la vista no se puede cambiar', $$update public.tutorias_publicas set nombre = 'Hackeada'$$);
+select pg_temp.debe_fallar('la vista no se puede borrar', $$delete from public.tutorias_publicas$$);
+select pg_temp.debe_fallar('la vista no recibe inserciones', $$insert into public.tutorias_publicas (nombre, materias, modalidad) values ('X', array['Y'], 'virtual')$$);
+select pg_temp.debe_ser('la tabla de reportes está vacía para ella', (select count(*) from public.tutorias_reportes), 0);
+select pg_temp.debe_fallar('no inserta reportes a mano', $$insert into public.tutorias_reportes (tutoria_id, motivo) select id, 'spam' from public.tutorias_publicas$$);
+select pg_temp.debe_fallar('no inserta bloqueos a mano', $$insert into public.tutorias_bloqueos (tutor_id) values ('00000000-0000-0000-0000-0000000007a1')$$);
+select pg_temp.debe_fallar('motivo de reporte inventado', $$select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'porque sí')$$);
+select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'datos_falsos', 'No es de la facultad');
+select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'datos_falsos');
+reset role;
+select pg_temp.debe_ser('reportar dos veces cuenta una sola', (select count(*) from public.tutorias_reportes), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000007a1');
+select pg_temp.debe_fallar('no se reporta la propia publicación', $$select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'spam')$$);
+select pg_temp.debe_fallar('no se bloquea a sí mismo', $$select public.bloquear_tutor((select id from public.tutorias_publicas limit 1))$$);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a3');
+select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'spam');
+select pg_temp.debe_ser('con 2 reportes sigue visible', (select count(*) from public.tutorias_publicas), 1);
+select pg_temp.debe_fallar('quien no es del CEQ no ve la lista de moderación', $$select * from public.tutorias_para_moderar()$$);
+select pg_temp.debe_fallar('quien no es del CEQ no modera', $$select public.moderar_tutoria((select id from public.tutorias_publicas limit 1), 'quitar')$$);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a4');
+select public.reportar_tutoria((select id from public.tutorias_publicas limit 1), 'ofensivo');
+select pg_temp.debe_ser('con 3 reportes sigue visible: solo la saca el CEQ', (select count(*) from public.tutorias_publicas), 1);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el CEQ ve la publicación reportada con sus 3 reportes', (select count(*) from public.tutorias_para_moderar('revisar') where reportes = 3 and moderacion = 'aprobada'), 1);
+select pg_temp.debe_ser('y le llega el aviso', public.tutorias_por_revisar(), 1);
+select public.moderar_tutoria((select id from public.tutorias_para_moderar('revisar') limit 1), 'aprobar');
+select pg_temp.debe_ser('al mantenerla se cierran los reportes', (select count(*) from public.tutorias_reportes where not resuelto), 0);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a2');
+select pg_temp.debe_ser('vuelve a verse', (select count(*) from public.tutorias_publicas), 1);
+-- Bloquear
+select public.bloquear_tutor((select id from public.tutorias_publicas limit 1));
+select pg_temp.debe_ser('quien bloquea ya no la ve', (select count(*) from public.tutorias_publicas), 0);
+select pg_temp.debe_ser('y ve a quién bloqueó', (select count(*) from public.tutores_bloqueados() where nombre = 'Tuti Uno'), 1);
+select pg_temp.debe_fallar('no ve el id de quien bloqueó', $$select tutor_id from public.tutorias_bloqueos$$);
+select pg_temp.debe_ser('puede desbloquear', pg_temp.filas($q$delete from public.tutorias_bloqueos$q$), 1);
+select pg_temp.debe_ser('y vuelve a verla', (select count(*) from public.tutorias_publicas), 1);
+reset role;
+-- El CEQ la saca y la dueña no la puede editar
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.moderar_tutoria((select id from public.tutorias_para_moderar('publicadas') limit 1), 'quitar', 'No cumple');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a1');
+select pg_temp.debe_fallar('una publicación quitada no se edita', $$update public.tutorias set descripcion = 'otra' where usuario_id = auth.uid()$$);
+select pg_temp.debe_ser('una publicación quitada no se borra para volver a publicarla', pg_temp.filas($q$delete from public.tutorias where usuario_id = auth.uid()$q$), 0);
+select pg_temp.debe_ser('veo el motivo de la baja', (select count(*) from public.tutorias where moderacion = 'quitada' and motivo_quitada = 'No cumple'), 1);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a2');
+select pg_temp.debe_ser('nadie más la ve quitada', (select count(*) from public.tutorias_publicas), 0);
+reset role;
+-- Pausa propia y borrado de cuenta
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.moderar_tutoria((select id from public.tutorias_para_moderar('quitadas') limit 1), 'aprobar');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a2');
+select pg_temp.debe_ser('el CEQ la vuelve a publicar y se ve', (select count(*) from public.tutorias_publicas), 1);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a1');
+update public.tutorias set pausada = true where usuario_id = auth.uid();
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007a2');
+select pg_temp.debe_ser('en pausa no se ve', (select count(*) from public.tutorias_publicas), 0);
+reset role;
+delete from auth.users where id = '00000000-0000-0000-0000-0000000007a1';
+select pg_temp.debe_ser('al eliminar la cuenta se borra la publicación y sus reportes', (select count(*) from public.tutorias) + (select count(*) from public.tutorias_reportes), 0);
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000007a2', '00000000-0000-0000-0000-0000000007a3', '00000000-0000-0000-0000-0000000007a4');
+
+-- Tutorías: borrar y volver a publicar no borra los reportes; se puede volver a reportar tras una resolución.
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000007b1', 'tutb1@ejemplo.com', '{"full_name":"B Uno"}'),
+  ('00000000-0000-0000-0000-0000000007b2', 'tutb2@ejemplo.com', '{"full_name":"B Dos"}'),
+  ('00000000-0000-0000-0000-0000000007b3', 'tutb3@ejemplo.com', '{"full_name":"B Tres"}'),
+  ('00000000-0000-0000-0000-0000000007b4', 'tutb4@ejemplo.com', '{"full_name":"B Cuatro"}');
+select pg_temp.como('00000000-0000-0000-0000-0000000007b1');
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('B Uno', array['Física I'], 'virtual', '595981123456');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007b2');
+select public.reportar_tutoria((select id from public.tutorias_publicas where not es_mia limit 1), 'spam');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007b3');
+select public.reportar_tutoria((select id from public.tutorias_publicas where not es_mia limit 1), 'spam');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007b1');
+select pg_temp.debe_ser('con reportes abiertos puede borrar su publicación', pg_temp.filas($q$delete from public.tutorias where usuario_id = auth.uid()$q$), 1);
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('B Uno', array['Física I'], 'virtual', '595981123456');
+reset role;
+select pg_temp.debe_ser('los 2 reportes siguen abiertos y pasan a la nueva', (select count(*) from public.tutorias_reportes r join public.tutorias t on t.id = r.tutoria_id where not r.resuelto and t.usuario_id = '00000000-0000-0000-0000-0000000007b1'), 2);
+select pg_temp.como('00000000-0000-0000-0000-0000000007b4');
+select public.reportar_tutoria((select id from public.tutorias_publicas where not es_mia and nombre = 'B Uno'), 'spam');
+select pg_temp.debe_ser('con el tercer reporte sigue visible aunque se haya vuelto a publicar', (select count(*) from public.tutorias_publicas where nombre = 'B Uno'), 1);
+reset role;
+select pg_temp.debe_ser('y los 3 reportes quedan en el panel', (select count(*) from public.tutorias_reportes where not resuelto and usuario_id is not null and tutor_id = '00000000-0000-0000-0000-0000000007b1'), 3);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.moderar_tutoria((select id from public.tutorias_para_moderar('revisar') where nombre = 'B Uno'), 'aprobar');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000007b2');
+select pg_temp.debe_ser('tras la resolución se puede volver a reportar', (select count(public.reportar_tutoria((select id from public.tutorias_publicas where not es_mia and nombre = 'B Uno'), 'ofensivo'))), 1);
+reset role;
+select pg_temp.debe_ser('y el nuevo reporte queda abierto', (select count(*) from public.tutorias_reportes where not resuelto and usuario_id = '00000000-0000-0000-0000-0000000007b2'), 1);
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000007b1', '00000000-0000-0000-0000-0000000007b2', '00000000-0000-0000-0000-0000000007b3', '00000000-0000-0000-0000-0000000007b4');
+select pg_temp.debe_ser('al eliminar la cuenta de la publicada se borran sus reportes', (select count(*) from public.tutorias_reportes), 0);
+
+-- Reportes falsos, vetos y apelación (20261231080000) -----------------
+-- Falla, y por el motivo que tiene que ser.
+create function pg_temp.debe_decir(nombre text, q text, dice text) returns void language plpgsql as $f$
+declare m text;
+begin
+  begin
+    execute q;
+  exception when others then m := sqlerrm;
+  end;
+  if m is null or m not like '%' || dice || '%' then raise exception 'FALLÓ: % (dijo: %)', nombre, coalesce(m, 'nada, pasó'); end if;
+end $f$;
+grant execute on function pg_temp.debe_decir(text, text, text) to authenticated;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000008a1', 'tutora@ejemplo.com', '{"full_name":"Tutora"}'),
+  ('00000000-0000-0000-0000-0000000008a2', 'falso@gmail.com', '{"full_name":"Reporta Falso"}'),
+  ('00000000-0000-0000-0000-0000000008a3', 'otra@ejemplo.com', '{"full_name":"Otra"}'),
+  ('00000000-0000-0000-0000-0000000008ad', 'admin2@ejemplo.com', '{"full_name":"Admin Dos"}');
+update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-0000000008ad';
+delete from public.notificaciones;
+select pg_temp.como('00000000-0000-0000-0000-0000000008a1');
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('CEQ Oficial', array['Física I'], 'virtual', '595981123456');
+reset role;
+-- M4: el número no viene en la lista; se pide de a uno y con tope.
+select pg_temp.debe_ser('la vista no trae el número', (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'tutorias_publicas' and column_name = 'whatsapp'), 0);
+select pg_temp.como(null);
+select pg_temp.debe_fallar('anon no pide números', $$select public.whatsapp_de_tutoria('00000000-0000-0000-0000-0000000008a1')$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000008a3');
+select pg_temp.debe_ser('pide el número de una', (select count(*) from public.whatsapp_de_tutoria((select id from public.tutorias_publicas where nombre = 'CEQ Oficial')) w where w = '595981123456'), 1);
+select count(public.whatsapp_de_tutoria((select id from public.tutorias_publicas where nombre = 'CEQ Oficial'))) from generate_series(1, 39);
+select pg_temp.debe_fallar('el número 41 del día no sale', $$select public.whatsapp_de_tutoria((select id from public.tutorias_publicas where nombre = 'CEQ Oficial'))$$);
+select pg_temp.debe_fallar('nadie lee cuántos números pidió otro', 'select * from public.tutorias_numeros_pedidos');
+reset role;
+update public.tutorias_numeros_pedidos set dia = dia - 1;
+select pg_temp.como('00000000-0000-0000-0000-0000000008a3');
+select pg_temp.debe_ser('al otro día puede pedir de nuevo', (select count(*) from public.whatsapp_de_tutoria((select id from public.tutorias_publicas where nombre = 'CEQ Oficial')) w where w is not null), 1);
+reset role;
+-- M5: el primer reporte abierto avisa a la administración; el segundo no.
+select pg_temp.como('00000000-0000-0000-0000-0000000008a2');
+select public.reportar_tutoria((select id from public.tutorias_publicas where nombre = 'CEQ Oficial'), 'spam', 'mentira');
+reset role;
+select pg_temp.debe_ser('avisa a cada admin', (select count(*) from public.notificaciones where ruta = '/admin/tutorias'), (select count(*) from public.perfiles where rol = 'admin'));
+select pg_temp.debe_ser('sin lo que escribió la persona', (select count(*) from public.notificaciones where cuerpo ilike '%mentira%' or titulo ilike '%mentira%'), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000008a3');
+select public.reportar_tutoria((select id from public.tutorias_publicas where nombre = 'CEQ Oficial'), 'ofensivo');
+select pg_temp.debe_fallar('quien no es del CEQ no ve quién reportó', $$select * from public.reportes_de_tutoria((select id from public.tutorias_publicas limit 1))$$);
+select pg_temp.debe_decir('no veta', $$select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a2', 'porque se me antoja', gen_random_uuid())$$, 'Solo el CEQ');
+select pg_temp.debe_fallar('no ve los vetos', $$select * from public.vetos_para_panel()$$);
+select pg_temp.debe_fallar('no lee la tabla de vetos', 'select * from public.vetos');
+select pg_temp.debe_fallar('no llama a la huella', $$select public.huella_correo('a@b.com')$$);
+select pg_temp.debe_fallar('no lee la clave', 'select * from public.clave_huellas');
+select pg_temp.debe_fallar('no manda avisos a la administración', $$select public.avisar_administracion('a', 'b', '/admin', null)$$);
+select pg_temp.debe_fallar('no se marca a sí mismo', $$update public.perfiles set vetado = true where id = auth.uid()$$);
+reset role;
+select pg_temp.debe_ser('el segundo reporte no vuelve a avisar', (select count(*) from public.notificaciones where ruta = '/admin/tutorias'), (select count(*) from public.perfiles where rol = 'admin'));
+select pg_temp.como('00000000-0000-0000-0000-0000000008a1');
+select pg_temp.debe_fallar('la persona reportada no ve quién la reportó', $$select * from public.reportes_de_tutoria((select id from public.tutorias where usuario_id = auth.uid()))$$);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el panel dice de qué cuenta es', (select count(*) from public.tutorias_para_moderar() where nombre = 'CEQ Oficial' and cuenta_nombre = 'Tutora' and cuenta_correo = 'tutora@ejemplo.com' and not sacada_antes), 1);
+select pg_temp.debe_ser('y quién hizo cada reporte', (select count(*) from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where cuenta_correo in ('falso@gmail.com', 'otra@ejemplo.com') and hechos = 1 and desestimados = 0), 2);
+select public.moderar_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial'), 'aprobar');
+select pg_temp.debe_ser('al mantenerla, el reporte cuenta como desestimado y se sigue viendo', (select count(*) from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where resuelto and resultado = 'mantenida' and desestimados = 1), 2);
+-- Vetar
+select pg_temp.debe_decir('sin motivo no hay veto', $$select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a2', '   ', (select id from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where cuenta_correo = 'falso@gmail.com'))$$, 'Escribí el motivo');
+select pg_temp.debe_decir('sin un reporte no hay veto', $$select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a2', 'motivo de prueba', null)$$, 'No encontramos ese reporte');
+select pg_temp.debe_decir('ni con el reporte de otra persona', $$select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a3', 'motivo de prueba', (select id from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where cuenta_correo = 'falso@gmail.com'))$$, 'No encontramos ese reporte');
+select pg_temp.debe_fallar('ni un admin cambia la marca a mano', $$update public.perfiles set vetado = true where id = '00000000-0000-0000-0000-0000000008a2'$$);
+reset role;
+insert into public.dispositivos (token, usuario_id) values ('ExponentPushToken[vetado1234567890]', '00000000-0000-0000-0000-0000000008a2');
+insert into public.eventos (usuario_id, titulo, fecha) values ('00000000-0000-0000-0000-0000000008a2', 'Parcial', now());
+select pg_temp.como('00000000-0000-0000-0000-0000000008a2');
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Falso', array['Física I'], 'virtual', '595981123457');
+insert into public.sugerencias (texto) values ('Una sugerencia de antes');
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a2', 'Reportó en falso una tutoría', (select id from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where cuenta_correo = 'falso@gmail.com'));
+select pg_temp.debe_decir('no se veta dos veces', $$select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a2', 'motivo de prueba', (select id from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where cuenta_correo = 'falso@gmail.com'))$$, 'ya está suspendida');
+select pg_temp.debe_fallar('una cuenta vetada no pasa a admin', $$select public.cambiar_rol('00000000-0000-0000-0000-0000000008a2', 'admin')$$);
+select pg_temp.debe_ser('queda quién, cuándo y por qué', (select count(*) from public.vetos_para_panel() where correo = 'falso@gmail.com' and vetado_por = 'Admin' and motivo = 'Reportó en falso una tutoría' and created_at is not null), 1);
+select pg_temp.debe_fallar('ni un admin lee la tabla directo', 'select * from public.vetos');
+reset role;
+select pg_temp.debe_ser('deja de recibir notificaciones', (select count(*) from public.dispositivos where usuario_id = '00000000-0000-0000-0000-0000000008a2'), 0);
+select pg_temp.debe_ser('el veto queda atado al reporte', (select count(*) from public.vetos where reporte_id is not null), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000008a3');
+select pg_temp.debe_ser('la publicación de la cuenta vetada no se ve', (select count(*) from public.tutorias_publicas where nombre = 'Falso'), 0);
+reset role;
+-- La persona vetada, contra TODAS las tablas: no lee ni cambia nada, salvo su perfil y su celular.
+create function pg_temp.probar_vetado() returns void language plpgsql as $f$
+declare t text; n bigint;
+begin
+  for t in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' loop
+    if not exists (select 1 from pg_policy p where p.polrelid = ('public.' || quote_ident(t))::regclass and p.polname = 'vetados no entran' and not p.polpermissive) and t <> 'dispositivos' then
+      raise exception 'FALLÓ: la tabla % no frena a las cuentas vetadas: correr frenar_vetados_en_tablas() en su migración', t;
+    end if;
+    if not exists (select 1 from pg_trigger g where g.tgrelid = ('public.' || quote_ident(t))::regclass and g.tgname = 'frenar_vetado') and t not in ('vetos', 'socios') then
+      raise exception 'FALLÓ: la tabla % no tiene el disparador frenar_vetado', t;
+    end if;
+    continue when t in ('perfiles', 'dispositivos') or not has_table_privilege('authenticated', 'public.' || quote_ident(t), 'select');
+    execute format('select count(*) from public.%I', t) into n;
+    if n <> 0 then raise exception 'FALLÓ: la cuenta vetada lee % filas de %', n, t; end if;
+  end loop;
+end $f$;
+grant execute on function pg_temp.probar_vetado() to authenticated;
+select pg_temp.como('00000000-0000-0000-0000-0000000008a2');
+select pg_temp.probar_vetado();
+select pg_temp.debe_ser('lee solo su perfil, con la marca', (select count(*) from public.perfiles where vetado), 1);
+select pg_temp.debe_ser('ve el motivo, no quién la vetó', (select count(*) from public.mi_veto() where motivo = 'Reportó en falso una tutoría' and apelada_en is null), 1);
+select pg_temp.debe_ser('no ve tutorías', (select count(*) from public.tutorias_publicas), 0);
+select pg_temp.debe_fallar('no se saca la marca', $$update public.perfiles set vetado = false where id = auth.uid()$$);
+select pg_temp.debe_ser('su perfil queda igual', (select count(*) from public.perfiles where vetado), 1);
+select pg_temp.debe_fallar('no cambia su nombre', $$update public.perfiles set nombre = 'Otro nombre' where id = auth.uid()$$);
+select pg_temp.debe_fallar('no manda sugerencias', $$insert into public.sugerencias (texto) values ('Hola de nuevo')$$);
+select pg_temp.debe_fallar('no reporta', $$select public.reportar_tutoria((select id from public.tutorias limit 1), 'spam')$$);
+select pg_temp.debe_fallar('no vota', $$select public.votar('40000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001')$$);
+select pg_temp.debe_fallar('no registra un celular', $$select public.registrar_dispositivo('ExponentPushToken[vetado1234567890]', 'android')$$);
+select pg_temp.debe_fallar('no resuelve su propio veto', $$select public.resolver_veto(gen_random_uuid(), true)$$);
+select pg_temp.debe_ser('al cerrar sesión puede borrar su celular (no falla)', pg_temp.filas($q$delete from public.dispositivos where token = 'x'$q$), 0);
+reset role;
+select pg_temp.debe_ser('Curie no le da turno', (select count(*) from public.asistente_turno('00000000-0000-0000-0000-0000000008a2') r where r = 'desactivado'), 1);
+-- Un validador vetado deja de validar. (Como dueño de la base y sin sesión: si no, el freno también corta la preparación.)
+select set_config('request.jwt.claim.sub', '', false);
+update public.perfiles set rol = 'validador' where id = '00000000-0000-0000-0000-0000000008a2';
+select pg_temp.como('00000000-0000-0000-0000-0000000008a2');
+select pg_temp.debe_ser('un validador vetado no valida', public.es_validador()::int, 0);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+update public.perfiles set rol = 'estudiante' where id = '00000000-0000-0000-0000-0000000008a2';
+-- Apelar
+delete from public.notificaciones;
+select pg_temp.como('00000000-0000-0000-0000-0000000008a3');
+select pg_temp.debe_fallar('quien no está vetado no apela', $$select public.apelar_veto('Quiero apelar igual')$$);
+select pg_temp.debe_ser('y no ve ningún veto', (select count(*) from public.mi_veto()), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000008a2');
+select pg_temp.debe_fallar('apelación vacía', $$select public.apelar_veto('  no  ')$$);
+select public.apelar_veto('No fue a propósito, me confundí de publicación.');
+select pg_temp.debe_fallar('se apela una sola vez', $$select public.apelar_veto('Otra vez, por favor revisen.')$$);
+reset role;
+select pg_temp.debe_ser('la apelación avisa a la administración', (select count(*) from public.notificaciones where ruta = '/admin/vetos'), (select count(*) from public.perfiles where rol = 'admin'));
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select pg_temp.debe_ser('hay una apelación por revisar', public.apelaciones_por_revisar(), 1);
+select pg_temp.debe_fallar('contestar sin texto', $$select public.resolver_veto((select id from public.vetos_para_panel()), false, ' ')$$);
+select public.resolver_veto((select id from public.vetos_para_panel()), false, 'Lo revisamos y se mantiene.');
+select pg_temp.debe_ser('ya no queda por revisar', public.apelaciones_por_revisar(), 0);
+select pg_temp.debe_fallar('no se contesta dos veces', $$select public.resolver_veto((select id from public.vetos_para_panel()), false, 'Otra respuesta')$$);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000008a2');
+select pg_temp.debe_ser('lee la respuesta', (select count(*) from public.mi_veto() where respuesta = 'Lo revisamos y se mantiene.' and respondida_en is not null), 1);
+-- Elimina la cuenta y vuelve con el mismo buzón escrito distinto: el veto la sigue y no puede apelar de nuevo.
+select public.eliminar_mi_cuenta();
+reset role;
+select pg_temp.debe_ser('la cuenta vetada se pudo eliminar', (select count(*) from auth.users where id = '00000000-0000-0000-0000-0000000008a2') + (select count(*) from public.eventos where usuario_id = '00000000-0000-0000-0000-0000000008a2'), 0);
+select pg_temp.debe_ser('queda el veto sin cuenta y sin lo que escribió', (select count(*) from public.vetos where usuario_id is null and apelacion is null and apelada_en is not null and huella is not null), 1);
+select pg_temp.debe_ser('la huella no es el correo', (select count(*) from public.vetos where huella like '%falso%' or char_length(huella) <> 64), 0);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000008a4', 'Fal.so+2@googlemail.com'), ('00000000-0000-0000-0000-0000000008a5', 'falso@ejemplo.com');
+select pg_temp.debe_ser('vuelve vetada; otro correo, no', (select count(*) from public.perfiles where vetado and id in ('00000000-0000-0000-0000-0000000008a4', '00000000-0000-0000-0000-0000000008a5')), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000008a4');
+select pg_temp.debe_ser('y ve su motivo', (select count(*) from public.mi_veto() where motivo = 'Reportó en falso una tutoría'), 1);
+select pg_temp.debe_fallar('no apela de nuevo', $$select public.apelar_veto('Soy yo otra vez, por favor.')$$);
+reset role;
+-- Levantar
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select public.resolver_veto((select id from public.vetos_para_panel()), true);
+select pg_temp.debe_ser('queda en levantados, con quién lo levantó', (select count(*) from public.vetos_para_panel('levantados') where levantado_por = 'Admin Dos' and vetado_por = 'Admin'), 1);
+select pg_temp.debe_ser('ya no está activo', (select count(*) from public.vetos_para_panel()), 0);
+reset role;
+select pg_temp.como('00000000-0000-0000-0000-0000000008a4');
+insert into public.sugerencias (texto) values ('Gracias por revisar');
+select pg_temp.debe_ser('vuelve a usar la app', (select count(*) from public.sugerencias), 1);
+select pg_temp.debe_ser('y no ve ningún veto', (select count(*) from public.mi_veto()), 0);
+select public.eliminar_mi_cuenta();
+reset role;
+select pg_temp.debe_ser('eliminada la cuenta, el veto levantado se borra', (select count(*) from public.vetos), 0);
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000008a6', 'falso@gmail.com');
+select pg_temp.debe_ser('y ya no la sigue', (select count(*) from public.perfiles where vetado), 0);
+-- Eliminó la cuenta con la apelación sin responder: puede apelar de nuevo. Y levantar un veto sin cuenta lo borra.
+select pg_temp.como('00000000-0000-0000-0000-0000000008a6');
+select public.reportar_tutoria((select id from public.tutorias_publicas where nombre = 'CEQ Oficial'), 'spam');
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a6', 'Motivo de prueba', (select id from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where cuenta_correo = 'falso@gmail.com'));
+select pg_temp.como('00000000-0000-0000-0000-0000000008a6');
+select public.apelar_veto('Primera apelación.');
+select public.eliminar_mi_cuenta();
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000008a7', 'falso@gmail.com');
+select pg_temp.como('00000000-0000-0000-0000-0000000008a7');
+select public.apelar_veto('Segunda apelación, la otra no se respondió.');
+select public.eliminar_mi_cuenta();
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select public.resolver_veto((select id from public.vetos_para_panel() where correo is null), true);
+reset role;
+select pg_temp.debe_ser('levantar un veto sin cuenta no deja nada guardado', (select count(*) from public.vetos), 0);
+-- M6: publicación sacada, cuenta eliminada y vuelta con el mismo correo: espera la revisión del CEQ.
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select public.moderar_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial'), 'quitar', 'No es del CEQ');
+select pg_temp.como('00000000-0000-0000-0000-0000000008a1');
+select public.eliminar_mi_cuenta();
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-0000000008a8', 'Tutora@ejemplo.com', '{"full_name":"Tutora"}');
+select pg_temp.como('00000000-0000-0000-0000-0000000008a8');
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('CEQ Oficial', array['Física I'], 'virtual', '595981123456');
+select pg_temp.debe_ser('queda pendiente', (select count(*) from public.tutorias where moderacion = 'pendiente'), 1);
+delete from public.tutorias where usuario_id = auth.uid();
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('CEQ Oficial', array['Física I'], 'virtual', '595981123456');
+select pg_temp.debe_ser('borrarla y volver a publicar no la saltea', (select count(*) from public.tutorias where moderacion = 'pendiente'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000008a3');
+select pg_temp.debe_ser('nadie más la ve', (select count(*) from public.tutorias_publicas where nombre = 'CEQ Oficial'), 0);
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Otra', array['Física I'], 'virtual', '595981123458');
+select pg_temp.debe_ser('las demás siguen saliendo directo', (select count(*) from public.tutorias where moderacion = 'aprobada'), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select pg_temp.debe_ser('el panel avisa que ya le sacaron una', (select count(*) from public.tutorias_para_moderar() where sacada_antes and moderacion = 'pendiente'), 1);
+select public.moderar_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial'), 'aprobar');
+select pg_temp.debe_ser('al aprobarla vuelve la confianza', (select count(*) from public.tutorias_para_moderar('publicadas') where nombre = 'CEQ Oficial' and not sacada_antes), 1);
+reset role;
+-- T1: a quien administra también lo pueden reportar. No le avisa, no ve quién fue, no lo resuelve y no lo suspende.
+delete from public.notificaciones;
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Del Admin', array['Física I'], 'virtual', '595981123459');
+select pg_temp.como('00000000-0000-0000-0000-0000000008a3');
+select public.reportar_tutoria((select id from public.tutorias_publicas where nombre = 'Del Admin'), 'datos_falsos', 'contra el admin');
+select public.reportar_tutoria((select id from public.tutorias_publicas where nombre = 'CEQ Oficial'), 'spam');
+reset role;
+select set_config('prueba.reporte', (select id::text from public.tutorias_reportes where detalle = 'contra el admin'), false);
+select pg_temp.debe_ser('a la persona reportada no le llega el aviso, aunque administre', (select count(*) from public.notificaciones where usuario_id = '00000000-0000-0000-0000-0000000008ad' and ruta = '/admin/tutorias'), 1);
+select pg_temp.debe_ser('a los demás sí', (select count(*) from public.notificaciones where usuario_id <> '00000000-0000-0000-0000-0000000008ad' and ruta = '/admin/tutorias'), 2 * (select count(*) from public.perfiles where rol = 'admin') - 2);
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select pg_temp.debe_ser('no ve quién lo reportó', (select count(*) from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'Del Admin'))), 0);
+select pg_temp.debe_ser('ni leyendo la tabla', (select count(*) from public.tutorias_reportes where detalle = 'contra el admin' or tutor_id = auth.uid()), 0);
+select pg_temp.debe_ser('los demás reportes los sigue leyendo', (select count(*) from public.tutorias_reportes where usuario_id = '00000000-0000-0000-0000-0000000008a3'), 1);
+select pg_temp.debe_ser('el total de esa persona no lo delata', (select count(*) from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where cuenta_correo = 'otra@ejemplo.com' and hechos = 1), 1);
+select pg_temp.debe_ser('ve la suya marcada, sin decirle que la reportaron', (select count(*) from public.tutorias_para_moderar('publicadas') where nombre = 'Del Admin' and es_mia and not sin_revisor and reportes = 0), 1);
+select pg_temp.debe_ser('no le queda por revisar', (select count(*) from public.tutorias_para_moderar() where es_mia), 0);
+select pg_temp.debe_ser('y el número coincide con la lista', public.tutorias_por_revisar(), (select count(*) from public.tutorias_para_moderar()));
+select pg_temp.debe_decir('no la mantiene', $$select public.moderar_tutoria((select id from public.tutorias where nombre = 'Del Admin'), 'aprobar')$$, 'Es tu publicación');
+select pg_temp.debe_decir('no suspende a quien lo reportó, y el mensaje no lo confirma', $$select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a3', 'motivo de prueba', current_setting('prueba.reporte')::uuid)$$, 'No encontramos ese reporte');
+select pg_temp.debe_decir('dice lo mismo con uno que no existe', $$select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a3', 'motivo de prueba', gen_random_uuid())$$, 'No encontramos ese reporte');
+-- Es la única persona con administración: el panel se lo dice, pero sigue sin ver quién ni poder resolverlo.
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+create temp table otros_admins as select id from public.perfiles where rol = 'admin' and id <> '00000000-0000-0000-0000-0000000008ad';
+update public.perfiles set rol = 'estudiante' where id in (select id from otros_admins);
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select pg_temp.debe_ser('sin nadie más, el panel dice que está reportada', (select count(*) from public.tutorias_para_moderar() where es_mia and sin_revisor and reportes = 1), 1);
+select pg_temp.debe_ser('pero no quién fue', (select count(*) from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'Del Admin'))), 0);
+select pg_temp.debe_decir('ni la resuelve', $$select public.moderar_tutoria((select id from public.tutorias where nombre = 'Del Admin'), 'aprobar')$$, 'Es tu publicación');
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+update public.perfiles set rol = 'admin' where id in (select id from otros_admins);
+-- La resuelve otra persona, que sí ve todo.
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('otra persona del CEQ ve quién fue', (select count(*) from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'Del Admin')) where cuenta_correo = 'otra@ejemplo.com' and hechos = 2), 1);
+select public.moderar_tutoria((select id from public.tutorias where nombre = 'Del Admin'), 'quitar', 'Datos falsos');
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select pg_temp.debe_ser('sacada, no la borra', pg_temp.filas($q$delete from public.tutorias where nombre = 'Del Admin'$q$), 0);
+update public.tutorias set moderacion = 'aprobada' where nombre = 'Del Admin';
+select pg_temp.debe_ser('ni la vuelve a publicar a mano', (select count(*) from public.tutorias where nombre = 'Del Admin' and moderacion = 'quitada'), 1);
+select pg_temp.debe_ser('las de otras personas sí las borra', pg_temp.filas($q$delete from public.tutorias where nombre = 'Otra'$q$), 1);
+reset role;
+-- Suspender a quien publicó, y que toda suspensión termine sola al semestre.
+insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-0000000008b1', 'mala@ejemplo.com', '{"full_name":"Tutor Falso"}');
+select pg_temp.como('00000000-0000-0000-0000-0000000008b1');
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Mala', array['Física I'], 'virtual', '595981123460');
+select pg_temp.debe_decir('una cuenta común no suspende a un tutor', $$select public.vetar_tutor((select id from public.tutorias_publicas where nombre = 'CEQ Oficial'), 'motivo de prueba')$$, 'Solo el CEQ');
+select pg_temp.debe_fallar('ni llama a la función interna', $$select public.poner_veto('00000000-0000-0000-0000-0000000008a3', 'motivo de prueba', null)$$);
+select pg_temp.debe_fallar('ni termina suspensiones', $$select public.terminar_vetos()$$);
+select pg_temp.como('00000000-0000-0000-0000-0000000008a3');
+select public.reportar_tutoria((select id from public.tutorias_publicas where nombre = 'Mala'), 'datos_falsos', 'es mi número');
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select public.reportar_tutoria((select id from public.tutorias_publicas where nombre = 'CEQ Oficial'), 'otro');
+select pg_temp.debe_decir('un admin no se suspende por un reporte suyo', $$select public.vetar_cuenta(auth.uid(), 'motivo de prueba', (select id from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where cuenta_correo = 'admin2@ejemplo.com'))$$, 'tu propia cuenta');
+select pg_temp.debe_decir('ni por su publicación', $$select public.vetar_tutor((select id from public.tutorias where nombre = 'Del Admin'), 'motivo de prueba')$$, 'tu propia cuenta');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('el panel dice cuáles son de administración', (select count(*) from public.tutorias_para_moderar('quitadas') where nombre = 'Del Admin' and cuenta_admin and not es_mia), 1);
+select pg_temp.debe_decir('no se suspende a otro admin por su reporte', $$select public.vetar_cuenta('00000000-0000-0000-0000-0000000008ad', 'motivo de prueba', (select id from public.reportes_de_tutoria((select id from public.tutorias where nombre = 'CEQ Oficial')) where cuenta_correo = 'admin2@ejemplo.com'))$$, 'cuenta de administración');
+select pg_temp.debe_decir('ni por su publicación', $$select public.vetar_tutor((select id from public.tutorias where nombre = 'Del Admin'), 'motivo de prueba')$$, 'cuenta de administración');
+select pg_temp.debe_decir('sin motivo no se suspende al tutor', $$select public.vetar_tutor((select id from public.tutorias where nombre = 'Mala'), ' no ')$$, 'Escribí el motivo');
+select pg_temp.debe_ser('y su publicación sigue', (select count(*) from public.tutorias where nombre = 'Mala' and moderacion = 'aprobada'), 1);
+select public.vetar_tutor((select id from public.tutorias where nombre = 'Mala'), 'Usó un número que no es suyo');
+select pg_temp.debe_ser('se saca la publicación', (select count(*) from public.tutorias where nombre = 'Mala' and moderacion = 'quitada'), 1);
+select pg_temp.debe_ser('y se cierran sus reportes', (select count(*) from public.tutorias_reportes where detalle = 'es mi número' and resuelto and resultado = 'quitada'), 1);
+select pg_temp.debe_ser('el panel dice hasta cuándo: seis meses', (select count(*) from public.vetos_para_panel() where correo = 'mala@ejemplo.com' and hasta = ((now() at time zone 'America/Asuncion')::date + interval '6 months')::date and not terminado), 1);
+select pg_temp.debe_decir('no se suspende dos veces', $$select public.vetar_tutor((select id from public.tutorias where nombre = 'Mala'), 'motivo de prueba')$$, 'ya está suspendida');
+select pg_temp.como('00000000-0000-0000-0000-0000000008b1');
+select pg_temp.debe_ser('el tutor ve el motivo y hasta cuándo', (select count(*) from public.mi_veto() where motivo = 'Usó un número que no es suyo' and hasta = ((now() at time zone 'America/Asuncion')::date + interval '6 months')::date), 1);
+select pg_temp.probar_vetado();
+select public.apelar_veto('El número es de mi hermana y me lo presta.');
+-- Elimina la cuenta y vuelve: la misma fecha, no seis meses de nuevo.
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+update public.vetos set hasta = (now() at time zone 'America/Asuncion')::date + 40;
+select pg_temp.como('00000000-0000-0000-0000-0000000008b1');
+select public.eliminar_mi_cuenta();
+reset role;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000008b2', 'Mala+otra@ejemplo.com');
+select pg_temp.como('00000000-0000-0000-0000-0000000008b2');
+select pg_temp.debe_ser('vuelve suspendida hasta la misma fecha', (select count(*) from public.mi_veto() where hasta = (now() at time zone 'America/Asuncion')::date + 40), 1);
+select public.apelar_veto('Sigo pidiendo que lo revisen.');
+-- El último día todavía no entra; al otro, sí, sin que corra nada ni abra la app nueva.
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+update public.vetos set hasta = (now() at time zone 'America/Asuncion')::date + 1;
+select public.terminar_vetos();
+select pg_temp.como('00000000-0000-0000-0000-0000000008b2');
+select pg_temp.debe_fallar('el día antes sigue frenada', $$insert into public.sugerencias (texto) values ('Todavía no')$$);
+select pg_temp.debe_ser('y con la pantalla de siempre', (select count(*) from public.mi_veto()), 1);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+update public.vetos set hasta = (now() at time zone 'America/Asuncion')::date;
+select pg_temp.debe_ser('la marca vieja sigue puesta', (select count(*) from public.perfiles where vetado), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000008b2');
+select pg_temp.debe_ser('llegado el día, no está suspendida', public.es_vetado()::int, 0);
+insert into public.sugerencias (texto) values ('Ya volví');
+select pg_temp.debe_ser('y puede usar la app', (select count(*) from public.sugerencias where texto = 'Ya volví'), 1);
+select pg_temp.debe_decir('ya no hay nada que apelar', $$select public.apelar_veto('Una apelación tarde')$$, 'no está suspendida');
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('ni por revisar', public.apelaciones_por_revisar(), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000008b2');
+select pg_temp.debe_ser('al abrir la app ya no ve la suspensión', (select count(*) from public.mi_veto()), 0);
+select pg_temp.debe_ser('y se le saca la marca', (select count(*) from public.perfiles where id = auth.uid() and not vetado), 1);
+reset role;
+select pg_temp.debe_ser('se borró la huella', (select count(*) from public.vetos where huella is null and levantado_en is not null), 1);
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select pg_temp.debe_ser('en el panel figura como terminada', (select count(*) from public.vetos_para_panel('levantados') where terminado and levantado_por is null), 1);
+select pg_temp.debe_decir('y no se puede resolver', $$select public.resolver_veto((select id from public.vetos_para_panel('levantados') limit 1), true)$$, 'ya no está activa');
+-- Vuelve a publicar: espera la aprobación del CEQ, como toda publicación sacada.
+select pg_temp.como('00000000-0000-0000-0000-0000000008b2');
+insert into public.tutorias (nombre, materias, modalidad, whatsapp) values ('Mala de vuelta', array['Física I'], 'virtual', '595981123461');
+select pg_temp.debe_ser('la nueva publicación espera', (select count(*) from public.tutorias where nombre = 'Mala de vuelta' and moderacion = 'pendiente'), 1);
+-- Se la puede suspender de nuevo. Con la cuenta eliminada, al llegar la fecha se borra todo y el mismo correo entra normal.
+select pg_temp.como('00000000-0000-0000-0000-0000000000ad');
+select public.vetar_tutor((select id from public.tutorias where nombre = 'Mala de vuelta'), 'Otra vez el mismo número');
+select pg_temp.como('00000000-0000-0000-0000-0000000008b2');
+select public.eliminar_mi_cuenta();
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.debe_ser('queda solo la suspensión activa, sin cuenta', (select count(*) from public.vetos where usuario_id is null and huella is not null), 1);
+update public.vetos set hasta = (now() at time zone 'America/Asuncion')::date;
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000008b3', 'mala@ejemplo.com');
+select pg_temp.debe_ser('pasada la fecha, el correo entra sin suspensión aunque no corrió la limpieza', (select count(*) from public.perfiles where id = '00000000-0000-0000-0000-0000000008b3' and not vetado), 1);
+-- Alguien que sigue suspendido abre la app mientras hay otra vencida: no falla ni toca lo ajeno.
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000008b4', 'sigue@ejemplo.com');
+insert into public.vetos (usuario_id, motivo) values ('00000000-0000-0000-0000-0000000008b4', 'Motivo de prueba');
+update public.perfiles set vetado = true where id = '00000000-0000-0000-0000-0000000008b4';
+select pg_temp.como('00000000-0000-0000-0000-0000000008b4');
+select pg_temp.debe_ser('ve la suya', (select count(*) from public.mi_veto()), 1);
+reset role;
+select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.debe_ser('la vencida de otra persona sigue ahí', (select count(*) from public.vetos), 2);
+select public.terminar_vetos();
+select pg_temp.debe_ser('la limpieza de la noche borra la vencida, con su huella', (select count(*) from public.vetos where usuario_id is null), 0);
+select pg_temp.debe_ser('y deja la que sigue', (select count(*) from public.vetos where usuario_id = '00000000-0000-0000-0000-0000000008b4' and levantado_en is null), 1);
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000008b3', '00000000-0000-0000-0000-0000000008b4');
+delete from public.vetos;
+-- Fotos: con el almacenamiento presente, una cuenta vetada no sube archivos pero puede borrar los suyos.
+create schema storage;
+create table storage.objects (bucket_id text, name text, created_at timestamptz default now());
+alter table storage.objects enable row level security;
+grant usage on schema storage to authenticated;
+grant select, insert, delete on storage.objects to authenticated;
+create policy "prueba: todo" on storage.objects for all to authenticated using (true) with check (true);
+\ir ../migrations/20261231080000_vetos_y_reportes.sql
+insert into storage.objects (bucket_id, name) values ('carnets', '00000000-0000-0000-0000-0000000008a3/foto.jpg');
+select pg_temp.como('00000000-0000-0000-0000-0000000008ad');
+select public.vetar_cuenta('00000000-0000-0000-0000-0000000008a3', 'Motivo de prueba', (select id from public.tutorias_reportes where usuario_id = '00000000-0000-0000-0000-0000000008a3' limit 1));
+select pg_temp.como('00000000-0000-0000-0000-0000000008a3');
+select pg_temp.debe_fallar('vetada no sube fotos', $$insert into storage.objects (bucket_id, name) values ('carnets', 'x.jpg')$$);
+select pg_temp.debe_ser('vetada borra las suyas', pg_temp.filas($q$delete from storage.objects where name = '00000000-0000-0000-0000-0000000008a3/foto.jpg'$q$), 1);
+reset role;
+drop schema storage cascade;
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000008a3', '00000000-0000-0000-0000-0000000008a5', '00000000-0000-0000-0000-0000000008a8', '00000000-0000-0000-0000-0000000008ad');
+delete from public.vetos;
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',

@@ -11,11 +11,12 @@ import { colores, coloresSemaforo, espacio, fondos, fuentes, radio } from '../te
 import { pct } from './academico';
 import { vibrar } from './movimiento';
 import { Boton, Contador, Insignia, Mensaje, s } from './ui';
+import { useCuenta } from './useCuenta';
 
 /** Si hay algo sin guardar: 'guardando' mientras se guarda o está por guardarse, 'revisar' si falló. */
 export type EstadoPendiente = 'guardando' | 'revisar' | null;
 
-type Fila = Parameters<typeof guardarAsistencia>[2];
+type Fila = Parameters<typeof guardarAsistencia>[3];
 
 const aFila = (v: AsistenciaDb | null): Fila => (v ? { clases_dictadas: v.clases_dictadas, clases_asistidas: v.clases_asistidas, clases_totales: v.clases_totales, origen: origenDe(v) } : { ...ASISTENCIA_VACIA });
 const claveFila = (f: Fila) => `${f.clases_dictadas}|${f.clases_asistidas}|${f.clases_totales ?? ''}|${f.origen ?? ''}`;
@@ -60,6 +61,7 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
   onPendiente?: (estado: EstadoPendiente) => void;
   deshabilitado?: boolean;
 }) {
+  const miCuenta = useCuenta();
   const [alAbrir] = useState(() => contadoresDe(valor));
   // Lo guardado cuando se abrió (o cambió por otro lado): decide el aviso; no cambia con cada guardado propio.
   const [inicial, setInicial] = useState(() => asistenciaSinCasilla(valor));
@@ -101,7 +103,7 @@ export function AsistenciaConteo({ titulo, materiaId, componente, minimo, valor,
       if (montado.current) setGuardando(true);
       try {
         await antes?.();
-        await guardarAsistencia(mid, comp, deseada);
+        await guardarAsistencia(miCuenta, mid, comp, deseada);
         base.current = deseada;
         if (montado.current) setError(null);
         alGuardar({ usuario_id: v?.usuario_id ?? '', materia_id: mid, componente: comp, ...deseada });

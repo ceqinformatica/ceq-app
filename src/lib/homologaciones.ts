@@ -154,7 +154,7 @@ export function validarHomologacion(f: FormularioHomologacion): { fila: Homologa
   if (!md) return { error: 'Escribí la materia que se reconoce en el plan de destino.' };
   if (mo.length > LIMITE_MATERIA_HOMOLOGACION || md.length > LIMITE_MATERIA_HOMOLOGACION) return { error: 'El nombre de la materia es demasiado largo.' };
   if (nota.length > LIMITE_NOTA_HOMOLOGACION) return { error: `La aclaración admite hasta ${LIMITE_NOTA_HOMOLOGACION} letras.` };
-  if (!fuente) return { error: 'Indicá de dónde sale (resolución o nota de Secretaría Académica).' };
+  if (!fuente) return { error: 'Indicá de dónde sale (resolución o carta de Secretaría Académica).' };
   if (fuente.length > 200) return { error: 'La fuente es demasiado larga.' };
   const niv = (v: string) => recortar(v).slice(0, 40) || null;
   return { fila: { tipo, carrera, plan_origen: origen, plan_destino: destino, materia_origen: mo, materia_destino: md, nivel_origen: niv(f.nivel_origen), nivel_destino: niv(f.nivel_destino), nota: nota || null, fuente } };

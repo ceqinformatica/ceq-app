@@ -160,7 +160,7 @@ test('promedio de firma: (teoría + laboratorio) / 2 si los dos habilitan', () =
 
 test('textoFirmaSinRespaldo: avisa qué falta y calla si no falta nada', () => {
   assert.equal(textoFirmaSinRespaldo(0, false), null);
-  assert.match(textoFirmaSinRespaldo(1, true)!, /un parcial y la nota del laboratorio/);
+  assert.match(textoFirmaSinRespaldo(1, true)!, /un parcial y el laboratorio/);
   assert.match(textoFirmaSinRespaldo(2, false)!, /2 parciales/);
 });
 
@@ -215,7 +215,7 @@ test('solo laboratorio (Art. 35): firma con el laboratorio, sin parciales teóri
   const bajo = evaluarFirma({ regla, tieneLaboratorio: true, soloLaboratorio: true, evaluaciones: lab50, asistencia });
   assert.equal(bajo.firma, false);
   assert.equal(promedioFirma(bajo), null);
-  // Sin la nota del laboratorio tampoco.
+  // Sin el laboratorio tampoco.
   assert.equal(evaluarFirma({ regla, tieneLaboratorio: true, soloLaboratorio: true, evaluaciones: [], asistencia }).firma, false);
   // Si igual cargó parciales de teoría, cuentan como siempre.
   const conTeoria = [...lab90, ev({ nombre: 'Primer parcial', ponderacion: 1, porcentaje: 30 })];

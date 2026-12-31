@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MENSAJE_NO_ENCONTRADO, validarRespuesta } from '../../../supabase/functions/preguntar-reglamento/validar.ts';
+import { MENSAJE_NO_ENCONTRADO, soloContestadas, validarRespuesta } from '../../../supabase/functions/preguntar-reglamento/validar.ts';
 
 const PASAJES = [
   'Art. 40 y 41. Puede faltar a 1 parcial teórico sin justificar y rinde regularización en el 1.er o 2.º periodo de finales.',
@@ -140,4 +140,11 @@ test('una negativa corta que abre la respuesta se reemplaza por un mensaje fijo'
 test('una apertura sin cita invalida la respuesta: por eso el prompt pide empezar ya con la respuesta citada', () => {
   assert.equal(validarRespuesta('Buena pregunta. Podés faltar a 1 parcial teórico sin justificar [1].', PASAJES), null);
   assert.equal(validarRespuesta('Buena pregunta. Podés faltar a 1 parcial teórico sin justificar [1].', PASAJES, P), null);
+});
+
+test('del historial de una app vieja no llega a la IA la pregunta que se contestó en el celular', () => {
+  const yo = (texto: string) => ({ de: 'yo', texto }), curie = (texto: string) => ({ de: 'curie', texto });
+  assert.deepEqual(soloContestadas([yo('¿Cuántas veces puedo faltar?'), curie('A un parcial.'), yo('¿Qué nota saqué en Física II?'), yo('mi promedio')]), [yo('¿Cuántas veces puedo faltar?'), curie('A un parcial.')]);
+  assert.deepEqual(soloContestadas([yo('¿Qué nota saqué en Física II?'), yo('¿Cómo homologo?'), curie('Con una nota.')]), [yo('¿Cómo homologo?'), curie('Con una nota.')]);
+  assert.deepEqual(soloContestadas([null, 'x', yo('hola')]), []);
 });

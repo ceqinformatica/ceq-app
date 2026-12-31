@@ -99,14 +99,15 @@ export function promedios(
 }
 
 /**
- * Periodo académico de una fecha: "2026-1" (feb–jul) o "2026-2" (ago–dic). Enero cuenta como el 2.º del año anterior.
+ * Periodo académico de una fecha: "2027-1" (marzo a julio) o "2026-2" (agosto a febrero). Enero y febrero cuentan como
+ * el 2.º del año anterior: en febrero es su 3.er período de finales (Art. 52) y las clases nuevas recién empiezan.
  * Se mira en hora de Paraguay (UTC-3 todo el año desde 2024), igual que la base: un celular en otra zona no cambia de periodo antes.
  */
 export function periodoDe(fecha: Date = new Date()): string {
   const py = new Date(fecha.getTime() - 3 * 3600 * 1000);
   const anio = py.getUTCFullYear();
   const mes = py.getUTCMonth(); // 0 = enero
-  if (mes === 0) return `${anio - 1}-2`;
+  if (mes <= 1) return `${anio - 1}-2`;
   return `${anio}-${mes <= 6 ? 1 : 2}`;
 }
 
@@ -201,6 +202,14 @@ export function vigenciaPorConfirmar(
 export function finalesSinUbicar<T extends { llamado?: number | null; tipo?: string | null; cursada_anterior?: boolean | null }>(finales: T[]): T[] {
   return finales.filter((f) => !f.cursada_anterior && f.llamado == null && esFinalRendido(f.tipo));
 }
+
+/**
+ * ¿Este final puede ser "de cuando cursé la materia antes"? Solo un aplazo
+ * importado sin ubicar: con un aprobado no hubo una cursada después, y al
+ * pasarlo la materia dejaba de estar aprobada. La base lo controla igual.
+ */
+export const puedeSerDeAntes = (f: { origen?: string | null; llamado?: number | null; nota: number | null } | null | undefined): boolean =>
+  f != null && f.origen === 'extracto' && f.llamado == null && f.nota != null && f.nota < 2;
 
 /**
  * Semestre en que la materia quedó firmada o aprobada (la agenda la sigue
@@ -319,7 +328,7 @@ export function semestreOpuesto(params: {
 export const TEXTO_SIN_OPUESTO: Record<MotivoSinOpuesto, string> = {
   llamados: 'Ya rendiste los 3 finales de esta materia: no te queda ninguno para el semestre opuesto.',
   aplazos: 'Con 3 aplazos tenés que volver a cursarla entera y perdés el semestre opuesto (Art. 62).',
-  sinUbicar: 'Tenés finales importados del extracto sin ubicar: indicá en Finales el semestre y el llamado de cada uno (o si son de una cursada anterior) para saber cuántos te quedan.',
+  sinUbicar: 'Tenés finales importados del extracto sin ubicar: indicá en "Final", dentro de la materia, el semestre y el llamado de cada uno (o si son de una cursada anterior) para saber cuántos te quedan.',
   aprobada: 'Ya aprobaste esta materia.',
   plan: 'Esta materia no se ofrece en semestre opuesto.',
 };
@@ -338,9 +347,9 @@ export function tituloResultado(f: { tipo?: string | null; nota: number | null }
   switch (f.tipo ?? 'final') {
     case 'pendiente': return 'Resultado pendiente';
     case 'ausente': return 'No rendí';
-    case 'regularizacion': return 'Regu · Regularización';
-    case 'recuperatorio': return 'Recu · Recuperación';
-    default: return f.nota != null && f.nota >= 2 ? `Aprobada · ${f.nota}` : `Aplazo · ${f.nota ?? 1}`;
+    case 'regularizacion': return 'Regu (Regularización)';
+    case 'recuperatorio': return 'Recu (Recuperación)';
+    default: return f.nota != null && f.nota >= 2 ? `Aprobada (nota ${f.nota})` : `Aplazo (nota ${f.nota ?? 1})`;
   }
 }
 

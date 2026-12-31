@@ -184,6 +184,10 @@ export function leerPorcentajeAsistencia(t: string): number | null | 'invalido' 
   return Number.isFinite(n) && n >= 0 && n <= 100 ? n : 'invalido';
 }
 
+/** A cuántas clases faltó, si las contó a mano. null con la casilla, un porcentaje o sin cargar: no se sabe. */
+export const faltasContadas = (a: AsistenciaFila | null | undefined): number | null =>
+  a && esAsistenciaContada(a) ? Math.max(0, a.clases_dictadas - a.clases_asistidas) : null;
+
 /** Asistencia contada a mano (clases dictadas y asistidas), no con la casilla ni como porcentaje. */
 export function esAsistenciaContada(a: AsistenciaFila | null | undefined): boolean {
   return origenDe(a) === 'contada';
@@ -281,4 +285,12 @@ export const idPredefinido = (orden: number) => `${PREFIJO}${orden}`;
  */
 export function estadoSinRespaldo<E extends { estado: EstadoMateria; promedioFirma?: number | null }>(e: E, aviso: string): E & { avisoFirmaSinRespaldo: string; estadoGuardado: EstadoMateria; promedioFirmaGuardado: number | null } {
   return { ...e, estado: 'cursando', promedioFirma: null, avisoFirmaSinRespaldo: aviso, estadoGuardado: 'firmada', promedioFirmaGuardado: e.promedioFirma ?? null };
+}
+
+/** Una línea para la fila "Asistencia" de la ficha. null si no se marcó ni se contó nada. */
+export function asistenciaEnUnaLinea(a: AsistenciaFila | null | undefined): string | null {
+  if (esAsistenciaCumplida(a)) return 'cumplida';
+  if (!a || a.clases_dictadas <= 0 || esAsistenciaSupuesta(a)) return null;
+  const p = porcentajeEscrito(a);
+  return p != null ? `${String(Math.round(p * 10) / 10).replace('.', ',')}\u00a0%` : `fuiste a ${a.clases_asistidas} de ${a.clases_dictadas}`;
 }

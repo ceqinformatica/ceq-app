@@ -45,6 +45,50 @@ export function validarPregunta(texto: string): string | null {
 /** La función contestó con su mensaje fijo de "no está en los textos" (MENSAJE_NO_ENCONTRADO en supabase/functions/preguntar-reglamento/validar.ts). */
 export const esNoEncontrado = (respuesta: string | null): boolean => /^No encontré eso en los reglamentos cargados\b/.test(respuesta ?? '');
 
+const NO_ENCONTRADO = 'No encontré eso en los reglamentos cargados. Consultalo en Secretaría Académica o escribile al CEQ.';
+const TEXTOS = '(?:reglamentos?|textos?|pasajes?|documentos?|guía|fuentes?)';
+/**
+ * La IA dice que no lo encontró: "No encontré información sobre…", "No hay información de… en los textos", "Los textos cargados no
+ * mencionan…", "No se encontró información…". Lo que el reglamento niega es una respuesta: "En el reglamento no hay justificativo", "El
+ * reglamento no indica un límite".
+ */
+const SIN_RESPUESTA = [
+  new RegExp(`^(?:lo siento,? |perdón,? )?no (?:encontré|encuentro|hallé|pude encontrar|logré encontrar) .*\\b${TEXTOS}\\b`, 'i'),
+  new RegExp(`^(?:lo siento,? |perdón,? )?no (?:hay|tengo|figura|aparece|existe) (?:ninguna? )?(?:información|datos|detalles|referencias?)\\b.*\\b${TEXTOS}\\b`, 'i'),
+  new RegExp(`^(?:lo siento,? |perdón,? )?(?:en|dentro de) (?:los?|las?|el) ${TEXTOS}(?: cargados?| oficiales?| disponibles?| del CEQ| de la facultad)*,? no (?:(?:encontré|encuentro|hallé|pude encontrar|logré encontrar) |(?:hay|tengo|figura|aparece|existe) (?:ninguna? )?(?:información|datos|detalles|referencias?)\\b)`, 'i'),
+  /^(?:lo siento,? |perdón,? )?no (?:encontré|encuentro|hallé|tengo|hay) (?:ninguna? )?(?:información|datos|detalles|referencias?) (?:sobre|de|del|acerca|al respecto)\b/i,
+  /^(?:lo siento,? |perdón,? )?no se (?:encontr(?:ó|aron)|hall(?:ó|aron)|encuentran?) (?:ninguna? )?(?:información|datos|detalles|referencias?)\b/i,
+  new RegExp(`^(?:lo siento,? |perdón,? )?no se menciona .*\\b${TEXTOS}\\b`, 'i'),
+  new RegExp(`^(?:los?|las?|el) ${TEXTOS}(?: cargados?| oficiales?| disponibles?| del CEQ| de la facultad)* no mencionan? `, 'i'),
+  /^(?:en )?los (?:textos|pasajes|documentos)(?: cargados| oficiales| disponibles)? no (?:mencionan|(?:contienen|traen|tienen|incluyen) (?:ninguna? )?(?:información|datos|detalles|referencias?)) /i,
+];
+const CIERRE_REPETIDO = /\s*Eso no figura en los textos cargados, confirmalo en Secretaría Académica\.?\s*$/i;
+/** Palabras que no dicen de qué se habla: están en cualquier respuesta. */
+const DE_CUALQUIERA = /^(?:sobre|para|como|cuando|cuant|donde|desde|hasta|tiene|puede|puedo|debe|hacer|haces|segun|menci|solo|reg?lam|texto|carga|infor|encon|docum|pasaj|figur|secre|acade|consu|confi|estud|carre|facul|parte|sucede|suced|pasa|tema|temas|dice|esta|este|esos|tambi|algun|otra|otro|pode|tene|todo|toda|cada|mism|nece|quier|quien|cual|caso|person)/;
+/** Lo mismo dicho de otra forma: se pregunta por una "materia" y el reglamento dice "asignatura". */
+const SINONIMOS: [string, RegExp][] = [
+  ['mater', /^(?:asign)/], ['exame', /^(?:final|evalu|prueb)/], ['titul', /^(?:diplo)/], ['nota', /^(?:notas|calif)/], ['docen', /^(?:profe|catedr)/],
+  ['revis', /^(?:recla|apela|impug)/], ['inasi', /^(?:falt|ausen|asist)/], ['repro', /^(?:aplaz|bocha|desap)/], ['aranc', /^(?:cuota|pago|pagar|tasas)/],
+  ['matri', /^(?:inscr|anota|anoto)/], ['homol', /^(?:conva|equiv)/], ['labor', /^(?:pract)/], ['fraud', /^(?:copia|copio|machet|plagi)/], ['dispo', /^(?:celul|telef)/],
+];
+const raiz = (p: string) => SINONIMOS.find(([, r]) => r.test(p))?.[0] ?? p.slice(0, 5);
+const raices = (t: string) => new Set((t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z]{4,}/g) ?? []).filter((p) => !DE_CUALQUIERA.test(p)).map(raiz));
+
+/**
+ * Si la IA arranca diciendo que no lo encontró y lo que sigue es de otra cosa, se dice eso una sola vez. Si lo que sigue habla de lo
+ * que se preguntó, la respuesta queda entera. Si el "no figura" ya está dicho en el medio, se saca el cierre que lo repite.
+ */
+export function limpiarRespuesta(respuesta: string, pregunta = ''): string {
+  const oraciones = respuesta.split(/(?<=[.!?](?:\s*\[[\d,;y ]+\]\.?)*)\s+(?=[\p{Lu}¿¡])|\n+/u).map((x) => x.trim()).filter(Boolean);
+  const dice = (o: string) => { const t = o.replace(/\s*\[[\d,;y ]+\]/g, ''); return SIN_RESPUESTA.some((r) => r.test(t)) && !/\b(?:pero|aunque|sin embargo|sí)\b/i.test(t); };
+  if (oraciones[0] && dice(oraciones[0])) {
+    const pedido = raices(`${pregunta} ${oraciones[0]}`);
+    const resto = raices(oraciones.slice(1).join(' ').replace(CIERRE_REPETIDO, ''));
+    if (![...resto].some((p) => pedido.has(p))) return NO_ENCONTRADO;
+  }
+  return CIERRE_REPETIDO.test(respuesta) && oraciones.slice(0, -1).some(dice) ? respuesta.replace(CIERRE_REPETIDO, '') : respuesta;
+}
+
 /** Lo que se le dice a quien preguntó cuando no hay respuesta. */
 export function mensajeSinRespuesta(estado: Exclude<RespuestaAsistente['estado'], 'ok'>, avisoDelPanel?: string | null): { titulo: string; texto: string } {
   switch (estado) {
@@ -95,7 +139,7 @@ export function validarAjustesAsistente(f: FormularioAjustesAsistente): { error:
 }
 
 /** Reconoce lo que devuelve la función aunque venga incompleto o de una versión vieja. */
-export function leerRespuesta(crudo: unknown): RespuestaAsistente | null {
+export function leerRespuesta(crudo: unknown, pregunta = ''): RespuestaAsistente | null {
   if (!crudo || typeof crudo !== 'object') return null;
   const c = crudo as Record<string, unknown>;
   const fuentes: FuenteAsistente[] = Array.isArray(c.fuentes)
@@ -107,8 +151,8 @@ export function leerRespuesta(crudo: unknown): RespuestaAsistente | null {
       })
     : [];
   if (c.estado === 'ok') {
-    const respuesta = typeof c.respuesta === 'string' && c.respuesta.trim() ? c.respuesta.trim() : null;
-    return { estado: 'ok', modo: respuesta && c.modo === 'ia' ? 'ia' : 'extractos', respuesta, fuentes };
+    const respuesta = typeof c.respuesta === 'string' && c.respuesta.trim() ? limpiarRespuesta(c.respuesta.trim(), pregunta) : null;
+    return { estado: 'ok', modo: respuesta && c.modo === 'ia' ? 'ia' : 'extractos', respuesta, fuentes: esNoEncontrado(respuesta) ? [] : fuentes };
   }
   if (c.estado === 'sin_resultados' || c.estado === 'desactivado' || c.estado === 'limite_usuario' || c.estado === 'limite_total') {
     return { estado: c.estado, fuentes: [] };

@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Interruptor } from '../../components/admin-catalogo';
@@ -10,12 +9,15 @@ import { textoError } from '../../lib/errores';
 import { fijarTextos } from '../../lib/textos-app';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 type Edicion = { tipo: 'texto'; id: IdTexto; valor: string } | { tipo: 'red'; indice: number | null; r: Red };
 
 /** Todo lo que el CEQ puede acomodar sin pedir una versión nueva: funciones visibles, títulos y redes. */
 export default function PersonalizarAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error: errorCarga, recargar } = usarDatos(async () => {
     const filas = await cargarTextosAdmin();
@@ -35,7 +37,7 @@ export default function PersonalizarAdmin() {
     setError(null);
     try {
       const valor = valorGuardable(nuevo);
-      await guardarTextoApp('ajustes', valor);
+      await guardarTextoApp(miCuenta, 'ajustes', valor);
       fijarAjustesApp(valor); // aunque falle la relectura, lo que se ve es lo guardado
       setEdicion(null);
       setConfirmarQuitar(false);
@@ -120,7 +122,7 @@ export default function PersonalizarAdmin() {
       <Mensaje texto={error && !edicion ? error : null} />
 
       <Seccion>Qué se muestra</Seccion>
-      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Apagar algo solo lo esconde en la pestaña "Más"; no borra nada y se vuelve a prender cuando quieras. Con las flechas elegís el orden de las cuatro filas de servicios.</Text>
+      <Text style={[s.filaDetalle, { marginBottom: espacio.s }]}>Apagar algo solo lo esconde en la app; no borra nada y se vuelve a prender cuando quieras. Con las flechas elegís el orden de las cuatro filas de servicios.</Text>
       <Tarjeta>
         {funcionesOrdenadas().map((id) => {
           const f = FUNCIONES.find((x) => x.id === id)!;

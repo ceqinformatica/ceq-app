@@ -1,7 +1,7 @@
-import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { colores, crearEstilos, espacio, fuentes } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { abrirPantalla } from './Transformacion';
 
 /**
  * "Política de privacidad - Términos y condiciones", al pie del acceso, como enlaces de
@@ -12,9 +12,9 @@ export function EnlacesLegales() {
   useTema();
   return (
     <View style={est.fila}>
-      <Enlace texto="Política de privacidad" onPress={() => router.push('/privacidad')} />
+      <Enlace texto="Política de privacidad" onPress={() => abrirPantalla('/privacidad')} />
       <Text style={est.separador} accessible={false} importantForAccessibility="no">-</Text>
-      <Enlace texto="Términos y condiciones" onPress={() => router.push('/terminos')} />
+      <Enlace texto="Términos y condiciones" onPress={() => abrirPantalla('/terminos')} />
     </View>
   );
 }

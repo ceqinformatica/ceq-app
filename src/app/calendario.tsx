@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as WebBrowser from 'expo-web-browser';
 import type { ComponentRef } from 'react';
@@ -17,11 +16,15 @@ import { FUENTE_CALENDARIO } from '../datos/calendario-fcq';
 import { usarDatos } from '../datos/usarDatos';
 import { CATEGORIAS_CALENDARIO, esFechaTentativa, filtrar, hoyPy, momento, NOMBRE_CATEGORIA, porMes, rango, type CategoriaCalendario, type EventoCalendario } from '../lib/calendario';
 import { espacio } from '../tema';
+import { useCuenta } from '../components/useCuenta';
+import { volverA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 /** Calendario académico oficial de la FCQ: inscripciones, finales, aranceles, feriados. */
 export default function Calendario() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(cargarCalendario, [], { cache: 'calendario' });
   const [categoria, setCategoria] = useState<CategoriaCalendario | null>(null);
@@ -30,8 +33,11 @@ export default function Calendario() {
   const refScroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const irAHoy = useRef(false);
   // Dónde empieza el mes de hoy en la lista, para el botón "Volver a hoy".
-  const yHoy = useRef<number | null>(null);
-  const volverAHoy = () => { if (yHoy.current != null) refScroll.current?.scrollTo({ y: Math.max(0, yHoy.current - espacio.m), animated: true }); };
+  const mesDeHoy = useRef<ComponentRef<typeof View>>(null);
+  const volverAHoy = () => {
+    const interno = refScroll.current?.getInnerViewRef();
+    if (interno) mesDeHoy.current?.measureLayout(interno as never, (_x, y) => refScroll.current?.scrollTo({ y: Math.max(0, y - espacio.m), animated: true }), () => {});
+  };
   const hoy = hoyPy();
 
   const categorias = useMemo(() => CATEGORIAS_CALENDARIO.filter((c) => datos?.some((e) => e.categoria === c)), [datos]);
@@ -71,7 +77,7 @@ export default function Calendario() {
     try {
       const fecha = fechaRecordatorio(o.dia).toISOString();
       if (!(await existeRecordatorio(o.titulo, fecha))) {
-        await crearEvento(sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
+        await crearEvento(miCuenta, sesion.user.id, { titulo: o.titulo, tipo: 'recordatorio', fecha, materia_id: null, aviso_minutos: AVISO_RECORDATORIO });
         // Recién al activar un recordatorio se pide el permiso de notificaciones (B5).
         const permiso = recordatoriosActivos ? await pedirPermisoAlActivar().catch(() => 'error' as const) : null;
         setResultado({ tipo: 'exito', texto: textoGuardado(fecha, recordatoriosActivos, undefined, celularBloquea || permiso === 'sin_permiso') });
@@ -100,6 +106,7 @@ export default function Calendario() {
         </ScrollView>
       )}
 
+      <Cambia clave={categoria}>
       {cargando && !datos ? (
         <Cargando />
       ) : !datos?.length ? (
@@ -131,8 +138,8 @@ export default function Calendario() {
             meses.map((m) => (
               <View
                 key={`${categoria ?? 'todo'}|${m.clave}`}
-                onLayout={m.clave === mesDestino ? (ev) => {
-                  yHoy.current = ev.nativeEvent.layout.y;
+                ref={m.clave === mesDestino ? mesDeHoy : undefined}
+                onLayout={m.clave === mesDestino ? () => {
                   if (!irAHoy.current) return;
                   irAHoy.current = false;
                   volverAHoy();
@@ -148,6 +155,7 @@ export default function Calendario() {
           {verPasadas && <Boton texto="Ocultar lo que ya pasó" variante="fantasma" icono="eye-off-outline" onPress={() => setVerPasadas(false)} />}
         </>
       )}
+      </Cambia>
 
       <Mensaje
         tipo="info"

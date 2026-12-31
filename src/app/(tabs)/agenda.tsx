@@ -3,32 +3,41 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ZONA_HORIZONTAL } from '../../lib/deslizar-pestanas';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
 import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../../components/aviso-permiso';
 import { pedirPermisoAlActivar, type EstadoRegistro } from '../../lib/notificaciones';
 import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
 import { textoFecha, textoHora } from '../../components/fecha/formato';
-import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useDisposicion } from '../../components/disposicion';
-import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
+import { FilaClase } from '../../components/fila-clase';
+import { CabeceraMarca, Boton, BotonIcono, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Insignia, LugarFlotante, Mensaje, Pantalla, s, Seccion, Segmentado, Tarjeta } from '../../components/ui';
+import { vibrar } from '../../components/movimiento';
 import { useSesion } from '../../context/SesionProvider';
 import {
-  actualizarClase, actualizarEvento, borrarClase, borrarEvento, cargarAgenda, crearClases, crearEvento, cuentaRegresiva, DIAS, DIAS_CORTOS, diaSemanaHoy, diasHasta, hora, HORA_SIN_ESPECIFICAR, horaDe, sinHora,
+  actualizarClase, actualizarEvento, borrarClase, borrarEvento, cargarAgenda, crearClases, crearEvento, cuentaRegresiva, DIAS, DIAS_CORTOS, diaSemanaHoy, diasHasta, hora, HORA_SIN_ESPECIFICAR, horaDe, marcarEntregada, sinHora,
   partesFecha, type Agenda as DatosAgenda, type MateriaAgenda,
 } from '../../datos/agenda';
 import { guardarEstadosEnBloque } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
+import { useHoy } from '../../datos/useHoy';
+import { fechasVigentes } from '../../lib/dia-actual';
+import { renglonesDelTitulo } from '../../lib/elegir-finales';
+import { entregadasVisibles, estaEntregada, sePuedeDeshacer, sePuedeEntregar, sigueComoEntrega, textoEntregado } from '../../lib/entregas';
 import { abreviar, AVISO_FECHA_POR_DEFECTO, bloquesDelDia, choquesCon, horaParaBase, minutos, OPCIONES_AVISO, OPCIONES_AVISO_FECHA, rangoSemana, textoAviso, textoAvisoDeFecha, textoAvisoFecha, textoMinutos } from '../../lib/horario';
 import type { EstadoMateriaDb, EventoDb, HorarioDb, TipoEvento } from '../../lib/tipos-db';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { conLimite } from '../../lib/reintento';
 import { cargarCalendario } from '../../datos/calendario';
 import { diaLibre, hoyPy, isoDeFecha, textoDiaLibre, textoSemanaLibre } from '../../lib/calendario';
 import { detalleFinSemestre, isoDesdeTexto, semestreTerminado, textoDesdeIso } from '../../lib/fin-semestre';
 import { infoTipoClase, nombreConTipo, TIPOS_CLASE, type TipoClase } from '../../lib/tipo-clase';
+import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla } from '../../components/Transformacion';
+import { Cambia, Despliega, Filas } from '../../components/cambio';
 
 /** Tonos para distinguir materias en el horario: celestes y grises del CEQ (sin verdes ni naranjas). */
 // Con texto blanco chico encima: todos llegan a 4,5:1 (UX-4: #2A8FCC → #1E7CB6 y #4F7FA0 → #457393).
@@ -42,13 +51,15 @@ const TIPOS: { valor: TipoEvento; texto: string; icono: 'school' | 'document-tex
 ];
 
 export default function Agenda() {
+  const miCuenta = useCuenta();
   useTema();
   const { perfil, sesion } = useSesion();
-  const { datos, setDatos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarAgenda(perfil?.plan_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.fin_clases], { cache: `agenda:${perfil?.plan_id}` });
+  // Si cambia el día con la Agenda abierta, se recarga y pasa a mostrar el de hoy.
+  const hoyIso = useHoy();
+  const { datos, setDatos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarAgenda(perfil?.plan_id, perfil?.fin_clases), [perfil?.plan_id, perfil?.fin_clases, hoyIso], { cache: `agenda:${perfil?.plan_id}` });
   // Feriados y asuetos del calendario académico. Es un extra: si no carga, la agenda se ve igual que siempre.
   const { datos: calendario } = usarDatos(cargarCalendario, [], { cache: 'calendario' });
   const [vista, setVista] = useState<'horario' | 'fechas'>('horario');
-  const huecoBarra = useHuecoBarraPestanas();
   const [dia, setDia] = useState(diaSemanaHoy());
   // El domingo solo se muestra si hay alguna clase ese día; si no, la vista diaria arranca el lunes.
   const hayDomingo = !!datos?.horario.some((h) => h.dia_semana === 7);
@@ -62,7 +73,15 @@ export default function Agenda() {
   const [editandoEvento, setEditandoEvento] = useState<EventoDb | null>(null);
   const [compartiendo, setCompartiendo] = useState(false);
   const [editandoFin, setEditandoFin] = useState(false);
-  const { nueva } = useLocalSearchParams<{ nueva?: string }>();
+  const { nueva, fin } = useLocalSearchParams<{ nueva?: string; fin?: string }>();
+
+  // Cambió el día: se muestra el de hoy, salvo que esté cargando una clase (el formulario se reiniciaría).
+  const diaVisto = useRef(hoyIso);
+  useEffect(() => {
+    if (diaVisto.current === hoyIso || nuevaClase || editando) return;
+    diaVisto.current = hoyIso;
+    setDia(diaSemanaHoy());
+  }, [hoyIso, nuevaClase, editando]);
 
   // Desde Inicio: "Agregar fecha" abre directo el formulario.
   useEffect(() => {
@@ -72,6 +91,14 @@ export default function Agenda() {
       router.setParams({ nueva: undefined });
     }
   }, [nueva]);
+  // Desde Inicio, "Todavía no" terminaron las clases: abre "Fin del semestre" para elegir la fecha.
+  useEffect(() => {
+    if (fin === 'elegir') {
+      setVista('horario');
+      setEditandoFin(true);
+      router.setParams({ fin: undefined });
+    }
+  }, [fin]);
   const [claseElegida, setClaseElegida] = useState<HorarioDb | null>(null);
   const [eventoElegido, setEventoElegido] = useState<EventoDb | null>(null);
   // Desde Inicio: tocar una clase de "Hoy" o una de "Próximas fechas" abre su detalle acá.
@@ -81,7 +108,7 @@ export default function Agenda() {
   const pedidoRecargado = useRef<string | null>(null);
   useEffect(() => {
     if (!datos || (!eventoPedido && !clasePedida)) return;
-    const e = eventoPedido ? datos.eventos.find((x) => x.id === eventoPedido) : undefined;
+    const e = eventoPedido ? [...datos.eventos, ...(datos.entregadas ?? [])].find((x) => x.id === eventoPedido) : undefined;
     const h = clasePedida ? datos.horario.find((x) => x.id === clasePedida) : undefined;
     if (eventoPedido) {
       setVista('fechas');
@@ -133,6 +160,34 @@ export default function Agenda() {
   );
   const nombreClase = (h: HorarioDb) => h.titulo || (h.materia_id && datos?.nombres.get(h.materia_id)) || 'Clase';
 
+  // "Ya lo entregué" y Deshacer: pasa de una lista a la otra recién cuando la base lo guardó.
+  const [marcando, setMarcando] = useState<string | null>(null);
+  const [errorEntrega, setErrorEntrega] = useState<{ id: string; texto: string } | null>(null);
+  const ocupadoEntrega = useRef(false);
+  const entregar = async (e: EventoDb, hecha: boolean) => {
+    if (ocupadoEntrega.current) return;
+    ocupadoEntrega.current = true;
+    setMarcando(e.id);
+    setErrorEntrega(null);
+    try {
+      await conLimite(marcarEntregada(miCuenta, e.id, hecha), 20000);
+      if (hecha) vibrar('exito');
+      const cambiada: EventoDb = { ...e, entregado_el: hecha ? new Date().toISOString() : null };
+      setDatos((d) => (d ? {
+        ...d,
+        eventos: hecha ? d.eventos.filter((x) => x.id !== e.id) : [...d.eventos.filter((x) => x.id !== e.id), cambiada].sort((a, b) => a.fecha.localeCompare(b.fecha)),
+        entregadas: hecha ? [cambiada, ...(d.entregadas ?? []).filter((x) => x.id !== e.id)] : (d.entregadas ?? []).filter((x) => x.id !== e.id),
+      } : d));
+      recargar(); // deja al día también el widget
+    } finally {
+      ocupadoEntrega.current = false;
+      setMarcando(null);
+    }
+  };
+  const entregarDesdeLista = (e: EventoDb, hecha: boolean) => {
+    entregar(e, hecha).catch((err) => setErrorEntrega({ id: e.id, texto: textoError(err, 'No se pudo guardar.') }));
+  };
+
   // En Semana, al bajar hasta las clases de la noche, los días quedan fijos arriba de la grilla.
   const conGrilla = vista === 'horario' && modoHorario === 'semana' && (datos?.horario.length ?? 0) > 0;
   const refGrillaSemana = useRef<ComponentRef<typeof View>>(null);
@@ -173,7 +228,7 @@ export default function Agenda() {
             ) : null}
           </View>
         ) : undefined}
-        cabecera={<CabeceraMarca titulo={textoApp('agenda.titulo')} sub={vista === 'horario' ? 'Tu semana de clases' : 'Tus exámenes, entregas y recordatorios'} compacta derecha={<BotonIcono icono="calendar-outline" etiqueta="Calendario de la facultad" plano onPress={() => router.push('/calendario')} />} sinConexion={sinConexion && datos ? error : null} />}
+        cabecera={<CabeceraMarca titulo={textoApp('agenda.titulo')} sub={vista === 'horario' ? 'Tu semana de clases' : 'Tus exámenes, entregas y recordatorios'} compacta derecha={<BotonIcono icono="calendar-outline" etiqueta="Calendario de la facultad" plano onPress={() => abrirPantalla('/calendario')} />} sinConexion={sinConexion && datos ? error : null} />}
         refrescando={refrescando}
         onRefrescar={recargar}
       >
@@ -187,13 +242,14 @@ export default function Agenda() {
           <Segmentado opciones={[{ valor: 'horario', texto: 'Horario' }, { valor: 'fechas', texto: 'Fechas' }]} valor={vista} onCambio={setVista} />
         </View>
 
+        <Cambia clave={vista}>
         {cargando && !datos ? (
           <Cargando />
         ) : error && !datos ? (
           <>
             <EstadoVacio icono="cloud-offline-outline" titulo="No pudimos cargar tu agenda" texto={error} accion={{ texto: 'Reintentar', onPress: recargar, cargando: refrescando }} />
             {/* Sin agenda igual se puede abrir el PDF del horario de la facultad (NC-5). */}
-            {vista === 'horario' && <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={null} onCargadas={recargar} />}
+            {vista === 'horario' && <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={null} recordatoriosApagados={perfil?.notif_recordatorios === false} onPermiso={alPedirPermiso} onCargadas={recargar} />}
           </>
         ) : vista === 'horario' ? (
           <>
@@ -206,16 +262,17 @@ export default function Agenda() {
                 </View>
               ) : null}
             </View>
-            {/* Clases de una carrera o plan anterior: se ven con su carrera, pero no cuentan en Inicio, el widget ni los choques (A3). */}
+            {/* Clases de una carrera o plan que no está en tu lista (la dejaste): se ven con su carrera, pero no cuentan en Inicio, el widget ni los choques (A3). */}
             {datos?.horarioDelPlan && datos.horario.length > datos.horarioDelPlan.length ? (
-              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de otra carrera o plan: no cuentan en Inicio, el widget ni los choques, y no te avisamos antes de cada una. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} para quitarla o hacer que cuente como tuya.`} />
+              <Mensaje tipo="info" forma="linea" texto={`${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Una clase es' : `${datos.horario.length - datos.horarioDelPlan.length} clases son`} de una carrera o plan que no está en tu lista: no cuentan en Inicio, el widget ni los choques, y no te avisamos antes de cada una. ${datos.horario.length - datos.horarioDelPlan.length === 1 ? 'Tocala' : 'Tocá cada una'} para quitarla o hacer que cuente como tuya.`} />
             ) : null}
             {/* Sin clases: el atajo del horario oficial va primero (cargar todas de una), antes que + Clase. */}
             {datos && datos.horario.length === 0 ? (
               <View style={{ marginTop: -espacio.m, marginBottom: espacio.m }}>
-                <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} onCargadas={recargar} onPublicado={setHayOficial} />
+                <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} recordatoriosApagados={perfil?.notif_recordatorios === false} onPermiso={alPedirPermiso} onCargadas={recargar} onPublicado={setHayOficial} />
               </View>
             ) : null}
+            <Cambia clave={`${modoHorario}`}>
             {modoHorario === 'semana' ? (
               datos && datos.horario.length > 0 ? (
                 <>
@@ -255,6 +312,7 @@ export default function Agenda() {
               })}
             </View>
 
+            <Cambia clave={dia}>
             <Text style={[s.seccion, { marginTop: 0 }]}>{DIAS[dia - 1]}</Text>
             {libre ? <View style={{ marginBottom: espacio.m }}><Mensaje tipo="info" texto={`${textoDiaLibre(libre)}. No hay clases este día.`} /></View> : null}
             {clasesDelDia.length === 0 ? (
@@ -262,40 +320,26 @@ export default function Agenda() {
                 <EstadoVacio icono="cafe-outline" titulo="Día libre" texto="No tenés clases cargadas este día." />
               </Tarjeta>
             ) : (
-              clasesDelDia.map((h) => {
-                const tono = tonoDe(h.materia_id ?? h.titulo ?? '');
-                const tipo = infoTipoClase(h.tipo_clase);
-                return (
-                  <Pressable key={h.id} onPress={() => setClaseElegida(h)} accessibilityRole="button" accessibilityLabel={`${libre ? 'Este día no hay: ' : ''}${nombreConTipo(nombreClase(h), h.tipo_clase)}, de ${hora(h.hora_inicio)} a ${hora(h.hora_fin)}${h.aula ? `, ${h.aula}` : ''}`} style={({ pressed }) => [est.clase, libre && { opacity: OPACIDAD_LIBRE }, pressed && { opacity: 0.85 }]}>
-                    <View style={est.claseHora}>
-                      <Text style={est.horaInicio}>{hora(h.hora_inicio)}</Text>
-                      <Text style={est.horaFin}>{hora(h.hora_fin)}</Text>
-                    </View>
-                    <View style={[est.claseCuerpo, { borderLeftColor: tono }]}>
-                      <Text style={est.claseNombre} numberOfLines={2}>{nombreClase(h)}</Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: espacio.m, rowGap: 4, marginTop: 4 }}>
-                        {tipo ? <Insignia texto={tipo.texto} icono={tipo.icono} /> : null}
-                        {h.aula ? (
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 }}>
-                            <Ionicons name="location-outline" size={13} color={colores.textoSuave} />
-                            <Text style={s.filaDetalle} numberOfLines={1}>{h.aula}</Text>
-                          </View>
-                        ) : null}
-                        {h.aviso_minutos != null ? (
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <Ionicons name="notifications-outline" size={13} color={colores.textoSuave} />
-                            <Text style={s.filaDetalle}>{textoAviso(h.aviso_minutos)}</Text>
-                          </View>
-                        ) : null}
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })
+              <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
+                <Filas key={dia}>{clasesDelDia.map((h, i) => (
+                  <FilaClase
+                    key={h.id}
+                    nombre={nombreClase(h)}
+                    clase={h}
+                    aviso={h.aviso_minutos != null ? textoAviso(h.aviso_minutos) : null}
+                    antes={libre ? 'Este día no hay: ' : ''}
+                    opacidad={libre ? OPACIDAD_LIBRE : 1}
+                    ultima={i === clasesDelDia.length - 1}
+                    onPress={() => setClaseElegida(h)}
+                  />
+                ))}</Filas>
+              </Tarjeta>
             )}
+            </Cambia>
             </>
             )}
-            {datos && datos.horario.length > 0 ? <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} onCargadas={recargar} /> : null}
+            </Cambia>
+            {datos && datos.horario.length > 0 ? <HorarioOficial carreraId={perfil?.carrera_id} planId={perfil?.plan_id} datos={datos} recordatoriosApagados={perfil?.notif_recordatorios === false} onPermiso={alPedirPermiso} onCargadas={recargar} /> : null}
             <Tarjeta estilo={{ marginTop: espacio.m }}>
               <Fila
                 icono="flag-outline"
@@ -308,37 +352,39 @@ export default function Agenda() {
           </>
         ) : (
           <>
-            <ListaEventos datos={datos!} onElegir={setEventoElegido} />
+            <ListaEventos datos={datos!} onElegir={setEventoElegido} onEntregar={entregarDesdeLista} marcando={marcando} error={errorEntrega} />
             <Tarjeta estilo={{ marginTop: espacio.m, paddingVertical: espacio.xs }}>
               <Fila
                 icono="school-outline"
                 titulo="Fechas de finales"
                 detalle="El horario de finales de tu carrera que publica el CEQ. Agregalos a tu agenda con un toque."
-                onPress={() => router.push('/finales-fechas')}
+                onPress={() => abrirPantalla('/finales-fechas')}
               />
               <Fila
                 icono="calendar-outline"
                 titulo="Calendario académico de la FCQ"
                 detalle="Inscripciones, finales, vencimientos de aranceles y feriados."
-                onPress={() => router.push('/calendario')}
+                onPress={() => abrirPantalla('/calendario')}
                 ultima
               />
             </Tarjeta>
           </>
         )}
+        </Cambia>
         <View style={{ height: 64 }} />
       </Pantalla>
 
-      <Pressable
-        onPress={() => (vista === 'horario' ? setNuevaClase(true) : setNuevoEvento(true))}
-        accessibilityRole="button"
-        accessibilityLabel={vista === 'horario' ? 'Agregar clase' : 'Agregar fecha'}
-        // Por encima de la cápsula de pestañas.
-        style={({ pressed }) => [s.flotante, huecoBarra > 0 && { bottom: huecoBarra }, pressed && { backgroundColor: fondos.marinoProfundo }]}
-      >
-        <Ionicons name="add" size={22} color={colores.blanco} />
-        <Text style={s.flotanteTexto}>{vista === 'horario' ? 'Clase' : 'Fecha'}</Text>
-      </Pressable>
+      <LugarFlotante>
+        <Pressable
+          onPress={() => (vista === 'horario' ? setNuevaClase(true) : setNuevoEvento(true))}
+          accessibilityRole="button"
+          accessibilityLabel={vista === 'horario' ? 'Agregar clase' : 'Agregar fecha'}
+          style={({ pressed }) => [s.flotante, pressed && { backgroundColor: fondos.marinoProfundo }]}
+        >
+          <Ionicons name="add" size={22} color={colores.blanco} />
+          <Text style={s.flotanteTexto}>{vista === 'horario' ? 'Clase' : 'Fecha'}</Text>
+        </Pressable>
+      </LugarFlotante>
 
       <FormClase
         visible={nuevaClase || editando != null}
@@ -375,7 +421,7 @@ export default function Agenda() {
               ['calendar-outline', DIAS[claseElegida.dia_semana - 1]],
               ['time-outline', `${hora(claseElegida.hora_inicio)} a ${hora(claseElegida.hora_fin)}`],
               ...(claseElegida.aula ? [['location-outline', claseElegida.aula] as [string, string]] : []),
-              ['notifications-outline', claseElegida.aviso_minutos == null ? 'Sin aviso antes de la clase' : esDeOtroPlan(claseElegida) ? 'Sin aviso: es de otra carrera o plan' : `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}`],
+              ['notifications-outline', claseElegida.aviso_minutos == null ? 'Sin aviso antes de la clase' : esDeOtroPlan(claseElegida) ? 'Sin aviso: es de una carrera o plan que no está en tu lista' : `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}`],
             ]}
             accion={{ texto: 'Editar clase', icono: 'create-outline', onPress: () => {
               const c = claseElegida;
@@ -383,15 +429,15 @@ export default function Agenda() {
               // Abrir la otra hoja cuando esta ya se cerró (en iOS dos Modal juntos fallan).
               setTimeout(() => setEditando(c), 350);
             } }}
-            nota={esDeOtroPlan(claseElegida) ? 'Es de otra carrera o plan: no cuenta en Inicio, el widget ni los choques, y no te avisamos antes de la clase. Si la seguís cursando, hacé que cuente como tuya; si no, quitala.' : undefined}
+            nota={esDeOtroPlan(claseElegida) ? 'Es de una carrera o plan que no está en tu lista: no cuenta en Inicio, el widget ni los choques, y no te avisamos antes de la clase. Si la seguís cursando, hacé que cuente como tuya; si no, quitala.' : undefined}
             otraAccion={esDeOtroPlan(claseElegida) ? { texto: 'Que cuente como mía', onPress: async () => {
               const c = claseElegida;
               // Queda con su nombre como título propio: ya no depende de la materia de otro plan.
-              await actualizarClase(c.id, { materia_id: null, titulo: nombreClase(c), dia_semana: c.dia_semana, hora_inicio: c.hora_inicio, hora_fin: c.hora_fin, aula: c.aula, tipo_clase: c.tipo_clase, aviso_minutos: c.aviso_minutos });
+              await actualizarClase(miCuenta, c.id, { materia_id: null, titulo: nombreClase(c), dia_semana: c.dia_semana, hora_inicio: c.hora_inicio, hora_fin: c.hora_fin, aula: c.aula, tipo_clase: c.tipo_clase, aviso_minutos: c.aviso_minutos });
               setClaseElegida(null);
               recargar();
             } } : undefined}
-            onBorrar={async () => { await borrarClase(claseElegida.id); setClaseElegida(null); recargar(); }}
+            onBorrar={async () => { await borrarClase(miCuenta, claseElegida.id); setClaseElegida(null); recargar(); }}
             textoBorrar="Quitar del horario"
           />
         )}
@@ -401,18 +447,21 @@ export default function Agenda() {
           <Detalle
             key={eventoElegido.id}
             filas={[
-              ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()}${horaDe(eventoElegido.fecha) ? ` · ${horaDe(eventoElegido.fecha)}` : ''}`],
+              ['calendar-outline', `${partesFecha(eventoElegido.fecha).dia} ${partesFecha(eventoElegido.fecha).mes.toLowerCase()}${horaDe(eventoElegido.fecha) ? `, ${horaDe(eventoElegido.fecha)}` : ''}`],
               ...(eventoElegido.materia_id && datos?.nombres.get(eventoElegido.materia_id) ? [['book-outline', datos.nombres.get(eventoElegido.materia_id)!] as [string, string]] : []),
-              ['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)],
-              ['notifications-outline', textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, perfil?.notif_recordatorios ?? true)],
+              ...(estaEntregada(eventoElegido) ? [] : [['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)] as [string, string]]),
+              estaEntregada(eventoElegido)
+                ? ['checkmark-circle-outline', textoEntregado(eventoElegido.entregado_el!)]
+                : ['notifications-outline', textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, perfil?.notif_recordatorios ?? true)],
             ]}
+            otraAccion={sePuedeEntregar(eventoElegido) ? { texto: 'Ya lo entregué', onPress: async () => { await entregar(eventoElegido, true); setEventoElegido(null); } } : undefined}
             accion={{ texto: 'Editar fecha', icono: 'create-outline', onPress: () => {
               const ev = eventoElegido;
               setEventoElegido(null);
               // Abrir la otra hoja cuando esta ya se cerró (en iOS dos Modal juntos fallan).
               setTimeout(() => setEditandoEvento(ev), 350);
             } }}
-            onBorrar={async () => { await borrarEvento(eventoElegido.id); setEventoElegido(null); recargar(); }}
+            onBorrar={async () => { await borrarEvento(miCuenta, eventoElegido.id); setEventoElegido(null); recargar(); }}
             textoBorrar="Eliminar fecha"
           />
         )}
@@ -421,40 +470,89 @@ export default function Agenda() {
   );
 }
 
-function ListaEventos({ datos, onElegir }: { datos: DatosAgenda; onElegir: (e: EventoDb) => void }) {
-  if (datos.eventos.length === 0) {
-    return (
-      <Tarjeta>
-        <EstadoVacio icono="calendar-clear-outline" titulo="Sin fechas próximas" texto="Agregá tus parciales y entregas para tenerlos a mano y recibir recordatorios." />
-      </Tarjeta>
-    );
-  }
+function ListaEventos({ datos, onElegir, onEntregar, marcando, error }: {
+  datos: DatosAgenda; onElegir: (e: EventoDb) => void;
+  /** Marca una entrega como hecha o la deja pendiente de nuevo. */
+  onEntregar: (e: EventoDb, hecha: boolean) => void;
+  /** Id de la que se está guardando. */
+  marcando: string | null;
+  /** Si no se pudo guardar, se dice debajo de esa entrega. */
+  error: { id: string; texto: string } | null;
+}) {
+  // Con lo guardado de otro día, lo que ya pasó no se muestra.
+  const eventos = fechasVigentes(datos.eventos);
+  const entregadas = entregadasVisibles(datos.entregadas ?? []);
+  // Con letra grande, Deshacer va debajo: al lado no deja lugar para el nombre.
+  const letraGrande = useWindowDimensions().fontScale > 1.25;
   return (
     <>
-      {datos.eventos.map((e) => {
+      {eventos.length === 0 ? (
+        <Tarjeta>
+          <EstadoVacio icono="calendar-clear-outline" titulo="Sin fechas próximas" texto="Agregá tus parciales y entregas para tenerlos a mano y recibir recordatorios." />
+        </Tarjeta>
+      ) : <Filas>{eventos.map((e) => {
         const { dia, mes } = partesFecha(e.fecha);
         const tipo = TIPOS.find((t) => t.valor === e.tipo)!;
         const dias = diasHasta(e.fecha);
         const urgente = dias <= 3;
         return (
-          <Pressable key={e.id} onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}, ${cuentaRegresiva(e.fecha)}`} style={({ pressed }) => [est.evento, pressed && { opacity: 0.85 }]}>
-            <View style={[est.fecha, urgente && { backgroundColor: fondos.marino }]}>
-              <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
-              <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
-            </View>
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text style={s.filaTitulo} numberOfLines={2}>{e.titulo}</Text>
-              <Text style={s.filaDetalle} numberOfLines={1}>
-                {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(' · ')}
-              </Text>
-              <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
-                <Insignia texto={tipo.texto} icono={tipo.icono} />
-                <Insignia texto={cuentaRegresiva(e.fecha)} color={urgente ? colores.amarillo : colores.textoSuave} fondo={urgente ? fondos.amarilloFondo : fondos.grisFondo} />
+          // El botón va fuera de la parte que abre el detalle: adentro, el lector de pantalla no lo encuentra.
+          <View key={e.id} style={est.evento}>
+            <Pressable onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}, ${cuentaRegresiva(e.fecha)}`} style={({ pressed }) => [est.eventoFila, pressed && { opacity: 0.85 }]}>
+              <View style={[est.fecha, urgente && { backgroundColor: fondos.marino }]}>
+                <Text style={[est.fechaDia, urgente && { color: colores.blanco }]}>{dia}</Text>
+                <Text style={[est.fechaMes, urgente && { color: colores.blanco }]}>{mes}</Text>
               </View>
-            </View>
-          </Pressable>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={s.filaTitulo} numberOfLines={renglonesDelTitulo(e.titulo)}>{e.titulo}</Text>
+                <Text style={s.filaDetalle} numberOfLines={1}>
+                  {[e.materia_id ? datos.nombres.get(e.materia_id) : null, horaDe(e.fecha)].filter(Boolean).join(', ')}
+                </Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                  <Insignia texto={tipo.texto} icono={tipo.icono} />
+                  <Insignia texto={cuentaRegresiva(e.fecha)} color={urgente ? colores.amarillo : colores.textoSuave} fondo={urgente ? fondos.amarilloFondo : fondos.grisFondo} />
+                </View>
+              </View>
+            </Pressable>
+            {sePuedeEntregar(e) ? (
+              <Boton
+                texto="Ya lo entregué"
+                etiquetaLector={`Ya lo entregué: ${e.titulo}`}
+                icono="checkmark-circle-outline"
+                variante="secundario"
+                compacto
+                cargando={marcando === e.id}
+                deshabilitado={marcando != null}
+                onPress={() => onEntregar(e, true)}
+                estilo={{ marginTop: espacio.m }}
+              />
+            ) : null}
+            {error?.id === e.id ? <Mensaje texto={error.texto} /> : null}
+          </View>
         );
-      })}
+      })}</Filas>}
+      <Despliega abierto={entregadas.length > 0} alMontar>{entregadas.length > 0 ? (
+        <>
+          <Seccion icono="checkmark-done-outline">Entregadas</Seccion>
+          <Filas>{entregadas.map((e) => (
+            <View key={e.id} style={est.evento}>
+              <View style={!letraGrande && est.entregada}>
+                <Pressable onPress={() => onElegir(e)} accessibilityRole="button" accessibilityLabel={`${e.titulo}. ${textoEntregado(e.entregado_el!)}`} style={({ pressed }) => [est.eventoFila, !letraGrande && { flex: 1 }, pressed && { opacity: 0.85 }]}>
+                  <Ionicons name="checkmark-circle" size={30} color={colores.marino} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={[s.filaTitulo, { color: colores.textoSuave }]} numberOfLines={2}>{e.titulo}</Text>
+                    <Text style={s.filaDetalle}>{textoEntregado(e.entregado_el!)}</Text>
+                  </View>
+                </Pressable>
+                {sePuedeDeshacer(e) ? (
+                  <Boton texto="Deshacer" etiquetaLector={`Deshacer: ${e.titulo} queda pendiente`} variante="fantasma" compacto cargando={marcando === e.id} deshabilitado={marcando != null} onPress={() => onEntregar(e, false)} estilo={{ paddingHorizontal: espacio.s }} />
+                ) : null}
+              </View>
+              {error?.id === e.id ? <Mensaje texto={error.texto} /> : null}
+            </View>
+          ))}</Filas>
+        </>
+      ) : null}</Despliega>
     </>
   );
 }
@@ -549,6 +647,7 @@ function SelectorMateria({ materias, valor, onCambio, onOtra }: {
 function ElegirCursando({ datos, primeraVez, onListo, onSaltar }: {
   datos: DatosAgenda; primeraVez: boolean; onListo: (ids: string[]) => void; onSaltar: () => void;
 }) {
+  const miCuenta = useCuenta();
   const candidatas = useMemo(() => datos.materias.filter((m) => !datos.estados.has(m.id)), [datos]);
   const niveles = useMemo(() => {
     const n = [...new Set(candidatas.filter((m) => !m.optativa).map((m) => m.semestre))].sort((a, b) => a - b);
@@ -582,7 +681,7 @@ function ElegirCursando({ datos, primeraVez, onListo, onSaltar }: {
     try {
       const ids = candidatas.filter((m) => elegidas.has(m.id)).map((m) => m.id);
       // soloNuevas: si alguna ya tenía estado (por ejemplo, aprobada desde otro equipo), no se pisa.
-      await guardarEstadosEnBloque(ids.map((materiaId) => ({ materiaId, estado: 'cursando', notaFinal: null })), { soloNuevas: true });
+      await guardarEstadosEnBloque(miCuenta, ids.map((materiaId) => ({ materiaId, estado: 'cursando', notaFinal: null })), { soloNuevas: true });
       onListo(ids);
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -652,6 +751,7 @@ const listaDias = (dias: number[]) => {
 function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, onPermiso, onCursando, onCerrar, onListo }: PropsForm & {
   clase: HorarioDb | null; diaInicial: number | null; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void;
 }) {
+  const miCuenta = useCuenta();
   const celularBloquea = useNotificacionesBloqueadas();
   // Las que cursás, y también las que ya firmaste en este
   // semestre o que siguen en tu horario: el semestre puede no haber terminado.
@@ -715,8 +815,8 @@ function FormClase({ visible, clase, diaInicial, datos, recordatoriosApagados, o
     setError(null);
     try {
       const base = { materia_id: materia, titulo: materia ? null : titulo.trim(), hora_inicio: hi!, hora_fin: hf!, aula: aula.trim() || null, tipo_clase: tipo, aviso_minutos: aviso };
-      if (clase) await actualizarClase(clase.id, { ...base, dia_semana: dias[0] });
-      else await crearClases(dias.map((d) => ({ ...base, dia_semana: d })));
+      if (clase) await actualizarClase(miCuenta, clase.id, { ...base, dia_semana: dias[0] });
+      else await crearClases(miCuenta, dias.map((d) => ({ ...base, dia_semana: d })));
       onListo();
       // Recién al activar un aviso se pide el permiso de notificaciones (B5).
       if (aviso != null && !recordatoriosApagados) pedirPermisoAlActivar().then(onPermiso, () => onPermiso('error'));
@@ -952,6 +1052,7 @@ function FormFinSemestre({ visible, onCerrar }: { visible: boolean; onCerrar: ()
 }
 
 function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onPermiso, onCursando, onCerrar, onListo }: PropsForm & { uid: string; evento?: EventoDb | null; recordatoriosApagados: boolean; onPermiso: (r: EstadoRegistro) => void }) {
+  const miCuenta = useCuenta();
   const [titulo, setTitulo] = useState('');
   const [tipo, setTipo] = useState<TipoEvento>('examen');
   const [materia, setMateria] = useState<string | null>(null);
@@ -995,13 +1096,14 @@ function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onPerm
     return f.toISOString();
   })();
   const valido = titulo.trim() && fechaIso;
+  const soloEntrega = evento != null && sigueComoEntrega(evento, fechaIso);
 
   const guardar = async () => {
     setGuardando(true);
     try {
-      const datosEvento = { titulo: titulo.trim(), tipo, fecha: fechaIso!, materia_id: materia, aviso_minutos: aviso };
-      if (evento) await actualizarEvento(evento.id, datosEvento);
-      else await crearEvento(uid, datosEvento);
+      const datosEvento = { titulo: titulo.trim(), tipo: soloEntrega ? 'entrega' as const : tipo, fecha: fechaIso!, materia_id: materia, aviso_minutos: aviso };
+      if (evento) await actualizarEvento(miCuenta, evento.id, datosEvento);
+      else await crearEvento(miCuenta, uid, datosEvento);
       onListo();
       // Recién al activar un aviso se pide el permiso de notificaciones (B5).
       if (aviso != null && !recordatoriosApagados) pedirPermisoAlActivar().then(onPermiso, () => onPermiso('error'));
@@ -1034,8 +1136,9 @@ function FormEvento({ visible, evento, uid, datos, recordatoriosApagados, onPerm
       ) : (
       <>
       <View style={{ flexDirection: 'row', gap: espacio.s, marginBottom: espacio.m, flexWrap: 'wrap' }}>
-        {TIPOS.map((t) => <Chip key={t.valor} texto={t.texto} icono={t.icono} elegido={tipo === t.valor} onPress={() => setTipo(t.valor)} />)}
+        {TIPOS.filter((t) => !soloEntrega || t.valor === 'entrega').map((t) => <Chip key={t.valor} texto={t.texto} icono={t.icono} elegido={soloEntrega || tipo === t.valor} onPress={() => setTipo(t.valor)} />)}
       </View>
+      {soloEntrega && <Text style={[s.filaDetalle, { marginBottom: espacio.m }]}>Ya la entregaste y su fecha pasó. Para cambiar el tipo, elegí primero una fecha de hoy en adelante.</Text>}
       <Campo etiqueta="Qué es" value={titulo} onChangeText={setTitulo} placeholder="Ej. Segundo parcial" maxLength={300} />
       {(datos?.materias.length ?? 0) > 0 && <SelectorMateria materias={mias} valor={materia} onCambio={setMateria} onOtra={eleccion.abrir} />}
       <View style={{ flexDirection: 'row', gap: espacio.m }}>
@@ -1059,13 +1162,9 @@ const est = crearEstilos(() => ({
   diaActivo: { backgroundColor: fondos.marino },
   diaTexto: { fontFamily: fuentes.semibold, fontSize: 14, color: colores.marino },
   hoy: { fontFamily: fuentes.bold, fontSize: 9, letterSpacing: 0.8, color: colores.azul, marginTop: 2 },
-  clase: { flexDirection: 'row', gap: espacio.m, marginBottom: espacio.s },
-  claseHora: { width: 55, paddingTop: espacio.l, alignItems: 'flex-end' },
-  horaInicio: { fontFamily: fuentes.bold, fontSize: 17, color: colores.marino },
-  horaFin: { fontFamily: fuentes.regular, fontSize: 12, color: colores.textoSuave, marginTop: 2 },
-  claseCuerpo: { flex: 1, backgroundColor: fondos.superficieBlanca, borderRadius: 19, padding: espacio.l, borderLeftWidth: 4, ...sombras.suave },
-  claseNombre: { fontFamily: fuentes.semibold, fontSize: 15, color: colores.texto },
-  evento: { flexDirection: 'row', gap: espacio.m, alignItems: 'center', backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.m, marginBottom: espacio.s, ...sombras.suave },
+  evento: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, padding: espacio.m, marginBottom: espacio.s, ...sombras.suave },
+  eventoFila: { flexDirection: 'row', gap: espacio.m, alignItems: 'center' },
+  entregada: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs },
   fecha: { width: 54, height: 58, borderRadius: radio.m, backgroundColor: fondos.tarjeta, alignItems: 'center', justifyContent: 'center' },
   fechaDia: { fontFamily: fuentes.bold, fontSize: 21, color: colores.marino, lineHeight: 24 },
   grilla: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.l, paddingVertical: espacio.s, paddingRight: espacio.s, ...sombras.suave },

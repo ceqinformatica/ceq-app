@@ -114,6 +114,8 @@ const REGLAMENTO = [
   'hay clases de apoyo hoy', 'hay clases de fisica 1 hoy', 'que clases hay de apoyo', 'se dan clases mañana', 'hay examenes mañana', 'que finales hay mañana', 'hay parcial hoy', 'que pasa hoy',
   'que hay hoy', 'que hay mañana en la facultad', 'cuando es la proxima mesa', 'como llego a tiempo', 'me falta un año para jubilarme', 'esta materia es dificil', 'esa materia tiene final', 'de que trata esta materia',
   'tomar o no tomar fisica 1', 'cuanto dura el semestre', 'este año hay gala', 'este semestre hay paro', 'que me falta comprar este semestre',
+  'hay finales en julio', 'hay examenes en febrero', 'hay mesa en agosto', 'los finales son en julio', 'hay finales el proximo semestre', 'puedo ver mi examen por favor', 'puedo ver mi examen hoy', 'puedo ver mi examen mañana',
+  'puedo ver mis examenes', 'puedo ver mis parciales', 'puedo ver mi final aprobado', 'cuanto falta para el final de las clases', 'cuanto falta para el final de este semestre',
 ];
 
 const PERSONALES: Record<string, string[]> = {

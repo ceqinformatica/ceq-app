@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Confirmacion } from '../../components/Confirmacion';
 import { Switch, Text, View } from 'react-native';
@@ -12,8 +12,10 @@ import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
 import { aTextoPlano, desdeTextoPlano, leerContenido, portadaDe, validarContenido, type BloqueAviso, type ContenidoAviso } from '../../lib/aviso-formato';
 import { EditorAviso } from '../../components/editor-aviso';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/avisos'));
+const volver = () => volverA('/admin/avisos');
 
 /** Texto simple del aviso (notificación, lista y celulares viejos). Un afiche sin texto usa su título. */
 const cuerpoDe = (c: ContenidoAviso, titulo: string) => aTextoPlano(c).trim() || titulo.trim();
@@ -33,6 +35,7 @@ function limpiar(bloques: BloqueAviso[]): ContenidoAviso {
 }
 
 export default function EditarAviso() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -118,7 +121,7 @@ export default function EditarAviso() {
     const publicarEn = cuando.modo === 'ahora' && yaPublicado && original ? (original.publicar_en ?? original.created_at) : r.fecha.toISOString();
     setGuardando(true);
     try {
-      await guardarAviso(id ?? null, {
+      await guardarAviso(miCuenta, id ?? null, {
         titulo: titulo.trim(), cuerpo: cuerpoDe(contenido, titulo), imagen_url: portadaDe(contenido), contenido, notificar, publicado: visible, publicar_en: publicarEn, carrera_id: carrera,
       });
       volver();
@@ -134,7 +137,7 @@ export default function EditarAviso() {
     setConfirmarBorrar(false);
     setGuardando(true);
     try {
-      await borrarAviso(id);
+      await borrarAviso(miCuenta, id);
       volver();
     } catch (err) {
       setError(textoError(err, 'No se pudo borrar.'));

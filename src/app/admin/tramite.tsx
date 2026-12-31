@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -7,8 +7,10 @@ import { aFormulario, CATEGORIAS_TRAMITE, LIMITE_NOMBRE_TRAMITE, TEXTO_MODALIDAD
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/tramites'));
+const volver = () => volverA('/admin/tramites');
 
 const VACIO: FormularioTramite = {
   nombre: '', categoria: 'Otros', descripcion: '', pasos: '', requisitos: '', costo: '', donde: '', plazo: '', contacto: '',
@@ -18,6 +20,7 @@ const VACIO: FormularioTramite = {
 const MODALIDADES: (Modalidad | null)[] = ['presencial', 'etramite', 'mixto', null];
 
 export default function EditarTramite() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -50,7 +53,7 @@ export default function EditarTramite() {
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      await guardarTramite(id ?? null, r.tramite, visible);
+      await guardarTramite(miCuenta, id ?? null, r.tramite, visible);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -68,7 +71,7 @@ export default function EditarTramite() {
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando(true);
     try {
-      await borrarTramite(id);
+      await borrarTramite(miCuenta, id);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));

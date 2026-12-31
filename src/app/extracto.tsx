@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../lib/selector-propio';
-import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -19,12 +18,15 @@ import { aprobadasConCorrelativasPendientes, textoCorrelativasPendientes, type E
 import { colores, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
+import { useCuenta } from '../components/useCuenta';
+import { volverA, irA } from '../components/Transformacion';
+import { Cambia } from '../components/cambio';
 
 const SIN_MATERIAS: MateriaDb[] = [];
 
 const fechaCorta = (f: string | null) => (f ? f.split('-').reverse().join('/') : null);
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
+const volver = () => volverA('/carrera');
 
 /** Una fila del extracto con la materia que se le asignó y si se importa. */
 interface Renglon {
@@ -67,6 +69,7 @@ async function bytesDelPdf(asset: DocumentPicker.DocumentPickerAsset): Promise<U
 }
 
 export default function ImportarExtracto() {
+  const miCuenta = useCuenta();
   useTema();
   const { perfil } = useSesion();
   const insets = useSafeAreaInsets();
@@ -201,7 +204,7 @@ export default function ImportarExtracto() {
         setQuitando(true);
         let fallo: string | null = null;
         try {
-          await quitarAplazos(elegidos);
+          await quitarAplazos(miCuenta, elegidos);
         } catch (e) {
           fallo = textoError(e, 'No pudimos quitar los aplazos.');
         }
@@ -216,7 +219,7 @@ export default function ImportarExtracto() {
   };
 
   const guardar = async (plan: PlanImportacion, estados: EstadoGuardado[]) => {
-    await importarExtracto(plan);
+    await importarExtracto(miCuenta, plan);
     // No se bloquea (el EALU manda), pero se avisa si alguna aprobada tiene correlativas sin aprobar.
     const nuevas = new Set([...plan.intentos.filter((i) => i.nota >= 2).map((i) => i.materia_id), ...plan.aprobadasSinNota]);
     const antes = new Map(estados.map((e) => [e.materia_id, e.estado as EstadoMateria]));
@@ -295,6 +298,7 @@ export default function ImportarExtracto() {
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
       <Pantalla>
         <BarraSuperior titulo="Importar extracto" onVolver={volver} />
+        <Cambia clave={paso.tipo}>
         {paso.tipo === 'inicio' && <Inicio onElegir={elegirPdf} error={error} />}
         {paso.tipo === 'leyendo' && <Tarjeta><Cargando texto="Leyendo tu extracto…" /></Tarjeta>}
         {paso.tipo === 'revision' && (
@@ -343,6 +347,7 @@ export default function ImportarExtracto() {
             <EstadoComparacion comparando={leyendoGuardado && !comparacionFinal} error={errorComparar} onReintentar={() => void releerGuardado()} />
           </Listo>
         )}
+        </Cambia>
         {(paso.tipo === 'revision' || paso.tipo === 'conflictos') && <View style={{ height: 150 + insets.bottom }} />}
       </Pantalla>
 
@@ -422,10 +427,10 @@ function Diferencias({ conflictos, elecciones, porId, onElegir, onTodas, error }
       <Seccion>Elegí en cada materia</Seccion>
       {conflictos.map((c) => {
         const propio = [
-          ...c.propios.map((p) => `Nota ${p.nota}${p.fecha ? ` · ${fechaCorta(p.fecha)}` : ''}`),
+          ...c.propios.map((p) => `Nota ${p.nota}${p.fecha ? ` (${fechaCorta(p.fecha)})` : ''}`),
           ...(c.notaSuelta != null ? [`Aprobada con nota ${c.notaSuelta}`] : []),
         ].join('  |  ');
-        const ealu = `Nota ${c.fila.nota}${c.fila.fecha ? ` · ${fechaCorta(c.fila.fecha)}` : ''}`;
+        const ealu = `Nota ${c.fila.nota}${c.fila.fecha ? ` (${fechaCorta(c.fila.fecha)})` : ''}`;
         return (
           <Tarjeta key={c.materiaId}>
             <Text style={s.filaTitulo} numberOfLines={2}>{porId.get(c.materiaId)?.nombre ?? c.fila.nombre}</Text>
@@ -587,7 +592,7 @@ function FilaRenglon({ r, materia, dudosa, onAlternar, onCambiarMateria }: {
     r.fila.nota == null ? 'Aprobada' : r.fila.nota < 2 ? 'Aplazo (nota 1)' : `Nota ${r.fila.nota}`,
     r.fila.fecha ? r.fila.fecha.split('-').reverse().join('/') : null,
     r.fila.optativa ? 'Optativa' : null,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' - ');
   const marcada = r.incluir && materia != null;
   return (
     <View style={est.renglon}>
@@ -675,7 +680,7 @@ function Listo({ finales, aprobadas, repetidas, reemplazados, conservadas, corre
       </Tarjeta>
       {correlativas && <View accessibilityLiveRegion="polite"><Mensaje tipo="info" texto={correlativas} /></View>}
       {children}
-      <Boton texto="Ver mi carrera" icono="school-outline" onPress={() => router.replace('/carrera')} />
+      <Boton texto="Ver mi carrera" icono="school-outline" onPress={() => irA('/carrera')} />
     </>
   );
 }
@@ -746,7 +751,7 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
   if (c.aprobadasSoloEnApp.length) {
     motivos.push(`${n(c.aprobadasSoloEnApp.length, 'materia figura', 'materias figuran')} aprobada${c.aprobadasSoloEnApp.length === 1 ? '' : 's'} en la app y no en el EALU (${listaNombres(c.aprobadasSoloEnApp.map(nombreDe))}). Si alguna la cargaste por error, corregila desde Mi carrera.`);
   }
-  const avisosAusente = c.aplazosConAusente.map((id) => `En ${nombreDe(id)} el EALU dice ausente y vos tenés un aplazo. Si no rendiste, cambialo a «No rendí» desde Finales.`);
+  const avisosAusente = c.aplazosConAusente.map((id) => `En ${nombreDe(id)} el EALU dice ausente y vos tenés un aplazo. Si no rendiste, cambialo a «No rendí» desde "Final", en la materia.`);
   motivos.push(...avisosAusente);
   if (c.conservadas) motivos.push(`En ${n(c.conservadas, 'materia', 'materias')} quedó tu nota en vez de la del EALU.`);
   if (c.noLeidas) motivos.push(`${n(c.noLeidas, 'fila del PDF no la pudimos leer', 'filas del PDF no las pudimos leer')} o puede faltar, así que no entra${c.noLeidas === 1 ? '' : 'n'} en la cuenta.`);
@@ -761,12 +766,12 @@ function CompararPromedio({ c, final, renglones, porId, onSumar, onQuitar, quita
   // todos quedaron en una materia, no hay filas sin leer ni saltos, la fórmula del EALU se sabe y el
   // promedio no coincide ya contando esos aplazos). Si no, se explica el motivo.
   const textosNoQuitar: Record<NonNullable<ComparacionPromedio['motivoNoQuitar']>, string> = {
-    ealuSinAplazos: 'Tu extracto no trae aplazos, así que no sabemos si el EALU los lista: no te proponemos quitar ninguno. Si alguno lo cargaste por error, borralo desde Finales.',
-    aplazosSinUbicar: 'Hay aplazos del EALU que no quedaron en ninguna materia de tu malla, así que no podemos saber cuáles de los tuyos sobran. Revisalos desde Finales.',
-    filasSinLeer: 'Hay filas del extracto que no pudimos leer, y alguna puede ser uno de esos aplazos: no te proponemos quitar ninguno. Revisalos desde Finales.',
-    formulaDesconocida: 'El promedio del EALU no cuadra con sus propias filas, así que no podemos saber cuáles de tus aplazos sobran. Revisalos desde Finales.',
-    ausenteSinUbicar: 'Hay un final que el EALU da como ausente y no lo ubicamos en tu malla: si lo cargaste como aplazo, parecería de más. No te proponemos quitar ninguno. Revisalos desde Finales.',
-    yaCoincide: 'Tu promedio ya coincide con el del EALU contando esos aplazos: si quitás alguno, dejaría de coincidir. Si igual alguno lo cargaste por error, borralo desde Finales.',
+    ealuSinAplazos: 'Tu extracto no trae aplazos, así que no sabemos si el EALU los lista: no te proponemos quitar ninguno. Si alguno lo cargaste por error, borralo desde "Final", en la materia.',
+    aplazosSinUbicar: 'Hay aplazos del EALU que no quedaron en ninguna materia de tu malla, así que no podemos saber cuáles de los tuyos sobran. Revisalos desde "Final", en la materia.',
+    filasSinLeer: 'Hay filas del extracto que no pudimos leer, y alguna puede ser uno de esos aplazos: no te proponemos quitar ninguno. Revisalos desde "Final", en la materia.',
+    formulaDesconocida: 'El promedio del EALU no cuadra con sus propias filas, así que no podemos saber cuáles de tus aplazos sobran. Revisalos desde "Final", en la materia.',
+    ausenteSinUbicar: 'Hay un final que el EALU da como ausente y no lo ubicamos en tu malla: si lo cargaste como aplazo, parecería de más. No te proponemos quitar ninguno. Revisalos desde "Final", en la materia.',
+    yaCoincide: 'Tu promedio ya coincide con el del EALU contando esos aplazos: si quitás alguno, dejaría de coincidir. Si igual alguno lo cargaste por error, borralo desde "Final", en la materia.',
   };
   const porQueNoQuitar = c.aplazosDeMas.length && c.motivoNoQuitar ? textosNoQuitar[c.motivoNoQuitar] : null;
   const quitar = final && c.puedeQuitarAplazos && onQuitar && marcados && onMarcar ? (

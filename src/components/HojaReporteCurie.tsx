@@ -12,6 +12,7 @@ import { textoError } from '../lib/errores';
 import { conLimite } from '../lib/reintento';
 import { avisoDeEnvio, CATEGORIA_REPORTE, MAX_COMENTARIO_REPORTE, MOTIVOS_REPORTE, partesReporte, textoReporte, type MotivoReporte } from '../lib/reporte-curie';
 import { crearEstilos, espacio, fondos, radio } from '../tema';
+import { useCuenta } from './useCuenta';
 
 export function HojaReporteCurie({ visible, pregunta, respuesta, onCerrar, onEnviado }: {
   visible: boolean; pregunta: string | null;
@@ -19,6 +20,7 @@ export function HojaReporteCurie({ visible, pregunta, respuesta, onCerrar, onEnv
   respuesta: string | null;
   onCerrar: () => void; onEnviado: () => void;
 }) {
+  const miCuenta = useCuenta();
   const [motivo, setMotivo] = useState<MotivoReporte | null>(null);
   const [comentario, setComentario] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -37,7 +39,7 @@ export function HojaReporteCurie({ visible, pregunta, respuesta, onCerrar, onEnv
     try {
       const texto = textoReporte({ motivo, comentario, pregunta, respuesta });
       if (intento.current?.texto !== texto) intento.current = { texto, id: nuevoId() };
-      await conLimite(enviarSugerencia(CATEGORIA_REPORTE, texto, intento.current.id), 20000);
+      await conLimite(enviarSugerencia(miCuenta, CATEGORIA_REPORTE, texto, intento.current.id), 20000);
       setEnviado(true);
       onEnviado();
     } catch (e) {
@@ -75,7 +77,7 @@ export function HojaReporteCurie({ visible, pregunta, respuesta, onCerrar, onEnv
           <Campo
             etiqueta="Comentario (opcional)" value={comentario} onChangeText={setComentario} multiline maxLength={MAX_COMENTARIO_REPORTE}
             placeholder="Contanos qué está mal" editable={!enviando}
-            ayuda={respuesta == null ? 'Esta respuesta usó tus materias o tus notas, así que no se manda. Contanos qué estuvo mal, sin escribir tus notas.' : undefined}
+            ayuda={respuesta == null ? 'Esta respuesta usó tus materias, tus parciales o tus notas, así que no se manda. Contanos qué estuvo mal, sin escribir cuánto sacaste.' : undefined}
           />
           {aLaVista.length > 0 && (
             <>

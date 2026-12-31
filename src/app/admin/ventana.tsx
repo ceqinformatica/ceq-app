@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../../lib/selector-propio';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { cuandoAhora, cuandoDesde, resolverCuando, SelectorCarrera, SelectorCuando, type Cuando } from '../../components/admin';
@@ -17,8 +17,11 @@ import { leerFechaHora, partesDe } from '../../lib/programacion';
 import type { Carrera, FormaVentana, FrecuenciaVentana, VentanaDb } from '../../lib/tipos-db';
 import { COLOR_TEMA, colorValido, coloresVentana, esColorPropio, esColorTema, LIMITE_BOTON_VENTANA, LIMITE_CUERPO_VENTANA, CUERPO_VENTANA_LARGO, LIMITE_TITULO_VENTANA, PALETA_VENTANA, validarVentana } from '../../lib/ventanas';
 import { colores, espacio, fondos, radio } from '../../tema';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
+import { Cambia } from '../../components/cambio';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/ventanas'));
+const volver = () => volverA('/admin/ventanas');
 
 const ICONOS: NombreIcono[] = ['megaphone', 'school', 'calendar', 'notifications', 'information-circle', 'alert-circle', 'gift', 'star', 'heart', 'people', 'card', 'ticket', 'flask', 'trophy'];
 const DESTINOS = [
@@ -32,6 +35,7 @@ const DURACIONES = [
 
 /** Crear o editar una ventana flotante, con vista previa en vivo. */
 export default function EditarVentana() {
+  const miCuenta = useCuenta();
   const { oscuro } = useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -119,7 +123,7 @@ export default function EditarVentana() {
     if (a.size && a.size > 5 * 1024 * 1024) return setError('La imagen pesa más de 5 MB.');
     setSubiendo(true);
     try {
-      setImagen(await subirImagenVentana(a.uri, a.mimeType ?? undefined));
+      setImagen(await subirImagenVentana(miCuenta, a.uri, a.mimeType ?? undefined));
     } catch (e) {
       setError(textoError(e, 'No se pudo subir la imagen.'));
     } finally {
@@ -145,7 +149,7 @@ export default function EditarVentana() {
     }
     setGuardando(true);
     try {
-      await guardarVentana(id ?? null, {
+      await guardarVentana(miCuenta, id ?? null, {
         titulo: titulo.trim(), cuerpo: cuerpo.trim(), imagen_url: imagen.trim() || null, icono: icono || null,
         boton_texto: botonTexto.trim() || null, boton_destino: destino.trim() || null, color: colorFinal, forma, alineacion, donde, frecuencia,
         cerrable, carrera_id: carrera, desde, hasta, activa, prioridad,
@@ -163,7 +167,7 @@ export default function EditarVentana() {
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando(true);
     try {
-      await borrarVentana(id);
+      await borrarVentana(miCuenta, id);
       volver();
     } catch (err) {
       setError(textoError(err, 'No se pudo borrar.'));
@@ -339,11 +343,13 @@ export default function EditarVentana() {
       <Seccion>Vista previa</Seccion>
       <Segmentado opciones={[{ valor: 'claro', texto: 'Modo claro' }, { valor: 'oscuro', texto: 'Modo oscuro' }]} valor={verOscuro ? 'oscuro' : 'claro'} onCambio={(x) => setPreviaOscuro(x === 'oscuro')} />
       <View style={{ height: espacio.s }} />
+      <Cambia clave={verOscuro}>
       <View style={{ backgroundColor: verOscuro ? '#101A2E' : '#EEF4FC', borderRadius: radio.xl, overflow: 'hidden' }}>
         <View style={{ backgroundColor: cPrevia.velo, padding: forma === 'centro' ? espacio.l : 0, paddingTop: forma === 'centro' ? espacio.xl : espacio.xxxl * 2, minHeight: 320, justifyContent: forma === 'abajo' ? 'flex-end' : 'center', alignItems: 'center' }}>
           <TarjetaVentana v={{ ...dibujo, forma: forma === 'pantalla' ? 'centro' : forma }} anchoMaximo={forma === 'centro' ? 360 : 2000} oscuro={verOscuro} />
         </View>
       </View>
+      </Cambia>
       <Boton texto="Ver como estudiante" icono="phone-portrait-outline" variante="secundario" compacto onPress={() => setPrevia(true)} estilo={{ marginTop: espacio.m }} />
       <Mensaje texto={error} />
       <Boton texto={editando ? 'Guardar cambios' : 'Publicar ventana'} icono="checkmark" onPress={guardar} cargando={guardando} estilo={{ marginTop: espacio.m }} />

@@ -89,3 +89,11 @@ test('tocar afuera solo cierra si está permitido y pasó un momento', () => {
   assert.equal(cierraTocandoAfuera({ ...v, forma: 'pantalla' }, 60_000), true);
   assert.equal(cierraTocandoAfuera({ ...v, forma: 'abajo' }, 60_000), true);
 });
+
+test('con varias carreras se ven las ventanas de todas, no las de una ajena', () => {
+  const lista = [v('de-c1', { prioridad: 1, carrera_id: 'c1' }), v('de-c2', { prioridad: 5, carrera_id: 'c2' }), v('de-c3', { prioridad: 9, carrera_id: 'c3' })];
+  assert.equal(elegirVentana(lista, {}, AHORA, new Set(), true, ['c1', 'c2'])?.id, 'de-c2');
+  assert.equal(elegirVentana(lista, {}, AHORA, new Set(), true, ['c1'])?.id, 'de-c1');
+  assert.equal(elegirVentana(lista, {}, AHORA, new Set(), true, 'c2')?.id, 'de-c2');
+  assert.equal(elegirVentana(lista, {}, AHORA, new Set(), true, [])?.id, undefined);
+});

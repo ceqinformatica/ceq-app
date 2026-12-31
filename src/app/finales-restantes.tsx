@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 import { EnlaceGlosario } from '../components/Glosario';
@@ -11,8 +10,9 @@ import { usarDatos } from '../datos/usarDatos';
 import { LLAMADOS_POR_MATERIA } from '../lib/finales';
 import { resumenFinales, type FinalesDeMateria } from '../lib/resumen-finales';
 import { colores, espacio, fondos, fuentes } from '../tema';
+import { abrirPantalla, volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/carrera'));
+const volver = () => volverA('/carrera');
 
 /** Texto corto de lo que le queda a una materia. */
 const detalle = (f: FinalesDeMateria) =>
@@ -66,7 +66,7 @@ export default function FinalesRestantes() {
           )}
           <Grilla>
             {r.materias.map((f) => (
-              <Tarjeta key={f.materiaId} onPress={() => router.push(`/materia/${f.materiaId}?vista=finales`)} etiqueta={`${f.nombre}: ${f.debeRecursar ? 'hay que recursar' : f.restantes == null ? 'sin calcular' : `${f.restantes} de ${LLAMADOS_POR_MATERIA} finales disponibles`}`}>
+              <Tarjeta key={f.materiaId} onPress={() => abrirPantalla(`/materia/${f.materiaId}?vista=finales`)} etiqueta={`${f.nombre}: ${f.debeRecursar ? 'hay que recursar' : f.restantes == null ? 'sin calcular' : `${f.restantes} de ${LLAMADOS_POR_MATERIA} finales disponibles`}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s }}>
                   <View style={{ flex: 1 }}>
                     <Text style={[s.filaTitulo, { fontSize: 17, color: colores.texto }]}>{f.nombre}</Text>

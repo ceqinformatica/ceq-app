@@ -1,20 +1,20 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { pct, resumenFirma, semaforoVisible } from '../../components/academico';
+import { pct } from '../../components/academico';
 import { BarraProgreso } from '../../components/graficos';
 import {
   AvisoSinConexion, BarraSuperior, Boton, Cargando, Contador, Enlace, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta,
 } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
 import {
-  aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, firmaConNotas, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
-  tieneLab, usaLaboratorio, tipoEvaluacion,
-} from '../../datos/academico';
+  aAsistencia, aEvaluacion, cargarFirmas, cargarMalla, guardarAsistencia, guardarFirma, REGLA_POR_DEFECTO, reglaDe,
+  tieneLab, usaLaboratorio, tipoEvaluacion, leerFirma } from '../../datos/academico';
 import { usarDatos } from '../../datos/usarDatos';
 import { clasesEnAgendaDe, PreguntaFinClases } from '../../components/pregunta-fin-clases';
-import { evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { asistenciaPosible, evaluarFirma, porcentajeEvaluacion, promedioFirma, type ResultadoAsistencia, type ResultadoComponente } from '../../lib/firma';
+import { lecturaEnTexto } from '../../lib/lectura-firma';
 import { esRecuperatorio, esRegularizacion, puedeRecuperar, } from '../../lib/reglamento-fcq';
 import { ajustes } from '../../lib/ajustes-reglamento';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb } from '../../lib/tipos-db';
@@ -26,17 +26,19 @@ import { VolverACursar } from '../../components/volver-a-cursar';
 import { FormEvaluacion, ICONO_TIPO } from '../../components/form-evaluacion';
 import { borrarCopiaFirma, guardarCopiaFirma, leerCopiaFirma } from '../../datos/deshacer-firma';
 import { ASISTENCIA_SUPUESTA, ASISTENCIA_VACIA, asistenciaContada, asistenciaSinCasilla, asistenciaSinMarcar, marcarCumplida, type OrigenAsistencia, esAsistenciaContada, esAsistenciaCumplida, esAsistenciaSupuesta, esPredefinida, porcentajeEscrito } from '../../lib/firma-carga';
+import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
 /** Parcial teórico común (no recuperatorio ni regularización). */
 const esParcialTeorico = (e: { nombre: string; componente: string }) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e);
 
 const MOTIVO_REGULARIZACION = {
-  'dos-faltas': 'No cuenta: con dos parciales sin rendir no se puede regularizar (Art. 41)',
+  'dos-faltas': 'No cuenta: con dos parciales sin rendir no se puede regularizar (Art. 40)',
   'sin-falta': 'No cuenta: no tenés ningún parcial sin rendir. Dejá como no rendido el parcial al que faltaste',
   'sin-nota': 'Cargá cuánto sacaste',
 } as const;
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/firma'));
+const volver = () => volverA('/firma');
 
 async function cargar(planId: string, materiaId: string) {
   const malla = await cargarMalla(planId);
@@ -52,6 +54,7 @@ async function cargar(planId: string, materiaId: string) {
 }
 
 export default function Parciales() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { perfil } = useSesion();
@@ -91,14 +94,16 @@ export default function Parciales() {
   // Si la materia ya figura con firma (guardada o importada), manda eso: el estado no se contradice
   // con el cálculo en vivo aunque falten parciales o el laboratorio por cargar.
   const yaFirmada = datos.estadoMateria === 'firmada';
-  const sem = yaFirmada ? 'verde' : semaforoVisible(resultado);
+  // Lo mismo que dicen la ficha, la lista de Firma e Inicio de esta materia.
+  const lectura = leerFirma(datos, regla, { tieneLaboratorio: materia.tiene_laboratorio, estado: datos.estadoMateria, semestreOpuesto: datos.semestreOpuesto });
+  const sem = yaFirmada ? 'verde' : lectura.semaforo;
   const c = coloresSemaforo[sem];
-  const tituloEstado = yaFirmada ? 'Ya tenés firma' : resultado.firma ? '¡Llegás a la firma!' : c.nombre;
+  const tituloEstado = yaFirmada ? 'Ya tenés firma' : lectura.llega ? '¡Llegás a la firma!' : lectura.faltaLab ? 'Falta el laboratorio' : c.nombre;
   // Firmada a mano (o importada) con parciales todavía sin cargar: se avisa en vez de mostrar una firma sin respaldo.
   const avisoSinRespaldo = datos.avisoFirmaSinRespaldo;
   const resumenEstado = yaFirmada
-    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || avisoSinRespaldo || !datos.evaluacionesDb.some((e) => e.rendida) ? '' : 'Con las notas cargadas no llegás al mínimo, pero tu firma figura guardada. Si alguna nota está mal, corregila. '}Falta el final.`
-    : resumenFirma(resultado);
+    ? `${datos.firmaGuardada != null ? `Tu firma guardada es ${pct(datos.firmaGuardada)}. ` : 'Tu firma está guardada. '}${resultado.firma || avisoSinRespaldo || !datos.evaluacionesDb.some((e) => e.rendida) ? '' : 'Con lo que cargaste no llegás al mínimo, pero tu firma figura guardada. Si algún porcentaje está mal, corregilo. '}Falta el final.`
+    : lecturaEnTexto(lectura);
   const conLab = tieneLab(datos.evaluacionesDb);
   const combinado = conLab && regla.modoLaboratorio === 'combinado';
   const cantTeoria = datos.evaluacionesDb.filter(esParcialTeorico).length;
@@ -111,21 +116,15 @@ export default function Parciales() {
   // la asistencia sin marcar se da por cumplida y con laboratorio hace falta su nota.
   const sinMarcarTeoria = asistenciaSinMarcar(aAsistencia(datos.asistencia));
   const sinMarcarLab = conLab && regla.minimoAsistenciaLab != null && asistenciaSinMarcar(aAsistencia(datos.asistenciaLab));
-  const conNotas = firmaConNotas(datos, regla, materia.tiene_laboratorio);
+  const conNotas = { r: lectura.r, firma: lectura.alcanza };
   // Sin contar el laboratorio que falta cargar: para el aviso de asistencia.
   const firmaConAsistencia = conNotas.r.firma;
   const puedeGuardar = conNotas.firma && promedio != null;
-  // Asistencia cumplida o todavía sin cargar (no se descarta lo que no se sabe).
-  const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(
-    (a) => a == null || !!a.noAplica || a.porcentaje == null || a.porcentaje >= a.minimo,
-  );
+  // Asistencia cumplida, todavía posible o sin cargar (no se descarta lo que no se sabe).
+  const sinFaltaDeAsistencia = [resultado.asistencia, resultado.asistenciaLab].every(asistenciaPosible);
 
-  // Ya rindió todo y no le alcanza para la firma: puede volver a cursar (normal u opuesto, Art. 7 c).
-  // Solo mientras la cursa (no si ya firmó o aprobó) y si no le queda el recuperatorio.
-  const sinFirmaPosible = (datos.estadoMateria === 'cursando' || datos.estadoMateria === 'pendiente')
-    && !resultado.firma && !datos.evaluacionesDb.some((e) => !e.rendida && !esRecuperatorio(e) && !esRegularizacion(e))
-    && (resultado.teoria.imposible || (resultado.laboratorio?.imposible ?? false))
-    && !(!combinado && !datos.semestreOpuesto && !datos.recuperado && !tieneRecuperatorio && puedeRecuperar(resultado.teoria) && sinFaltaDeAsistencia);
+  // Ya no llega a la firma: puede volver a cursar (normal u opuesto, Art. 7 c). El mismo criterio que la ficha.
+  const { situacion } = lectura;
 
   // Con la firma guardada: copia de cómo estaba todo antes del primer cambio (para Actualizar y Deshacer en la materia).
   const antesDeCambiar = async () => {
@@ -133,7 +132,7 @@ export default function Parciales() {
     if (firma == null) return;
     const hay = await leerCopiaFirma(materia.id).catch(() => null);
     if (hay && Math.abs(hay.firma - firma) < 0.5) return;
-    await guardarCopiaFirma(materia.id, { firma, evaluaciones: datos.evaluacionesDb, asistencia: datos.asistencia ?? null, asistenciaLab: datos.asistenciaLab ?? null });
+    await guardarCopiaFirma(miCuenta, materia.id, { firma, evaluaciones: datos.evaluacionesDb, asistencia: datos.asistencia ?? null, asistenciaLab: datos.asistenciaLab ?? null });
   };
 
   const guardarMiFirma = async () => {
@@ -141,10 +140,10 @@ export default function Parciales() {
     setGuardandoFirma(true);
     setMsgFirma(null);
     try {
-      if (sinMarcarTeoria) await guardarAsistencia(materia.id, 'teoria', { ...ASISTENCIA_SUPUESTA });
-      if (sinMarcarLab) await guardarAsistencia(materia.id, 'laboratorio', { ...ASISTENCIA_SUPUESTA });
-      await guardarFirma(materia.id, promedio);
-      await borrarCopiaFirma(materia.id).catch(() => {});
+      if (sinMarcarTeoria) await guardarAsistencia(miCuenta, materia.id, 'teoria', { ...ASISTENCIA_SUPUESTA });
+      if (sinMarcarLab) await guardarAsistencia(miCuenta, materia.id, 'laboratorio', { ...ASISTENCIA_SUPUESTA });
+      await guardarFirma(miCuenta, materia.id, promedio);
+      await borrarCopiaFirma(miCuenta, materia.id).catch(() => {});
       setDatos({
         ...datos,
         firmaGuardada: promedio,
@@ -198,7 +197,7 @@ export default function Parciales() {
           texto="Ver finales de esta materia"
           variante="secundario"
           icono="ribbon-outline"
-          onPress={() => router.push(`/materia/${materia.id}?vista=finales`)}
+          onPress={() => abrirPantalla(`/materia/${materia.id}?vista=finales`)}
           estilo={{ marginBottom: espacio.m }}
         />
       )}
@@ -213,7 +212,7 @@ export default function Parciales() {
       <Seccion accion={{ texto: '+ Agregar', onPress: () => { setTipoNuevo(undefined); setEditando('nueva'); } }}>Evaluaciones</Seccion>
       {!yaFirmada && materia.tiene_laboratorio && !conLab && datos.evaluacionesDb.length > 0 && (
         <Tarjeta estilo={{ marginBottom: espacio.m }}>
-          <Text style={s.filaDetalle}>Esta materia tiene laboratorio. Cargá tu nota para que cuente en la firma.</Text>
+          <Text style={s.filaDetalle}>Esta materia tiene laboratorio. Cargá cuánto sacaste para que cuente en la firma.</Text>
           <Boton texto="Agregar mi laboratorio" variante="secundario" compacto icono="flask-outline" onPress={() => { setTipoNuevo('laboratorio'); setEditando('nueva'); }} estilo={{ marginTop: espacio.s, alignSelf: 'flex-start' }} />
         </Tarjeta>
       )}
@@ -235,7 +234,7 @@ export default function Parciales() {
                 key={e.id}
                 icono={ICONO_TIPO[tipoEvaluacion(e)]}
                 titulo={e.nombre}
-                detalle={esPredefinida(e) ? 'Toda cátedra toma al menos dos parciales. Tocá para cargar tu nota' : esRegularizacion(e) ? (regularizado ? 'Ocupó el lugar del parcial que faltaste' : MOTIVO_REGULARIZACION[datos.regularizacion.motivo ?? 'sin-nota']) : reemplazado ? 'Lo cubre tu regularización' : esRecuperatorio(e) ? (datos.recuperado ? 'Reemplazó tu parcial más bajo' : `No cuenta: hace falta ${ajustes().recuperacionMinimo} % y un promedio teórico de ${ajustes().recuperacionDesde} % a menos de ${regla.minimoTeoria} %`) : e.componente === 'laboratorio' ? `Pesa ${pct(Math.round(1000 / cantLab) / 10)} del laboratorio` : `Pesa ${pct(Math.round(1000 / cantTeoria) / 10)} del teórico`}
+                detalle={esPredefinida(e) ? 'Toda cátedra toma al menos dos parciales. Tocá para cargar cuánto sacaste' : esRegularizacion(e) ? (regularizado ? 'Ocupó el lugar del parcial que faltaste' : MOTIVO_REGULARIZACION[datos.regularizacion.motivo ?? 'sin-nota']) : reemplazado ? 'Lo cubre tu regularización' : esRecuperatorio(e) ? (datos.recuperado ? 'Reemplazó tu parcial más bajo' : `No cuenta: hace falta ${ajustes().recuperacionMinimo} % y un promedio teórico de ${ajustes().recuperacionDesde} % a menos de ${regla.minimoTeoria} %`) : e.componente === 'laboratorio' ? `Pesa ${pct(Math.round(1000 / cantLab) / 10)} del laboratorio` : `Pesa ${pct(Math.round(1000 / cantTeoria) / 10)} del teórico`}
                 derecha={
                   reemplazado ? (
                     <Insignia texto="Regularizado" color={colores.marino} fondo={fondos.grisFondo} />
@@ -253,7 +252,7 @@ export default function Parciales() {
         )}
       </Tarjeta>
       <Tarjeta>
-        {!resultado.teoria.noAplica && <BloqueComponente titulo={combinado ? 'Nota final (teoría + laboratorio)' : 'Teoría'} r={resultado.teoria} yaFirmada={yaFirmada} />}
+        {!resultado.teoria.noAplica && <BloqueComponente titulo={combinado ? 'Teoría y laboratorio juntos' : 'Teoría'} r={resultado.teoria} yaFirmada={yaFirmada} />}
         {resultado.laboratorio && !resultado.teoria.noAplica && <View style={{ height: 1, backgroundColor: fondos.lineaSuave, marginVertical: espacio.m }} />}
         {resultado.laboratorio && <BloqueComponente titulo="Laboratorio" r={resultado.laboratorio} yaFirmada={yaFirmada} />}
         {!combinado && (
@@ -266,10 +265,10 @@ export default function Parciales() {
             <Text style={s.filaDetalle}>
               {promedio == null
                 ? yaFirmada
-                  ? 'Con las notas que cargaste todavía no se puede recalcular. Tu firma sigue como la guardaste.'
+                  ? 'Con lo que cargaste todavía no se puede recalcular. Tu firma sigue como la guardaste.'
                   : resultado.teoria.noAplica
-                    ? `Aparece cuando cargás tu nota de laboratorio y llegás a ${regla.minimoLaboratorio ?? regla.minimoTeoria} %.`
-                    : `Aparece cuando cargás todas las notas y llegás a ${regla.minimoTeoria} % en teoría${resultado.laboratorio ? ` y ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio` : ''}.`
+                    ? `Aparece cuando cargás tu laboratorio y llegás a ${regla.minimoLaboratorio ?? regla.minimoTeoria} %.`
+                    : `Aparece cuando cargás todo lo que rendiste y llegás a ${regla.minimoTeoria} % en teoría${resultado.laboratorio ? ` y ${regla.minimoLaboratorio ?? regla.minimoTeoria} % en laboratorio` : ''}.`
                 : datos.firmaGuardada != null
                   ? `Firma guardada: ${pct(datos.firmaGuardada)}.`
                   : 'Es el promedio que cuenta para el final.'}
@@ -294,7 +293,7 @@ export default function Parciales() {
       )}
       {msgFirma && <Mensaje texto={msgFirma.texto} tipo={msgFirma.tipo} />}
       {msgFirma?.tipo === 'exito' && (
-        <Boton texto="Ver finales de esta materia" variante="secundario" icono="ribbon-outline" onPress={() => router.push(`/materia/${materia.id}?vista=finales`)} estilo={{ marginTop: espacio.s }} />
+        <Boton texto="Ver finales de esta materia" variante="secundario" icono="ribbon-outline" onPress={() => abrirPantalla(`/materia/${materia.id}?vista=finales`)} estilo={{ marginTop: espacio.s }} />
       )}
 
       {/* Art. 46 a): para optar al recuperatorio hay que haber cumplido la asistencia. */}
@@ -311,11 +310,11 @@ export default function Parciales() {
         <Mensaje tipo="exito" texto={`Recuperación aplicada: reemplazó tu parcial más bajo. Ahora necesitás un promedio de firma de ${ajustes().pgMinimoRecuperado} % o más.`} />
       )}
 
-      {sinFirmaPosible && !datos.recienRecursada && (
+      {situacion.tipo === 'perdida' && (
         <>
           <Seccion>Volver a cursar</Seccion>
           <Tarjeta>
-            <VolverACursar materiaId={materia.id} conLaboratorio={!!materia.tiene_laboratorio || !!datos.asistenciaLab} anioPlan={datos.anioPlan} motivo="Con estas notas ya no llegás a la firma." onHecho={recargar} />
+            <VolverACursar materiaId={materia.id} conLaboratorio={usaLaboratorio(datos.evaluacionesDb, materia.tiene_laboratorio)} anioPlan={datos.anioPlan} motivo={situacion.motivo} laboratorioDeNuevo={situacion.laboratorioDeNuevo} sinOpuesto={situacion.sinOpuesto} enOpuesto={datos.semestreOpuesto} onHecho={recargar} />
           </Tarjeta>
         </>
       )}
@@ -392,6 +391,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
   titulo: string; materiaId: string; componente: ComponenteDb; valor: AsistenciaDb | null; r: ResultadoAsistencia; onGuardado: (a: AsistenciaDb) => void; ayuda?: string;
   antesDeCambiar?: () => Promise<void>;
 }) {
+  const miCuenta = useCuenta();
   // Casilla "Cumplí la asistencia mínima" por defecto; contar las clases es opcional.
   const [contando, setContando] = useState(esAsistenciaContada(valor));
   // Las clases contadas, también las que quedaron guardadas debajo de la casilla marcada.
@@ -414,7 +414,7 @@ function TarjetaAsistencia({ titulo, materiaId, componente, valor, r, onGuardado
     enCurso.current += 1;
     try {
       await antesDeCambiar?.();
-      await guardarAsistencia(materiaId, componente, a);
+      await guardarAsistencia(miCuenta, materiaId, componente, a);
       setError(null);
       onGuardado({ usuario_id: valor?.usuario_id ?? '', materia_id: materiaId, componente, ...a });
     } finally {

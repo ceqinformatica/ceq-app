@@ -1,12 +1,12 @@
-import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 import { BarraSuperior, BotonFlotante, Cargando, EstadoVacio, Insignia, Pantalla, s, Tarjeta } from '../../components/ui';
 import { cargarCarrerasAdmin } from '../../datos/catalogo-admin';
 import { usarDatos } from '../../datos/usarDatos';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 export default function CarrerasAdmin() {
   useTema();
@@ -26,14 +26,14 @@ export default function CarrerasAdmin() {
           datos.carreras.map((c) => {
             const planes = datos.planes.filter((p) => p.carrera_id === c.id);
             return (
-              <Tarjeta key={c.id} onPress={() => router.push(`/admin/carrera?id=${c.id}`)} etiqueta={`Editar ${c.nombre}`}>
+              <Tarjeta key={c.id} onPress={() => abrirPantalla(`/admin/carrera?id=${c.id}`)} etiqueta={`Editar ${c.nombre}`}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio.s, flexWrap: 'wrap' }}>
                   <Text style={[s.filaTitulo, { color: colores.marino, flexShrink: 1 }]}>{c.nombre}</Text>
                   {c.sigla ? <Insignia texto={c.sigla} /> : null}
                   {!c.activa && <Insignia texto="Oculta" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />}
                 </View>
                 <Text style={[s.filaDetalle, { marginTop: 4 }]}>
-                  {c.semestres} semestres · {planes.length === 0 ? 'sin planes' : planes.map((p) => p.nombre).join(', ')}
+                  {c.semestres} semestres - {planes.length === 0 ? 'sin planes' : planes.map((p) => p.nombre).join(', ')}
                 </Text>
               </Tarjeta>
             );
@@ -41,7 +41,7 @@ export default function CarrerasAdmin() {
         )}
         <View style={{ height: 72 }} />
       </Pantalla>
-      <BotonFlotante etiqueta="Nueva carrera" onPress={() => router.push('/admin/carrera')} />
+      <BotonFlotante etiqueta="Nueva carrera" onPress={() => abrirPantalla('/admin/carrera')} />
     </View>
   );
 }

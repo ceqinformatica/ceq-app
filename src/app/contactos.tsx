@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Fragment, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { ICONO_GRUPO } from '../components/ContactosCeq';
@@ -9,8 +9,10 @@ import {
 } from '../lib/contactos';
 import { espacio } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { volverA } from '../components/Transformacion';
+import { Cambia, Despliega } from '../components/cambio';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/ceq'));
+const volver = () => volverA('/ceq');
 
 /** Contactos de los representantes y del CEQ: se elige el área y ahí aparecen las personas, o se busca. */
 export default function Contactos() {
@@ -78,6 +80,7 @@ export default function Contactos() {
               ) : (
                 <Seccion>{TITULO_GRUPO[grupo]}</Seccion>
               )}
+              <Cambia clave={grupo}>
               <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
                 {areas.map((area, n) => {
                   const clave = `${grupo}|${area.titulo}`;
@@ -94,17 +97,18 @@ export default function Contactos() {
                         onPress={() => setAbiertas((a) => ({ ...a, [clave]: !abierta }))}
                         ultima={ultimaArea && !abierta}
                       />
-                      {abierta && (
+                      <Despliega abierto={abierta}>{abierta && (
                         <View style={{ paddingLeft: espacio.l }}>
                           {area.contactos.map((c, i) => (
                             <Fila key={`${c.nombre}-${i}`} icono="person-outline" titulo={c.nombre} detalle={c.cargo || undefined} onPress={() => ver(c)} ultima={ultimaArea && i === area.contactos.length - 1} />
                           ))}
                         </View>
-                      )}
+                      )}</Despliega>
                     </Fragment>
                   );
                 })}
               </Tarjeta>
+              </Cambia>
             </>
           )}
         </>

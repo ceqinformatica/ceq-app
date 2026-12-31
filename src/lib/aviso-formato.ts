@@ -43,7 +43,7 @@ export const PALETA_AVISO: Record<ColorAviso, { nombre: string; claro: { texto: 
 };
 
 /** https sin usuario ni clave en la dirección (https://banco.com@otro.com engaña sobre el destino). */
-const esHttps = (u: unknown): u is string =>
+export const esHttps = (u: unknown): u is string =>
   typeof u === 'string' && /^https:\/\/[^\s<>"\\]+$/i.test(u) && u.length <= 2048 && !u.slice('https://'.length).split(/[/?#]/)[0].includes('@');
 /**
  * Las fotos de un aviso se suben al almacenamiento de la propia app: con la dirección de la base conocida,
@@ -131,7 +131,7 @@ function textoPlanoCompleto(c: ContenidoAviso): string {
       if (t) partes.push(t);
     } else if (b.t === 'lista') {
       const items = itemsDeLista(sinMarcas(b.texto));
-      if (items.length) partes.push(items.map((it, i) => (b.numerada ? `${i + 1}. ${it}` : `• ${it}`)).join('\n'));
+      if (items.length) partes.push(items.map((it, i) => (b.numerada ? `${i + 1}. ${it}` : `- ${it}`)).join('\n'));
     } else if (b.t === 'boton') {
       partes.push(`${b.texto.trim() ? `${b.texto.trim()}: ` : ''}${b.url}`);
     }

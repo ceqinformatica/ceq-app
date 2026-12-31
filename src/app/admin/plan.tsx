@@ -10,8 +10,10 @@ import { textoError } from '../../lib/errores';
 import type { GrupoOptativasDb } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = (carreraId?: string) => () => (router.canGoBack() ? router.back() : router.replace(carreraId ? `/admin/carrera?id=${carreraId}` : '/admin/carreras'));
+const volver = (carreraId?: string) => () => volverA(carreraId ? `/admin/carrera?id=${carreraId}` : '/admin/carreras');
 
 export default function EditarPlan() {
   useTema();
@@ -24,6 +26,7 @@ export default function EditarPlan() {
 }
 
 function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; carreraId?: string; recargar: () => void }) {
+  const miCuenta = useCuenta();
   const plan = datos?.plan ?? null;
   const [f, setF] = useState<FormularioPlan>({ nombre: '', anio: '', vigente: true, unidad: 'materias' });
   const [guardando, setGuardando] = useState(false);
@@ -56,7 +59,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if (!carreraId) return setError('Falta la carrera.');
     setGuardando(true);
     try {
-      const nuevo = await guardarPlan(plan?.id ?? null, carreraId, r.plan);
+      const nuevo = await guardarPlan(miCuenta, plan?.id ?? null, carreraId, r.plan);
       if (plan) recargar();
       else router.replace(`/admin/plan?id=${nuevo}`);
     } catch (e) {
@@ -72,7 +75,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      await guardarReglaPlan(plan.id, r.regla);
+      await guardarReglaPlan(miCuenta, plan.id, r.regla);
       setHojaRegla(false);
       setError(null);
       recargar();
@@ -90,7 +93,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if (cant == null || !Number.isInteger(cant) || cant < 0) return setError('La cantidad exigida tiene que ser un número entero.');
     setGuardando(true);
     try {
-      await guardarGrupo(grupo.id, plan.id, { nombre: grupo.nombre.trim(), cantidad_exigida: cant });
+      await guardarGrupo(miCuenta, grupo.id, plan.id, { nombre: grupo.nombre.trim(), cantidad_exigida: cant });
       setGrupo(null);
       setError(null);
       recargar();
@@ -105,7 +108,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if (!confirmarGrupo) return setConfirmarGrupo(true);
     setGuardando(true);
     try {
-      await borrarGrupo(g.id);
+      await borrarGrupo(miCuenta, g.id);
       setConfirmarGrupo(false);
       setGrupo(null);
       recargar();
@@ -121,7 +124,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
     if (!confirmar) return setConfirmar(true);
     setGuardando(true);
     try {
-      await borrarPlan(plan.id);
+      await borrarPlan(miCuenta, plan.id);
       volver(carreraId)();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));
@@ -155,7 +158,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
             <Seccion>Regla de firma del plan</Seccion>
             <Tarjeta onPress={() => { setFr(formularioDeRegla(reglaPlan, null)); setConLabRegla(true); setHojaRegla(true); }} etiqueta="Editar la regla de firma del plan">
               <Text style={s.filaTitulo}>
-                {reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} % · Lab ${reglaPlan.minimo_laboratorio ?? '—'} % · Asistencia ${reglaPlan.minimo_asistencia} %` : 'Sin regla propia: se usa la del reglamento'}
+                {reglaPlan ? `Teoría ${reglaPlan.minimo_teoria} %, laboratorio ${reglaPlan.minimo_laboratorio ?? '—'} %, asistencia ${reglaPlan.minimo_asistencia} %` : 'Sin regla propia: se usa la del reglamento'}
               </Text>
               <Text style={[s.filaDetalle, { marginTop: 4 }]}>La usan todas las materias que no tengan una regla propia. Tocá para cambiarla.</Text>
             </Tarjeta>
@@ -170,7 +173,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
                     key={g.id}
                     icono="git-branch-outline"
                     titulo={g.nombre}
-                    detalle={`Hay que aprobar ${g.cantidad_exigida} · ${datos.materias.filter((m) => m.grupo_optativa_id === g.id).length} materias`}
+                    detalle={`Hay que aprobar ${g.cantidad_exigida} de ${datos.materias.filter((m) => m.grupo_optativa_id === g.id).length} materias`}
                     onPress={() => setGrupo({ id: g.id, nombre: g.nombre, cantidad: String(g.cantidad_exigida) })}
                     ultima={i === datos.grupos.length - 1}
                   />
@@ -187,9 +190,9 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
                     <Fila
                       key={m.id}
                       titulo={m.nombre}
-                      detalle={`${resumenHoras(m)}${m.tiene_laboratorio ? ' · con laboratorio' : ''}${m.grupo_optativa_id ? ` · optativa (${nombreGrupo(m.grupo_optativa_id) ?? ''})` : ''}`}
+                      detalle={`${resumenHoras(m)}${m.tiene_laboratorio ? ', con laboratorio' : ''}${m.grupo_optativa_id ? `, optativa (${nombreGrupo(m.grupo_optativa_id) ?? ''})` : ''}`}
                       derecha={datos.reglas.some((r) => r.materia_id === m.id) ? <Insignia texto="Regla propia" color={colores.azul} fondo={fondos.tarjeta} /> : undefined}
-                      onPress={() => router.push(`/admin/materia?id=${m.id}&plan=${plan.id}`)}
+                      onPress={() => abrirPantalla(`/admin/materia?id=${m.id}&plan=${plan.id}`)}
                       ultima={i === ms.length - 1}
                     />
                   ))}
@@ -203,7 +206,7 @@ function Formulario({ datos, carreraId, recargar }: { datos: PlanAdmin | null; c
         )}
         <View style={{ height: 88 }} />
       </Pantalla>
-      {plan && <BotonFlotante etiqueta="Nueva materia" onPress={() => router.push(`/admin/materia?plan=${plan.id}`)} />}
+      {plan && <BotonFlotante etiqueta="Nueva materia" onPress={() => abrirPantalla(`/admin/materia?plan=${plan.id}`)} />}
 
       <Hoja visible={hojaRegla} titulo="Regla de firma del plan" onCerrar={() => setHojaRegla(false)} pie={<Boton texto="Guardar regla" icono="checkmark" onPress={guardarRegla} cargando={guardando} />}>
         <FormRegla f={fr} onCambio={setFr} conLab={conLabRegla} />

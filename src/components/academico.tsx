@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { ResultadoFirma, Semaforo } from '../lib/firma';
+import type { Semaforo } from '../lib/firma';
 import type { EstadoMateria } from '../lib/progreso';
 import { colores, coloresEstado, coloresSemaforo, crearEstilos, espacio, fondos, fuentes, radio } from '../tema';
 import { Segmentado, Insignia, type NombreIcono } from './ui';
@@ -33,7 +33,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
   const { opacity, translateY } = useAparecer(retraso, 10);
   return (
     <FilaTocable
-      onPress={onPress}
+      onPress={() => onPress()}
       marcada={seleccionada}
       accessibilityRole={modoSeleccion ? 'checkbox' : 'button'}
       accessibilityState={modoSeleccion ? { checked: seleccionada } : undefined}
@@ -51,7 +51,7 @@ export function FichaMateria({ nombre, codigo, estado, notaFinal, faltan, onPres
       </View>
       <View style={{flex:1,gap:3,alignSelf:'center'}}>
         <Text style={est.fichaNombre}>{nombre}</Text>
-        <Text style={[est.fichaEstado,{color:colores.textoSuave}]}>{[codigo,estado==='bloqueada' && faltan?'Faltan '+faltan:c.nombre].filter(Boolean).join(' · ')}</Text>
+        <Text style={[est.fichaEstado,{color:colores.textoSuave}]}>{[codigo,estado==='bloqueada' && faltan?'Faltan '+faltan:c.nombre].filter(Boolean).join(' - ')}</Text>
       </View>
       {notaFinal!=null && <Text style={{fontFamily:fuentes.bold,fontSize:19,color:colores.marino}}>{nota(notaFinal)}</Text>}
       {!modoSeleccion && <Ionicons name="chevron-forward" size={16} color={colores.textoTenue}/>}
@@ -64,35 +64,6 @@ export function InsigniaSemaforo({ semaforo, firma }: { semaforo: Semaforo; firm
   const c = coloresSemaforo[semaforo];
   const icono: Record<Semaforo, NombreIcono> = { verde: 'trending-up', amarillo: 'warning', rojo: 'close-circle', sin_datos: 'remove-circle-outline' };
   return <Insignia texto={c.nombre} color={c.texto} fondo={c.fondo} icono={icono[semaforo]} />;
-}
-
-/**
- * Semáforo para mostrar: el peor de los componentes que ya tienen datos.
- * (Un componente sin cargar no debería tapar que el resto va bien.)
- */
-export function semaforoVisible(r: ResultadoFirma): Semaforo {
-  if (r.firma) return 'verde';
-  const partes = [r.teoria.semaforo, r.laboratorio?.semaforo, r.asistencia.semaforo, r.asistenciaLab?.semaforo].filter(
-    (x): x is Semaforo => x != null && x !== 'sin_datos',
-  );
-  if (!partes.length) return 'sin_datos';
-  if (partes.includes('rojo')) return 'rojo';
-  if (partes.includes('amarillo') || r.faltaNotaLab) return 'amarillo';
-  return 'verde';
-}
-
-/** Frase corta que resume el resultado de firma. */
-export function resumenFirma(r: ResultadoFirma): string {
-  if (r.firma) return 'Hoy cumplís todo lo que pide la firma. Cuando termine, registrala en la materia.';
-  if (r.teoria.imposible || r.laboratorio?.imposible) return 'Con lo que falta ya no llegás al mínimo.';
-  if (r.asistencia.faltasDisponibles != null && r.asistencia.faltasDisponibles < 0) return 'Superaste el límite de faltas.';
-  const partes: string[] = [];
-  if (r.teoria.necesario != null && !r.teoria.asegurado) partes.push(`${pct(r.teoria.necesario)} en lo que falta de teoría`);
-  if (r.laboratorio?.necesario != null && !r.laboratorio.asegurado) partes.push(`${pct(r.laboratorio.necesario)} en laboratorio`);
-  if (partes.length) return `Necesitás ${partes.join(' y ')}.`;
-  if (r.faltaNotaLab) return 'Falta cargar tu nota de laboratorio para llegar a la firma.';
-  if (r.teoria.noAplica ? r.laboratorio?.actual == null : r.teoria.actual == null) return 'Cargá tus notas para ver cómo vas.';
-  return 'Seguí así.';
 }
 
 /** Selector de estado de una materia (4 opciones con su color). */

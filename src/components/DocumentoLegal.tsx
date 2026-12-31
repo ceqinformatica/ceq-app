@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useRef, type ComponentRef } from 'react';
 import { AccessibilityInfo, Linking, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { BarraSuperior, Mensaje, Pantalla } from './ui';
@@ -15,9 +14,10 @@ import {
 } from '../lib/legal';
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, texto } from '../tema';
 import { useTema } from '../context/TemaProvider';
+import { abrirPantalla, volverA } from './Transformacion';
 
 /** Sin historial (por ejemplo, abierta desde un enlace): vuelve al inicio, que lleva al acceso o a las pestañas. */
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/'));
+const volver = () => volverA('/');
 
 const escribir = () => Linking.openURL(`mailto:${CORREO_CONTACTO}`).catch(() => {});
 
@@ -31,14 +31,12 @@ const escribir = () => Linking.openURL(`mailto:${CORREO_CONTACTO}`).catch(() => 
 export function PantallaLegal({ documento: d }: { documento: DocumentoLegal }) {
   useTema();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const hoja = useRef(0);
-  const posiciones = useRef<number[]>([]);
   const titulos = useRef<(ComponentRef<typeof Text> | null)[]>([]);
   const ir = (i: number) => {
-    const y = hoja.current + (posiciones.current[i] ?? 0) - espacio.s;
-    scroll.current?.scrollTo({ y: Math.max(0, y), animated: true });
-    // Con lector de pantalla, el foco pasa al título del artículo y no se queda en el índice.
     const titulo = titulos.current[i];
+    const interno = scroll.current?.getInnerViewRef();
+    if (interno) titulo?.measureLayout(interno as never, (_x, y) => scroll.current?.scrollTo({ y: Math.max(0, y - espacio.l - espacio.s), animated: true }), () => {});
+    // Con lector de pantalla, el foco pasa al título del artículo y no se queda en el índice.
     if (titulo && Platform.OS !== 'web') setTimeout(() => AccessibilityInfo.sendAccessibilityEvent(titulo, 'focus'), 450);
   };
 
@@ -65,29 +63,17 @@ export function PantallaLegal({ documento: d }: { documento: DocumentoLegal }) {
         ))}
       </View>
 
-      <View
-        style={est.hoja}
-        onLayout={(e) => {
-          hoja.current = e.nativeEvent.layout.y;
-        }}
-      >
+      <View style={est.hoja}>
         <Text style={est.fecha}>Versión {d.version} - Última actualización: {d.actualizado}</Text>
         <Texto>{d.intro}</Texto>
 
         {d.secciones.map((sec, i) => (
-          <View
-            key={sec.titulo}
-            onLayout={(e) => {
-              posiciones.current[i] = e.nativeEvent.layout.y;
-            }}
-          >
-            <Articulo seccion={sec} numero={i + 1} refTitulo={(r) => { titulos.current[i] = r; }} />
-          </View>
+          <Articulo key={sec.titulo} seccion={sec} numero={i + 1} refTitulo={(r) => { titulos.current[i] = r; }} />
         ))}
       </View>
 
       <Text style={est.pie}>Portal FCQ - CEQ y representantes estudiantiles</Text>
-      <Text style={[est.pie, { marginTop: espacio.s }]}>Diseño y desarrollo: Josué Bogado · Secretaría de Informática · Periodo 2026 - 2027</Text>
+      <Text style={[est.pie, { marginTop: espacio.s }]}>Diseño y desarrollo: Josué Bogado, Secretaría de Informática. Periodo 2026 - 2027</Text>
     </Pantalla>
   );
 }
@@ -135,7 +121,7 @@ function Bloque({ bloque: b, numero }: { bloque: BloqueLegal; numero: string | n
         <View style={{ gap: espacio.xs }}>
           <Texto>{b.texto}</Texto>
           <Pressable
-            onPress={() => router.push(destino)}
+            onPress={() => abrirPantalla(destino)}
             accessibilityRole="link"
             accessibilityLabel={`Leer la ${b.nombre}`}
             style={({ pressed }) => [est.enlaceFila, pressed && { opacity: 0.6 }]}

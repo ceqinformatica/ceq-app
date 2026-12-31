@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, EvitaTeclado, Mensaje, Pantalla, s } from '../../components/ui';
 import { useSesion } from '../../context/SesionProvider';
+import { volverA } from '../../components/Transformacion';
 import { MODO_DEMO } from '../../datos/demo';
 import { cambiarClave, canjearCodigo, confirmarConClave } from '../../lib/auth';
 import { CLAVE_MINIMA, metodosDeCuenta, avisosClaveEnVivo, problemaClaveNueva, traducirErrorClave } from '../../lib/recuperacion';
@@ -73,7 +74,7 @@ export default function Restablecer() {
   };
 
   const titulo = cambiar ? 'Cambiar contraseña' : 'Contraseña nueva';
-  const volver = cambiar && router.canGoBack() ? () => router.back() : salirDeAca;
+  const volver = cambiar && router.canGoBack() ? () => volverA('/') : salirDeAca;
 
   return (
     <EvitaTeclado>

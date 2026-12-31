@@ -35,6 +35,7 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/entrar-pantalla",
       "expo-secure-store",
       "expo-web-browser",
       [

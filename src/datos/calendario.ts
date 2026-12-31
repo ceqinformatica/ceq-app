@@ -5,11 +5,12 @@
 import type { CategoriaCalendario, EventoCalendario } from '../lib/calendario';
 import { finDeSemestre, hoyPy, semestreEnCurso, textoSemestre, valeHastaSinCalendario } from '../lib/carnet';
 import { lanzar } from '../lib/errores';
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import type { CalendarioDb } from '../lib/tipos-db';
 import { CALENDARIO_FCQ_2026 } from './calendario-fcq';
 import { db, esperar, idDemo, MODO_DEMO } from './demo';
 import { generacionWidget, guardarDiasLibresWidget } from './widget';
+import type { Cuenta } from '../lib/cuenta-abierta';
 
 const aEvento = (c: CalendarioDb): EventoCalendario => ({
   id: c.id, anio: c.anio, semestre: c.semestre, categoria: c.categoria, titulo: c.titulo, desde: c.desde, hasta: c.hasta, detalle: c.detalle,
@@ -70,7 +71,7 @@ export interface FormularioFecha {
   detalle: string;
 }
 
-export async function guardarFechaCalendario(id: string | null, f: FormularioFecha): Promise<void> {
+export async function guardarFechaCalendario(miCuenta: Cuenta, id: string | null, f: FormularioFecha): Promise<void> {
   const fila = {
     titulo: f.titulo.trim(),
     categoria: f.categoria,
@@ -88,17 +89,17 @@ export async function guardarFechaCalendario(id: string | null, f: FormularioFec
     return;
   }
   if (id) {
-    const { data, error } = await supabase.from('calendario_academico').update(fila).eq('id', id).select('id');
+    const { data, error } = await conCuenta(miCuenta).from('calendario_academico').update(fila).eq('id', id).select('id');
     lanzar(error);
     if (!data?.length) throw new Error('Esta fecha ya no existe: puede que otra persona la haya borrado.');
     return;
   }
-  const { error } = await supabase.from('calendario_academico').insert(fila);
+  const { error } = await conCuenta(miCuenta).from('calendario_academico').insert(fila);
   lanzar(error);
 }
 
 /** Agrega varias fechas de una vez (las leídas del PDF del calendario). */
-export async function agregarFechasCalendario(fechas: FormularioFecha[]): Promise<void> {
+export async function agregarFechasCalendario(miCuenta: Cuenta, fechas: FormularioFecha[]): Promise<void> {
   if (!fechas.length) return;
   const ahora = new Date().toISOString();
   const filas = fechas.map((f) => ({
@@ -116,15 +117,15 @@ export async function agregarFechasCalendario(fechas: FormularioFecha[]): Promis
     for (const fila of filas) db.calendario.push({ ...fila, id: idDemo(), clave: null, created_at: ahora });
     return;
   }
-  const { error } = await supabase.from('calendario_academico').insert(filas);
+  const { error } = await conCuenta(miCuenta).from('calendario_academico').insert(filas);
   lanzar(error);
 }
 
-export async function borrarFechaCalendario(id: string): Promise<void> {
+export async function borrarFechaCalendario(miCuenta: Cuenta, id: string): Promise<void> {
   if (MODO_DEMO) {
     db.calendario = db.calendario.filter((c) => c.id !== id);
     return;
   }
-  const { error } = await supabase.from('calendario_academico').delete().eq('id', id);
+  const { error } = await conCuenta(miCuenta).from('calendario_academico').delete().eq('id', id);
   lanzar(error);
 }

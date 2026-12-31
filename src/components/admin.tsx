@@ -11,6 +11,7 @@ import type { Carrera } from '../lib/tipos-db';
 import { CampoFechaHora, hoy } from './fecha';
 import { colores, espacio, fondos, fuentes, radio } from '../tema';
 import { Chip, logoCeq, s, Segmentado } from './ui';
+import { Despliega } from './cambio';
 
 export interface Cuando {
   modo: 'ahora' | 'programar';
@@ -41,7 +42,7 @@ export function SelectorCuando({ valor, onCambio, textoAhora = 'Ahora' }: { valo
         valor={valor.modo}
         onCambio={(modo) => onCambio({ ...valor, modo })}
       />
-      {valor.modo === 'programar' && (
+      <Despliega abierto={valor.modo === 'programar'}>{valor.modo === 'programar' && (
         <View style={{ marginTop: espacio.m }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginBottom: espacio.m }}>
             {sugeridos.map((a) => {
@@ -59,7 +60,7 @@ export function SelectorCuando({ valor, onCambio, textoAhora = 'Ahora' }: { valo
             </Text>
           )}
         </View>
-      )}
+      )}</Despliega>
     </View>
   );
 }
@@ -119,9 +120,9 @@ export function VistaPrevia({ titulo, cuerpo }: { titulo: string; cuerpo: string
 export function estadoNotificacion(estado: string, destinatarios: number | null, cuando: string): { texto: string; color: string; fondo: string } {
   switch (estado) {
     case 'pendiente':
-      return { texto: `Programada · ${describirCuando(cuando)}`, color: colores.amarillo, fondo: fondos.amarilloFondo };
+      return { texto: `Programada - ${describirCuando(cuando)}`, color: colores.amarillo, fondo: fondos.amarilloFondo };
     case 'enviada':
-      return { texto: `Enviada a ${destinatarios ?? 0} · ${describirCuando(cuando)}`, color: colores.verde, fondo: fondos.verdeFondo };
+      return { texto: `Enviada a ${destinatarios ?? 0} - ${describirCuando(cuando)}`, color: colores.verde, fondo: fondos.verdeFondo };
     case 'error':
       return { texto: 'No se pudo enviar', color: colores.rojo, fondo: fondos.rojoFondo };
     case 'sin_destinatarios':

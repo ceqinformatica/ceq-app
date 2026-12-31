@@ -13,6 +13,13 @@
  * llama la app.
  */
 export const RPC_QUE_GUARDAN: ReadonlySet<string> = new Set([
+  'apelar_veto',
+  'bloquear_tutor',
+  'moderar_tutoria',
+  'reportar_tutoria',
+  'resolver_veto',
+  'vetar_cuenta',
+  'vetar_tutor',
   'aprobar_solicitud_carnet',
   'borrar_final',
   'borrar_historial_notificaciones',
@@ -45,6 +52,7 @@ export const RPC_QUE_GUARDAN: ReadonlySet<string> = new Set([
 /** Funciones que solo leen, o que no cambian nada que se vea en pantalla. */
 export const RPC_SIN_CAMBIOS_VISIBLES: ReadonlySet<string> = new Set([
   'alcance_notificacion',
+  'apelaciones_por_revisar',
   'asistente_resumen',
   'buscar_estudiantes',
   'es_admin_original',
@@ -54,13 +62,21 @@ export const RPC_SIN_CAMBIOS_VISIBLES: ReadonlySet<string> = new Set([
   'listar_invitaciones_admin',
   'materia_en_uso',
   'mi_invitacion_admin',
+  'mi_veto',
   'pendientes_panel',
   // Se llama al abrir la app y en Perfil: anota el celular, no datos que se ven.
   'registrar_dispositivo',
+  'reportes_de_tutoria',
   'resumen_admin',
+  'tutores_bloqueados',
+  'tutorias_para_moderar',
+  'tutorias_por_revisar',
   // Anota la consulta en el registro de verificaciones, que no se muestra.
   'carnet_vale_hasta',
   'verificar_carnet',
+  'vetos_para_panel',
+  // Suma uno al contador de números pedidos del día, que no se muestra.
+  'whatsapp_de_tutoria',
 ]);
 
 /** ¿Este pedido a la API de datos de Supabase guarda algo? */
@@ -78,6 +94,13 @@ export function esEscritura(url: string, metodo: string | undefined): boolean {
   if (rpc) return RPC_QUE_GUARDAN.has(rpc[1]);
   // Insertar, cambiar o borrar filas de una tabla.
   return m === 'POST' || m === 'PATCH' || m === 'PUT' || m === 'DELETE';
+}
+
+/** ¿Este pedido sube, cambia o borra un archivo? (Pedir una lista o un enlace firmado también es POST, y no.) */
+export function esEscrituraDeArchivo(url: string, metodo: string | undefined): boolean {
+  if (!['POST', 'PUT', 'DELETE'].includes((metodo ?? 'GET').toUpperCase())) return false;
+  const ruta = /\/storage\/v1\/object\/([^/?]+)/.exec(url)?.[1];
+  return ruta != null && !['sign', 'list', 'list-v2', 'info'].includes(ruta);
 }
 
 let ultima = 0;

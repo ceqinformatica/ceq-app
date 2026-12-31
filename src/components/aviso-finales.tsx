@@ -1,5 +1,4 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSesion } from '../context/SesionProvider';
@@ -8,10 +7,13 @@ import { pedirPermisoAlActivar } from '../lib/notificaciones';
 import { agregarFinalesAAgenda, cargarMisFinales, estaEnAgenda } from '../datos/finales-oficiales';
 import { usarDatos } from '../datos/usarDatos';
 import { rango } from '../lib/calendario';
+import { sinRepetir, textoCuandoAvisa, textoDelCambio, textoDelRecordatorio } from '../lib/elegir-finales';
 import { textoError } from '../lib/errores';
 import { avisosDeFinales, clavesDeAviso, cuantosLlamados } from '../lib/finales-publicados';
 import { espacio } from '../tema';
-import { Boton, Mensaje, s, Seccion, Tarjeta } from './ui';
+import { Boton, BotonIcono, Mensaje, s, Seccion, Tarjeta } from './ui';
+import { useCuenta } from './useCuenta';
+import { abrirPantalla } from './Transformacion';
 
 /** Avisos que dijiste "Ahora no", guardados en el celular por cuenta (sin crecer para siempre). */
 function useAvisosOcultos(uid: string | undefined) {
@@ -40,14 +42,17 @@ function useAvisosOcultos(uid: string | undefined) {
 /**
  * Inicio: "Salieron las fechas de final de …" para materias firmadas cuyas
  * fechas oficiales (las que publicó el CEQ) todavía no están en tu agenda.
- * Usa la misma caché que Fechas de finales. Se puede dejar para después con
- * "Ahora no"; vuelve solo si el CEQ publica una fecha nueva de esa materia.
+ * Con una sola fecha se agrega desde acá; con varias se elige en Fechas de
+ * finales. Usa la misma caché que esa pantalla. Se puede dejar para después con
+ * "Ahora no"; vuelve solo si el CEQ publica una fecha nueva de esa materia. Si
+ * cambió la fecha de un final que ya está en tu agenda, lo dice y la corrige.
  */
 export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
   onAgregado?: () => void;
   /** Materias guardadas como firmadas que la app muestra como cursando (las notas no las respaldan): no reciben el aviso. */
   noFirmadas?: readonly string[];
 }) {
+  const miCuenta = useCuenta();
   const { perfil, sesion } = useSesion();
   const { ocultos, ocultar } = useAvisosOcultos(sesion?.user.id);
   const { datos, recargar } = usarDatos(
@@ -63,7 +68,7 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
   const ocupado = useRef(false);
   const avisos = useMemo(
     () => (datos && ocultos
-      ? avisosDeFinales(datos.fechas.filter((f) => !f.materiaId || !noFirmadas?.includes(f.materiaId)), (f) => estaEnAgenda(f, datos.enAgenda), 3, new Date(), ocultos).filter((a) => !agregadas.has(a.materiaId))
+      ? avisosDeFinales(datos.fechas.filter((f) => f.cambio || !f.materiaId || !noFirmadas?.includes(f.materiaId)), (f) => estaEnAgenda(f, datos.enAgenda), 3, new Date(), ocultos).filter((a) => !agregadas.has(a.materiaId))
       : []),
     [datos, ocultos, agregadas, noFirmadas],
   );
@@ -86,17 +91,16 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
     setAgregando(materiaId);
     setAviso(null);
     try {
-      const n = await agregarFinalesAAgenda(a.fechas, datos.enAgenda);
+      const { nuevos, cambiados } = await agregarFinalesAAgenda(miCuenta, a.fechas, datos.enAgenda);
       setAgregadas((antes) => new Set(antes).add(materiaId));
-      const llamados = cuantosLlamados(a);
       // Recién al activar un recordatorio se pide el permiso de notificaciones (B5).
-      const permiso = n > 0 && perfil?.notif_recordatorios !== false ? await pedirPermisoAlActivar().catch(() => 'error' as const) : null;
+      const permiso = nuevos + cambiados > 0 && perfil?.notif_recordatorios !== false ? await pedirPermisoAlActivar().catch(() => 'error' as const) : null;
       const sinPermiso = celularBloquea || permiso === 'sin_permiso';
       setAviso({
         tipo: 'exito',
-        texto: n === 0
-          ? `${llamados === 1 ? 'El final de' : 'Los finales de'} ${a.materia} ya ${llamados === 1 ? 'estaba' : 'estaban'} en tu agenda.`
-          : `Listo: ${llamados === 1 ? 'el final de' : `los ${llamados} llamados de`} ${a.materia} ${llamados === 1 ? 'quedó' : 'quedaron'} en tu agenda. ${sinPermiso ? 'Este celular tiene las notificaciones de la app apagadas, así que no te va a llegar aviso hasta que las actives en los ajustes del teléfono.' : perfil?.notif_recordatorios === false ? 'Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.' : 'Te avisamos antes de la fecha.'}`,
+        texto: nuevos + cambiados === 0
+          ? `El final de ${a.materia} ya estaba en tu agenda.`
+          : `Listo: ${cambiados ? `${cambiados === 1 ? 'el final' : 'los finales'} de ${a.materia} ya ${cambiados === 1 ? 'tiene' : 'tienen'} la fecha nueva` : `el final de ${a.materia} quedó`} en tu agenda. ${textoDelRecordatorio(sinPermiso, perfil?.notif_recordatorios === false, cambiados ? textoCuandoAvisa(nuevos, cambiados) : undefined)}`,
       });
       // Inicio vuelve a cargar: "Próximas fechas" y el widget se enteran del alta.
       onAgregado?.();
@@ -111,27 +115,42 @@ export function AvisoFinalesPublicados({ onAgregado, noFirmadas }: {
 
   return (
     <>
-      <Seccion icono="document-text-outline" accion={{ texto: 'Ver fechas', onPress: () => router.push('/finales-fechas') }}>Fechas de finales</Seccion>
+      <Seccion icono="document-text-outline" accion={{ texto: 'Ver fechas', onPress: () => abrirPantalla('/finales-fechas') }}>Fechas de finales</Seccion>
       {avisos.length > 0 && (
         <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
           {avisos.map((a, i) => {
             const llamados = cuantosLlamados(a);
             return (
               <View key={a.materiaId} style={[{ paddingVertical: espacio.m }, i < avisos.length - 1 && s.filaLinea]}>
-                <Text style={s.filaTitulo} numberOfLines={2}>Salieron las fechas de final de {a.materia}</Text>
-                <Text style={s.filaDetalle}>
-                  {llamados === 1 ? `Un llamado: el ${rango(a.primera, a.primera)}.` : `${llamados} llamados. El primero es el ${rango(a.primera, a.primera)}.`}
-                </Text>
+                {a.cambio ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: espacio.s }}>
+                    <Text style={[s.filaTitulo, { flex: 1 }]}>{textoDelCambio(a.materia, sinRepetir(a.fechas))}</Text>
+                    <BotonIcono icono="close" plano tamano={20} etiqueta={`Cerrar el aviso de ${a.materia}`} deshabilitado={agregando != null} onPress={() => ocultar(clavesDeAviso(a))} />
+                  </View>
+                ) : (
+                  <>
+                    <Text style={s.filaTitulo} numberOfLines={2}>Salieron las fechas de final de {a.materia}</Text>
+                    <Text style={s.filaDetalle}>
+                      {llamados === 1 ? `Un llamado: el ${rango(a.primera, a.primera)}.` : `${llamados} llamados. El primero es el ${rango(a.primera, a.primera)}.`}
+                    </Text>
+                  </>
+                )}
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.s }}>
-                  <Boton
-                    texto="Agregar a mi agenda"
-                    icono="calendar"
-                    compacto
-                    cargando={agregando === a.materiaId}
-                    deshabilitado={agregando != null && agregando !== a.materiaId}
-                    onPress={() => agregar(a.materiaId)}
-                  />
-                  <Boton texto="Ahora no" variante="secundario" compacto deshabilitado={agregando != null} onPress={() => ocultar(clavesDeAviso(a))} />
+                  {/* Un cambio se corrige con un toque si cada fecha vieja tiene una sola nueva. */}
+                  {sinRepetir(a.fechas).length === (a.cambio ? new Set(a.fechas.map((f) => f.cambio?.id)).size : 1) ? (
+                    <Boton
+                      texto={a.cambio ? 'Cambiar en mi agenda' : 'Agregar a mi agenda'}
+                      icono="calendar"
+                      compacto
+                      cargando={agregando === a.materiaId}
+                      deshabilitado={agregando != null && agregando !== a.materiaId}
+                      onPress={() => agregar(a.materiaId)}
+                    />
+                  ) : (
+                    // Con varias fechas se elige cuál rendir, viendo cómo queda con los otros finales.
+                    <Boton texto="Elegir cuál rendir" icono="calendar" compacto deshabilitado={agregando != null} onPress={() => abrirPantalla('/finales-fechas')} />
+                  )}
+                  {!a.cambio && <Boton texto="Ahora no" variante="secundario" compacto deshabilitado={agregando != null} onPress={() => ocultar(clavesDeAviso(a))} />}
                 </View>
               </View>
             );

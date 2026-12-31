@@ -10,7 +10,8 @@ import { AnilloProgreso, BarraProgreso } from '../../components/graficos';
 import { Diagrama } from '../../components/Diagrama';
 import { TutorialDiagrama } from '../../components/TutorialDiagrama';
 import { marcarTutorialVisto, tutorialVisto } from '../../lib/tutorial-diagrama';
-import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, Tarjeta } from '../../components/ui';
+import { Cascada } from '../../components/movimiento';
+import { Boton, BotonIcono, CabeceraMarca, Campo, Cargando, Chip, EstadoVacio, Fila, Mensaje, Pantalla, s, Segmentado, useLente, Tarjeta } from '../../components/ui';
 import { useHuecoBarraPestanas } from '../../components/BarraPestanas';
 import { useSesion } from '../../context/SesionProvider';
 import { cargarMalla, deshacerCursando, marcarCursandoEnBloque, type CambioEstado, type CursandoMarcada } from '../../datos/academico';
@@ -20,6 +21,9 @@ import { calcularProgreso, materiasContadas, elegiblesParaCursar, requisitosFalt
 import { colores, crearEstilos, espacio, fondos, fuentes, radio, sombras } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
 import { textoError } from '../../lib/errores';
+import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla } from '../../components/Transformacion';
+import { Cambia, Recogible, useCambio, Despliega } from '../../components/cambio';
 
 type Filtro = 'todas' | 'disponibles' | 'cursando' | 'firmadas' | 'aprobadas' | 'optativas';
 const FILTROS: { valor: Filtro; texto: string }[] = [
@@ -35,6 +39,7 @@ const FILTROS: { valor: Filtro; texto: string }[] = [
 const OPTATIVAS = 0;
 
 export default function Carrera() {
+  const miCuenta = useCuenta();
   useTema();
   // Materias por fila: 2 en el celular, 3 o 4 en tablet.
   const { dosColumnas, barraLateral } = useDisposicion();
@@ -44,6 +49,9 @@ export default function Carrera() {
   const { datos: malla, cargando, error, refrescando, recargar, setDatos, sinConexion } = usarDatos(() => cargarMalla(planId, perfil?.carrera_id), [planId, perfil?.carrera_id], { cache: `malla:${planId}` });
   /** 'materias' = la lista de siempre; 'diagrama' = lienzo con las correlativas. */
   const [modo, setModoBase] = useState<'materias' | 'diagrama'>('materias');
+  // El selector responde al toque; la pantalla cambia de lista a diagrama cuando lo de antes ya se fue.
+  const { visto: modoVisto, recogido } = useCambio(modo);
+  const lente = useLente();
   const [gestion, setGestion] = useState(false);
   const [buscar, setBuscar] = useState(false);
   const [tutorial, setTutorial] = useState(false);
@@ -155,7 +163,7 @@ export default function Carrera() {
     setGuardando(true);
     try {
       // Solo cambian las que no tenían estado (o estaban en "pendiente"); las demás no se tocan.
-      const hechas = await marcarCursandoEnBloque(ids);
+      const hechas = await marcarCursandoEnBloque(miCuenta, ids);
       aplicar(hechas.map((h) => ({ materiaId: h.materiaId, estado: 'cursando', notaFinal: null })));
       setSeleccion(null);
       const n = hechas.length;
@@ -176,7 +184,7 @@ export default function Carrera() {
   const deshacerMarcadas = async (hechas: CursandoMarcada[]) => {
     setGuardando(true);
     try {
-      await deshacerCursando(hechas);
+      await deshacerCursando(miCuenta, hechas);
       aplicar(hechas.map((h) => ({ materiaId: h.materiaId, estado: 'pendiente', notaFinal: null })));
       setAviso({ texto: 'Listo, volvió todo como estaba.' });
     } catch (e) {
@@ -221,11 +229,11 @@ export default function Carrera() {
     return { progreso, promedio, prom, cursando, estadoDe, semestres: [...semestres.entries()].sort((a, b) => orden(a[0]) - orden(b[0])) };
   }, [malla, filtro, busqueda]);
 
-  const sub = [malla?.carrera, malla?.plan?.nombre].filter(Boolean).join(' · ') || 'Tu malla y tu avance';
+  const sub = [malla?.carrera, malla?.plan?.nombre].filter(Boolean).join(' - ') || 'Tu malla y tu avance';
 
   return (
     <View style={{ flex: 1, backgroundColor: fondos.fondo }}>
-    <Pantalla refScroll={refScroll} scroll={modo !== 'diagrama'} estilo={modo === 'diagrama' ? { flex: 1, paddingBottom: espacio.s } : undefined} cabecera={<CabeceraMarca titulo={textoApp('carrera.titulo')} sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => router.push('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
+    <Pantalla refScroll={refScroll} scroll={modoVisto !== 'diagrama'} estilo={modoVisto === 'diagrama' ? { flex: 1, paddingBottom: espacio.s } : undefined} cabecera={<CabeceraMarca titulo={textoApp('carrera.titulo')} sub={sub} derecha={<BotonIcono icono="stats-chart" etiqueta="Promedio y estadísticas" plano onPress={() => abrirPantalla('/estadisticas')} />} sinConexion={sinConexion && malla ? error : null} />} refrescando={refrescando} onRefrescar={recargar}>
       {cargando && !malla ? (
         <Tarjeta estilo={{ marginTop: -espacio.xxl }}><Cargando texto="Cargando tu malla…" /></Tarjeta>
       ) : error && !malla ? (
@@ -236,15 +244,16 @@ export default function Carrera() {
         <Tarjeta estilo={{ marginTop: -espacio.xxl }}>
           <EstadoVacio icono="construct-outline" titulo="Malla en preparación" texto="El CEQ todavía está cargando las materias de tu plan. Volvé a mirar pronto." />
         </Tarjeta>
-      ) : malla && vista && modo === 'diagrama' ? (
+      ) : malla && vista && modoVisto === 'diagrama' ? (
         <>
           <Segmentado
             estilo={{ marginTop: -espacio.xxl, marginBottom: espacio.m }}
             opciones={[{ valor: 'materias', texto: 'Materias' }, { valor: 'diagrama', texto: 'Diagrama' }]}
             valor={modo}
             onCambio={setModo}
+            lente={lente}
           />
-          <Diagrama malla={malla} onAyuda={() => setTutorial(true)} />
+          <Recogible recogido={recogido} estilo={{ flex: 1 }}><Diagrama malla={malla} onAyuda={() => setTutorial(true)} /></Recogible>
         </>
       ) : malla && vista ? (
         <>
@@ -253,14 +262,16 @@ export default function Carrera() {
             opciones={[{ valor: 'materias', texto: 'Materias' }, { valor: 'diagrama', texto: 'Diagrama' }]}
             valor={modo}
             onCambio={setModo}
+            lente={lente}
           />
-          <Tarjeta onPress={() => router.push('/estadisticas')} etiqueta={`Ver promedio y estadísticas. ${vista.progreso.porcentaje} por ciento. Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}${vista.progreso.optativas.length ? `. Optativas ${vista.progreso.optativas.reduce((t, o) => t + Math.min(o.aprobadas, o.exigidas), 0)} de ${vista.progreso.optativas.reduce((t, o) => t + o.exigidas, 0)}` : ""}`}>
+          <Recogible recogido={recogido}>
+          <Tarjeta onPress={() => abrirPantalla('/estadisticas')} etiqueta={`Ver promedio y estadísticas. ${vista.progreso.porcentaje} por ciento. Obligatorias ${vista.progreso.obligatoriasAprobadas} de ${vista.progreso.obligatoriasTotales}${vista.progreso.optativas.length ? `. Optativas ${vista.progreso.optativas.reduce((t, o) => t + Math.min(o.aprobadas, o.exigidas), 0)} de ${vista.progreso.optativas.reduce((t, o) => t + o.exigidas, 0)}` : ""}`}>
             <View style={{flexDirection:'row',alignItems:'center',gap:16}}>
               <AnilloProgreso porcentaje={vista.progreso.porcentaje} tamano={86} grosor={8}/>
               <View style={{flex:1,gap:6}}>
                 <Text style={s.filaDetalle}>Promedio con aplazos</Text>
                 <Text style={{fontFamily:fuentes.bold,fontSize:32,color:colores.texto,letterSpacing:-1}}>{nota(vista.promedio)}</Text>
-                <Text style={s.filaDetalle}>{materiasContadas(vista.progreso).aprobadas}/{materiasContadas(vista.progreso).total} materias aprobadas · {vista.cursando} en curso</Text>
+                <Text style={s.filaDetalle}>{materiasContadas(vista.progreso).aprobadas}/{materiasContadas(vista.progreso).total} materias aprobadas, {vista.cursando} en curso</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colores.marino}/>
             </View>
@@ -293,7 +304,7 @@ export default function Carrera() {
             </Tarjeta>
           )}
 
-          {aviso && (
+          <Despliega abierto={!!aviso} alMontar>{aviso && (
             <Tarjeta variante="celeste" estilo={aviso.error ? { backgroundColor: fondos.rojoFondo } : undefined}>
               <View style={{ flexDirection: 'row', gap: espacio.s, alignItems: 'flex-start' }}>
                 <Ionicons name={aviso.error ? 'alert-circle' : 'checkmark-circle'} size={20} color={aviso.error ? colores.rojo : colores.verde} />
@@ -304,8 +315,9 @@ export default function Carrera() {
                 <Boton texto="Cerrar" variante="fantasma" compacto onPress={() => setAviso(null)} />
               </View>
             </Tarjeta>
-          )}
+          )}</Despliega>
 
+          <Cambia clave={!!seleccion}>
           {seleccion ? (
             <Tarjeta>
               <Text style={[s.filaTitulo, { color: colores.marino }]}>Marcá las que estás cursando</Text>
@@ -321,18 +333,18 @@ export default function Carrera() {
           ) : (
             <>
               <View style={{flexDirection:'row',gap:10,marginBottom:6}}>
-                <Boton texto="Importar EALU" compacto variante="suave" icono="download-outline" estilo={{flex:1}} onPress={()=>router.push('/extracto')}/>
+                <Boton texto="Importar EALU" compacto variante="suave" icono="download-outline" estilo={{flex:1}} onPress={()=>abrirPantalla('/extracto')}/>
                 <Boton texto={gestion?'Listo':'Gestionar'} compacto variante="suave" icono="options-outline" estilo={{flex:1}} onPress={()=>setGestion(v=>!v)}/>
               </View>
-              {gestion && <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop:8 }}>
+              <Despliega abierto={gestion}>{gestion && <Tarjeta estilo={{ paddingVertical: espacio.xs, marginTop:8 }}>
                 <Fila icono="book-outline" titulo="Marcar las que curso" onPress={empezarSeleccion} ultima />
-              </Tarjeta>}
+              </Tarjeta>}</Despliega>
               <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}>
               <Text ref={refMaterias} style={est.misMaterias} accessibilityRole="header">Mis materias</Text>
               <Pressable accessibilityRole="button" onPress={()=>{if(buscar){setBusqueda('');setFiltro('todas')}setBuscar(v=>!v)}} style={{flexDirection:'row',gap:6,paddingVertical:12,alignItems:'center'}}>
                 <Ionicons name={buscar?'close':'search'} size={18} color={colores.marino}/><Text style={{fontFamily:fuentes.semibold,color:colores.marino}}>{buscar?'Limpiar':'Buscar'}</Text>
               </Pressable></View>
-              {buscar && <><Campo
+              <Despliega abierto={buscar}>{buscar && <><Campo
                 etiqueta="Buscar materia"
                 placeholder="Nombre de la materia"
                 value={busqueda}
@@ -345,11 +357,13 @@ export default function Carrera() {
                 {FILTROS.map((f) => (
                   <Chip key={f.valor} texto={f.texto} elegido={filtro === f.valor} onPress={() => setFiltro(f.valor)} />
                 ))}
-              </View></>}
+              </View></>}</Despliega>
             </>
           )}
+          </Cambia>
           {error && !sinConexion && <Mensaje texto={error} />}
 
+          <Cambia clave={filtro}>
           {vista.semestres.length === 0 && (
             <EstadoVacio icono="filter-outline" titulo="Nada por acá" texto={busqueda.trim() ? 'Ninguna materia coincide con la búsqueda.' : 'No hay materias con este filtro.'} />
           )}
@@ -359,7 +373,7 @@ export default function Carrera() {
             const filas: (typeof materias)[] = [];
             for (let i = 0; i < materias.length; i += porFila) filas.push(materias.slice(i, i + porFila));
             return (
-              <View key={sem} style={{ marginBottom: espacio.s }}>
+              <Cascada key={sem} estilo={{ marginBottom: espacio.s }}>
                 <View style={est.semestre}>
                   <Text style={est.semestreTitulo} accessibilityRole="header" accessibilityLabel={`${sem === OPTATIVAS ? 'Optativas' : nombreNivel(sem)}, ${aprobadas} de ${materias.length} aprobadas`}>
                     {sem === OPTATIVAS ? 'Optativas' : nombreNivel(sem)}
@@ -383,7 +397,7 @@ export default function Carrera() {
                           faltan={faltan}
                           notaFinal={malla.estados.get(m.id)?.notaFinal}
                           seleccionada={seleccion && paraCursar.has(m.id) ? seleccion.has(m.id) : undefined}
-                          onPress={() => (seleccion ? paraCursar.has(m.id) && alternar(m.id) : router.push(`/materia/${m.id}`))}
+                          onPress={() => (seleccion ? paraCursar.has(m.id) && alternar(m.id) : abrirPantalla(`/materia/${m.id}`))}
                         />
                         </View>
                       );
@@ -392,10 +406,12 @@ export default function Carrera() {
                     {Array.from({ length: porFila - fila.length }, (_, k) => <View key={`v${k}`} style={{ flex: 1, minWidth: 0 }} />)}
                   </View>
                 ))}</View>
-              </View>
+              </Cascada>
             );
           })}
+          </Cambia>
           {seleccion && <View style={{ height: altoBarraSeleccion + espacio.l * 2 }} />}
+          </Recogible>
         </>
       ) : null}
     </Pantalla>

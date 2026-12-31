@@ -1,24 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, PanResponder, Platform, type ViewProps } from 'react-native';
+import { Animated, Easing, PanResponder, Platform, type ViewProps } from 'react-native';
 import { soltarHoja } from '../lib/gesto-hoja';
+import { DURACION_LLEGAR } from '../lib/transformacion';
 import { useReducido } from './movimiento';
 
 const nativo = Platform.OS !== 'web';
 function resorte(valor: Animated.Value, destino: number, velocidad: number) {
   return Animated.spring(valor, {
-    toValue: destino, velocity: velocidad, stiffness: 440, damping: 40, mass: 1,
+    toValue: destino, velocity: velocidad, stiffness: 680, damping: 52, mass: 1,
     overshootClamping: true, useNativeDriver: nativo,
   });
 }
 
 /** El asa y el título permiten arrastrar sin capturar el scroll del formulario. */
 export function useHoja(visible: boolean, centrada: boolean, cerrar: () => void) {
+  // Sube recién cuando se sabe cuánto mide: si arrancaba antes, al medirla cambiaba el recorrido y pegaba un salto.
   const reducido = useReducido();
   const progreso = useRef(new Animated.Value(0)).current;
+  // Lo de adentro: 1 recogido, 0 en su lugar. Va aparte para que arrastrar la hoja no lo mueva.
+  const partes = useRef(new Animated.Value(1)).current;
   const [montado, montar] = useState(visible);
   const [alto, medir] = useState(0);
   const accion = useRef(cerrar);
   accion.current = cerrar;
+  const medida = centrada || alto > 0;
   const gesto = useRef({ activo: false, base: 1, listo: false, dy: 0, impulso: 0, turno: 0 });
   useEffect(() => {
     const g = gesto.current;
@@ -27,16 +32,18 @@ export function useHoja(visible: boolean, centrada: boolean, cerrar: () => void)
     if (visible) montar(true);
     if (reducido || (!visible && !montado)) {
       progreso.setValue(visible ? 1 : 0);
+      partes.setValue(visible ? 0 : 1);
       g.impulso = 0;
-      if (!visible) montar(false);
+      if (!visible) { montar(false); medir(0); }
       return;
     }
-    if (!montado) return;
+    if (!montado || (visible && !medida)) return;
+    if (visible) Animated.timing(partes, { toValue: 0, duration: DURACION_LLEGAR, easing: Easing.out(Easing.cubic), useNativeDriver: nativo }).start();
     const anim = resorte(progreso, visible ? 1 : 0, visible ? 0 : g.impulso);
     g.impulso = 0;
-    anim.start(({ finished }) => { if (finished && !visible) montar(false); });
+    anim.start(({ finished }) => { if (finished && !visible) { montar(false); medir(0); partes.setValue(1); } });
     return () => anim.stop();
-  }, [visible, montado, progreso, reducido]);
+  }, [visible, montado, medida, progreso, partes, reducido]);
 
   const handlers = useMemo(() => {
     const g = gesto.current;
@@ -114,5 +121,5 @@ export function useHoja(visible: boolean, centrada: boolean, cerrar: () => void)
       onPanResponderTerminate: () => soltar(0, true),
     }).panHandlers;
   }, [alto, progreso, reducido, visible, centrada]);
-  return { montado, progreso, alto, medir, handlers };
+  return { montado, progreso, partes, alto, medir, handlers };
 }

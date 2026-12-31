@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { BarraSuperior, Boton, Cargando, EstadoVacio, Fila, Hoja, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -8,12 +7,15 @@ import { textoError } from '../../lib/errores';
 import { esUltimoDeSuClave, nombreDelCambio, resumenDelCambio, sePuedeDeshacer, type CambioAdmin } from '../../lib/historial';
 import { espacio } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 const cuando = (iso: string) => new Date(iso).toLocaleString('es-PY', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'America/Asuncion' });
 
 /** Quién cambió qué en los textos y el reglamento, y la vuelta atrás con un toque. */
 export default function HistorialAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error: errorCarga, recargar } = usarDatos(() => cargarHistorial(), []);
   const [elegido, setElegido] = useState<(CambioAdmin & { autor: string | null }) | null>(null);
@@ -28,7 +30,7 @@ export default function HistorialAdmin() {
     setGuardando(true);
     setError(null);
     try {
-      await deshacerCambio(elegido);
+      await deshacerCambio(miCuenta, elegido);
       setElegido(null);
       recargar();
     } catch (e) {
@@ -55,7 +57,7 @@ export default function HistorialAdmin() {
           <Seccion>Más recientes primero</Seccion>
           <Tarjeta estilo={{ paddingVertical: espacio.xs }}>
             {lista.map((c, i) => (
-              <Fila key={c.id} titulo={nombreDelCambio(c)} detalle={`${cuando(c.creado_en)} · ${c.autor ?? 'Sin identificar'}`} onPress={() => abrir(c)} ultima={i === lista.length - 1} />
+              <Fila key={c.id} titulo={nombreDelCambio(c)} detalle={`${cuando(c.creado_en)} - ${c.autor ?? 'Sin identificar'}`} onPress={() => abrir(c)} ultima={i === lista.length - 1} />
             ))}
           </Tarjeta>
         </>
@@ -63,7 +65,7 @@ export default function HistorialAdmin() {
       <Hoja visible={elegido != null} titulo={elegido ? nombreDelCambio(elegido) : ''} onCerrar={() => setElegido(null)}>
         {elegido && (
           <>
-            <Text style={s.filaDetalle}>{`${cuando(elegido.creado_en)} · ${elegido.autor ?? 'Sin identificar'}`}</Text>
+            <Text style={s.filaDetalle}>{`${cuando(elegido.creado_en)} - ${elegido.autor ?? 'Sin identificar'}`}</Text>
             <Text style={[s.filaTitulo, { marginTop: espacio.s }]}>{resumenDelCambio(elegido)}</Text>
             {!esUltimoDeSuClave(elegido, lista) ? (
               <Mensaje tipo="info" texto="Hubo cambios más nuevos en esto: solo se puede volver atrás el último. Para corregir lo de ahora, editalo en su pantalla." />

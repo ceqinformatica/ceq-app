@@ -1,21 +1,27 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { StyleSheet, Text, View } from 'react-native';
 import { AvisoSinConexion, BarraSuperior, Boton, Cargando, EstadoVacio, Fila, Insignia, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
 import { cargarTramite } from '../../datos/tramites';
+import { deLaListaYa } from '../../datos/cache';
 import { usarDatos } from '../../datos/usarDatos';
+import type { TramiteDb } from '../../lib/tipos-db';
 import { hoyPy } from '../../lib/calendario';
 import { esHttps, mencionaPeriodoSinDia, plazoVencido, TEXTO_MODALIDAD, TEXTO_OTRO_PERIODO, TEXTO_PLAZO_VENCIDO } from '../../lib/tramites';
 import { colores, crearEstilos, espacio, fondos, fuentes, texto } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/tramites'));
+const volver = () => volverA('/tramites');
 
 export default function Tramite() {
   useTema();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { datos: t, cargando, refrescando, error, sinConexion, recargar } = usarDatos(() => cargarTramite(id ?? ''), [id], { cache: `tramite:${id}` });
+  const { datos: t, cargando, refrescando, error, sinConexion, recargar } = usarDatos(() => cargarTramite(id ?? ''), [id], {
+    cache: `tramite:${id}`,
+    yaLeido: () => deLaListaYa<TramiteDb>('tramites', (x) => x.id === id || `clave:${x.clave}` === id),
+  });
 
   if (cargando && !t) {
     return (

@@ -194,13 +194,22 @@ export function bloquesDelDia<T extends ClaseHora>(clases: T[], unirSolapadas: b
 
 /**
  * Clases que son del plan de ahora: las de una materia de ese plan y las que
- * cargaste con un título propio. Las de otra carrera o plan siguen en la Agenda
+ * cargaste con un título propio. Las de una carrera o plan que dejaste siguen en la Agenda
  * con su carrera al lado, pero no cuentan para Inicio, el widget ni los choques,
  * y el servidor no las avisa (migración 20261218020000_recordatorios_clases_del_plan)
  * (A3, auditoría externa del 16/12).
  */
 export function clasesDelPlan<T extends { materia_id: string | null }>(clases: T[], materiasDelPlan: Set<string>): T[] {
   return clases.filter((c) => c.materia_id == null || materiasDelPlan.has(c.materia_id));
+}
+
+/**
+ * Materias cuyas clases cuentan como tuyas: las del plan a la vista y las de los otros planes de tu lista
+ * de carreras (si llevás dos a la vez, cursás las dos). `planes` null: no se pudo leer la lista; cuentan
+ * todas, porque es peor decir que hoy no hay clases que mostrar una de más.
+ */
+export function materiasQueCuentan(delPlan: ReadonlySet<string>, ajenas: { id: string; plan_id: string }[], planes: ReadonlySet<string> | null): Set<string> {
+  return new Set([...delPlan, ...ajenas.filter((m) => !planes || planes.has(m.plan_id)).map((m) => m.id)]);
 }
 
 /**

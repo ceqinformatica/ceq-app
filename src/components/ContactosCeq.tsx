@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Linking } from 'react-native';
 import { Fila, Mensaje, Seccion, Tarjeta } from './ui';
 import { contactosDe, cuantosContactos, datosContactos, gruposConContactos, TITULO_GRUPO, type GrupoContacto } from '../lib/contactos';
 import { ajustesApp, textoApp } from '../lib/ajustes-app';
 import { espacio } from '../tema';
+import { abrirPantalla } from './Transformacion';
 
 export const ICONO_GRUPO = { repres: 'people-outline', ceq: 'person-circle-outline' } as const satisfies Record<GrupoContacto, string>;
 
@@ -29,7 +29,7 @@ export function ContactosCeq() {
             icono={ICONO_GRUPO[g]}
             titulo={TITULO_GRUPO[g]}
             detalle={`${cuantosContactos(contactosDe(datos, g).length)}, por área`}
-            onPress={() => router.push({ pathname: '/contactos', params: { grupo: g } })}
+            onPress={() => abrirPantalla({ pathname: '/contactos', params: { grupo: g } })}
           />
         ))}
         <Fila

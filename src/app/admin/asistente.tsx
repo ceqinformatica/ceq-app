@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BarraSuperior, Boton, BotonFlotante, Campo, Cargando, Dato, EstadoVacio, Fila, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -8,10 +7,13 @@ import { MAX_AVISO_ASISTENTE, validarAjustesAsistente, type FormularioAjustesAsi
 import { textoError } from '../../lib/errores';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { abrirPantalla, volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 
 export default function AsistenteAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { datos, cargando, error, refrescando, recargar } = usarDatos(async () => {
     const [documentos, ajustes, resumen] = await Promise.all([cargarDocumentosAsistente(), cargarAjustesAsistente(), cargarResumenAsistente().catch(() => null)]);
@@ -35,7 +37,7 @@ export default function AsistenteAdmin() {
     if ('error' in r) return setErrorGuardar(r.error);
     setGuardando(true);
     try {
-      await guardarAjustesAsistente(r.ajustes);
+      await guardarAjustesAsistente(miCuenta, r.ajustes);
       setOk(true);
     } catch (e) {
       setErrorGuardar(textoError(e, 'No se pudo guardar.'));
@@ -71,11 +73,11 @@ export default function AsistenteAdmin() {
             icono="reader-outline"
             titulo={error ? 'No pudimos cargar los documentos' : 'Todavía no cargaste ningún documento'}
             texto={error ?? 'Agregá el primero con el botón +.'}
-            accion={{ texto: 'Nuevo documento', onPress: () => router.push('/admin/asistente-documento') }}
+            accion={{ texto: 'Nuevo documento', onPress: () => abrirPantalla('/admin/asistente-documento') }}
           />
         ) : (
           docs.map((d) => (
-            <Tarjeta key={d.id} onPress={() => router.push(`/admin/asistente-documento?id=${d.id}`)} etiqueta={`Editar ${d.titulo}`}>
+            <Tarjeta key={d.id} onPress={() => abrirPantalla(`/admin/asistente-documento?id=${d.id}`)} etiqueta={`Editar ${d.titulo}`}>
               <View style={{ flexDirection: 'row', gap: espacio.s, marginBottom: espacio.s }}>
                 <Insignia texto={d.categoria} />
                 {!d.publicado && <Insignia texto="Oculto" color={colores.gris} fondo={fondos.grisFondo} icono="eye-off-outline" />}
@@ -107,7 +109,7 @@ export default function AsistenteAdmin() {
         )}
         <View style={{ height: 72 }} />
       </Pantalla>
-      <BotonFlotante etiqueta="Nuevo documento" onPress={() => router.push('/admin/asistente-documento')} />
+      <BotonFlotante etiqueta="Nuevo documento" onPress={() => abrirPantalla('/admin/asistente-documento')} />
     </View>
   );
 }

@@ -135,6 +135,10 @@ test('un seminario no tiene finales, se pregunte como se pregunte', () => {
   for (const a of ['finales', 'rendir', 'requisitos_rendir'] as const) assert.match(responderMateria(a, c.materias.filter((m) => m.id === 'sem'), c).texto, /^Seminario I no tiene final/, a);
   const firmado = carrera({ estados: new Map([['sem', est('firmada')]]) });
   for (const t of ['firmadas', 'materias_cursando', 'materias_pendientes'] as const) assert.match(dice(t, firmado), /- Seminario I \(los seminarios no tienen final\)/, t);
+  // Finales pendientes y avance dicen lo mismo: está firmado, no aprobado, y no le falta ningún final.
+  assert.match(dice('finales_pendientes', firmado), /Además firmaste este seminario y te falta que figure aprobado \(no llevan final\):\n- Seminario I$/);
+  assert.match(dice('avance', firmado), /tenés 1 seminario firmado sin aprobar/);
+  assert.doesNotMatch(dice('avance', firmado), /sin el final/);
 });
 
 test('optativas: una de más en un grupo no tapa la que falta en otro, y solo se ofrecen las de grupos sin completar', () => {

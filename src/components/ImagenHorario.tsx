@@ -123,7 +123,7 @@ export function CompartirHorario({ visible, clases, nombre, onCerrar }: {
 
       <Text style={est.seccion}>Textos</Text>
       <Campo etiqueta="Título" value={titulo} onChangeText={setTitulo} placeholder={TITULO_PREDETERMINADO} maxLength={40} />
-      <Campo etiqueta="Subtítulo (opcional)" value={subtitulo} onChangeText={setSubtitulo} placeholder="Ej. IQ · Nivel 6" maxLength={40} />
+      <Campo etiqueta="Subtítulo (opcional)" value={subtitulo} onChangeText={setSubtitulo} placeholder="Ej. IQ, nivel 6" maxLength={40} />
 
       <Text style={est.seccion}>Fondo</Text>
       <Segmentado opciones={[{ valor: 'claro', texto: 'Claro' }, { valor: 'oscuro', texto: 'Oscuro' }]} valor={modo} onCambio={setModo} />
@@ -259,14 +259,14 @@ export function ImagenHorario({ refVista, ancho, clases, nombre, titulo, subtitu
                 // La prueba usa el ancho real (sin el mínimo de 5): en columnas
                 // angostas el nombre pasa a ocupar varias líneas.
                 const cabeEnUna = nombreCorto.length <= capacidad;
-                // Con dos líneas: el nombre arriba y "TEO · Aula 12" abajo si el
+                // Con dos líneas: el nombre arriba y "TEO - Aula 12" abajo si el
                 // nombre entra en una línea; si no, el nombre completo en dos.
                 const dosLineas = lineas === 2 && cabeEnUna && (tipo != null || !!c.aula);
                 const conTipo = tipo != null && lineas >= 3;
                 const conAula = !!c.aula && (lineas >= 4 || (lineas === 3 && cabeEnUna));
                 const conHora = lineas >= 5;
                 const lineasNombre = dosLineas ? 1 : Math.max(1, lineas - (conTipo ? 1 : 0) - (conAula ? 1 : 0) - (conHora ? 1 : 0));
-                const detalle = [tipo?.corto.toUpperCase(), c.aula].filter(Boolean).join(' · ');
+                const detalle = [tipo?.corto.toUpperCase(), c.aula].filter(Boolean).join(' - ');
                 return (
                   <View
                     key={c.id}
@@ -279,7 +279,7 @@ export function ImagenHorario({ refVista, ancho, clases, nombre, titulo, subtitu
                     <View style={{ flex: 1, backgroundColor: tono, borderRadius: u(7), paddingHorizontal: u(4), paddingVertical: u(3), overflow: 'hidden' }}>
                       {conTipo ? <T style={[txt(u, 7.5, fuentes.bold, tinta), { opacity: 0.85, letterSpacing: u(0.4) }]} numberOfLines={1}>{tipo!.corto.toUpperCase()}</T> : null}
                       <T style={txt(u, 9, fuentes.semibold, tinta)} numberOfLines={lineasNombre}>
-                        {tipo && !conTipo && lineas === 1 ? `${tipo.corto} · ` : ''}{nombreCorto}
+                        {tipo && !conTipo && lineas === 1 ? `${tipo.corto} - ` : ''}{nombreCorto}
                       </T>
                       {dosLineas ? <T style={[txt(u, 7.5, fuentes.medium, tinta), { opacity: 0.85 }]} numberOfLines={1}>{detalle}</T> : null}
                       {conAula ? <T style={[txt(u, 7.5, fuentes.medium, tinta), { opacity: 0.85 }]} numberOfLines={1}>{c.aula}</T> : null}

@@ -1,0 +1,36 @@
+¡Listo! Acá está la transcripción:
+
+```
+PORTAL FCQ - FINALES - V1
+Carrera: Ingeniería Química
+Período: SEGUNDO SEMESTRE 2026
+materia | llamado | fecha | hora | aula | planes | opuesto
+Química General | - | 25/11 | 14:00 | - | 2018 | sí
+Cálculo I | - | 27/11 | 14:00 | - | 2026 | sí
+Geometría Analítica | - | 03/12 | 08:00 | - | 2018 | sí
+Computación y Algoritmia para Ingeniería | - | 30/11 | 14:00 | - | 2026 | sí
+Cálculo I | - | 27/11 | 14:00 | - | 2018 | sí
+Geometría Analítica | - | 03/12 | 08:00 | - | 2026 | sí
+Química General | - | 25/11 | 14:00 | - | 2026 | sí
+Computación y Algoritmia para Ingeniería | - | 30/11 | 14:00 | - | 2018 | sí
+Química General | - | 09/12 | 14:00 | - | 2018 | sí
+Cálculo I | - | 11/12 | 14:00 | - | 2026 | sí
+Geometría Analítica | - | 17/12 | 08:00 | - | 2018 | sí
+Computación y Algoritmia para Ingeniería | - | 14/12 | 14:00 | - | 2026 | sí
+Cálculo I | - | 11/12 | ? | - | 2018 | sí
+Geometría Analítica | - | 17/12 | 08:00 | - | 2026 | sí
+Química General | - | 09/12 | 14:00 | - | 2026 | sí
+Computación y Algoritmia para Ingeniería | - | 14/12 | 14:00 | - | 2018 | sí
+Química General | - | 03/02 | 14:00 | - | 2018 | sí
+Cálculo I | - | 05/02 | 14:00 | - | 2026 | sí
+Geometría Analítica | - | 11/02 | 08:00 | - | 2018 | sí
+Computación y Algoritmia para Ingeniería | - | 08/02 | 14:00 | - | 2026 | sí
+Cálculo I | - | 05/02 | 14:00 | - | 2018 | sí
+Geometría Analítica | - | 11/02 | 08:00 | - | 2026 | sí
+Química General | - | 03/02 | 14:00 | - | 2026 | sí
+Computación y Algoritmia para Ingeniería | - | 08/02 | 14:00 | - | 2018 | sí
+Álgebra Lineal | - | 30/11 | 08:00 | - | 2026 | no
+FIN
+```
+
+Transcribí 25 filas. ¿Querés que haga las otras hojas?

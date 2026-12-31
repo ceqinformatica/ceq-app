@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, Chip, Fila, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -7,11 +7,14 @@ import { CATEGORIAS_DOCUMENTO, MAX_TEXTO_DOCUMENTO, MAX_TITULO_DOCUMENTO, valida
 import { textoError } from '../../lib/errores';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin/asistente'));
+const volver = () => volverA('/admin/asistente');
 const VACIO: FormularioDocumento = { titulo: '', categoria: 'Reglamento', fuente_url: '', texto: '' };
 
 export default function EditarDocumentoAsistente() {
+  const miCuenta = useCuenta();
   useTema();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const editando = Boolean(id);
@@ -43,7 +46,7 @@ export default function EditarDocumentoAsistente() {
     if ('error' in r) return setError(r.error);
     setGuardando(true);
     try {
-      await guardarDocumentoAsistente(id ?? null, r.documento, visible);
+      await guardarDocumentoAsistente(miCuenta, id ?? null, r.documento, visible);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo guardar.'));
@@ -57,7 +60,7 @@ export default function EditarDocumentoAsistente() {
     if (!confirmarBorrar) return setConfirmarBorrar(true);
     setGuardando(true);
     try {
-      await borrarDocumentoAsistente(id);
+      await borrarDocumentoAsistente(miCuenta, id);
       volver();
     } catch (e) {
       setError(textoError(e, 'No se pudo borrar.'));

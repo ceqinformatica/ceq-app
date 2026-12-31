@@ -6,13 +6,15 @@
  * - pdf.js dibuja cada página del PDF en un lienzo, a unos 250 ppp.
  * - Tesseract (el OCR libre de Google) reconoce las palabras en español y
  *   devuelve cada una con su rectángulo, para rearmar renglones y columnas.
+ * - Con 'dibujar' solo devuelve la imagen de cada página, sin OCR (para
+ *   comparar el PDF con lo cargado).
  *
  * Es gratis y no usa claves: las bibliotecas y el idioma se descargan de
  * jsDelivr la primera vez (unos 8 MB) y después quedan en caché. El PDF no
  * sale del dispositivo.
  *
  * Mensajes (todos JSON):
- *   app → página: { tipo: 'pdf', base64 } | { tipo: 'trozo', base64 } … { tipo: 'leer' }
+ *   app → página: { tipo: 'pdf', base64 } | { tipo: 'trozo', base64 } … { tipo: 'leer' | 'dibujar' }
  *   página → app: { tipo: 'lista' } | { tipo: 'progreso', ... } | { tipo: 'resultado', paginas } | { tipo: 'error', mensaje }
  */
 
@@ -40,6 +42,8 @@ export const URLS_OCR = {
 const LADO_MAXIMO = 2900;
 /** Ancho de la copia de cada página que se guarda para mostrar recortes. */
 const ANCHO_MINIATURA = 1400;
+/** Hojas que se dibujan para comparar (sin OCR es rápido; las planillas de la FCQ pasan de 30). */
+export const MAX_HOJAS_DIBUJO = 60;
 
 export const HTML_OCR = `<!doctype html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -299,11 +303,40 @@ async function leer(bytes) {
   }
 }
 
+/** Dibuja las hojas del PDF, sin leerlas. */
+async function dibujar(bytes) {
+  try {
+    enviar({ tipo: 'progreso', fase: 'preparando', pagina: 0, paginas: 0 });
+    const lib = await cargarPdfjs();
+    const doc = await lib.getDocument({ data: bytes, isEvalSupported: false }).promise;
+    const total = Math.min(doc.numPages, ${MAX_HOJAS_DIBUJO});
+    const paginas = [];
+    for (let n = 1; n <= total; n++) {
+      enviar({ tipo: 'progreso', fase: 'dibujando', pagina: n, paginas: total });
+      const pag = await doc.getPage(n);
+      const vista = pag.getViewport({ scale: ${ANCHO_MINIATURA} / pag.getViewport({ scale: 1 }).width });
+      const lienzo = document.createElement('canvas');
+      lienzo.width = Math.ceil(vista.width);
+      lienzo.height = Math.ceil(vista.height);
+      const ctx = lienzo.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+      await pag.render({ canvasContext: ctx, viewport: vista }).promise;
+      paginas.push({ ancho: lienzo.width, alto: lienzo.height, palabras: [], imagen: miniatura(lienzo) });
+      lienzo.width = lienzo.height = 0;
+      pag.cleanup();
+    }
+    enviar({ tipo: 'resultado', paginas, total: doc.numPages });
+  } catch (e) {
+    enviar({ tipo: 'error', mensaje: (e && e.message) || String(e) });
+  }
+}
+
 window.recibirOcr = (m) => {
   if (m.tipo === 'pdf') partes = [];
   if (m.tipo === 'pdf' || m.tipo === 'trozo') partes.push(m.base64);
-  if (m.tipo === 'bytes') { leer(m.bytes); return; }
-  if (m.tipo === 'leer') { const b = aBytes(partes.join('')); partes = []; leer(b); }
+  if (m.tipo === 'bytes') { if (m.dibujar) dibujar(m.bytes); else leer(m.bytes); return; }
+  if (m.tipo === 'leer' || m.tipo === 'dibujar') { const b = aBytes(partes.join('')); partes = []; if (m.tipo === 'dibujar') dibujar(b); else leer(b); }
 };
 window.addEventListener('message', (e) => { if (e.source === window.parent && e.data && e.data.ocrCeqApp) window.recibirOcr(e.data.ocrCeqApp); });
 enviar({ tipo: 'lista' });

@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Share, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Cargando, EstadoVacio, Fila, Hoja, Insignia, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../../components/ui';
@@ -11,8 +10,10 @@ import { estadoVisible, motivoSinReenvio, problemaCorreo, TEXTO_CORREO, TEXTO_ES
 import type { EstudianteRegistrado, InvitacionAdmin } from '../../lib/tipos-db';
 import { colores, espacio, fondos } from '../../tema';
 import { useTema } from '../../context/TemaProvider';
+import { useCuenta } from '../../components/useCuenta';
+import { volverA } from '../../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/admin'));
+const volver = () => volverA('/admin');
 const nombreDe = (e: EstudianteRegistrado) => e.nombre?.trim() || e.correo || 'Sin nombre';
 
 async function cargar() {
@@ -30,6 +31,7 @@ async function cargar() {
 
 /** Quién administra la app e invitaciones por correo para sumar admins. */
 export default function AdminsAdmin() {
+  const miCuenta = useCuenta();
   useTema();
   const { sesion } = useSesion();
   const { datos, cargando, error, refrescando, recargar } = usarDatos(cargar, []);
@@ -48,7 +50,7 @@ export default function AdminsAdmin() {
     setEnviando(true);
     setAviso(null);
     try {
-      await invitarAdmin(correo);
+      await invitarAdmin(miCuenta, correo);
       setAviso({ tipo: 'exito', texto: `Listo: invitamos a ${correo.trim().toLowerCase()}. Le llega un correo con el link para aceptar; si no le llega, tocá la invitación en la lista y compartila.` });
       setCorreo('');
       recargar();
@@ -139,6 +141,7 @@ export default function AdminsAdmin() {
 }
 
 function DetalleInvitacion({ inv, ahora, onCerrar, onCambio }: { inv: InvitacionAdmin | null; ahora: number; onCerrar: () => void; onCambio: () => void }) {
+  const miCuenta = useCuenta();
   const [ocupado, setOcupado] = useState<'reenviar' | 'revocar' | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** Texto a la vista cuando el navegador no deja compartir (web). */
@@ -155,8 +158,8 @@ function DetalleInvitacion({ inv, ahora, onCerrar, onCambio }: { inv: Invitacion
     setOcupado(que);
     setError(null);
     try {
-      if (que === 'reenviar') await reenviarInvitacionAdmin(inv.id);
-      else await revocarInvitacionAdmin(inv.id);
+      if (que === 'reenviar') await reenviarInvitacionAdmin(miCuenta, inv.id);
+      else await revocarInvitacionAdmin(miCuenta, inv.id);
       onCambio();
     } catch (x) {
       setError(textoError(x, que === 'reenviar' ? 'No se pudo reenviar.' : 'No se pudo revocar.'));
@@ -222,6 +225,7 @@ function DetalleInvitacion({ inv, ahora, onCerrar, onCambio }: { inv: Invitacion
 }
 
 function DetalleAdmin({ a, esYo, puedeQuitar, onCerrar, onCambio }: { a: EstudianteRegistrado | null; esYo: boolean; puedeQuitar: boolean; onCerrar: () => void; onCambio: () => void }) {
+  const miCuenta = useCuenta();
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [visto, setVisto] = useState<string | undefined>(undefined);
@@ -234,7 +238,7 @@ function DetalleAdmin({ a, esYo, puedeQuitar, onCerrar, onCambio }: { a: Estudia
     setGuardando(true);
     setError(null);
     try {
-      await cambiarRol(a.id, 'estudiante');
+      await cambiarRol(miCuenta, a.id, 'estudiante');
       onCambio();
     } catch (x) {
       setError(textoError(x, 'No se pudo quitar el rol.'));

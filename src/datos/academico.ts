@@ -6,17 +6,21 @@
 import { finalesSinUbicar, llamadosUsados, periodoAlCambiar, periodoDe, recuReguDespuesDeFinal } from '../lib/finales';
 import { estadoPorFinal } from '../lib/estado-por-final';
 import type { FinalBruto } from '../lib/resumen-finales';
-import { ASISTENCIA_CUMPLIDA, asistenciaParaCalculo, calcularFirmaConNotas, conParcialesMinimos, sinGuardarConOrigen, type OrigenAsistencia, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
+import { ASISTENCIA_CUMPLIDA, asistenciaParaCalculo, calcularFirmaConNotas, conParcialesMinimos, faltasContadas, sinGuardarConOrigen, type OrigenAsistencia, esSinClases, esSoloLaboratorio, estadoSinRespaldo, idPredefinido } from '../lib/firma-carga';
 import { avisoFirmaSinRespaldo, faltaLaboratorio, pesosIguales, type Asistencia, type Evaluacion, type ReglaFirma } from '../lib/firma';
 import { esSeminario, type EstadoEstudiante, type EstadoMateria, type GrupoOptativas, type Materia, type Prerrequisito, type UnidadAvance } from '../lib/progreso';
 import type { EstadoGuardado, FinalGuardado, IntentoAImportar, PlanImportacion } from '../lib/extracto-ealu';
 import type { IntentoFinal } from '../lib/finales';
 import { aplicarRecuperatorio, aplicarRegularizacion, esRecuperatorio, esRegularizacion, REGLA_FCQ } from '../lib/reglamento-fcq';
-import { supabase } from '../lib/supabase';
+import { conCuenta, supabase } from '../lib/supabase';
 import { conLimite } from '../lib/reintento';
+import { lecturaDeFirma } from '../lib/lectura-firma';
 import type { AsistenciaDb, ComponenteDb, EvaluacionDb, ExamenFinalDb, GrupoOptativasDb, MateriaDb, Plan, PrerrequisitoDb, ReglaFirmaDb } from '../lib/tipos-db';
 import { db, esperar, idDemo, MODO_DEMO, UID_DEMO } from './demo';
 import { lanzar, textoError } from '../lib/errores';
+import type { Cuenta } from '../lib/cuenta-abierta';
+import { ultimaEscritura } from '../lib/escrituras';
+import { esDeEstaCuenta, leerCacheYa, sellar, type Sello } from './cache';
 
 export interface Malla {
   plan: Plan | null;
@@ -146,6 +150,15 @@ export function firmaConNotas(f: DatosFirma, regla: ReglaFirma, tieneLaboratorio
   });
 }
 
+/** La lectura de la firma que muestran la ficha, la lista de Firma, Parciales e Inicio (ver lecturaDeFirma). */
+export function leerFirma(f: DatosFirma, regla: ReglaFirma, m: { tieneLaboratorio: boolean | null | undefined; estado: EstadoMateria | undefined; semestreOpuesto?: boolean }) {
+  return lecturaDeFirma({
+    regla, cargadas: f.evaluacionesDb.map((e) => ({ ...aEvaluacion(e), falto: e.falto })), evaluaciones: f.evaluaciones,
+    asistencia: aAsistencia(f.asistencia), asistenciaLab: aAsistencia(f.asistenciaLab), faltasLab: faltasContadas(f.asistenciaLab),
+    recuperado: f.recuperado, soloLaboratorio: f.soloLaboratorio, tieneLaboratorio: m.tieneLaboratorio, estado: m.estado ?? 'pendiente', semestreOpuesto: m.semestreOpuesto,
+  });
+}
+
 export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaboratorio: boolean, bloqueo = false): string | null {
   if (!f.evaluacionesDb.some((e) => e.rendida)) return null;
   const { r, firma } = firmaConNotas(f, regla, tieneLaboratorio);
@@ -161,8 +174,8 @@ export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaborato
   }
   return avisoFirmaSinRespaldo(f.evaluacionesDb, usaLaboratorio(f.evaluacionesDb, tieneLaboratorio), (e) => e.componente === 'teoria' && !esRecuperatorio(e) && !esRegularizacion(e), bloqueo)
     ?? (bloqueo
-      ? 'Todavía no podés marcarla como firmada: las notas que cargaste no llegan al mínimo para firmar. Revisá que estén bien.'
-      : 'La marcaste como firmada, pero tus notas cargadas no llegan al mínimo para firmar. Mientras tanto figura como cursando: revisá que estén bien.');
+      ? 'Todavía no podés marcarla como firmada: los parciales que cargaste no llegan al mínimo para firmar. Revisá que estén bien.'
+      : 'La marcaste como firmada, pero tus parciales cargados no llegan al mínimo para firmar. Mientras tanto figura como cursando: revisá que estén bien.');
 }
 
 /**
@@ -170,7 +183,7 @@ export function firmaSinRespaldo(f: DatosFirma, regla: ReglaFirma, tieneLaborato
  * respaldan las notas (y por eso se ve como cursando), se guarda como cursando
  * para que la base no la conserve como si valiera.
  */
-async function bajarFirmaGuardadaSinRespaldo(materiaId: string) {
+async function bajarFirmaGuardadaSinRespaldo(miCuenta: Cuenta, materiaId: string) {
   const { data: est } = await supabase.from('materias_estudiante').select('estado, semestre_opuesto').eq('materia_id', materiaId).maybeSingle();
   const e = est as { estado: EstadoMateria; semestre_opuesto: boolean | null } | null;
   if (e?.estado !== 'firmada' || e.semestre_opuesto) return;
@@ -181,7 +194,7 @@ async function bajarFirmaGuardadaSinRespaldo(materiaId: string) {
   const motivo = await motivoNoPuedeFirmar(materiaId, (reglas ?? []) as ReglaFirmaDb[], m.tiene_laboratorio);
   if (motivo) {
     // Cursando y sin el promedio de firma viejo: así coincide con lo que se ve y no queda un 55 % suelto.
-    const r = await supabase.from('materias_estudiante').update({ estado: 'cursando', promedio_firma: null, nota_final: null }).eq('materia_id', materiaId);
+    const r = await conCuenta(miCuenta).from('materias_estudiante').update({ estado: 'cursando', promedio_firma: null, nota_final: null }).eq('materia_id', materiaId);
     lanzar(r.error);
   }
 }
@@ -220,7 +233,7 @@ async function bajarFirmasSinRespaldo(estados: Map<string, EstadoEstudiante>, ma
   }
 }
 
-export async function guardarEstadoMateria(materiaId: string, estado: EstadoMateria, notaFinal: number | null) {
+export async function guardarEstadoMateria(miCuenta: Cuenta, materiaId: string, estado: EstadoMateria, notaFinal: number | null) {
   const nota = estado === 'aprobada' ? notaFinal : null;
   // Si deja de estar aprobada (por ejemplo, cargó un final por error y la
   // vuelve a marcar como firmada), se borran los finales aprobados de esta
@@ -249,7 +262,7 @@ export async function guardarEstadoMateria(materiaId: string, estado: EstadoMate
   // Una materia aprobada por un final puede no tener semestre: al volver a firmada toma el actual (cursando no lleva semestre).
   const periodoBase = estado === 'pendiente' ? null : periodoAlCambiar(antes?.estado ?? null, antes?.periodo ?? null, estado);
   const periodo = estado === 'firmada' ? periodoBase ?? periodoDe() : periodoBase;
-  const { error } = await supabase.rpc('cambiar_estado_materia', { p_materia: materiaId, p_estado: estado, p_nota: nota, p_periodo: periodo });
+  const { error } = await conCuenta(miCuenta).rpc('cambiar_estado_materia', { p_materia: materiaId, p_estado: estado, p_nota: nota, p_periodo: periodo });
   lanzar(error);
 }
 
@@ -258,7 +271,7 @@ export async function guardarEstadoMateria(materiaId: string, estado: EstadoMate
  * pasa a firmada; si ya estaba aprobada queda aprobada y solo se guarda el
  * promedio.
  */
-export async function guardarFirma(materiaId: string, promedio: number) {
+export async function guardarFirma(miCuenta: Cuenta, materiaId: string, promedio: number) {
   if (MODO_DEMO) {
     await esperar(150);
     const previo = db.estados.find((e) => e.materia_id === materiaId);
@@ -274,11 +287,11 @@ export async function guardarFirma(materiaId: string, promedio: number) {
   const { data, error } = await supabase.from('materias_estudiante').select('estado, periodo').eq('materia_id', materiaId).maybeSingle();
   lanzar(error);
   if ((data as { estado: EstadoMateria } | null)?.estado === 'aprobada') {
-    const r = await supabase.from('materias_estudiante').update({ promedio_firma: promedio, respaldo_recursada: null }).eq('materia_id', materiaId);
+    const r = await conCuenta(miCuenta).from('materias_estudiante').update({ promedio_firma: promedio, respaldo_recursada: null }).eq('materia_id', materiaId);
     lanzar(r.error);
     return;
   }
-  const r = await supabase
+  const r = await conCuenta(miCuenta)
     .from('materias_estudiante')
     .upsert({
       materia_id: materiaId, estado: 'firmada', nota_final: null, nota_desde_final: false, promedio_firma: promedio, respaldo_recursada: null,
@@ -342,7 +355,7 @@ export class ImportacionParcial extends Error {
  * primero, no se guardó nada; si falla lo segundo, lanza ImportacionParcial
  * diciendo exactamente qué quedó guardado.
  */
-export async function importarExtracto(plan: PlanImportacion) {
+export async function importarExtracto(miCuenta: Cuenta, plan: PlanImportacion) {
   if (MODO_DEMO) {
     await esperar(200);
     const hoy = new Date().toISOString();
@@ -379,7 +392,7 @@ export async function importarExtracto(plan: PlanImportacion) {
   if (plan.intentos.length) {
     // Conservan el origen y la nota del extracto: si después se corrige la
     // nota, reimportar no los vuelve a cargar.
-    const { error } = await supabase.from('examenes_finales').insert(plan.intentos.map((i) => ({ ...i, origen: 'extracto' as const, nota_extracto: i.nota })));
+    const { error } = await conCuenta(miCuenta).from('examenes_finales').insert(plan.intentos.map((i) => ({ ...i, origen: 'extracto' as const, nota_extracto: i.nota })));
     lanzar(error);
   }
   if (plan.borrar.length) {
@@ -387,12 +400,12 @@ export async function importarExtracto(plan: PlanImportacion) {
     // si algo falla, la nota del EALU ya quedó y no se pierde nada.
     // Con el control de versión: si otro dispositivo lo cambió, no se pisa.
     for (const b of plan.borrar) {
-      const { error } = await supabase.rpc('borrar_final', { p_id: b.id, p_version: b.version });
+      const { error } = await conCuenta(miCuenta).rpc('borrar_final', { p_id: b.id, p_version: b.version });
       if (error) throw new Error(`Lo del EALU se guardó, pero no pudimos sacar una nota que habías cargado a mano (${textoError(error)}). Volvé a la lista y tocá Importar de nuevo.`);
     }
   }
   if (plan.aprobadasSinNota.length) {
-    const { error } = await supabase
+    const { error } = await conCuenta(miCuenta)
       .from('materias_estudiante')
       .upsert(
         plan.aprobadasSinNota.map((materia_id) => ({ materia_id, estado: 'aprobada' as const, nota_final: null, nota_desde_final: false })),
@@ -408,7 +421,7 @@ export async function importarExtracto(plan: PlanImportacion) {
  * EALU. Cada uno se borra con su versión: si otro dispositivo lo cambió, no
  * se pisa. Si falla a la mitad, dice cuántos se quitaron.
  */
-export async function quitarAplazos(lista: { id: string; version: number }[]): Promise<void> {
+export async function quitarAplazos(miCuenta: Cuenta, lista: { id: string; version: number }[]): Promise<void> {
   if (MODO_DEMO) {
     await esperar(150);
     const ids = new Set(lista.map((a) => a.id));
@@ -417,7 +430,7 @@ export async function quitarAplazos(lista: { id: string; version: number }[]): P
   }
   let hechos = 0;
   for (const a of lista) {
-    const { error } = await supabase.rpc('borrar_final', { p_id: a.id, p_version: a.version });
+    const { error } = await conCuenta(miCuenta).rpc('borrar_final', { p_id: a.id, p_version: a.version });
     if (error) {
       throw new Error(hechos
         ? `Se quitaron ${hechos} de ${lista.length} aplazos, pero no el resto (${textoError(error)}). Probá de nuevo: los que ya se quitaron no se tocan.`
@@ -437,7 +450,7 @@ export interface CambioEstado {
  * Guarda muchos estados de una sola vez (las que se eligen como cursando en la Agenda).
  * No exige prerrequisitos: quien carga en bloque su historial ya los cumplió.
  */
-export async function guardarEstadosEnBloque(cambios: CambioEstado[], opciones: { soloNuevas?: boolean } = {}) {
+export async function guardarEstadosEnBloque(miCuenta: Cuenta, cambios: CambioEstado[], opciones: { soloNuevas?: boolean } = {}) {
   if (!cambios.length) return;
   const borrar = cambios.filter((c) => c.estado === 'pendiente').map((c) => c.materiaId);
   const guardar = cambios
@@ -457,11 +470,11 @@ export async function guardarEstadosEnBloque(cambios: CambioEstado[], opciones: 
     return;
   }
   if (guardar.length) {
-    const { error } = await supabase.from('materias_estudiante').upsert(guardar, { onConflict: 'usuario_id,materia_id', ignoreDuplicates: !!opciones.soloNuevas });
+    const { error } = await conCuenta(miCuenta).from('materias_estudiante').upsert(guardar, { onConflict: 'usuario_id,materia_id', ignoreDuplicates: !!opciones.soloNuevas });
     lanzar(error);
   }
   if (borrar.length) {
-    const { error } = await supabase.from('materias_estudiante').delete().in('materia_id', borrar);
+    const { error } = await conCuenta(miCuenta).from('materias_estudiante').delete().in('materia_id', borrar);
     lanzar(error);
   }
 }
@@ -477,7 +490,7 @@ export interface CursandoMarcada {
  * tienen otro estado (por ejemplo, cargado desde otro equipo) no se tocan.
  * Devuelve las que cambió de verdad, para avisar bien y poder deshacer solo esas.
  */
-export async function marcarCursandoEnBloque(ids: string[]): Promise<CursandoMarcada[]> {
+export async function marcarCursandoEnBloque(miCuenta: Cuenta, ids: string[]): Promise<CursandoMarcada[]> {
   if (!ids.length) return [];
   if (MODO_DEMO) {
     await esperar(250);
@@ -495,9 +508,9 @@ export async function marcarCursandoEnBloque(ids: string[]): Promise<CursandoMar
     return hechas;
   }
   // Primero las que tienen fila en "pendiente"; después se crean las que no tienen fila.
-  const r1 = await supabase.from('materias_estudiante').update({ estado: 'cursando' }).in('materia_id', ids).eq('estado', 'pendiente').select('materia_id');
+  const r1 = await conCuenta(miCuenta).from('materias_estudiante').update({ estado: 'cursando' }).in('materia_id', ids).eq('estado', 'pendiente').select('materia_id');
   lanzar(r1.error);
-  const r2 = await supabase.from('materias_estudiante')
+  const r2 = await conCuenta(miCuenta).from('materias_estudiante')
     .upsert(ids.map((id) => ({ materia_id: id, estado: 'cursando' as const, nota_final: null, nota_desde_final: false, respaldo_recursada: null })), { onConflict: 'usuario_id,materia_id', ignoreDuplicates: true })
     .select('materia_id');
   lanzar(r2.error);
@@ -508,7 +521,7 @@ export async function marcarCursandoEnBloque(ids: string[]): Promise<CursandoMar
 }
 
 /** Deshace "Marcar las que curso": solo las que siguen en Cursando vuelven a como estaban. */
-export async function deshacerCursando(marcadas: CursandoMarcada[]) {
+export async function deshacerCursando(miCuenta: Cuenta, marcadas: CursandoMarcada[]) {
   const sinRegistro = marcadas.filter((m) => m.antes === 'sin_registro').map((m) => m.materiaId);
   const pendientes = marcadas.filter((m) => m.antes === 'pendiente').map((m) => m.materiaId);
   if (MODO_DEMO) {
@@ -518,11 +531,11 @@ export async function deshacerCursando(marcadas: CursandoMarcada[]) {
     return;
   }
   if (sinRegistro.length) {
-    const { error } = await supabase.from('materias_estudiante').delete().in('materia_id', sinRegistro).eq('estado', 'cursando');
+    const { error } = await conCuenta(miCuenta).from('materias_estudiante').delete().in('materia_id', sinRegistro).eq('estado', 'cursando');
     lanzar(error);
   }
   if (pendientes.length) {
-    const { error } = await supabase.from('materias_estudiante').update({ estado: 'pendiente' }).in('materia_id', pendientes).eq('estado', 'cursando');
+    const { error } = await conCuenta(miCuenta).from('materias_estudiante').update({ estado: 'pendiente' }).in('materia_id', pendientes).eq('estado', 'cursando');
     lanzar(error);
   }
 }
@@ -538,6 +551,28 @@ export async function cargarFinales(materiaId: string): Promise<ExamenFinalDb[]>
   lanzar(error);
   return (data ?? []) as ExamenFinalDb[];
 }
+/** Los finales de todas las materias, leídos de una vez y solo en memoria. */
+let finalesLeidos: { lista: ExamenFinalDb[]; sello: Sello } | null = null;
+/** Los deja leídos antes de entrar a una materia, para que el historial no aparezca tarde. Si no se puede, se leen al entrar. */
+export async function adelantarFinales(): Promise<void> {
+  const sello = sellar();
+  let lista: ExamenFinalDb[];
+  if (MODO_DEMO) lista = [...db.finales];
+  else {
+    const { data, error } = await supabase.from('examenes_finales').select('*').order('periodo').order('llamado');
+    if (error) return;
+    lista = (data ?? []) as ExamenFinalDb[];
+  }
+  if (esDeEstaCuenta(sello)) finalesLeidos = { lista, sello };
+}
+/** Los finales ya leídos de una materia, si son de la cuenta abierta y no se guardó nada desde que se pidieron. */
+export function finalesYa(materiaId: string): ExamenFinalDb[] | null {
+  const suyos = leerCacheYa<ExamenFinalDb[]>(`finales:${materiaId}`);
+  const deTodas = finalesLeidos && esDeEstaCuenta(finalesLeidos.sello) ? finalesLeidos : null;
+  if (deTodas && deTodas.sello.t > Math.max(ultimaEscritura(), suyos?.guardado ?? 0)) return deTodas.lista.filter((f) => f.materia_id === materiaId);
+  return suyos && suyos.guardado > ultimaEscritura() ? suyos.valor : null;
+}
+
 /** Cuánto se espera la lista de finales de una materia antes de darla por perdida. */
 export const LIMITE_FINALES_MS = 20_000;
 
@@ -640,7 +675,7 @@ export interface DatosResultado {
  * un importado pasa a una cursada anterior (no gasta un final de esta).
  */
 export async function guardarResultadoFinal(
-  materiaId: string,
+  miCuenta: Cuenta, materiaId: string,
   fila: ExamenFinalDb | null,
   datos: DatosResultado | { cursadaAnterior: true },
   reemplaza?: ExamenFinalDb | null,
@@ -653,12 +688,13 @@ export async function guardarResultadoFinal(
       if (actual && (actual.version ?? 1) !== (fila!.version ?? 1)) throw new Error(ERROR_DESACTUALIZADO);
       if (anterior) {
         if (!actual || actual.origen !== 'extracto') throw new Error('Solo un final importado del extracto se puede pasar a una cursada anterior.');
+        if ((actual.nota ?? 0) >= 2) throw new Error('Con ese final aprobaste la materia: no puede ser de una cursada anterior.');
         Object.assign(actual, { cursada_anterior: true, version: (actual.version ?? 1) + 1 });
         return;
       }
       const ocupante = datos.llamado == null ? undefined : db.finales.find((f) => f.materia_id === materiaId && !f.cursada_anterior && f.periodo === datos.periodo && f.llamado === datos.llamado && f.id !== fila?.id);
       if (ocupante) {
-        if (ocupante.tipo === 'recuperatorio' || ocupante.tipo === 'regularizacion') throw new Error('Ese llamado lo usaste para el Recu o la Regu. Elegí otro, o cambialo desde Parciales.');
+        if (ocupante.tipo === 'recuperatorio' || ocupante.tipo === 'regularizacion') throw new Error('Ese llamado lo usaste para el Recu o la Regu. Elegí otro, o cambialo desde "Parciales y firma".');
         if (ocupante.id !== reemplaza?.id || (ocupante.version ?? 1) !== (reemplaza.version ?? 1)) throw new Error(ERROR_DESACTUALIZADO);
         db.finales = db.finales.filter((f) => f.id !== ocupante.id);
       }
@@ -667,7 +703,7 @@ export async function guardarResultadoFinal(
     });
     return;
   }
-  const { error } = await supabase.rpc('guardar_final', {
+  const { error } = await conCuenta(miCuenta).rpc('guardar_final', {
     p_materia: materiaId,
     p_id: fila?.id ?? null,
     p_version: fila ? fila.version ?? 1 : null,
@@ -679,7 +715,7 @@ export async function guardarResultadoFinal(
 }
 
 /** Borra un resultado de final por su ID (si nadie lo cambió desde que se mostró). */
-export async function borrarResultadoFinal(materiaId: string, fila: ExamenFinalDb) {
+export async function borrarResultadoFinal(miCuenta: Cuenta, materiaId: string, fila: ExamenFinalDb) {
   if (MODO_DEMO) {
     await transaccionDemo(materiaId, () => {
       const actual = db.finales.find((f) => f.id === fila.id);
@@ -689,41 +725,47 @@ export async function borrarResultadoFinal(materiaId: string, fila: ExamenFinalD
     });
     return;
   }
-  const { error } = await supabase.rpc('borrar_final', { p_id: fila.id, p_version: fila.version ?? 1 });
+  const { error } = await conCuenta(miCuenta).rpc('borrar_final', { p_id: fila.id, p_version: fila.version ?? 1 });
   errorDeFinales(error);
 }
 
 /**
- * Volver a cursar una materia (Art. 45), en un solo paso en la base: se
- * guarda un respaldo, se borran los parciales y la asistencia de teoría
- * (el laboratorio se conserva), la firma guardada se borra y los finales
- * quedan como de una cursada anterior. La materia vuelve a "cursando".
- * Se puede deshacer con deshacerRecursada.
+ * Volver a cursar una materia, en un solo paso en la base: se guarda un
+ * respaldo, se borran los parciales y la asistencia de teoría, la firma
+ * guardada se borra y los finales quedan como de una cursada anterior. La
+ * materia vuelve a "cursando". Se puede deshacer con deshacerRecursada.
+ * El laboratorio se conserva si no llegó a la firma (Art. 45); con
+ * `tambienLaboratorio` (3 aplazos o firma vencida, Art. 62, o laboratorio
+ * desaprobado) se borran también sus notas y su asistencia.
  */
-export async function recursarMateria(materiaId: string) {
+export async function recursarMateria(miCuenta: Cuenta, materiaId: string, tambienLaboratorio = false) {
   if (MODO_DEMO) {
     await esperar(200);
     const e = db.estados.find((x) => x.materia_id === materiaId);
     if (e?.estado === 'aprobada') throw new Error('Ya aprobaste esta materia');
-    if (e?.estado === 'cursando' && e.respaldo_recursada && !e.semestre_opuesto) throw new Error('Ya marcaste que volvés a cursar esta materia');
+    if (e?.estado === 'cursando' && e.respaldo_recursada && !e.semestre_opuesto && !recursadaConDatosDemo(materiaId, e.respaldo_recursada as RespaldoDemo)) throw new Error('Ya marcaste que volvés a cursar esta materia');
     const respaldo = {
+      laboratorio: tambienLaboratorio,
       estado: e?.estado ?? 'pendiente',
       nota_final: e?.nota_final ?? null,
       nota_desde_final: e?.nota_desde_final ?? false,
       promedio_firma: e?.promedio_firma ?? null,
-      evaluaciones: db.evaluaciones.filter((x) => x.materia_id === materiaId && x.componente === 'teoria'),
+      evaluaciones: db.evaluaciones.filter((x) => x.materia_id === materiaId && (x.componente === 'teoria' || tambienLaboratorio)),
       asistencia: db.asistencias.find((a) => a.materia_id === materiaId && a.componente === 'teoria') ?? null,
+      asistencia_lab: tambienLaboratorio ? db.asistencias.find((a) => a.materia_id === materiaId && a.componente === 'laboratorio') ?? null : null,
       finales: db.finales.filter((f) => f.materia_id === materiaId && !f.cursada_anterior).map((f) => f.id),
     };
-    db.evaluaciones = db.evaluaciones.filter((x) => !(x.materia_id === materiaId && x.componente === 'teoria'));
-    db.asistencias = db.asistencias.filter((a) => !(a.materia_id === materiaId && a.componente === 'teoria'));
+    db.evaluaciones = db.evaluaciones.filter((x) => !(x.materia_id === materiaId && (x.componente === 'teoria' || tambienLaboratorio)));
+    db.asistencias = db.asistencias.filter((a) => !(a.materia_id === materiaId && (a.componente === 'teoria' || tambienLaboratorio)));
     for (const f of db.finales) if (f.materia_id === materiaId) f.cursada_anterior = true;
     const cambios = { estado: 'cursando' as const, nota_final: null, promedio_firma: null, nota_desde_final: false, respaldo_recursada: { ...respaldo, semestre_opuesto: e?.semestre_opuesto ?? false }, semestre_opuesto: false };
     if (e) Object.assign(e, cambios);
     else db.estados.push({ usuario_id: UID_DEMO, materia_id: materiaId, fecha: null, periodo: null, updated_at: new Date().toISOString(), ...cambios });
     return;
   }
-  const { error } = await supabase.rpc('recursar_materia', { p_materia: materiaId });
+  // El segundo dato va solo si hace falta: así, con la base sin la migración 20261231010000, el resto sigue andando.
+  const { error } = await conCuenta(miCuenta).rpc('recursar_materia', tambienLaboratorio ? { p_materia: materiaId, p_laboratorio: true } : { p_materia: materiaId });
+  if (tambienLaboratorio && error?.code === 'PGRST202') throw new Error('Falta actualizar la base del CEQ para cursar de nuevo el laboratorio. Avisale al CEQ y probá más tarde.');
   lanzar(error);
 }
 
@@ -735,13 +777,13 @@ export async function recursarMateria(materiaId: string) {
  * comparten). Sin recuperatorio.
  * Se puede deshacer con deshacerRecursada.
  */
-export async function cursarSemestreOpuesto(materiaId: string) {
-  if (!MODO_DEMO) await bajarFirmaGuardadaSinRespaldo(materiaId);
+export async function cursarSemestreOpuesto(miCuenta: Cuenta, materiaId: string) {
+  if (!MODO_DEMO) await bajarFirmaGuardadaSinRespaldo(miCuenta, materiaId);
   if (MODO_DEMO) {
     await esperar(200);
     const e = db.estados.find((x) => x.materia_id === materiaId);
     if (e?.estado === 'aprobada') throw new Error('Ya aprobaste esta materia');
-    if (e?.respaldo_recursada && (e.estado === 'cursando' || e.semestre_opuesto)) throw new Error('Ya marcaste que volvés a cursar esta materia');
+    if (e?.respaldo_recursada && (e.semestre_opuesto || (e.estado === 'cursando' && !recursadaConDatosDemo(materiaId, e.respaldo_recursada as RespaldoDemo)))) throw new Error('Ya marcaste que volvés a cursar esta materia');
     // Igual que la base: el Recu y la Regu no gastan un final.
     const actuales = db.finales.filter((f) => f.materia_id === materiaId && !f.cursada_anterior);
     if (finalesSinUbicar(actuales).length) throw new Error('Tenés finales sin ubicar en esta materia. Indicá el semestre y el llamado de cada uno para saber cuántos te quedan.');
@@ -770,12 +812,12 @@ export async function cursarSemestreOpuesto(materiaId: string) {
     else db.estados.push({ usuario_id: UID_DEMO, materia_id: materiaId, fecha: null, periodo: null, updated_at: new Date().toISOString(), ...cambios });
     return;
   }
-  const { error } = await supabase.rpc('cursar_semestre_opuesto', { p_materia: materiaId });
+  const { error } = await conCuenta(miCuenta).rpc('cursar_semestre_opuesto', { p_materia: materiaId });
   lanzar(error);
 }
 
 /** Deshace "volver a cursar": la materia, la firma, los parciales y los finales vuelven como estaban. */
-export async function deshacerRecursada(materiaId: string) {
+export async function deshacerRecursada(miCuenta: Cuenta, materiaId: string) {
   if (MODO_DEMO) {
     await esperar(200);
     const e = db.estados.find((x) => x.materia_id === materiaId);
@@ -783,22 +825,29 @@ export async function deshacerRecursada(materiaId: string) {
     if (!e || !r) throw new Error('No hay nada para deshacer en esta materia');
     if (e.estado === 'aprobada') throw new Error('La materia ya está aprobada: no se puede deshacer');
     const opuesto = r.modo === 'opuesto';
-    if (
-      (!r.conserva_firma && db.evaluaciones.some((x) => x.materia_id === materiaId && x.componente === 'teoria')) ||
-      (!opuesto && db.asistencias.some((x) => x.materia_id === materiaId && x.componente === 'teoria')) ||
-      db.finales.some((f) => f.materia_id === materiaId && !f.cursada_anterior && !r.finales.includes(f.id))
-    ) throw new Error('Ya cargaste parciales, asistencia o finales de la nueva cursada: no se puede deshacer');
+    if (recursadaConDatosDemo(materiaId, r)) throw new Error('Ya cargaste parciales, asistencia o finales de la nueva cursada: no se puede deshacer');
     if (!r.conserva_firma) db.evaluaciones = db.evaluaciones.filter((x) => !(x.materia_id === materiaId && x.componente === 'teoria')).concat(r.evaluaciones);
     if (!opuesto) db.asistencias = db.asistencias.filter((a) => !(a.materia_id === materiaId && a.componente === 'teoria')).concat(r.asistencia ? [r.asistencia] : []);
+    if (r.asistencia_lab) db.asistencias.push(r.asistencia_lab);
     for (const f of db.finales) if (r.finales.includes(f.id)) f.cursada_anterior = false;
     Object.assign(e, { estado: r.estado, nota_final: r.nota_final, nota_desde_final: r.nota_desde_final, promedio_firma: r.promedio_firma, semestre_opuesto: r.semestre_opuesto ?? false, respaldo_recursada: null });
     return;
   }
-  const { error } = await supabase.rpc('deshacer_recursada', { p_materia: materiaId });
+  const { error } = await conCuenta(miCuenta).rpc('deshacer_recursada', { p_materia: materiaId });
   lanzar(error);
 }
 
+/** En modo demo, `recursada_con_datos` de la base: ya se cargó algo de la cursada nueva. */
+function recursadaConDatosDemo(materiaId: string, r: RespaldoDemo): boolean {
+  const cuenta = (x: { materia_id: string; componente: ComponenteDb }) => x.materia_id === materiaId && (x.componente === 'teoria' || !!r.laboratorio);
+  return (!r.conserva_firma && db.evaluaciones.some(cuenta))
+    || (r.modo !== 'opuesto' && db.asistencias.some(cuenta))
+    || db.finales.some((f) => f.materia_id === materiaId && !f.cursada_anterior && !r.finales.includes(f.id));
+}
+
 type RespaldoDemo = {
+  /** Se borró también el laboratorio (Art. 62). */
+  laboratorio?: boolean; asistencia_lab?: AsistenciaDb | null;
   modo?: 'opuesto'; conserva_firma?: boolean; semestre_opuesto?: boolean;
   estado: EstadoMateria; nota_final: number | null; nota_desde_final: boolean; promedio_firma: number | null;
   evaluaciones: EvaluacionDb[]; asistencia: AsistenciaDb | null; finales: string[];
@@ -850,6 +899,14 @@ export const aAsistencia = (a: AsistenciaDb | null): Asistencia | null =>
 /** Lo que cargarFirmas necesita del catálogo y ya trae cargarMalla. */
 export type CatalogoFirmas = { materias: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[]; reglas: ReglaFirmaDb[] };
 
+/** Lo último que se leyó de cada materia, solo en memoria. */
+const leidas = new Map<string, { datos: DatosFirma; sello: Sello }>();
+/** Lo ya leído de una materia, si es de la cuenta abierta y no se guardó nada desde que se pidió. */
+export function firmaLeida(materiaId: string): DatosFirma | null {
+  const l = leidas.get(materiaId);
+  return l && esDeEstaCuenta(l.sello) && l.sello.t > ultimaEscritura() ? l.datos : null;
+}
+
 /**
  * Evaluaciones y asistencia de varias materias a la vez (para listas). Con
  * `catalogo` (las materias y las reglas que ya trajo cargarMalla) no los
@@ -861,6 +918,7 @@ export async function cargarFirmas(materiaIds: string[], catalogo?: CatalogoFirm
   let mats: Pick<MateriaDb, 'id' | 'plan_id' | 'tiene_laboratorio' | 'horas_teoria'>[];
   let reglas: ReglaFirmaDb[] = [];
   if (!materiaIds.length) return new Map();
+  const sello = sellar();
   if (MODO_DEMO) {
     await esperar(150);
     evals = db.evaluaciones.filter((e) => materiaIds.includes(e.materia_id));
@@ -914,6 +972,7 @@ export async function cargarFirmas(materiaIds: string[], catalogo?: CatalogoFirm
       asistenciaLab: asis.find((a) => a.materia_id === id && a.componente === 'laboratorio') ?? null,
     });
   }
+  if (esDeEstaCuenta(sello)) mapa.forEach((datos, id) => leidas.set(id, { datos, sello }));
   return mapa;
 }
 
@@ -924,7 +983,7 @@ export type NuevaEvaluacion = Pick<EvaluacionDb, 'nombre' | 'componente' | 'pond
  * casilla, el porcentaje, el contador o la firma), no se deduce de los números.
  */
 export async function guardarAsistencia(
-  materiaId: string,
+  miCuenta: Cuenta, materiaId: string,
   componente: ComponenteDb,
   a: { clases_dictadas: number; clases_asistidas: number; clases_totales: number | null; origen: OrigenAsistencia | null },
 ) {
@@ -935,7 +994,7 @@ export async function guardarAsistencia(
     return;
   }
   // guardar_asistencia marca el origen como explícito: la base lo respeta tal cual.
-  const { error } = await supabase.rpc('guardar_asistencia', {
+  const { error } = await conCuenta(miCuenta).rpc('guardar_asistencia', {
     p_materia: materiaId, p_componente: componente,
     p_dictadas: a.clases_dictadas, p_asistidas: a.clases_asistidas, p_totales: a.clases_totales, p_origen: origen,
   });
@@ -943,7 +1002,7 @@ export async function guardarAsistencia(
   // Ahí la casilla solo se reconoce por sus valores: se guardan esos y no las clases contadas.
   if (error && sinGuardarConOrigen(error)) {
     const v = origen === 'cumplida' ? ASISTENCIA_CUMPLIDA : a;
-    const r = await supabase.from('asistencias').upsert(
+    const r = await conCuenta(miCuenta).from('asistencias').upsert(
       { materia_id: materiaId, componente, clases_dictadas: v.clases_dictadas, clases_asistidas: v.clases_asistidas, clases_totales: v.clases_totales },
       { onConflict: 'usuario_id,materia_id,componente' },
     );
@@ -989,7 +1048,7 @@ export type UsoLlamadoParcial = {
  * (nuevoId() al abrir el formulario): reintentar actualiza la misma fila.
  * Con `uso` null y `liberar`, se quita el llamado de Recu o Regu.
  */
-export async function guardarParcial(materiaId: string, id: string, datos: NuevaEvaluacion, uso: UsoLlamadoParcial | null, liberar: boolean) {
+export async function guardarParcial(miCuenta: Cuenta, materiaId: string, id: string, datos: NuevaEvaluacion, uso: UsoLlamadoParcial | null, liberar: boolean) {
   if (MODO_DEMO) {
     await transaccionDemo(materiaId, () => {
       const previa = db.evaluaciones.find((e) => e.id === id);
@@ -998,7 +1057,7 @@ export async function guardarParcial(materiaId: string, id: string, datos: Nueva
       const actual = db.finales.find((f) => f.materia_id === materiaId && !f.cursada_anterior && (f.tipo === 'recuperatorio' || f.tipo === 'regularizacion'));
       if (uso) {
         if (db.finales.some((f) => f.materia_id === materiaId && !f.cursada_anterior && f.periodo === uso.periodo && f.llamado === uso.llamado && f.id !== actual?.id)) {
-          throw new Error('En ese llamado ya cargaste un resultado de final. Elegí otro llamado o cambiá ese resultado en Finales.');
+          throw new Error('En ese llamado ya cargaste un resultado de final. Elegí otro llamado o cambiá ese resultado en "Final".');
         }
         if (actual) Object.assign(actual, { ...uso, semestre_opuesto: !!uso.semestre_opuesto, nota: null, porcentaje: null, evaluacion_id: id, version: (actual.version ?? 1) + 1 });
         else db.finales.push({ id: idDemo(), usuario_id: UID_DEMO, materia_id: materiaId, created_at: new Date().toISOString(), cursada_anterior: false, version: 1, origen: 'manual', fecha: null, nota: null, porcentaje: null, evaluacion_id: id, ...uso, semestre_opuesto: !!uso.semestre_opuesto });
@@ -1008,12 +1067,12 @@ export async function guardarParcial(materiaId: string, id: string, datos: Nueva
     });
     return;
   }
-  const { error } = await supabase.rpc('guardar_parcial', { p_materia: materiaId, p_eval_id: id, p_eval: { ...datos }, p_uso: uso, p_liberar: liberar });
+  const { error } = await conCuenta(miCuenta).rpc('guardar_parcial', { p_materia: materiaId, p_eval_id: id, p_eval: { ...datos }, p_uso: uso, p_liberar: liberar });
   errorDeFinales(error);
 }
 
 /** Borra una evaluación y, con `liberar`, el llamado de Recu o Regu, juntos. */
-export async function borrarParcial(materiaId: string, id: string, liberar: boolean) {
+export async function borrarParcial(miCuenta: Cuenta, materiaId: string, id: string, liberar: boolean) {
   if (MODO_DEMO) {
     await transaccionDemo(materiaId, () => {
       if (liberar) db.finales = db.finales.filter((f) => !(f.materia_id === materiaId && !f.cursada_anterior && (f.tipo === 'recuperatorio' || f.tipo === 'regularizacion')));
@@ -1021,6 +1080,6 @@ export async function borrarParcial(materiaId: string, id: string, liberar: bool
     });
     return;
   }
-  const { error } = await supabase.rpc('borrar_parcial', { p_eval_id: id, p_liberar: liberar });
+  const { error } = await conCuenta(miCuenta).rpc('borrar_parcial', { p_eval_id: id, p_liberar: liberar });
   errorDeFinales(error);
 }

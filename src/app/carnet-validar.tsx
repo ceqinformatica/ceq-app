@@ -2,7 +2,6 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as DocumentPicker from 'expo-document-picker';
 import { conSelectorPropio } from '../lib/selector-propio';
-import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { BarraSuperior, Boton, Campo, Chip, Mensaje, Pantalla, s, Seccion, Tarjeta } from '../components/ui';
@@ -16,8 +15,10 @@ import { CampoFechaHora } from '../components/fecha';
 import { colores, crearEstilos, espacio, fondos, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { textoError } from '../lib/errores';
+import { useCuenta } from '../components/useCuenta';
+import { volverA } from '../components/Transformacion';
 
-const volver = () => (router.canGoBack() ? router.back() : router.replace('/carnet'));
+const volver = () => volverA('/carnet');
 
 type Foto = { uri: string; tipo?: string };
 
@@ -45,6 +46,7 @@ async function textoDeFoto(uri: string): Promise<string[] | null> {
  * el CEQ lo revisa y le habilita el carnet digital.
  */
 export default function ValidarCarnet() {
+  const miCuenta = useCuenta();
   useTema();
   const { perfil } = useSesion();
   const [permiso, pedirPermiso] = useCameraPermissions();
@@ -149,7 +151,7 @@ export default function ValidarCarnet() {
     if (p || !venceIso) return setError(p ?? 'Elegí el vencimiento que figura en tu carnet.');
     setEnviando(true);
     try {
-      await enviarSolicitud({ nombre, ci, numero_socio: '', vigente_hasta: venceIso }, foto);
+      await enviarSolicitud(miCuenta, { nombre, ci, numero_socio: '', vigente_hasta: venceIso }, foto);
       setListo(true);
     } catch (e) {
       setError(textoError(e, 'No se pudo enviar.'));
@@ -169,7 +171,7 @@ export default function ValidarCarnet() {
             Cuando lo aprueben, tu carnet digital con QR aparece solo en la app. Suele ser en el día.
           </Text>
         </Tarjeta>
-        <Boton texto="Volver" variante="secundario" onPress={() => router.replace('/carnet')} />
+        <Boton texto="Volver" variante="secundario" onPress={volver} />
       </Pantalla>
     );
   }

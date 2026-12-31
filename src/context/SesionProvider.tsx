@@ -2,10 +2,12 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { vaciarWidget } from '../datos/widget';
-import { borrarTodosLosHistorialesCurie } from '../datos/historial-curie';
-import { borrarCache, fijarUsuarioCache, guardarCache, leerCache } from '../datos/cache';
+import { borrarTodosLosHistorialesCurie, charlaCurie, guardarCharlaYa } from '../datos/historial-curie';
+import { borrarCache, fijarUsuarioCache, guardarCache, leerCache, sellar, selloDeAhora } from '../datos/cache';
 import { olvidarCopiasEnMemoria } from '../datos/deshacer-firma';
 import { db as demo, MODO_DEMO, UID_DEMO } from '../datos/demo';
+import { useCuenta } from '../components/useCuenta';
+import { fijarCuentaAbierta } from '../lib/cuenta-abierta';
 import { esErrorDeRed, textoError } from '../lib/errores';
 import { esperaReintento, TOPE_REINTENTO_MS } from '../lib/reintento';
 import { biometriaActiva, verificarIdentidad } from '../lib/biometria';
@@ -13,7 +15,7 @@ import { almacenSeguro } from '../lib/almacenSeguro';
 import { borrarPin, comprobarPin, fijarCuentaPin, guardarPin, pinActivo, reiniciarIntentosPin, type ResultadoPin } from '../lib/pinGuardado';
 import { reiniciarTutorial } from '../lib/tutorial-diagrama';
 import { haySelectorAbierto } from '../lib/selector-propio';
-import { fijarSesionAbierta, supabase } from '../lib/supabase';
+import { conCuenta, fijarSesionAbierta, supabase } from '../lib/supabase';
 import type { Perfil } from '../lib/tipos-db';
 
 /**
@@ -30,6 +32,8 @@ const LIMITE_PERFIL_MS = 15000;
 const LECTURA_VENCIDA_MS = 30000;
 /** Al volver a la app sin perfil al día, se vuelve a leer después de esta espera. */
 const VOLVER_A_LA_APP_MS = 1500;
+/** Al volver a la app, el perfil se vuelve a leer si pasó más que esto: así un veto (o un cambio de rol) se ve sin cerrarla. */
+const PERFIL_VIEJO_MS = 5 * 60000;
 /** Primera espera antes de volver a leer el perfil mientras no se pudo (después crece). */
 const REINTENTO_PERFIL_MS = 10000;
 
@@ -59,6 +63,7 @@ interface SesionCtx {
 const Ctx = createContext<SesionCtx | null>(null);
 
 export function SesionProvider({ children }: { children: ReactNode }) {
+  const miCuenta = useCuenta();
   const [cuentaPendiente, setCuentaPendiente] = useState<string | null>(null);
   const [cargando, setCargando] = useState(true);
   const [sesion, setSesion] = useState<Session | null>(null);
@@ -76,18 +81,26 @@ export function SesionProvider({ children }: { children: ReactNode }) {
   const usuarioActual = useRef<string | null>(null);
   /** Sube con cada cambio guardado del perfil: una lectura anterior no lo pisa. */
   const generacionPerfil = useRef(0);
+  /** Cuándo llegó el último perfil del servidor. */
+  const perfilLeidoEl = useRef(0);
   // La cuenta con sesión, para saber cuándo alguien recién entra.
   const uidSesion = useRef<string | null>(null);
   const comprobandoEntrada = useRef<Promise<void> | null>(null);
 
   /** La cuenta con sesión cambió: de quién son el PIN, la huella y los pedidos de datos. */
   const fijarCuenta = useCallback((uid: string | null) => {
+    // Desde acá, lo que llegue tarde de la cuenta anterior se descarta. Si había otra abierta, el caché queda
+    // sin dueño hasta que se lea el perfil de la nueva: sus pantallas todavía pueden estar a la vista.
+    fijarUsuarioCache(uidSesion.current === null || uidSesion.current === uid ? uid : null);
+    fijarCuentaAbierta(uid);
     uidSesion.current = uid;
     fijarCuentaPin(uid);
     fijarSesionAbierta(uid != null);
   }, []);
 
   const cargarPerfil = useCallback(async (uid: string | undefined) => {
+    // Pedido por una pantalla de la cuenta anterior: no puede volver a ponerla como la abierta.
+    if ((uid ?? null) !== uidSesion.current) return;
     fijarUsuarioCache(uid ?? null);
     usuarioActual.current = uid ?? null;
     if (!uid) {
@@ -98,6 +111,7 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     }
     // Si mientras se lee se guarda un cambio (por ejemplo otro plan), esta lectura ya es vieja.
     const generacion = generacionPerfil.current;
+    const sello = sellar();
     // Cambió la cuenta: el perfil de la anterior no se muestra mientras llega el nuevo.
     setPerfil((p) => (p && p.id === uid ? p : null));
     // Con una red que no responde (Android cree que hay red pero no llega nada) no se espera para siempre.
@@ -122,16 +136,19 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       setErrorPerfil(esErrorDeRed(error) ? 'No pudimos cargar tu perfil. Revisá tu conexión.' : textoError(error, 'No pudimos cargar tu perfil.'));
       return;
     }
+    perfilLeidoEl.current = Date.now();
     setErrorPerfil(null);
     setPerfilSinActualizar(false);
     setPerfil(data ?? null);
-    if (data) guardarCache('perfil', data);
+    if (data) guardarCache('perfil', data, sello);
     // El servidor ya no tiene esta cuenta: lo guardado de ella tampoco sirve para abrir la app.
     else void borrarCache();
   }, []);
 
   /** Entra con el perfil guardado de esta cuenta mientras el servidor no contesta. false si no hay. */
   const abrirConGuardado = useCallback(async (uid: string): Promise<boolean> => {
+    // Se salió durante la espera al abrir: el caché no vuelve a quedar a nombre de esa cuenta.
+    if (uidSesion.current !== uid) return false;
     if (perfilActual.current?.id === uid) return true;
     fijarUsuarioCache(uid);
     usuarioActual.current = uid;
@@ -260,12 +277,15 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         enFondoDesde.current = Date.now();
         // Salió a un selector de la app (un PDF, una foto): no se bloquea al volver.
         fondoPorSelector.current = haySelectorAbierto();
+        charlaCurie.salir();
+        void guardarCharlaYa();
       }
       if (estado === 'active' && enFondoDesde.current) {
         const segundos = (Date.now() - enFondoDesde.current) / 1000;
         enFondoDesde.current = null;
         // Hasta 3 minutos en el selector: más que eso, se pide el PIN igual.
         if (fondoPorSelector.current && segundos < 180) return;
+        charlaCurie.volver(); // después de un rato afuera, Curie empieza con un chat vacío
         if (sesion && segundos > BLOQUEO_TRAS_SEGUNDOS && (await hayBloqueo())) setBloqueado(true);
       }
     });
@@ -344,6 +364,16 @@ export function SesionProvider({ children }: { children: ReactNode }) {
     };
   }, [uidConSesion, errorPerfil, perfilSinActualizar, cargarPerfil]);
 
+  // Con el perfil al día, al volver a la app se relee cada tanto (si está sin actualizar, de eso se ocupa el reintento de arriba).
+  useEffect(() => {
+    if (!uidConSesion || MODO_DEMO) return;
+    const sub = AppState.addEventListener('change', (estado) => {
+      if (estado !== 'active' || usuarioActual.current !== uidConSesion || !perfilActual.current) return;
+      if (perfilLeidoEl.current && Date.now() - perfilLeidoEl.current > PERFIL_VIEJO_MS) void cargarPerfil(uidConSesion).catch(() => {});
+    });
+    return () => sub.remove();
+  }, [uidConSesion, cargarPerfil]);
+
   const actualizarPerfil = useCallback<SesionCtx['actualizarPerfil']>(
     async (cambios) => {
       if (!sesion) return 'No hay sesión.';
@@ -352,7 +382,8 @@ export function SesionProvider({ children }: { children: ReactNode }) {
         setPerfil(demo.perfil);
         return null;
       }
-      const { data, error } = await supabase.from('perfiles').update(cambios).eq('id', sesion.user.id).select('*').single();
+      const sello = sellar();
+      const { data, error } = await conCuenta(miCuenta).from('perfiles').update(cambios).eq('id', sesion.user.id).select('*').single();
       if (error) return textoError(error, 'No se pudo guardar.');
       // Si mientras tanto se cambió de cuenta, esto ya no es de la cuenta abierta.
       if (usuarioActual.current !== sesion.user.id) return null;
@@ -360,10 +391,10 @@ export function SesionProvider({ children }: { children: ReactNode }) {
       generacionPerfil.current++;
       setPerfil(data);
       setPerfilSinActualizar(false);
-      guardarCache('perfil', data);
+      guardarCache('perfil', data, selloDeAhora(sello));
       return null;
     },
-    [sesion],
+    [sesion, miCuenta],
   );
 
   return (

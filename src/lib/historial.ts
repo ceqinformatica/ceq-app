@@ -24,9 +24,9 @@ export const NOMBRE_CLAVE: Record<string, string> = {
 
 const CAMPOS_REGLAMENTO: Record<string, string> = {
   recuperacion_desde: 'Recuperatorio: teoría desde',
-  recuperacion_minimo: 'Recuperatorio: nota mínima',
+  recuperacion_minimo: 'Recuperatorio: porcentaje mínimo',
   pg_minimo_recuperado: 'PG mínimo tras recuperar',
-  final_minimo: 'Nota mínima del final',
+  final_minimo: 'Porcentaje mínimo del final',
   peso_firma: 'Peso de la firma',
   peso_final: 'Peso del final',
   nota_2_desde: 'Nota 2 desde',
