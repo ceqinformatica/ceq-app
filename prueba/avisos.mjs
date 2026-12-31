@@ -6,6 +6,7 @@ import { adb, admin, anotar, foto, hojear, MOTOR, navegador, nuevo, paso, termin
 const sql = (q) => execFileSync('psql', ['-tAXc', q]).toString().trim();
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const hasta = async (que, f, ms = 120000) => { const t = Date.now(); let u; while (Date.now() - t < ms) { u = await f().catch((e) => { u = String(e).slice(0, 200); }); if (u) { anotar(que, 'a los', Math.round((Date.now() - t) / 1000), 's'); return u; } await dormir(1500); } throw new Error(`no pasó: ${que}`); };
+let clave = 'clave-inventada-3';
 const correo = `nora-${MOTOR}@ejemplo.com`;
 const u = await admin('/auth/v1/admin/users', { email: correo, password: 'clave-inventada-3', email_confirm: true, user_metadata: { nombre: 'Nora Paredes' } });
 const [plan] = sql("select plan_id||' '||carrera_id from perfiles where plan_id is not null limit 1").split('\n').map((x) => x.split(' '));
@@ -26,7 +27,7 @@ const tocarEnElTelefono = (re) => { for (const m of arbol().matchAll(/<node [^>]
 
 const entrar = async () => {
   await p.goto(URL_APP); await p.waitForTimeout(4000); await tocar(p, 'Iniciar sesión'); await p.waitForTimeout(1500);
-  await p.getByLabel('Correo').fill(correo); await p.getByLabel('Contraseña', { exact: true }).fill('clave-inventada-3'); await tocar(p, 'Entrar'); await p.waitForTimeout(6000);
+  await p.getByLabel('Correo').fill(correo); await p.getByLabel('Contraseña', { exact: true }).fill(clave); await tocar(p, 'Entrar'); await p.waitForTimeout(6000);
   if (/¿Olvidaste tu contraseña/.test(await hojear(p))) {
     anotar('sigue el formulario: sesiones creadas', sql(`select count(*) from auth.sessions where user_id='${u.id}' and created_at > now() - interval '15 seconds'`), 'teclado', MOTOR === 'android' ? adb('shell', 'dumpsys input_method | grep -m1 mInputShown').toString().trim() : '-', 'clave', await p.getByLabel('Contraseña', { exact: true }).inputValue().then((v) => v.length)); await foto(p, 'sigue-el-formulario'); if (MOTOR === 'android') captura(`formulario-${Date.now()}`);
     await tocar(p, 'Entrar'); await p.waitForTimeout(6000);
@@ -59,7 +60,7 @@ await paso('la fecha en la Agenda no dice que no llega', async () => {
   await evento('Entrega del informe', 4000);
   const ver = async (q, nombre) => { await q.goto(`${URL_APP}/agenda`); await q.waitForTimeout(3000); for (const l of [q.getByRole('tab', { name: 'Fechas', exact: true }).or(q.getByRole('button', { name: 'Fechas', exact: true })), q.getByRole('button', { name: /Entrega del informe/ })]) { let ok = false; for (const x of await l.all()) if (await x.isVisible()) { await x.evaluate((e) => e.scrollIntoView({ block: 'center' })); await q.waitForTimeout(400); await x.evaluate((e) => e.click()); ok = true; break; } if (!ok) { await foto(q, nombre + '-falla'); throw new Error('no está ' + l); } await q.waitForTimeout(1500); } await foto(q, nombre); const t = (await q.locator('body').innerText()).replace(/\n+/g, ' | '); anotar(/[^|]*(aviso|notificaciones)[^|]*/gi[Symbol.match](t)?.join(' // ')); if (/Sin aviso\b|te avisamos/i.test(t)) throw new Error(t.slice(-600)); };
   await ver(p, 'fecha-sin-activar');
-  if (MOTOR === 'chrome') { const o = await navegador.newContext({ viewport: { width: 1280, height: 800 }, locale: 'es-PY' }); const q = await o.newPage(); await q.goto(URL_APP); await q.waitForTimeout(3000); const clic = async (t) => { for (const x of await q.getByRole('button', { name: t, exact: true }).all()) if (await x.isVisible()) return x.click(); }; await clic('Iniciar sesión'); await q.waitForTimeout(1500); await q.getByLabel('Correo').fill(correo); await q.getByLabel('Contraseña', { exact: true }).fill('clave-inventada-3'); await clic('Entrar'); await q.waitForTimeout(6000); await clic('Saltar'); await q.waitForTimeout(1000); await ver(q, 'fecha-en-la-compu'); await o.close(); }
+  if (MOTOR === 'chrome') { const o = await navegador.newContext({ viewport: { width: 1280, height: 800 }, locale: 'es-PY' }); const q = await o.newPage(); await q.goto(URL_APP); await q.waitForTimeout(3000); const clic = async (t) => { for (const x of await q.getByRole('button', { name: t, exact: true }).all()) if (await x.isVisible()) return x.click(); }; await clic('Iniciar sesión'); await q.waitForTimeout(1500); await q.getByLabel('Correo').fill(correo); await q.getByLabel('Contraseña', { exact: true }).fill(clave); await clic('Entrar'); await q.waitForTimeout(6000); await clic('Saltar'); await q.waitForTimeout(1000); await ver(q, 'fecha-en-la-compu'); await o.close(); }
 });
 await paso('activarlas', async () => {
   await p.goto(`${URL_APP}/perfil`); await p.waitForTimeout(3000); anotar('encargados antes', JSON.stringify(await encargado()));
@@ -104,9 +105,18 @@ await paso('con la app de Android en la misma cuenta no se repiten', async () =>
   await p.goto(`${URL_APP}/perfil`); await p.waitForTimeout(4000); await p.getByText('Avisos del CEQ').first().scrollIntoViewIfNeeded(); await foto(p, 'perfil-por-la-app'); if (!/ya te llegan por la app/.test(await hojear(p))) throw new Error((await hojear(p)).slice(0, 900));
   sql(`delete from dispositivos where usuario_id='${u.id}'`);
 });
+await paso('cambiar la contraseña, sin recargar, y sigue llegando', async () => {
+  await p.goto(`${URL_APP}/perfil`); await p.waitForTimeout(4000); await p.evaluate(() => { window.__misma = true; });
+  const cual = () => sql(`select string_agg(sesion::text, ',') from navegadores where usuario_id='${u.id}'`); const antes = cual();
+  await tocar(p, /^Cambiar contraseña/); await p.waitForTimeout(2000);
+  await p.getByLabel('Contraseña actual').fill(clave); clave = 'clave-inventada-4'; await p.getByLabel('Contraseña nueva', { exact: true }).fill(clave); await p.getByLabel(/^(Repetí|Repetir|Verificar)/).fill(clave);
+  await p.getByRole('button', { name: /^Guardar/ }).last().tap(); await p.getByText('¡Listo!').waitFor({ timeout: 20000 });
+  await dormir(40000); const despues = cual(); anotar('sesión de antes', antes.slice(0, 8), 'ahora', despues.slice(0, 8) || 'ninguna', 'abiertas', sql(`select count(*) from auth.sessions where user_id='${u.id}'`)); if (!despues || despues === antes) throw new Error('no se anotó de nuevo');
+  await evento('Con la contraseña nueva'); await hasta('llegó', async () => (await notas()).some((n) => (n.t + n.c).includes('contraseña nueva'))); if (!(await p.evaluate(() => window.__misma))) throw new Error('se recargó');
+});
 await paso('salir en la app corta también las de la página', async () => {
   sql(`insert into dispositivos (token, usuario_id, plataforma) values ('ExponentPushToken[salir-${MOTOR}]', '${u.id}', 'android')`);
-  const s = await admin('/auth/v1/token?grant_type=password', { email: correo, password: 'clave-inventada-3' });
+  const s = await admin('/auth/v1/token?grant_type=password', { email: correo, password: clave });
   sql(`delete from dispositivos where usuario_id='${u.id}'`);
   await admin('/auth/v1/logout?scope=global', undefined, 'POST', { Authorization: `Bearer ${s.access_token}` });
   anotar('sesiones', sql(`select count(*) from auth.sessions where user_id='${u.id}'`)); await evento('Después de salir en la app');
