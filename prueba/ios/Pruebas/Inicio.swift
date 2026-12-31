@@ -66,7 +66,7 @@ final class Inicio: XCTestCase {
     for _ in 0..<3 where !(icono.exists && icono.isHittable) { inicio.swipeLeft(); sleep(2); foto("pantalla-de-inicio-2") }
     guard icono.exists, icono.isHittable else { try inicio.debugDescription.write(toFile: "/tmp/fotos-inicio/arbol.txt", atomically: true, encoding: .utf8); XCTFail("no quedó el ícono"); return }
     anotar("marco del ícono \(icono.frame)")
-    icono.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); usleep(700_000); foto("abriendo"); sleep(12); foto("abierta")
+    icono.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); sleep(12); foto("abierta")
     let web = XCUIApplication(bundleIdentifier: "com.apple.webapp")
     let app = web.exists ? web : inicio
     _ = app.webViews.buttons["Saltar el recorrido"].waitForExistence(timeout: 40); saltar(app); foto("app-inicio")
