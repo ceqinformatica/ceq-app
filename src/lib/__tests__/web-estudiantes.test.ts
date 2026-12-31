@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCodigoPegado, navegadorDeOtraApp, pasoParaLaWeb, pedidoEnOtroNavegador, pestanaReabierta, vaEnLaPestana } from '../navegador.ts';
+import { avisoDeLaDireccion, avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCodigoPegado, mismaClave, navegadorDeOtraApp, pasoParaLaWeb, pedidoEnOtroNavegador, pestanaReabierta, situacionAvisos, textoAvisos, vaEnLaPestana } from '../navegador.ts';
 import { PASOS_RECORRIDO } from '../recorrido.ts';
 import { textoDelRecordatorio } from '../elegir-finales.ts';
 import { textoGuardado } from '../recordatorio-calendario.ts';
@@ -79,10 +79,79 @@ test('el código de un correo abierto en otro navegador: se copia, se pega y vue
   assert.ok(!pedidoEnOtroNavegador('Email link is invalid or has expired'));
 });
 
-test('la web no promete avisos ni huella', () => {
-  for (const p of PASOS_RECORRIDO.map(pasoParaLaWeb)) assert.doesNotMatch(p.texto, /avisamos|huella|notificaci/i, p.id);
-  assert.match(textoDelRecordatorio('web', false), /no llegan avisos/);
-  assert.match(textoGuardado('2027-03-01T10:00:00Z', true, Date.parse('2027-02-01'), 'web'), /no llegan avisos/);
+test('la web no promete la huella ni un aviso que no va a llegar', () => {
+  // Llegan solo si se activan: el recorrido dice que se activan, no que ya llegan.
+  for (const p of PASOS_RECORRIDO.map(pasoParaLaWeb)) assert.doesNotMatch(p.texto.replace('activar las notificaciones', ''), /avisamos|huella|notificaci/i, p.id);
+  for (const t of [textoDelRecordatorio('web', false), textoGuardado('2027-03-01T10:00:00Z', true, Date.parse('2027-02-01'), 'web')]) {
+    assert.match(t, /no tenés activadas las notificaciones/);
+    assert.doesNotMatch(t, /te avisamos/i);
+  }
+});
+
+test('las notificaciones: cuándo sirve el botón y qué se dice cuando no', () => {
+  const android = { computadora: false, iphone: false, enInicio: false, dentroDe: null, puede: true, permiso: 'default' };
+  const iphone = { ...android, iphone: true, enInicio: true };
+  assert.equal(situacionAvisos(android), 'sin_activar');
+  assert.equal(situacionAvisos({ ...android, permiso: 'granted' }), 'activos');
+  assert.equal(situacionAvisos({ ...android, permiso: 'denied' }), 'bloqueados');
+  assert.equal(situacionAvisos(iphone), 'sin_activar');
+  assert.equal(situacionAvisos({ ...iphone, puede: false }), 'no_puede');
+  // En Safari común ni siquiera existen: hay que decir lo del ícono, no que el iPhone no puede.
+  assert.equal(situacionAvisos({ ...iphone, enInicio: false, puede: false }), 'falta_inicio');
+  assert.equal(situacionAvisos({ ...iphone, enInicio: false, dentroDe: 'Instagram', puede: false }), 'otra_app');
+  // Aunque el navegador de la computadora ya tuviera el permiso.
+  assert.equal(situacionAvisos({ ...android, computadora: true, permiso: 'granted' }), 'computadora');
+  for (const s of ['sin_activar', 'bloqueados', 'falta_inicio', 'otra_app', 'computadora', 'no_puede'] as const) {
+    for (const esUno of [true, false]) assert.ok(textoAvisos(s, esUno).length > 20, s);
+  }
+  assert.equal(textoAvisos('activos', true), '');
+});
+
+test('la clave con la que se anotó el navegador se compara con la de ahora', () => {
+  const bytes = Uint8Array.from({ length: 65 }, (_, i) => (i * 37 + 250) % 256);
+  const texto = Buffer.from(bytes).toString('base64url');
+  assert.ok(mismaClave(bytes.buffer, texto));
+  assert.ok(!mismaClave(bytes.buffer, `B${texto.slice(1)}`));
+  // Si el navegador no lo dice, no se lo da de baja en cada arranque.
+  assert.ok(mismaClave(null, texto));
+});
+
+test('la notificación que abrió la app sale de la dirección, y el resto queda', () => {
+  assert.deepEqual(avisoDeLaDireccion('?notificacion=%2Fagenda%3Ffecha%3D1&carrera=abc&x=1'), { tocada: { ruta: '/agenda?fecha=1', carrera: 'abc' }, resto: '?x=1' });
+  assert.deepEqual(avisoDeLaDireccion('?notificacion=/avisos'), { tocada: { ruta: '/avisos', carrera: null }, resto: '' });
+  // Lo que no es de una notificación no se toca: el código de un correo tiene que llegar igual.
+  assert.deepEqual(avisoDeLaDireccion('?code=abc&carrera=1'), { tocada: null, resto: '?code=abc&carrera=1' });
+});
+
+test('el encargado: muestra lo que llega y, al tocarlo, abre la pantalla una sola vez', async () => {
+  const oyentes: Record<string, (e: unknown) => void> = {};
+  const mostradas: { titulo: string; o: { body: string; tag?: string; data: unknown } }[] = [];
+  const hechas: unknown[] = [];
+  let abiertas: { url: string; postMessage: (m: unknown) => void; focus: () => Promise<void> }[] = [];
+  const self = {
+    location: { origin: 'https://app.dev' },
+    registration: { scope: 'https://app.dev/', showNotification: async (titulo: string, o: never) => { mostradas.push({ titulo, o }); } },
+    clients: { claim: async () => {}, matchAll: async () => abiertas, openWindow: async (u: string) => { hechas.push(u); } },
+    addEventListener: (n: string, f: (e: unknown) => void) => { oyentes[n] = f; },
+  };
+  new Function('self', trabajador({ base: '', version: 'v1', archivos: [], primero: [] }))(self);
+  const mandar = async (que: string, e: object) => { let fin: Promise<unknown> | undefined; oyentes[que]({ ...e, waitUntil: (p: Promise<unknown>) => { fin = p; } }); await fin; };
+
+  await mandar('push', { data: { json: () => ({ id: 'n1', titulo: 'Final de Física', cuerpo: 'Mañana, 07:00', ruta: '/agenda', carrera: 'c1' }) } });
+  assert.equal(mostradas[0].titulo, 'Final de Física');
+  assert.equal(mostradas[0].o.tag, 'n1');
+  // Safari saca el permiso si llega algo y no se muestra nada: también lo que venga roto se muestra.
+  await mandar('push', { data: { json: () => { throw new SyntaxError('roto'); } } });
+  await mandar('push', { data: null });
+  assert.equal(mostradas.length, 3);
+  assert.equal(mostradas[2].titulo, 'Portal FCQ');
+
+  const notification = { close: () => hechas.push('cerrada'), data: { ruta: '/agenda', carrera: 'c1' } };
+  await mandar('notificationclick', { notification });
+  assert.deepEqual(hechas.splice(0), ['cerrada', '/?notificacion=%2Fagenda&carrera=c1']);
+  abiertas = [{ url: 'https://app.dev/materia/1', postMessage: (m) => hechas.push(m), focus: async () => { hechas.push('adelante'); } }];
+  await mandar('notificationclick', { notification });
+  assert.deepEqual(hechas, ['cerrada', { tipo: 'ceq.notificacion', ruta: '/agenda', carrera: 'c1' }, 'adelante']);
 });
 
 const HTML = '<!DOCTYPE html>\n<html lang="en">\n<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" /><title>Portal FCQ</title><style id="expo-reset">#root{display:flex}</style></head>\n<body><div id="root"></div><script src="/_expo/static/js/web/entry-1.js" defer></script></body>\n</html>';

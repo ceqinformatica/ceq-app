@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 import { MODO_DEMO } from '../datos/demo';
 import { clasificarPermiso, debePedirAlAbrirAvisos, type EstadoPermiso } from './permiso-notificaciones';
 import { rutaSegura } from './programacion';
+import { anotarNavegador, olvidarNavegador, situacionDeAvisos } from './avisos-web';
 import { conCuenta, supabase } from './supabase';
 import type { Cuenta } from './cuenta-abierta';
 import { WEB_ESTUDIANTES } from './version-web';
@@ -18,8 +19,11 @@ import { WEB_ESTUDIANTES } from './version-web';
 const CLAVE_TOKEN = 'ceq.push.token';
 const CLAVE_PERMISO_AVISOS = 'ceq.permiso.avisos.v1';
 
-/** 'sin_servicios': celular sin servicios de Google (p. ej. Huawei nuevos), no puede recibir push. */
-export type EstadoRegistro = 'activo' | 'sin_permiso' | 'no_disponible' | 'sin_servicios' | 'error';
+/**
+ * 'sin_servicios': celular sin servicios de Google (p. ej. Huawei nuevos), no puede recibir push.
+ * 'por_la_app': la página en un Android donde la cuenta ya recibe por la app: no se repiten.
+ */
+export type EstadoRegistro = 'activo' | 'por_la_app' | 'sin_permiso' | 'no_disponible' | 'sin_servicios' | 'error';
 
 /**
  * true/false si se pudo averiguar si el celular tiene los servicios de Google
@@ -59,10 +63,10 @@ export function configurarNotificaciones() {
 
 /**
  * Cómo está el permiso en este celular. En el editor web, el modo demo o sin un celular real, 'concedido' (no hay nada
- * que pedir). En la versión web para estudiantes, 'bloqueado': no llega ninguna, y las pantallas no la prometen.
+ * que pedir). En la versión web para estudiantes, 'bloqueado' es también que ahí no pueden llegar (ver `situacionAvisos`).
  */
 export async function estadoPermiso(): Promise<EstadoPermiso> {
-  if (WEB_ESTUDIANTES) return 'bloqueado';
+  if (WEB_ESTUDIANTES) return ({ activos: 'concedido', sin_activar: 'sin_pedir' } as Record<string, EstadoPermiso>)[situacionDeAvisos()] ?? 'bloqueado';
   if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return 'concedido';
   return clasificarPermiso(await Notifications.getPermissionsAsync());
 }
@@ -70,9 +74,11 @@ export async function estadoPermiso(): Promise<EstadoPermiso> {
 /**
  * true si el celular ya no deja mostrar las notificaciones de la app y solo
  * se activan desde los ajustes del teléfono. Si todavía no se pidió el
- * permiso, false: se pide al activar un recordatorio (B5).
+ * permiso, false: se pide al activar un recordatorio (B5). En la versión web
+ * se piden solo con su botón, así que sin activar también es true.
  */
 export async function notificacionesBloqueadas(): Promise<boolean> {
+  if (WEB_ESTUDIANTES) return situacionDeAvisos() !== 'activos';
   return (await estadoPermiso()) === 'bloqueado';
 }
 
@@ -81,6 +87,7 @@ export async function notificacionesBloqueadas(): Promise<boolean> {
  * guarda el token del celular a nombre del usuario actual.
  */
 export async function registrarEsteCelular({ pedirPermiso = true } = {}): Promise<EstadoRegistro> {
+  if (WEB_ESTUDIANTES && !MODO_DEMO) return anotarNavegador({ pedirPermiso });
   if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return 'no_disponible';
   try {
     let { status } = await Notifications.getPermissionsAsync();
@@ -108,6 +115,8 @@ export async function registrarEsteCelular({ pedirPermiso = true } = {}): Promis
  * Devuelve cómo quedó: 'activo' si va a llegar el aviso.
  */
 export async function pedirPermisoAlActivar(): Promise<EstadoRegistro> {
+  // Al guardar algo ya pasó el toque, y Safari no muestra el cartel: en la web se piden con su botón (`ActivarAvisos`).
+  if (WEB_ESTUDIANTES) return registrarEsteCelular({ pedirPermiso: false });
   if (MODO_DEMO || Platform.OS === 'web' || !Device.isDevice) return 'no_disponible';
   // Ya se le preguntó: al abrir Avisos no se repite el cartel (en Android, tras un "no" se podría volver a pedir).
   await AsyncStorage.setItem(CLAVE_PERMISO_AVISOS, '1').catch(() => {});
@@ -139,6 +148,7 @@ export async function pedirPermisoAlAbrirAvisos(conSesion: boolean): Promise<Est
  */
 export async function olvidarEsteCelular(miCuenta: Cuenta) {
   if (MODO_DEMO) return;
+  if (WEB_ESTUDIANTES) return olvidarNavegador(miCuenta);
   const token = await AsyncStorage.getItem(CLAVE_TOKEN).catch(() => null);
   if (!token) return;
   const { error } = await conCuenta(miCuenta).from('dispositivos').delete().eq('token', token);

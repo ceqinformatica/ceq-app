@@ -21,6 +21,8 @@ import { Arranque, ArranqueActivo, cieloCEQ } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
 import { configurarNotificaciones, registrarEsteCelular, carreraDeNotificacion, rutaDeNotificacion } from '../lib/notificaciones';
+import { alTocarAviso } from '../lib/avisos-web';
+import { rutaSegura } from '../lib/programacion';
 import { useAbrirNotificacion } from '../components/abrir-notificacion';
 import { fondos } from '../tema';
 import { useAjustesReglamento } from '../datos/reglamento';
@@ -87,6 +89,14 @@ function useNotificaciones(uid: string | null, lista: boolean, abrirRuta: (ruta:
       }),
     [],
   );
+
+  useEffect(() => {
+    if (!lista || !WEB_ESTUDIANTES) return;
+    return alTocarAviso((aviso, carrera) => {
+      const ruta = rutaSegura(aviso);
+      if (ruta) void abrirRutaRef.current(ruta, typeof carrera === 'string' && carrera ? carrera : null);
+    });
+  }, [lista]);
 
   useEffect(() => {
     if (!lista || Platform.OS === 'web') return;

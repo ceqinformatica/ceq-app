@@ -11,6 +11,7 @@ import { CORREO_CONTACTO } from '../lib/legal';
 import { Confirmacion } from '../components/Confirmacion';
 import { MisCarreras, useMisCarreras } from '../components/MisCarreras';
 import { HojaGlosario } from '../components/Glosario';
+import { ActivarAvisos } from '../components/ActivarAvisos';
 import { estadoPermiso, pedirPermisoAlActivar, registrarEsteCelular, type EstadoRegistro } from '../lib/notificaciones';
 import type { EstadoPermiso } from '../lib/permiso-notificaciones';
 import { activarBiometria, biometriaActiva, biometriaDisponible, desactivarBiometria } from '../lib/biometria';
@@ -23,7 +24,6 @@ import { textoVersion } from '../lib/version';
 import { useCuenta } from '../components/useCuenta';
 import { abrirPantalla, volverA } from '../components/Transformacion';
 import { ES_COMPUTADORA } from '../lib/almacen-web';
-import { SIN_AVISOS_EN_LA_WEB } from '../lib/navegador';
 import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { HojaAgregarAInicio, sePuedeAgregar } from '../components/AgregarAInicio';
 
@@ -187,10 +187,8 @@ export default function Perfil() {
       )}
 
       <Seccion>Notificaciones</Seccion>
-      {WEB_ESTUDIANTES ? <Mensaje tipo="info" texto={SIN_AVISOS_EN_LA_WEB} /> : (
-      <>
       {/* Arriba de los interruptores: con el permiso bloqueado no llega nada aunque estén prendidos (auditoría de Codex, T5). */}
-      {push === 'sin_permiso' && permiso === 'sin_pedir' ? (
+      {WEB_ESTUDIANTES ? <ActivarAvisos onListo={setPush} /> : push === 'sin_permiso' && permiso === 'sin_pedir' ? (
         <Boton texto="Activar notificaciones en este celular" variante="secundario" compacto icono="notifications-outline" onPress={activarNotificaciones} estilo={{ marginBottom: espacio.s }} />
       ) : push === 'sin_permiso' && (
         <>
@@ -217,9 +215,8 @@ export default function Perfil() {
         <Mensaje tipo="info" texto="Este celular no tiene los servicios de Google, así que no puede recibir notificaciones. Los avisos y tus fechas siguen apareciendo en la app." />
       )}
       {push === 'error' && <Mensaje tipo="info" texto="No pudimos activar las notificaciones en este celular. Probá de nuevo más tarde." />}
+      {push === 'por_la_app' && <Mensaje tipo="info" texto="En esta cuenta las notificaciones ya te llegan por la app de Android, así que la página no las repite." />}
       <Mensaje texto={errorNotif} />
-      </>
-      )}
 
       <Seccion>{textoApp('perfil.seguridad')}</Seccion>
       <Tarjeta estilo={{ paddingVertical: espacio.xs }}>

@@ -2,6 +2,7 @@
  * Fechas de finales: elegir cuáles rendir y verlos en el calendario. Sin dependencias de React ni de Supabase, para probarlo con
  * node --test. Las fechas son días (AAAA-MM-DD) en hora de Paraguay.
  */
+import { SIN_AVISOS_ACA } from './navegador.ts';
 import { rango, tituloMes } from './calendario.ts';
 import { textoLlamado } from './horario-finales.ts';
 
@@ -165,7 +166,7 @@ export function etiquetaDelDia(fecha: string, finales: number, aRendir: number):
 
 /** Qué decir del recordatorio después de agregar: sin permiso del celular o con los recordatorios apagados no se promete el aviso. */
 export function textoDelRecordatorio(sinPermiso: boolean | 'web', apagados: boolean, cuando = 'Te avisamos antes de la fecha.'): string {
-  if (sinPermiso === 'web') return 'En la versión web no llegan avisos.';
+  if (sinPermiso === 'web') return SIN_AVISOS_ACA;
   if (sinPermiso) return 'Este celular tiene las notificaciones de la app apagadas, así que no te va a llegar aviso hasta que las actives en los ajustes del teléfono.';
   return apagados ? 'Tenés los recordatorios apagados en Perfil, así que no te va a llegar aviso.' : cuando;
 }

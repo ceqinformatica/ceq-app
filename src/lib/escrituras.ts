@@ -73,6 +73,10 @@ export const RPC_SIN_CAMBIOS_VISIBLES: ReadonlySet<string> = new Set([
   'tutorias_por_revisar',
   // Anota la consulta en el registro de verificaciones, que no se muestra.
   'carnet_vale_hasta',
+  // La versión web: su clave y este navegador, igual que `registrar_dispositivo`.
+  'clave_web_publica',
+  'quitar_navegador',
+  'registrar_navegador',
   'verificar_carnet',
   'vetos_para_panel',
   // Suma uno al contador de números pedidos del día, que no se muestra.

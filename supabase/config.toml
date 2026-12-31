@@ -23,3 +23,7 @@ verify_jwt = false
 # rechazaría a los estudiantes; en producción está apagada y publicar con true la volvería a encender.
 [functions.preguntar-reglamento]
 verify_jwt = false
+
+# La llama la base sin sesión, con el número de un lote que solo ella conoce: sin eso no manda nada.
+[functions.notificaciones-web]
+verify_jwt = false

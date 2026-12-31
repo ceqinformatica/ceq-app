@@ -340,6 +340,9 @@ export type Database = {
       materia_en_uso: { Args: { p_materia: string }; Returns: number };
       es_admin: { Args: Record<string, never>; Returns: boolean };
       registrar_dispositivo: { Args: { p_token: string; p_plataforma?: string | null }; Returns: undefined };
+      clave_web_publica: { Args: Record<string, never>; Returns: string | null };
+      registrar_navegador: { Args: { p_endpoint: string; p_p256dh: string; p_auth: string; p_plataforma: string }; Returns: boolean };
+      quitar_navegador: { Args: { p_endpoint: string }; Returns: undefined };
       alcance_notificacion: { Args: { p_carrera?: string | null }; Returns: number };
       fotos_aviso_sin_uso: { Args: Record<string, never>; Returns: string[] };
       resumen_admin: { Args: Record<string, never>; Returns: ResumenAdmin };

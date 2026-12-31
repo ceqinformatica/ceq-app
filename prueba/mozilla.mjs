@@ -1,0 +1,23 @@
+// El servicio de Mozilla (Firefox) acepta y entrega lo que arma la función: se hace de navegador y se lee el mensaje.
+import { createDecipheriv, createECDH, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+const sql = (q) => execFileSync('psql', ['-tAXc', q]).toString().trim();
+const publica = sql('select publica from ajustes_notificaciones_web');
+const e = createECDH('prime256v1'); e.generateKeys(); const auth = randomBytes(16);
+const ws = new WebSocket('wss://push.services.mozilla.com/');
+const esperar = (tipo) => new Promise((ok, mal) => { const t = setTimeout(() => mal(new Error('sin ' + tipo)), 120000); const f = (m) => { const d = JSON.parse(m.data); if (d.messageType === tipo) { clearTimeout(t); ws.removeEventListener('message', f); ok(d); } }; ws.addEventListener('message', f); });
+await new Promise((ok, mal) => { ws.onopen = ok; ws.onerror = () => mal(new Error('no conecta')); });
+let r = esperar('hello'); ws.send(JSON.stringify({ messageType: 'hello', use_webpush: true, uaid: '', broadcasts: {} })); await r;
+r = esperar('register'); ws.send(JSON.stringify({ messageType: 'register', channelID: randomUUID(), key: publica })); const { status, pushEndpoint } = await r;
+console.log('registro', status, new URL(pushEndpoint).host);
+const uid = sql("select id from auth.users where email like 'nora-%' order by created_at desc limit 1");
+sql(`insert into navegadores (endpoint, usuario_id, p256dh, auth, plataforma) values ('${pushEndpoint}', '${uid}', '${e.getPublicKey('base64url')}', '${auth.toString('base64url')}', 'iphone')`);
+r = esperar('notification');
+sql(`insert into eventos (usuario_id, tipo, titulo, fecha, aviso_minutos) values ('${uid}', 'examen', 'Final de Mozilla', now() + interval '40 minutes', 60)`);
+const { data, headers } = await r; const b = Buffer.from(data, 'base64url');
+const sal = b.subarray(0, 16), largo = b[20], suya = b.subarray(21, 21 + largo), cuerpo = b.subarray(21 + largo);
+const ikm = Buffer.from(hkdfSync('sha256', e.computeSecret(suya), auth, Buffer.concat([Buffer.from('WebPush: info\0'), e.getPublicKey(), suya]), 32));
+const d = createDecipheriv('aes-128-gcm', Buffer.from(hkdfSync('sha256', ikm, sal, 'Content-Encoding: aes128gcm\0', 16)), Buffer.from(hkdfSync('sha256', ikm, sal, 'Content-Encoding: nonce\0', 12)));
+d.setAuthTag(cuerpo.subarray(-16)); const t = Buffer.concat([d.update(cuerpo.subarray(0, -16)), d.final()]).toString().replace(/\x02\0*$/, '');
+console.log(JSON.stringify(headers), t); if (!t.includes('Mozilla')) throw new Error('no es');
+console.log('BIEN Mozilla lo entrega y se lee'); ws.close(); process.exit(0);

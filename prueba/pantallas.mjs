@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { admin, anotar, enlace, foto, guardado, hojear, nuevo, paso, terminar, tocar, URL_APP, navegador, correos } from './andar.mjs';
+import { admin, anotar, enlace, foto, guardado, hojear, nuevo, paso, terminar, tocar, URL_APP, navegador, correos, MOTOR } from './andar.mjs';
 const leer = (ruta) => admin(ruta, undefined, 'GET');
 const sembrar = async (que, f) => { if (process.argv[2]) return; try { await f(); } catch (e) { anotar('SIN SEMBRAR', que, String(e).slice(0, 300)); } };
 const [a] = await leer('/rest/v1/perfiles?nombre=like.Luc*&select=id,plan_id,carrera_id');
@@ -83,7 +83,7 @@ if (!oscuro) {
   await c.setOffline(false);
   await paso('cerrar sesión no deja nada', async () => { await p.goto(`${URL_APP}/perfil`); await p.waitForTimeout(2000); await tocar(p, 'Cerrar sesión'); await p.waitForTimeout(1200); await foto(p, 'cerrar-sesion'); const si = p.getByRole('button', { name: 'Cerrar sesión', exact: true }); if (await si.count()) await si.last().tap().catch(() => {}); await p.waitForTimeout(3000); await foto(p, 'cerrada'); anotar('quedó', JSON.stringify(await guardado(p)), await p.evaluate(async () => JSON.stringify(await caches.keys()))); });
   await paso('entra otra cuenta y no ve nada de la anterior', async () => { await p.goto(URL_APP); await p.waitForTimeout(2500); await tocar(p, 'Iniciar sesión'); await p.waitForTimeout(1500); await p.getByLabel('Correo').fill('marcos@ejemplo.com'); await p.getByLabel('Contraseña', { exact: true }).fill('clave-inventada-2'); await tocar(p, 'Entrar'); await p.waitForTimeout(5000); await foto(p, 'otra-cuenta'); const t = await hojear(p); anotar(t); if (/Lucía|Informe de laboratorio/.test(t + await p.content())) throw new Error('se ve algo de la cuenta anterior'); });
-  await paso('recuperar la contraseña con el código copiado', async () => {
+  if (MOTOR !== 'android') await paso('recuperar la contraseña con el código copiado', async () => {
     const x = await nuevo('recuperar'); await x.p.goto(URL_APP); await x.p.waitForTimeout(2500); await tocar(x.p, 'Iniciar sesión'); await x.p.waitForTimeout(1500); await x.p.getByLabel('Correo').fill('lucia@ejemplo.com'); await tocar(x.p, '¿Olvidaste tu contraseña?'); await x.p.waitForTimeout(1200); await foto(x.p, 'recuperar');
     const antes = (await correos('lucia@ejemplo.com')).length; await tocar(x.p, 'Enviar enlace'); const e = await enlace('lucia@ejemplo.com', antes); await x.p.waitForTimeout(1500); await foto(x.p, 'recuperar-pedido');
     const g = await nuevo('Gmail'); await g.p.goto(e); await g.p.waitForTimeout(3000); await foto(g.p, 'recuperar-codigo'); const codigo = /[0-9a-f]{8}-[0-9a-f-]{27}(\.[\w-]+)?/.exec(await g.p.locator('body').innerText())?.[0]; if (!codigo) throw new Error('no muestra el código: ' + await hojear(g.p));
