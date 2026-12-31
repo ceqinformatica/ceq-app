@@ -10,11 +10,11 @@ const SONDA = `(() => {
   const haySesion = () => Object.keys(sessionStorage).some((k) => /^sb-.+-auth-token$/.test(k));
   const yo = Math.random().toString(36).slice(2);
   const al_cargar = { tipo: performance.getEntriesByType('navigation')[0]?.type, sesion: haySesion(), claves: Object.keys(sessionStorage).length, salida: sessionStorage.getItem('ceq.web.salida'), carga: Math.round(Date.now() - performance.now()), descartada: document.wasDiscarded ?? null, compu: matchMedia('(hover: hover) and (pointer: fine)').matches };
-  const boton = (t) => [...document.querySelectorAll('[role=button],button')].filter((b) => b.innerText.trim() === t && b.getClientRects().length).at(-1);
+  const boton = (t) => [...document.querySelectorAll('[role=button],button')].filter((b) => (b.getAttribute('aria-label') === t || b.innerText.trim() === t) && b.getClientRects().length).at(-1);
   const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
   const poner = (e, v) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, v); e.dispatchEvent(new Event('input', { bubbles: true })); };
   const hacer = { entrar: async () => { boton('Iniciar sesión')?.click(); await esperar(2000); const c = [...document.querySelectorAll('input')]; poner(c.find((x) => x.type !== 'password'), 'marcos@ejemplo.com'); poner(c.find((x) => x.type === 'password'), 'clave-inventada-2'); await esperar(500); boton('Entrar')?.click(); }, irse: async () => { location.href = 'http://127.0.0.1:8080/otra.html'; } };
-  const latido = async () => { try { const r = await fetch('/sonda', { method: 'POST', body: JSON.stringify({ yo, ...al_cargar, ahora: haySesion(), texto: (document.body?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 160), acceso: Boolean(boton('Iniciar sesión')) }) }); const { orden } = await r.json(); if (orden) await hacer[orden](); } catch {} };
+  const latido = async () => { try { const r = await fetch('/sonda', { method: 'POST', body: JSON.stringify({ yo, ...al_cargar, ahora: haySesion(), texto: (document.body?.innerText ?? '').replace(/\\s+/g, ' ').slice(0, 160), acceso: Boolean(boton('Iniciar sesión')) }) }); const { orden } = await r.json(); if (orden) await hacer[orden](); } catch (e) { al_cargar.fallo = String(e); } };
   latido(); setInterval(latido, 600);
 })();`;
 const paginas = new Map(); let orden = null;
@@ -53,6 +53,7 @@ let id;
 console.log(execFileSync(cual === 'chrome' ? 'google-chrome' : 'firefox', ['--version'], { encoding: 'utf8' }).trim());
 await abrir(false);
 await paso('entrar', async () => { id = await nueva(new Set()); await entrar(id); });
+if (mal) { console.log('sin entrar no se puede seguir', JSON.stringify(ver(id))); process.exit(1); }
 await paso('recargar no cierra la sesión', async () => { const c = conocidas(); await tecla('ctrl+r'); id = await nueva(c); await dormir(5000); if (enAcceso(ver(id)) || !ver(id).ahora) throw new Error('recargar la cerró ' + contar(ver(id)) + ver(id).texto); return ver(id); });
 await paso('cerrar la pestaña y reabrirla a los 8 segundos', async () => { const c = conocidas(); await cerrarPestana(); await dormir(8000); await tecla('ctrl+shift+t'); id = await nueva(c); return afuera(id); });
 await paso('salir a otra página y volver con Atrás a los 8 segundos', async () => { await entrar(id); const c = conocidas(); orden = 'irse'; await dormir(8000); await tecla('alt+Left'); await dormir(2500); id = await nueva(c, 12); return afuera(id); });
