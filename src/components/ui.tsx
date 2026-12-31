@@ -205,7 +205,6 @@ export function BarraPortal({ derecha, sinPerfil }: { derecha?: ReactNode; sinPe
             <Image source={logoCeq} style={{ width: 34, height: 34, tintColor: oscuro ? colores.marinoOscuro : undefined }} accessibilityLabel="Logo del CEQ" />
           </View>
           <Text style={s.cabeceraMarca} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>Portal FCQ</Text>
-          {!derecha && <Text style={s.cabeceraMarcaSub} numberOfLines={1}>- UNA</Text>}
         </View>
         {derecha || !sinPerfil ? (
           <View style={s.cabeceraAcciones}>
@@ -933,7 +932,6 @@ export const s = crearEstilos(() => ({
   cabeceraBarra: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio.m, paddingHorizontal: espacio.l, paddingBottom: espacio.s },
   cabeceraLogo: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   cabeceraMarca: { fontFamily: fuentes.bold, fontSize: 19, letterSpacing: -0.65, flexShrink: 1, color: colores.marinoOscuro },
-  cabeceraMarcaSub: { fontFamily: fuentes.medium, fontSize: 12, color: colores.textoSuave, flexShrink: 1 },
   cabeceraAcciones: { borderRadius: 24, paddingHorizontal: 5, backgroundColor: fondos.superficieBlanca, flexDirection: 'row', alignItems: 'center', gap: 2 },
   cabeceraSeparador: { width: StyleSheet.hairlineWidth, height: 17, backgroundColor: colores.linea },
   cabeceraCuerpo: { paddingHorizontal: 21, paddingTop: espacio.s },
