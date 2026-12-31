@@ -93,7 +93,9 @@ self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) 
   if (!r.ok || (u !== INICIO && esPagina(r))) throw new Error('falta ' + u);
   await c.put(u, r);
 })))));
-// Sin apurar a la versión nueva: entra cuando se cierra la app, así nadie queda con la mitad de cada una.
+// Sin apurar a la versión nueva: entra cuando se cierra la app, así nadie queda con la mitad de cada una. La excepción es
+// activar las notificaciones: el encargado de antes no sabe mostrarlas, y la página le pide a este que entre.
+self.addEventListener('message', (e) => { if (e.data === 'ceq.entrar') e.waitUntil(self.skipWaiting()); });
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('portal-fcq-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
 ));

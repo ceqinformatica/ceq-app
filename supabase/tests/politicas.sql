@@ -3256,6 +3256,12 @@ delete from public.notificaciones; delete from public.envios_push; delete from n
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000009a1', 'iris@ejemplo.com'), ('00000000-0000-0000-0000-0000000009a2', 'juan@ejemplo.com'), ('00000000-0000-0000-0000-0000000009ad', 'admin9@ejemplo.com');
 update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-0000000009ad';
+insert into auth.sessions (id, user_id) select ('00000000-0000-0000-0000-0000000005' || right(id::text, 2))::uuid, id from auth.users where id::text like '%0009a_';
+-- Entra con su sesión, como en la página: el token dice cuál es.
+create function pg_temp.con_sesion(uid uuid, sesion uuid default null) returns void language plpgsql as $$ begin
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', uid, 'session_id', coalesce(sesion, ('00000000-0000-0000-0000-0000000005' || right(uid::text, 2))::uuid))::text, false);
+  perform pg_temp.como(uid);
+end $$;
 -- Más arriba se volvieron a correr migraciones viejas a propósito: la última palabra es de esta.
 \ir ../migrations/20261231120000_notificaciones_web.sql
 create function pg_temp.navegador(host text, n text) returns text language sql as $$ select 'https://' || host || '/' || n $$;
@@ -3276,14 +3282,14 @@ select public.guardar_clave_web(repeat('Q', 87), repeat('y', 60), 'http://otra/n
 select pg_temp.debe_ser('la segunda no pisa a la primera', (select count(*) from public.clave_web() where publica = repeat('P', 87) and privada = repeat('x', 60)), 1);
 select pg_temp.debe_ser('la privada no está en ninguna tabla de la app', (select count(*) from public.ajustes_notificaciones_web a where a::text like '%xxxx%'), 0);
 
-select pg_temp.como('00000000-0000-0000-0000-0000000009a1');
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a1');
 select pg_temp.debe_ser('Iris lee la parte pública', (select count(*) from (select public.clave_web_publica() as c) x where c = repeat('P', 87)), 1);
 select pg_temp.debe_fallar('Iris no lee la clave', 'select * from public.clave_web()');
 select pg_temp.debe_fallar('Iris no cambia la clave', $$select public.guardar_clave_web(repeat('Z', 87), repeat('z', 60), 'http://x/')$$);
 select pg_temp.debe_fallar('Iris no lee los ajustes', 'select * from public.ajustes_notificaciones_web');
 select pg_temp.debe_fallar('Iris no lee los navegadores', 'select * from public.navegadores');
 select pg_temp.debe_fallar('Iris no lee los envíos', 'select * from public.envios_web');
-select pg_temp.debe_fallar('Iris no anota directo en la tabla', $$insert into public.navegadores (endpoint, usuario_id, p256dh, auth, plataforma) values ('https://web.push.apple.com/x', '00000000-0000-0000-0000-0000000009a2', repeat('B', 87), repeat('a', 22), 'iphone')$$);
+select pg_temp.debe_fallar('Iris no anota directo en la tabla', $$insert into public.navegadores (endpoint, usuario_id, sesion, p256dh, auth, plataforma) values ('https://web.push.apple.com/x', '00000000-0000-0000-0000-0000000009a2', gen_random_uuid(), repeat('B', 87), repeat('a', 22), 'iphone')$$);
 select pg_temp.debe_fallar('Iris no manda el cartero de la web', 'select public.mandar_notificaciones_web()');
 select pg_temp.debe_fallar('Iris no toma lotes', 'select * from public.tomar_lote_web(gen_random_uuid())');
 select pg_temp.debe_fallar('Iris no cierra lotes', $$select public.cerrar_lote_web(gen_random_uuid(), '[]')$$);
@@ -3294,10 +3300,12 @@ select pg_temp.debe_fallar('no una que se le parece', $$select pg_temp.registrar
 select pg_temp.debe_fallar('no con usuario adelante', $$select pg_temp.registrar('fcm.googleapis.com@malo.com', 'a', 'android')$$);
 select pg_temp.debe_fallar('no con otro puerto', $$select pg_temp.registrar('fcm.googleapis.com:22', 'a', 'android')$$);
 select pg_temp.debe_fallar('no http', $$select public.registrar_navegador('http://fcm.googleapis.com/a', repeat('B', 87), repeat('a', 22), 'android')$$);
+select pg_temp.debe_fallar('Iris no pregunta por la sesión de otra persona', 'select public.sesion_viva(gen_random_uuid())');
+select pg_temp.debe_fallar('ni lista los navegadores', 'select * from public.navegadores_que_reciben()');
 select pg_temp.debe_fallar('no una plataforma inventada', $$select pg_temp.registrar('fcm.googleapis.com', 'a', 'heladera')$$);
 select pg_temp.debe_ser('Iris activa en su iPhone', pg_temp.registrar('web.push.apple.com', 'iris', 'iphone')::int, 0);
 select pg_temp.registrar('web.push.apple.com', 'iris', 'iphone');
-select pg_temp.como('00000000-0000-0000-0000-0000000009a2');
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a2');
 select pg_temp.debe_ser('Juan activa en Chrome de Android', pg_temp.registrar('fcm.googleapis.com', 'fcm/send/juan', 'android')::int, 0);
 select pg_temp.registrar('updates.push.services.mozilla.com', 'wpush/v2/juan', 'android');
 select public.quitar_navegador('https://web.push.apple.com/iris');
@@ -3355,7 +3363,7 @@ select pg_temp.debe_ser('solo el aviso a Juan', (select count(*) from public.env
 update public.perfiles set notif_avisos = true, notif_recordatorios = true where id in ('00000000-0000-0000-0000-0000000009a1', '00000000-0000-0000-0000-0000000009a2');
 
 -- Con la app de Android en la misma cuenta, a sus navegadores de Android no se les repite. Al iPhone sí le llega.
-select pg_temp.como('00000000-0000-0000-0000-0000000009a2');
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a2');
 select public.registrar_dispositivo('ExponentPushToken[celuDeJuan09]', 'android');
 select pg_temp.debe_ser('se le dice que ya le llega por la app', pg_temp.registrar('fcm.googleapis.com', 'fcm/send/juan', 'android')::int, 1);
 select pg_temp.debe_ser('en un iPhone, no', pg_temp.registrar('web.push.apple.com', 'juan', 'iphone')::int, 0);
@@ -3371,13 +3379,45 @@ select pg_temp.debe_ser('va por la app y a su iPhone, no a su Chrome', (select c
 select pg_temp.debe_ser('una sola vez en cada lado', (select destinatarios from public.notificaciones where titulo = 'De Juan'), 2);
 
 -- El mismo teléfono con otra cuenta: pasa a la nueva, y lo que estaba por salir de la anterior no sale.
-select pg_temp.como('00000000-0000-0000-0000-0000000009a1');
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a1');
 select pg_temp.registrar('web.push.apple.com', 'juan', 'iphone');
 reset role; select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.debe_ser('es de Iris', (select count(*) from public.navegadores where endpoint like '%apple.com/juan' and usuario_id = '00000000-0000-0000-0000-0000000009a1'), 1);
 select pg_temp.debe_ser('lo de Juan no le llega', (select count(*) from public.envios_web), 0);
+-- Salir en la app cierra todas las sesiones: el celular se da de baja y la página no empieza a recibir en su lugar.
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a2');
+select pg_temp.registrar('fcm.googleapis.com', 'fcm/send/juan', 'android');
+delete from public.dispositivos where usuario_id = '00000000-0000-0000-0000-0000000009a2';
+reset role; select set_config('request.jwt.claim.sub', '', false);
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, creada_por) values ('recordatorio', 'Antes de salir', 'x', '00000000-0000-0000-0000-0000000009a2', null);
+select public.procesar_notificaciones();
+select public.mandar_notificaciones_web();
+select pg_temp.debe_ser('con la sesión abierta le llega a la página', (select count(*) from public.envios_web e join public.notificaciones n on n.id = e.notificacion_id where n.titulo = 'Antes de salir' and e.endpoint like '%fcm%'), 1);
+delete from auth.sessions where user_id = '00000000-0000-0000-0000-0000000009a2';
+select pg_temp.debe_ser('lo que estaba por salir tampoco sale', (select count(*) from public.envios_web e, public.tomar_lote_web(e.lote) t where t.titulo = 'Antes de salir'), 0);
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, creada_por) values ('recordatorio', 'Después de salir', 'x', '00000000-0000-0000-0000-0000000009a2', null);
+select pg_temp.como('00000000-0000-0000-0000-0000000009ad');
+select pg_temp.debe_ser('el panel ya no lo cuenta (quedan los dos de Iris)', public.alcance_notificacion(null), 2);
+reset role; select set_config('request.jwt.claim.sub', '', false);
+select public.procesar_notificaciones();
+select public.mandar_notificaciones_web();
+select pg_temp.debe_ser('después de salir no le llega nada', (select count(*) from public.envios_web e join public.notificaciones n on n.id = e.notificacion_id where n.titulo = 'Después de salir'), 0);
+select pg_temp.debe_ser('y no queda ningún navegador suyo', (select count(*) from public.navegadores where usuario_id = '00000000-0000-0000-0000-0000000009a2'), 0);
+-- El token sigue valiendo un rato, pero la sesión ya no está (o venció).
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a2');
+select pg_temp.debe_fallar('con la sesión cerrada no se vuelve a anotar', $$select pg_temp.registrar('fcm.googleapis.com', 'fcm/send/juan', 'android')$$);
+reset role; select set_config('request.jwt.claim.sub', '', false);
+insert into auth.sessions (id, user_id, not_after) values ('00000000-0000-0000-0000-0000000005a2', '00000000-0000-0000-0000-0000000009a2', now() - interval '1 minute');
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a2');
+select pg_temp.debe_fallar('ni con una vencida', $$select pg_temp.registrar('fcm.googleapis.com', 'fcm/send/juan', 'android')$$);
+reset role; select set_config('request.jwt.claim.sub', '', false);
+-- Lo del panel no va a la página, que no lo tiene.
+insert into public.notificaciones (tipo, titulo, cuerpo, ruta, usuario_id, creada_por) values ('mensaje', 'Miralo en el panel', 'x', '/admin/vetos', '00000000-0000-0000-0000-0000000009a1', null);
+select public.procesar_notificaciones();
+select public.mandar_notificaciones_web();
+select pg_temp.debe_ser('lo del panel no sale a la página', (select count(*) from public.envios_web e join public.notificaciones n on n.id = e.notificacion_id where n.ruta like '/admin%'), 0);
 -- Cerrar sesión, tope de 10 y suspensión.
-select pg_temp.como('00000000-0000-0000-0000-0000000009a1');
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a1');
 select public.quitar_navegador('https://web.push.apple.com/juan');
 select count(pg_temp.registrar('web.push.apple.com', 'n' || i, 'iphone')) from generate_series(1, 12) i;
 reset role; select set_config('request.jwt.claim.sub', '', false);
@@ -3386,8 +3426,9 @@ select pg_temp.debe_ser('se fueron los más viejos', (select count(*) from publi
 insert into public.vetos (usuario_id, motivo) values ('00000000-0000-0000-0000-0000000009a1', 'Motivo de prueba');
 update public.perfiles set vetado = true where id = '00000000-0000-0000-0000-0000000009a1';
 select pg_temp.debe_ser('una cuenta suspendida deja de recibir', (select count(*) from public.navegadores where usuario_id = '00000000-0000-0000-0000-0000000009a1'), 0);
-select pg_temp.como('00000000-0000-0000-0000-0000000009a1');
+select pg_temp.con_sesion('00000000-0000-0000-0000-0000000009a1');
 select pg_temp.debe_fallar('y no se vuelve a anotar', $$select pg_temp.registrar('web.push.apple.com', 'iris', 'iphone')$$);
+select public.quitar_navegador('https://web.push.apple.com/iris'); -- cerrar sesión sí puede
 reset role; select set_config('request.jwt.claim.sub', '', false);
 -- Si se pierde la clave de Vault, se crea otra y cada navegador se anota de nuevo.
 delete from vault.secrets;
@@ -3395,7 +3436,7 @@ select public.guardar_clave_web(repeat('N', 87), repeat('n', 60), 'http://funcio
 select pg_temp.debe_ser('clave nueva, sin navegadores de la vieja', (select count(*) from public.clave_web() where publica = repeat('N', 87)) + (select count(*) from public.navegadores), 1);
 delete from auth.users where id in ('00000000-0000-0000-0000-0000000009a1', '00000000-0000-0000-0000-0000000009a2', '00000000-0000-0000-0000-0000000009ad');
 delete from public.notificaciones; delete from public.dispositivos; delete from public.ajustes_notificaciones_web; delete from public.vetos;
-drop schema vault cascade;
+drop schema vault cascade; select set_config('request.jwt.claims', '', false);
 
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',

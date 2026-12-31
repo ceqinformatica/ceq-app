@@ -26,6 +26,9 @@ end $control$;
 -- La clave con la que se firman los envíos la genera la función la primera vez y va a Vault: nadie la copia ni la ve.
 -- Quien llame a la función sin un número de lote pendiente no consigue nada.
 --
+-- Cada navegador queda atado a la sesión con la que se anotó. Cuando esa sesión se termina, de la forma que sea (salir
+-- en la app cierra todas), deja de recibir y se borra.
+--
 -- App y página en el mismo celular: si la cuenta ya recibe por la app de Android, a sus navegadores de Android no se
 -- les manda. El iPhone no tiene app, así que ahí llega siempre.
 --
@@ -35,12 +38,14 @@ end $control$;
 create table if not exists public.navegadores (
   endpoint     text primary key,
   usuario_id   uuid not null references auth.users(id) on delete cascade,
+  sesion       uuid not null,
   p256dh       text not null,
   auth         text not null,
   plataforma   text not null,
   updated_at   timestamptz not null default now()
 );
 comment on table public.navegadores is 'Navegadores que activaron las notificaciones de la versión web. Solo se escribe con registrar_navegador.';
+comment on column public.navegadores.sesion is 'La sesión de auth.sessions con la que se anotó: si ya no está, no recibe';
 create index if not exists navegadores_usuario_id_idx on public.navegadores (usuario_id);
 -- La función hace un pedido a esta dirección: solo se aceptan los servicios de los navegadores.
 alter table public.navegadores drop constraint if exists navegadores_endpoint_valido;
@@ -145,18 +150,37 @@ returns boolean language sql stable security definer set search_path = public as
 $$;
 revoke execute on function public.recibe_por_la_app(uuid, text) from public, anon, authenticated;
 
+-- Si falta el permiso para mirar las sesiones, que se vea al correr esto y no cuando haya que mandar.
+do $$ begin perform 1 from auth.sessions limit 1; end $$;
+create or replace function public.sesion_viva(p_sesion uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from auth.sessions s where s.id = p_sesion and (s.not_after is null or s.not_after > now()));
+$$;
+revoke execute on function public.sesion_viva(uuid) from public, anon, authenticated;
+
+-- A cuáles se les manda: con su sesión abierta y sin repetir lo que ya llega por la app.
+create or replace function public.navegadores_que_reciben()
+returns table (endpoint text, usuario_id uuid) language sql stable security definer set search_path = public as $$
+  select v.endpoint, v.usuario_id from public.navegadores v
+  where public.sesion_viva(v.sesion) and not public.recibe_por_la_app(v.usuario_id, v.plataforma);
+$$;
+revoke execute on function public.navegadores_que_reciben() from public, anon, authenticated;
+
 create or replace function public.registrar_navegador(p_endpoint text, p_p256dh text, p_auth text, p_plataforma text)
 returns boolean language plpgsql security definer set search_path = public as $$
+declare
+  la_sesion uuid := nullif(auth.jwt() ->> 'session_id', '')::uuid;
 begin
-  if auth.uid() is null then
+  -- El permiso con el que entra vale un rato más después de cerrar la sesión: con eso solo no alcanza.
+  if auth.uid() is null or not public.sesion_viva(la_sesion) then
     raise exception 'Necesitás iniciar sesión';
   end if;
   -- El mismo navegador con otra cuenta: lo que estaba por salir era de la anterior, y se va con ella.
   delete from public.navegadores where endpoint = p_endpoint and usuario_id <> auth.uid();
-  insert into public.navegadores (endpoint, usuario_id, p256dh, auth, plataforma, updated_at)
-  values (p_endpoint, auth.uid(), p_p256dh, p_auth, p_plataforma, clock_timestamp())
+  insert into public.navegadores (endpoint, usuario_id, sesion, p256dh, auth, plataforma, updated_at)
+  values (p_endpoint, auth.uid(), la_sesion, p_p256dh, p_auth, p_plataforma, clock_timestamp())
   on conflict (endpoint) do update
-    set p256dh = excluded.p256dh, auth = excluded.auth, plataforma = excluded.plataforma, updated_at = clock_timestamp()
+    set sesion = excluded.sesion, p256dh = excluded.p256dh, auth = excluded.auth, plataforma = excluded.plataforma, updated_at = clock_timestamp()
     where public.navegadores.usuario_id = excluded.usuario_id;
   -- Hasta 10 por persona, como los celulares: se van los más viejos.
   delete from public.navegadores where endpoint in (
@@ -209,6 +233,9 @@ begin
   -- Si la pasada anterior sigue, esta no hace nada.
   if not pg_try_advisory_xact_lock(hashtext('ceq:mandar_web')) then return 0; end if;
 
+  -- Los que cerraron la sesión en otro lado: se van, y con ellos lo que estaba por salir.
+  delete from public.navegadores v where not public.sesion_viva(v.sesion);
+
   -- a) Lo que el cartero acaba de sacar. Con la base parada un rato, lo viejo no sale tarde.
   select array_agg(x.id) into mirar from (
     select n.id from public.notificaciones n
@@ -221,7 +248,7 @@ begin
     insert into public.envios_web (notificacion_id, endpoint)
     select n.id, v.endpoint
     from public.notificaciones n
-    join public.navegadores v on n.usuario_id is null or v.usuario_id = n.usuario_id
+    join public.navegadores_que_reciben() v on n.usuario_id is null or v.usuario_id = n.usuario_id
     join public.perfiles p on p.id = v.usuario_id
     where n.id = any (mirar)
       and (n.vence_en is null or n.vence_en > now())
@@ -230,7 +257,8 @@ begin
       and (n.plan_id is null or p.plan_id = n.plan_id
            or exists (select 1 from public.carreras_estudiante ce where ce.usuario_id = p.id and ce.plan_id = n.plan_id))
       and case when n.tipo = 'recordatorio' then p.notif_recordatorios else p.notif_avisos end
-      and not public.recibe_por_la_app(v.usuario_id, v.plataforma)
+      -- La página no tiene el panel: "Miralo en el panel" no lleva a ningún lado.
+      and coalesce(n.ruta, '') not like '/admin%'
     on conflict (notificacion_id, endpoint) do nothing;
     -- El panel cuenta también a quienes les llega por la página.
     update public.notificaciones n
@@ -285,7 +313,7 @@ language sql security definer set search_path = public as $$
          -- Con el celular apagado, después de este tiempo ya no se entrega.
          case when n.vence_en is null then 86400 else least(86400, greatest(0, floor(extract(epoch from n.vence_en - clock_timestamp()))))::int end
   from tomados t
-  join public.navegadores v on v.endpoint = t.endpoint
+  join public.navegadores v on v.endpoint = t.endpoint and public.sesion_viva(v.sesion)
   join public.notificaciones n on n.id = t.notificacion_id;
 $$;
 
@@ -328,7 +356,7 @@ begin
     select count(distinct d.destino)::int
     from (select token as destino, usuario_id from public.dispositivos
           union all
-          select v.endpoint, v.usuario_id from public.navegadores v where not public.recibe_por_la_app(v.usuario_id, v.plataforma)) d
+          select v.endpoint, v.usuario_id from public.navegadores_que_reciben() v) d
     join public.perfiles p on p.id = d.usuario_id
     where p.notif_avisos
       and (p_carrera is null or p.carrera_id = p_carrera
@@ -348,7 +376,7 @@ begin
   return jsonb_build_object(
     'usuarios', (select count(*) from public.perfiles),
     'celulares', (select count(*) from public.dispositivos)
-               + (select count(*) from public.navegadores v where not public.recibe_por_la_app(v.usuario_id, v.plataforma)),
+               + (select count(*) from public.navegadores_que_reciben()),
     'sugerencias_nuevas', (select count(*) from public.sugerencias where estado = 'recibida'),
     'programadas', (select count(*) from public.notificaciones where estado = 'pendiente' and usuario_id is null)
   );
@@ -357,7 +385,29 @@ $$;
 revoke execute on function public.resumen_admin() from public, anon;
 grant execute on function public.resumen_admin() to authenticated;
 
--- 7. Tablas nuevas: que tampoco las toque una cuenta suspendida.
+-- 7. Tablas nuevas: que tampoco las toque una cuenta suspendida. Dar de baja su navegador al salir, sí, como su celular.
+create or replace function public.frenar_vetados_en_tablas() returns void
+language plpgsql set search_path = public as $$
+declare t text;
+begin
+  for t in select c.relname from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') loop
+    execute format('drop policy if exists "vetados no entran" on public.%I', t);
+    if t = 'perfiles' then
+      -- Lee su perfil (ahí está la marca), pero no lo cambia.
+      execute 'create policy "vetados no entran" on public.perfiles as restrictive for update to authenticated using (not (select public.es_vetado())) with check (not (select public.es_vetado()))';
+    elsif t <> 'dispositivos' then
+      -- dispositivos: al cerrar sesión se borra el celular propio (registrar uno lo frena el disparador). navegadores: lo mismo, pero con quitar_navegador.
+      execute format('create policy "vetados no entran" on public.%I as restrictive for all to authenticated using (not (select public.es_vetado())) with check (not (select public.es_vetado()))', t);
+    end if;
+    execute format('drop trigger if exists frenar_vetado on public.%I', t);
+    -- vetos: apelar escribe ahí. socios: eliminar la cuenta desvincula el carnet (solo cambian la fila propia).
+    if t in ('dispositivos', 'navegadores') then
+      execute format('create trigger frenar_vetado before insert or update on public.%I for each statement execute function public.frenar_vetado()', t);
+    elsif t not in ('vetos', 'socios') then
+      execute format('create trigger frenar_vetado before insert or update or delete on public.%I for each statement execute function public.frenar_vetado()', t);
+    end if;
+  end loop;
+end $$;
 select public.frenar_vetados_en_tablas();
 
 -- 8. Cada 30 segundos. Con un pg_cron viejo, que no sabe de segundos, cada minuto.

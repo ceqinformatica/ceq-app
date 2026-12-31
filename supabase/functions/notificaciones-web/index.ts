@@ -61,11 +61,18 @@ async function claveDeEnvio(): Promise<Clave> {
 
 async function mandar(e: Envio, clave: Clave, firmas: Map<string, Promise<string>>): Promise<Resultado> {
   if (!esServicioDeNavegador(e.endpoint)) return 'error';
+  let cuerpo: Awaited<ReturnType<typeof cifrar>>;
+  try {
+    cuerpo = await cifrar(JSON.stringify({ id: e.notificacion, titulo: e.titulo, cuerpo: e.cuerpo, ruta: e.ruta, carrera: e.carrera }), e);
+  } catch {
+    // La clave de ese navegador no sirve: probar de nuevo da lo mismo.
+    console.error('No se pudo cifrar un envío');
+    return 'error';
+  }
   try {
     const servicio = new URL(e.endpoint).origin;
     let firma = firmas.get(servicio);
     if (!firma) firmas.set(servicio, (firma = firmar(clave, e.endpoint, CONTACTO)));
-    const cuerpo = await cifrar(JSON.stringify({ id: e.notificacion, titulo: e.titulo, cuerpo: e.cuerpo, ruta: e.ruta, carrera: e.carrera }), e);
     const r = await fetch(e.endpoint, {
       method: 'POST',
       redirect: 'manual',

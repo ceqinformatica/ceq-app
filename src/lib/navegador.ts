@@ -143,8 +143,14 @@ export function avisoDeLaDireccion(busqueda: string): { tocada: { ruta: string; 
 
 /* ------------------------------------------------------------------ textos */
 
-/** Después de guardar algo con aviso, cuando en este navegador no van a llegar. */
-export const SIN_AVISOS_ACA = 'En este celular no tenés activadas las notificaciones: mirá en Perfil cómo activarlas.';
+/** Al guardar algo con aviso, cuando en este navegador no va a llegar. Puede llegarle a otro lado: no se afirma que no llega. */
+export function textoSinAvisos(situacion: SituacionAvisos, iphone: boolean): string {
+  if (situacion === 'computadora') return 'El aviso te llega al celular donde tengas activadas las notificaciones.';
+  if (situacion === 'falta_inicio') return 'El aviso te llega si abrís Portal FCQ desde tu pantalla de inicio y ahí activás las notificaciones.';
+  const aca = 'En esta página no están activadas las notificaciones: mirá en Perfil cómo activarlas.';
+  // En Android la misma cuenta puede tener la app.
+  return iphone ? aca : `${aca} Si tenés la app, el aviso te llega por ahí.`;
+}
 
 /** Los pasos del recorrido que prometen algo que la web no tiene, o que recién llega si se activa. Si el CEQ los reescribió en el panel, van como los dejó. */
 export function pasoParaLaWeb<T extends { id: string; texto: string }>(paso: T): T {

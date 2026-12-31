@@ -28,6 +28,41 @@ export function alCambiarAvisos(f: () => void): () => void {
   return () => oyentes.delete(f);
 }
 
+/**
+ * La versión nueva del encargado espera a que se cierre la app, y recargar no alcanza. El que estaba puede ser uno que
+ * no sabe mostrar notificaciones: las recibiría y no se vería nada. Antes de anotar, que entre el nuevo.
+ */
+async function encargadoAlDia(): Promise<ServiceWorkerRegistration> {
+  const encargado = await navigator.serviceWorker.ready;
+  await encargado.update().catch(() => {});
+  const nuevo = encargado.installing ?? encargado.waiting;
+  if (nuevo) {
+    await new Promise<void>((bien, mal) => {
+      const mirar = () => {
+        if (nuevo.state === 'installed') nuevo.postMessage('ceq.entrar');
+        else if (nuevo.state === 'activated') bien();
+        else if (nuevo.state === 'redundant') mal(new Error('La versión nueva no pudo entrar'));
+      };
+      nuevo.addEventListener('statechange', mirar);
+      mirar();
+    });
+  }
+  return encargado;
+}
+
+/** Se terminó la sesión sin pasar por "Cerrar sesión" (salió en la app, o la cerró el servidor): se suelta solo acá. */
+let soltando: Promise<unknown> = Promise.resolve();
+export function soltarNavegador(): void {
+  if (puede) soltando = soltar().catch(() => {});
+}
+/** Deja de recibir y cierra las que quedaron a la vista, que son de esa persona. No necesita al servidor. */
+async function soltar(): Promise<{ endpoint: string | null; suelto: boolean }> {
+  const encargado = await navigator.serviceWorker.getRegistration();
+  for (const n of (await encargado?.getNotifications?.()) ?? []) n.close();
+  const anotado = await encargado?.pushManager.getSubscription();
+  return { endpoint: anotado?.endpoint ?? null, suelto: anotado ? await anotado.unsubscribe().catch(() => false) : true };
+}
+
 let enCurso: Promise<EstadoRegistro> | null = null;
 /**
  * Deja este navegador anotado a nombre de la cuenta abierta. Con `pedirPermiso` sale el cartel del navegador: hay que
@@ -47,14 +82,16 @@ export async function anotarNavegador({ pedirPermiso }: { pedirPermiso: boolean 
 async function anotar(): Promise<EstadoRegistro> {
   const { data: publica, error: sinClave } = await supabase.rpc('clave_web_publica');
   if (sinClave || !publica) return 'error';
-  const encargado = await conLimite(navigator.serviceWorker.ready, LIMITE_ENCARGADO_MS);
-  let anotado = await encargado.pushManager.getSubscription();
+  // Si recién se cerró otra sesión, que termine de soltarse: si no, se llevaría lo que se anota ahora.
+  await soltando;
+  let anotado = await (await conLimite(navigator.serviceWorker.ready, LIMITE_ENCARGADO_MS)).pushManager.getSubscription();
   // Si el CEQ cambió la clave, lo anotado con la anterior ya no recibe nada.
   if (anotado && !mismaClave(anotado.options.applicationServerKey, publica)) {
     await anotado.unsubscribe();
     anotado = null;
   }
-  anotado ??= await encargado.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publica });
+  // Si ya estaba anotado, el encargado sabe mostrarlas: la versión nueva entra como siempre, al cerrar la app.
+  anotado ??= await (await conLimite(encargadoAlDia(), LIMITE_ENCARGADO_MS)).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publica });
   const { endpoint, keys } = anotado.toJSON();
   if (!endpoint || !keys?.p256dh || !keys.auth) return 'error';
   const { data: porLaApp, error } = await supabase.rpc('registrar_navegador', {
@@ -69,14 +106,10 @@ export async function olvidarNavegador(miCuenta: Cuenta): Promise<void> {
   if (!puede) return;
   // Si justo se estaba anotando, que termine antes: si no, quedaría anotado después de salir.
   if (enCurso) await conLimite(enCurso, 5000).catch(() => {});
-  const encargado = await navigator.serviceWorker.getRegistration();
-  // Las que quedaron a la vista son de esta persona.
-  for (const n of (await encargado?.getNotifications?.()) ?? []) n.close();
-  const anotado = await encargado?.pushManager.getSubscription();
-  if (!anotado) return;
-  const { error } = await conCuenta(miCuenta).rpc('quitar_navegador', { p_endpoint: anotado.endpoint });
-  const sinAnotar = await anotado.unsubscribe().catch(() => false);
-  if (error && !sinAnotar) throw error;
+  const { endpoint, suelto } = await soltar();
+  if (!endpoint) return;
+  const { error } = await conCuenta(miCuenta).rpc('quitar_navegador', { p_endpoint: endpoint });
+  if (error && !suelto) throw error;
 }
 
 /* ------------------------------------------------------- la que se tocó */
