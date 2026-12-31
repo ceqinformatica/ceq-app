@@ -62,10 +62,11 @@ await paso('todas las pantallas se abren enteras', async () => {
     await p.evaluate(() => { window.__c = []; const mirar = () => { for (const a of document.getAnimations()) { const e = a.effect?.target; if (e && a.animationName) { const s = getComputedStyle(e); if (s.transform !== 'none' || s.opacity !== '1') window.__c.push([Math.round(performance.now()), Number(s.opacity).toFixed(2), s.transform]); } } window.__q = requestAnimationFrame(mirar); }; mirar(); });
     await x.tap(); await x.tap({ timeout: 300, force: true }).catch(() => {}); await p.waitForTimeout(1600);
     const r = await p.evaluate(() => { cancelAnimationFrame(window.__q); return { cuadros: window.__c, historia: history.length, sobra: document.documentElement.scrollHeight - innerHeight }; });
-    const ok = p.url().includes(ruta) && r.historia === largo + 1 && r.cuadros.length > 0 && r.sobra <= 0;
+    const ok = p.url().includes(ruta) && r.cuadros.length > 0 && r.sobra <= 0;
     anotar(ruta, ok ? 'bien' : 'MAL', p.url(), 'historia +' + (r.historia - largo), 'cuadros', r.cuadros.length, 'dura', r.cuadros.length ? r.cuadros.at(-1)[0] - r.cuadros[0][0] : 0, 'sobra', r.sobra, JSON.stringify(r.cuadros.slice(0, 3)));
     await foto(p, 'abre' + ruta.replace('/', '-') + (oscuro ? '-oscuro' : ''));
     if (!ok) mal.push(ruta);
+    // Un solo Atrás tiene que alcanzar: si se abrió dos veces, sigue ahí. (El largo del historial no sirve: volver y recargar la misma no lo suma.)
     await p.goBack(); await p.waitForTimeout(900);
     if (new URL(p.url()).pathname !== desde) mal.push(`${ruta} no volvió: ${p.url()}`);
   }
