@@ -5,7 +5,7 @@ import { TarjetaTutoria } from '../components/TarjetaTutoria';
 import { AvisoSinConexion, Boton, BarraSuperior, Campo, Cargando, Chip, EstadoVacio, Fila, Hoja, Mensaje, Opcion, Pantalla, s, Segmentado, Tarjeta } from '../components/ui';
 import { useSesion } from '../context/SesionProvider';
 import { useTema } from '../context/TemaProvider';
-import { bloquearTutor, borrarMiTutoria, cargarBloqueados, cargarMiTutoria, cargarTutorias, desbloquearTutor, guardarMiTutoria, pausarMiTutoria, reportarTutoria, whatsappDeTutoria } from '../datos/tutorias';
+import { bloquearTutor, borrarMiTutoria, cargarPantallaTutorias, desbloquearTutor, guardarMiTutoria, pausarMiTutoria, reportarTutoria, whatsappDeTutoria } from '../datos/tutorias';
 import { usarDatos } from '../datos/usarDatos';
 import { confirmarAccion } from '../lib/confirmar';
 import { textoError } from '../lib/errores';
@@ -21,18 +21,13 @@ import { Cambia } from '../components/cambio';
 
 const volver = () => volverA('/ceq');
 
-async function cargar(uid: string) {
-  const [lista, mia, bloqueados] = await Promise.all([cargarTutorias(), cargarMiTutoria(uid), cargarBloqueados()]);
-  return { lista, mia, bloqueados };
-}
-
 /** Tutorías entre estudiantes: buscar clases particulares y ofrecer las propias. */
 export default function Tutorias() {
   const miCuenta = useCuenta();
   useTema();
   const { sesion, perfil } = useSesion();
   const uid = sesion?.user.id ?? '';
-  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargar(uid), [uid], { cache: 'tutorias' });
+  const { datos, cargando, error, refrescando, recargar, sinConexion } = usarDatos(() => cargarPantallaTutorias(uid), [uid], { cache: 'tutorias' });
   const [vista, setVista] = useState<'busco' | 'ofrezco'>('busco');
   const [busqueda, setBusqueda] = useState('');
   const [modalidad, setModalidad] = useState<Modalidad | 'todas'>('todas');

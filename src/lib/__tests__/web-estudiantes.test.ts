@@ -186,4 +186,6 @@ test('al abrir una pantalla, la web hace lo mismo que el sistema en Android, y s
   const web = leer('components/ApareceEntera.tsx');
   assert.ok(plugin.includes('fromYDelta="4%"') && web.includes("translateY(4%)"));
   assert.match(web, /movimientoReducido\(\)/);
+  // En cero se vería el fondo vacío: el navegador ya sacó la pantalla anterior.
+  assert.match(web, /'0%': \{ opacity: 0\.4,/);
 });
