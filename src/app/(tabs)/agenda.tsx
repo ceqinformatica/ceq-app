@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { HorarioOficial } from '../../components/clases-oficiales';
-import { AvisoNotificacionesBloqueadas, useNotificacionesBloqueadas } from '../../components/aviso-permiso';
+import { AvisoNotificacionesBloqueadas, sinAviso, useNotificacionesBloqueadas } from '../../components/aviso-permiso';
 import { pedirPermisoAlActivar, type EstadoRegistro } from '../../lib/notificaciones';
 import { CompartirHorario } from '../../components/ImagenHorario';
 import { CampoFechaHora, hoy } from '../../components/fecha';
@@ -153,6 +153,7 @@ export default function Agenda() {
     setDatos((d) => (d ? { ...d, estados: new Map([...d.estados, ...ids.map((id) => [id, 'cursando'] as const)]) } : d));
     recargar(); // por si alguna ya tenía otro estado y no se pisó
   };
+  const sinAvisoAca = sinAviso(useNotificacionesBloqueadas(), null) === 'web';
   // Si al guardar un aviso el permiso queda negado o no se pudo registrar el celular, se dice (no se promete el aviso).
   const [avisoPermiso, setAvisoPermiso] = useState<string | null>(null);
   const alPedirPermiso = (r: EstadoRegistro) => setAvisoPermiso(
@@ -424,7 +425,7 @@ export default function Agenda() {
               ['calendar-outline', DIAS[claseElegida.dia_semana - 1]],
               ['time-outline', `${hora(claseElegida.hora_inicio)} a ${hora(claseElegida.hora_fin)}`],
               ...(claseElegida.aula ? [['location-outline', claseElegida.aula] as [string, string]] : []),
-              ['notifications-outline', claseElegida.aviso_minutos == null ? 'Sin aviso antes de la clase' : esDeOtroPlan(claseElegida) ? 'Sin aviso: es de una carrera o plan que no está en tu lista' : WEB_ESTUDIANTES ? 'En la versión web no llegan avisos' : `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}`],
+              ['notifications-outline', claseElegida.aviso_minutos == null ? 'Sin aviso antes de la clase' : esDeOtroPlan(claseElegida) ? 'Sin aviso: es de una carrera o plan que no está en tu lista' : sinAvisoAca ? 'Sin aviso: no activaste las notificaciones en este celular' : `Te avisamos ${textoAviso(claseElegida.aviso_minutos)}`],
             ]}
             accion={{ texto: 'Editar clase', icono: 'create-outline', onPress: () => {
               const c = claseElegida;
@@ -455,7 +456,7 @@ export default function Agenda() {
               ...(estaEntregada(eventoElegido) ? [] : [['hourglass-outline', cuentaRegresiva(eventoElegido.fecha)] as [string, string]]),
               estaEntregada(eventoElegido)
                 ? ['checkmark-circle-outline', textoEntregado(eventoElegido.entregado_el!)]
-                : ['notifications-outline', WEB_ESTUDIANTES ? 'En la versión web no llegan avisos' : textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, perfil?.notif_recordatorios ?? true)],
+                : ['notifications-outline', sinAvisoAca ? 'Sin aviso: no activaste las notificaciones en este celular' : textoAvisoDeFecha(eventoElegido.fecha, eventoElegido.aviso_minutos, eventoElegido.notificado, perfil?.notif_recordatorios ?? true)],
             ]}
             otraAccion={sePuedeEntregar(eventoElegido) ? { texto: 'Ya lo entregué', onPress: async () => { await entregar(eventoElegido, true); setEventoElegido(null); } } : undefined}
             accion={{ texto: 'Editar fecha', icono: 'create-outline', onPress: () => {

@@ -3250,6 +3250,153 @@ drop schema storage cascade;
 delete from auth.users where id in ('00000000-0000-0000-0000-0000000008a3', '00000000-0000-0000-0000-0000000008a5', '00000000-0000-0000-0000-0000000008a8', '00000000-0000-0000-0000-0000000008ad');
 delete from public.vetos;
 
+-- Notificaciones de la versión web (20261231120000) -------------------
+reset role; select set_config('request.jwt.claim.sub', '', false);
+delete from public.notificaciones; delete from public.envios_push; delete from net._http_response; delete from net.pedidos; delete from public.dispositivos;
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-0000000009a1', 'iris@ejemplo.com'), ('00000000-0000-0000-0000-0000000009a2', 'juan@ejemplo.com'), ('00000000-0000-0000-0000-0000000009ad', 'admin9@ejemplo.com');
+update public.perfiles set rol = 'admin' where id = '00000000-0000-0000-0000-0000000009ad';
+-- Más arriba se volvieron a correr migraciones viejas a propósito: la última palabra es de esta.
+\ir ../migrations/20261231120000_notificaciones_web.sql
+create function pg_temp.navegador(host text, n text) returns text language sql as $$ select 'https://' || host || '/' || n $$;
+create function pg_temp.registrar(host text, n text, plataforma text) returns boolean language sql as
+  $$ select public.registrar_navegador(pg_temp.navegador(host, n), repeat('B', 87), repeat('a', 22), plataforma) $$;
+grant execute on all functions in schema pg_temp to anon, authenticated;
+
+-- La clave: la crea la función una vez, va a Vault y los estudiantes solo ven la pública.
+create schema vault;
+create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text);
+create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;
+create function vault.create_secret(s text, n text, d text) returns uuid language sql as $$ insert into vault.secrets (name, secret) values (n, s) returning id $$;
+create function vault.update_secret(i uuid, s text) returns void language sql as $$ update vault.secrets set secret = s where id = i $$;
+select pg_temp.debe_ser('sin la clave no manda nada', public.mandar_notificaciones_web(), 0);
+select pg_temp.debe_ser('sin la clave no hay nada para la función', (select count(*) from public.clave_web()), 0);
+select public.guardar_clave_web(repeat('P', 87), repeat('x', 60), 'http://funcion/notificaciones-web');
+select public.guardar_clave_web(repeat('Q', 87), repeat('y', 60), 'http://otra/notificaciones-web');
+select pg_temp.debe_ser('la segunda no pisa a la primera', (select count(*) from public.clave_web() where publica = repeat('P', 87) and privada = repeat('x', 60)), 1);
+select pg_temp.debe_ser('la privada no está en ninguna tabla de la app', (select count(*) from public.ajustes_notificaciones_web a where a::text like '%xxxx%'), 0);
+
+select pg_temp.como('00000000-0000-0000-0000-0000000009a1');
+select pg_temp.debe_ser('Iris lee la parte pública', (select count(*) from (select public.clave_web_publica() as c) x where c = repeat('P', 87)), 1);
+select pg_temp.debe_fallar('Iris no lee la clave', 'select * from public.clave_web()');
+select pg_temp.debe_fallar('Iris no cambia la clave', $$select public.guardar_clave_web(repeat('Z', 87), repeat('z', 60), 'http://x/')$$);
+select pg_temp.debe_fallar('Iris no lee los ajustes', 'select * from public.ajustes_notificaciones_web');
+select pg_temp.debe_fallar('Iris no lee los navegadores', 'select * from public.navegadores');
+select pg_temp.debe_fallar('Iris no lee los envíos', 'select * from public.envios_web');
+select pg_temp.debe_fallar('Iris no anota directo en la tabla', $$insert into public.navegadores (endpoint, usuario_id, p256dh, auth, plataforma) values ('https://web.push.apple.com/x', '00000000-0000-0000-0000-0000000009a2', repeat('B', 87), repeat('a', 22), 'iphone')$$);
+select pg_temp.debe_fallar('Iris no manda el cartero de la web', 'select public.mandar_notificaciones_web()');
+select pg_temp.debe_fallar('Iris no toma lotes', 'select * from public.tomar_lote_web(gen_random_uuid())');
+select pg_temp.debe_fallar('Iris no cierra lotes', $$select public.cerrar_lote_web(gen_random_uuid(), '[]')$$);
+select pg_temp.debe_fallar('Iris no pregunta si otra persona tiene la app', $$select public.recibe_por_la_app('00000000-0000-0000-0000-0000000009a2', 'android')$$);
+-- Solo direcciones de los servicios de los navegadores: la función hace un pedido ahí.
+select pg_temp.debe_fallar('no una dirección cualquiera', $$select pg_temp.registrar('malo.ejemplo.com', 'a', 'iphone')$$);
+select pg_temp.debe_fallar('no una que se le parece', $$select pg_temp.registrar('web.push.apple.com.malo.com', 'a', 'iphone')$$);
+select pg_temp.debe_fallar('no con usuario adelante', $$select pg_temp.registrar('fcm.googleapis.com@malo.com', 'a', 'android')$$);
+select pg_temp.debe_fallar('no con otro puerto', $$select pg_temp.registrar('fcm.googleapis.com:22', 'a', 'android')$$);
+select pg_temp.debe_fallar('no http', $$select public.registrar_navegador('http://fcm.googleapis.com/a', repeat('B', 87), repeat('a', 22), 'android')$$);
+select pg_temp.debe_fallar('no una plataforma inventada', $$select pg_temp.registrar('fcm.googleapis.com', 'a', 'heladera')$$);
+select pg_temp.debe_ser('Iris activa en su iPhone', pg_temp.registrar('web.push.apple.com', 'iris', 'iphone')::int, 0);
+select pg_temp.registrar('web.push.apple.com', 'iris', 'iphone');
+select pg_temp.como('00000000-0000-0000-0000-0000000009a2');
+select pg_temp.debe_ser('Juan activa en Chrome de Android', pg_temp.registrar('fcm.googleapis.com', 'fcm/send/juan', 'android')::int, 0);
+select pg_temp.registrar('updates.push.services.mozilla.com', 'wpush/v2/juan', 'android');
+select public.quitar_navegador('https://web.push.apple.com/iris');
+select pg_temp.como(null);
+select pg_temp.debe_fallar('sin sesión no se anota nadie', $$select pg_temp.registrar('fcm.googleapis.com', 'x', 'android')$$);
+select pg_temp.debe_fallar('sin sesión no se lee la clave pública', 'select public.clave_web_publica()');
+reset role; select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.debe_ser('activar dos veces no repite, y Juan no saca el de Iris', (select count(*) from public.navegadores), 3);
+
+-- Un mensaje para todos y un recordatorio de Iris: salen aunque nadie de ellos tenga la app.
+insert into public.notificaciones (tipo, titulo, cuerpo, ruta, creada_por) values ('mensaje', 'Para todos', 'Hola', '/ceq', null);
+insert into public.notificaciones (tipo, titulo, cuerpo, ruta, usuario_id, vence_en, creada_por) values ('recordatorio', 'Clase de Iris', 'Empieza 10:00', '/agenda', '00000000-0000-0000-0000-0000000009a1', now() + interval '10 minutes', null);
+select pg_temp.debe_ser('antes de que pase el cartero no hay nada', public.mandar_notificaciones_web(), 0);
+select public.procesar_notificaciones();
+select pg_temp.debe_ser('sale un lote', public.mandar_notificaciones_web(), 1);
+select pg_temp.debe_ser('con los cuatro', (select count(*) from public.envios_web where estado = 'pendiente'), 4);
+select pg_temp.debe_ser('el pedido lleva solo el número del lote', (select count(*) from net.pedidos where url = 'http://funcion/notificaciones-web' and body = jsonb_build_object('lote', (select min(lote::text) from public.envios_web))), 1);
+select pg_temp.debe_ser('el panel cuenta los navegadores', (select destinatarios from public.notificaciones where titulo = 'Para todos' and estado = 'enviada'), 3);
+select pg_temp.debe_ser('la segunda pasada no repite', public.mandar_notificaciones_web(), 0);
+select pg_temp.debe_ser('un lote inventado no da nada', (select count(*) from public.tomar_lote_web(gen_random_uuid())), 0);
+create temp table lote as select lote from public.envios_web limit 1;
+create temp table tomado as select t.* from lote, public.tomar_lote_web(lote.lote) t;
+select pg_temp.debe_ser('la función recibe los cuatro', (select count(*) from tomado), 4);
+select pg_temp.debe_ser('el recordatorio va solo al iPhone de Iris, y vence con la clase', (select count(*) from tomado where titulo = 'Clase de Iris' and endpoint like '%/iris' and ttl between 500 and 600), 1);
+select pg_temp.debe_ser('y se entrega una sola vez', (select count(*) from lote, public.tomar_lote_web(lote.lote)), 0);
+-- El de Iris llegó; uno de Juan ya no existe; otro hay que probarlo después.
+select public.cerrar_lote_web((select lote from lote), (select jsonb_agg(jsonb_build_object('id', id, 'resultado',
+  case when endpoint like '%/iris' then 'enviado' when endpoint like '%fcm%' then 'no_existe' else 'despues' end)) from tomado));
+select pg_temp.debe_ser('el que no existe se borra', (select count(*) from public.navegadores where endpoint like '%fcm%'), 0);
+select pg_temp.debe_ser('los de Iris quedan enviados', (select count(*) from public.envios_web where estado = 'enviado'), 2);
+select pg_temp.debe_ser('el otro espera un minuto', public.mandar_notificaciones_web(), 0);
+update public.envios_web set desde = now() where estado = 'pendiente';
+select pg_temp.debe_ser('y vuelve a salir', public.mandar_notificaciones_web(), 1);
+select public.cerrar_lote_web((select lote from lote), '[{"id": 1, "resultado": "no_existe"}]');
+select pg_temp.debe_ser('un lote cerrado no se vuelve a cerrar', (select count(*) from public.navegadores), 2);
+-- La función no atendió: se prueba con otro lote y a la quinta se deja.
+do $$ begin
+  for i in 1 .. 4 loop
+    update public.envios_web set desde = now() - interval '3 minutes' where estado = 'pendiente';
+    perform public.mandar_notificaciones_web();
+  end loop;
+end $$;
+select pg_temp.debe_ser('a la quinta queda en error', (select count(*) from public.envios_web where estado = 'error'), 1);
+
+-- Las preferencias valen también acá, y lo que ya empezó no sale.
+update public.perfiles set notif_avisos = false where id = '00000000-0000-0000-0000-0000000009a1';
+update public.perfiles set notif_recordatorios = false where id = '00000000-0000-0000-0000-0000000009a2';
+delete from public.notificaciones;
+insert into public.notificaciones (tipo, titulo, cuerpo, creada_por) values ('mensaje', 'Aviso', 'x', null);
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, creada_por) values ('recordatorio', 'De Juan', 'x', '00000000-0000-0000-0000-0000000009a2', null), ('recordatorio', 'De Iris', 'x', '00000000-0000-0000-0000-0000000009a1', null);
+select public.procesar_notificaciones();
+update public.notificaciones set vence_en = now() - interval '1 second' where titulo = 'De Iris';
+select public.mandar_notificaciones_web();
+select pg_temp.debe_ser('solo el aviso a Juan', (select count(*) from public.envios_web), 1);
+update public.perfiles set notif_avisos = true, notif_recordatorios = true where id in ('00000000-0000-0000-0000-0000000009a1', '00000000-0000-0000-0000-0000000009a2');
+
+-- Con la app de Android en la misma cuenta, a sus navegadores de Android no se les repite. Al iPhone sí le llega.
+select pg_temp.como('00000000-0000-0000-0000-0000000009a2');
+select public.registrar_dispositivo('ExponentPushToken[celuDeJuan09]', 'android');
+select pg_temp.debe_ser('se le dice que ya le llega por la app', pg_temp.registrar('fcm.googleapis.com', 'fcm/send/juan', 'android')::int, 1);
+select pg_temp.debe_ser('en un iPhone, no', pg_temp.registrar('web.push.apple.com', 'juan', 'iphone')::int, 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000009ad');
+select pg_temp.debe_ser('el panel cuenta la app, el iPhone de Juan y el de Iris', public.alcance_notificacion(null), 3);
+select pg_temp.debe_ser('también en el resumen', (public.resumen_admin() ->> 'celulares')::int, 3);
+reset role; select set_config('request.jwt.claim.sub', '', false);
+delete from public.notificaciones;
+insert into public.notificaciones (tipo, titulo, cuerpo, usuario_id, creada_por) values ('recordatorio', 'De Juan', 'x', '00000000-0000-0000-0000-0000000009a2', null);
+select public.procesar_notificaciones();
+select public.mandar_notificaciones_web();
+select pg_temp.debe_ser('va por la app y a su iPhone, no a su Chrome', (select count(*) from public.envios_web where endpoint = 'https://web.push.apple.com/juan'), 1);
+select pg_temp.debe_ser('una sola vez en cada lado', (select destinatarios from public.notificaciones where titulo = 'De Juan'), 2);
+
+-- El mismo teléfono con otra cuenta: pasa a la nueva, y lo que estaba por salir de la anterior no sale.
+select pg_temp.como('00000000-0000-0000-0000-0000000009a1');
+select pg_temp.registrar('web.push.apple.com', 'juan', 'iphone');
+reset role; select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.debe_ser('es de Iris', (select count(*) from public.navegadores where endpoint like '%apple.com/juan' and usuario_id = '00000000-0000-0000-0000-0000000009a1'), 1);
+select pg_temp.debe_ser('lo de Juan no le llega', (select count(*) from public.envios_web), 0);
+-- Cerrar sesión, tope de 10 y suspensión.
+select pg_temp.como('00000000-0000-0000-0000-0000000009a1');
+select public.quitar_navegador('https://web.push.apple.com/juan');
+select count(pg_temp.registrar('web.push.apple.com', 'n' || i, 'iphone')) from generate_series(1, 12) i;
+reset role; select set_config('request.jwt.claim.sub', '', false);
+select pg_temp.debe_ser('hasta 10 por persona', (select count(*) from public.navegadores where usuario_id = '00000000-0000-0000-0000-0000000009a1'), 10);
+select pg_temp.debe_ser('se fueron los más viejos', (select count(*) from public.navegadores where endpoint in ('https://web.push.apple.com/iris', 'https://web.push.apple.com/juan')), 0);
+insert into public.vetos (usuario_id, motivo) values ('00000000-0000-0000-0000-0000000009a1', 'Motivo de prueba');
+update public.perfiles set vetado = true where id = '00000000-0000-0000-0000-0000000009a1';
+select pg_temp.debe_ser('una cuenta suspendida deja de recibir', (select count(*) from public.navegadores where usuario_id = '00000000-0000-0000-0000-0000000009a1'), 0);
+select pg_temp.como('00000000-0000-0000-0000-0000000009a1');
+select pg_temp.debe_fallar('y no se vuelve a anotar', $$select pg_temp.registrar('web.push.apple.com', 'iris', 'iphone')$$);
+reset role; select set_config('request.jwt.claim.sub', '', false);
+-- Si se pierde la clave de Vault, se crea otra y cada navegador se anota de nuevo.
+delete from vault.secrets;
+select public.guardar_clave_web(repeat('N', 87), repeat('n', 60), 'http://funcion/notificaciones-web');
+select pg_temp.debe_ser('clave nueva, sin navegadores de la vieja', (select count(*) from public.clave_web() where publica = repeat('N', 87)) + (select count(*) from public.navegadores), 1);
+delete from auth.users where id in ('00000000-0000-0000-0000-0000000009a1', '00000000-0000-0000-0000-0000000009a2', '00000000-0000-0000-0000-0000000009ad');
+delete from public.notificaciones; delete from public.dispositivos; delete from public.ajustes_notificaciones_web; delete from public.vetos;
+drop schema vault cascade;
+
 -- Todas las tablas públicas tienen RLS ------------------------------
 select pg_temp.debe_ser('tablas sin RLS',
   (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace

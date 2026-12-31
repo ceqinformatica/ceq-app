@@ -6,6 +6,8 @@ import { usarDatos } from '../datos/usarDatos';
 import { colores, fondos, fuentes, radio } from '../tema';
 import { useTema } from '../context/TemaProvider';
 import { useSesion } from '../context/SesionProvider';
+import { ActivarAvisos } from '../components/ActivarAvisos';
+import { WEB_ESTUDIANTES } from '../lib/version-web';
 import { pedirPermisoAlAbrirAvisos } from '../lib/notificaciones';
 import { abrirPantalla, volverA } from '../components/Transformacion';
 
@@ -24,6 +26,7 @@ export default function Avisos() {
     <Pantalla refrescando={refrescando} onRefrescar={recargar}>
       <BarraSuperior titulo="Avisos del CEQ" onVolver={volver} />
       <AvisoSinConexion texto={sinConexion && datos ? error : null} />
+      {WEB_ESTUDIANTES && <ActivarAvisos soloBoton />}
       {cargando && !datos ? (
         <Cargando />
       ) : !datos?.length ? (

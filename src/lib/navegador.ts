@@ -90,14 +90,65 @@ export function leerCodigoPegado(texto: string): { code: string; flujo: string |
 /** El error de Supabase cuando este navegador no fue el que pidió el enlace. (El enlace no se gasta.) */
 export const pedidoEnOtroNavegador = (error: string | null | undefined): boolean => /code verifier not found/i.test(error ?? '');
 
+/* ---------------------------------------------------------- notificaciones */
+
+/** Cómo están las notificaciones en este navegador. Solo con 'activos' llegan; solo con 'sin_activar' sirve el botón. */
+export type SituacionAvisos = 'activos' | 'sin_activar' | 'bloqueados' | 'falta_inicio' | 'otra_app' | 'computadora' | 'no_puede';
+
+export function situacionAvisos(n: { computadora: boolean; iphone: boolean; enInicio: boolean; dentroDe: string | null; puede: boolean; permiso: string }): SituacionAvisos {
+  // En una computadora la sesión es de paso, y puede ser de la facultad: los recordatorios de una persona no van ahí.
+  if (n.computadora) return 'computadora';
+  if (n.dentroDe) return 'otra_app';
+  // El iPhone solo deja a una página que está en la pantalla de inicio.
+  if (n.iphone && !n.enInicio) return 'falta_inicio';
+  if (!n.puede) return 'no_puede';
+  return n.permiso === 'granted' ? 'activos' : n.permiso === 'denied' ? 'bloqueados' : 'sin_activar';
+}
+
+/** Qué se le dice a la persona. Con 'activos' no hace falta decir nada. */
+export function textoAvisos(situacion: SituacionAvisos, iphone: boolean): string {
+  switch (situacion) {
+    case 'activos': return '';
+    case 'sin_activar': return 'Todavía no activaste las notificaciones en este celular.';
+    case 'bloqueados': return iphone
+      ? 'Portal FCQ tiene las notificaciones apagadas en este iPhone. Prendelas en Ajustes, Notificaciones, Portal FCQ.'
+      : 'Este navegador tiene apagadas las notificaciones de Portal FCQ. Prendelas en los permisos de la página: se abren tocando el ícono que está al lado de la dirección.';
+    case 'falta_inicio': return 'En el iPhone, las notificaciones llegan solo si agregás Portal FCQ a tu pantalla de inicio. Abrila desde ahí y activalas en Perfil.';
+    case 'otra_app': return `Para recibir notificaciones, abrí Portal FCQ en ${iphone ? 'Safari' : 'Chrome'}.`;
+    case 'computadora': return 'En una computadora no llegan notificaciones. Activalas desde tu celular. Lo que guardes lo ves en tu Agenda y en Inicio.';
+    case 'no_puede': return iphone
+      ? 'Para recibir notificaciones, tu iPhone necesita iOS 16.4 o más nuevo. Lo que guardes lo ves en tu Agenda y en Inicio.'
+      : 'Este navegador no puede recibir notificaciones: probá con Chrome. Lo que guardes lo ves en tu Agenda y en Inicio.';
+  }
+}
+
+/** ¿Este navegador se anotó con esta clave? (`guardada` es lo que devuelve el navegador; algunos no lo dicen.) */
+export function mismaClave(guardada: ArrayBuffer | null | undefined, publica: string): boolean {
+  if (!guardada) return true;
+  const texto = btoa(String.fromCharCode(...new Uint8Array(guardada))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return texto === publica;
+}
+
+/** La notificación que abrió la app, si vino en la dirección (`?notificacion=/agenda&carrera=…`), y lo que queda sin eso. */
+export function avisoDeLaDireccion(busqueda: string): { tocada: { ruta: string; carrera: string | null } | null; resto: string } {
+  const p = new URLSearchParams(busqueda);
+  const ruta = p.get('notificacion');
+  if (!ruta) return { tocada: null, resto: busqueda };
+  const carrera = p.get('carrera');
+  p.delete('notificacion');
+  p.delete('carrera');
+  const resto = p.toString();
+  return { tocada: { ruta, carrera }, resto: resto ? `?${resto}` : '' };
+}
+
 /* ------------------------------------------------------------------ textos */
 
-/** Lo que se dice en vez de prometer un aviso: a la versión web no llegan notificaciones. */
-export const SIN_AVISOS_EN_LA_WEB = 'En la versión web no llegan notificaciones. Lo que guardes lo ves en tu Agenda y en Inicio.';
+/** Después de guardar algo con aviso, cuando en este navegador no van a llegar. */
+export const SIN_AVISOS_ACA = 'En este celular no tenés activadas las notificaciones: mirá en Perfil cómo activarlas.';
 
-/** Los pasos del recorrido que prometen algo que la web no tiene. Si el CEQ los reescribió en el panel, van como los dejó. */
+/** Los pasos del recorrido que prometen algo que la web no tiene, o que recién llega si se activa. Si el CEQ los reescribió en el panel, van como los dejó. */
 export function pasoParaLaWeb<T extends { id: string; texto: string }>(paso: T): T {
   if (paso.id === 'agenda') return { ...paso, texto: paso.texto.replace('Te avisamos antes de cada fecha, y acá también está', 'Acá también está') };
-  if (paso.id === 'perfil') return { ...paso, texto: paso.texto.replace('activar el desbloqueo con huella, manejar las notificaciones', 'ponerle un PIN a la app') };
+  if (paso.id === 'perfil') return { ...paso, texto: paso.texto.replace('activar el desbloqueo con huella, manejar las notificaciones', 'activar las notificaciones, ponerle un PIN a la app') };
   return paso;
 }

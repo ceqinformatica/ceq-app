@@ -123,6 +123,35 @@ self.addEventListener('fetch', (e) => {
   if (ARCHIVOS.has(ruta)) e.respondWith(archivo(e.request, ruta));
   else if (e.request.mode === 'navigate') e.respondWith(pagina());
 });
+
+// Una notificación (ver supabase/functions/notificaciones-web). Siempre se muestra algo: el iPhone le saca el permiso a
+// una página que recibe y no muestra nada. Con el mismo id, si llega dos veces se ve una.
+self.addEventListener('push', (e) => {
+  let n = {};
+  try { n = e.data?.json() ?? {}; } catch { /* sin texto: va el general */ }
+  e.waitUntil(self.registration.showNotification(String(n.titulo || 'Portal FCQ'), {
+    body: String(n.cuerpo || 'Tenés una novedad.'),
+    icon: INICIO + 'icono-192.png',
+    badge: INICIO + 'insignia-96.png',
+    lang: 'es',
+    tag: n.id ? String(n.id) : undefined,
+    data: { ruta: n.ruta ?? null, carrera: n.carrera ?? null },
+  }));
+});
+// Al tocarla: si la app ya está abierta va adelante y abre esa pantalla; si no, se abre ahí.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const { ruta, carrera } = e.notification.data ?? {};
+  e.waitUntil((async () => {
+    const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const ya = abiertas.find((c) => c.url.startsWith(self.registration.scope));
+    if (ya) {
+      ya.postMessage({ tipo: 'ceq.notificacion', ruta, carrera });
+      try { await ya.focus(); return; } catch { /* no se dejó: se abre de nuevo */ }
+    }
+    await self.clients.openWindow(INICIO + (ruta ? '?' + new URLSearchParams({ notificacion: ruta, ...(carrera && { carrera }) }) : ''));
+  })());
+});
 `;
 }
 
