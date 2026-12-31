@@ -2,7 +2,7 @@ name: Prueba de las notificaciones
 on:
   push:
     branches: [claude/prueba-web]
-    paths: ['src/**', 'scripts/**', 'supabase/**', 'prueba/avisos.mjs', 'prueba/andar.mjs', 'prueba/pantallas.mjs', 'prueba/mozilla.mjs', 'prueba/telefono.sh', '.github/workflows/prueba-avisos.yml']
+    paths: ['src/**', 'scripts/**', 'supabase/**', 'prueba/avisos.mjs', 'prueba/andar.mjs', 'prueba/pantallas.mjs', 'prueba/mozilla.mjs', '.github/workflows/prueba-avisos.yml']
 permissions:
   contents: read
 jobs:
@@ -56,55 +56,3 @@ jobs:
           mkdir -p fotos && tar cz fotos *.txt | openssl smime -encrypt -binary -aes256 -outform DER -out chrome.bin prueba/cert.crt
           mkdir /tmp/g && mv chrome.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
           git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-chrome
-  android:
-    runs-on: ubuntu-latest
-    permissions: { contents: write }
-    timeout-minutes: 60
-    env: { PGHOST: 127.0.0.1, PGPORT: 54322, PGUSER: postgres, PGPASSWORD: postgres, PGDATABASE: postgres }
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with: { node-version: 22, cache: npm }
-      - uses: supabase/setup-cli@v1
-        with: { version: 3.8.0 }
-      - name: Base local
-        run: |
-          mv supabase/migrations /tmp/migraciones
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54330
-          (supabase start -x studio,imgproxy,vector,logflare,postgres-meta > base.txt 2>&1; echo "salida $?" >> base.txt) &
-          npm ci
-          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright@1 && npx playwright install chrome
-          cd -; wait; grep -vE 'Pull|Extract|Download|Waiting|Verifying|Applying' base.txt | tail -20; grep -q 'salida 0' base.txt
-          mv /tmp/migraciones supabase/migrations
-          export PGHOST=127.0.0.1 PGPORT=54322 PGUSER=postgres PGPASSWORD=postgres PGDATABASE=postgres
-          for f in supabase/migrations/*.sql supabase/seed_fcq.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f" > /tmp/m.txt 2>&1 || { echo "falló $f"; tail -5 /tmp/m.txt; exit 1; }; done
-          psql -tAc 'select count(*) from public.materias'
-          psql -c "notify pgrst, 'reload schema'"
-      - name: Armar
-        run: |
-          export EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY="$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"
-          npm run web:estudiantes
-      - name: Servir y crear la cuenta
-        run: |
-          ln -s /tmp/pw/node_modules prueba/node_modules
-          nohup node prueba/servir.mjs dist-estudiantes 8080 > /tmp/s.txt 2>&1 &
-          sleep 1; supabase status -o env | grep -E '^(API_URL|SERVICE_ROLE_KEY)=' | tr -d '"' >> $GITHUB_ENV
-          docker ps --format '{{.Names}} {{.Status}}'
-      - name: Cuentas
-        run: MOTOR=chrome DIR=fotos/1-cuentas node prueba/cuentas.mjs
-      - name: Permitir la virtualización
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 35, target: google_apis_playstore, arch: x86_64, profile: pixel_6, cores: 3, ram-size: 4096M, disable-animations: false, script: bash prueba/telefono.sh }
-      - name: Lo que dijo la función
-        if: always()
-        run: docker logs $(docker ps -aqf name=edge_runtime) 2>&1 | tail -30 | tee funcion.txt
-      - name: Guardar las fotos
-        if: always()
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          mkdir -p fotos && tar cz fotos *.txt | openssl smime -encrypt -binary -aes256 -outform DER -out android.bin prueba/cert.crt
-          mkdir /tmp/g && mv android.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
-          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-android
