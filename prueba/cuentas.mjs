@@ -23,6 +23,7 @@ await paso('primeros datos', async () => {
 anotar('guardado', JSON.stringify(await guardado(p)));
 await c.storageState({ path: 'sesion-a.json' });
 await paso('cuenta B', async () => {
+  await admin('/auth/v1/admin/users', { email: 'eva@ejemplo.com', password: 'clave-inventada-2', email_confirm: true, user_metadata: { nombre: 'Eva Ríos' } });
   const b = await admin('/auth/v1/admin/users', { email: 'marcos@ejemplo.com', password: 'clave-inventada-2', email_confirm: true, user_metadata: { nombre: 'Marcos Ayala' } });
   anotar('B', b.id.length);
 });

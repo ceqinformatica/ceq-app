@@ -1,0 +1,53 @@
+name: Prueba de reabrir
+on:
+  push:
+    branches: [claude/prueba-web]
+    paths: ['src/**', 'scripts/**', 'prueba/reabrir.mjs', '.github/workflows/prueba-reabrir.yml']
+permissions:
+  contents: read
+# Las fotos van cifradas a una rama temporal: la red desde donde se revisan no deja bajar los artefactos.
+jobs:
+  reabrir:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - uses: supabase/setup-cli@v1
+        with: { version: 3.8.0 }
+      - name: Base local
+        run: |
+          mv supabase/migrations /tmp/migraciones
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54330
+          (supabase start -x studio,imgproxy,vector,logflare,edge-runtime,postgres-meta > base.txt 2>&1; echo "salida $?" >> base.txt) &
+          npm ci
+          sudo apt-get install -y -q xvfb xdotool openbox imagemagick > /dev/null
+          wait; grep -vE 'Pull|Extract|Download|Waiting|Verifying|Applying' base.txt | tail -20; grep -q 'salida 0' base.txt
+          mv /tmp/migraciones supabase/migrations
+          export PGHOST=127.0.0.1 PGPORT=54322 PGUSER=postgres PGPASSWORD=postgres PGDATABASE=postgres
+          for f in supabase/migrations/*.sql supabase/seed_fcq.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f" > /tmp/m.txt 2>&1 || { echo "falló $f"; tail -5 /tmp/m.txt; exit 1; }; done
+          psql -tAc 'select count(*) from public.materias'
+          psql -c "notify pgrst, 'reload schema'"
+      - name: Armar, la de ahora y la que vio el auditor
+        run: |
+          export EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321 EXPO_PUBLIC_SUPABASE_ANON_KEY="$(supabase status -o env | sed -n 's/^ANON_KEY="\(.*\)"/\1/p')"
+          git fetch -q --unshallow origin claude/web-estudiantes || git fetch -q origin claude/web-estudiantes
+          git checkout -q 8b191ed -- src scripts && npm run web:estudiantes -- dist-antes > /dev/null
+          git checkout -q HEAD -- src scripts && npm run web:estudiantes > /dev/null
+          grep -l ceq.web.salida -r dist-antes/_expo dist-estudiantes/_expo
+          eval "$(supabase status -o env)"
+          curl -s -X POST "$API_URL/auth/v1/admin/users" -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" -H 'Content-Type: application/json' -d '{"email":"marcos@ejemplo.com","password":"clave-inventada-2","email_confirm":true}' | cut -c1-60
+      - name: Probar
+        run: |
+          mkdir -p fotos; export DISPLAY=:99; Xvfb :99 -screen 0 1280x900x24 > /dev/null 2>&1 & sleep 2; export DISPLAY=:99; openbox > /dev/null 2>&1 & sleep 1; export DISPLAY=:99
+          for n in chrome firefox; do timeout 420 node prueba/reabrir.mjs $n dist-estudiantes nueva; done
+          for n in chrome firefox; do timeout 300 node prueba/reabrir.mjs $n dist-antes anterior; done
+      - name: Guardar las fotos
+        if: always()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          mkdir -p fotos && tar cz fotos *.txt | openssl smime -encrypt -binary -aes256 -outform DER -out simulador.bin prueba/cert.crt
+          mkdir /tmp/g && mv simulador.bin /tmp/g && cd /tmp/g && git init -q -b x && git add . && git -c user.name=prueba -c user.email=prueba@example.com commit -qm "Fotos de la prueba"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" x:claude/prueba-web-simulador

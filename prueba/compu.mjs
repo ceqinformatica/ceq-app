@@ -17,6 +17,21 @@ await paso('computadora: mantener la sesión', async () => {
   const m = await c.newPage(); await m.goto(URL_APP); await m.waitForTimeout(3500); await clic(m, 'Saltar').catch(() => {}); await m.waitForTimeout(1000); await m.goto(`${URL_APP}/perfil`); await m.waitForTimeout(3000); for (const x of await m.getByRole('button', { name: 'Saltar' }).all()) await x.click().catch(() => {}); await m.waitForTimeout(1500); await foto(m, 'compu-perfil'); await clic(m, 'Cerrar sesión'); await m.waitForTimeout(1000); await m.getByRole('button', { name: 'Cerrar sesión', exact: true }).last().click(); await m.waitForTimeout(3000);
   anotar('quedó', JSON.stringify(await guardado(m))); await n.reload(); await n.waitForTimeout(3000); if (!/Iniciar sesión/.test(await hojear(n))) throw new Error('la otra sigue abierta');
 });
+await paso('computadora: salir de la temporal no toca la que se pidió mantener', async () => {
+  const b = await c.newPage(); await entrar(b, clic); await b.getByLabel('Correo').fill('eva@ejemplo.com'); await clic(b, 'Entrar'); await b.waitForTimeout(5000);
+  const a = await c.newPage(); await entrar(a, clic); await a.getByRole('checkbox').click(); await clic(a, 'Entrar'); await a.waitForTimeout(5000); anotar('temporal', JSON.stringify(await guardado(b)), 'mantenida', JSON.stringify(await guardado(a)));
+  if (!(await guardado(b)).sesion.some((k) => /auth-token$/.test(k)) || !(await guardado(a)).local.some((k) => /auth-token$/.test(k))) throw new Error('no quedaron como hacía falta');
+  await b.evaluate(() => { for (const x of document.querySelectorAll('[role=button]')) if (x.innerText.trim() === 'Saltar') x.click(); });
+  // Eva no eligió carrera: se sale desde ahí.
+  await b.waitForTimeout(800); await foto(b, 'compu-temporal'); await clic(b, 'Cerrar sesión'); await b.waitForTimeout(1200); for (const x of (await b.getByRole('button', { name: 'Cerrar sesión', exact: true }).all()).reverse()) if (await x.isVisible()) { await x.click().catch(() => {}); break; }
+  await b.waitForTimeout(3000); if (!/Iniciar sesión/.test(await hojear(b))) throw new Error('la temporal no salió: ' + (await hojear(b)).slice(0, 200));
+  await a.reload(); await a.waitForTimeout(3500); if (/Iniciar sesión/.test(await hojear(a))) throw new Error('le cerró la sesión a la otra');
+  // Una pestaña dormida que se perdió el aviso: la sesión guardada ya no está y al volver a verla se da cuenta.
+  await a.evaluate(() => { for (const k of Object.keys(localStorage)) if (/auth-token$/.test(k)) localStorage.removeItem(k); });
+  await a.waitForTimeout(500); if (/Iniciar sesión/.test(await hojear(a))) throw new Error('se fue sola antes de tiempo');
+  await a.evaluate(() => window.dispatchEvent(new Event('focus'))); await a.waitForTimeout(3500); if (!/Iniciar sesión/.test(await hojear(a))) throw new Error('la pestaña dormida sigue mostrando la cuenta');
+  await b.close(); await a.close();
+});
 await c.close();
 const { p } = await nuevo('PIN');
 const teclear = async (n) => { for (const d of n) await tocar(p, d); };
