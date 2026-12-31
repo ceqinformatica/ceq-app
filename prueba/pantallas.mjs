@@ -55,7 +55,7 @@ await paso('entrar a una materia y volver', async () => {
 await paso('todas las pantallas se abren enteras', async () => {
   const visible = async (n) => { for (const x of await p.getByRole('button', { name: n }).all()) if (await x.isVisible()) return x; return null; };
   const mal = [];
-  for (const [desde, n, ruta] of [['/ceq', /^Tutorías/, '/tutorias'], ['/ceq', /^Avisos/, '/avisos'], ['/ceq', /^Trámites|Ver todos los trámites/, '/tramites'], ['/ceq', /Mostrar mi código QR|Abre el carnet/, '/carnet'], ['/', /perfil/i, '/perfil'], ['/carrera', /Estadísticas/, '/estadisticas'], ['/agenda', /Calendario/, '/calendario'], ['/', /Curie/, '/asistente']]) {
+  for (const [desde, n, ruta] of [['/ceq', /^Tutorías/, '/tutorias'], ['/ceq', /^Avisos/, '/avisos'], ['/ceq', /^Trámites|Ver todos los trámites/, '/tramites'], ['/ceq', /Mostrar mi código QR|Abre el carnet/, '/carnet'], ['/', /perfil/i, '/perfil'], ['/carrera', /estadísticas/i, '/estadisticas'], ['/', /^Calendario/, '/calendario'], ['/', /Curie/, '/asistente']]) {
     await p.goto(URL_APP + desde); await p.waitForTimeout(2800);
     const x = await visible(n); if (!x) { anotar(ruta, 'sin botón a la vista en', desde); mal.push(ruta + ' sin botón'); continue; }
     await x.scrollIntoViewIfNeeded(); const largo = await p.evaluate(() => history.length);
