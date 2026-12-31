@@ -40,8 +40,9 @@ async function rpc(nombre: string, cuerpo: Record<string, unknown> = {}): Promis
     headers: { apikey: clave, Authorization: `Bearer ${clave}`, 'Content-Type': 'application/json' },
     body: JSON.stringify(cuerpo),
   });
-  if (!r.ok) throw new Error(`${nombre} respondió ${r.status}`);
   const texto = await r.text();
+  // El código y no el mensaje, que podría repetir un dato.
+  if (!r.ok) throw new Error(`${nombre} respondió ${r.status} ${/"code"\s*:\s*"(\w+)"/.exec(texto)?.[1] ?? ''}`);
   return texto ? JSON.parse(texto) : null;
 }
 
