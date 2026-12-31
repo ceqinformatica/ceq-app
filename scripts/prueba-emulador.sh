@@ -12,7 +12,7 @@ done > datos.txt; cat datos.txt
 c(){ "${BT}apksigner" verify --print-certs "$1" | grep 'certificate SHA-256'; }
 [ "$(c "$V")" = "$(c "$N")" ] && echo "RESULTADO firma: igual" || echo "RESULTADO firma: DISTINTA"
 mkdir -p dex && unzip -qo "$N" 'classes*.dex' 'assets/index.android.bundle' -d dex
-for p in expo/modules/clipboard expo/modules/intentlauncher expo/modules/gestopestanas/GestoPestanasModule expo/modules/gestopestanas/GestoPestanasView; do grep -aql "$p" dex/classes*.dex && echo "RESULTADO $p: está" || echo "RESULTADO $p: FALTA"; done
+for p in expo/modules/clipboard expo/modules/intentlauncher expo/modules/gestopestanas/GestoPestanasView; do grep -aql "$p" dex/classes*.dex && echo "RESULTADO $p: está" || echo "RESULTADO $p: FALTA"; done
 # La parte nativa del gesto (modules/gesto-pestanas) y la entrada a las materias (plugins/entrar-materia.js).
 mkdir -p dexv && unzip -qo "$V" 'classes*.dex' -d dexv; grep -aql expo/modules/gestopestanas dexv/classes*.dex && echo "vieja: también trae el gesto" || echo "vieja: sin el gesto nativo"
 # R8 puede cambiarle el nombre a la clase: se busca la que lleva el nombre "GestoPestanas" y si la lista de módulos de Expo la crea. ExpoClipboard es el control.
