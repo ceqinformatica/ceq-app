@@ -76,11 +76,15 @@ final class Inicio: XCTestCase {
     let medio = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.3))
     medio.press(forDuration: 0.01, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.31)), withVelocity: .fast, thenHoldForDuration: 0); sleep(2); foto("dedo-a-carrera")
     app.swipeUp(); sleep(2); foto("dedo-abajo")
-    let materia = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Aprobada' OR label CONTAINS 'aprobada' OR label CONTAINS 'Cursando'")).allElementsBoundByIndex.first { $0.isHittable }
+    let materia = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS 'Aprobada' OR label CONTAINS 'aprobada' OR label CONTAINS 'Cursando'")).allElementsBoundByIndex.first { $0.isHittable && $0.frame.midY > 220 && $0.frame.midY < 640 }
     anotar("materia: \(materia?.label ?? "no está")")
     materia?.tap(); usleep(120_000); foto("materia-entrando"); sleep(3); foto("materia")
     primero(app, ["Final"], 4)?.tap(); sleep(2); foto("materia-final")
     primero(app, ["Volver", "Atrás"], 4)?.tap(); sleep(2); foto("materia-volver")
+    anotar("volvió: \(app.webViews.staticTexts["Segundo nivel"].exists)")
+    primero(app, ["Más"], 4)?.tap(); sleep(2)
+    primero(app, ["Tutorías"], 4)?.tap(); usleep(120_000); foto("tutorias-entrando"); sleep(3); foto("tutorias")
+    primero(app, ["Volver", "Atrás"], 4)?.tap(); sleep(2); foto("tutorias-volver")
     primero(app, ["Más"], 4)?.tap(); sleep(2)
     primero(app, ["Preguntale a Curie"], 4)?.tap(); sleep(3); foto("app-curie")
     let campo = app.textViews.firstMatch
