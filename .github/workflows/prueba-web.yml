@@ -42,9 +42,9 @@ jobs:
           ln -s /tmp/pw/node_modules prueba/node_modules
           eval "$(supabase status -o env)"; export API_URL SERVICE_ROLE_KEY
           DIR=fotos/1-cuentas node prueba/cuentas.mjs
-          DIR=fotos/2-pantallas node prueba/pantallas.mjs & P=$!; sleep 12
-          DIR=fotos/3-oscuro node prueba/pantallas.mjs oscuro & Q=$!
-          DIR=fotos/4-compu node prueba/compu.mjs; DIR=fotos/5-editor node prueba/editor.mjs; wait $P $Q
+          DIR=fotos/2-pantallas node prueba/pantallas.mjs
+          DIR=fotos/3-oscuro node prueba/pantallas.mjs oscuro
+          DIR=fotos/4-compu node prueba/compu.mjs; DIR=fotos/5-editor node prueba/editor.mjs
       - name: Guardar las fotos
         if: always()
         env: { GH_TOKEN: "${{ github.token }}" }
