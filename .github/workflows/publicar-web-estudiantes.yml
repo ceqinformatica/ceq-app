@@ -55,9 +55,20 @@ jobs:
         run: npx --yes wrangler@4.177.0 pages deploy dist-estudiantes --project-name "$PROYECTO" --branch main
       - name: Comprobar que la dirección muestra lo publicado
         run: |
+          nuestra=no
           for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
-            if curl -sf -H 'Cache-Control: no-cache' "$DIRECCION/sw.js" -o publicado.js && cmp -s publicado.js dist-estudiantes/sw.js; then echo "Es la nuestra: $DIRECCION"; exit 0; fi
+            if curl -sf -H 'Cache-Control: no-cache' "$DIRECCION/sw.js" -o publicado.js && cmp -s publicado.js dist-estudiantes/sw.js; then nuestra=si; break; fi
             sleep 10
           done
-          echo "::error::$DIRECCION no muestra lo que se acaba de publicar. Puede ser la página de otra persona: no la cargues en Supabase. Mirá en Cloudflare qué dirección tiene el proyecto."
-          exit 1
+          if [ "$nuestra" = no ]; then
+            echo "::error::$DIRECCION no muestra lo que se acaba de publicar. Puede ser la página de otra persona: no la cargues en Supabase. Mirá en Cloudflare qué dirección tiene el proyecto."
+            exit 1
+          fi
+          # Archivo por archivo: Cloudflare puede dejar alguno afuera sin avisar, y en su lugar contesta con la página de inicio.
+          cd dist-estudiantes
+          faltan=0
+          while read -r f; do
+            curl -sf --retry 3 "$DIRECCION/$f" -o ../publicado.js && cmp -s ../publicado.js "$f" || { echo "Falta: $f"; faltan=$((faltan + 1)); }
+          done < <(find . -type f ! -path ./index.html ! -path ./_headers | sed 's|^\./||' | sort)
+          if [ "$faltan" -gt 0 ]; then echo "::error::La página se publicó, pero faltan $faltan archivos: no se la pases a nadie todavía."; exit 1; fi
+          echo "Es la nuestra, y está entera: $DIRECCION"

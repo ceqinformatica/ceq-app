@@ -1,15 +1,16 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { avisoDeOtraPestana, clavesParaBorrar, codigoParaPegar, esIphone, leerCodigoPegado, navegadorDeOtraApp, pasoParaLaWeb, pedidoEnOtroNavegador, pestanaReabierta, vaEnLaPestana } from '../navegador.ts';
 import { PASOS_RECORRIDO } from '../recorrido.ts';
 import { textoDelRecordatorio } from '../elegir-finales.ts';
 import { textoGuardado } from '../recordatorio-calendario.ts';
 import { CURVA_ENTERA } from '../transformacion.ts';
-import { encabezados, manifiesto, pagina, politica, trabajador } from '../../../scripts/web-estudiantes.mjs';
+import { encabezados, manifiesto, pagina, politica, sacarNodeModules, trabajador } from '../../../scripts/web-estudiantes.mjs';
 
 const SRC = join(import.meta.dirname, '..', '..');
 const leer = (ruta: string) => readFileSync(join(SRC, ruta), 'utf8');
@@ -205,5 +206,37 @@ test('en la web para estudiantes cada pantalla se abre sin ir a buscar su archiv
     assert.equal(plugins.length, expo.plugins.length);
   } finally {
     if (antes === undefined) delete process.env.EXPO_PUBLIC_WEB; else process.env.EXPO_PUBLIC_WEB = antes;
+  }
+});
+
+test('las letras y los íconos salen de node_modules, que Cloudflare no publica, y el código que los nombra cambia de nombre', () => {
+  const salida = mkdtempSync(join(tmpdir(), 'web-'));
+  const poner = (ruta: string, texto: string) => { mkdirSync(dirname(join(salida, ruta)), { recursive: true }); writeFileSync(join(salida, ruta), texto); };
+  const [uno, dos] = ['a'.repeat(32), 'b'.repeat(32)];
+  const armar = () => {
+    rmSync(salida, { recursive: true, force: true });
+    poner('assets/node_modules/@x/letra.1.ttf', 'letra');
+    poner(`js/index-${uno}.js`, `x="/base/assets/node_modules/@x/letra.1.ttf";y="/base/js/tarea-${dos}.js"`);
+    poner(`js/tarea-${dos}.js`, 'z=1');
+    poner('index.html', `<script src="/base/js/index-${uno}.js" defer></script>`);
+  };
+  try {
+    armar();
+    sacarNodeModules(salida);
+    assert.equal(readFileSync(join(salida, 'assets/modulos/@x/letra.1.ttf'), 'utf8'), 'letra');
+    assert.ok(!existsSync(join(salida, 'assets/node_modules')));
+    const js = readdirSync(join(salida, 'js')).sort();
+    assert.equal(js.length, 2);
+    assert.ok(js.includes(`tarea-${dos}.js`) && !js.includes(`index-${uno}.js`));
+    const nuevo = js.find((f) => f.startsWith('index-'))!;
+    assert.equal(readFileSync(join(salida, 'js', nuevo), 'utf8'), `x="/base/assets/modulos/@x/letra.1.ttf";y="/base/js/tarea-${dos}.js"`);
+    assert.equal(readFileSync(join(salida, 'index.html'), 'utf8'), `<script src="/base/js/${nuevo}" defer></script>`);
+    // Si otro archivo con huella nombra al que cambió, frena en vez de publicar algo a medias.
+    armar();
+    poner(`js/tarea-${dos}.js`, `z="index-${uno}.js"`);
+    assert.throws(() => sacarNodeModules(salida), /cambió de nombre/);
+    assert.throws(() => sacarNodeModules(salida), /ya no deja las letras/);
+  } finally {
+    rmSync(salida, { recursive: true, force: true });
   }
 });

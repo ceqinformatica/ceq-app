@@ -17,7 +17,8 @@ createServer((q, r) => {
   if (ESPIA && /ico|touch|manifest/.test(q.url)) console.log('ESPIA ícono', q.url, (q.headers['user-agent'] ?? '').slice(0, 60));
   const ruta = decodeURIComponent(new URL(q.url, 'http://x').pathname);
   let f = join(carpeta, normalize(ruta));
-  if (!existsSync(f) || statSync(f).isDirectory()) f = join(carpeta, 'index.html');
+  // Como Cloudflare: lo que está en node_modules no se sube, y contesta la página de inicio.
+  if ((reglas.length && ruta.includes('/node_modules/')) || !existsSync(f) || statSync(f).isDirectory()) f = join(carpeta, 'index.html');
   for (const [p, hs] of reglas) if (p.endsWith('*') ? ruta.startsWith(p.slice(0, -1)) : p === ruta) for (const [k, v] of hs) if (k !== 'Strict-Transport-Security') r.setHeader(k, v);
   r.setHeader('Content-Type', TIPOS[extname(f)] ?? 'application/octet-stream');
   r.end(ESPIA && f.endsWith('index.html') ? readFileSync(f, 'utf8').replace('</body>', '<script src="/espia.js"></script></body>') : readFileSync(f));
