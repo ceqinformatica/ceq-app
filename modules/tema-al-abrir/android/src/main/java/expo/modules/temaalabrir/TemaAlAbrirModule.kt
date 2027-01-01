@@ -12,6 +12,10 @@ class TemaAlAbrirModule : Module() {
       appContext.reactContext?.let { PrimeraImagen.anotar(it, appContext.currentActivity, modo) }
     }.runOnQueue(Queues.MAIN)
 
+    AsyncFunction("botonesDelCelular") { oscuro: Boolean ->
+      appContext.currentActivity?.let { BotonesDelCelular.pintar(it.window, oscuro) }
+    }.runOnQueue(Queues.MAIN)
+
     // Por si al anotarlo no había ninguna pantalla abierta: se repasa cada vez que la app vuelve al frente.
     OnActivityEntersForeground {
       appContext.currentActivity?.let { PrimeraImagen.repasar(it) }

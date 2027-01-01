@@ -67,8 +67,14 @@ test('el módulo busca los temas y las imágenes con los nombres que escribe el 
     assert.ok(plugin.includes(`<style name="${t}" parent="Theme.App.SplashScreen">`) && kotlin.includes(`"${t}"`), t);
   }
   for (const d of ['carga_clara', 'carga_oscura', 'carga_sistema']) assert.ok(plugin.includes(`'drawable/${d}.xml'`) && kotlin.includes(`"${d}"`), d);
-  assert.match(leer('src/lib/primera-imagen.ts'), /requireOptionalNativeModule<[^\n]*>\('TemaAlAbrir'\)/);
-  assert.match(leer('modules/tema-al-abrir/android/src/main/java/expo/modules/temaalabrir/TemaAlAbrirModule.kt'), /Name\("TemaAlAbrir"\)/);
+  assert.match(leer('src/lib/primera-imagen.ts'), /requireOptionalNativeModule<\{[^}]*\}>\('TemaAlAbrir'\)/);
+  const modulo = leer('modules/tema-al-abrir/android/src/main/java/expo/modules/temaalabrir/TemaAlAbrirModule.kt');
+  for (const n of ['Name("TemaAlAbrir")', 'AsyncFunction("anotar")', 'AsyncFunction("botonesDelCelular")']) assert.ok(modulo.includes(n), n);
+});
+
+test('el logo de Android 12 en adelante no va centrado: saldría más grande que el claro', () => {
+  const plugin = leer('plugins/tema-al-abrir.js');
+  assert.match(plugin, /const logo = \(tinte\) => xml\(`<bitmap \$\{A\} android:src="@drawable\/splashscreen_logo"\$\{tinte\} \/>`\);/);
 });
 
 test('los recuadros de Privacidad y Términos van sin borde de costado', () => {

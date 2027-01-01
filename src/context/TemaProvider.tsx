@@ -5,7 +5,7 @@ import { Animated, Appearance, Easing, Platform, StyleSheet, View, useColorSchem
 import { movimientoReducido } from '../components/movimiento';
 import { crearCambioDeTema } from '../lib/cambio-tema';
 import { ES_PREVIA } from '../lib/es-previa';
-import { anotarPrimeraImagen } from '../lib/primera-imagen';
+import { anotarPrimeraImagen, pintarBotonesDelCelular } from '../lib/primera-imagen';
 import { alAbrir, CLAVE_AL_ABRIR, CLAVE_TEMA, esPreferencia, esquemaDe, preferenciaGuardada, vaSiempreEnClaro, type PreferenciaTema } from '../lib/tema-al-abrir';
 import { borrarFoto, sacarFotoDe } from '../components/foto-pantalla';
 import { fijarEsquema, fondos, type Esquema } from '../tema';
@@ -108,6 +108,7 @@ export function TemaProvider({ inicial = SIN_GUARDAR, children }: { inicial?: Te
   useEffect(() => {
     // Color de la ventana detrás de la app (se ve al rotar o abrir el teclado).
     SystemUI.setBackgroundColorAsync(fondos.fondo).catch(() => {});
+    pintarBotonesDelCelular(esquema === 'oscuro');
   }, [esquema]);
 
   const cambiarPreferencia = useCallback((p: PreferenciaTema) => {

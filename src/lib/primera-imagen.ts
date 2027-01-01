@@ -2,7 +2,10 @@ import { requireOptionalNativeModule } from 'expo';
 import type { PreferenciaTema } from './tema-al-abrir';
 
 /** modules/tema-al-abrir (solo Android). En la web no existe. */
-const Nativo = requireOptionalNativeModule<{ anotar: (modo: PreferenciaTema) => Promise<void> }>('TemaAlAbrir');
+const Nativo = requireOptionalNativeModule<{
+  anotar: (modo: PreferenciaTema) => Promise<void>;
+  botonesDelCelular: (oscuro: boolean) => Promise<void>;
+}>('TemaAlAbrir');
 
 /**
  * Le deja dicho a Android cómo pintar la primera imagen la próxima vez que se abra la app: la dibuja el sistema
@@ -11,4 +14,9 @@ const Nativo = requireOptionalNativeModule<{ anotar: (modo: PreferenciaTema) => 
 export function anotarPrimeraImagen(modo: PreferenciaTema) {
   // Si fallara, como mucho la primera imagen queda con el modo de antes.
   Nativo?.anotar(modo).catch(() => {});
+}
+
+/** La barra de abajo de los celulares con tres botones, del modo que se está viendo y no del que tenga el celular. */
+export function pintarBotonesDelCelular(oscuro: boolean) {
+  Nativo?.botonesDelCelular(oscuro).catch(() => {});
 }

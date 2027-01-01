@@ -12,8 +12,9 @@ export const cieloCEQ = cargas.claro.fondo;
 export const colorCarga = (c: keyof typeof cargas.claro) => cargas[esquemaActual()][c];
 const nativo = Platform.OS !== 'web';
 
-export function Emblema({ esquema = esquemaActual() }: { esquema?: Esquema }) {
-  return <Image accessibilityLabel="Logo del CEQ" source={logoCeq} style={{ width: 100, height: 100, tintColor: esquema === 'oscuro' ? cargas.oscuro.logo : undefined }} />;
+/** `alInstante`: sin el fundido con que Android muestra las imágenes. Al abrir, el logo ya estaba en la primera imagen y no tiene que irse y volver. */
+export function Emblema({ esquema = esquemaActual(), alInstante = false }: { esquema?: Esquema; alInstante?: boolean }) {
+  return <Image fadeDuration={alInstante ? 0 : undefined} accessibilityLabel="Logo del CEQ" source={logoCeq} style={{ width: 100, height: 100, tintColor: esquema === 'oscuro' ? cargas.oscuro.logo : undefined }} />;
 }
 
 export function Marca({ progreso }: { progreso?: Animated.Value }) {
@@ -67,7 +68,7 @@ export function Arranque() {
         { translateY: entrada.interpolate({ inputRange: [0, .5, 1], outputRange: [0, -76, -76] }) },
         { scale: entrada.interpolate({ inputRange: [0, .55, 1], outputRange: [1, 1.22, 1.15] }) },
       ] }}>
-        <Emblema />
+        <Emblema alInstante />
       </Animated.View>
       <View style={{ position: 'absolute', top: '50%', width: '100%' }}><Marca progreso={entrada} /></View>
       <Animated.View style={{ position: 'absolute', top: '50%', marginTop: 106, alignItems: 'center', opacity: entrada }}>

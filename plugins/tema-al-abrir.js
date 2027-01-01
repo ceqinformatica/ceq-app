@@ -12,22 +12,23 @@ const LOGO_OSCURO = '#FFFFFF';
 
 const xml = (cuerpo) => `<?xml version="1.0" encoding="utf-8"?>\n${cuerpo}\n`;
 const A = 'xmlns:android="http://schemas.android.com/apk/res/android"';
-const blanco = xml(`<bitmap ${A} android:gravity="center" android:src="@drawable/splashscreen_logo" android:tint="${LOGO_OSCURO}" />`);
-const normal = xml(`<bitmap ${A} android:gravity="center" android:src="@drawable/splashscreen_logo" />`);
-const carga = (color, logo) => xml(`<layer-list ${A}>
+const TINTE = ` android:tint="${LOGO_OSCURO}"`;
+/** El logo para Android 12 en adelante. Sin centrar: el sistema lo estira a su medida, igual que al claro. */
+const logo = (tinte) => xml(`<bitmap ${A} android:src="@drawable/splashscreen_logo"${tinte} />`);
+/** La pantalla entera, para Android 11 o menos. Ahí el logo va centrado, en su tamaño. */
+const carga = (color, tinte) => xml(`<layer-list ${A}>
     <item android:drawable="@color/${color}" />
-    <item android:drawable="@drawable/${logo}" />
+    <item><bitmap android:gravity="center" android:src="@drawable/splashscreen_logo"${tinte} /></item>
 </layer-list>`);
 
 const ARCHIVOS = {
-  'drawable/splashscreen_logo_oscuro.xml': blanco,
-  'drawable/splashscreen_logo_sistema.xml': normal,
-  'drawable-night/splashscreen_logo_sistema.xml': blanco,
-  // Android 11 o menos: el fondo de la ventana hasta que la app dibuja.
-  'drawable/splashscreen_logo_claro.xml': normal,
-  'drawable/carga_clara.xml': carga('splashscreen_background', 'splashscreen_logo_claro'),
-  'drawable/carga_oscura.xml': carga('carga_fondo_oscuro', 'splashscreen_logo_oscuro'),
-  'drawable/carga_sistema.xml': carga('carga_fondo_sistema', 'splashscreen_logo_sistema'),
+  'drawable/splashscreen_logo_oscuro.xml': logo(TINTE),
+  'drawable/splashscreen_logo_sistema.xml': logo(''),
+  'drawable-night/splashscreen_logo_sistema.xml': logo(TINTE),
+  'drawable/carga_clara.xml': carga('splashscreen_background', ''),
+  'drawable/carga_oscura.xml': carga('carga_fondo_oscuro', TINTE),
+  'drawable/carga_sistema.xml': carga('carga_fondo_sistema', ''),
+  'drawable-night/carga_sistema.xml': carga('carga_fondo_sistema', TINTE),
   'values/tema_al_abrir.xml': xml(`<resources>
     <color name="carga_fondo_oscuro">${FONDO_OSCURO}</color>
     <color name="carga_fondo_sistema">@color/splashscreen_background</color>
