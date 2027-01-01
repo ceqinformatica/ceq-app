@@ -18,7 +18,7 @@ jobs:
         include:
           - { nombre: antes, commit: f38371b855c7983733f768382c70bb6ac063df53 }
           - { nombre: anterior, commit: 341b3627c382be17acc2f1e5a7034470f955b67f }
-          - { nombre: despues, commit: 446c050951cb92f17ef473dafbb37a1a4269e7e0 }
+          - { nombre: despues, commit: 13ac1db24ace2d2d50f0a5c3dc5bdfc29d8b554d }
     steps:
       - uses: actions/checkout@v7
         with: { path: rama }
@@ -76,6 +76,7 @@ jobs:
       matrix:
         api: [34, 31, 30, 28]
         parte: [despues]
+        include: [{ api: 34, parte: anterior }]
 
     steps:
       - uses: actions/checkout@v7

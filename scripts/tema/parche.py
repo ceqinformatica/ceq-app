@@ -20,7 +20,8 @@ cambiar('src/context/SesionProvider.tsx',
         if (!entra) { setSesion(null); setPerfil(null); setBloqueado(false); return; }
         const b = await hayBloqueo();
         setBloqueado(b); setCuentaPendiente(UID_DEMO); setSesion(falsa);
-        setTimeout(() => { setPerfil(demo.perfil); setCuentaPendiente(null); }, 700);
+        // Con PIN, el perfil tarda a propósito: como con una red lenta, llega después de desbloquear.
+        setTimeout(() => { setPerfil(demo.perfil); setCuentaPendiente(null); }, b ? 20000 : 1500);
       };
       AsyncStorage.getItem('demo.entro').then(async (v) => {
         if (v === '1') { setSesion(falsa); setPerfil(demo.perfil); setBloqueado(await hayBloqueo()); await new Promise((r) => setTimeout(r, 500)); }

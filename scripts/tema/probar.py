@@ -43,15 +43,19 @@ def grabar(nombre, accion, dur=9):
     os.makedirs('/tmp/c', exist_ok=True)
     i = subprocess.run(['ffmpeg', '-y', '-i', '/tmp/v.mp4', '-vsync', '0', '-vf', 'scale=270:-1,showinfo', '/tmp/c/%04d.png'], capture_output=True, text=True).stderr
     ts = [float(t) for t in re.findall(r'pts_time:([\d.]+)', i)]
-    filas, previo, hoja = [], None, []
+    filas, previo, hoja, horas = [], None, [], []
     for f, t in zip(sorted(glob.glob('/tmp/c/*')), ts):
         im = Image.open(f).convert('RGB'); w, h = im.size
         c = (luz(im, (4, h * 12 // 100, 16, h * 16 // 100)), luz(im, (4, h * 82 // 100, 16, h * 86 // 100)))
         if c != previo: filas.append((t, c)); previo = c
+        h1 = im.crop((8, h * 2 // 100, w * 9 // 10, h * 7 // 100)).convert('L'); e1 = h1.getextrema(); fo = luz(im, (4, h * 8 // 100, 16, h * 9 // 100)); g1 = int(fo[1:3], 16) * .3 + int(fo[3:5], 16) * .59 + int(fo[5:7], 16) * .11
+        ic = 'oscuros' if g1 - e1[0] > e1[1] - g1 else 'claros'
+        if not horas or horas[-1][1:] != (ic, fo[:2] and ('fondo claro' if g1 > 128 else 'fondo oscuro')): horas.append((round(t, 2), ic, 'fondo claro' if g1 > 128 else 'fondo oscuro'))
         chica = im.resize((90, h * 90 // w)); 
         if not hoja or sum(abs(a - b) for a, b in zip(hoja[-1][1].resize((9, 20)).tobytes(), chica.resize((9, 20)).tobytes())) > 900: hoja.append((t, chica))
     print(f'== {nombre}: {len(ts)} cuadros'); t0 = filas[0][0] if filas else 0
     print('   ' + ' | '.join(f'{t:.2f}s {a} {b}' for t, (a, b) in filas[:60]), flush=True)
+    print('   HORA', horas[:14], flush=True)
     if len(hoja) > 48: hoja = hoja[:48]
     if hoja:
         cw, ch = 94, hoja[0][1].size[1] + 16; s = Image.new('RGB', (cw * 12, ch * ((len(hoja) + 11) // 12)), '#888')
@@ -91,6 +95,7 @@ if os.environ.get('PARTE') == 'antes':
     cerrar(); instalar(N, '-r'); grabar('actualiza-3-oscuro-primera-vez', lanzar); cerrar(); grabar('actualiza-4-oscuro-segunda', lanzar); errores(); sys.exit()
 
 sh('settings put global navigation_mode 0; cmd overlay enable com.android.internal.systemui.navbar.threebutton')
+if os.environ.get('PARTE') == 'anterior': N = 'apk/anterior/demo.apk'; API = '34-anterior'
 celular('oscuro'); instalar(N); grabar('01-recien-instalada-celular-oscuro', lanzar); foto('login')
 tocar('^Iniciar sesi.n$'); foto('login-formulario'); p = buscar('Continuar con Google')
 grabar('02-del-login-al-inicio-claro', lambda: tap(p), 6); avisos(); foto('inicio-claro')
@@ -106,7 +111,8 @@ sh('input keyevent 4'); time.sleep(2); tocar('T.rminos y condiciones', 4); [sh('
 tocar('^Cerrar sesi.n$', 4); x = [b for t, d, b in nodos(pantalla()) if re.search('^Cerrar sesi.n$', t or d)]
 b = x[-1] if x else [0, 0, 9, 9]; grabar('09-cerrar-sesion-oscuro', lambda: tap(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)), 6); foto('login-con-oscuro-elegido')
 cerrar(); grabar('10-sin-sesion-con-oscuro-elegido', lanzar)
-tocar('^Iniciar sesi.n$'); p = buscar('Continuar con Google'); grabar('11-del-login-al-bloqueo-oscuro', lambda: tap(p), 6); escribir(); time.sleep(3)
+tocar('^Iniciar sesi.n$'); p = buscar('Continuar con Google'); grabar('11-del-login-al-bloqueo-oscuro', lambda: tap(p), 3); x = pantalla(); ps = [buscar(f'^{c}$', x) for c in '2580']
+grabar('17-bloqueo-con-el-perfil-demorado-oscuro', lambda: [tap(q) for q in ps], 14); avisos()
 perfil(); tocar('^PIN de la app$', 8, ultimo=True); escribir(); time.sleep(2); tocar('^Cerrar sesi.n$', 10); x = [b for t, d, b in nodos(pantalla()) if re.search('^Cerrar sesi.n$', t or d)]
 if x: b = x[-1]; tap(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)); time.sleep(5)
 tocar('^Iniciar sesi.n$'); p = buscar('Continuar con Google'); grabar('12-del-login-al-inicio-oscuro', lambda: tap(p), 6); avisos()
