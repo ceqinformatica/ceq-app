@@ -4,6 +4,7 @@ import type { PreferenciaTema } from './tema-al-abrir';
 /** modules/tema-al-abrir (solo Android). En la web no existe. */
 const Nativo = requireOptionalNativeModule<{
   anotar: (modo: PreferenciaTema) => Promise<void>;
+  sacarPrimeraImagen: () => Promise<void>;
   botonesDelCelular: (oscuro: boolean) => Promise<void>;
 }>('TemaAlAbrir');
 
@@ -14,6 +15,11 @@ const Nativo = requireOptionalNativeModule<{
 export function anotarPrimeraImagen(modo: PreferenciaTema) {
   // Si fallara, como mucho la primera imagen queda con el modo de antes.
   Nativo?.anotar(modo).catch(() => {});
+}
+
+/** La app ya dibujó lo suyo: en Android 11 o menos, donde la primera imagen la pone la app, se la saca. */
+export function sacarPrimeraImagen() {
+  Nativo?.sacarPrimeraImagen().catch(() => {});
 }
 
 /** La barra de abajo de los celulares con tres botones, del modo que se está viendo y no del que tenga el celular. */

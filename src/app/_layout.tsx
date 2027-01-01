@@ -32,6 +32,7 @@ import { TemaProvider, useCargarPreferenciaTema, useTema } from '../context/Tema
 import { useOrientacionPorDispositivo } from '../components/disposicion';
 import { UltimoToque } from '../components/UltimoToque';
 import { pintarBordes, prepararAppWeb } from '../lib/app-web';
+import { sacarPrimeraImagen } from '../lib/primera-imagen';
 import { WEB_ESTUDIANTES } from '../lib/version-web';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -329,7 +330,10 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (!tema.lista) return;
-    const cuadro = requestAnimationFrame(() => SplashScreen.hideAsync().catch(() => {}));
+    const cuadro = requestAnimationFrame(() => {
+      SplashScreen.hideAsync().catch(() => {});
+      sacarPrimeraImagen();
+    });
     return () => cancelAnimationFrame(cuadro);
   }, [tema.lista]);
 

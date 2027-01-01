@@ -12,6 +12,10 @@ class TemaAlAbrirModule : Module() {
       appContext.reactContext?.let { PrimeraImagen.anotar(it, appContext.currentActivity, modo) }
     }.runOnQueue(Queues.MAIN)
 
+    AsyncFunction("sacarPrimeraImagen") {
+      PrimeraImagen.sacarla()
+    }.runOnQueue(Queues.MAIN)
+
     AsyncFunction("botonesDelCelular") { oscuro: Boolean ->
       appContext.currentActivity?.let { BotonesDelCelular.pintar(it.window, oscuro) }
     }.runOnQueue(Queues.MAIN)

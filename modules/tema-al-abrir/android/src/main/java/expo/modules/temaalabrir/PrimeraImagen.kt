@@ -7,6 +7,10 @@ import android.content.Context
 import android.content.res.Resources
 import android.os.Build
 import android.util.Log
+import android.view.View
+import android.view.ViewGroup
+import android.view.animation.AccelerateInterpolator
+import java.lang.ref.WeakReference
 
 /**
  * La primera imagen de la app, la que pinta Android antes de que la app corra.
@@ -21,6 +25,7 @@ object PrimeraImagen {
   private const val GUARDADO = "ceq_tema_al_abrir"
   private const val CLAVE = "modo"
   private var pendiente = false
+  private var puesta: WeakReference<View>? = null
 
   fun anotar(contexto: Context, pantalla: Activity?, modo: String) {
     contexto.getSharedPreferences(GUARDADO, Context.MODE_PRIVATE).edit().putString(CLAVE, modo).apply()
@@ -58,7 +63,20 @@ object PrimeraImagen {
       "sistema" -> "carga_sistema"
       else -> "carga_clara"
     }
-    pantalla.window.setBackgroundDrawableResource(recurso(pantalla, fondo, "drawable"))
+    val imagen = recurso(pantalla, fondo, "drawable")
+    pantalla.window.setBackgroundDrawableResource(imagen)
+    // Además, encima de todo hasta que la app avise: si no, el logo se iría y volvería mientras la app lo dibuja.
+    val tapa = View(pantalla).apply { setBackgroundResource(imagen) }
+    (pantalla.window.decorView as ViewGroup).addView(tapa, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+    puesta = WeakReference(tapa)
+  }
+
+  /** La app ya se ve debajo. Se funde igual que la de Android 12 en adelante (expo-splash-screen). */
+  fun sacarla() {
+    val tapa = puesta?.get() ?: return
+    puesta = null
+    tapa.animate().alpha(0f).setDuration(400).setInterpolator(AccelerateInterpolator())
+      .withEndAction { (tapa.parent as? ViewGroup)?.removeView(tapa) }.start()
   }
 
   private fun modo(contexto: Context): String? =

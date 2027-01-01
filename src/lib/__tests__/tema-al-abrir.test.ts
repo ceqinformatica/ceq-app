@@ -69,7 +69,11 @@ test('el módulo busca los temas y las imágenes con los nombres que escribe el 
   for (const d of ['carga_clara', 'carga_oscura', 'carga_sistema']) assert.ok(plugin.includes(`'drawable/${d}.xml'`) && kotlin.includes(`"${d}"`), d);
   assert.match(leer('src/lib/primera-imagen.ts'), /requireOptionalNativeModule<\{[^}]*\}>\('TemaAlAbrir'\)/);
   const modulo = leer('modules/tema-al-abrir/android/src/main/java/expo/modules/temaalabrir/TemaAlAbrirModule.kt');
-  for (const n of ['Name("TemaAlAbrir")', 'AsyncFunction("anotar")', 'AsyncFunction("botonesDelCelular")']) assert.ok(modulo.includes(n), n);
+  for (const n of ['Name("TemaAlAbrir")', 'AsyncFunction("anotar")', 'AsyncFunction("sacarPrimeraImagen")', 'AsyncFunction("botonesDelCelular")']) assert.ok(modulo.includes(n), n);
+});
+
+test('en Android 11 o menos la imagen se saca cuando la app ya dibujó, junto con la de expo-splash-screen', () => {
+  assert.match(leer('src/app/_layout.tsx'), /SplashScreen\.hideAsync\(\)\.catch\(\(\) => \{\}\);\s*sacarPrimeraImagen\(\);/);
 });
 
 test('el logo de Android 12 en adelante no va centrado: saldría más grande que el claro', () => {
