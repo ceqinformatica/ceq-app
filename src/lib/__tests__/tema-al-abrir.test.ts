@@ -84,3 +84,10 @@ test('el logo de Android 12 en adelante no va centrado: saldría más grande que
 test('los recuadros de Privacidad y Términos van sin borde de costado', () => {
   assert.doesNotMatch(leer('src/components/DocumentoLegal.tsx'), /borderLeft/);
 });
+
+test('en el celular no se dibuja nada antes de tener la letra: el título quedaría angosto y con la Q cortada', () => {
+  const pila = leer('src/app/_layout.tsx');
+  assert.match(pila, /const seDibuja = Platform\.OS === 'web' \? tema\.lista : listo;/);
+  assert.match(pila, /if \(!seDibuja\) return null;/);
+  assert.match(pila, /if \(!seDibuja\) return;\s*const cuadro = requestAnimationFrame/);
+});

@@ -327,17 +327,21 @@ export default function RootLayout() {
   const tema = useCargarPreferenciaTema();
   const [fuentesListas, errorFuentes] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
   const listo = (fuentesListas || Boolean(errorFuentes)) && tema.lista;
+  // En el celular no se dibuja nada hasta tener la letra: Android mide con otra lo que se escribe antes, guarda esa
+  // medida y "Portal FCQ" quedaba más angosto y con la Q cortada, en la carga y también en el acceso. Mientras tanto
+  // se sigue viendo la primera imagen. Un navegador vuelve a medir solo, así que en la web no se espera.
+  const seDibuja = Platform.OS === 'web' ? tema.lista : listo;
 
   useEffect(() => {
-    if (!tema.lista) return;
+    if (!seDibuja) return;
     const cuadro = requestAnimationFrame(() => {
       SplashScreen.hideAsync().catch(() => {});
       sacarPrimeraImagen();
     });
     return () => cancelAnimationFrame(cuadro);
-  }, [tema.lista]);
+  }, [seDibuja]);
 
-  if (!tema.lista) return null;
+  if (!seDibuja) return null;
 
   return (
     <SafeAreaProvider>
