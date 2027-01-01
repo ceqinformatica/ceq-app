@@ -17,7 +17,9 @@ jobs:
       matrix:
         include:
           - { nombre: antes, commit: f38371b855c7983733f768382c70bb6ac063df53 }
-          - { nombre: despues, commit: caef9476e8e532622094eced9dd1beb662107423 }
+          - { nombre: primera, commit: 130750b5491708ec637a5957502740dfd7859d61 }
+          - { nombre: segunda, commit: caef9476e8e532622094eced9dd1beb662107423 }
+          - { nombre: despues, commit: 341b3627c382be17acc2f1e5a7034470f955b67f }
     steps:
       - uses: actions/checkout@v7
         with: { path: rama }
@@ -86,6 +88,26 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "capturas-${{ matrix.api }}-${{ matrix.parte }}", path: salida, retention-days: 3 }
+  repetir:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 34, apk: antes }
+          - { api: 34, apk: primera }
+          - { api: 34, apk: segunda }
+          - { api: 34, apk: despues }
+          - { api: 30, apk: antes }
+          - { api: 30, apk: despues }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: apk }
+      - env: { REPETIR: "${{ matrix.apk }}" }
+        run: bash scripts/tema/emulador.sh ${{ matrix.api }}
   # Solo datos inventados: quedan en una rama temporal porque los archivos de Actions no se pueden bajar desde la sesión.
   capturas:
     needs: probar

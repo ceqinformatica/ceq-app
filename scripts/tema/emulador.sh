@@ -14,4 +14,4 @@ export PATH="$ANDROID_HOME/platform-tools:$PATH"
 timeout 420 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "no arrancó"; tail -20 /tmp/emulador.log; exit 1; }
 adb shell settings put global heads_up_notifications_enabled 0
 wait $APT; tail -2 /tmp/apt.log
-python3 scripts/tema/probar.py "$API"
+if [ -n "${REPETIR:-}" ]; then python3 scripts/tema/repetir.py "$API" "$REPETIR"; else python3 scripts/tema/probar.py "$API"; fi
