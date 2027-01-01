@@ -101,8 +101,8 @@ perfil(); tocar('^PIN de la app$', 8, ultimo=True); escribir(ok=True); escribir(
 cerrar(); grabar('07-bloqueo-oscuro', lanzar); foto('bloqueo-oscuro')
 x = pantalla(); ps = [buscar(f'^{c}$', x) for c in '2580']
 grabar('08-desbloquear-oscuro', lambda: [tap(q) for q in ps], 5); avisos()
-perfil(); tocar('Pol.tica de privacidad', 10); time.sleep(1); foto('privacidad-oscuro-arriba'); [sh('input swipe 270 950 270 250 300') for _ in range(2)]; time.sleep(1.5); foto('privacidad-oscuro')
-sh('input keyevent 4'); time.sleep(2); tocar('T.rminos y condiciones', 4); [sh('input swipe 270 950 270 250 300') for _ in range(3)]; time.sleep(1.5); foto('terminos-oscuro'); sh('input keyevent 4'); time.sleep(2)
+perfil(); tocar('Pol.tica de privacidad', 10); time.sleep(1); foto('privacidad-oscuro-arriba'); tocar('Art.culo 12'); [sh('input swipe 270 950 270 150 300') for _ in range(2)]; time.sleep(1.5); foto('privacidad-oscuro')
+sh('input keyevent 4'); time.sleep(2); tocar('T.rminos y condiciones', 4); [sh('input swipe 270 950 270 100 80') for _ in range(25)]; time.sleep(2); foto('terminos-oscuro'); sh('input keyevent 4'); time.sleep(2)
 tocar('^Cerrar sesi.n$', 4); x = [b for t, d, b in nodos(pantalla()) if re.search('^Cerrar sesi.n$', t or d)]
 b = x[-1] if x else [0, 0, 9, 9]; grabar('09-cerrar-sesion-oscuro', lambda: tap(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)), 6); foto('login-con-oscuro-elegido')
 cerrar(); grabar('10-sin-sesion-con-oscuro-elegido', lanzar)
@@ -112,5 +112,5 @@ if x: b = x[-1]; tap(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)); time.sleep(5)
 tocar('^Iniciar sesi.n$'); p = buscar('Continuar con Google'); grabar('12-del-login-al-inicio-oscuro', lambda: tap(p), 6); avisos()
 perfil(); tocar('^Usar el modo del celular$', 8); foto('perfil-sistema'); cerrar(); grabar('13-sistema-celular-claro', lanzar); celular('oscuro'); grabar('14-sistema-cambia-abierta', lambda: None, 3); cerrar(); grabar('15-sistema-celular-oscuro', lanzar)
 perfil(); tocar('^PIN de la app$', 8, ultimo=True); escribir(ok=True); escribir(); time.sleep(1.5); tocar('^Modo oscuro$', 4, ultimo=True); foto('perfil-de-nuevo-claro'); cerrar(); grabar('16-bloqueo-claro-celular-oscuro', lanzar); foto('bloqueo-claro')
-escribir(); time.sleep(3); perfil(); tocar('Pol.tica de privacidad', 10); [sh('input swipe 270 950 270 250 300') for _ in range(2)]; time.sleep(1.5); foto('privacidad-claro')
+escribir(); time.sleep(3); perfil(); tocar('Pol.tica de privacidad', 10); tocar('Art.culo 12'); [sh('input swipe 270 950 270 150 300') for _ in range(2)]; time.sleep(1.5); foto('privacidad-claro'); sh('input keyevent 4'); time.sleep(2); tocar('T.rminos y condiciones', 4); [sh('input swipe 270 950 270 100 80') for _ in range(25)]; time.sleep(2); foto('terminos-claro')
 errores()
