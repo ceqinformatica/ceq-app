@@ -90,6 +90,7 @@ if os.environ.get('PARTE') == 'antes':
     cerrar(); grabar('antes-3-eligio-oscuro', lanzar)
     cerrar(); instalar(N, '-r'); grabar('actualiza-3-oscuro-primera-vez', lanzar); cerrar(); grabar('actualiza-4-oscuro-segunda', lanzar); errores(); sys.exit()
 
+sh('settings put global navigation_mode 0; cmd overlay enable com.android.internal.systemui.navbar.threebutton')
 celular('oscuro'); instalar(N); grabar('01-recien-instalada-celular-oscuro', lanzar); foto('login')
 tocar('^Iniciar sesi.n$'); foto('login-formulario'); p = buscar('Continuar con Google')
 grabar('02-del-login-al-inicio-claro', lambda: tap(p), 6); avisos(); foto('inicio-claro')

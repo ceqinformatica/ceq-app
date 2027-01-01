@@ -17,7 +17,7 @@ jobs:
       matrix:
         include:
           - { nombre: antes, commit: f38371b855c7983733f768382c70bb6ac063df53 }
-          - { nombre: despues, commit: 130750b5491708ec637a5957502740dfd7859d61 }
+          - { nombre: despues, commit: caef9476e8e532622094eced9dd1beb662107423 }
     steps:
       - uses: actions/checkout@v7
         with: { path: rama }
@@ -73,9 +73,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 31, 30]
+        api: [34, 31, 30, 28]
         parte: [despues, antes]
-        exclude: [{ api: 31, parte: antes }]
+
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
