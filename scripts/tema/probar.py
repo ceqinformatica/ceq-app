@@ -13,14 +13,16 @@ def nodos(x):
         g = lambda k: (re.search(' ' + k + r'="([^"]*)"', m[0]) or [0, ''])[1]
         b = list(map(int, re.findall(r'\d+', g('bounds'))))
         if len(b) == 4 and b[2] > b[0] and b[3] > b[1]: yield g('text'), g('content-desc'), b
-def buscar(p, x=None):
-    for t, d, b in nodos(x or pantalla()):
+def buscar(p, x=None, ultimo=False):
+    for t, d, b in (list(nodos(x or pantalla()))[::-1] if ultimo else nodos(x or pantalla())):
         if re.search(p, t) or re.search(p, d): return (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
-def tap(p): sh(f'input tap {p[0]} {p[1]}')
-def tocar(patron, bajar=0, espera=2.5, obligatorio=True):
+def tap(p):
+    if not p: return print('SIN DÓNDE TOCAR', flush=True)
+    sh(f'input tap {p[0]} {p[1]}')
+def tocar(patron, bajar=0, espera=2.5, obligatorio=True, ultimo=False):
     for i in range(bajar + 2):
-        x = pantalla(); p = buscar(patron, x)
-        if p and 60 < p[1] < 1150: tap(p); time.sleep(espera); return True
+        x = pantalla(); p = buscar(patron, x, ultimo)
+        if p and 60 < p[1] < 1090: tap(p); time.sleep(espera); return True
         if bajar: sh('input swipe 270 850 270 400 500'); time.sleep(1.3)
         else: time.sleep(1.5)
     if obligatorio: print('NO ESTÁ', patron, [(a or b)[:28] for a, b, _ in nodos(x) if a or b][:40], flush=True); foto('falta-' + re.sub(r'\W', '', patron)[:20])
@@ -56,6 +58,8 @@ def grabar(nombre, accion, dur=9):
         for k, (t, im) in enumerate(hoja):
             x, y = k % 12 * cw + 2, k // 12 * ch; s.paste(im, (x, y + 14)); ImageDraw.Draw(s).text((x, y + 1), f'{t:.2f}', fill='white')
         s.save(f'salida/{API}-{nombre}.png')
+    c = sh('logcat -b crash -d | head -12').strip(); k = sh("logcat -d | grep -E 'Force finishing|am_kill|lowmemorykiller|Process com.ceq.* has died|ANR in|TemaAlAbrir' | tail -4").strip(); sh('logcat -b all -c')
+    if c or k: print('   REGISTRO', (c + ' // ' + k)[:900], flush=True)
     subprocess.run(['cp', '/tmp/v.mp4', f'salida/{API}-{nombre}.mp4'])
 def avisos():
     for _ in range(3):
@@ -82,7 +86,7 @@ if os.environ.get('PARTE') == 'antes':
     celular('oscuro'); instalar(V); grabar('antes-1-recien-instalada', lanzar); tocar('Continuar con Google|Iniciar sesi'); tocar('Continuar con Google', obligatorio=False); time.sleep(4); avisos()
     cerrar(); grabar('antes-2-celular-oscuro', lanzar)
     cerrar(); instalar(N, '-r'); grabar('actualiza-1-sin-elegir-primera-vez', lanzar); cerrar(); grabar('actualiza-2-sin-elegir-segunda', lanzar)
-    sh(f'pm uninstall {P}'); celular('claro'); instalar(V); lanzar(); time.sleep(8); tocar('Iniciar sesi'); tocar('Continuar con Google'); time.sleep(4); avisos(); perfil(); tocar('^Modo oscuro$', 8)
+    sh(f'pm uninstall {P}'); celular('claro'); instalar(V); lanzar(); time.sleep(8); tocar('Iniciar sesi'); tocar('Continuar con Google'); time.sleep(4); avisos(); perfil(); tocar('^Modo oscuro$', 8, ultimo=True)
     cerrar(); grabar('antes-3-eligio-oscuro', lanzar)
     cerrar(); instalar(N, '-r'); grabar('actualiza-3-oscuro-primera-vez', lanzar); cerrar(); grabar('actualiza-4-oscuro-segunda', lanzar); errores(); sys.exit()
 
@@ -90,9 +94,9 @@ celular('oscuro'); instalar(N); grabar('01-recien-instalada-celular-oscuro', lan
 tocar('^Iniciar sesi.n$'); foto('login-formulario'); p = buscar('Continuar con Google')
 grabar('02-del-login-al-inicio-claro', lambda: tap(p), 6); avisos(); foto('inicio-claro')
 cerrar(); grabar('03-claro-celular-oscuro', lanzar); celular('claro'); cerrar(); grabar('04-claro-celular-claro', lanzar)
-perfil(); foto('perfil-claro'); tocar('^Modo oscuro$', 8); foto('perfil-oscuro')
+perfil(); foto('perfil-claro'); tocar('^Modo oscuro$', 8, ultimo=True); foto('perfil-oscuro')
 cerrar(); grabar('05-oscuro-celular-claro', abrir_desde_cajon()); celular('oscuro'); cerrar(); grabar('06-oscuro-celular-oscuro', lanzar); celular('claro')
-perfil(); tocar('^PIN de la app$', 8); escribir(ok=True); escribir(); time.sleep(2)
+perfil(); tocar('^PIN de la app$', 8, ultimo=True); escribir(ok=True); escribir(); time.sleep(2)
 cerrar(); grabar('07-bloqueo-oscuro', lanzar); foto('bloqueo-oscuro')
 x = pantalla(); ps = [buscar(f'^{c}$', x) for c in '2580']
 grabar('08-desbloquear-oscuro', lambda: [tap(q) for q in ps], 5); avisos()
@@ -102,10 +106,10 @@ tocar('^Cerrar sesi.n$', 4); x = [b for t, d, b in nodos(pantalla()) if re.searc
 b = x[-1] if x else [0, 0, 9, 9]; grabar('09-cerrar-sesion-oscuro', lambda: tap(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)), 6); foto('login-con-oscuro-elegido')
 cerrar(); grabar('10-sin-sesion-con-oscuro-elegido', lanzar)
 tocar('^Iniciar sesi.n$'); p = buscar('Continuar con Google'); grabar('11-del-login-al-bloqueo-oscuro', lambda: tap(p), 6); escribir(); time.sleep(3)
-perfil(); tocar('^PIN de la app$', 8); escribir(); time.sleep(2); tocar('^Cerrar sesi.n$', 10); x = [b for t, d, b in nodos(pantalla()) if re.search('^Cerrar sesi.n$', t or d)]
+perfil(); tocar('^PIN de la app$', 8, ultimo=True); escribir(); time.sleep(2); tocar('^Cerrar sesi.n$', 10); x = [b for t, d, b in nodos(pantalla()) if re.search('^Cerrar sesi.n$', t or d)]
 if x: b = x[-1]; tap(((b[0] + b[2]) // 2, (b[1] + b[3]) // 2)); time.sleep(5)
 tocar('^Iniciar sesi.n$'); p = buscar('Continuar con Google'); grabar('12-del-login-al-inicio-oscuro', lambda: tap(p), 6); avisos()
 perfil(); tocar('^Usar el modo del celular$', 8); foto('perfil-sistema'); cerrar(); grabar('13-sistema-celular-claro', lanzar); celular('oscuro'); grabar('14-sistema-cambia-abierta', lambda: None, 3); cerrar(); grabar('15-sistema-celular-oscuro', lanzar)
-perfil(); tocar('^PIN de la app$', 8); escribir(ok=True); escribir(); time.sleep(1.5); tocar('^Modo oscuro$', 4); foto('perfil-de-nuevo-claro'); cerrar(); grabar('16-bloqueo-claro-celular-oscuro', lanzar); foto('bloqueo-claro')
+perfil(); tocar('^PIN de la app$', 8, ultimo=True); escribir(ok=True); escribir(); time.sleep(1.5); tocar('^Modo oscuro$', 4, ultimo=True); foto('perfil-de-nuevo-claro'); cerrar(); grabar('16-bloqueo-claro-celular-oscuro', lanzar); foto('bloqueo-claro')
 escribir(); time.sleep(3); perfil(); tocar('Pol.tica de privacidad', 10); [sh('input swipe 270 950 270 250 300') for _ in range(2)]; time.sleep(1.5); foto('privacidad-claro')
 errores()
