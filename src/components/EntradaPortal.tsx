@@ -1,7 +1,8 @@
-import { createContext, useEffect, useRef } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Emblema } from './Arranque';
+import { barraEstado } from './barra-estado';
 import { useDisposicion } from './disposicion';
 import { useReducido } from './movimiento';
 import { useTema } from '../context/TemaProvider';
@@ -27,14 +28,21 @@ export function EntradaPortal({ esperando, terminar, siempreClara }: { esperando
   const borde = Math.max(0, (width - (anchoMaximo || width)) / 2);
   const origen = top + 203 + Math.max(0, fontScale - 1) * 240 + (width < 370 ? 40 : 0);
   const destino = borde + espacio.l + 17 - width / 2;
+  // La hora y la batería siguen oscuras mientras lo de atrás sigue celeste, aunque debajo ya esté la app en oscuro.
+  useLayoutEffect(() => {
+    if (!siempreClara) return;
+    barraEstado.fijar('dark');
+    return () => barraEstado.fijar(null);
+  }, [siempreClara]);
   useEffect(() => {
     if (esperando) return;
     if (reducido) { terminar(); return; }
+    const mitad = setTimeout(() => barraEstado.fijar(null), 300);
     const salida = Animated.timing(paso, {
       toValue: 1, duration: 690, easing: Easing.bezier(.38, 0, .18, 1), useNativeDriver: nativo,
     });
     const id = requestAnimationFrame(() => salida.start(({ finished }) => { if (finished) terminar(); }));
-    return () => { cancelAnimationFrame(id); salida.stop(); };
+    return () => { clearTimeout(mitad); cancelAnimationFrame(id); salida.stop(); };
   }, [paso, esperando, reducido, terminar]);
   const curva = (inputRange: number[], outputRange: number[]) =>
     paso.interpolate({ inputRange, outputRange, extrapolate: 'clamp' });

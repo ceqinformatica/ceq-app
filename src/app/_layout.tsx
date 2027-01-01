@@ -3,7 +3,6 @@ import * as Notifications from 'expo-notifications';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { alFallarSalida, recibirEnlacePin } from '../lib/auth';
 import { ActivityIndicator, AppState, Platform, StyleSheet, View } from 'react-native';
@@ -30,6 +29,7 @@ import { MODO_DEMO } from '../datos/demo';
 import { supabase } from '../lib/supabase';
 import { TemaProvider, useCargarPreferenciaTema, useTema } from '../context/TemaProvider';
 import { useOrientacionPorDispositivo } from '../components/disposicion';
+import { barraEstado } from '../components/barra-estado';
 import { UltimoToque } from '../components/UltimoToque';
 import { pintarBordes, prepararAppWeb } from '../lib/app-web';
 import { sacarPrimeraImagen } from '../lib/primera-imagen';
@@ -139,9 +139,12 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   const mostrarInicio = useCallback(() => setInicioVisible(true), []);
   const desdeAcceso = useRef(false);
   const [revelando, setRevelando] = useState(false);
-  /** A Inicio se entra desde la elección de carrera y no desde el acceso, que es claro: la entrada va como la app. */
-  const [trasElegir, setTrasElegir] = useState(false);
-  const terminar = useCallback(() => setRevelando(false), []);
+  /** Lo último que se vio antes de la entrada fue el acceso, que es claro. Si fue el bloqueo o la elección de carrera, la entrada va como la app. */
+  const [trasElAcceso, setTrasElAcceso] = useState(false);
+  const terminar = useCallback(() => {
+    setRevelando(false);
+    setTrasElAcceso(false);
+  }, []);
   // Al desbloquear, la pantalla de bloqueo se transforma en la app (ver SalidaBloqueo).
   const estabaBloqueado = useRef(false);
   const [desbloqueando, setDesbloqueando] = useState(false);
@@ -164,10 +167,10 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     if (!sesion || bloqueado || (errorPerfil && !perfilPendiente)) {
       setInicioVisible(false);
       desdeAcceso.current = !sesion;
+      setTrasElAcceso(!sesion);
       setRevelando(false);
     } else if (desdeAcceso.current) {
       desdeAcceso.current = false;
-      setTrasElegir(false);
       setRevelando(true);
     }
   }, [cargando, recursosListos, sesion, bloqueado, errorPerfil, perfilPendiente]);
@@ -178,7 +181,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   useLayoutEffect(() => {
     if (eligio.current && !eligiendo && sesion && !bloqueado && perfil?.plan_id) {
       setInicioVisible(false);
-      setTrasElegir(true);
+      setTrasElAcceso(false);
       setRevelando(true);
     }
     eligio.current = eligiendo;
@@ -302,7 +305,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     {!arranqueVisto && carga}
     {desbloqueando && !revelando && <SalidaBloqueo terminar={terminarDesbloqueo} />}
     {sesion && arranqueVisto && (revelando || perfilPendiente) && (
-      <EntradaPortal siempreClara={!trasElegir} esperando={perfilPendiente || (conCarrera && !inicioVisible)} terminar={terminar} />
+      <EntradaPortal siempreClara={trasElAcceso} esperando={perfilPendiente || (conCarrera && !inicioVisible)} terminar={terminar} />
     )}
     </ArranqueActivo.Provider>
   );
@@ -311,7 +314,8 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
 /** La hora y la batería, claras sobre lo oscuro y al revés, desde la pantalla de carga. */
 function BarraDeEstado() {
   const { oscuro } = useTema();
-  return <StatusBar style={oscuro ? 'light' : 'dark'} />;
+  useLayoutEffect(() => barraEstado.pedir(oscuro ? 'light' : 'dark'), [oscuro]);
+  return null;
 }
 
 export default function RootLayout() {

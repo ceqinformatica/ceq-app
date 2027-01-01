@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { crearBarra, type IconosBarra } from '../barra-estado.ts';
 import { alAbrir, esquemaDe, preferenciaGuardada, vaSiempreEnClaro, type PreferenciaTema } from '../tema-al-abrir.ts';
 
 const leer = (f: string) => readFileSync(f, 'utf8');
@@ -35,7 +36,7 @@ test('al abrir no hay salto: la primera imagen, la carga y lo que sigue van igua
 test('solo el acceso va siempre en claro: el bloqueo y la carga no lo fuerzan', () => {
   const pila = leer('src/app/_layout.tsx');
   assert.match(pila, /const haySesion = Boolean\(sesion\);\s*useLayoutEffect\(\(\) => \{\s*fijarSesion\(\{ cargando, haySesion \}\);/);
-  assert.doesNotMatch(pila, /<StatusBar style="dark"/);
+  assert.doesNotMatch(pila, /<StatusBar/);
   assert.match(leer('src/components/Bloqueo.tsx'), /export function Bloqueo\(\) \{\s*useTema\(\);/);
   // Ningún color fijo en lo que se ve al abrir: salen de src/tema.ts, que tiene los dos modos.
   for (const f of ['Arranque', 'EntradaPortal', 'SalidaBloqueo', 'Bloqueo']) {
@@ -90,4 +91,29 @@ test('en el celular no se dibuja nada antes de tener la letra: el título quedar
   assert.match(pila, /const seDibuja = Platform\.OS === 'web' \? tema\.lista : listo;/);
   assert.match(pila, /if \(!seDibuja\) return null;/);
   assert.match(pila, /if \(!seDibuja\) return;\s*const cuadro = requestAnimationFrame/);
+});
+
+test('la entrada es clara solo si lo último que se vio fue el acceso: tras el bloqueo o la carrera va como la app', () => {
+  const pila = leer('src/app/_layout.tsx');
+  assert.match(pila, /<EntradaPortal siempreClara=\{trasElAcceso\}/);
+  // Sin sesión se ve el acceso; con sesión y bloqueado (o con el error de conexión), no.
+  assert.match(pila, /if \(!sesion \|\| bloqueado \|\| [^\n]*\{\s*setInicioVisible\(false\);\s*desdeAcceso\.current = !sesion;\s*setTrasElAcceso\(!sesion\);/);
+  assert.match(pila, /if \(eligio\.current [^\n]*\{\s*setInicioVisible\(false\);\s*setTrasElAcceso\(false\);/);
+  // Nadie más la pone en clara, y al terminar se olvida.
+  assert.equal([...pila.matchAll(/setTrasElAcceso\(/g)].length, 3);
+  assert.match(pila, /const terminar = useCallback\(\(\) => \{\s*setRevelando\(false\);\s*setTrasElAcceso\(false\);/);
+});
+
+test('la hora y la batería: mientras algo las fija, lo que pida la pantalla espera', () => {
+  const puestos: IconosBarra[] = [];
+  const barra = crearBarra((e) => puestos.push(e));
+  barra.pedir('dark');
+  barra.fijar('dark');
+  barra.pedir('light'); // la app en oscuro se montó debajo de la entrada celeste
+  assert.equal(puestos.at(-1), 'dark');
+  barra.fijar(null);
+  assert.equal(puestos.at(-1), 'light');
+  const antes = puestos.length;
+  barra.fijar(null);
+  assert.equal(puestos.length, antes, 'soltarla dos veces no hace nada');
 });

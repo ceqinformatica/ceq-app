@@ -1,7 +1,7 @@
 import { ZONA_HORIZONTAL } from '../lib/deslizar-pestanas';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
-import { setStatusBarStyle } from 'expo-status-bar';
+import { barraEstado } from './barra-estado';
 import { isValidElement, useCallback, useContext, useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator, Animated, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text,
@@ -278,7 +278,7 @@ export function useBarraEstado(estilo: 'light' | 'dark') {
   const efectivo = oscuro ? 'light' : estilo;
   useFocusEffect(
     useCallback(() => {
-      setStatusBarStyle(efectivo, true);
+      barraEstado.pedir(efectivo);
     }, [efectivo]),
   );
 }
