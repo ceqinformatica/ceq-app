@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef, type React
 import { Pressable, ScrollView, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSesion } from '../context/SesionProvider';
+import { useTema } from '../context/TemaProvider';
 import { salir } from '../lib/auth';
 import { descartarResultadoSinTomar, escucharResultadoPin, resultadoPin } from '../lib/enlace-pin';
 import { biometriaActiva, biometriaDisponible, desactivarBiometria } from '../lib/biometria';
@@ -26,6 +27,7 @@ interface Metodos { bio: boolean; nombreBio: string; largo: number | null; sinBi
 type Vista = 'pin' | 'recuperar' | 'nuevo' | 'confirmar';
 
 export function Bloqueo() {
+  useTema();
   const miCuenta = useCuenta();
   const { desbloquear, desbloquearConPin, abrirConPinNuevo } = useSesion();
   const [vista, setVista] = useState<Vista>('pin');
@@ -298,7 +300,7 @@ export function Bloqueo() {
   );
 }
 
-/** Fondo claro con un círculo decorativo arriba a la izquierda (como la maqueta). */
+/** Fondo del bloqueo, con la franja de arriba. En claro o en oscuro, como la app. */
 function Fondo({ children }: { children: ReactNode }) {
   const { top } = useSafeAreaInsets();
   return (

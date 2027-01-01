@@ -1,10 +1,11 @@
 import { createContext, useEffect, useRef } from 'react';
 import { ActivityIndicator, Animated, Easing, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { cieloCEQ, Emblema } from './Arranque';
+import { Emblema } from './Arranque';
 import { useDisposicion } from './disposicion';
 import { useReducido } from './movimiento';
-import { espacio, fuentes } from '../tema';
+import { useTema } from '../context/TemaProvider';
+import { cargas, espacio, fuentes } from '../tema';
 
 export const InicioVisible = createContext<(() => void) | undefined>(undefined);
 
@@ -12,7 +13,12 @@ const nativo = Platform.OS !== 'web';
 
 // Permanece sobre el navegador mientras se resuelve el perfil de la cuenta nueva.
 // La pantalla de destino se monta debajo antes de empezar a descubrirla.
-export function EntradaPortal({ esperando, terminar }: { esperando: boolean; terminar: () => void }) {
+// `siempreClara`: viene del acceso, que es claro aunque la app esté en oscuro. Empieza igual que lo que se estaba
+// viendo y se funde con la app, así el paso a oscuro no es un salto.
+export function EntradaPortal({ esperando, terminar, siempreClara }: { esperando: boolean; terminar: () => void; siempreClara: boolean }) {
+  const { esquema: elegido } = useTema();
+  const esquema = siempreClara ? 'claro' : elegido;
+  const c = cargas[esquema];
   const { width, height, fontScale } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const { anchoMaximo } = useDisposicion();
@@ -35,18 +41,18 @@ export function EntradaPortal({ esperando, terminar }: { esperando: boolean; ter
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal accessible
       accessibilityRole="progressbar" accessibilityLabel="Abriendo Portal FCQ">
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: cieloCEQ,
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: c.fondo,
         opacity: curva([0, .15, .7], [1, 1, 0]) }]} />
       <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: origen, height,
-        backgroundColor: '#F9FDFF', borderTopLeftRadius: 38, borderTopRightRadius: 38,
+        backgroundColor: c.hoja, borderTopLeftRadius: 38, borderTopRightRadius: 38,
         opacity: curva([0, .28, .84], [1, 1, 0]), transform: [{ translateY: curva([0, .72], [0, top + 146 - origen]) }] }}>
-        {esperando && <ActivityIndicator color="#1A7BB8" style={{ marginTop: 48 }} />}
+        {esperando && <ActivityIndicator color={c.barra} style={{ marginTop: 48 }} />}
       </Animated.View>
       <Animated.View style={{ position: 'absolute', width: '100%', top: origen - 84,
         alignItems: 'center', opacity: curva([0, .35], [1, 0]),
         transform: [{translateY: curva([0, .5], [0, -22])}] }}>
-        <Text style={{ fontFamily: fuentes.bold, fontSize: 25, color: '#0F5F94' }}>Abriendo Portal FCQ</Text>
-        <View style={{ height: 4, width: 78, borderRadius: 2, marginTop: 14, backgroundColor: '#1A7BB8' }} />
+        <Text style={{ fontFamily: fuentes.bold, fontSize: 25, color: c.portal }}>Abriendo Portal FCQ</Text>
+        <View style={{ height: 4, width: 78, borderRadius: 2, marginTop: 14, backgroundColor: c.barra }} />
       </Animated.View>
       <Animated.View style={{ position: 'absolute', top: top + 12, alignSelf: 'center',
         opacity: curva([0, .82, 1], [1, 1, 0]),
@@ -55,7 +61,7 @@ export function EntradaPortal({ esperando, terminar }: { esperando: boolean; ter
           { translateY: curva([0, .3, .94], [0, 5, espacio.s + 22 - 62]) },
           { scale: curva([0, .2, .94], [.59, .65, .34]) },
         ] }}>
-        <Emblema />
+        <Emblema esquema={esquema} />
       </Animated.View>
     </View>
   );

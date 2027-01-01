@@ -5,45 +5,43 @@ import { Animated, Appearance, Easing, Platform, StyleSheet, View, useColorSchem
 import { movimientoReducido } from '../components/movimiento';
 import { crearCambioDeTema } from '../lib/cambio-tema';
 import { ES_PREVIA } from '../lib/es-previa';
+import { anotarPrimeraImagen } from '../lib/primera-imagen';
+import { alAbrir, CLAVE_AL_ABRIR, CLAVE_TEMA, esPreferencia, esquemaDe, preferenciaGuardada, vaSiempreEnClaro, type PreferenciaTema } from '../lib/tema-al-abrir';
 import { borrarFoto, sacarFotoDe } from '../components/foto-pantalla';
 import { fijarEsquema, fondos, type Esquema } from '../tema';
-
-/** Lo que elige la persona en Perfil: seguir al celular o forzar un tema. */
-export type PreferenciaTema = 'sistema' | 'claro' | 'oscuro';
-
-const CLAVE = 'ceq.tema';
 
 type ValorTema = {
   esquema: Esquema;
   oscuro: boolean;
   preferencia: PreferenciaTema;
   cambiarPreferencia: (p: PreferenciaTema) => void;
-  /** Las pantallas de acceso y bloqueo van siempre en claro (como la maqueta aprobada). */
-  fijarSoloClaro: (activo: boolean) => void;
+  /** Lo que se sabe de la sesión: el acceso va siempre en claro. Todo lo demás, la carga y el bloqueo incluidos, como se eligió. */
+  fijarSesion: (s: { cargando: boolean; haySesion: boolean }) => void;
 };
 
 const TemaContexto = createContext<ValorTema>({
   esquema: 'claro',
   oscuro: false,
-  preferencia: 'sistema',
+  preferencia: 'claro',
   cambiarPreferencia: () => {},
-  fijarSoloClaro: () => {},
+  fijarSesion: () => {},
 });
 
 /** Aparte del tema: al tocar el interruptor se vuelve a dibujar solo él, no todas las pantallas. */
 const InterruptorContexto = createContext(false);
 
-function esPreferencia(v: unknown): v is PreferenciaTema {
-  return v === 'sistema' || v === 'claro' || v === 'oscuro';
-}
+/** Lo guardado: qué modo se eligió y con cuál se anotó que había que abrir. */
+type TemaGuardado = { preferencia: PreferenciaTema; anotado: PreferenciaTema };
 
-/** Lee la preferencia guardada; mientras tanto no dibuja nada (es instantáneo). */
+const SIN_GUARDAR: TemaGuardado = { preferencia: preferenciaGuardada(null, Platform.OS === 'web'), anotado: 'claro' };
+
+/** Lee lo guardado; mientras tanto no dibuja nada (es instantáneo). */
 export function useCargarPreferenciaTema() {
   const [lista, setLista] = useState(false);
-  const [inicial, setInicial] = useState<PreferenciaTema>('sistema');
+  const [inicial, setInicial] = useState(SIN_GUARDAR);
   useEffect(() => {
-    AsyncStorage.getItem(CLAVE)
-      .then((v) => { if (esPreferencia(v)) setInicial(v); })
+    Promise.all([AsyncStorage.getItem(CLAVE_TEMA), AsyncStorage.getItem(CLAVE_AL_ABRIR)])
+      .then(([p, a]) => setInicial({ preferencia: preferenciaGuardada(p, Platform.OS === 'web'), anotado: esPreferencia(a) ? a : 'claro' }))
       .catch(() => {})
       .finally(() => setLista(true));
   }, []);
@@ -55,8 +53,8 @@ export function useCargarPreferenciaTema() {
  * antes de dibujar a los hijos y avisa a las pantallas (que llaman useTema)
  * para que se vuelvan a dibujar.
  */
-export function TemaProvider({ inicial = 'sistema', children }: { inicial?: PreferenciaTema; children: ReactNode }) {
-  const [preferencia, setPreferencia] = useState<PreferenciaTema>(inicial);
+export function TemaProvider({ inicial = SIN_GUARDAR, children }: { inicial?: TemaGuardado; children: ReactNode }) {
+  const [preferencia, setPreferencia] = useState<PreferenciaTema>(inicial.preferencia);
   const sistema = useColorScheme();
 
   // Los componentes nativos (selector de fecha, alertas, teclado) siguen al
@@ -70,11 +68,20 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
     }
   }, [preferencia]);
 
-  const [soloClaro, setSoloClaro] = useState(false);
-  const elegido: Esquema = preferencia === 'sistema' ? (sistema === 'dark' ? 'oscuro' : 'claro') : preferencia;
-  const esquema: Esquema = soloClaro ? 'claro' : elegido;
+  const [cargando, setCargando] = useState(true);
+  const [haySesion, setHaySesion] = useState(false);
+  const esquema = esquemaDe(preferencia, sistema === 'dark', vaSiempreEnClaro({ cargando, haySesion, anotado: inicial.anotado }));
   // Se fija durante el render para que los hijos ya se dibujen con el tema nuevo.
   fijarEsquema(esquema);
+
+  // Para la próxima vez que se abra: la pantalla de carga sale así desde la primera imagen, que la pinta Android.
+  const proxima = cargando ? null : alAbrir(haySesion, preferencia);
+  useEffect(() => {
+    // La vista previa del editor comparte almacenamiento con el editor: no anota nada.
+    if (!proxima || ES_PREVIA) return;
+    AsyncStorage.setItem(CLAVE_AL_ABRIR, proxima).catch(() => {});
+    anotarPrimeraImagen(proxima);
+  }, [proxima]);
 
   // Al elegir otro tema en Perfil, la pantalla de antes queda como una foto encima y se desvanece sobre la nueva.
   // (Antes se tapaba todo con un color liso: el contenido desaparecía un instante y parpadeaba.)
@@ -94,7 +101,7 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
       setTocado(null);
       setPreferencia(p);
       // La vista previa del editor comparte almacenamiento con el editor: su tema no se guarda.
-      if (!ES_PREVIA) AsyncStorage.setItem(CLAVE, p).catch(() => {});
+      if (!ES_PREVIA) AsyncStorage.setItem(CLAVE_TEMA, p).catch(() => {});
     },
   }));
 
@@ -116,11 +123,14 @@ export function TemaProvider({ inicial = 'sistema', children }: { inicial?: Pref
     });
   };
 
-  const fijarSoloClaro = useCallback((activo: boolean) => setSoloClaro(activo), []);
+  const fijarSesion = useCallback((s: { cargando: boolean; haySesion: boolean }) => {
+    setCargando(s.cargando);
+    setHaySesion(s.haySesion);
+  }, []);
 
   const valor = useMemo(
-    () => ({ esquema, oscuro: esquema === 'oscuro', preferencia, cambiarPreferencia, fijarSoloClaro }),
-    [esquema, preferencia, cambiarPreferencia, fijarSoloClaro],
+    () => ({ esquema, oscuro: esquema === 'oscuro', preferencia, cambiarPreferencia, fijarSesion }),
+    [esquema, preferencia, cambiarPreferencia, fijarSesion],
   );
   // "El del celular" no se sabe cuál es hasta que se aplica: mientras tanto queda el que estaba.
   const interruptor = tocado === null || tocado === 'sistema' ? valor.oscuro : tocado === 'oscuro';

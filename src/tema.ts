@@ -1,3 +1,4 @@
+import type { Esquema } from './lib/tema-al-abrir';
 import { Platform, StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native';
 
 /**
@@ -188,7 +189,16 @@ const fondoClaro: Paleta = {
 /** Paletas sueltas, para lo que se dibuja fuera de React (el widget del celular). */
 export const paletas = { claro, oscuro: tintaOscura, fondoOscuro } as const;
 
-export type Esquema = 'claro' | 'oscuro';
+/**
+ * La pantalla de carga y lo que sale de ella. La imagen que pinta Android antes de que la app corra lleva el mismo
+ * fondo: el claro está en app.json y el oscuro en plugins/tema-al-abrir.js (una prueba controla que coincidan).
+ */
+export const cargas = {
+  claro: { fondo: claro.franja, hoja: '#F9FDFF', portal: claro.marinoOscuro, fcq: '#187CB7', barra: claro.celesteMarca, pista: '#FFFFFFAA' },
+  oscuro: { fondo: tintaOscura.franja, hoja: tintaOscura.superficieBlanca, portal: tintaOscura.marinoProfundo, fcq: tintaOscura.marino, barra: tintaOscura.marino, pista: tintaOscura.seleccion, logo: '#FFFFFF' },
+} as const;
+
+export type { Esquema } from './lib/tema-al-abrir';
 let esquema: Esquema = 'claro';
 
 /** Tema con el que se están dibujando las pantallas. Lo fija TemaProvider. */

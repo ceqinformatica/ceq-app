@@ -1,24 +1,24 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Image, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Animated, Easing, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ANCHO_BARRA_LATERAL } from './BarraPestanas';
 import { useDisposicion } from './disposicion';
-import { espacio } from '../tema';
+import { espacio, fondos } from '../tema';
+import { useTema } from '../context/TemaProvider';
 import { posicionLogo } from '../lib/posicion-logo-bloqueo';
 import { useReducido } from './movimiento';
-import { logoCeq } from './ui';
+import { LogoAcceso } from './LogoAcceso';
 
 const nativo = Platform.OS !== 'web';
-/** Mismos colores que la pantalla de bloqueo (siempre en claro). */
-const FONDO_BLOQUEO = '#EFF7FD';
-const FRANJA_BLOQUEO = '#CDE7F8';
 
 /**
  * Al desbloquear (con PIN o con huella, al abrir de cero o al volver de segundo plano)
  * la pantalla de bloqueo se transforma en la app: el logo parte de donde estaba y sube
  * hacia la cabecera mientras el fondo se disuelve. Con "reducir movimiento" no se muestra.
+ * Va con los mismos colores que el bloqueo, en claro y en oscuro.
  */
 export function SalidaBloqueo({ terminar }: { terminar: () => void }) {
+  useTema();
   const { width, height } = useWindowDimensions();
   const { top } = useSafeAreaInsets();
   const reducido = useReducido();
@@ -42,8 +42,8 @@ export function SalidaBloqueo({ terminar }: { terminar: () => void }) {
   const destinoY = top + 32 - (origen.y + tamano / 2);
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: FONDO_BLOQUEO, opacity: curva([0, 0.2, 1], [1, 1, 0]) }]} />
-      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top, backgroundColor: FRANJA_BLOQUEO, opacity: curva([0, 0.2, 0.6], [1, 1, 0]) }} />
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: fondos.fondo, opacity: curva([0, 0.2, 1], [1, 1, 0]) }]} />
+      <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: top, backgroundColor: fondos.franja, opacity: curva([0, 0.2, 0.6], [1, 1, 0]) }} />
       <Animated.View
         style={{
           position: 'absolute', left: origen.x, top: origen.y, width: tamano, height: tamano,
@@ -56,7 +56,7 @@ export function SalidaBloqueo({ terminar }: { terminar: () => void }) {
           ],
         }}
       >
-        <Image source={logoCeq} accessibilityIgnoresInvertColors style={{ width: tamano, height: tamano }} />
+        <LogoAcceso tamano={tamano} />
       </Animated.View>
     </View>
   );

@@ -17,7 +17,7 @@ import { FrenaToques } from '../components/Transformacion';
 import { animacionDePantalla, apareceEntera } from '../lib/transformacion';
 import { ApareceEntera } from '../components/ApareceEntera';
 import { BotonCurie } from '../components/BotonCurie';
-import { Arranque, ArranqueActivo, cieloCEQ } from '../components/Arranque';
+import { Arranque, ArranqueActivo, colorCarga } from '../components/Arranque';
 import { Boton, EstadoVacio, Mensaje } from '../components/ui';
 import { SesionProvider, useSesion } from '../context/SesionProvider';
 import { configurarNotificaciones, registrarEsteCelular, carreraDeNotificacion, rutaDeNotificacion } from '../lib/notificaciones';
@@ -104,17 +104,17 @@ function useNotificaciones(uid: string | null, lista: boolean, abrirRuta: (ruta:
 }
 
 function Navegacion({ recursosListos }: { recursosListos: boolean }) {
-  const { fijarSoloClaro, esquema } = useTema();
+  const { fijarSesion, esquema } = useTema();
   const versionPrevia = useVersionPrevia();
   const { cargando, sesion, perfil, perfilPendiente, errorPerfil, bloqueado, recargarPerfil } = useSesion();
-  // Acceso (sin sesión) y bloqueo van siempre en claro, como la maqueta. Antes de dibujar, para que no parpadee.
-  const soloClaro = !cargando && (!sesion || bloqueado);
+  // Sin sesión se ve el acceso, que va siempre en claro. Antes de dibujar, para que no parpadee.
+  const haySesion = Boolean(sesion);
   useLayoutEffect(() => {
-    fijarSoloClaro(soloClaro);
-  }, [soloClaro, fijarSoloClaro]);
+    fijarSesion({ cargando, haySesion });
+  }, [cargando, haySesion, fijarSesion]);
   // En la web: el color de la barra de estado del iPhone acompaña lo que se ve arriba de todo.
   useEffect(() => {
-    pintarBordes(sesion && !cargando ? fondos.franja : cieloCEQ);
+    pintarBordes(sesion && !cargando ? fondos.franja : colorCarga('fondo'));
   }, [sesion, cargando, esquema]);
   const [arranqueVisto, setArranqueVisto] = useState(false);
   useEffect(() => {
@@ -138,6 +138,8 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   const mostrarInicio = useCallback(() => setInicioVisible(true), []);
   const desdeAcceso = useRef(false);
   const [revelando, setRevelando] = useState(false);
+  /** A Inicio se entra desde la elección de carrera y no desde el acceso, que es claro: la entrada va como la app. */
+  const [trasElegir, setTrasElegir] = useState(false);
   const terminar = useCallback(() => setRevelando(false), []);
   // Al desbloquear, la pantalla de bloqueo se transforma en la app (ver SalidaBloqueo).
   const estabaBloqueado = useRef(false);
@@ -164,6 +166,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
       setRevelando(false);
     } else if (desdeAcceso.current) {
       desdeAcceso.current = false;
+      setTrasElegir(false);
       setRevelando(true);
     }
   }, [cargando, recursosListos, sesion, bloqueado, errorPerfil, perfilPendiente]);
@@ -174,6 +177,7 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
   useLayoutEffect(() => {
     if (eligio.current && !eligiendo && sesion && !bloqueado && perfil?.plan_id) {
       setInicioVisible(false);
+      setTrasElegir(true);
       setRevelando(true);
     }
     eligio.current = eligiendo;
@@ -297,10 +301,16 @@ function Navegacion({ recursosListos }: { recursosListos: boolean }) {
     {!arranqueVisto && carga}
     {desbloqueando && !revelando && <SalidaBloqueo terminar={terminarDesbloqueo} />}
     {sesion && arranqueVisto && (revelando || perfilPendiente) && (
-      <EntradaPortal esperando={perfilPendiente || (conCarrera && !inicioVisible)} terminar={terminar} />
+      <EntradaPortal siempreClara={!trasElegir} esperando={perfilPendiente || (conCarrera && !inicioVisible)} terminar={terminar} />
     )}
     </ArranqueActivo.Provider>
   );
+}
+
+/** La hora y la batería, claras sobre lo oscuro y al revés, desde la pantalla de carga. */
+function BarraDeEstado() {
+  const { oscuro } = useTema();
+  return <StatusBar style={oscuro ? 'light' : 'dark'} />;
 }
 
 export default function RootLayout() {
@@ -329,7 +339,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <TemaProvider inicial={tema.inicial}>
         <SesionProvider>
-          <StatusBar style="dark" />
+          <BarraDeEstado />
           <RecorridoProvider>
             <PreviaEditor>
               <Navegacion recursosListos={listo} />

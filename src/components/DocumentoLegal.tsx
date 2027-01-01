@@ -25,7 +25,7 @@ const escribir = () => Linking.openURL(`mailto:${CORREO_CONTACTO}`).catch(() => 
  * Pantalla de lectura de la política de privacidad o de los términos, con el mismo
  * diseño que esos documentos en la página de reservas del CEQ: título en mayúsculas,
  * y el texto en una sola hoja celeste con artículos numerados, apartados (2.1.),
- * incisos (a) y avisos en recuadro blanco con borde azul. Arriba, un índice de los
+ * incisos (a) y avisos en recuadro blanco. Arriba, un índice de los
  * artículos para ir directo a cada uno. Se abre con o sin sesión.
  */
 export function PantallaLegal({ documento: d }: { documento: DocumentoLegal }) {
@@ -215,7 +215,7 @@ const est = crearEstilos(() => ({
   lista: { gap: espacio.xs },
   item: { flexDirection: 'row', gap: espacio.s, paddingLeft: espacio.xs },
   marca: { minWidth: 18 },
-  nota: { backgroundColor: fondos.superficieBlanca, borderLeftWidth: 4, borderLeftColor: colores.azul, borderRadius: radio.s, paddingVertical: espacio.m, paddingHorizontal: espacio.m + 2, gap: espacio.m, marginVertical: espacio.xs },
+  nota: { backgroundColor: fondos.superficieBlanca, borderRadius: radio.s, paddingVertical: espacio.m, paddingHorizontal: espacio.m + 2, gap: espacio.m, marginVertical: espacio.xs },
   enlaceFila: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs, minHeight: 36, alignSelf: 'flex-start' },
   enlace: { fontFamily: fuentes.semibold, fontSize: 15, color: colores.marino, textDecorationLine: 'underline' },
   domicilio: { fontFamily: fuentes.regular, fontSize: 14, lineHeight: 20, color: colores.textoSuave },

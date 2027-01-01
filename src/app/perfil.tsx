@@ -278,7 +278,7 @@ export default function Perfil() {
         <Fila
           icono="moon-outline"
           titulo="Modo oscuro"
-          detalle={preferencia === 'sistema' ? 'Ahora sigue el modo de tu celular.' : 'Elegido por vos. Tocá "Usar el modo del celular" para volver.'}
+          detalle={preferencia === 'sistema' ? 'Ahora sigue el modo de tu celular.' : 'No depende del modo de tu celular.'}
           derecha={<Interruptor valor={oscuro} onCambio={(v) => cambiarTema(v ? 'oscuro' : 'claro')} etiqueta="Modo oscuro" />}
           ultima={preferencia === 'sistema'}
         />

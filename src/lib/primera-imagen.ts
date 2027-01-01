@@ -1,0 +1,14 @@
+import { requireOptionalNativeModule } from 'expo';
+import type { PreferenciaTema } from './tema-al-abrir';
+
+/** modules/tema-al-abrir (solo Android). En la web no existe. */
+const Nativo = requireOptionalNativeModule<{ anotar: (modo: PreferenciaTema) => Promise<void> }>('TemaAlAbrir');
+
+/**
+ * Le deja dicho a Android cómo pintar la primera imagen la próxima vez que se abra la app: la dibuja el sistema
+ * antes de que corra una sola línea de la app, así que hay que avisarle de antes.
+ */
+export function anotarPrimeraImagen(modo: PreferenciaTema) {
+  // Si fallara, como mucho la primera imagen queda con el modo de antes.
+  Nativo?.anotar(modo).catch(() => {});
+}
